@@ -76,7 +76,26 @@ struct StampAlbumPage: View {
         .overlay { veil }
         // The open stamp covers the page: the edge swipe must not pop the album under it (lane-back-1224).
         .cheinSystemSwipeBack(openStamp != nil ? false : nil)
-        .task { await loadFirst() }
+        // Back from the camera or another page it reads the first page behind what is shown.
+        .task { await loadFirst(refreshing: L05AlbRead.keeps(state, read: liveStamps != nil)) }
+        // The saved sign-in came back after the page opened, or another account signed in.
+        .onChange(of: accountEpoch) { _, _ in
+            forget()
+            Task { await loadFirst() }
+        }
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
+
+    /// Nothing of the account that left stays in the album or open over it.
+    private func forget() {
+        openStamp = nil
+        veilOn = false
+        liveStamps = nil
+        liveIDs = []
+        liveTotal = nil
+        livePage = 0
+        liveHasMore = false
     }
 
     /// Live: page 1 of the album. Signed out → `signed-out`; 403 → `no-permission`; nothing → `empty`.
@@ -84,11 +103,15 @@ struct StampAlbumPage: View {
     private func loadFirst(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
+            forget()
             state = "signed-out"
             return
         }
         if !refreshing { state = "loading" }
+        let epoch = accountEpoch
         let first = await L05AlbStampPages.read(from: 1) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+        // Left while reading (the page reads again when it comes back), or the answer of the account before.
+        guard epoch == accountEpoch, !Task.isCancelled else { return }
         switch first.answer {
         case .loaded(let value):
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
@@ -120,8 +143,11 @@ struct StampAlbumPage: View {
         let current: [L05Stamp] = liveStamps ?? []
         let next = livePage + 1
         state = "next-page"
+        let epoch = accountEpoch
         Task { @MainActor in
             let read = await L05AlbStampPages.read(from: next) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+            // Another account signed in, or the first page was read again meanwhile: this answer belongs to neither.
+            guard epoch == accountEpoch, state == "next-page" else { return }
             switch read.answer {
             case .loaded(let value):
                 var seen: Set<String> = liveIDs
@@ -186,6 +212,8 @@ struct StampAlbumPage: View {
         case "loading":
             ScrollView { L05AlbStampSkeleton() }
                 .scrollDisabled(true)
+                .accessibilityElement()
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载邮票", en: "Loading stamps").text(lang)))
         case _ where showsCollage:
             ScrollView {
                 L05AlbCollage(
@@ -591,12 +619,12 @@ struct StampCameraPage: View {
     private var finder: some View {
         ZStack {
             if state == "cam-denied" || state == "cam-fail" || state == "cam-noset" {
-                CheinCityStamp.ground
+                faultGround
                 cameraFault
             } else if let blocked {
-                CheinCityStamp.ground
+                faultGround
                 VStack(spacing: CheinRadius.s) {
-                    L05Text(copy: blocked, style: .body, weight: .bold, align: .center)
+                    L05Text(copy: blocked, style: .subhead, weight: .bold, align: .center)
                     if L05JourneyLive.data?.l05IsSignedIn == false {
                         L05AlbPillButton(title: CheinCopy(zh: "去登录", en: "Sign in"), compact: true) {
                             l05.open(CheinLink.to("login"))
@@ -654,22 +682,27 @@ struct StampCameraPage: View {
         .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
 
+    /// #111 on the black stage: the finder keeps its shape when there is no picture in it.
+    private var faultGround: some View {
+        CheinCityStamp.ground.overlay { CheinCityStamp.paper.opacity(0.067) }
+    }
+
     @ViewBuilder
     private var cameraFault: some View {
         VStack(spacing: CheinRadius.s) {
             switch state {
             case "cam-denied":
-                L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .subhead, weight: .bold, align: .center)
                 L05Text(copy: CheinCopy(zh: "需要相机权限才能拍邮票", en: "Camera permission is needed to capture stamps"), style: .footnote, color: CheinColor.textSecondary, align: .center)
                 settingsButton
             case "cam-noset":
-                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .subhead, weight: .bold, align: .center)
                 L05AlbPillButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, compact: true) {
                     checkLive()
                     state = "normal"
                 }
             default:
-                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .subhead, weight: .bold, align: .center)
                 settingsButton
             }
         }
@@ -697,10 +730,12 @@ struct StampCameraPage: View {
                 L05Text(copy: detail, style: .caption, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary) { state = "saving" }
+            L05AlbPillButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, compact: true) { state = "saving" }
                 .fixedSize()
         }
-        .padding(CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s)
+        // The 36 pt button takes 44 pt of touch: 8 pt here is the approved 12 around it.
+        .padding(.vertical, CheinRadius.xs)
         .background(CheinColor.primaryText.opacity(0.75), in: CheinRadius.continuous(CheinRadius.s))
         .padding(CheinRadius.s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

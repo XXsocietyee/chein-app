@@ -205,8 +205,10 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
 
     def test_badge_wall_chevron_hidden(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
-        self.assertIn(""".font(.chein(.footnote, weight: .semibold))
-                                .accessibilityHidden(true)""", text)
+        button = text.split("查看 3D 徽章\", en:", 1)[1].split("primaryFill", 1)[0]
+        lines = [line.strip() for line in button.splitlines()]
+        chevron = lines.index('Image(systemName: "chevron.right")')
+        self.assertEqual(lines[chevron + 2], ".accessibilityHidden(true)")
 
 
 class RowsStackAtLargestText(unittest.TestCase):

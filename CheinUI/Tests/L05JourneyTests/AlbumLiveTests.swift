@@ -120,9 +120,9 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
 /// allin3-02: a refused rename keeps the server's sentence on the Chinese page; the English page never shows Chinese.
 @MainActor @Test func aRefusedRenameSpeaksThePagesLanguage() {
     #expect(RenameSheet.refusalLine(" 名称含有违规内容 ").zh == "名称含有违规内容")
-    #expect(RenameSheet.refusalLine("名称含有违规内容").en == "Couldn't rename. Try again later")
+    #expect(RenameSheet.refusalLine("名称含有违规内容").en == "Couldn't rename. Please try again later.")
     #expect(RenameSheet.refusalLine("Too long").en == "Too long")
-    #expect(RenameSheet.refusalLine(nil).zh == "重命名失败，请稍后重试")
+    #expect(RenameSheet.refusalLine(nil).zh == "改名失败，请稍后重试")
 }
 
 /// allin2-01: the album counts all its stamps, not the pages read so far; without a count, the stamps shown.

@@ -51,7 +51,8 @@ struct ObjectCardsPage: View {
         .accessibilityHidden(sheet != nil)
         .overlay {
             if case .categories = sheet {
-                L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
+                // Close leading and 分类 in the middle, as in the approved sheet.
+                L05DragSheet(full: false, title: CheinCopy(zh: "分类", en: "Category"), onDismiss: { sheet = nil }) {
                     L05AlbCategorySheet(current: filterKey) { key in
                         if L05JourneyLive.data != nil {
                             liveFilter = key
@@ -95,9 +96,9 @@ struct ObjectCardsPage: View {
     private var renameFault: CheinCopy? {
         switch state {
         case "rename-fail":
-            return CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
+            return RenameSheet.refusalLine(nil)
         case "rename-net":
-            return CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+            return RenameSheet.offline
         default:
             return nil
         }
@@ -364,18 +365,16 @@ private struct L05AlbCategorySheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                L05AlbSheetTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
-                    ForEach(L05Objects.categories) { category in
-                        tile(category)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                Color.clear.frame(height: CheinRadius.s + CheinSpace.titleToContent)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
+            ForEach(L05Objects.categories) { category in
+                tile(category)
             }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, CheinRadius.s)
+        // The kit body: the sheet is as tall as the nine tiles, and scrolls when the text outgrows it.
+        .cheinSheetBody()
     }
 
     private func tile(_ category: L05Category) -> some View {
@@ -420,7 +419,6 @@ struct ObjectDetailSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            L05SheetHeader(title: object.title)
             VStack(spacing: CheinRadius.xs) {
                 L05AlbTap(scale: 0.96) {
                     withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
@@ -438,6 +436,7 @@ struct ObjectDetailSheet: View {
                 L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary, align: .center)
             }
             .frame(maxWidth: .infinity)
+            .padding(.top, CheinRadius.s + 2)
             .padding(.bottom, CheinRadius.s + 2)
             L05Group {
                 L05HitButton(action: rename) {
@@ -458,10 +457,10 @@ struct ObjectDetailSheet: View {
                             leave()
                             l05.open(CheinLink.to("poi-detail?id=p1"))
                         } label: {
-                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                         }
                     } else {
-                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                             .accessibilityElement(children: .combine)
                     }
                 }
@@ -526,9 +525,9 @@ struct ObjectDetailSheet: View {
             (typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                 : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
-                L05Text(copy: title, style: .body)
+                L05Text(copy: title, style: .subhead)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
-                L05Text(copy: value, style: .body, color: CheinColor.textSecondary,
+                L05Text(copy: value, style: .subhead, color: CheinColor.textSecondary,
                         align: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -597,19 +596,27 @@ struct RenameSheet: View {
                         hideFault = true
                         if !note.isEmpty { note = "" }
                     }
-                HStack(alignment: .top) {
-                    Text(message)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.destructive)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.xs)
+                // `.field .hint`: the fault with its sign, the count right behind it.
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                    if !message.isEmpty {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("\(name.count)/64")
                         .font(.chein(.caption))
                         .foregroundStyle(message.isEmpty ? CheinColor.textTertiary : CheinColor.destructive)
                         .monospacedDigit()
+                        .fixedSize()
                 }
-                .padding(.horizontal, CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.xs * 0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinRadius.xs * 0.75)
+                .padding(.top, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
@@ -638,9 +645,11 @@ struct RenameSheet: View {
         return fault.text(lang)
     }
 
+    static let offline = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+
     /// The server explains a refusal in Chinese. The English page shows its own line then (as `L15ALive.serverCopy`).
     static func refusalLine(_ message: String?) -> CheinCopy {
-        let own = CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later")
+        let own = CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
         let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !sentence.isEmpty else { return own }
         let chinese: Bool = sentence.unicodeScalars.contains { scalar in
@@ -677,7 +686,7 @@ struct RenameSheet: View {
                     let done = CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”")
                     if run.onScreen { onDone(done) } else { late(done) }
                 case .dropped:
-                    let dropped = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+                    let dropped = Self.offline
                     if run.onScreen { note = dropped.text(lang) } else { late(dropped) }
                 case .failed(let message):
                     let refused = Self.refusalLine(message)
@@ -726,14 +735,14 @@ private struct ObjectSheetStack: View {
 
     var body: some View {
         CheinSheetHost(kind: .tall, onClose: { sheet = nil }) {
-            L05SheetNav(title: nil, onDismiss: { sheet = nil }) {
+            L05AlbTallSheet(title: objectID.flatMap { L05Objects.find($0)?.title } ?? CheinCopy(zh: "", en: "")) {
                 ScrollView {
                     if let id = objectID, let object = L05Objects.find(id) {
                         ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
-                            .environment(\.l05DismissSheet, { sheet = nil })
                     }
                 }
             }
+            .environment(\.l05DismissSheet, { sheet = nil })
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
                     CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {
