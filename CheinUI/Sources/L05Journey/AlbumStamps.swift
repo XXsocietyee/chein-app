@@ -805,10 +805,11 @@ struct StampCameraPage: View {
         }
     }
 
-    /// The server's sentence, or that the photo is still here when it sent none.
+    /// The server's sentence, or that the photo is still here when it sent none. The server writes Chinese only, so the
+    /// English page keeps its own line.
     static func refusalLine(_ message: String?) -> CheinCopy {
         let sentence = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return sentence.isEmpty ? CheinCopy(zh: "未通过，照片已保留", en: "Not accepted. Your photo is kept.") : CheinCopy(zh: sentence, en: sentence)
+        return CheinCopy(zh: sentence.isEmpty ? "未通过，照片已保留" : sentence, en: "Not accepted. Your photo is kept.")
     }
 
     private func armSave() {

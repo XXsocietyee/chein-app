@@ -50,6 +50,40 @@ import FoundationNetworking
             XCTAssertFalse(model.isBusy); XCTAssertEqual(model.issue, .outcomeUnknown); XCTAssertEqual(tools.pendingGoal, draft)
         }
     }
+    /// allin3-02: the same for the time capsule. A cancelled receipt read keeps the pending request and its lock.
+    func testCancelledCapsuleRequestsNeverStayLoading() async throws {
+        let cancellations: [Error] = [CancellationError(), URLError(.cancelled)]
+        for error in cancellations {
+            let tools = PrivateLifetimeTools(), model = RoamCapsuleCoordinator(tools: tools)
+            tools.failNext = error
+            await model.load()
+            XCTAssertEqual(model.phase, .idle); XCTAssertFalse(model.isBusy); XCTAssertNil(model.issue)
+            await model.load(); XCTAssertEqual(model.items.count, 2)
+            let item = try XCTUnwrap(model.items.first { $0.state == .open })
+            tools.failNext = error
+            await model.open(item)
+            XCTAssertEqual(model.phase, .ready); XCTAssertNil(model.opened); XCTAssertNil(model.issue)
+            await model.open(item); XCTAssertNotNil(model.opened)
+            let draft = RoamCapsuleDraft(body: "original", unlockDate: "2030-01-01")
+            tools.pendingCapsule = draft; tools.failNext = error
+            await model.verifyPending()
+            XCTAssertFalse(model.isBusy); XCTAssertEqual(model.issue, .outcomeUnknown); XCTAssertEqual(tools.pendingCapsule, draft)
+        }
+    }
+    func testACapsuleReadOfAnAccountThatLeftIsNotStillLoading() async throws {
+        let tools = PrivateLifetimeTools(), model = RoamCapsuleCoordinator(tools: tools)
+        tools.hold = "capsules"
+        let loading = Task { await model.load() }
+        await held(tools); tools.identity = nil; tools.release(); await loading.value
+        XCTAssertFalse(model.isBusy); XCTAssertTrue(model.items.isEmpty)
+        tools.identity = tools.fixture.identity
+        await model.load(); XCTAssertEqual(model.items.count, 2)
+        let item = try XCTUnwrap(model.items.first { $0.state == .open })
+        tools.hold = "capsule"
+        let opening = Task { await model.open(item) }
+        await held(tools); tools.identity = nil; tools.release(); await opening.value
+        XCTAssertFalse(model.isBusy); XCTAssertNil(model.opened); XCTAssertTrue(model.items.isEmpty)
+    }
     func testSuspendRetiresUnsubmittedReviewButNeverTouchesExistingPendingPayload() async throws {
         let tools = PrivateLifetimeTools(), capsule = RoamCapsuleCoordinator(tools: tools), goal = RoamGoalsCoordinator(tools: tools)
         capsule.prepareCreate(body: "private", unlockDate: "2030-01-01")
@@ -196,9 +230,9 @@ private actor PrivateLifetimeWire: HTTPTransport {
     init(scenario: RoamPrivateToolsFixture.Scenario = .content) { fixture = .init(scenario: scenario); identity = fixture.identity }
     func enter(_ name: String) async { calls.append(name); if hold == name { await withCheckedContinuation { continuation = $0 } } }
     func release() { hold = nil; let held = continuation; continuation = nil; held?.resume() }
-    func capsules(beforeID: String?) async throws -> RoamCapsulePage { await enter("capsules"); return try await fixture.capsules(beforeID: beforeID) }
-    func capsule(id: String) async throws -> RoamCapsule { await enter("capsule"); return try await fixture.capsule(id: id) }
-    func capsuleReceipt(requestID: String) async throws -> RoamCapsule { await enter("capsuleReceipt"); return try await fixture.capsuleReceipt(requestID: requestID) }
+    func capsules(beforeID: String?) async throws -> RoamCapsulePage { await enter("capsules"); try failIfAsked(); return try await fixture.capsules(beforeID: beforeID) }
+    func capsule(id: String) async throws -> RoamCapsule { await enter("capsule"); try failIfAsked(); return try await fixture.capsule(id: id) }
+    func capsuleReceipt(requestID: String) async throws -> RoamCapsule { await enter("capsuleReceipt"); try failIfAsked(); return try await fixture.capsuleReceipt(requestID: requestID) }
     func createCapsule(_ draft: RoamCapsuleDraft) async throws -> RoamCapsule { await enter("createCapsule"); return try await fixture.createCapsule(draft) }
     func deleteCapsule(id: String) async throws -> RoamCapsule { await enter("deleteCapsule"); return try await fixture.deleteCapsule(id: id) }
     func goals(beforeID: String?) async throws -> RoamGoalPage { await enter("goals"); try failIfAsked(); return try await fixture.goals(beforeID: beforeID) }

@@ -43,10 +43,71 @@ private final class NearbyWriteHTTPFake: HTTPTransport {
     }
     private func adapter(_ transport: NearbyWriteHTTPFake, journal: NearbyWriteMemoryJournal? = nil, paths: Set<String>? = ["api/team/apply", "api/team/withdraw", "api/team/handle"], accountID: Int? = nil, namespace: String? = nil,
                          current: (() -> NearbyTeamSession?)? = nil, token: String? = "synthetic-token",
-                         fresh: ((NearbyTeamReview) async throws -> NearbyTeamWriteEvidence)? = nil) throws -> NearbyTeamHTTPWriteAdapter {
+                         fresh: ((NearbyTeamReview) async throws -> NearbyTeamWriteEvidence)? = nil, now: @escaping () -> Date = Date.init) throws -> NearbyTeamHTTPWriteAdapter {
         let config = try configuration()
         let approval = try paths.map { try OperationEndpointApproval(baseURL: config.baseURL, namespace: namespace ?? session.namespace, accountID: accountID ?? session.accountID, paths: $0) }
-        return .init(configuration: config, transport: transport, approval: approval, journal: journal ?? NearbyWriteMemoryJournal(), currentSession: current ?? { self.session }, token: { _ in token }, freshEvidence: fresh ?? { self.evidence($0) })
+        return .init(configuration: config, transport: transport, approval: approval, journal: journal ?? NearbyWriteMemoryJournal(), currentSession: current ?? { self.session }, token: { _ in token }, freshEvidence: fresh ?? { self.evidence($0) }, now: now)
+    }
+    /// The same action as another tap makes it: a new review of the same facts.
+    private func again(_ review: NearbyTeamReview) -> NearbyTeamReview {
+        .init(id: UUID(), action: review.action, session: review.session, revision: review.revision, team: review.team, applicant: review.applicant, application: review.application)
+    }
+    /// allin3-02: applying again after a withdrawal is sent; the finished writes before it lock nothing.
+    func testApplyWithdrawApplyIsSentThreeTimes() async throws {
+        let journal = NearbyWriteMemoryJournal(); let transport = NearbyWriteHTTPFake(); let adapter = try adapter(transport, journal: journal)
+        let apply = try await review()
+        let first = await adapter.submit(apply); XCTAssertEqual(first, .acknowledged(expiry: nil))
+        var row = try XCTUnwrap(apply.team); row.patch(status: .pending)
+        let withdraw = NearbyTeamReview(id: UUID(), action: .withdraw(.init(501)), session: session, revision: 2, team: row, applicant: nil, application: nil)
+        let second = await adapter.submit(withdraw); XCTAssertEqual(second, .acknowledged(expiry: nil))
+        let third = await adapter.submit(again(apply)); XCTAssertEqual(third, .acknowledged(expiry: nil))
+        XCTAssertEqual(transport.requests.compactMap { $0.url?.path }, ["/api/team/apply", "/api/team/withdraw", "/api/team/apply"])
+        // The review that was sent already is never sent again.
+        let replay = await adapter.submit(withdraw); XCTAssertEqual(replay, .unknown); XCTAssertEqual(transport.requests.count, 3)
+    }
+    /// The apply had no answer, but its withdrawal was acknowledged: the apply arrived, so a new one needs no waiting time.
+    func testAnAcknowledgedWithdrawalAnswersTheApplyBeforeIt() async throws {
+        let journal = NearbyWriteMemoryJournal(); let transport = NearbyWriteHTTPFake(); let adapter = try adapter(transport, journal: journal)
+        let apply = try await review(); transport.lost = true
+        let lost = await adapter.submit(apply); XCTAssertEqual(lost, .unknown); transport.lost = false
+        var row = try XCTUnwrap(apply.team); row.patch(status: .pending)
+        let withdraw = NearbyTeamReview(id: UUID(), action: .withdraw(.init(501)), session: session, revision: 2, team: row, applicant: nil, application: nil)
+        let second = await adapter.submit(withdraw); XCTAssertEqual(second, .acknowledged(expiry: nil))
+        let third = await adapter.submit(again(apply)); XCTAssertEqual(third, .acknowledged(expiry: nil)); XCTAssertEqual(transport.requests.count, 3)
+    }
+    /// An acknowledged record of an earlier version has no time; the fresh read still has to allow the new write.
+    func testAnAcknowledgedRecordEndsOnlyWithAFreshReadThatAllowsTheWrite() async throws {
+        let journal = NearbyWriteMemoryJournal(); let transport = NearbyWriteHTTPFake(); let apply = try await review()
+        let owner = NearbyTeamHTTPWriteAdapter.ownerKey(configuration: try configuration(), session: session)
+        let old = NearbyTeamDispatchRecord(operationID: UUID(), ownerKey: owner, targetKey: "apply:501", phase: .acknowledged)
+        try journal.write(old)
+        let blocked = try adapter(transport, journal: journal, fresh: { .init(session: $0.session, team: nil) })
+        let refused = await blocked.submit(apply); XCTAssertEqual(refused, .notSent)
+        XCTAssertEqual(journal.records.values.first, old); XCTAssertTrue(transport.requests.isEmpty)
+        let open = try adapter(transport, journal: journal)
+        let sent = await open.submit(apply); XCTAssertEqual(sent, .acknowledged(expiry: nil)); XCTAssertEqual(transport.requests.count, 1)
+    }
+    func testAWriteWithoutAnAnswerCountsUntilItsRequestIsOver() async throws {
+        var time = Date(timeIntervalSince1970: 1_790_932_200)
+        let journal = NearbyWriteMemoryJournal(); let transport = NearbyWriteHTTPFake(); transport.lost = true
+        let adapter = try adapter(transport, journal: journal, now: { time }); let apply = try await review()
+        let lost = await adapter.submit(apply); XCTAssertEqual(lost, .unknown)
+        transport.lost = false; time = time.addingTimeInterval(119)
+        let early = await adapter.submit(again(apply)); XCTAssertEqual(early, .unknown); XCTAssertEqual(transport.requests.count, 1)
+        time = time.addingTimeInterval(1)
+        let same = await adapter.submit(apply); XCTAssertEqual(same, .unknown); XCTAssertEqual(transport.requests.count, 1)
+        let later = await adapter.submit(again(apply)); XCTAssertEqual(later, .acknowledged(expiry: nil)); XCTAssertEqual(transport.requests.count, 2)
+    }
+    func testTwoAdaptersNeverBothFollowTheSameFinishedWrite() async throws {
+        let journal = NearbyWriteMemoryJournal(); let transport = NearbyWriteHTTPFake(); let apply = try await review()
+        let before = try adapter(transport, journal: journal); _ = await before.submit(apply)
+        let fresh: (NearbyTeamReview) async throws -> NearbyTeamWriteEvidence = { snapshot in await Task.yield(); return self.evidence(snapshot) }
+        let first = try adapter(transport, journal: journal, fresh: fresh), second = try adapter(transport, journal: journal, fresh: fresh)
+        let one = again(apply), two = again(apply)
+        async let a = first.submit(one)
+        async let b = second.submit(two)
+        let results = await [a, b]
+        XCTAssertEqual(transport.requests.count, 2); XCTAssertTrue(results.contains(.unknown))
     }
     func testDefaultNilGrantNeverSends() async throws {
         let transport = NearbyWriteHTTPFake(); let adapter = try adapter(transport, paths: nil)

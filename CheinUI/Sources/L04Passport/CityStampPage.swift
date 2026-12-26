@@ -960,7 +960,7 @@ struct CityStampPage: View {
                 failLive(L04Copy.stampOff)
                 return
             case .failed(let message):
-                failLive(message.isEmpty ? L04Copy.saveFailed : CheinCopy(zh: message, en: message))
+                failLive(message.isEmpty ? L04Copy.saveFailed : L04ServerLine.copy(message))
                 return
             }
         }

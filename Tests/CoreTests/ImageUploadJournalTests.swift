@@ -154,7 +154,7 @@ private final class JournalUploadTransport: HTTPTransport {
 }
 
 @MainActor private final class StampSaverExecutor: RoamMediaMutationExecuting {
-    enum Reply { case created(Int), lost, refused }
+    enum Reply { case created(Int), lost, refused, code(Int), sentence(String?) }
     let enabled = true
     var scope: RetainedImageScope?
     var replies: [Reply] = []
@@ -166,6 +166,8 @@ private final class JournalUploadTransport: HTTPTransport {
         case .created(let id): return Data("{\"code\":200,\"data\":{\"id\":\(id)}}".utf8)
         case .lost: throw URLError(.networkConnectionLost)
         case .refused: throw RetainedImageFailure.rejected(400, nil)
+        case .code(let code): throw RetainedImageFailure.rejected(code, nil)
+        case .sentence(let text): throw RetainedImageFailure.rejected(500, text)
         }
     }
 }
@@ -257,6 +259,41 @@ private final class JournalUploadTransport: HTTPTransport {
         _ = try await save(RoamStampSaver(), photoA)
         let next = try await save(RoamStampSaver(), photoB)
         XCTAssertEqual(next, .saved(id: 42))
+    }
+    /// allin3-02: a refusal that says nothing about the first send keeps the key, so the photo never gets a second create.
+    func testARefusalThatProvesNothingKeepsTheKeyOfAnUnansweredCreate() async throws {
+        for code in [401, 403, 404, 408, 409, 429, 500, 503] {
+            storage.values = [:]
+            let restarted = RoamStampSaver(), sentSoFar = executor.mutations.count, uploads = transport.count
+            executor.replies = [.lost, .code(code), .created(41)]
+            let lost = try await save(restarted, photoA)
+            XCTAssertEqual(lost, .unconfirmed)
+            let refused = try await save(restarted, photoA)
+            XCTAssertEqual(refused, .unconfirmed, "\(code)")
+            let after = try await save(restarted, photoA)
+            XCTAssertEqual(after, .saved(id: 41), "\(code)")
+            let sent = Array(executor.mutations.dropFirst(sentSoFar))
+            XCTAssertEqual(sent.count, 3); XCTAssertEqual(sent.first, sent[1]); XCTAssertEqual(sent.first, sent.last)
+            XCTAssertEqual(transport.count, uploads + 1)
+        }
+    }
+    func testAFirstCreateTheServerRefusedLocksNothing() async throws {
+        executor.replies = [.code(500), .created(42)]
+        let refused = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(refused, .refused(message: nil))
+        let next = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(next, .saved(id: 42))
+    }
+    /// allin3-02: the server's sentence for a refused create reaches the page; text no player can read does not.
+    func testARefusedCreateKeepsTheServersSentence() async throws {
+        for (sent, shown) in [(" 今天已经存过了 ", "今天已经存过了"), ("NullPointerException", nil), (nil, nil)] as [(String?, String?)] {
+            storage.values = [:]
+            executor.replies = [.sentence(sent)]
+            let refusal = RoamStampRefusal(), current = try scope()
+            let answer = await RoamStampSaver().save(photo: photoA, caption: "", make: { refusal.keep(try? self.coordinator(current)) },
+                                                     render: { _ in try? RetainedSelectedImage(jpeg: Data([255, 216, 255]), width: 4, height: 5) })
+            XCTAssertEqual(answer, .refused(message: nil)); XCTAssertEqual(refusal.sentence, shown)
+        }
     }
     func testTwoSavesAtOnceAreSentOneAfterTheOther() async throws {
         let saver = RoamStampSaver()

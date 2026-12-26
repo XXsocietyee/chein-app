@@ -77,8 +77,16 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         // The same write as when the read began: a read older than the write proves nothing.
         guard let read, locks.pending(accountKey(session)) == read.write else { return }
         let age = read.began.timeIntervalSince(read.write.sentAt)
-        guard !(0..<Self.requestWindow).contains(age) || effect(read.write) else { return }
+        let shown = effect(read.write)
+        guard !(0..<Self.requestWindow).contains(age) || shown else { return }
         locks.remove(accountKey(session))
+        // A read that shows the write is as good as its answer: the opposite action is open again.
+        guard shown else { return }
+        switch read.write.operation {
+        case "apply": settledActions.remove(.init(.withdraw(read.write.team)))
+        case "withdraw": settledActions.remove(.init(.apply(read.write.team)))
+        default: break
+        }
     }
     public func loadNearby(_ context: NearbyQueryContext) async {
         guard !Task.isCancelled else { return }
@@ -251,6 +259,7 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         switch action {
         case .withdraw(let id):
             withdrawnApplications.insert(id)
+            settledActions.remove(.init(.apply(id))) // That application is over: the player may apply again.
             if let index = teams.firstIndex(where: { $0.id == id }), teams[index].viewerStatus == .pending {
                 teams[index].patch(status: NearbyViewerStatus.none, replaceExpiry: true)
             }
@@ -261,6 +270,7 @@ public struct NearbyTeamReview: Identifiable, Equatable {
             // A late apply only removes the local barrier. Its old presentation must
             // never overwrite a newer JOINED/LEADER (or other non-pending) source read.
             withdrawnApplications.remove(id)
+            settledActions.remove(.init(.withdraw(id))) // A new application can be withdrawn in its turn.
         case .handle: return
         }
         settledActions.insert(.init(action))

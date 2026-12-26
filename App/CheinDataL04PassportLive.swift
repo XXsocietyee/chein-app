@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 import UIKit
 import CheinRoute
@@ -12,27 +13,34 @@ import L04Passport
 /// city-stamp (今日城市签 / 城市贴纸) uses the old citystamp route's pipeline: `RoamStampCaptureCoordinator`
 /// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
 /// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
-@MainActor final class L04PassportLive: L04PassportData, CheinCityStampGateData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L04PassportLive: L04PassportData, CheinCityStampGateData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
+    private(set) var l04AccountEpoch = 0
 
-    private var goalsCoordinator: RoamGoalsCoordinator?
-    private var goalsOwner: RoamExperienceIdentity?
+    @ObservationIgnored private var goalsCoordinator: RoamGoalsCoordinator?
+    @ObservationIgnored private var goalsOwner: RoamExperienceIdentity?
     /// The last goals request; the next one waits for it (`goalsTurn`).
-    private var goalsLast: Task<Void, Never>?
+    @ObservationIgnored private var goalsLast: Task<Void, Never>?
     /// Pages of goals read in one go (20 a page). `tools-goals` has no 读取更多, so the list must come whole.
     private static let goalPages = 25
-    private var exportCoordinator: RoamExportCoordinator?
-    private var exportOwner: RoamExperienceIdentity?
-    /// QA-155: a file built from the passport history (the list 漫游记录 shows) when the server export counts fewer walks.
-    private var passportExport: L04LiveExportFile?
-    private var anniversaryBoundary: RoamAnniversaryMemory?
-    private var anniversaryCursor: String?
+    @ObservationIgnored private var exportCoordinator: RoamExportCoordinator?
+    @ObservationIgnored private var exportOwner: RoamExperienceIdentity?
+    /// QA-155: a file built from the passport history (the list 漫游记录 shows) when that lists walks in the range.
+    @ObservationIgnored private var passportExport: L04LiveExportFile?
+    @ObservationIgnored private var anniversaryBoundary: RoamAnniversaryMemory?
+    @ObservationIgnored private var anniversaryCursor: String?
 
     init(session: AppSession) {
         self.session = session
     }
 
     var l04SignedIn: Bool { session?.account != nil }
+
+    /// When the account id changes (through `L05JourneyLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(L04PassportData.self) as? L04PassportLive)?.l04AccountEpoch += 1
+    }
 
     // MARK: 漫游护照
 
@@ -350,23 +358,33 @@ import L04Passport
 
     func l04PrepareExport(start: String, endExclusive: String) async -> L04LiveExportStep {
         guard let session, session.account != nil else { return .signedOut }
-        let tools = session.roamPrivateToolsReader
-        let coordinator = RoamExportCoordinator(tools: tools)
-        exportCoordinator = coordinator
-        exportOwner = tools.identity
+        let account = session.account?.id
+        exportCoordinator = nil
+        exportOwner = nil
         passportExport = nil
         // QA-155: the count must match 漫游记录, so the passport history in the range is the reference. The server
-        // export snapshot reported 0 / 1 rows for ranges where the passport lists 2 / 51 walks.
-        let passport: [L04LiveRun]? = await passportRuns(start: start, endExclusive: endExclusive)
-        await coordinator.prepare(startDate: start, endDateExclusive: endExclusive)
-        let serverRows: Int? = coordinator.phase == .prepared ? coordinator.expected : nil
-        if let passport, !passport.isEmpty, (serverRows ?? 0) < passport.count, coordinator.issue != .signInRequired {
-            guard let file = Self.passportFile(passport, start: start, endExclusive: endExclusive) else {
+        // export snapshot reported 0 / 1 rows for ranges where the passport lists 2 / 51 walks. It is prepared only when
+        // the passport gives no file.
+        let passport: PassportWalks = await passportWalks(start: start, endExclusive: endExclusive)
+        // Another account signed in while the history was read: nothing is prepared for it.
+        guard session.account?.id == account else { return .restart }
+        switch passport {
+        case .read(let walks) where !walks.isEmpty:
+            guard let file = Self.passportFile(walks, start: start, endExclusive: endExclusive) else {
                 return .failed(message: Self.describe(RoamPrivateToolIssue.readFailed(nil)))
             }
             passportExport = file
             return .prepared(read: 0, expected: file.rows)
+        case .cut(let message):
+            return .failed(message: message)
+        case .read, .unread:
+            break
         }
+        let tools = session.roamPrivateToolsReader
+        let coordinator = RoamExportCoordinator(tools: tools)
+        exportCoordinator = coordinator
+        exportOwner = tools.identity
+        await coordinator.prepare(startDate: start, endDateExclusive: endExclusive)
         if coordinator.phase != .prepared { return exportFailure(coordinator) }
         if coordinator.expected == 0 {
             // An empty snapshot still completes through one read, as the old page did.
@@ -377,15 +395,43 @@ import L04Passport
         return .prepared(read: coordinator.read, expected: coordinator.expected)
     }
 
-    /// The walks 漫游记录 lists (server passport history + this device's syncing walks) whose Shanghai day is in range.
-    private func passportRuns(start: String, endExclusive: String) async -> [L04LiveRun]? {
-        guard case .loaded(let history) = await l04History() else { return nil }
-        return history.runs.filter { run in
-            // CheinZone rule 3: the export's start and end are server days, so a walk is matched by its Beijing day.
-            let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
-            let text = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
-            return text >= start && text < endExclusive
+    private enum PassportWalks {
+        /// The history could not be read at all.
+        case unread
+        /// Its older pages, which the range needs, could not be read: a shorter file would pass for the whole range.
+        case cut(message: String)
+        case read([L04LiveRun])
+    }
+
+    /// The walks 漫游记录 lists (server passport history + this device's syncing walks) whose Shanghai day is in range,
+    /// read back until the range begins.
+    private func passportWalks(start: String, endExclusive: String) async -> PassportWalks {
+        guard case .loaded(let history) = await l04History() else { return .unread }
+        var runs: [L04LiveRun] = history.runs
+        var before: String? = history.nextBefore
+        while let cursor = before, runs.allSatisfy({ Self.exportDay($0) >= start }) {
+            switch await l04MoreHistory(before: cursor) {
+            case .loaded(let older):
+                runs += older.runs
+                before = older.nextBefore == cursor ? nil : older.nextBefore
+            case .empty:
+                before = nil
+            case .failed(let message):
+                return .cut(message: message)
+            case .loading:
+                return .cut(message: Self.describe(RoamPrivateToolIssue.readFailed(nil)))
+            }
         }
+        return .read(runs.filter { run in
+            let day = Self.exportDay(run)
+            return day >= start && day < endExclusive
+        })
+    }
+
+    /// CheinZone rule 3: the export's start and end are server days, so a walk is matched by its Beijing day.
+    private static func exportDay(_ run: L04LiveRun) -> String {
+        let day = RoamShanghaiCalendar.day(atMilliseconds: run.recordedAtMs)
+        return String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
     }
 
     /// One JSON object per walk (JSONL), oldest first, written to a protected temporary file for the share sheet.
@@ -501,10 +547,11 @@ import L04Passport
         // Same 4:5 crop, resize and metadata strip as the old camera. A create without an answer is finished first with
         // its kept key, then this photo is sent (`RoamStampSaver`, shared with 集邮相机).
         let account = session.account?.id
+        let refusal = RoamStampRefusal()
         let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: line, make: { [weak session] in
             // Another account signed in while this save waited its turn: nothing is sent for it.
             guard let session, session.account?.id == account else { return nil }
-            return session.makeRoamStampCaptureCoordinator()
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
         }, render: { data in
             UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
         })
@@ -514,7 +561,10 @@ import L04Passport
         case .signedOut: return .signedOut
         case .noAnswer: return .failed(message: cheinLiveText("chein.live.upload.offline"))
         case .unconfirmed: return .failed(message: cheinLiveText("chein.live.resultUnconfirmed"))
-        case .refused(let message): return .failed(message: message ?? cheinLiveText("chein.live.notAccepted"))
+        case .refused(let message):
+            // The server writes Chinese only: the English page keeps its own line.
+            let sentence: String? = cheinLiveIsChinese ? (message ?? refusal.sentence) : nil
+            return .failed(message: sentence ?? cheinLiveText("chein.live.notAccepted"))
         case .notStored: return .failed(message: Self.saveFailedText)
         }
     }
