@@ -40,6 +40,11 @@ import UIKit
             return session.makeInvoiceLaunchPresentation() != nil
         case "merchant-intro":
             return legalMarket != .unitedStates
+        case "marketing":
+            // A guest is asked to sign in; a member needs the consent reader (China only), or the page could only fail.
+            guard legalMarket != .unitedStates else { return false }
+            guard let context = session.currentRuntimeDependencyContext else { return true }
+            return session.composition.selectedMerchantMarketingConsentApproval(context) != nil
         default:
             return Self.helpAvailable(route, session: session)
         }

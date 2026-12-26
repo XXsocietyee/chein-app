@@ -112,5 +112,26 @@ class SignInFromAnAccountPage(unittest.TestCase):
         self.assertIn("hub.frameOpen = frameOpen.map", support)
 
 
+class SettingsPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "SettingsScreen.swift")
+
+    def test_each_appeal_keeps_its_own_text(self):
+        self.assertNotIn("@State private var reason ", self.page)
+        form = func_body(self.page, "private func appealForm(")
+        self.assertIn('get: { reasons[id] ?? "" }', form)
+        self.assertIn(".disabled(appealing != nil)", form)
+
+    def test_a_guest_gets_no_account_switch_that_can_only_fail(self):
+        sheet = self.page[self.page.index("private struct PrivacyLocationSheet"):]
+        self.assertIn("L15SettingsSource.data?.isSignedIn ?? true", sheet)
+        shown = sheet[sheet.index("if managesAccount {"):]
+        self.assertLess(shown.index("closePresence()"), shown.index("withdrawRoam()"))
+
+    def test_marketing_row_only_where_its_reader_exists(self):
+        self.assertRegex(self.page, r'settingsHelpAvailable\("marketing"\) \?\? true \{\s*AccountRow\(title: C\("营销消息与优惠券"')
+        self.assertIn("selectedMerchantMarketingConsentApproval(context) != nil", read(ROOT / "App/CheinDataL15SettingsLive.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
