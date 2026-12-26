@@ -1,0 +1,38 @@
+"""Passport and history (all-in 10, 03): the walk's name, the saved picture's figures, the 去走走 cards."""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def part(text, start, end):
+    begin = text.index(start)
+    return text[begin:text.index(end, begin + len(start))]
+
+
+class WalkName(unittest.TestCase):
+    adapter = read("App/CheinDataL04PassportLive.swift")
+
+    def test_the_server_zone_is_read(self):
+        fact = part(read("Core/RoamPassportHistoryContracts.swift"), "public struct RoamPassportHistoryFact", "public struct RoamPassportHistoryPage")
+        self.assertIn("shops, zone, track }", fact)
+        self.assertIn("forKey: .zone)", fact)
+
+    def test_the_row_and_the_record_are_named_by_it(self):
+        self.assertEqual(self.adapter.count("zone: fact.zone ?? local?.meaningfulZone"), 2)
+        self.assertNotIn("zone: local?.meaningfulZone", self.adapter)
+
+    def test_the_saved_picture_has_the_name_of_its_page(self):
+        register = part(self.adapter, "enum L04PassportLiveRegistration", "// MARK: - roam-record")
+        self.assertIn("named.keep(answer)", register)
+        self.assertIn("zone: named.zone(runID)", register)
+        card = part(read("App/RoamHistoryViews.swift"), "static func card(_ record: RoamHistoryRecord, scan: URL?", "scanURL: scan")
+        self.assertIn("let title = zone ?? record.meaningfulZone ??", card)
+
+
+if __name__ == "__main__":
+    unittest.main()

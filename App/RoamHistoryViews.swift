@@ -661,6 +661,8 @@ struct RoamHexagon: Shape {
     let record: RoamHistoryRecord
     /// False from 分享这次漫游 → 存成图片: a picture only, no share link (只有我 never creates one).
     var publishesLink = true
+    /// The server's name of the walk, when the page that opened this read one.
+    var zone: String? = nil
     @Environment(\.locale) private var locale
     @Environment(\.roamShareSnapshotPublisher) private var makePublisher
     @Environment(\.socialRoamCapabilities) private var capabilities
@@ -700,17 +702,17 @@ struct RoamHexagon: Shape {
             }
         }
         guard !Task.isCancelled else { return }
-        content = Self.card(record, scan: scan, locale: locale)
+        content = Self.card(record, scan: scan, locale: locale, zone: zone)
     }
 
     /// Stat order matches `_drawShareCard`: distance km, 探索度, 处到达. Brand 城瘾 · CityFog.
-    static func card(_ record: RoamHistoryRecord, scan: URL?, locale: Locale) -> CYShareCardContent {
+    static func card(_ record: RoamHistoryRecord, scan: URL?, locale: Locale, zone: String? = nil) -> CYShareCardContent {
         let kilometres: String? = {
             guard let distance = record.distance, distance.isFinite, distance >= 0 else { return nil }
             return String(format: "%.1f", distance)
         }()
         let explored = record.explorePct.map { "\($0)%" }
-        let title = record.meaningfulZone ?? appLocalized("playerShare.session.fallbackTitle", locale: locale)
+        let title = zone ?? record.meaningfulZone ?? appLocalized("playerShare.session.fallbackTitle", locale: locale)
         // As the shared link: the first and last tenth are left out, so the picture shows neither where the walk began nor
         // where it ended (often the player's home). A track that cannot be cut is not drawn.
         let shown: [RoamHistoryPoint] = RoamWalkShareTrim.trim(record.track, percent: RoamWalkShareTrim.defaultPercent)?.track ?? []

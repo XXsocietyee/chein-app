@@ -204,6 +204,18 @@ import UIKit
         XCTAssertEqual(L04PassportLive.clockText(59), "0:00")
     }
 
+    /// A walk finished in the app keeps no zone on the phone: the server's names the row, the record and the picture.
+    func testTheServerZoneNamesTheRowAndThePicture() throws {
+        let json = #"{"sessionId":"9001","startedAt":1797796800000,"finishedAt":1797800580000,"zone":"上海市"}"#
+        let fact = try JSONDecoder().decode(RoamPassportHistoryFact.self, from: Data(json.utf8))
+        XCTAssertEqual(L04PassportLive.run(fact, local: nil).zone, "上海市")
+        XCTAssertEqual(L04RecordLiveRead.server(id: fact.id, fact: fact, local: nil).zone, "上海市")
+        let fields: [String: Any] = ["ts": Int64(1_797_796_800_000), "serverSessionID": 9001]
+        let record = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
+        let zh = Locale(identifier: "zh_CN")
+        XCTAssertEqual(RoamSessionShareSheet.card(record, scan: nil, locale: zh, zone: "上海市").title, "上海市")
+    }
+
     /// QA-261: a walk with no track draws no route (real or illustrated), and no QR without a created share link.
     func testFootprintCardWithoutTrackOrLinkDrawsNeitherRouteNorQR() throws {
         let fields: [String: Any] = ["ts": Int64(1_797_796_800_000), "distance": 1.2, "track": [], "pois": [], "photos": []]

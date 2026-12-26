@@ -176,12 +176,13 @@ import L04Passport
 
     /// QA-260: a server-listed walk opens the server record (`roam-record/server:<id>`, the same
     /// `api/roam/passport/record` fact the detail reads), dated by its start like the detail page, and its duration
-    /// is the detail's h:mm, so the row and the detail never disagree. The device record only adds zone, medals, stamps.
+    /// is the detail's h:mm, so the row and the detail never disagree. The server's zone names the walk (as the mini-program's
+    /// `merge`); the device record adds medals, stamps, and its zone when the server sent none.
     static func run(_ fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRun {
         let seconds: Int? = fact.durationSeconds.map { clamp($0) }
         let medals: [String] = local.map { run($0).medals } ?? []
         let started: Int64? = fact.startedAt.flatMap { $0 > 0 ? $0 : nil }
-        return L04LiveRun(id: fact.id, zone: local?.meaningfulZone, recordedAtMs: started ?? fact.timestamp,
+        return L04LiveRun(id: fact.id, zone: fact.zone ?? local?.meaningfulZone, recordedAtMs: started ?? fact.timestamp,
                           kilometers: fact.distanceKM, shops: fact.shops.map { clamp($0) },
                           duration: seconds.map(Self.clockText),
                           seconds: seconds, medals: medals, stamps: local?.photos.count ?? 0)
@@ -665,30 +666,54 @@ import L04Passport
         // city-stamp: every way in asks CheinCityStampGate.isOpen (the same answer as l04CityStampEnabled).
         CheinData.register((any CheinCityStampGateData).self, passport as any CheinCityStampGateData)
         CheinData.register(RecordShareData.self, RecordShareLive(session: session) as RecordShareData)
+        let named = L04RecordNamed()
         // roam-record (std-roam-1223): the native record page reads the same facts as RoamPassportRecordView /
         // RoamHistoryDetailView did.
         CheinData.register(L04RecordData.self, L04RecordLive(read: { [weak session] id in
-            await L04RecordLiveRead.read(session: session, id: id)
+            let answer = await L04RecordLiveRead.read(session: session, id: id)
+            named.keep(answer)
+            return answer
         }, picture: { [weak session] runID in
             // 存成图片: the same picture card the old record screen saved (RoamHistoryDetailView → RoamSessionShareSheet).
-            AnyView(L04RecordPictureSheet(session: session, timestamp: Int64(runID) ?? 0))
+            AnyView(L04RecordPictureSheet(session: session, timestamp: Int64(runID) ?? 0, zone: named.zone(runID)))
         }) as L04RecordData)
     }
 }
 
 // MARK: - roam-record (std-roam-1223)
 
+/// The name of the walk whose record was read last, so 存成图片 carries the same name as the page it is opened from.
+/// This phone's own record of a walk has no zone (`RoamLiveSessionController.archive`).
+@MainActor final class L04RecordNamed {
+    private var runID: String?
+    private var name: String?
+
+    func keep(_ answer: L04RecordRead) {
+        guard case .loaded(let record) = answer else {
+            runID = nil
+            name = nil
+            return
+        }
+        runID = record.shareRunID
+        name = record.zone
+    }
+
+    func zone(_ id: String) -> String? { runID == id ? name : nil }
+}
+
 /// 存成图片 on the native record page: this phone's walk as the old screen's picture card, no share link.
 @MainActor struct L04RecordPictureSheet: View {
     weak var session: AppSession?
     let timestamp: Int64
+    /// The page's name of the walk; nil keeps this phone's own.
+    var zone: String? = nil
     @State private var record: RoamHistoryRecord?
     @State private var missing = false
 
     var body: some View {
         Group {
             if let record {
-                RoamSessionShareSheet(record: record, publishesLink: false)
+                RoamSessionShareSheet(record: record, publishesLink: false, zone: zone)
             } else if missing {
                 Text("roam.session.openFailed")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -764,7 +789,7 @@ import L04Passport
         return L04LiveRecord(
             id: id,
             shareRunID: local.map { String($0.ts) },
-            zone: local?.meaningfulZone,
+            zone: fact.zone ?? local?.meaningfulZone,
             startedAtMs: start ?? fact.timestamp,
             kilometers: fact.distanceKM,
             seconds: fact.durationSeconds.map { Int(clamping: max(0, $0)) },

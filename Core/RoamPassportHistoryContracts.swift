@@ -62,6 +62,8 @@ public struct RoamPassportHistoryFact: Decodable, Equatable, Identifiable {
     public let finishedAt: Int64?
     public let distanceM: Int64?
     public let shops: Int64?
+    /// The city the server resolved from the walk's start (`RoamPassportReadService.project`). Optional display text.
+    public let zone: String?
     public let track: [RoamHistoryPoint]
     public var distanceKM: Double? { distanceM.map { Double($0) / 1000 } }
     public var durationSeconds: Int64? {
@@ -72,7 +74,7 @@ public struct RoamPassportHistoryFact: Decodable, Equatable, Identifiable {
         if let finishedAt, finishedAt > 0 { return finishedAt }
         return startedAt ?? 0
     }
-    enum CodingKeys: String, CodingKey { case sessionId, startedAt, finishedAt, distanceM, shops, track }
+    enum CodingKeys: String, CodingKey { case sessionId, startedAt, finishedAt, distanceM, shops, zone, track }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sessionID = try c.decode(String.self, forKey: .sessionId)
@@ -81,12 +83,20 @@ public struct RoamPassportHistoryFact: Decodable, Equatable, Identifiable {
         finishedAt = try RoamPassportHistoryContract.count(c, .finishedAt)
         distanceM = try RoamPassportHistoryContract.count(c, .distanceM)
         shops = try RoamPassportHistoryContract.count(c, .shops)
+        // As the mini-program's `fact`: only a non-blank text is a name; anything else leaves the walk unnamed.
+        let name: String? = try? c.decode(String.self, forKey: .zone)
+        zone = Self.zoneName(name)
         // Original mini serverTrack rejects the entire malformed optional track. It does not
         // manufacture geometry from counts, timestamps, POIs, or another session.
         if let pairs = try? c.decode([[Double]].self, forKey: .track),
            pairs.allSatisfy({ $0.count == 2 && RoamCoordinate(latitude: $0[0], longitude: $0[1]) != nil }) {
             track = pairs.map { RoamHistoryPoint(coordinate: RoamCoordinate(latitude: $0[0], longitude: $0[1])!) }
         } else { track = [] }
+    }
+    /// 这片街区 is the mini-program's placeholder, never a place name (`RoamHistoryRecord.meaningfulZone`).
+    static func zoneName(_ raw: String?) -> String? {
+        guard let name = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty, name != "这片街区" else { return nil }
+        return name
     }
 }
 
