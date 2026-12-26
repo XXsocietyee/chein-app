@@ -75,13 +75,21 @@ extension L09ClubOfficeLive: L09CheckinData {
             operatorName: facts.operatorName,
             railStep: facts.rail.refunded ? -1 : step,
             refunded: facts.rail.refunded,
-            memberID: (memberID ?? 0) > 0 ? memberID : nil
+            memberID: (memberID ?? 0) > 0 ? memberID : nil,
+            timeZoneID: Self.l09CheckinField(value["timezone"]),
+            sessionStartUtc: Self.l09CheckinField(value["startAtUtc"])
         )
     }
 
     /// The server's own time text (China time); the page writes it in the approved forms and the phone's zone.
     private static func l09CheckinTime(_ text: String) -> String {
         text
+    }
+
+    /// An optional text field: nil when absent, blank or not text.
+    private static func l09CheckinField(_ value: ClubGovernanceValue) -> String? {
+        let text: String = value.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
     }
 }
 

@@ -146,7 +146,11 @@ public struct WalletSeatInvitation: Equatable, Sendable {
     public let title: String
     public let coverURL: String
     public let usableUntil: String
-    public init(invitationID: String, ownerID: String, ownerType: Int, topicID: String?, title: String, coverURL: String, usableUntil: String) {
+    /// Optional (us-event-timezone-20261224): the place's IANA zone and `usableUntil` as a UTC moment; nil when absent.
+    public let timezone: String?
+    public let usableUntilUtc: String?
+    public init(invitationID: String, ownerID: String, ownerType: Int, topicID: String?, title: String, coverURL: String, usableUntil: String,
+                timezone: String? = nil, usableUntilUtc: String? = nil) {
         self.invitationID = invitationID
         self.ownerID = ownerID
         self.ownerType = ownerType
@@ -154,6 +158,8 @@ public struct WalletSeatInvitation: Equatable, Sendable {
         self.title = title
         self.coverURL = coverURL
         self.usableUntil = usableUntil
+        self.timezone = timezone
+        self.usableUntilUtc = usableUntilUtc
     }
 }
 
@@ -216,7 +222,8 @@ public struct WalletSeatInvitationSource {
         return WalletSeatInvitation(
             invitationID: invitationID, ownerID: ownerID, ownerType: ownerType,
             topicID: text(row["topicId"]), title: text(row["topicName"]) ?? "",
-            coverURL: text(row["topicCover"]) ?? "", usableUntil: text(row["usableUntil"]) ?? "")
+            coverURL: text(row["topicCover"]) ?? "", usableUntil: text(row["usableUntil"]) ?? "",
+            timezone: onlyText(row["timezone"]), usableUntilUtc: onlyText(row["usableUntilUtc"]))
     }
     private static func text(_ value: Any?) -> String? {
         if let text = value as? String {
@@ -225,6 +232,11 @@ public struct WalletSeatInvitationSource {
         }
         if let number = value as? NSNumber, CFGetTypeID(number as CFTypeRef) != CFBooleanGetTypeID() { return number.stringValue }
         return nil
+    }
+    /// A string field only (a number is not a zone or a moment): trimmed, nil when blank or absent.
+    private static func onlyText(_ value: Any?) -> String? {
+        guard let string = value as? String else { return nil }
+        return text(string)
     }
     private static func int(_ value: Any?) -> Int? {
         if let number = value as? Int { return number }

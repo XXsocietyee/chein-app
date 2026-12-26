@@ -120,9 +120,14 @@ public struct TeamSessionFacts: Decodable, Equatable {
     public let name: String?
     public let startDate: NearbyServerTime?
     public let placeName: String?
-    enum CodingKeys: String, CodingKey { case activityId, name, startDate, placeName }
-    public init(activityID: Int?, name: String?, startDate: NearbyServerTime?, placeName: String?) {
+    /// Optional (us-event-timezone-20261224): `timezone` and `startAtUtc`; nil when absent (keep today's text).
+    public let timezone: String?
+    public let startAtUtc: String?
+    enum CodingKeys: String, CodingKey { case activityId, name, startDate, placeName, timezone, startAtUtc }
+    public init(activityID: Int?, name: String?, startDate: NearbyServerTime?, placeName: String?,
+                timezone: String? = nil, startAtUtc: String? = nil) {
         self.activityID = activityID; self.name = name; self.startDate = startDate; self.placeName = placeName
+        self.timezone = timezone; self.startAtUtc = startAtUtc
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -131,6 +136,8 @@ public struct TeamSessionFacts: Decodable, Equatable {
         name = Self.text(c, .name)
         placeName = Self.text(c, .placeName)
         startDate = try? c.decodeIfPresent(NearbyServerTime.self, forKey: .startDate)
+        timezone = Self.text(c, .timezone)
+        startAtUtc = Self.text(c, .startAtUtc)
     }
     private static func text(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {
         let raw: String? = try? c.decodeIfPresent(String.self, forKey: key)

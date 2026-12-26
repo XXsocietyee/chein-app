@@ -205,7 +205,7 @@ struct PickupTeamsView: View {
             needsTicket: row.needsTicket,
             distance: L10LiveCopy.distance(row.distanceMeters, lang: lang),
             activityID: row.activityID,
-            sessionLine: row.activityID == nil ? nil : L10LiveCopy.sessionLine(name: row.activityName, start: row.start, lang: lang)
+            sessionLine: row.activityID == nil ? nil : L10LiveCopy.sessionLine(name: row.activityName, start: row.start, lang: lang, place: row.placeZone)
         )
     }
 

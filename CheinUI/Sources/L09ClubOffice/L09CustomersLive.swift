@@ -176,9 +176,9 @@ enum L09CustomersLive {
                 summary = CheinCopy(zh: "待核销 \(row.pendingCount) 张", en: "\(row.pendingCount) awaiting redemption")
             }
         } else if let day = row.lastVisit {
-            summary = CheinCopy(zh: "核销 \(row.verifiedCount) 次 · 最近 \(day)", en: "Redeemed \(row.verifiedCount) times · Last \(day)")
+            summary = CheinCopy(zh: "核销 \(row.verifiedCount) 次 · 最近 \(day)", en: "Redeemed \(cheinCount(row.verifiedCount, "time", "times")) · Last \(day)")
         } else {
-            summary = CheinCopy(zh: "核销 \(row.verifiedCount) 次", en: "Redeemed \(row.verifiedCount) times")
+            summary = CheinCopy(zh: "核销 \(row.verifiedCount) 次", en: "Redeemed \(cheinCount(row.verifiedCount, "time", "times"))")
         }
         let sub: String = row.subText ?? ""
         return ClubCustomer(

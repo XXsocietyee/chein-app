@@ -129,9 +129,10 @@ final class L10TeamsLive: L10TeamsData {
                 needsTicket: !team.viewerHasTicket,
                 activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
                 activityName: team.activityName.isEmpty ? nil : team.activityName,
-                // A server text without a zone is China time.
-                start: team.startDate?.date(timeZone: CheinZone.beijing),
-                leaderAvatar: team.leaderAvatar.isEmpty ? nil : URL(string: team.leaderAvatar)
+                // A server text without a zone is China time; with the place's zone, the UTC moment when sent.
+                start: Self.teamStart(team.startDate, utc: team.placeTime.startAtUtc, timezone: team.placeTime.timezone),
+                leaderAvatar: team.leaderAvatar.isEmpty ? nil : URL(string: team.leaderAvatar),
+                placeZone: CheinPlaceTime.zone(team.placeTime.timezone)
             )
         }
         return rows.isEmpty ? .empty : .loaded(rows)
@@ -446,8 +447,16 @@ final class L10TeamsLive: L10TeamsData {
     /// text has no zone). Nil when the server sent none.
     static func session(_ facts: TeamSessionFacts?) -> L10TeamSessionData? {
         guard let facts else { return nil }
-        let start: Date? = facts.startDate?.date(timeZone: CheinZone.beijing)
-        return L10TeamSessionData(activityID: facts.activityID, name: facts.name, start: start, placeName: facts.placeName)
+        let start: Date? = teamStart(facts.startDate, utc: facts.startAtUtc, timezone: facts.timezone)
+        return L10TeamSessionData(activityID: facts.activityID, name: facts.name, start: start, placeName: facts.placeName,
+                                  placeZone: CheinPlaceTime.zone(facts.timezone))
+    }
+
+    /// A team's start: the server's text in China time, as today; with a known place zone, the UTC moment when it reads.
+    static func teamStart(_ text: NearbyServerTime?, utc: String?, timezone: String?) -> Date? {
+        let china: Date? = text?.date(timeZone: CheinZone.beijing)
+        guard CheinPlaceTime.zone(timezone) != nil, let moment = CheinPlaceTime.utcMoment(utc) else { return china }
+        return moment
     }
 
     static func phase(_ status: TeamStatus) -> L10TeamPhase? {

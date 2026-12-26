@@ -80,21 +80,30 @@ enum L10LiveCopy {
     /// Nil without a name (a team without `activityId` has no line).
     /// The HTML's own forms (`周五 19:30`, `12月27日 19:30`; `Fri 19:30`, `Dec 27 19:30`), in the event's zone
     /// (`CheinZone.eventFallback`): no other separator than the HTML's.
+    /// With the place's zone (`place`, from the row's `timezone`) the time is the place's, with its short name when the
+    /// phone's offset differs; without one it is exactly today's.
     static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date(),
-                            zone: TimeZone = CheinZone.eventFallback()) -> String? {
+                            zone: TimeZone = CheinZone.eventFallback(), place: TimeZone? = nil,
+                            phone: TimeZone = CheinZone.player) -> String? {
         guard let name, !name.isEmpty else { return nil }
         guard let start else { return name }
         let format = DateFormatter()
         format.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
         format.calendar = Calendar(identifier: .gregorian)
-        format.timeZone = CheinZone.fixed(zone)
+        format.timeZone = CheinZone.fixed(place ?? zone)
         let soon: Bool = start > now.addingTimeInterval(-12 * 3600) && start < now.addingTimeInterval(6 * 24 * 3600)
         if lang == .en {
             format.dateFormat = soon ? "EEE HH:mm" : "MMM d HH:mm"
         } else {
             format.dateFormat = soon ? "EEE HH:mm" : "M月d日 HH:mm"
         }
-        return "\(name) · \(format.string(from: start))"
+        return "\(name) · \(format.string(from: start))\(zoneSuffix(start, place: place, phone: phone))"
+    }
+
+    /// ` PST` after a team time when the place's zone is known and its offset at `start` is not the phone's; else empty.
+    static func zoneSuffix(_ start: Date, place: TimeZone?, phone: TimeZone = CheinZone.player) -> String {
+        guard let place, CheinPlaceTime.needsZoneName(place: place, phone: phone, at: start) else { return "" }
+        return " " + CheinPlaceTime.shortName(place, at: start)
     }
 
     /// 320 米 / 1.2 公里 in Chinese (zzz-pickup-teams.js), 320 m / 1.2 km in English.
@@ -199,16 +208,15 @@ enum L10Refusal {
         return sentences.first { (entry: (String, CheinCopy)) -> Bool in message.contains(entry.0) }?.1
     }
 
-    /// The reason in our own words; a reason the app doesn't know as the server wrote it, in the language it is written
-    /// in (the other language says `general`). Never a code, a raw error or a long text.
+    /// The reason in our own words; a short Chinese reason the app doesn't know as the server wrote it on the Chinese
+    /// page, our own `general` on the English page. Never a code, a raw error or a text over 80 characters.
     static func words(code: String?, message: String?, else general: CheinCopy) -> CheinCopy {
         if let known = line(code: code, message: message) { return known }
         let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let low: String = text.lowercased()
         guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
         if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
-        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
-        return CheinCopy(zh: general.zh, en: text)
+        return general
     }
 
     private static func hasChinese(_ text: String) -> Bool {

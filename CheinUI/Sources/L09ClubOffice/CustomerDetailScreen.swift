@@ -281,7 +281,7 @@ struct CustomerDetailScreen: View {
             .padding(.top, CheinRadius.xs)
 
             L09SettlementSection(CheinCopy(zh: "客户概览", en: "Customer overview"))
-            L09Stats(items: stats)
+            L09Stats(items: stats, stacksLarge: true)
                 .padding(.top, CheinRadius.xs)
 
             L09SettlementSection(CheinCopy(zh: "参与记录", en: "Participation history"))
