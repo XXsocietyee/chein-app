@@ -868,6 +868,7 @@ struct BlockedUsersView: View {
                     } else if CheinSafety.data != nil && liveRows == nil {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                            .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
                     } else if state == "empty" || people.isEmpty {
                         L06PeopleEmpty(
                             icon: "lock",
