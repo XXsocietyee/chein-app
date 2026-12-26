@@ -31,14 +31,12 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), journeyRewardsTool(run),
-                         backpackTool(run), storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
-        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), tradeTool(run),
-                         plansTool(run), characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run)]
-        run.lastTools = [runTool(run), leadTool(run), teamTool(run), trailTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
-        run.lastTools = [runTool(run), treeBookTool(snapshot), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run),
-                         xmasCardTool(snapshot)]
-            .compactMap { $0 }
+        let rows: [L19LiveTool?] = [
+            runTool(run), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), cluesTool(run), casebookTool(run),
+            journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
+            characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run), xmasCardTool(snapshot)
+        ]
+        run.lastTools = rows.compactMap { $0 }
         return run.lastTools
     }
 
@@ -56,8 +54,6 @@ import QuestifyCore
         case .lead: page = leadPage(session, runtime)
         case .trail: page = trailPage(run)
         case .treeBook: page = treeBookPage(runtime)
-        case .clues: page = cluesPage(run, runtime)
-        case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
         case .trade: page = tradePage(session, run)
         case .plans: page = plansPage(session, run, runtime)
@@ -105,7 +101,6 @@ import QuestifyCore
         AnyView(PlayLiveRunPage(model: runtime))
     }
 
-    // MARK: 本局线索 (the player's game with its commands, and 线索册: collected clues and evidence cards)
     // MARK: 队伍 (PlayLiveTeamTools.swift)
 
     /// Only while the server names this player's team and its members.
@@ -173,7 +168,7 @@ import QuestifyCore
         return AnyView(PlayLiveXmasCardRow(model: runtime))
     }
 
-    // MARK: 本局线索 (线索册: collected clues and evidence cards)
+    // MARK: 本局线索 (the player's game with its commands, and 线索册: collected clues and evidence cards)
 
     private func cluesTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         let clues = run.backpack?.displayedBackpack?.clues ?? []

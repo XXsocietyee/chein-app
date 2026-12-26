@@ -59,10 +59,8 @@ class GamesLiveTools1226(unittest.TestCase):
         ids = re.findall(r'^    case (\w+)$', read(PACKAGE + 'L19LiveTools.swift').split('enum L19LiveToolID', 1)[1].split('\n}\n', 1)[0], re.M)
         self.assertTrue(ids)
         page = func(self.tools, 'page')
-        rows = self.tools + read('App/PlayLiveStoryTools.swift')
-        tools = self.tools + read('App/PlayLiveExchangeTools.swift')
+        tools = self.tools + read('App/PlayLiveStoryTools.swift') + read('App/PlayLiveExchangeTools.swift')
         for name in ids:
-            self.assertIn('L19LiveTool(id: .%s,' % name, rows, name)
             self.assertIn('L19LiveTool(id: .%s,' % name, tools, name)
             self.assertIn('case .%s: page = ' % name, page, name)
 
