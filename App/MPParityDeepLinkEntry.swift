@@ -246,6 +246,7 @@ enum NotificationTapPage {
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
     static let placePage = "subpackageRoam/poi-detail/index"
+    static let xmasCityPage = "subpackageJourney/pages/xmas/city/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -616,10 +617,7 @@ enum NotificationTapPage {
         "subpackageA/pages/infomation/infomation": Row(page: "info-guide"),
         "subpackageA/pages/infomationdetail/infomationdetail": Row(page: "info-guide", details: [Detail(key: "id", page: "info-detail", param: "id")]),
         "subpackageMember/report-mine/index": Row(page: "report-list"),
-        // 圣诞寻树: the city page takes no city from outside (`L05Entry.resolve`), and only the city list knows whether the
-        // season is on, so the share of one city opens the list.
         "subpackageJourney/pages/xmas/index": Row(page: "journey-xmas"),
-        "subpackageJourney/pages/xmas/city/index": Row(page: "journey-xmas"),
 
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
@@ -695,6 +693,7 @@ enum NotificationTapPage {
         if path == circlePage { return circle(query) }
         if path == challengePage { return challenge(query) }
         if path == placePage { return place(query) }
+        if path == xmasCityPage { return xmasCity(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -840,6 +839,18 @@ enum NotificationTapPage {
         guard let id = digits(query["poiId"]) ?? digits(query["id"]) else { return nil }
         return CheinOpenRequest(page: "poi-detail", params: ["id": id])
     }
+
+    /// links-1226c: 圣诞寻树 of one city (MP xmas/city/index.js `?city=`), only a city of the app's catalogue; any other word
+    /// opens the city list, as there. Both pages go to 首页 themselves when the season is over.
+    static func xmasCity(_ query: [String: String]) -> CheinOpenRequest {
+        guard let city = query["city"], xmasCities.contains(city) else { return CheinOpenRequest(page: "journey-xmas") }
+        return CheinOpenRequest(page: "journey-xmas-city", params: ["city": city])
+    }
+
+    static let xmasCities: Set<String> = {
+        let cities: [XmasCity] = XmasHuntCatalogSource.bundled()?.cities ?? []
+        return Set(cities.map(\.id))
+    }()
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.
     static func sharedSettle(_ query: [String: String]) -> CheinOpenRequest? {

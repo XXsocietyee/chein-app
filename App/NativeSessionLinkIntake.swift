@@ -469,7 +469,7 @@ enum NativeSessionLinkPage {
     /// links-1226c: pages the mini-program shares with a key that Core (`MiniProgramPageLink`) refuses: page → that key.
     static let sharedKeys: [String: String] = [
         NotificationTapPage.placePage: "merchantId",
-        "subpackageJourney/pages/xmas/city/index": "city"
+        NotificationTapPage.xmasCityPage: "city"
     ]
 
     /// The page of such a share, as `chein://mp/<page>?…` or on the verified origin (also under `/app` and `/app/mp`), with

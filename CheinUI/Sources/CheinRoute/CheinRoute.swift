@@ -164,8 +164,9 @@ public enum CheinSessionPage {
         let parts: [String] = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 2 || parts.count == 3, parts[0] == "member-profile",
               let id = Int(parts[1]), id > 0, String(id) == parts[1] else { return nil }
-        guard parts.count == 3 else { return (id, nil) }
-        return memberTabs.contains(parts[2]) ? (id, parts[2]) : nil
+        guard parts.count == 3 else { return (id: id, tab: nil) }
+        guard memberTabs.contains(parts[2]) else { return nil }
+        return (id: id, tab: parts[2])
     }
 
     /// `member-profile` with a live member id (`params["id"]`, digits only) and maybe its `tab`, from any lane; nil otherwise.

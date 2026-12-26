@@ -25,6 +25,7 @@ NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord'}
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}, 'city-stamp': {'kind', 'place'}},
+    'L05Journey': {'journey-xmas-city': {'city'}},
     'L10Teams': {'club-topic-detail': {'topicId', 'clubId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'},
                  'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
@@ -175,6 +176,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         root = read(APP_ROOT)
         self.assertIn('case "poi-detail": keys = ["id", "poiId", "merchantId"]', root)
         self.assertIn('case "citynode-code": keys = ["poiId"]', root)
+        self.assertIn('case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))', root)
         self.assertIn('case "poi-challenge": keys = ["poiId"]', root)
         self.assertIn('if id == "ticket-wallet" {\n            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }', root)
         self.assertIn('guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }', root)
