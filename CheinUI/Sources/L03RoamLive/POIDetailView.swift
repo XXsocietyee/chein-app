@@ -428,7 +428,7 @@ struct POIDetailPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(review.name.text(lang) + "，" + starsText(review.stars) + "，" + review.body.text(lang))
+                    .accessibilityLabel([review.name.text(lang), starsText(review.stars), review.body.text(lang)].joined(separator: L03Text.comma(lang)))
                     if review.mine {
                         Button { confirmDelete(review) } label: {
                             Image(systemName: "trash")

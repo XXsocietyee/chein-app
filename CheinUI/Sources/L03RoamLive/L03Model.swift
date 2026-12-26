@@ -354,6 +354,9 @@ enum L03Data {
 }
 
 enum L03Text {
+    /// Between the parts of a VoiceOver name.
+    static func comma(_ lang: CheinLang) -> String { lang == .en ? ", " : "，" }
+
     static let start = CheinCopy(zh: "开始漫游", en: "Start roaming")
     static let roaming = CheinCopy(zh: "漫游中", en: "Roaming")
     static let cityMap = CheinCopy(zh: "城市地图", en: "City map")

@@ -47,6 +47,12 @@ class English(unittest.TestCase):
             line = re.search(r"static let " + name + r" = .*", model)[0]
             self.assertNotRegex(line, r"\b[Ss]top\b")
 
+    def test_voiceover_names_take_the_comma_of_the_language(self):
+        for name in ("POIDetailLiveParts.swift", "POIDetailView.swift", "PlaceCardSheet.swift", "RoamNearbyView.swift"):
+            text = read(name)
+            self.assertIn("L03Text.comma(lang)", text, name)
+            self.assertNotIn('"，"', text, name)
+
     def test_the_list_page_is_named_in_the_plural(self):
         self.assertIn('routes = CheinCopy(zh: "官方线路", en: "Official routes")', read("L03Model.swift"))
 

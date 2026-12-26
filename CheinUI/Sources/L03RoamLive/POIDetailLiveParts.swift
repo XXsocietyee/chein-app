@@ -553,7 +553,7 @@ struct L03LiveExtrasSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: "，"))
+            .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: L03Text.comma(lang)))
             let actions = L03ReviewSafetyRule.actions(review, viewerID: CheinSafety.data?.viewerID)
             if !actions.isEmpty {
                 L03ReviewMore(review: review, actions: actions, onBlock: { askBlock(review) }, onReport: { report(review) })

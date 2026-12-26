@@ -362,7 +362,7 @@ public struct PlaceCardSheet: View {
         .padding(.horizontal, PlaceCardMetric.side)
         .padding(.top, PlaceCardMetric.mapTop)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + L03Text.comma(lang) + place.name)
     }
 
     /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at

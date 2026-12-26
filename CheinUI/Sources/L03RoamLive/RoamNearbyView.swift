@@ -763,7 +763,7 @@ struct RoamNearbyPage: View {
 
     /// A card's VoiceOver name: every line it draws, without the empty ones.
     private func spoken(_ parts: String...) -> String {
-        parts.filter { !$0.isEmpty }.joined(separator: "，")
+        parts.filter { !$0.isEmpty }.joined(separator: L03Text.comma(lang))
     }
 
     /// `r.badge` of a team, on its card and its list row: the seats (3/4); without a known capacity 主题队伍.
