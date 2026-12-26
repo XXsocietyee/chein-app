@@ -16,7 +16,7 @@ import UIKit
     var openStop: ((Int) -> Void)? = nil
     /// The play page's picture reader (approved hosts only). Nil shows how many pictures a clue has.
     var imageReader: (any RetainedPublicImageReading)? = nil
-    @State private var tab = Tab.items
+    @State var tab = Tab.items
     @State private var defaultExternalGameStore = ExternalGameStore()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase

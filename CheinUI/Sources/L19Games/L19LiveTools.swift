@@ -14,6 +14,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 案件册, only for a run whose casebook holds something.
     case casebook
     case backpack
+    /// The run's tasks, their rewards and choices: the backpack page at its 任务 tab.
+    case storyTasks
     case teamBackpack
     case record
     case leaderboard

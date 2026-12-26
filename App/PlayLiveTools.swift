@@ -32,7 +32,7 @@ import QuestifyCore
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
         run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), backpackTool(run),
-                         teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+                         storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -44,7 +44,8 @@ import QuestifyCore
         case .run: page = runPage(runtime)
         case .clues: page = cluesPage(session, run, runtime)
         case .casebook: page = casebookPage(session, run)
-        case .backpack: page = backpackPage(session, run)
+        case .backpack: page = backpackPage(session, run, tab: .items)
+        case .storyTasks: page = backpackPage(session, run, tab: .game)
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
@@ -123,9 +124,9 @@ import QuestifyCore
         return L19LiveTool(id: .backpack, title: Self.words("playx.backpack.title"), subtitle: subtitle, symbol: "backpack")
     }
 
-    private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+    private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun, tab: PlayThemeBackpackView.Tab) -> AnyView? {
         run.backpack.map {
-            AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName, imageReader: session.journeyNarrativeImageReader))
+            AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName, imageReader: session.journeyNarrativeImageReader, tab: tab))
         }
     }
 
@@ -236,8 +237,10 @@ import QuestifyCore
             }
         }
         if let backpack {
+            let gap = PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: topicID)
             Task { [records] in
                 await backpack.refresh()
+                await story.lookTasks(hasThemeRun: backpack.displayedBackpack?.sessionID != nil, gap: gap)
                 // The records list theme sessions, so a play without one is not asked.
                 guard let records, records.rows.isEmpty, backpack.displayedBackpack?.sessionID != nil else { return }
                 await records.open()
@@ -271,13 +274,15 @@ private struct PlayLiveBackpackPage: View {
     let records: PlayThemeRecordsCoordinator?
     let title: String?
     let imageReader: (any RetainedPublicImageReading)?
+    /// The tab the page opens at.
+    let tab: PlayThemeBackpackView.Tab
     @Environment(\.externalGameSession) private var externalGameSession
     /// 打开任务: the tools sheet closes, then the stop opens on the live page.
     @Environment(\.l19OpenStop) private var openStop
 
     var body: some View {
         PlayThemeBackpackView(model: model, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL),
-                              resultDestination: result, openStop: openStop, imageReader: imageReader)
+                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab)
     }
 
     private var result: (() -> AnyView)? {
