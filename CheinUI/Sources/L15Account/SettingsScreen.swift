@@ -129,7 +129,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", action: clearCache)
                         }
                         AccountGroup(rise: 4) {
-                            AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
+                            AccountRow(title: C("小组件", "Widgets"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
                             // The tour (onb-hero … onb-account) has no live district, no stamp sync and no permission step yet:
                             // in Release it would show sample districts and promise a backup that does not exist (page standard 12-22, E).
                             if L15SettingsSource.data == nil {
@@ -171,8 +171,7 @@ struct SettingsScreen: View {
                         if phase != "signed-out" {
                             // `.group.r5-out`: one destructive row, 48 pt below.
                             AccountGroup(rise: 7) {
-                                AccountRow(title: C("退出登录", "Sign out"), showsChevron: false, destructive: true, action: askSignOut)
-                                    .accessibilityIdentifier("settings.signOut")
+                                signOutRow
                             }
                             .padding(.top, CheinSpace.cardGap)
                             .padding(.bottom, 48)
@@ -251,6 +250,23 @@ struct SettingsScreen: View {
             howto()
         }
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// `.r5-out .cell`: the red title in the middle of a 62 pt row.
+    private var signOutRow: some View {
+        Button(action: askSignOut) {
+            Text(hub.text(C("退出登录", "Sign out")))
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinPaper.danger)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, AccountMetrics.tight)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(AccountPressStyle())
+        .accessibilityIdentifier("settings.signOut")
     }
 
     /// The HTML's five notification switches: preview and review host only (they save nowhere).
@@ -724,7 +740,7 @@ private struct AIHistorySheet: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .background(CheinPaper.raised, in: RoundedRectangle(cornerRadius: AccountMetrics.groupRadius, style: .continuous))
                     .padding(.horizontal, CheinPaper.side)
                     .privacySensitive()
                     foot(days: model.retentionDays)
@@ -903,6 +919,10 @@ private struct GovernanceSheet: View {
     @State private var reasons: [String: String] = [:]
     /// The record whose appeal is on its way.
     @State private var appealing: String?
+    /// Records whose form is open (提交申诉 opens it, 取消 closes it).
+    @State private var appealOpen: Set<String> = []
+    /// Records that were sent without a reason: the line stands under the field.
+    @State private var appealMissing: Set<String> = []
 
     init(mode: String) {
         let live = L15SettingsSource.data != nil
@@ -934,23 +954,36 @@ private struct GovernanceSheet: View {
                             record(row)
                         }
                     }
+                    .padding(.vertical, 6)
                     .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
-                    if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
-                        CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
-                            dismiss()
-                            hub.go(CheinLink.to("appeal"))
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                    }
+                    if typeSize.isAccessibilitySize { appealsButton }
                 }
             }
             .padding(.bottom, CheinSpace.side)
+        }
+        // `.tall-dock`: 查看我的申诉 stays at the bottom of the sheet.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if listing && !typeSize.isAccessibilitySize {
+                appealsButton
+                    .padding(.vertical, AccountMetrics.hair)
+                    .background(CheinColor.sheet)
+            }
         }
         // The appeal reason field: a scroll closes the keyboard.
         .scrollDismissesKeyboard(.interactively)
         .cheinSheetBar(hub.text(C("帖文处置与申诉", "Post actions & appeals")), close: dismiss)
         .task { await loadLive() }
+    }
+
+    @ViewBuilder private var appealsButton: some View {
+        if L15SettingsSource.data?.settingsHelpAvailable("appeal") ?? true {
+            CheinButton(hub.text(C("查看我的申诉", "View my appeals"))) {
+                dismiss()
+                hub.go(CheinLink.to("appeal"))
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
     }
 
     /// Live read of my dispositions; the list, the empty state, sign-in or an honest error, never sample rows.
@@ -1021,22 +1054,24 @@ private struct GovernanceSheet: View {
     }
 
     private func record(_ row: GovRecord) -> some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+        VStack(alignment: .leading, spacing: 2) {
             // At accessibility sizes the status stands under the type, and 取消 over 提交 (`appealForm`).
             AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight, alignment: .firstTextBaseline).callAsFunction {
                 Text(hub.text(row.type))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(hub.text(row.label))
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.caption, weight: .medium))
                     .foregroundStyle(toneColor(row.tone))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, AccountMetrics.hair)
+                    .padding(.horizontal, PrivacyMetrics.chipSide)
                     .padding(.vertical, 4)
+                    .frame(minHeight: PrivacyMetrics.chipHeight)
                     .background(toneColor(row.tone).opacity(0.14), in: Capsule())
             }
+            .padding(.bottom, 2)
             .accessibilityElement(children: .combine)
             Text(hub.text(row.meta))
                 .font(.chein(.caption))
@@ -1045,26 +1080,61 @@ private struct GovernanceSheet: View {
             if let note = row.note {
                 Text(hub.text(note))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let reason = row.reason {
                 Text(hub.text(C("复核说明：\(reason.zh)", "Review note: \(reason.en)")))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if row.canAppeal {
-                appealForm(row.id)
+                if appealOpen.contains(row.id) {
+                    appealForm(row.id)
+                } else {
+                    appealStart(row)
+                }
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 18)
         .padding(.vertical, AccountMetrics.tight)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// `.g5-gov-form` closed: one small 提交申诉, which opens the form in the row.
+    private func appealStart(_ row: GovRecord) -> some View {
+        Button {
+            hub.pulse(.light)
+            withAnimation(CheinMotion.pop) { _ = appealOpen.insert(row.id) }
+        } label: {
+            Text(hub.text(C("提交申诉", "Submit appeal")))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, PrivacyMetrics.smallSide)
+                .frame(minHeight: PrivacyMetrics.smallButton)
+                .background(CheinColor.secondaryFill, in: Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityLabel(Text(hub.text(C("提交申诉，\(row.type.zh)", "Submit appeal, \(row.type.en)"))))
+        .padding(.top, 4)
+    }
+
+    private func closeForm(_ id: String) {
+        reasons[id] = nil
+        appealMissing.remove(id)
+        withAnimation(CheinMotion.pop) { _ = appealOpen.remove(id) }
+    }
+
     private func appealForm(_ id: String) -> some View {
-        let reason = Binding(get: { reasons[id] ?? "" }, set: { reasons[id] = String($0.prefix(500)) })
+        let reason = Binding(get: { reasons[id] ?? "" }, set: { next in
+            reasons[id] = String(next.prefix(500))
+            appealMissing.remove(id)
+        })
+        let count = reasons[id]?.count ?? 0
         return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             TextField(hub.text(C("写下申诉理由（仅文字）", "Write your reason (text only)")), text: reason, axis: .vertical)
                 .lineLimit(3...6)
@@ -1073,9 +1143,24 @@ private struct GovernanceSheet: View {
                 .padding(CheinRadius.s + 2)
                 .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
                 .disabled(appealing == id)
+            // `.member-hint.err` and `.member-count` under the field.
+            VStack(alignment: .leading, spacing: 6) {
+                if appealMissing.contains(id) {
+                    Text(hub.text(C("请写下申诉理由", "Please write your reason for the appeal")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.destructive)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(verbatim: "\(count)/500")
+                    .font(.chein(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel(Text(hub.text(C("已写 \(count) 字，最多 500 字", "\(count) of 500 characters"))))
+            }
             AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 Button {
-                    reasons[id] = nil
+                    closeForm(id)
                 } label: {
                     Text(hub.text(C("取消", "Cancel")))
                         .font(.chein(.footnote, weight: .semibold))
@@ -1103,7 +1188,8 @@ private struct GovernanceSheet: View {
     private func submitAppeal(_ id: String) {
         let trimmed = (reasons[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            hub.say(C("请写下申诉理由", "Please write your reason for the appeal"), haptic: .warning)
+            withAnimation(CheinMotion.pop) { _ = appealMissing.insert(id) }
+            hub.pulse(.warning)
             return
         }
         guard appealing == nil else { return }
@@ -1114,11 +1200,11 @@ private struct GovernanceSheet: View {
                 appealing = nil
                 switch result {
                 case .submitted:
-                    reasons[id] = nil
+                    closeForm(id)
                     hub.say(C("申诉已提交", "Appeal submitted"))
                     await loadLive()
                 case .unconfirmed(let message):
-                    reasons[id] = nil
+                    closeForm(id)
                     hub.say(L15ALive.serverCopy(message, or: C("提交结果暂未确认，请稍后刷新确认", "Submission not confirmed yet. Refresh later to check.")), haptic: .warning)
                     await loadLive()
                 case .failed(let message):
@@ -1136,7 +1222,7 @@ private struct GovernanceSheet: View {
             rows[index].note = C("复核完成前不是最终结论", "Not final until the review is done")
             rows[index].canAppeal = false
             rows[index].tone = .pending
-            reasons[id] = nil
+            closeForm(id)
             hub.say(C("申诉已提交", "Appeal submitted"))
         }
     }
@@ -1165,7 +1251,8 @@ private struct PrivacyLocationSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            // `.pad.gap12`.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing.")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1176,7 +1263,7 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
                 } label: {
                     Text(hub.text(C("查看《用户隐私保护指引》", "View “Privacy Guidelines”")))
-                        .font(.chein(.subhead, weight: .medium))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.accent)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1185,7 +1272,7 @@ private struct PrivacyLocationSheet: View {
                 .buttonStyle(LanePressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 Text(hub.text(C("更多隐私设置", "More privacy settings")))
-                    .font(.chein(.footnote, weight: .semibold))
+                    .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -1195,9 +1282,9 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("privacy"))
                 }
                 if managesAccount {
-                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
-                            .font(.chein(.footnote, weight: .semibold))
+                            .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
@@ -1211,18 +1298,11 @@ private struct PrivacyLocationSheet: View {
                         closePresence()
                     }
                     if presenceError {
-                        AccountBanner(
-                            tone: .failure,
-                            text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
-                            actionTitle: C("重试", "Retry"),
-                            busy: busy == "presence-retry"
-                        ) {
-                            closePresence()
-                        }
+                        hint(C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"), color: CheinColor.destructive)
                     }
-                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(hub.text(C("漫游定位", "Roam location")))
-                            .font(.chein(.footnote, weight: .semibold))
+                            .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
@@ -1239,14 +1319,7 @@ private struct PrivacyLocationSheet: View {
                         withdrawRoam()
                     }
                     if roamError {
-                        AccountBanner(
-                            tone: .failure,
-                            text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
-                            actionTitle: C("重试", "Retry"),
-                            busy: busy == "roam-retry"
-                        ) {
-                            withdrawRoam()
-                        }
+                        hint(C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"), color: CheinColor.textTertiary)
                     }
                 }
             }
@@ -1257,6 +1330,16 @@ private struct PrivacyLocationSheet: View {
 
     /// Both switches belong to the account on the server. A guest has none, so 关闭 and 撤回 could only fail.
     private var managesAccount: Bool { L15SettingsSource.data?.isSignedIn ?? true }
+
+    /// `.member-hint`: the line under the button that failed; the button itself sends the change again.
+    private func hint(_ copy: CheinCopy, color: Color) -> some View {
+        Text(hub.text(copy))
+            .font(.chein(.caption))
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side + 4)
+    }
 
     private func sheetButton(_ title: CheinCopy, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -1280,11 +1363,10 @@ private struct PrivacyLocationSheet: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// Live: `privacyDisableNearby()` on the server; 已关闭 only when it confirmed, else the banner says it failed and
+    /// Live: `privacyDisableNearby()` on the server; 已关闭 only when it confirmed, else the line under the button says it failed and
     /// nothing changes. Previews and the review host keep the timed sample.
     private func closePresence() {
-        let id: String = presenceError ? "presence-retry" : "presence"
-        run(id, write: { data in await data.privacyDisableNearby() }) { done in
+        run("presence", write: { data in await data.privacyDisableNearby() }) { done in
             presenceError = !done
             if done {
                 hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"))
@@ -1294,8 +1376,7 @@ private struct PrivacyLocationSheet: View {
 
     /// Live: `privacyWithdrawRoam()`, as the privacy page does; 已撤回 only when the server confirmed and tracking stopped.
     private func withdrawRoam() {
-        let id: String = roamError ? "roam-retry" : "roam"
-        run(id, write: { data in await data.privacyWithdrawRoam() }) { done in
+        run("roam", write: { data in await data.privacyWithdrawRoam() }) { done in
             roamError = !done
             if done {
                 hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
@@ -1331,8 +1412,8 @@ private struct PrivacyLocationSheet: View {
 }
 
 
-/// `.group.r5-me`: the account header row — 60 pt avatar, nickname, the passport line (护照 · N 枚印章 · Lv.N,
-/// 15 pt), chevron; 92 pt tall (settings reference 12-20).
+/// `.group.r5-me`: the account header row — 56 pt avatar, the nickname in 17 pt medium 16 pt beside it, the passport line
+/// (护照 · N 枚印章 · Lv.N, 15 pt), chevron; 92 pt tall, as the approved page renders it.
 struct SettingsMeHeader: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.cheinMe) private var me
@@ -1342,20 +1423,23 @@ struct SettingsMeHeader: View {
     var body: some View {
         AccountGroup(rise: 0, inset: 0) {
             Button(action: action) {
-                HStack(spacing: 14) {
+                HStack(spacing: CheinSpace.side) {
                     avatar
-                        .frame(width: 60, height: 60)
+                        .frame(width: 56, height: 56)
                         .clipShape(Circle())
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        // `.r5-me .tx b`: 19 pt semibold.
                         Text(verbatim: nickname)
-                            .font(.chein(.title3, weight: .semibold))
+                            .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinPaper.ink)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let line = passportLine {
                             Text(verbatim: line)
                                 .font(.chein(.subhead))
                                 .foregroundStyle(CheinPaper.ink2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .contentTransition(.numericText())
                         }
                     }

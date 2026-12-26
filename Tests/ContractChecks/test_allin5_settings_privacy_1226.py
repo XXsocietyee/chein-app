@@ -122,5 +122,34 @@ class ConsentRecord(unittest.TestCase):
         self.assertIn('detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记"', self.page)
 
 
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.page = read("SettingsScreen.swift")
+
+    def test_the_account_row_has_the_sizes_of_the_page(self):
+        header = func_body(self.page, "struct SettingsMeHeader: View")
+        self.assertIn(".frame(width: 56, height: 56)", header)
+        self.assertIn(".font(.chein(.body, weight: .medium))", header)
+
+    def test_sign_out_stands_in_the_middle(self):
+        row = func_body(self.page, "private var signOutRow: some View")
+        self.assertIn(".frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)", row)
+        self.assertNotIn("alignment: .leading", row)
+
+    def test_the_appeal_form_opens_from_its_button(self):
+        record = func_body(self.page, "private func record(_ row: GovRecord)")
+        self.assertLess(record.index("appealOpen.contains(row.id)"), record.index("appealForm(row.id)"))
+        self.assertIn("appealStart(row)", record)
+        form = func_body(self.page, "private func appealForm(")
+        self.assertIn("closeForm(id)", form)
+        self.assertIn("/500", form)
+        self.assertIn("appealMissing.contains(id)", form)
+
+    def test_a_failed_change_in_the_sheet_has_one_way_to_send_it_again(self):
+        sheet = self.page[self.page.index("private struct PrivacyLocationSheet"):self.page.index("struct SettingsMeHeader")]
+        self.assertNotIn("AccountBanner(", sheet)
+        self.assertEqual(sheet.count("hint(C("), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
