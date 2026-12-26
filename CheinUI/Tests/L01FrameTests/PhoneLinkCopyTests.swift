@@ -21,6 +21,11 @@ private let everyAsk: [L01PhoneLinkAsk] = [.join(maskedPhone: "138****8001"), .p
     #expect(L01PhoneLinkCopy.message(.contactOnly).en == "Please contact support. Nothing has changed yet.")
 }
 
+/// proto core/phone-link.js, frame 7: the line under 绑定手机号.
+@Test func phoneLinkSaysWhatTheNumberIsFor() {
+    #expect(L01PhoneLinkCopy.purpose == CheinCopy(zh: "用于支付和找回账号", en: "For payment and account recovery"))
+}
+
 @Test func phoneLinkJoinQuestionSpeaksTheMaskedNumberInGroups() {
     let spoken = L01PhoneLinkCopy.spokenMessage(everyAsk[0], .en)
     #expect(spoken.hasPrefix("1 3 8, 8 0 0 1 already has an account."))
