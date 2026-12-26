@@ -38,12 +38,16 @@ import L12Passes
 
     private final class RedeemStatusTransport: HTTPTransport {
         let reply: String?
+        let http: Int
         var sent = 0
-        init(reply: String?) { self.reply = reply }
+        init(reply: String?, http: Int = 200) {
+            self.reply = reply
+            self.http = http
+        }
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             sent += 1
             guard let reply else { throw URLError(.timedOut) }
-            return (Data(reply.utf8), 200)
+            return (Data(reply.utf8), http)
         }
     }
 
@@ -70,5 +74,13 @@ import L12Passes
         let open = try await redeemOpen(transport)
         XCTAssertNil(open)
         XCTAssertEqual(transport.sent, 1)
+    }
+
+    func testRedeemStatusAfterAServerErrorIsUnknownNotClosed() async throws {
+        let transport = RedeemStatusTransport(reply: "{\"code\":500}", http: 502)
+        let open = try await redeemOpen(transport)
+        XCTAssertNil(open)
+        let gateway = try await redeemOpen(RedeemStatusTransport(reply: "<html>bad gateway</html>"))
+        XCTAssertNil(gateway)
     }
 }
