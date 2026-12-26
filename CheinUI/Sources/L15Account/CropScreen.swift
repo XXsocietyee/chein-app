@@ -3,6 +3,27 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
+/// The geometry of a picked photo under the crop window: what the window shows is what is cut.
+enum CropWindow {
+    /// The photo's drawn width: 520 pt, or as wide as it takes to fill the window's height.
+    static func width(of photo: CGSize, window: CGFloat) -> CGFloat {
+        guard photo.width > 0, photo.height > 0 else { return AccountMetrics.cropImage }
+        return max(AccountMetrics.cropImage, window * photo.width / photo.height)
+    }
+
+    /// The distance to the photo's edges on each axis.
+    static func pan(drawn: CGSize, scale: CGFloat, window: CGFloat) -> CGSize {
+        CGSize(width: max(0, (drawn.width * scale - window) / 2), height: max(0, (drawn.height * scale - window) / 2))
+    }
+
+    /// The scale at which the window is a quarter of the photo's shorter side, the smallest cut the upload makes.
+    static func largestScale(drawn: CGSize, window: CGFloat) -> CGFloat {
+        let shorter = min(drawn.width, drawn.height)
+        guard shorter > 0 else { return AccountMetrics.cropMax }
+        return max(AccountMetrics.cropMin, min(AccountMetrics.cropMax, 4 * window / shorter))
+    }
+}
+
 struct CropScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
@@ -38,10 +59,19 @@ struct CropScreen: View {
     /// A live `from=hero` link has no cover to crop either (the cover is not part of the profile).
     private var liveMissing: Bool { L15ALive.data != nil && livePhoto == nil }
 
-    /// Drawn height of the source at 520 pt wide, keeping its own aspect.
+    /// The picked photo is on its way to the server.
+    private var sendingLive: Bool { L15ALive.data != nil && phase == "submitting" }
+
+    /// Drawn width of the source: 520 pt, more for a picked photo so wide that it would not fill the window's height.
+    private var drawnWidth: CGFloat {
+        guard let photo = livePhoto, photo.height > 0 else { return AccountMetrics.cropImage }
+        return CropWindow.width(of: CGSize(width: photo.width, height: photo.height), window: windowSide)
+    }
+
+    /// Drawn height of the source, keeping its own aspect.
     private var drawnHeight: CGFloat {
         if let photo = livePhoto, photo.width > 0 {
-            return AccountMetrics.cropImage * CGFloat(photo.height) / CGFloat(photo.width)
+            return drawnWidth * CGFloat(photo.height) / CGFloat(photo.width)
         }
         return hero ? AccountMetrics.cropImage * 386 / 520 : AccountMetrics.cropImage
     }
@@ -140,7 +170,7 @@ struct CropScreen: View {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
                 cropSource
                     // home-bg.jpg is 520 × 386, avatar.jpg is square: keep each source's own aspect at 520 pt wide.
-                    .frame(width: AccountMetrics.cropImage, height: drawnHeight)
+                    .frame(width: drawnWidth, height: drawnHeight)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(hub.text(C("待裁剪图片", "Image to crop"))))
                     // VoiceOver: the drag as four named actions (the zoom buttons stay below).
@@ -234,6 +264,32 @@ struct CropScreen: View {
         .stroke(CheinColor.textPrimary.opacity(AccountMetrics.cropGrid), lineWidth: AccountMetrics.rule)
     }
 
+    /// How far the source can move: a picked photo to its own edges, so the window never leaves it.
+    private func pan(at scale: CGFloat) -> CGSize {
+        guard livePhoto != nil else {
+            return CGSize(width: AccountMetrics.cropPan * scale, height: AccountMetrics.cropPan * scale)
+        }
+        return CropWindow.pan(drawn: CGSize(width: drawnWidth, height: drawnHeight), scale: scale, window: windowSide)
+    }
+
+    /// The upload takes a zoom of 4 at most, so a picked photo is not shown larger than it will be cut.
+    private var largestScale: CGFloat {
+        guard livePhoto != nil else { return AccountMetrics.cropMax }
+        return CropWindow.largestScale(drawn: CGSize(width: drawnWidth, height: drawnHeight), window: windowSide)
+    }
+
+    /// After zooming out, the photo comes back under the window.
+    private func settle() {
+        guard livePhoto != nil else { return }
+        let lim = pan(at: scale)
+        withAnimation(CheinMotion.push) {
+            offsetX = min(lim.width, max(-lim.width, offsetX))
+            offsetY = min(lim.height, max(-lim.height, offsetY))
+        }
+        baseX = offsetX
+        baseY = offsetY
+    }
+
     private var drag: some Gesture {
         DragGesture()
             .onChanged { value in
@@ -242,10 +298,10 @@ struct CropScreen: View {
                     baseX = offsetX
                     baseY = offsetY
                 }
-                let lim = AccountMetrics.cropPan * scale
+                let lim = pan(at: scale)
                 let rawX = baseX + value.translation.width
                 let rawY = baseY + value.translation.height
-                let outside = abs(rawX) > lim || abs(rawY) > lim
+                let outside = abs(rawX) > lim.width || abs(rawY) > lim.height
                 if outside, limitArmed == false {
                     limitArmed = true
                     hub.pulse(.rigid)
@@ -255,18 +311,18 @@ struct CropScreen: View {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
-                    offsetX = L15Feel.resist(rawX, range: -lim...lim)
-                    offsetY = L15Feel.resist(rawY, range: -lim...lim)
+                    offsetX = L15Feel.resist(rawX, range: -lim.width...lim.width)
+                    offsetY = L15Feel.resist(rawY, range: -lim.height...lim.height)
                 }
             }
             .onEnded { value in
                 panning = false
-                let lim = AccountMetrics.cropPan * scale
+                let lim = pan(at: scale)
                 let predX = baseX + value.predictedEndTranslation.width
                 let predY = baseY + value.predictedEndTranslation.height
-                let clampedX = min(lim, max(-lim, predX))
-                let clampedY = min(lim, max(-lim, predY))
-                if (abs(predX) > lim || abs(predY) > lim), limitArmed == false {
+                let clampedX = min(lim.width, max(-lim.width, predX))
+                let clampedY = min(lim.height, max(-lim.height, predY))
+                if (abs(predX) > lim.width || abs(predY) > lim.height), limitArmed == false {
                     hub.pulse(.rigid)
                 }
                 limitArmed = false
@@ -279,10 +335,10 @@ struct CropScreen: View {
 
     /// One VoiceOver step of the drag, inside the same limits.
     private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
-        let lim = AccountMetrics.cropPan * scale
+        let lim = pan(at: scale)
         let step = AccountMetrics.cropPan / 2
-        let nextX = min(lim, max(-lim, offsetX + dx * step))
-        let nextY = min(lim, max(-lim, offsetY + dy * step))
+        let nextX = min(lim.width, max(-lim.width, offsetX + dx * step))
+        let nextY = min(lim.height, max(-lim.height, offsetY + dy * step))
         guard nextX != offsetX || nextY != offsetY else {
             hub.pulse(.rigid)
             return
@@ -304,10 +360,11 @@ struct CropScreen: View {
         MagnifyGesture()
             .onChanged { value in
                 let next = pinchBase * value.magnification
-                scale = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, next))
+                scale = min(largestScale, max(AccountMetrics.cropMin, next))
             }
             .onEnded { _ in
                 pinchBase = scale
+                settle()
             }
     }
 
@@ -324,13 +381,14 @@ struct CropScreen: View {
 
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
         Button {
-            let next = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, scale + AccountMetrics.cropStep * direction))
+            let next = min(largestScale, max(AccountMetrics.cropMin, scale + AccountMetrics.cropStep * direction))
             guard next != scale else {
                 hub.pulse(.rigid)
                 return
             }
             withAnimation(CheinMotion.glass) { scale = next }
             pinchBase = next
+            settle()
             hub.pulse(.selection)
         } label: {
             Text(symbol)
@@ -362,6 +420,10 @@ struct CropScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
+            // An upload that has started cannot be called back: Core counts a broken one as unknown and takes no
+            // other photo after it. So 取消 waits for the answer, as the swipe back does.
+            .disabled(sendingLive)
+            .opacity(sendingLive ? 0.38 : 1)
             if !stacked { Spacer(minLength: 0) }
             if ["normal", "failed", "submitting", "queue"].contains(phase) {
                 Button {
@@ -452,10 +514,9 @@ struct CropScreen: View {
     /// zoom 1; panning moves the window across the photo; zoom in shrinks the window in photo pixels.
     private var liveCrop: L15ACrop {
         guard let photo = livePhoto, photo.width > 0, photo.height > 0 else { return .centred }
-        let drawnWidth: Double = Double(AccountMetrics.cropImage * scale)
-        let drawnTall: Double = Double(drawnHeight * scale)
-        guard drawnWidth > 0, drawnTall > 0 else { return .centred }
-        let perPoint: Double = Double(photo.width) / drawnWidth
+        let shownWidth: Double = Double(drawnWidth * scale)
+        guard shownWidth > 0 else { return .centred }
+        let perPoint: Double = Double(photo.width) / shownWidth
         let shortest: Double = Double(min(photo.width, photo.height))
         let sidePixels: Double = min(shortest, max(1, Double(windowSide) * perPoint))
         let zoom: Double = min(4, max(1, shortest / sidePixels))
@@ -483,7 +544,7 @@ struct CropScreen: View {
             hub.profile.stagedAvatar = staged.avatar ?? photo.jpeg
             hub.say(L15APhotoCache.staged)
             hub.back()
-        case .notSent, .rejected:
+        case .notSent, .rejected, .nameRefused:
             liveFailure = L15ALive.copy(result)
             withAnimation(CheinMotion.pop) { phase = "failed" }
             hub.pulse(.warning)

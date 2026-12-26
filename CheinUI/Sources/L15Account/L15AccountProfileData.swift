@@ -145,6 +145,8 @@ public enum L15AWriteResult: Sendable, Equatable {
     case signedOut
     /// The server refused it; `message` is the server's own explanation when it sent one.
     case rejected(message: String?)
+    /// The server refused the nickname itself: another player has it, or it breaks the rules (`NICKNAME_INVALID`).
+    case nameRefused(taken: Bool, message: String?)
     /// Not sent (network, conflicting change, nothing to save).
     case notSent
     /// Sent, but the result is unknown; the page must not claim success.
@@ -271,6 +273,10 @@ enum L15ALive {
         case .rejected(let message):
             if let message, !message.isEmpty { return C(message, message) }
             return C("没有通过，请检查后重试", "Not accepted. Check and try again")
+        case .nameRefused(let taken, let message):
+            if taken { return C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another") }
+            if let message, !message.isEmpty { return C(message, message) }
+            return C("昵称不符合规则", "This nickname doesn't meet the rules.")
         case .notSent: return C("没有发送，请稍后重试", "Not sent. Try again in a moment")
         case .unknown: return C("结果未确认，请刷新后查看", "Result not confirmed. Refresh to check")
         }
@@ -315,6 +321,15 @@ struct L15ARemotePicture: View {
     }
 
     static let notHere = C("暂不支持修改", "Can't be changed yet")
+}
+
+/// Whether a page is still on screen when its write is answered: only then the page may close itself. A page that was
+/// left already would close the one below it.
+@MainActor final class AccountPagePresence: ObservableObject {
+    private(set) var onScreen = false
+
+    func appeared() { onScreen = true }
+    func left() { onScreen = false }
 }
 
 /// Photos picked in this session, keyed by id, so 裁剪 can show the photo 个人资料 picked.
