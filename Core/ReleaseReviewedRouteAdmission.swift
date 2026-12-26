@@ -141,6 +141,10 @@ public enum ReleaseReviewedRouteAdmission {
         // @RequestMapping("/api/audit") @GetMapping("/{taskId}/detail")). The server answers only the task's own submitter
         // (403 otherwise). A GET with no body and no query (`bodylessReads`, `exactReads`), as `IMReviewAuditDetail` sends it.
         "GET /api/audit/{}/detail",
+        // Owner rule, coordinator 12-26: who bought a pass in the mini-program may see it in the China app
+        // (ApiPlatformPassController @RequestMapping("/api/platform-pass") @GetMapping). The signed-in member's own read:
+        // no query, no body. Buying, quoting, paying and `/library` stay refused.
+        "GET /api/platform-pass",
     ]
 
     /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
@@ -150,11 +154,13 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/native/blacklist/current",
         "GET /api/native/blacklist/receipt",
         "GET /api/audit/{}/detail",
+        "GET /api/platform-pass",
     ].compactMap(ReleaseReviewedRouteAdmission.key))
 
     /// 12-26 requests: reads that take no query at all.
     static let exactReads: Set<String> = Set([
         "GET /api/audit/{}/detail",
+        "GET /api/platform-pass",
     ].compactMap(ReleaseReviewedRouteAdmission.key))
 
     /// Server #438 writes (`consumes = "application/json"`, `@RequestHeader("X-Audit-Log-Reason")`): the reason each route

@@ -165,6 +165,16 @@ import FoundationNetworking
         return url.appendingPathComponent("App/MPParityPassSession.swift")
     }
 
+    /// Coordinator 12-26: the row on the own page where the app sells no pass: only for an active one, and read only.
+    @MainActor func testPassRowWithoutASaleIsOnlyForAnOwner() {
+        XCTAssertNil(ApplePassEntryLive.ownedRow(PlatformPassHolding(active: false, validTo: "2027-01-12 23:59:59", coverageEnd: nil)))
+        let owned = ApplePassEntryLive.ownedRow(PlatformPassHolding(active: true, validTo: "2027-01-12 23:59:59", coverageEnd: nil))
+        XCTAssertEqual(owned?.active, true)
+        XCTAssertEqual(owned?.readOnly, true)
+        XCTAssertEqual(owned?.validTo, "2027.01.12")
+        XCTAssertNil(ApplePassEntryLive.ownedRow(PlatformPassHolding(active: true, validTo: nil, coverageEnd: nil))?.validTo)
+    }
+
     /// MKT-4-4: card facts follow platform-pass.js passView (clamped days, two labels only, active only).
     func testMembershipCardFactsFollowHolding() {
         let holding = PlatformPassHolding(active: true, validTo: nil, coverageEnd: nil, planLabel: "月卡",

@@ -122,10 +122,25 @@ import QuestifyCore
         guard let session else { return nil }
         let desk = ApplePassRuntime.shared(for: session).desk
         await desk.refresh()
-        guard desk.snapshot.onSale else { return nil }
+        guard desk.snapshot.onSale else { return await ownedElsewhere(session) }
         guard case .owned(let until) = desk.snapshot.phase else { return CheinPassEntry(active: false, validTo: nil) }
         let day = MPParityChinaClock.dotDay(until)
         return CheinPassEntry(active: true, validTo: day.isEmpty ? nil : day)
+    }
+
+    /// No sale here (China and every other country): only a member who already holds a pass gets the row, and it opens
+    /// nothing. No pass, a guest, a merchant view or a failed read: no row.
+    private func ownedElsewhere(_ session: AppSession) async -> CheinPassEntry? {
+        guard !session.mpViewerIsMerchant, let token = session.passReadToken(), let reader = session.makePlatformPassReader(),
+              let overview = try? await reader.overview(token: token, viewerIsMerchant: false), !Task.isCancelled,
+              session.passReadToken() == token else { return nil }
+        return Self.ownedRow(overview.holding)
+    }
+
+    static func ownedRow(_ holding: PlatformPassHolding) -> CheinPassEntry? {
+        guard holding.active else { return nil }
+        let day: String = MPParityChinaClock.dotDay(holding.coverageEnd ?? holding.validTo)
+        return CheinPassEntry(active: true, validTo: day.isEmpty ? nil : day, readOnly: true)
     }
 }
 

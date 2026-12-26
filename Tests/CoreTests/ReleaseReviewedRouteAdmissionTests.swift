@@ -61,7 +61,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 61)  // the two club role receipts (12-26) + 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click, the two message-request decisions and the review log (12-26)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 62)  // the two club role receipts (12-26) + 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click, the two message-request decisions and the review log (12-26) + the own pass read (12-26)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -88,6 +88,23 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
             XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
         }
+    }
+
+    /// Coordinator 12-26: the member's own pass is readable; nothing that sells, quotes or pays one is.
+    func testTheOwnPassReadIsOneExactSignedInRead() throws {
+        func admits(_ request: URLRequest) -> Bool { ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: base) }
+        let read: URLRequest = try request("GET /api/platform-pass")
+        XCTAssertTrue(admits(read))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(read))
+        for refused in [try request("GET /api/platform-pass", token: nil), try request("POST /api/platform-pass"),
+                        try request("GET /api/platform-pass", body: Data("{}".utf8)), try request("GET /api/platform-pass/library"),
+                        try request("POST /api/platform-pass/orders")] {
+            XCTAssertFalse(admits(refused), refused.url?.path ?? "")
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(refused), refused.url?.path ?? "")
+        }
+        var query: URLRequest = read
+        query.url = try XCTUnwrap(URL(string: try XCTUnwrap(read.url).absoluteString + "?storefront=CHN"))
+        XCTAssertFalse(admits(query))
     }
 
     func testTheChecksStayStrict() throws {
