@@ -263,12 +263,13 @@ private struct RecordSharePresenter: ViewModifier {
                 map
                 // `.ws-h` (zzzzz-ui1-walk-share.js): the title stands below the map, not in the bar above it.
                 Text(RecordShareText.title.text(lang))
-                    .font(.chein(.title3, weight: .semibold))
+                    .font(.chein(.body, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, RecordShareMetric.side)
-                    .padding(.top, RecordShareMetric.blockTop)
+                    .padding(.top, 20)
+                    .padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
                 // The hidden ends belong to the link; the picture has its own rule.
                 if loaded && !linkClosed { trim }
@@ -379,10 +380,10 @@ private struct RecordSharePresenter: ViewModifier {
         .padding(.horizontal, RecordShareMetric.side)
         .padding(.top, RecordShareMetric.blockTop)
     }
-    private var trimLabel: some View { Text(RecordShareText.trim.text(lang)).font(.chein(.body)) }
+    private var trimLabel: some View { Text(RecordShareText.trim.text(lang)).font(.chein(.subhead)) }
     private var trimValue: some View {
         Text(RecordShareText.each(step).text(lang))
-            .font(.chein(.body, weight: .semibold))
+            .font(.chein(.subhead, weight: .semibold))
             .monospacedDigit()
             .accessibilityHidden(true)
     }

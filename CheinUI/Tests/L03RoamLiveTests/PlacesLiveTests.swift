@@ -170,3 +170,26 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(!facts(.choice, published: false).hasGame)
     #expect(facts(.choice, photo: true).parts == [L03PartsCopy.photoPart, L03PartsCopy.quizPart])
 }
+
+// MARK: ui-1 allin5-06, 12-26
+
+@Test func nearbyKeepsTheListOpenAfterAReread() {
+    #expect(L03NearbyRule.reread("normal", list: true) == "list")
+    #expect(L03NearbyRule.reread("empty", list: true) == "list")
+    #expect(L03NearbyRule.reread("error", list: true) == "error")
+    #expect(L03NearbyRule.reread("normal", list: false) == "normal")
+    #expect(L03NearbyRule.reread("empty", list: false) == "empty")
+}
+
+@Test func nearbyRangesFollowTheHTML() {
+    #expect(L03NearbyCopy.ranges.map { $0.zh } == ["1 km", "3 km", "5 km", "10 km", "20 km"])
+    #expect(L03NearbyCopy.rangeText(20_000) == CheinCopy(zh: "20 公里", en: "20 km"))
+    #expect(L03NearbyStateCopy.listHeader("20 公里", all: false, count: 3, lang: .zh) == "范围 20 公里内 · 3 个")
+}
+
+@Test func officialLinesLeaveOutAMissingCity() {
+    #expect(L03OfficialFixture.topicLine("上海", .zh) == "上海 · 主题")
+    #expect(L03OfficialFixture.topicLine("", .zh) == "主题")
+    #expect(L03OfficialFixture.kickerLine("上海", .zh) == "官方线路 · 上海")
+    #expect(L03OfficialFixture.kickerLine("", .en) == "Official route")
+}

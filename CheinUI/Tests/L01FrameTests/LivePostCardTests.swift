@@ -33,6 +33,8 @@ private func livePost(id: String = "4021", mine: Bool = false, authorID: Int? = 
     #expect(L01LivePostAction.offered(mine: true, canCopyLink: false) == [.edit, .delete])
     #expect(L01LivePostAction.offered(mine: false, canCopyLink: false) == [.block, .report])
     #expect(L01LivePostAction.offered(mine: true, canCopyLink: true) == [.copyLink, .edit, .delete])
+    // An author without a member id cannot be blocked: no 屏蔽 that only refuses.
+    #expect(L01LivePostAction.offered(mine: false, canCopyLink: true, canBlock: false) == [.copyLink, .report])
 }
 
 // MARK: - 帖文 cards of both lanes (u3 all-in 5 feed, rebuilt in all-in 7)

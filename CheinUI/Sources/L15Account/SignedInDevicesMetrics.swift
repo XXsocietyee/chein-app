@@ -29,4 +29,10 @@ enum SignedInDevicesMetrics {
     static let pillSide: CGFloat = 14
     static let capsule: CGFloat = 52
     static let dot: CGFloat = 8
+    /// `.sd1-line`: 14 pt corners, 14 pt under the header.
+    static let lineRadius: CGFloat = 14
+    static let lineTop: CGFloat = 14
+    /// `.sd1-sk`: the list while it loads.
+    static let loadingList: CGFloat = 156
+    static let busyOpacity: Double = 0.5
 }

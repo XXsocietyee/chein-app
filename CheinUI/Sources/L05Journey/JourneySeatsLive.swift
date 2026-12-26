@@ -49,6 +49,15 @@ struct JourneySeatsLivePage: View {
         return nil
     }
 
+    /// Picture runs cannot scroll: `@live-refused` and `@live-unknown` open where their message is. The app opens at the top.
+    private var pictureAnchor: UnitPoint? {
+        #if DEBUG
+        return L05LiveSample.opensAtMessage ? .bottom : nil
+        #else
+        return nil
+        #endif
+    }
+
     private var signInShown: Bool { lobby?.l05SignInShown ?? false }
 
     private var reads: Int { lobby?.l05Reads ?? 0 }
@@ -78,6 +87,7 @@ struct JourneySeatsLivePage: View {
                     lobbyBody(content)
                         .padding(.top, 4)
                 }
+                .defaultScrollAnchor(pictureAnchor)
                 .refreshable { await refresh() }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if content.canGoToStart, let play = lobby?.l05PlayPage {
@@ -108,7 +118,7 @@ struct JourneySeatsLivePage: View {
             }
         }
         .l05AskOverlay($ask)
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
         .onAppear(perform: appear)
         // iOS comes back by way of `.inactive`, so the way out is remembered: `was` is never `.background` here.
         .onChange(of: scenePhase) { _, now in
@@ -359,9 +369,8 @@ struct JourneySeatsLivePage: View {
             }
             if let name = content.meName {
                 L05HitButton { l05.open(CheinLink.to("profile-edit")) } label: {
-                    L05Group {
+                    L05Group(inset: 6) {
                         L05Cell(title: CheinCopy(zh: "以 \(name) 身份游玩", en: "Play as \(name)"), value: CheinCopy(zh: "编辑", en: "Edit"))
-                            .padding(.vertical, 6)
                     }
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "以 \(name) 身份游玩，编辑", en: "Play as \(name), edit").text(lang)))
@@ -463,8 +472,16 @@ struct JourneySeatsLivePage: View {
             : AnyLayout(HStackLayout(spacing: CheinRadius.s))
     }
 
+    /// Who, the state, and until when: the value VoiceOver reads for an invited row.
+    private func spoken(_ row: L05SeatInvited) -> String {
+        let state: String = Self.kindLabel(row.kind).text(lang)
+        let until: String? = L05Day.copy(row.expires)?.text(lang)
+        let parts: [String?] = [row.who, state, until]
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func invitedRow(_ row: L05SeatInvited) -> some View {
-        L05Group {
+        L05Group(inset: 6) {
             rowLayout {
                 Text(String(row.no))
                     .font(.chein(.body, weight: .bold))
@@ -476,30 +493,30 @@ struct JourneySeatsLivePage: View {
                         L05Text(copy: Self.kindLabel(row.kind), style: .subhead, color: CheinColor.textTertiary)
                     } else {
                         L05Text(copy: Self.kindLabel(row.kind), style: .body, weight: .medium)
-                        if let expires = row.expires {
-                            L05Text(copy: CheinCopy(zh: "链接 · \(expires) 前有效", en: "Link · Valid until \(expires)"), style: .subhead, color: CheinColor.textTertiary)
+                        if let expires = L05Day.copy(row.expires) {
+                            L05Text(copy: CheinCopy(zh: "链接 · \(expires.zh) 前有效", en: "Link · Valid until \(expires.en)"), style: .subhead, color: CheinColor.textTertiary)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(CheinCopy(zh: "第 \(row.no) 席", en: "Seat \(row.no)").text(lang)))
-                .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), row.expires].compactMap { $0 }.joined(separator: " · ")))
+                .accessibilityValue(Text(spoken(row)))
                 if row.canCancel {
                     L05LinkButton(title: CheinCopy(zh: "撤回", en: "Withdraw"), danger: true) { askWithdraw(row) }
                         .disabled(current?.writing == true && withdrawing == row.id)
                         .accessibilityLabel(Text(CheinCopy(zh: "撤回第 \(row.no) 席邀请", en: "Withdraw the invitation for seat \(row.no)").text(lang)))
                 }
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
-            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
 
     private func transferRow(_ seat: Int) -> some View {
-        L05Group {
+        L05Group(inset: 6) {
             rowLayout {
                 Text(String(seat))
                     .font(.chein(.body, weight: .bold))
@@ -512,9 +529,9 @@ struct JourneySeatsLivePage: View {
                 L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Transfer to a companion")) { presentTransfer(seat) }
                     .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席转赠给同伴", en: "Transfer seat \(seat) to a companion").text(lang)))
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
-            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
@@ -760,6 +777,7 @@ struct L05SeatsInviteSheet: View {
                     let card = L05SeatsInviteCard(content: content)
                     CheinShareTargets(title: card.title.text(lang), text: card.line.text(lang), link: link) {
                         handedOut = true
+                        saves += 1
                         outcome(CheinShareTargets.copied)
                     }
                     .simultaneousGesture(TapGesture().onEnded { handedOut = true })

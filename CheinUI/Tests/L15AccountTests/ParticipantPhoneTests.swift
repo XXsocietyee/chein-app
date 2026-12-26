@@ -47,4 +47,7 @@ import Testing
 @Test func theListMasksBothCountries() {
     #expect(AccountAddressList.masked("13800008001") == "138 **** 8001")
     #expect(AccountAddressList.masked("+14155550132") == "+1 415 *** 0132")
+    // Already masked by the server: spaced the same way.
+    #expect(AccountAddressList.masked("139****0001") == "139 **** 0001")
+    #expect(AccountAddressList.masked("139****00") == "139****00")
 }

@@ -184,7 +184,12 @@ class JourneySettleLiveTests(unittest.TestCase):
     def test_largest_text_stays_in_the_tabs_and_the_story_card(self):
         kit = code('CheinUI/Sources/L05Journey/ReportSettleKit.swift')
         tabs = kit.split('struct L05RptTabs: View {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)', tabs)
+        # The kit's segmented control: at the largest text whole labels, scrolling sideways when they do not fit.
+        self.assertIn('CheinPaperSegmented(titles.map { $0.text(lang) }, selection: $index)', tabs)
+        control = code('CheinUI/Sources/CheinDesign/CheinPaper.swift').split('public struct CheinPaperSegmented: View {', 1)[1]
+        self.assertIn('ViewThatFits(in: .horizontal)', control.split('\n}\n', 1)[0])
+        ticket = code(PAGE).split('private var postTicket: some View {', 1)[1].split('static func storyText', 1)[0]
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', ticket)
         story = code(PAGE).split('private var storyTicket: some View {', 1)[1]
         self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', story)
 

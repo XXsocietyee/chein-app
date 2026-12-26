@@ -9,6 +9,7 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
@@ -27,6 +28,9 @@ struct JourneyXmasPage: View {
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + CheinRadius.xs / 4 }
     /// `.nav.clear` turns `hero-past` once the page scrolls 200 pt.
     private var past: Bool { offset < -L05XmsGap.heroPast }
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -53,7 +57,7 @@ struct JourneyXmasPage: View {
                                 content
                             }
                         }
-                        .padding(.top, top + CheinSpace.hit)
+                        .padding(.top, top + ownBar)
                     }
                     .background(
                         GeometryReader { proxy in
@@ -270,6 +274,7 @@ private var l05XmasSampleLit: Int { CheinData.samplesAllowed ? 2 : 0 }
 struct JourneyXmasCityPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -311,6 +316,10 @@ struct JourneyXmasCityPage: View {
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(max(routeIndex, 0), max(city.routes.count - 1, 0))] }
 
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
+
     private var navCopy: CheinCopy {
         CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
     }
@@ -345,12 +354,10 @@ struct JourneyXmasCityPage: View {
         }
         .overlay {
             if book {
-                L05DragSheet(
-                    full: true,
-                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection"),
-                    onDismiss: { book = false }
-                ) {
-                    L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                L05SheetHost(full: true, token: "book", onDismiss: { book = false }) {
+                    L05AlbTallSheet(title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection")) {
+                        L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                    }
                 }
             }
         }
@@ -429,7 +436,7 @@ struct JourneyXmasCityPage: View {
                     routeCount: reading ? 0 : min(city.routes.count, 4),
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
-                    topInset: top + CheinSpace.hit,
+                    topInset: top + ownBar,
                     // The pane now runs to the screen's bottom edge and its measured height holds the home-indicator inset.
                     bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2,
                     pick: pick
@@ -596,7 +603,7 @@ struct JourneyXmasCityPage: View {
     }
 
     private func liveResumeButton(_ route: L05Route) -> some View {
-        L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
+        L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
             if let play = L05XmasWays.play(route) { l05.open(play) }
         }
     }
@@ -614,12 +621,12 @@ struct JourneyXmasCityPage: View {
             L05XmsSmallButton(title: CheinCopy(zh: "重新开始", en: "Start over")) {
                 ask = L05Ask(
                     title: CheinCopy(zh: "重新开始？", en: "Start over?"),
-                    message: CheinCopy(zh: "上次的进度会清空", en: "Your progress will be cleared"),
+                    message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
                     confirm: CheinCopy(zh: "重新开始", en: "Start over"),
                     destructive: true
                 ) { state = "normal" }
             }
-            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
+            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
                 l05.open(huntLink)
             }
         }
@@ -710,7 +717,7 @@ struct JourneyXmasCityPage: View {
             Group {
                 if huntOpen {
                     L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
-                        CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                        CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                             state = "normal"
                         }
                         CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) {
@@ -718,7 +725,7 @@ struct JourneyXmasCityPage: View {
                         }
                     }
                 } else {
-                    CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                         state = "normal"
                     }
                 }
@@ -732,14 +739,14 @@ struct JourneyXmasCityPage: View {
         var list: [(CheinCopy, Bool)] = []
         if route.story > 0 {
             list.append((CheinCopy(
-                zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day."
+                zh: "故事约 \(L05Format.hours(route.story, .zh)) · 可中途暂停",
+                en: "Story about \(L05Format.hours(route.story, .en)) · pause any time"
             ), false))
         }
         if route.rests > 0 {
             list.append((CheinCopy(
-                zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                en: "\(route.rests) \(route.rests == 1 ? "place" : "places") where you can rest, use the restroom, and warm up"
+                zh: "\(route.rests) 处可歇脚",
+                en: "\(route.rests) \(route.rests == 1 ? "rest stop" : "rest stops")"
             ), false))
         }
         list.append((CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), false))
@@ -863,6 +870,7 @@ fileprivate struct L05XmsBookSheet: View {
     var say: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -878,7 +886,8 @@ fileprivate struct L05XmsBookSheet: View {
                     .padding(.bottom, CheinRadius.s)
                 }
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3),
+                    // One tree a row at the accessibility sizes: a third of the width breaks the names inside words.
+                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3),
                     spacing: CheinRadius.xs
                 ) {
                     ForEach(Array(city.trees.enumerated()), id: \.offset) { index, tree in
@@ -886,13 +895,13 @@ fileprivate struct L05XmsBookSheet: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
-                    .padding(.horizontal, L05XmsGap.eighteen)
-                    .padding(.top, L05XmsGap.fourteen)
-                    .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
         }
         .scrollIndicators(.hidden)
+        .l05AlbSheetFoot {
+            CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
+        }
     }
 
     @ViewBuilder private func cell(_ tree: L05Tree, index: Int) -> some View {
@@ -923,7 +932,7 @@ fileprivate struct L05XmsBookSheet: View {
     private func card(_ tree: L05Tree, index: Int, lit: Bool, status: CheinCopy?) -> some View {
         VStack(spacing: 0) {
             Color.clear
-                .aspectRatio(1, contentMode: .fit)
+                .aspectRatio(typeSize.isAccessibilitySize ? 2 : 1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     ZStack {

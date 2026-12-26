@@ -29,6 +29,10 @@ enum L01Cover: Equatable, Sendable {
         case .live(let url, let none):
             let text = url?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if text.isEmpty { return none.map(Shown.fallback) ?? .neutral }
+            #if DEBUG
+            // The scripted live pages of the picture runs name bundled pictures; a server never sends a bare file name.
+            if !text.contains("://"), !text.hasPrefix("/"), text.hasSuffix(".jpg") { return .sample(text) }
+            #endif
             return L01LivePicture.remoteURL(text).map(Shown.remote) ?? .neutral
         }
     }

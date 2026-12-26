@@ -163,7 +163,8 @@ class EmptyDrawing(unittest.TestCase):
         for rel, line in places.items():
             with self.subTest(file=rel):
                 self.assertIn(line, read(rel))
-        self.assertIn("CheinEmptyArt(L03Text.gone.text(lang))", read("L03RoamLive/OfficialViews.swift"))
+        self.assertIn("CheinEmptyArt(L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang))",
+                      read("L03RoamLive/OfficialViews.swift"))
 
 
 class OnePin(unittest.TestCase):

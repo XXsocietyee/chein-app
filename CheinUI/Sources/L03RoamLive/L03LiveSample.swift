@@ -18,7 +18,13 @@ enum L03LiveSampleStore {
     nonisolated(unsafe) static var providers: [ObjectIdentifier: Any] = [:]
 
     static func install<T>(_ type: T.Type, _ provider: T) { providers[ObjectIdentifier(type)] = provider }
-    static func reset() { providers.removeAll() }
+    /// The page opens at its last part (`poi-detail@live-review`).
+    nonisolated(unsafe) static var opensAtEnd = false
+
+    static func reset() {
+        providers.removeAll()
+        opensAtEnd = false
+    }
 }
 
 /// `roam-session@live`, `poi-detail@live`, `place-card@live` (PAGE-STANDARD "Pictures for 27"): the live page of the
@@ -32,11 +38,12 @@ enum L03LiveSampleStore {
 
     /// `review`: `poi-detail@live-review`, the review list answers one made-up review (std-poi-parts-1224).
     /// `route`: `@live-route` (#1057).
-    init(pageID: String, params: [String: String], route: Bool = false, review: Bool = false, shop: Bool = false) {
+    init(pageID: String, params: [String: String], route: Bool = false, review: Bool = false, shop: Bool = false, oneStop: Bool = false) {
         self.pageID = pageID
         self.params = params
         self.shop = shop
         L03LiveSampleStore.reset()
+        L03LiveSampleStore.opensAtEnd = review
         L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk(route: route ? L03LiveSampleData.route : nil) as L03RoamWalkData)
         L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive(read: { id in
             try? await Task.sleep(nanoseconds: 400_000_000)
@@ -54,6 +61,10 @@ enum L03LiveSampleStore {
         }) as PlaceCardFavouriteData)
         // `roam-nearby@live`: only there, so the other `@live` pages keep reading as before.
         if pageID == "roam-nearby" { L03LiveSampleStore.install(L03RoamLiveData.self, L03LiveSampleNearby() as L03RoamLiveData) }
+        // `official-route@live` / `@live-one-stop`: the route's own stops; one located stop draws no line.
+        if pageID == "official-route" {
+            L03LiveSampleStore.install(L03RoamLiveData.self, L03LiveSampleNearby(stops: oneStop ? 1 : 3) as L03RoamLiveData)
+        }
         // 谁来过 answers well after the card is up: the row must load while it is still empty.
         L03LiveSampleStore.install(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { _ in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -69,6 +80,7 @@ enum L03LiveSampleStore {
         switch pageID {
         case "poi-detail": return shop ? ["merchantId": L03LiveSampleData.shopID] : ["id": L03LiveSampleData.poiID]
         case "place-card": return L03LiveSampleData.placeCardParams
+        case "official-route": return ["id": "61"]
         default: return params
         }
     }
@@ -120,11 +132,27 @@ enum L03LiveSampleData {
 
 /// `roam-nearby@live`: one made-up team and public places around the Bund; the places answer after the team.
 @MainActor final class L03LiveSampleNearby: L03RoamLiveData {
+    /// How many stops the sample route has.
+    private let stops: Int
+
+    init(stops: Int = 3) { self.stops = stops }
+
     var isSignedIn: Bool { true }
     var locationAllowed: Bool { true }
     func requestLocation() async -> Bool { true }
     func officialRoutes() async -> CheinLoad<[L03LiveRoute]> { .empty }
-    func officialRoute(id: String) async -> CheinLoad<L03LiveRouteDetail> { .empty }
+    func officialRoute(id: String) async -> CheinLoad<L03LiveRouteDetail> {
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let all = [
+            L03LiveStop(id: "1", order: 1, name: "外白渡桥", address: "黄浦路与大名路路口", image: "", stay: 15, latitude: 31.24530, longitude: 121.48660),
+            L03LiveStop(id: "2", order: 2, name: "苏州河书店", address: "北苏州路 470 号", image: "", stay: 30, latitude: 31.24480, longitude: 121.48455),
+            L03LiveStop(id: "3", order: 3, name: "外滩源", address: "圆明园路", image: "", stay: 20, latitude: 31.24060, longitude: 121.48780)
+        ]
+        return .loaded(L03LiveRouteDetail(
+            route: L03LiveRoute(id: id, name: "苏州河河口漫步", city: "上海", cover: "", km: 2.4, mins: 65, isTopic: false),
+            stops: Array(all.prefix(stops))
+        ))
+    }
     func recentRoams() async -> CheinLoad<[L03LivePast]> { .empty }
     func walkStatus() -> L03LiveWalk { .none }
     var areaLabel: String? { nil }

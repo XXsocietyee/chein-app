@@ -17,7 +17,9 @@ class Deregister(unittest.TestCase):
         card = part("private var blocked: some View", "private func blockedRow(")
         rows, rest = card.split("rechecking = true\n            } label:", 1)
         self.assertNotIn(".padding(.horizontal", rows)
-        self.assertEqual(rest.count(".padding(.horizontal, CheinSpace.side)"), 2)
+        # One inset inside the card (18 pt, as the HTML renders it) and one around it.
+        self.assertEqual(rest.count(".padding(.horizontal, DeregisterMetrics.cardSide)"), 1)
+        self.assertEqual(rest.count(".padding(.horizontal, CheinSpace.side)"), 1)
 
     def test_a_broken_off_read_shows_the_connection_line(self):
         load = part("fileprivate func loadLive() async", "/// `compliance.failed`")

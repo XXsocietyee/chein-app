@@ -108,6 +108,17 @@ struct JourneySettleLiveTests {
         #expect(JourneySettleLivePage.kicker(L05SettleContent(dateText: "12月10日")).zh == "12月10日")
     }
 
+    @Test func aDayReadsAsInTheApprovedPage() {
+        #expect(L05Day.copy("2026.12.10", thisYear: 2026) == CheinCopy(zh: "12月10日", en: "Dec 10"))
+        #expect(L05Day.copy("2026.01.03 09:05", thisYear: 2026) == CheinCopy(zh: "1月3日 09:05", en: "Jan 3 09:05"))
+        #expect(L05Day.copy("2025.12.10", thisYear: 2026) == CheinCopy(zh: "2025年12月10日", en: "Dec 10, 2025"))
+        // Anything else is shown as it came.
+        #expect(L05Day.copy("12月10日", thisYear: 2026)?.zh == "12月10日")
+        #expect(L05Day.copy("2026.13.10", thisYear: 2026)?.zh == "2026.13.10")
+        #expect(L05Day.copy("  ") == nil)
+        #expect(L05Day.short("2026.12.10")?.zh == "12.10")
+    }
+
     @Test func ratingNeedsStarsThenALine() {
         #expect(L05SettleReview(stars: 0, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)
         #expect(L05SettleReview(stars: 6, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)

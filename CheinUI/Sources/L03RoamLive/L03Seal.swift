@@ -28,6 +28,8 @@ struct L03SealHoldButton: View {
     var compact = false
     /// Label only, plain white pill (prototype arrival card `打卡`); still press-and-hold to stamp.
     var plain = false
+    /// The check mark before the label; the arrival card's 打卡 has none.
+    var mark = true
     let onSealed: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
@@ -41,7 +43,7 @@ struct L03SealHoldButton: View {
 
     var body: some View {
         HStack(spacing: L03Measure.tight) {
-            if !plain {
+            if !plain && mark {
                 Image(systemName: "checkmark")
                     .font(.chein(.body, weight: .semibold))
             }
@@ -137,6 +139,8 @@ struct L03SealHoldButton: View {
 /// Hosts the seal ceremony above `content` and thumps it at the moment of impact.
 struct L03SealStage: ViewModifier {
     @Binding var request: L03SealRequest?
+    /// 漫游护照 N 枚 after the seal: the prototype's own count, so never on a live walk.
+    var counts = true
     var onLanded: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -151,9 +155,9 @@ struct L03SealStage: ViewModifier {
                 if let request {
                     L03SealCeremony(request: request, reduceMotion: reduceMotion, onImpact: impact) {
                         self.request = nil
-                        chrome.seals += 1
+                        if counts { chrome.seals += 1 }
                         onLanded()
-                        showChip()
+                        if counts { showChip() }
                     }
                     .id(request.id)
                 }
@@ -197,8 +201,8 @@ struct L03SealStage: ViewModifier {
 }
 
 extension View {
-    func l03SealStage(_ request: Binding<L03SealRequest?>, onLanded: @escaping () -> Void) -> some View {
-        modifier(L03SealStage(request: request, onLanded: onLanded))
+    func l03SealStage(_ request: Binding<L03SealRequest?>, counts: Bool = true, onLanded: @escaping () -> Void) -> some View {
+        modifier(L03SealStage(request: request, counts: counts, onLanded: onLanded))
     }
 }
 
