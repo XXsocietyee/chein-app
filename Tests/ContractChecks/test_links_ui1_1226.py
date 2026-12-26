@@ -57,5 +57,15 @@ class ChallengeLinkTests(unittest.TestCase):
             self.assertIn('import CheinRoute\n', source, path)
 
 
+class StampCameraLinkTests(unittest.TestCase):
+    def test_the_link_asks_the_gate_of_the_buttons(self):
+        row = block(read(ENTRY), '"subpackageP3/pages/stamp-camera/index/index": Row(', '\n        "')
+        self.assertIn('page: "p3-stamp-camera"', row)
+        self.assertIn('closed: Closed(gate: .cityStamp, parent: roam)', row)
+        self.assertIn('cityStamp: CheinCityStampGate.isOpen', read(ENTRY))
+        for button in ('CheinUI/Sources/L05Journey/AlbumStamps.swift', 'CheinUI/Sources/L01Frame/L01RoamMapSheets.swift'):
+            self.assertIn('CheinCityStampGate.isOpen', read(button), button)
+
+
 if __name__ == '__main__':
     unittest.main()

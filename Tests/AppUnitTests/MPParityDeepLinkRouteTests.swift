@@ -394,7 +394,7 @@ import XCTest
         "subpackageMember/signup/index": "ticket-wallet", "subpackageMember/tixianjilu/tixianjilu": "withdraw-history",
         "subpackageP3/pages/badge-wall/index/index": "p3-badge-wall", "subpackageP3/pages/growthcenter/index/index": "growth",
         "subpackageP3/pages/growthcenter/leaderboard/index": "leaderboard", "subpackageP3/pages/object-cards/index/index": "p3-object-cards",
-        "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album", "subpackageP3/pages/stamp-camera/index/index": "p3-stamp-camera",
+        "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album",
         "subpackageRoam/history/index": "roam-history", "subpackageRoam/my-teams/index": "my-teams",
         "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
         "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
@@ -457,6 +457,7 @@ import XCTest
         let cases: [(String, (String, [String: String]), (String, [String: String]))] = [
             ("subpackageRoam/citystamp/index", ("roam", [:]), ("city-stamp", [:])),
             ("subpackageRoam/citystamp/index?kind=a&place=b", ("roam", [:]), ("city-stamp", [:])),
+            ("subpackageP3/pages/stamp-camera/index/index", ("roam", [:]), ("p3-stamp-camera", [:])),
             ("subpackageRoam/citynode-code/index?poiId=41", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
             ("subpackageRoam/citynode-code/index?poiId=41&name=x", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
             ("subpackageRoam/citynode-code/index", ("roam", [:]), ("roam", [:])),
@@ -489,6 +490,7 @@ import XCTest
         var stampOnly = open
         stampOnly.cityStamp = false
         XCTAssertTrue(tap("subpackageRoam/citystamp/index", stampOnly) == ("roam", [:]))
+        XCTAssertTrue(tap("subpackageP3/pages/stamp-camera/index/index", stampOnly) == ("roam", [:]))
         XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=41", stampOnly) == ("citynode-code", ["poiId": "41"]))
         var codeOnly = open
         codeOnly.cityCode = false
@@ -502,7 +504,7 @@ import XCTest
         }
         XCTAssertFalse(NotificationTapPage.Gates.current.passShop)
         // Every closed page has a parent, and that parent is not itself closed.
-        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "market-membership", "pass-reveal", "video-bounty", "play-circle",
+        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "p3-stamp-camera", "citynode-code", "market-pass", "market-membership", "pass-reveal", "video-bounty", "play-circle",
                                                                      "club-settlement", "club-payout"])
         for (page, closed) in NotificationTapPage.closedInV1 {
             XCTAssertFalse(closed.parent.isEmpty, page)

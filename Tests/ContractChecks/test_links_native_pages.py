@@ -31,7 +31,7 @@ FILTERED = {
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
 }
 # links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
-CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
+CLOSED = {'city-stamp': 'roam', 'p3-stamp-camera': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
           'club-settlement': 'club-detail', 'club-payout': 'club-detail'}
 # Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
 APP_PAGES = {'member-profile': {'id'}}
