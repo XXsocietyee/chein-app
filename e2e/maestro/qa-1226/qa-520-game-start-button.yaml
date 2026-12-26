@@ -43,11 +43,14 @@ env:
 
 # ---------- Part A: design fixture, no server ----------
 # shots-game-compass mounts the real PlayKitScreen on a compass segment with no kicker
-# (App/DesignFixtures/ParityShotsFixtures.swift:52,150). Its transport is a local stub. It does not touch the sign-in.
+# (App/DesignFixtures/ParityShotsFixtures.swift:52,150). Its transport is a local stub.
+# The app still builds and restores the real session for a design fixture (App/QuestifyApp.swift:106), so the TEST host
+# is passed here too: without it the restore would ask the default host, and its 401 could end the tester's sign-in.
 - launchApp:
     clearState: false
     stopApp: true
     arguments:
+      "--e2e-test-host": "${TEST_HOST}"
       "--design-fixture": "shots-game-compass"
       "--uitesting-reset-language": "YES"
       "-AppleLanguages": "(zh-Hans)"
