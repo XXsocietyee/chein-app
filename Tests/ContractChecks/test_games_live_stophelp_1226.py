@@ -58,7 +58,7 @@ class LiveStopHelpTests(unittest.TestCase):
     def test_new_words_are_in_both_languages(self):
         words = dict(re.findall(r'CheinCopy\(zh: "([^"]+)", en: "([^"]+)"\)', sheet()))
         self.assertEqual(words['提示'], 'Hints')
-        self.assertEqual(words['报告问题'], 'Report a problem')
+        self.assertEqual(words['遇到问题'], 'Report a problem')
         self.assertTrue(words['到达本站后再试，或使用现场的码'])
 
     def test_the_new_file_is_in_the_project_once(self):

@@ -258854,13 +258854,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the signal orb to charge, now %lld%%"
+            "value": "Tap the orb to charge, now %lld%%"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点信号球充能，当前进度 %lld%%"
+            "value": "轻点光球充能，当前进度 %lld%%"
           }
         }
       }
@@ -259361,7 +259361,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Layer %lld"
+            "value": "Level %lld"
           }
         },
         "zh-Hans": {
@@ -259650,7 +259650,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This stage scores 0."
+            "value": "This stop scores 0"
           }
         },
         "zh-Hans": {
@@ -259684,7 +259684,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this stage"
+            "value": "Skip this stop"
           }
         },
         "zh-Hans": {
@@ -266386,7 +266386,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem with this stage"
+            "value": "Report a problem with this stop"
           }
         },
         "zh-Hans": {

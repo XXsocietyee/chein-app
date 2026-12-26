@@ -140,17 +140,19 @@ import SwiftUI
         ZStack {
             if let help = stop.panel {
                 PlayHelpLadderPanel(model: help, teamPool: stop.teamPool, approvedArtworkHosts: stop.artworkHosts,
-                                    analyticsNodeID: stop.nodeID, openDirections: stop.openDirections, close: close)
+                                    analyticsNodeID: stop.nodeID, openDirections: stop.openDirections, showsClose: true, close: close)
                     .id(ObjectIdentifier(help))
             } else if stop.settled {
-                CYEmptyState(systemImage: "lightbulb", "mp.common.loadFailed", actionTitle: "mp.common.reload",
-                             actionIdentifier: "play.live.help.reload", action: { Task { await stop.load() } })
-                    .presentationDetents([.medium, .large])
+                waiting {
+                    CYEmptyState(systemImage: "lightbulb", "mp.common.loadFailed", actionTitle: "mp.common.reload",
+                                 actionIdentifier: "play.live.help.reload", action: { Task { await stop.load() } })
+                }
             } else {
-                CYSkeleton(variant: .detail, label: "playx.loading")
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .presentationDetents([.medium, .large])
+                waiting {
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
             }
         }
         .task(id: stop.runtime.interactionContext) { await stop.load() }
@@ -160,6 +162,16 @@ import SwiftUI
         // The server settled the skip (0 points): back to the stop, which reads the run again.
         .onChange(of: stop.help?.skipped == true) { _, skipped in if skipped { changed(); close() } }
         .onChange(of: stop.teamPool?.skipResult) { _, skipped in if skipped != nil { changed(); close() } }
+    }
+
+    /// Before the ladder is there: the same title and Close as the ladder's own sheet.
+    private func waiting(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            CYSheetHeader(title: Text("playHelp.title"), style: .automatic, onClose: close)
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
