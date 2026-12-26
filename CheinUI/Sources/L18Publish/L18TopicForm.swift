@@ -159,6 +159,7 @@ enum L18TopicForm {
     }
 
     static func rekey(_ form: inout TopicEditorScreen.Draft, to stored: L18TopicDraft) {
+        let earlier: [String] = form.chapters.map(\.id)
         let chapterKeys: Set<String> = Set(stored.chapters.map(\.id).filter { !$0.isEmpty })
         var takenChapters: Set<String> = Set(form.chapters.map(\.id)).intersection(chapterKeys)
         let stopKeys: Set<String> = Set(stored.chapters.flatMap { $0.stops.map(\.id) }.filter { !$0.isEmpty })
@@ -182,6 +183,17 @@ enum L18TopicForm {
                 if !row.id.isEmpty, !takenStops.contains(row.id), row.name == page.name, row.address == page.addr {
                     form.chapters[index].nodes[stop].id = row.id
                     takenStops.insert(row.id)
+                }
+            }
+        }
+        // A fork names its chapter by id: it follows the chapter's new one.
+        let moved: [String: String] = Dictionary(zip(earlier, form.chapters.map(\.id)), uniquingKeysWith: { (first: String, _: String) in first })
+        for index in form.chapters.indices {
+            for block in form.chapters[index].blocks.indices {
+                for option in form.chapters[index].blocks[block].options.indices {
+                    if let target = moved[form.chapters[index].blocks[block].options[option].target] {
+                        form.chapters[index].blocks[block].options[option].target = target
+                    }
                 }
             }
         }

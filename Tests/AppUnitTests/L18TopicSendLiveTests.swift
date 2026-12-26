@@ -441,6 +441,88 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(keyed.chapters[0].stops.map { $0.id } == ["s1001", "s1002"])
 }
 
+/// The stored route as the server returns it after a save: every chapter, stop and ticket has a new id.
+@MainActor private func topicSendRenumbered(_ stored: ProjectEditDraft, by offset: Int) -> ProjectEditDraft {
+    var next = stored
+    for c in next.chapters.indices {
+        if let id = next.chapters[c].preserved["id"]?.integer { next.chapters[c].preserved["id"] = .number(Decimal(id + offset)) }
+        for n in next.chapters[c].nodes.indices {
+            if let id = next.chapters[c].nodes[n].localMetadata["id"]?.integer {
+                next.chapters[c].nodes[n].localMetadata["id"] = .number(Decimal(id + offset))
+            }
+        }
+    }
+    for t in next.tickets.indices {
+        if let id = next.tickets[t].localMetadata["id"]?.integer { next.tickets[t].localMetadata["id"] = .number(Decimal(id + offset)) }
+    }
+    return next
+}
+
+@MainActor @Test func aPageOfAnEarlierSaveKeepsWhatItDoesNotShow() throws {
+    var before = topicSendStoredRoute()
+    before.chapters[0].preserved["termsMode"] = .string("TRAFFIC")
+    before.chapters[0].preserved["maxMerchant"] = .number(0)
+    before.chapters[1].nodes[1].localMetadata["hookText"] = .string("钟声")
+    let stored = topicSendRenumbered(before, by: 5000)
+    // The app was closed: the page still names the rows of the earlier save.
+    var page = L18PublishLive.l18Draft(from: before)
+    page.name = "新名字"
+    let map = try #require(L18PublishLive.l18Settled(page, stored: stored))
+    let keyed = L18PublishLive.l18Rekeyed(page, map)
+    let loaded = L18PublishLive.l18Draft(from: stored)
+    let merged = L18PublishLive.l18Merge(page: keyed, loaded: loaded, baseline: stored, fresh: stored)
+    #expect(merged.chapters.map { L18PublishLive.l18Key($0) } == stored.chapters.map { L18PublishLive.l18Key($0) })
+    #expect(merged.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
+    #expect(merged.chapters[0].preserved["maxMerchant"] == .number(0))
+    #expect(merged.chapters[1].nodes[1].localMetadata["hookText"] == .string("钟声"))
+    #expect(merged.tickets.map { L18PublishLive.l18Key($0) } == stored.tickets.map { L18PublishLive.l18Key($0) })
+}
+
+@MainActor @Test func aRowOfAnEarlierSaveNeverGoesOutAsNew() throws {
+    let before = topicSendStoredRoute()
+    let stored = topicSendRenumbered(before, by: 5000)
+    // A new chapter is new; the old rows still find theirs.
+    var page = L18PublishLive.l18Draft(from: before)
+    var added = page.chapters[0]
+    added.id = "page-new"
+    added.stops = []
+    page.chapters.insert(added, at: 0)
+    let map = try #require(L18PublishLive.l18Settled(page, stored: stored))
+    #expect(map["page-new"] == nil)
+    #expect(map["s100"] == "s5100")
+    // Counts that disagree leave a doubt: nothing is sent.
+    page.chapters.removeLast()
+    #expect(L18PublishLive.l18Settled(page, stored: stored) == nil)
+    // Old rows in another order than their numbers: the same.
+    var swapped = L18PublishLive.l18Draft(from: before)
+    swapped.chapters.swapAt(0, 1)
+    #expect(L18PublishLive.l18Settled(swapped, stored: stored) == nil)
+    // On its own ids nothing is mapped, and a removed chapter is simply gone.
+    var same = L18PublishLive.l18Draft(from: stored)
+    same.chapters.removeLast()
+    #expect(L18PublishLive.l18Settled(same, stored: stored) == [:])
+}
+
+@MainActor @Test func theRowMapTravelsWithTheLocalCopyOnly() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    var wire = topicSendDraft()
+    let map = ["page-c0": "s100", "s90": "s100"]
+    wire.preserved[L18PublishLive.l18PageRowsKey] = L18PublishLive.l18RowsValue(map)
+    let saved = editor.saveLocal(wire)
+    #expect(saved)
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    guard case .ready(let envelope) = reopened.restore else {
+        Issue.record("the saved draft is offered again")
+        return
+    }
+    #expect(L18PublishLive.l18RowsMap(envelope.draft) == map)
+    editor.prepare(wire, intent: .saveCloudDraft)
+    #expect(try #require(editor.confirmation).payload[L18PublishLive.l18PageRowsKey] == nil)
+}
+
 @MainActor @Test func contentThePageWouldCutOpensViewOnly() {
     var long = ProjectEditDraft(product: .city)
     long.name = String(repeating: "长", count: 31)

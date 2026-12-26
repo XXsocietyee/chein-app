@@ -4403,12 +4403,24 @@ struct TopicEditorScreen: View {
         Binding(get: { form.name }, set: { new in
             // the title is one paragraph: Return ends editing instead of adding a line
             if new.contains("\n") { titleFocus = false }
-            form.name = String(new.replacingOccurrences(of: "\n", with: "").prefix(30))
+            let next = String(new.replacingOccurrences(of: "\n", with: "").prefix(30))
+            // Focus alone writes the same text back: not a change (QA-514).
+            guard next != form.name else { return }
+            form.name = next
             markDirty()
         })
     }
-    private var descBinding: Binding<String> { Binding(get: { form.desc }, set: { form.desc = String($0.prefix(200)); markDirty() }) }
-    private var plotBinding: Binding<String> { Binding(get: { form.plot }, set: { form.plot = $0; markDirty() }) }
+    private var descBinding: Binding<String> { Binding(get: { form.desc }, set: { new in
+        let next = String(new.prefix(200))
+        guard next != form.desc else { return }
+        form.desc = next
+        markDirty()
+    }) }
+    private var plotBinding: Binding<String> { Binding(get: { form.plot }, set: { new in
+        guard new != form.plot else { return }
+        form.plot = new
+        markDirty()
+    }) }
     private var realNameBinding: Binding<String> { Binding(get: { form.realName }, set: { liveCheckAccount(); form.realName = $0; markDirty() }) }
     private var idBinding: Binding<String> { Binding(get: { form.idNo }, set: { liveCheckAccount(); form.idNo = String($0.prefix(18)); markDirty() }) }
     private var merchantBinding: Binding<Bool> { Binding(get: { form.merchantOpen }, set: { form.merchantOpen = $0; markDirty() }) }
