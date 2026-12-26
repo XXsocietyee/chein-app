@@ -988,7 +988,8 @@ struct CityStampPage: View {
     }
 
     private func savePhoto() {
-        if mode == "print-noimg" {
+        // Live, a ticket without an approved picture address has nothing to save either.
+        if mode == "print-noimg" || ticket?.picture.isEmpty == true {
             session.say(L04Copy.noImageToSave)
             return
         }
@@ -1001,6 +1002,10 @@ struct CityStampPage: View {
                 if result == .done {
                     session.succeed()
                     session.say(L04Copy.savedPhotos)
+                } else if L04PhotosAccess.refused {
+                    // 重试 can never work while Photos is refused: 需要相册权限 and 去设置.
+                    session.warn()
+                    askPhotos = true
                 } else {
                     session.warn()
                     session.say(L04Copy.saveFailed)

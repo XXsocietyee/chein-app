@@ -27,3 +27,13 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let sheet = try l04Source("CityStampPage.swift", from: ".modifier(L04CameraSheet(", to: ".onAppear {")
     #expect(sheet.contains("if live != nil && L04CameraAccess.current == .denied { mode = \"cam-denied\" }"))
 }
+
+/// 保存到相册: Photos refused opens 需要相册权限, a ticket without a picture says there is none; neither says 请重试.
+@Test func cityStampSaveNamesWhyItDidNotSave() throws {
+    let save = try l04Source("CityStampPage.swift", from: "private func savePhoto()", to: "private struct DashLine")
+    #expect(save.contains("ticket?.picture.isEmpty == true"))
+    let refused = try #require(save.range(of: "} else if L04PhotosAccess.refused {"))
+    let generic = try #require(save.range(of: "session.say(L04Copy.saveFailed)"))
+    #expect(refused.lowerBound < generic.lowerBound)
+    #expect(save[refused.upperBound..<generic.lowerBound].contains("askPhotos = true"))
+}
