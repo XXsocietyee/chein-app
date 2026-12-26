@@ -59,10 +59,9 @@ import QuestifyCore
                 PlayOperatingSummaryView(model: summary, sourceIsCurrent: { source.accepts(runtime, summary: summary, currentSummary: find) })
                     .id(read)
             } else if runtime.phase == .loading {
-                List {
-                    CYSkeleton(variant: .row, label: "playx.loading").listRowBackground(Color.clear)
-                }
-                .cyGroupedSurface()
+                CYSkeleton(variant: .row, label: "playx.loading")
+                    .padding(CYSpacing.pageHorizontal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 CYEmptyState(systemImage: "tag", "mp.common.loadFailed", actionTitle: "mp.common.reload",
                              actionIdentifier: "play.live.tags.reload", action: reload)
