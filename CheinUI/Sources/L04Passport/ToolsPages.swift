@@ -1101,11 +1101,15 @@ struct GoalsPage: View {
     }
 
     private var header: some View {
-        HStack {
+        // Under each other at the accessibility sizes: 我的目标 and the count do not fit one line there.
+        let head = L04Pair.layout(typeSize)
+        return head {
             Text(L04Copy.myGoals.text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            Spacer()
+                .l04Wrap()
+                .accessibilityAddTraits(.isHeader)
+            if !typeSize.isAccessibilitySize { Spacer() }
             if listed.isEmpty == false {
                 Text(goalsCount(listed.count).text(lang))
                     .font(.chein(.caption))
@@ -1999,6 +2003,8 @@ struct ExportPage: View {
                     Text(L04Copy.share.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
@@ -2006,6 +2012,8 @@ struct ExportPage: View {
                     Text(L04Copy.savePhone.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }

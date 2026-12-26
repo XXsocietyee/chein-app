@@ -46,6 +46,15 @@ class LargestTextTests(unittest.TestCase):
         self.assertIn('if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }', card)
         self.assertLess(card.index('weekday(index)'), card.index('.cheinBarText()'))
 
+    def test_two_line_buttons_are_centred_inside_their_capsule(self):
+        tools = code(L04 + 'ToolsPages.swift')
+        self.assertIn('L04Pair.layout(typeSize)', body(tools, 'private var header: some View {'))
+        for label in ('Text(L04Copy.savePhone.text(lang))', 'Text(L04Copy.share.text(lang))'):
+            self.assertIn('.l04Wrap(.center)', tools.split(label, 1)[1].split('Capsule()', 1)[0])
+        share = body(code(L04 + 'RecordShareSheet.swift'), 'private func primaryLabel(_ copy: CheinCopy) -> some View {')
+        self.assertIn('.l04Wrap(.center)', share)
+        self.assertIn('.padding(.horizontal, RecordShareMetric.side)', share)
+
 
 if __name__ == '__main__':
     unittest.main()
