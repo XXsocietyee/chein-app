@@ -67,6 +67,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         let endDate: String?
         let endTime: String?
     }
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     private struct RefundInfo: Decodable {
         let refundable: Bool?; let reason: String?; let deadline: String?
         let manualReview: Bool?; let ratio: Decimal?
@@ -88,6 +90,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         guard id > 0 else { throw APIError.malformedResponse }
         memberID = try c.decodeIfPresent(Int.self, forKey: .memberId)
         ownerType = try c.decodeIfPresent(Int.self, forKey: .ownerType)
+        placeTime = PlaceTimeFields(lenient: decoder)
         ownerID = try c.decodeIfPresent(Int.self, forKey: .ownerId)
         registrationNumber = try c.decodeIfPresent(String.self, forKey: .registrationNo)
         registrationStatus = try c.decodeIfPresent(Int.self, forKey: .registrationStatus)
