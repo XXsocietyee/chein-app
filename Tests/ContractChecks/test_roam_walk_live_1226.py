@@ -57,6 +57,32 @@ class WalkRecorder(unittest.TestCase):
         self.assertIn("openLocationSettings()", part(page, "private var deniedCard", "private var consentCard"))
         self.assertIn("notice == .locationOff", part(page, "private var banners", "// MARK: phase panel"))
 
+    def test_no_nearby_visibility_while_its_gate_is_closed(self):
+        gate = part(read("App/AppCompositionRoot.swift"), "static func acceptsLiveRoam(", "default: return false")
+        self.assertNotIn("presence", gate)
+        self.assertIn("private static let nearbyPresenceOffered = false", self.walk)
+        for line in ("presenceAvailable: Self.nearbyPresenceOffered && owner.presenceAvailable",
+                     "presenceOn: Self.nearbyPresenceOffered && owner.presenceEnabled",
+                     "presenceError: Self.nearbyPresenceOffered && owner.presenceError",
+                     "guard !visible || Self.nearbyPresenceOffered else { return nil }"):
+            self.assertIn(line, self.walk)
+        # The recorder posts a position only for a walk started or resumed with presence.
+        self.assertEqual(self.walk.count("presenceAccepted:"), 2)
+        self.assertEqual(self.walk.count("presenceAccepted: Self.nearbyPresenceOffered &&"), 2)
+        # Every switch and the banner of the page need the snapshot's word.
+        page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
+        self.assertIn("if snap.presenceAvailable {\n                presenceRow", page)
+        self.assertIn("if snap.presenceAvailable {\n                Toggle(", page)
+        self.assertEqual(page.count("L03WalkText.presence.text(lang)"), 2)
+        self.assertIn("if snap.presenceOn && snap.presenceError {", page)
+
+    def test_team_sharing_is_still_there(self):
+        # Own teammates only: approved, and not the same thing as being visible to people nearby.
+        self.assertIn("TeamTrailSection(activityID: activityID", read("App/PlayExperienceView.swift"))
+        section = read("App/PlayerGapViews.swift")
+        self.assertIn("struct TeamTrailSection: View", section)
+        self.assertIn("Toggle(", part(section, "private func consentSheet(_ model: TeamTrailModel)", "\n    }\n"))
+
     def test_the_card_scrolls_at_the_largest_text(self):
         page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
         walk = part(page, "private var walkMap", "private var largePanel")

@@ -42,6 +42,9 @@ import QuestifyCore
     private var lateRoute: L03WalkRoute?
     /// The walk was paused by the player or by leaving the page, not by a fault: an earlier error is not its reason.
     private var pausedWithoutFault = false
+    /// 让附近的人看到我 is not in 1.0: the app's own gate sends no `api/roam/presence` and refuses to turn the visibility
+    /// on, so the switch could only fail. Not offered: no switch, no banner, no request. Off stays possible.
+    private static let nearbyPresenceOffered = false
     private static let purposeKey = "roamLivePurposeAcceptedV1"
 
     init(session: AppSession) {
@@ -158,9 +161,9 @@ import QuestifyCore
             places: places(owner),
             placesFailed: owner.nearbyReadFailed,
             canRetryPlaces: owner.canRetryNearbyRead,
-            presenceAvailable: owner.presenceAvailable,
-            presenceOn: owner.presenceEnabled,
-            presenceError: owner.presenceError,
+            presenceAvailable: Self.nearbyPresenceOffered && owner.presenceAvailable,
+            presenceOn: Self.nearbyPresenceOffered && owner.presenceEnabled,
+            presenceError: Self.nearbyPresenceOffered && owner.presenceError,
             pendingActions: owner.pendingActionCount,
             canContinueUnstarted: owner.canContinueUnstartedRoam,
             busy: owner.busy,
@@ -296,7 +299,7 @@ import QuestifyCore
             environmentSession: target,
             routes: ["/api/roam/reveal", "/api/compliance/consents"]
         ) {
-            await owner.start(purposeAccepted: true, presenceAccepted: presence && !AgeSessionGate.shared.closed)
+            await owner.start(purposeAccepted: true, presenceAccepted: Self.nearbyPresenceOffered && presence && !AgeSessionGate.shared.closed)
         }
         let kept: L03WalkRoute? = route ?? lateRoute
         starting = false
@@ -338,7 +341,7 @@ import QuestifyCore
     func resume(presence: Bool) async {
         guard let owner = controller else { return }
         pausedWithoutFault = false
-        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence && !AgeSessionGate.shared.closed)
+        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: Self.nearbyPresenceOffered && presence && !AgeSessionGate.shared.closed)
     }
 
     func agreeAndResume(presence: Bool) async {
@@ -408,6 +411,8 @@ import QuestifyCore
     }
 
     func setPresence(visible: Bool) async -> Bool? {
+        // Turning it off is always allowed.
+        guard !visible || Self.nearbyPresenceOffered else { return nil }
         guard let session, let owner = controller,
               owner.phase == .active || owner.phase == .paused, owner.presenceAvailable else { return nil }
         let saved: Bool? = await session.setRoamPresenceVisibility(sessionID: owner.record?.sessionID, visible: visible)
