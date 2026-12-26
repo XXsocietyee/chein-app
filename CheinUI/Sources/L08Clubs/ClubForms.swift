@@ -2858,10 +2858,15 @@ struct ClubCreatePage: View {
             let pictured: L08ClubAdminData? = (cover.isEmpty && logo.isEmpty) ? nil : admin
             Task { @MainActor in
                 // With an uploaded cover / logo the create carries them; otherwise the usual create.
-                var sent: L08CreateResult?
-                if let pictured { sent = await pictured.createClubWithPictures(draft) }
                 let result: L08CreateResult
-                if let sent {
+                if let pictured {
+                    guard let sent: L08CreateResult = await pictured.createClubWithPictures(draft) else {
+                        writing = false
+                        guard ticket == token else { return }
+                        submitting = false
+                        picturesGone()
+                        return
+                    }
                     result = sent
                 } else {
                     result = await data.createClub(draft)
@@ -2890,6 +2895,16 @@ struct ClubCreatePage: View {
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
         }
+    }
+
+    /// The uploaded pictures can't be used any more: nothing was sent. The tiles empty, so what the form shows is what goes out.
+    private func picturesGone() {
+        failTicks += 1
+        withAnimation(CheinMotion.pop) {
+            cover = ""
+            logo = ""
+        }
+        say(CheinCopy(zh: "图片已失效，请重新添加", en: "The pictures expired. Please add them again"))
     }
 
     // MARK: live data

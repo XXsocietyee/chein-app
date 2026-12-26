@@ -89,10 +89,10 @@ final class G2OpsGapTests: XCTestCase {
         try await client.toggleFollowAuthor(targetUserID: 7, follow: true, token: validToken)
         let followReq = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(followReq.httpMethod, "POST")
-        XCTAssertEqual(followReq.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded; charset=utf-8")
+        XCTAssertTrue(followReq.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true)
         let formBody = String(data: try XCTUnwrap(followReq.httpBody), encoding: .utf8) ?? ""
-        XCTAssertTrue(formBody.contains("follow_member_id=7"))
-        XCTAssertTrue(formBody.contains("follow=1"))
+        XCTAssertTrue(formBody.contains("name=\"follow_member_id\"\r\n\r\n7\r\n"))
+        XCTAssertTrue(formBody.contains("name=\"follow\"\r\n\r\n1\r\n"))
 
         let answer = try await client.fetchHostNodeAnswer(topicID: 1, nodeID: 2, scope: "MERCHANT", token: validToken)
         XCTAssertEqual(answer.answerReveal, "A")
