@@ -120,7 +120,12 @@ extension View {
 
 /// `.bw-fill`: vertically centred (min-height 62 % of the viewport) 17 pt semibold line and one white full-width button.
 struct L05AlbFill: View {
+    /// 62 % of the screen as a share of the page's own scroll area: under the bar alone, and under the album head too.
+    static let underBar: CGFloat = 0.75
+    static let underHead: CGFloat = 0.92
+
     let title: CheinCopy
+    var share: CGFloat = Self.underHead
     var actionTitle: CheinCopy? = nil
     var busy: Bool = false
     var action: (() -> Void)? = nil
@@ -139,7 +144,7 @@ struct L05AlbFill: View {
         }
         .padding(CheinSpace.titleToContent)
         .frame(maxWidth: .infinity)
-        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.62 }
+        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * share }
     }
 }
 
@@ -171,7 +176,8 @@ struct L05AlbArt: View {
                         L05AlbPillButton(title: actionTitle, action: action)
                     }
                 }
-                .padding(.top, CheinRadius.s + 2)
+                // `.xcx-art` ends 8 pt under its line, the button starts 14 pt below that.
+                .padding(.top, CheinRadius.s + 2 + CheinRadius.xs)
             }
         }
         .frame(maxWidth: .infinity)

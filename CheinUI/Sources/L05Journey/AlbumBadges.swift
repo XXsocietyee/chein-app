@@ -135,7 +135,7 @@ struct BadgeWallPage: View {
             }
         case "empty":
             ScrollView {
-                L05AlbFill(title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) {
+                L05AlbFill(title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), share: L05AlbFill.underBar, actionTitle: CheinCopy(zh: "去探索", en: "Explore")) {
                     l05.open(CheinLink.to("roam-start"))
                 }
             }
