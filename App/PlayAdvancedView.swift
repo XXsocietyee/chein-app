@@ -524,7 +524,7 @@ struct PlayBusinessRefusalView: View {
         }
         switch refusal.next {
         case .missing: return "This run has ended"
-        case .needPass: return "Your self-play pass is no longer valid"
+        case .needPass: return "Your ticket is no longer valid"
         case .signup: return "Your registration is no longer valid"
         }
     }

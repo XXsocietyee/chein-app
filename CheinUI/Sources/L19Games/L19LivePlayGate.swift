@@ -40,6 +40,21 @@ struct L19LivePlayGate: View {
                         model.go("activity-detail", params: model.liveSignUpParams)
                     }, back: { model.back() })
                 }
+            case "need-pass":
+                // No platform pass is sold in 1.0: the words say ticket, and the page that explains the play is one tap away.
+                switch L19PlayScope.from(params: model.routeParams) {
+                case .topic(let id):
+                    L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.viewTheme.text(lang), primaryAction: {
+                        model.go("topic-detail", params: ["id": String(id)])
+                    }, back: { model.back() })
+                case .activity(let id):
+                    L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.viewEvent.text(lang), primaryAction: {
+                        model.go("activity-detail", params: ["id": String(id)])
+                    }, back: { model.back() })
+                case nil:
+                    L19Mask(message: L19Copy.needPass.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() },
+                            back: { model.back() })
+                }
             case "missing-param":
                 L19Mask(message: L19Copy.linkExpired.text(lang), primary: L19Copy.back.text(lang), primaryAction: { model.back() }, back: { model.back() })
             case "error":
