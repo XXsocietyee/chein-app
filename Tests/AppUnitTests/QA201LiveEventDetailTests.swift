@@ -949,6 +949,16 @@ final class OfficialHostLivePagesTests: XCTestCase {
         XCTAssertNil(L11OrganizerLive.configBody(fields, publicConfirmed: true, configVersion: 3))
     }
 
+    /// A save without an answer, then a new visit with other input: nothing goes out under the open request, so the new
+    /// input is never reported as saved. The same input may be sent again.
+    func testAnotherInputIsNeverSentUnderAnOpenSave() {
+        let open = L11OrganizerOpenSave(fields: ["phone": "13800001234"], publicConfirmed: true)
+        XCTAssertFalse(L11OrganizerLive.maySend(L11OrganizerOpenSave(fields: ["phone": "13900005678"], publicConfirmed: true), open: open))
+        XCTAssertFalse(L11OrganizerLive.maySend(L11OrganizerOpenSave(fields: ["phone": "13800001234"], publicConfirmed: false), open: open))
+        XCTAssertTrue(L11OrganizerLive.maySend(open, open: open))
+        XCTAssertTrue(L11OrganizerLive.maySend(open, open: nil))
+    }
+
     func testAttendanceReadShowsBeijingWindowsAndTheForm() {
         var snapshot = OfficialAttendanceSnapshot(dutyState: "ON_DUTY", configVersion: 4, meetingName: "老码头广场", phone: "13800001234")
         snapshot.checkinOpenAtMs = 1_797_762_600_000

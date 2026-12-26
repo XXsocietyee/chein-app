@@ -338,6 +338,8 @@ final class L11OrganizerLive: L11OrganizerData {
     /// An attendance command without a proving answer: sent again only with the same id and the same input.
     private var openAttendance: [String: (requestID: String, fields: [String: String])] = [:]
     private var attendanceBusy: Set<String> = []
+    /// What was typed for an unconfirmed `attendance-config`, by the slot of `openAttendance`.
+    private var openSaves: [String: L11OrganizerOpenSave] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -416,9 +418,32 @@ final class L11OrganizerLive: L11OrganizerData {
 
     func saveAttendance(eventID: Int, fields: [String: String], publicConfirmed: Bool, configVersion: Int?) async -> L11OrganizerResult {
         let key = "config"
-        let frozen = openAttendance[openKey(eventID, key)]?.fields
-        guard let body = frozen ?? Self.configBody(fields, publicConfirmed: publicConfirmed, configVersion: configVersion) else { return .notSent }
-        return await attendanceCommand(eventID, key: key, action: .attendanceConfig, body: body)
+        let slot = openKey(eventID, key)
+        let typed = L11OrganizerOpenSave(fields: fields, publicConfirmed: publicConfirmed)
+        let body: [String: String]
+        if let open = openAttendance[slot] {
+            // Only the same input goes out under the open request; another one is never answered with its result.
+            guard Self.maySend(typed, open: openSaves[slot]) else { return .unconfirmed }
+            body = open.fields
+        } else {
+            guard let made = Self.configBody(fields, publicConfirmed: publicConfirmed, configVersion: configVersion) else { return .notSent }
+            body = made
+            openSaves[slot] = typed
+        }
+        let result = await attendanceCommand(eventID, key: key, action: .attendanceConfig, body: body)
+        if openAttendance[slot] == nil { openSaves[slot] = nil }
+        return result
+    }
+
+    func openSave(eventID: Int) -> L11OrganizerOpenSave? {
+        let slot = openKey(eventID, "config")
+        return openAttendance[slot] == nil ? nil : openSaves[slot]
+    }
+
+    /// While a save is open only its own input may be sent again.
+    static func maySend(_ typed: L11OrganizerOpenSave, open: L11OrganizerOpenSave?) -> Bool {
+        guard let open else { return true }
+        return open == typed
     }
 
     func verify(eventID: Int, code: String) async -> L11OrganizerResult {

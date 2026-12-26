@@ -285,6 +285,17 @@ public struct L11OrganizerAttendance: Sendable, Equatable {
     }
 }
 
+/// A save of 联系与签到配置 that got no answer: what was typed, sent again only as it was.
+public struct L11OrganizerOpenSave: Sendable, Equatable {
+    public let fields: [String: String]
+    public let publicConfirmed: Bool
+
+    public init(fields: [String: String], publicConfirmed: Bool) {
+        self.fields = fields
+        self.publicConfirmed = publicConfirmed
+    }
+}
+
 @MainActor
 public protocol L11OrganizerData: AnyObject {
     var isSignedIn: Bool { get }
@@ -301,6 +312,9 @@ public protocol L11OrganizerData: AnyObject {
     /// `attendance-config` with the MP's form (`fields`, Beijing times `YYYY-MM-DDTHH:mm`). An unconfirmed save is sent
     /// again only with the same request id and the same input.
     func saveAttendance(eventID: Int, fields: [String: String], publicConfirmed: Bool, configVersion: Int?) async -> L11OrganizerResult
+    /// The unconfirmed save of this event, also from an earlier visit of the page: the form shows it, locked, until its
+    /// result is known. A save with another input is not sent meanwhile (`.unconfirmed`).
+    func openSave(eventID: Int) -> L11OrganizerOpenSave?
     /// `attendance-verify` with a full 64-character code; the same request id for the same code while unconfirmed.
     func verify(eventID: Int, code: String) async -> L11OrganizerResult
 }
