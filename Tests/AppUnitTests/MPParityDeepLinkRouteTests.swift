@@ -639,19 +639,26 @@ import XCTest
             let link = try XCTUnwrap(MiniProgramPageLink(path: path, query: query), path)
             return NativeSessionLinkWait.step(.miniProgramPage(link), restored: restored, signedIn: signedIn)
         }
-        for path in NativeSessionLinkWait.memberPages {
-            let query = path == "subpackageRoam/poi-detail/index" ? ["poiId": "41"] : [:]
+        let member: [(String, [String: String])] = [
+            ("subpackageRoam/session/index", ["id": "41"]), ("subpackageRoam/poi-detail/index", ["poiId": "41"]),
+            ("pages/play/poi-challenge/index", ["poiId": "41"]), ("subpackageRoam/nearby/index", [:]),
+            ("subpackageMember/order/order", [:]), ("subpackageMember/orderinfo/orderinfo", ["id": "41"])
+        ]
+        for (path, query) in member {
             XCTAssertEqual(try step(path, query, restored: false), .restore, path)
             XCTAssertEqual(try step(path, query, restored: true), .open, path)
             XCTAssertEqual(try step(path, query, restored: false, signedIn: true), .open, path)
         }
-        for path in NativeSessionLinkWait.switchedPages {
-            XCTAssertEqual(try step(path, restored: false), .restore, path)
-            XCTAssertEqual(try step(path, restored: true), .signIn, path)
-            XCTAssertEqual(try step(path, restored: true, signedIn: true), .open, path)
+        for path in NativeSessionLinkWait.signInFirst {
+            let query = path == "subpackageMember/report-detail/index" ? ["reportId": "41"] : [:]
+            XCTAssertEqual(try step(path, query, restored: false), .restore, path)
+            XCTAssertEqual(try step(path, query, restored: true), .signIn, path)
+            XCTAssertEqual(try step(path, query, restored: true, signedIn: true), .open, path)
         }
+        XCTAssertTrue(NativeSessionLinkWait.publicPages.isDisjoint(with: NativeSessionLinkWait.signInFirst))
         XCTAssertEqual(try step("subpackageRoam/session/index", ["shareToken": String(repeating: "a", count: 32)], restored: false), .open)
         XCTAssertEqual(try step("pages/activity/list/index", restored: false), .open)
+        XCTAssertEqual(try step("pages/topic/index/index", ["id": "41", "ref": "abc"], restored: false), .open)
         let walk = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 41))
         XCTAssertEqual(NativeSessionLinkWait.step(.content(walk), restored: false, signedIn: false), .restore)
         let topic = try XCTUnwrap(NativeContentTarget(kind: .topic, id: 41))
@@ -813,12 +820,63 @@ import XCTest
         XCTAssertTrue(tap("pages/play/index?activityId=8&topicId=7&inviteCode=AB12cd") == ("play-session", ["activityId": "8"]))
     }
 
-    func testSpecialRulesStayAndContentLinksKeepTheirRef() {
+    func testSpecialRulesStayAndASharersRefNeverKeepsTheOldPage() {
         XCTAssertTrue(link("pages/play/poi-challenge/index?poiId=41").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
         XCTAssertTrue(link("subpackageMember/report-mine/index").map { $0 == ("report-list", [:]) } ?? false)
-        // Not in the table: the reviewed sheet (club notices; a detail link whose `ref` the reviewed screen records).
-        XCTAssertNil(link("pages/club/notify/index?clubId=7006"))
-        XCTAssertNil(link("pages/activity/detail/index?id=12&ref=abc"))
+        // links-1226: `ref` is recorded when the link arrives (`IncomingShareCaptureStore`), never by a screen.
+        XCTAssertTrue(link("pages/activity/detail/index?id=12&ref=abc").map { $0 == ("activity-detail", ["id": "12"]) } ?? false)
+    }
+
+    /// links-1226: links that still opened an old screen although a native page shows the same. Made-up ids.
+    func testLinksWithANativePageNeverOpenTheOldScreen() {
+        let cases: [(String, (String, [String: String]))] = [
+            ("pages/activity/detail/index?id=41", ("activity-detail", ["id": "41"])),
+            ("pages/topic/index/index?id=41", ("topic-detail", ["id": "41"])),
+            ("pages/topic/index/index?id=41&ref=abc&via=session", ("topic-detail", ["id": "41"])),
+            ("pages/topic/catalog/index?id=41", ("topic-detail", ["id": "41"])),
+            ("pages/topic/catalog/index", ("home", [:])),
+            ("pages/square/detail/index?id=41", ("post-detail", ["id": "41"])),
+            ("pages/templatedetail/templatedetail?id=41&readonly=1&tab=x", ("template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-detail/index?id=41", ("topic-template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-preview/index?id=41&readonly=1", ("topic-template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-preview/index", ("template", [:])),
+            ("pages/templatedetail2/templatedetail2", ("template", [:])),
+            ("pages/search2/result/index?keyword=x&categoryId=3", ("search", [:])),
+            ("pages/talent/search/index", ("search", [:])),
+            ("pages/team/detail/index", ("my-teams", [:])),
+            ("pages/addressinfo/addressinfo?id=41", ("address-edit", ["id": "41"])),
+            ("pages/addressinfo/addressinfo", ("address-edit", [:])),
+            ("pages/club/roles/index?clubId=41", ("club-roles", ["clubId": "41"])),
+            ("pages/club/notify/index?clubId=41&activityId=52", ("club-notify", ["clubId": "41", "activityId": "52"])),
+            ("pages/club/notify/index?clubId=41&silent=1", ("club-notify", ["clubId": "41"])),
+            ("pages/club/join-requests/index?clubId=41", ("club-join-requests", ["clubId": "41"])),
+            ("subpackageMember/coupon-qr/index?historyId=41", ("coupon-wallet", [:])),
+            ("subpackageMember/invoice-apply/index", ("invoice-apply", [:])),
+            ("subpackageMember/invoice-detail/index?id=41", ("invoice-list", [:])),
+            ("subpackageMember/invoice-title-edit/index", ("invoice-title-edit", [:])),
+            ("subpackageMember/report-detail/index?reportId=41", ("report-detail", ["param": "41"])),
+            ("subpackageMember/tixian/tixian", ("withdraw-apply", [:])),
+            ("subpackageP3/pages/badge-3d/index", ("p3-badge-wall", [:])),
+            ("subpackageRoam/official-route/index?id=41", ("official-route", ["id": "41"])),
+            ("subpackageRoam/official-route/index", ("official-routes", [:])),
+            ("pages/playkit/index/index", ("home", [:])), ("pages/publishkit/index/index", ("home", [:])),
+            ("pages/crop/index", ("profile-edit", [:])),
+        ]
+        for (path, expected) in cases {
+            XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
+            XCTAssertTrue(tap(path) == expected, path)
+        }
+        // The settle card a player shares opens the event or the theme for everybody, never the own run.
+        let settle = "subpackageJourney/pages/settle/index"
+        XCTAssertTrue(link("\(settle)?activityId=8&topicId=7&pub=1&ref=abc").map { $0 == ("activity-detail", ["id": "8"]) } ?? false)
+        XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
+        XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
+        // What the native page cannot take keeps the reviewed screen: a club's ticket card, the roles of one session,
+        // one team, the author's own template.
+        for path in ["pages/topic/index/index?id=41&sourceClubId=7", "pages/club/roles/index?clubId=41&activityId=52",
+                     "pages/team/detail/index?teamId=41", "pages/templatedetail/templatedetail?id=41&scope=my"] {
+            XCTAssertNil(link(path), path)
+        }
     }
 
     func testScanAsksTheTableFirst() throws {

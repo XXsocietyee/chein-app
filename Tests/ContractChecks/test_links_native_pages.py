@@ -27,6 +27,7 @@ FILTERED = {
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
+    'L16Growth': {'report-detail': {'param'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
 }
@@ -84,7 +85,7 @@ def root_filter(root, name):
 def owners():
     owner = {}
     for path in sorted((ROOT / 'CheinUI/Sources').glob('L*/Catalog.swift')):
-        for page in re.findall(r'id:\s*"([^"]+)"', path.read_text(encoding='utf-8')):
+        for page in re.findall(r'(?<!CheinRoutedPage\()\bid:\s*"([^"]+)"', path.read_text(encoding='utf-8')):
             owner.setdefault(page, path.parent.name)
     return owner
 

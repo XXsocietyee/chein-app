@@ -180,7 +180,7 @@ import UIKit
             open = request
         } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
             // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
-            // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
+            // journey-settle with the run's ids only; `pub=1` opened the public activity or topic page above.
             session.dismissNativeEntry()
             landing = nil
             open = request
@@ -239,7 +239,7 @@ import UIKit
 }
 
 /// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
-/// would show its sign-in box to a signed-in player (these pages read once, when they appear), and a page behind a switch
+/// would show its sign-in box to a signed-in player (most pages read once, when they appear), and a page behind a switch
 /// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
 @MainActor enum NativeSessionLinkWait {
     enum Step: Equatable {
@@ -250,15 +250,28 @@ import UIKit
         case signIn
     }
 
-    /// Pages that read only for a member. A guest opens them too: they show their own sign-in and read after it.
-    static let memberPages: Set<String> = [
-        "subpackageRoam/session/index", "subpackageRoam/history/index", "subpackageRoam/poi-detail/index",
-        "subpackageRoam/nearby/index", NotificationTapPage.challengePage, "subpackageP3/pages/stamp-album/index/index",
-        CheinSessionPage.orders, "subpackageMember/orderinfo/orderinfo"
-    ]
-    /// Pages whose switch can only be answered for a member (`CheinCityStampGate`, `L04CityCodeData.isOpen`).
-    static let switchedPages: Set<String> = [
-        "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index"
+    /// Pages everybody reads, and the journey pages, which read again by themselves when the account arrives: they open
+    /// at once. Every other page waits for the saved sign-in; a guest then opens it too: it shows its own sign-in and
+    /// reads after it.
+    static let publicPages: Set<String> = Set(HomeLanding.tabRoots.keys).union([
+        "pages/activity/list/index", "pages/activity/detail/index", "pages/activity/official-detail/index",
+        "pages/activity/baoming/baoming", "pages/topic/index/index", "pages/topic/catalog/index",
+        "pages/square/list/index", "pages/square/detail/index", ClubShareLink.page,
+        "pages/templatedetail/templatedetail", "pages/templatedetail/topic-detail/index",
+        "pages/templatedetail/topic-preview/index", "pages/templatedetail2/templatedetail2",
+        "pages/search2/index", "pages/search2/result/index", "pages/talent/search/index", "pages/searchmap/index",
+        "pages/agreement/index", "pages/privacy/index", "pages/shezhi/about/index",
+        "subpackageA/pages/infomation/infomation", "subpackageA/pages/infomationdetail/infomationdetail",
+        "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
+        "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
+        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
+        "pages/playkit/index/index", "pages/publishkit/index/index"
+    ])
+    /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
+    /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).
+    static let signInFirst: Set<String> = [
+        "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index",
+        "subpackageMember/report-detail/index"
     ]
 
     static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {
@@ -272,8 +285,8 @@ import UIKit
         case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
         default: return .open
         }
-        if switchedPages.contains(page) { return restored ? .signIn : .restore }
-        return memberPages.contains(page) && !restored ? .restore : .open
+        if signInFirst.contains(page) { return restored ? .signIn : .restore }
+        return publicPages.contains(page) || restored ? .open : .restore
     }
 }
 
@@ -343,6 +356,9 @@ enum NativeSessionLinkPage {
             guard let id = canonicalID(link.query["poiId"] ?? link.query["id"]),
                   let target = NativeContentTarget(kind: .poi, id: id) else { return nil }
             return request(target)
+        case "subpackageJourney/pages/settle/index":
+            // Without `pub=1` it is the player's own run: `L05JourneySettleLive` answers it (`takeEntry`).
+            return NotificationTapPage.sharedSettle(link.query)
         case ClubShareLink.page:
             // QA-310: opens the same page and id as chein://club/<id>. club-links-1224: an owner link (`owner=1`,
             // `tab=manage`) opens the same club page, whose role decides what it shows; without an id, 我的俱乐部.

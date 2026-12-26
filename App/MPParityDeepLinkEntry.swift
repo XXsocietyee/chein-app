@@ -491,6 +491,61 @@ enum NotificationTapPage {
         "subpackageMember/signupInfo/signupInfo": Row(page: "ticket-wallet"),
         "subpackageMember/signupInfo2/signupInfo2": Row(page: "ticket-wallet"),
 
+        // links-1226: reviewed pages whose link still opened the old screen although a native page shows the same.
+        // An event, theme, post or template by `id`, also in its `chein://mp/…` form and with the sharer's `ref` (kept
+        // when the link arrives, `IncomingShareCaptureStore`; no screen reads it). A club's ticket card
+        // (`sourceClubId`) keeps the reviewed theme page, which sends the club along with the sign-up, and `scope` the
+        // author's or the merchant's side.
+        "pages/activity/detail/index": Row(page: home, details: [Detail(key: "id", page: "activity-detail", param: "id")]),
+        "pages/topic/index/index": Row(page: home, details: [Detail(key: "id", page: "topic-detail", param: "id")],
+                                       reviewedOnly: ["sourceClubId"]),
+        "pages/topic/catalog/index": Row(page: home, details: [Detail(key: "id", page: "topic-detail", param: "id")]),
+        "pages/square/detail/index": Row(page: home, details: [Detail(key: "id", page: "post-detail", param: "id")]),
+        "pages/templatedetail/templatedetail": Row(page: home, details: [Detail(key: "id", page: "template-detail", param: "id")],
+                                                   reviewedOnly: ["scope"]),
+        // A theme template: its page reads a server `id`; the card deck (topic-preview) reads none from a link.
+        "pages/templatedetail/topic-detail/index": Row(page: "template", details: [Detail(key: "id", page: "topic-template-detail", param: "id")],
+                                                       reviewedOnly: ["scope"]),
+        "pages/templatedetail/topic-preview/index": Row(page: "template", details: [Detail(key: "id", page: "topic-template-detail", param: "id")],
+                                                        reviewedOnly: ["scope"]),
+        "pages/templatedetail2/templatedetail2": Row(page: "template"),
+        // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
+        "pages/search2/result/index": Row(page: "search"),
+        "pages/talent/search/index": Row(page: "search"),
+        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
+        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
+        "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
+        // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
+        // page: club-roles takes a session only from the page before it.
+        "pages/club/roles/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-roles", param: "clubId"),
+                                                                   Detail(key: "id", page: "club-roles", param: "clubId")],
+                                      reviewedOnly: ["activityId"]),
+        "pages/club/notify/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "clubId", page: "club-notify", param: "clubId"),
+            Detail(key: "id", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "id", page: "club-notify", param: "clubId")]),
+        "pages/club/join-requests/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-join-requests", param: "clubId")]),
+        // A coupon's code opens from its row in 优惠券; the root hands no coupon id over (`L13RootParams`).
+        "subpackageMember/coupon-qr/index": Row(page: "coupon-wallet"),
+        // L14 gets no params from the root: one invoice (`?id=`) opens the history, as `invoice/index?id=` does.
+        "subpackageMember/invoice-apply/index": Row(page: "invoice-apply"),
+        "subpackageMember/invoice-detail/index": Row(page: "invoice-list"),
+        "subpackageMember/invoice-title-edit/index": Row(page: "invoice-title-edit"),
+        // One report (L16 report-detail reads its number as `param`).
+        "subpackageMember/report-detail/index": Row(page: "report-list", details: [Detail(key: "reportId", page: "report-detail", param: "param")]),
+        // 提现, the same page as `pages/coop/withdraw/index` (`NativeSessionLinkIntake.withdrawalPage`).
+        "subpackageMember/tixian/tixian": Row(page: "withdraw-apply"),
+        // A link names no badge: 徽章墙.
+        "subpackageP3/pages/badge-3d/index": Row(page: "p3-badge-wall"),
+        // L03 official-route reads `id`.
+        "subpackageRoam/official-route/index": Row(page: "official-routes", details: [Detail(key: "id", page: "official-route", param: "id")]),
+        // The two placeholder galleries go to 首页; a cropping page without its picture, to the profile it belongs to.
+        "pages/playkit/index/index": Row(page: home),
+        "pages/publishkit/index/index": Row(page: home),
+        "pages/crop/index": Row(page: "profile-edit"),
+
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
         "subpackageA/pages/video-bounty/index": Row(page: "video-bounty", closed: Closed(gate: .never, parent: home)),
@@ -537,8 +592,8 @@ enum NotificationTapPage {
     }
 
     /// links-native-1224: the one lookup. Tab pages switch the tab, play links open the play, a row opens its page
-    /// (a closed page then opens its parent in `gated(_:gates:)`). `content` adds the activity / club / topic / post / template pages by `id` (taps;
-    /// a link to those comes as a content link, and its `ref` stays with the reviewed screen). Nil: no new page
+    /// (a closed page then opens its parent in `gated(_:gates:)`). `content` asks the content pages by `id` first (taps;
+    /// a link to those comes as a content link, or as a page link with more keys, which has its row). Nil: no new page
     /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
@@ -655,6 +710,14 @@ enum NotificationTapPage {
         guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
         guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
+    }
+
+    /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.
+    static func sharedSettle(_ query: [String: String]) -> CheinOpenRequest? {
+        guard query["pub"] == "1" else { return nil }
+        if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "activity-detail", params: ["id": id]) }
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "topic-detail", params: ["id": id]) }
+        return nil
     }
 
     /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,

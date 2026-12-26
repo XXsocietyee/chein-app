@@ -83,9 +83,10 @@ class WaitingLinkTests(unittest.TestCase):
 
     def test_every_page_with_an_account_switch_waits_for_the_sign_in(self):
         rows = read(ENTRY)
-        switched = set(re.findall(r'"([A-Za-z0-9_/-]+)"', block(read(INTAKE), 'static let switchedPages: Set<String> = [', ']')))
+        first = set(re.findall(r'"([A-Za-z0-9_/-]+)"', block(read(INTAKE), 'static let signInFirst: Set<String> = [', ']')))
         gated = set(re.findall(r'"([A-Za-z0-9_/-]+)": Row\((?:(?!": Row\().)*?gate: \.(?:cityStamp|cityCode)', rows, re.S))
-        self.assertEqual(switched, gated)
+        self.assertEqual(len(gated), 3)
+        self.assertTrue(gated <= first, gated - first)
 
 
 class OrderNumberLinkTests(unittest.TestCase):
@@ -101,6 +102,44 @@ class OrderNumberLinkTests(unittest.TestCase):
     def test_a_late_answer_never_opens_over_a_newer_link(self):
         look = block(read(INTAKE), 'private func openOrder(', '\n    }\n')
         self.assertLess(look.index('guard session.nativeEntry?.id == id else { return }'), look.index('open = request'))
+
+
+class TableTests(unittest.TestCase):
+    # Reviewed player pages that keep the reviewed screen, each with its reason; the merchant and co-operation pages are
+    # hidden in Release (`PlayerLaunch`).
+    KEPT = {
+        'pages/activity/official-inbox/index': 'the native page only says it is not available (L11LiveDetailRoute)',
+        'pages/activity/official-mine/index': 'as official-inbox',
+        'pages/activity/official-organizer/index': 'as official-inbox',
+        'pages/club/governance/index': 'other branch (club links)',
+        'pages/club/topic-detail/index': 'other branch (club links)',
+        'pages/club/topic-story/index': 'club-topic-story has no live page of its own',
+        'pages/publish/fabu/index': 'other branch (club links)',
+        'pages/publish/temp/index': 'other branch (club links)',
+        'pages/topic/pricing/index': 'topic-pricing gets no theme id (L18RootParams)',
+        'pages/topic/pricing/partner/index': 'topic-pricing-partner has no live read',
+        'subpackageMember/coupon/coupon': 'published-coupons has no live read',
+        'subpackageMember/couponInfo/couponInfo': 'as coupon/coupon',
+        'subpackageTools/capsule/index': 'no native page',
+        'pages/play/merchant/index': 'play', 'subpackageMember/character/index': 'play',
+        'subpackageMember/free-explore/index': 'play', 'subpackageMember/orient-score/index': 'play',
+    }
+
+    def test_every_reviewed_player_page_is_in_the_table_or_has_a_reason(self):
+        import test_links_native_pages as links
+        gate = read('Core/PlayerLaunch.swift')
+        single = set(re.findall(r'"([^"]+)"', block(gate, 'static let merchantCenterPages: Set<String> = [', ']')))
+        shown = {page for page in links.reviewed_pages()
+                 if not page.startswith(('pages/merchant/', 'pages/coop/')) and page not in single}
+        # Landing, report, seats: `takeEntry` and `NativeSessionLinkPage` ask their own adapters.
+        own = {'subpackageJourney/pages/landing/index', 'subpackageJourney/pages/report/index', 'subpackageJourney/pages/seats/index'}
+        self.assertEqual(shown - links.handled_paths() - own - set(self.KEPT), set())
+
+    def test_no_path_is_twice_in_the_table(self):
+        # Swift stops at the first use of a dictionary literal with the same key twice.
+        rows = block(read(ENTRY), 'static let rows: [String: Row] = [', '\n    ]\n')
+        keys = re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M)
+        self.assertEqual(sorted(keys), sorted(set(keys)))
 
 
 if __name__ == '__main__':
