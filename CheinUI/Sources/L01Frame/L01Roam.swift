@@ -19,7 +19,9 @@ struct RoamPage: View {
     /// `.xcx-peek-tabs`: 0 附近活动, 1 本城推荐.
     @State private var peekTab = 0
     @State private var taps = 0
-    @State private var locNoteHeight: CGFloat = 0
+    /// The page's height between the safe areas, and the inset under it: the band stands on the bottom (`.xcx-gap`).
+    @State private var room: CGFloat = 0
+    @State private var roomInset: CGFloat = 0
     @State private var cardID: Int? = 0
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var zoomTile: L01Fixtures.PassTile?
@@ -28,12 +30,12 @@ struct RoamPage: View {
     @State private var live: CheinLoad<L01LiveRoam>? = nil
     /// Server passport totals; nil until read (or when the read fails), shown as dashes.
     @State private var livePassport: L01LivePassport?
-    @State private var liveSignedIn = true
-    @State private var reloads = 0
     /// The passport read of a signed-in player failed with nothing to keep: 漫游护照加载失败 and 重试, never a bare pane.
     @State private var passportFailed = false
     /// A passport read runs with nothing shown yet (first read, 重试, just signed in).
     @State private var passportReading = false
+    @State private var liveSignedIn = true
+    @State private var reloads = 0
     @State private var recoverBusy = false
 
     init(state: String) {
@@ -101,25 +103,25 @@ struct RoamPage: View {
         }
         liveSignedIn = provider.l01IsSignedIn
         if live == nil { live = .loading }
+        passportReading = liveSignedIn && livePassport == nil && !passportFailed
         let result = await provider.l01Roam()
         var passportResult: CheinLoad<L01LivePassport> = .empty
-        passportReading = liveSignedIn && livePassport == nil && !passportFailed
         if liveSignedIn { passportResult = await provider.l01Passport() }
         // Cancelled (page left): nothing to say.
         guard !Task.isCancelled else { return true }
         let keeps = keepOnFailure && L01PullKeep.keepsShown(live, after: result)
         if !keeps { live = result }
+        let passportKept = keepOnFailure && livePassport != nil && Self.failed(passportResult)
         if case .loaded(let value) = passportResult {
             livePassport = value
-        let passportKept = keepOnFailure && livePassport != nil && Self.failed(passportResult)
             passportFailed = false
         } else if !passportKept {
             livePassport = nil
-        }
-        // A failed read with nothing shown is the tab's own error box, which says it already.
             passportFailed = Self.failed(passportResult)
-        return !keeps && !passportKept
+        }
         passportReading = false
+        // A failed read with nothing shown is the tab's own error box, which says it already.
+        return !keeps && !passportKept
     }
 
     private static func failed<Value>(_ load: CheinLoad<Value>) -> Bool {
@@ -144,6 +146,8 @@ struct RoamPage: View {
     }
 
     private var signedOut: Bool { shown == "signed-out" }
+    /// 开始漫游 is on screen (not 漫游护照, not the box of `denied`).
+    private var startShown: Bool { session.roamTab == 0 && shown != "denied" }
     private var passportOn: Bool { session.roamTab == 1 }
     /// Signed out, as the prototype state or as a live guest: 漫游护照 is the guest passport (letter, tiles → 登录).
     private var guestPassport: Bool { signedOut || (live != nil && !liveSignedIn) }
@@ -196,7 +200,8 @@ struct RoamPage: View {
                         get: { session.roamTab },
                         set: { next in withAnimation(reduceMotion ? nil : CheinMotion.glass) { session.roamTab = next } }
                     ))
-                    .padding(.top, 4)
+                    // `.xcx-tabs`: 14 pt under the title to an 18 pt line, whose 44 pt target stands 13 pt over it.
+                    .padding(.top, 1)
                     if shown == "loc-error" && session.roamTab == 0 {
                         // `banners('loc-error')`: `.xcx-note` under the tabs; 去设置 opens the app's system Settings.
                         L01RoamIntroNote(
@@ -210,9 +215,6 @@ struct RoamPage: View {
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinRadius.s)
-                        // The note takes its height out of the map window below, so 附近活动 keeps its place (reference
-                        // roam@loc-error) instead of sliding under the tab bar.
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { locNoteHeight = $0 }
                     }
                     if session.roamTab == 0 {
                         startPane
@@ -237,6 +239,16 @@ struct RoamPage: View {
                 }
             }
             .onPreferenceChange(L01RoamTileFrames.self) { tileFrames = $0 }
+            // `.xcxr` fills the screen: `.xcx-gap` takes what is left and the band stands over the tab bar.
+            .frame(minHeight: startShown ? room : nil, alignment: .topLeading)
+            // The band brings its own room at the bottom (`bandFoot`), so the scroll's bottom room is taken back.
+            .padding(.bottom, startShown ? -CheinSpace.rowHeight * 2 : 0)
+        }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(width: proxy.safeAreaInsets.bottom, height: proxy.size.height)
+        } action: { size in
+            room = size.height
+            roomInset = size.width
         }
         .background {
             // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
@@ -303,24 +315,33 @@ struct RoamPage: View {
     // MARK: header — `.xcx-chrome`: avatar (opens 我的), then the large title
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        // `.u1-ava`: the 44 pt target stands 6 pt over the 32 pt picture on every side, so the picture is on the page's
+        // side line and the title 14 pt under it.
+        let over = (CheinHit.minimum - RoamTabTokens.avatar) / 2
+        return VStack(alignment: .leading, spacing: 14 - over) {
             Button {
                 taps += 1
                 session.open(signedOut ? "login" : "me")
             } label: {
                 L01CurrentAvatar(size: RoamTabTokens.avatar)
+                    // `box-shadow: 0 0 0 1.5px #fff`.
+                    .overlay {
+                        Circle().stroke(RoamTabTokens.ink, lineWidth: 1.5).padding(-0.75)
+                    }
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
             .accessibilityIdentifier("roam.profile")
             .accessibilityLabel(Text(CheinCopy(zh: "打开我的", en: "Open profile").text(lang)))
-            // `.xcx-title` 54 rpx ≈ 28 pt bold, 20 pt under the avatar.
+            .padding(.leading, -over)
+            // `.xcxr .xcx-title` 26 px bold, 14 px under the avatar.
             L01Text(CheinCopy(zh: "漫游", en: "Roam"))
                 .font(.chein(.title1, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
         }
+        .padding(.top, -over)
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -345,6 +366,7 @@ struct RoamPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 
+    /// `passport('passport-error')`: the letter (sample data only, as in the pane), then the error with 重试.
     private var passportError: some View {
         VStack(alignment: .leading, spacing: 0) {
             if live == nil {
@@ -364,28 +386,6 @@ struct RoamPage: View {
         }
     }
 
-    // MARK: 开始漫游
-
-    /// Prototype roam states keep the mode cards; loading / error / no-permission / empty live in the 附近活动 band.
-    @ViewBuilder
-    private var startPane: some View {
-        modeCards
-        Color.clear
-            .frame(height: shown == "loc-error" ? max(0, L01RoamMetric.mapWindow - locNoteHeight) : L01RoamMetric.mapWindow)
-            .accessibilityHidden(true)
-        if peekFolded {
-            // `.xcx-gap{flex:1}` + `.xcx-peek.fold`: the folded header keeps its place above the dock,
-            // the band's card height left as space above it.
-            Color.clear.frame(height: L01RoamMetric.cardHeight + CheinRadius.xs).accessibilityHidden(true)
-        }
-        sectionHead
-        if !peekFolded {
-            Group {
-                if shown == "loading" {
-                    peekSkeleton
-                } else if shown == "error" {
-                    peekError
-                } else if shown == "no-permission" {
     /// `.xcx-err`: a 17 pt bold line and the full-width 重试 24 pt under it, 28 pt down and 46 rpx from the sides.
     private func loadError(_ title: CheinCopy, hint: CheinCopy?, retry: @escaping () -> Void) -> some View {
         VStack(spacing: 24) {
@@ -401,6 +401,24 @@ struct RoamPage: View {
         .padding(.top, 28)
     }
 
+    // MARK: 开始漫游
+
+    /// Prototype roam states keep the mode cards; loading / error / no-permission / empty live in the 附近活动 band.
+    @ViewBuilder
+    private var startPane: some View {
+        modeCards
+        // `.xcx-gap{flex:1}`: the map window is what the screen leaves; a fixed one until the height is known.
+        Color.clear
+            .frame(minHeight: room > 0 ? 0 : L01RoamMetric.mapWindow, maxHeight: .infinity)
+            .accessibilityHidden(true)
+        sectionHead
+        if !peekFolded {
+            Group {
+                if shown == "loading" {
+                    peekSkeleton
+                } else if shown == "error" {
+                    peekError
+                } else if shown == "no-permission" {
                     peekNote(CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"))
                 } else if shown == "loc-error" {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
@@ -412,25 +430,39 @@ struct RoamPage: View {
                     activities
                 }
             }
+            // `.xcx-peek` keeps its height: 附近活动 stands at the same place in every state.
+            .frame(minHeight: L01RoamMetric.cardHeight, alignment: .top)
             .transition(.opacity)
         }
-        Color.clear.frame(height: CheinSpace.rowHeight).accessibilityHidden(true)
+        Color.clear.frame(height: bandFoot).accessibilityHidden(true)
+    }
+
+    /// `.xcx-peek`: 166 pt from the cards to the screen's edge (96 margin, 38 rpx padding, the rest of its 460 rpx);
+    /// folded, 115 pt from the header's line, whose 44 pt target reaches 13 pt under it.
+    private var bandFoot: CGFloat {
+        max(0, (peekFolded ? 102 : 166) - roomInset)
     }
 
     /// Loading: the first open waits for nearby events; one card-shaped placeholder per visible slot.
     private var peekSkeleton: some View {
-        HStack(spacing: CheinRadius.s) {
-            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
-                .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
-            CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
-                .frame(width: CheinSpace.side * 3, height: L01RoamMetric.cardHeight)
-        }
-        .padding(.leading, CheinSpace.side)
-        .accessibilityElement()
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        Color.clear
+            .frame(height: L01RoamMetric.cardHeight)
+            .overlay(alignment: .leading) {
+                // `.xcx-ac.xcx-sk`: two empty cards of the band's own size.
+                HStack(spacing: RoamTabTokens.cardGap) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        CheinRadius.continuous(RoamTabTokens.cardRadius).fill(RoamTabTokens.stub)
+                            .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
+                    }
+                }
+                .padding(.leading, CheinSpace.side)
+            }
+            .clipped()
+            .accessibilityElement()
+            .accessibilityLabel(Text(CheinCopy(zh: "正在读取附近活动", en: "Loading nearby events").text(lang)))
     }
 
-    /// `P.ui.error` in the band: 出错了 and a full-width 重试 (the live read's message is read out to VoiceOver).
+    /// `.xcx-err` in the band: 加载失败 and a full-width 重试 (the live read's message is read out to VoiceOver).
     private var peekError: some View {
         loadError(CheinCopy(zh: "加载失败", en: "Couldn't load"), hint: roamErrorDetail) {
             taps += 1
@@ -442,8 +474,6 @@ struct RoamPage: View {
                 session.setState("roam", "normal")
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private func peekNote(_ title: CheinCopy) -> some View {
@@ -453,8 +483,8 @@ struct RoamPage: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
             .background(
-                LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
-                in: CheinRadius.continuous(CheinRadius.m)
+                LinearGradient(colors: [RoamTabTokens.stub, RoamTabTokens.emptyFoot], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(RoamTabTokens.cardRadius)
             )
             .padding(.horizontal, CheinSpace.side)
     }
@@ -476,10 +506,10 @@ struct RoamPage: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: L01RoamMetric.cardHeight)
             .background(
-                LinearGradient(colors: [CheinColor.surface, CheinColor.settingsGround], startPoint: .top, endPoint: .bottom),
-                in: CheinRadius.continuous(CheinRadius.m)
+                LinearGradient(colors: [RoamTabTokens.stub, RoamTabTokens.emptyFoot], startPoint: .top, endPoint: .bottom),
+                in: CheinRadius.continuous(RoamTabTokens.cardRadius)
             )
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            .contentShape(CheinRadius.continuous(RoamTabTokens.cardRadius))
         }
         .buttonStyle(L01CardTap())
         .padding(.horizontal, CheinSpace.side)
@@ -492,7 +522,8 @@ struct RoamPage: View {
 
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
     private var sectionHead: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
+        // `.xcx-peek-tabs{gap:14px}`.
+        HStack(alignment: .center, spacing: 14) {
             // 本城推荐 has no live source yet: a live page offers 附近活动 only, never a tab that always says 暂未开放.
             ForEach(0..<(live == nil ? 2 : 1), id: \.self) { index in
                 Button {
@@ -541,8 +572,9 @@ struct RoamPage: View {
             .accessibilityLabel(Text(peekFolded ? CheinCopy(zh: "展开卡片带", en: "Expand cards").text(lang) : CheinCopy(zh: "收起卡片带", en: "Collapse cards").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop - CheinRadius.xs)
-        .padding(.bottom, CheinRadius.xs)
+        // `.xcx-peek-h`: the cards start 10 pt under the 18 pt line; its 44 pt targets stand 13 pt over it.
+        .padding(.top, 4)
+        .padding(.bottom, peekFolded ? 0 : -3)
     }
 
     /// The row of the band. At accessibility sizes its cards grow with their words; a lazy row is only as tall as the
@@ -550,10 +582,10 @@ struct RoamPage: View {
     @ViewBuilder
     private func bandRow<Cards: View>(@ViewBuilder cards: () -> Cards) -> some View {
         if typeSize.isAccessibilitySize {
-            HStack(alignment: .top, spacing: CheinRadius.s) { cards() }
+            HStack(alignment: .top, spacing: RoamTabTokens.cardGap) { cards() }
                 .scrollTargetLayout()
         } else {
-            LazyHStack(spacing: CheinRadius.s) { cards() }
+            LazyHStack(spacing: RoamTabTokens.cardGap) { cards() }
                 .scrollTargetLayout()
         }
     }
@@ -586,6 +618,8 @@ struct RoamPage: View {
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
+        // The pane is as tall as the screen now; a lazy row would take that height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// `peek('city')`: the 本城推荐 place cards (`CITY`), each opening the `entry-place` sheet.
@@ -607,16 +641,18 @@ struct RoamPage: View {
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
+        // The pane is as tall as the screen now; a lazy row would take that height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line. At accessibility sizes the
+    /// `.xcxr .xcx-ac`: cover, black fade from 35 % to .82, tag chip, 15 px bold title, 11 px place line right under it. At accessibility sizes the
     /// words are whole and the card is as tall as they are, on a darker cover.
     private func bandCard(picture: String, cover: L01Cover, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
         let large = typeSize.isAccessibilitySize
         let shade = LinearGradient(
             stops: [
-                .init(color: Color.black.opacity(large ? 0.6 : 0), location: 0.3),
-                .init(color: Color.black.opacity(0.8), location: 1)
+                .init(color: Color.black.opacity(large ? 0.6 : 0), location: 0.35),
+                .init(color: Color.black.opacity(0.82), location: 1)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -624,24 +660,23 @@ struct RoamPage: View {
         let words = VStack(alignment: .leading, spacing: 0) {
             if let tag {
                 Text(tag.text(lang))
-                    .font(.chein(.caption, weight: .bold))
+                    .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(Color.black)
                     .lineLimit(large ? nil : 1)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
                     // ui-1 A1 `.ec .c span`: white tag, black text (black, white and grey only).
                     .background(RoamTabTokens.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .padding(.bottom, 4)
             }
             L01Text(title)
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(Color.white)
                 .lineLimit(large ? nil : 1)
             L01Text(caption)
                 .font(.chein(.caption))
-                .foregroundStyle(Color.white.opacity(large ? 1 : 0.7))
+                .foregroundStyle(large ? RoamTabTokens.ink : RoamTabTokens.photoCaption)
                 .lineLimit(large ? nil : 1)
-                .padding(.top, 4)
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 12)
