@@ -153,7 +153,7 @@ class RoamAndMeTests(unittest.TestCase):
 
     def test_the_last_play_paths_open_native_pages(self):
         entry = read('App/MPParityDeepLinkEntry.swift')
-        self.assertIn('"pages/play/merchant/index": Row(page: home),', entry)
+        self.assertIn('case "pages/play/merchant/index": return CheinOpenRequest(page: "home")', read(INTAKE))
         free = block(entry, '"subpackageMember/free-explore/index": Row(', ']),\n')
         self.assertLess(free.index('page: "participation-detail", param: "id"'), free.index('page: "topic-detail"'))
         score = block(entry, 'static func score(', '\n    }\n')

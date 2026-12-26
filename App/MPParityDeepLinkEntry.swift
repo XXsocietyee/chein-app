@@ -579,8 +579,6 @@ enum NotificationTapPage {
         "subpackageP3/pages/badge-3d/index": Row(page: "p3-badge-wall"),
         // L03 official-route reads `id`.
         "subpackageRoam/official-route/index": Row(page: "official-routes", details: [Detail(key: "id", page: "official-route", param: "id")]),
-        // A shop stop opens inside play-session, never by itself: 首页.
-        "pages/play/merchant/index": Row(page: home),
         // Free exploration: the sign-up (L12 participation-detail reads `id`), else the theme, else 我的参与.
         "subpackageMember/free-explore/index": Row(page: "participation-list", details: [
             Detail(key: "registrationId", page: "participation-detail", param: "id"),

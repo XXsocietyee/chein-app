@@ -460,6 +460,9 @@ enum NativeSessionLinkPage {
             guard let id = link.query["id"], !id.isEmpty else { return nil }
             return CheinOpenRequest(page: "info-detail", params: ["id": id])
         case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        // A shop stop opens inside play-session, never by itself. The table names no such page (release gate); a tap with
+        // this path opens 首页 as every path the table does not know.
+        case "pages/play/merchant/index": return CheinOpenRequest(page: "home")
         case L05JourneyReportLive.linkPage:
             // journey-ways-in-1224: the native 本局战报 is live; a report link no longer opens the old report sheet.
             return L05JourneyReportLive.request(for: link)
