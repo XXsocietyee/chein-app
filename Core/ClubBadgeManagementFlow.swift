@@ -108,6 +108,10 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
                     if value.isTerminal {
                         try journal.settle(entry, outcome: "CONFIRMED", receipt: value, context: service.context)
                         receipt = value; operationMessage = value.message; currentOperationResult = .confirmed(value)
+                    } else if value.state == ClubBadgeOriginalReceipt.notAppliedState {
+                        // It never happened and never will: the owner may create or grant again with a new request.
+                        try journal.settle(entry, outcome: "NOT_SENT", context: service.context)
+                        operationMessage = "上次操作没有完成，可以重新操作。"; currentOperationResult = .notSent
                     } else { operationMessage = ClubBadgeManagementFailure.unknown.message }
                 } catch {
                     guard current(ticket) else { return }; operationMessage = message(error); currentOperationResult = .needsReview

@@ -93,6 +93,19 @@ import FoundationNetworking
         XCTAssertFalse(s.wire.requests.contains { ["create", "grant"].contains($0.url?.lastPathComponent ?? "") })
     }
 
+    /// The server closed the id without a badge: the next request is free at once.
+    func testANotAppliedReceiptFreesTheNextRequest() async throws {
+        let s = try Scenario()
+        let entry = try s.source.entry()
+        try s.source.journal.reserve(entry, context: s.source.context)
+        var body = s.source.receipt(entry, terminal: false)
+        body["state"] = "NOT_APPLIED"
+        s.unknownBody = body
+        await s.flow.refresh()
+        XCTAssertEqual(try s.source.journal.read(s.source.context, clubID: 7).first?.outcome, "NOT_SENT")
+        XCTAssertTrue(s.flow.canCreate); XCTAssertFalse(s.flow.unconfirmed)
+    }
+
     /// Entries written by an older version carry no time: they count as old.
     func testAnEntryWithoutATimeCountsAsOld() throws {
         let entry = try ClubBadgeOriginalConsumerRecoveryTests.Fixture().entry()
