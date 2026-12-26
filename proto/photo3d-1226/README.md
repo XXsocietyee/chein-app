@@ -17,7 +17,7 @@ One photo of a street detail becomes a relief that players turn, scan and align.
 | `#pins` | 放置线索 | Tap the relief, 1–3 clues: 提示, 答案, and 不限 / 角度 / 深度 |
 | `#save` | 保存 | Summary with the size estimate, then 玩家预览 |
 | `#artifact` | 立体地点 | Tilt, drag, pinch; tap a clue to answer it |
-| `#peek` | 换个角度看看 | Parallax Peek: turn left about 25° until the tablet behind the column is clear. Answer `1926` |
+| `#peek` | 换个角度看看 | Parallax Peek: drag left about 25° until the tablet behind the column is clear. Answer `1926` |
 | `#slice` | 深度扫描 | Depth Slice: move the scrubber to about 62. Answer `7` |
 | `#ghost` | 对齐 | Ghost-Match: 移动 and 旋转 the wireframe onto the building, hold half a second |
 
