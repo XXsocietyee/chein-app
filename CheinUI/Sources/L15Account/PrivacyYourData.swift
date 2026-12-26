@@ -66,7 +66,7 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
 @MainActor public protocol PrivacyYourDataSource: AnyObject {
     func privacyUsage() async -> PrivacyUsageRead
     func privacyUsageSet(_ on: Bool) async -> PrivacyUsageWrite
-    /// `/api/config/features → personalDataCopy == true` and signed in.
+    /// Signed in, and the page 我的资料副本 has something to offer (its switch, its route, a proof this phone can give).
     func privacyDataCopyOffered() async -> Bool
     func consentRecords(before cursor: String?) async -> ConsentRecordRead
     func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead

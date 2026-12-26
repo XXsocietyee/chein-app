@@ -212,5 +212,15 @@ class SignedInDevicesPage(unittest.TestCase):
         self.assertLess(failed.index("await data.devicesList()"), failed.index('C("退出失败"'))
 
 
+class DataCopyPage(unittest.TestCase):
+    def test_a_copy_of_another_session_does_not_bring_the_download_back(self):
+        body = func_body(read(L15 / "MyDataCopyScreen.swift"), "private func download(")
+        self.assertLess(body.index("== .otherSession { return }"), body.index("dataCopyGate()"))
+
+    def test_the_row_asks_the_gate_of_the_page(self):
+        body = func_body(read(ROOT / "App/CheinDataPrivacyYourDataLive.swift"), "func privacyDataCopyOffered()")
+        self.assertRegex(body, r"case \.ready, \.failed: return true\s*case \.signedOut, \.unavailable: return false")
+
+
 if __name__ == "__main__":
     unittest.main()

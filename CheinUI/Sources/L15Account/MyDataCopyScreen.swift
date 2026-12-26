@@ -331,6 +331,8 @@ struct MyDataCopyScreen: View {
             sharing = SharedFile(url: url)
         case .failed(let failure):
             show(failure)
+            // This copy can't be downloaded here: its server state is still READY, which would bring 下载 back.
+            if failure?.known == .otherSession { return }
             if let fresh = await data.dataCopyGate().readyStatus { phase = .ready(fresh, offered: offered) }
         }
     }

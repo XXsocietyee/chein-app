@@ -143,10 +143,13 @@ import SwiftUI
     // MARK: 我的资料副本
 
     func privacyDataCopyOffered() async -> Bool {
-        guard accountID != nil, let reader = session.g6FeatureFlagsReader() else { return false }
-        guard case .loaded(let flags) = await reader.load(token: session.token) else { return false }
-        // NOTE: LaunchFeatureFlags.knownKeys must list "personalDataCopy" (PR "Needs a decision"); until then this is false.
-        return flags.isOn("personalDataCopy")
+        guard accountID != nil else { return false }
+        // The page's own gate (switch, route, a proof this phone can give): the row never leads to 暂不支持. A read that
+        // failed keeps the row, because the page has the error state and 重试.
+        switch await MyDataCopyLive(session: session).dataCopyGate() {
+        case .ready, .failed: return true
+        case .signedOut, .unavailable: return false
+        }
     }
 
     // MARK: 同意记录
