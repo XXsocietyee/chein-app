@@ -245,6 +245,7 @@ enum NotificationTapPage {
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
+    static let placePage = "subpackageRoam/poi-detail/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -682,6 +683,7 @@ enum NotificationTapPage {
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
         if path == challengePage { return challenge(query) }
+        if path == placePage { return place(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -819,6 +821,14 @@ enum NotificationTapPage {
         guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
         guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
+    }
+
+    /// links-1226c: a shared place (MP utils/place-share.js) names its node (`poiId`), or, for a shop without one, the
+    /// shop (`merchantId`, read only then, MP poi-detail/index.js onLoad). L03 poi-detail reads both.
+    static func place(_ query: [String: String]) -> CheinOpenRequest? {
+        if let id = digits(query["poiId"]) ?? digits(query["id"]) { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
+        guard (query["poiId"] ?? "").isEmpty, let shop = digits(query["merchantId"]) else { return nil }
+        return CheinOpenRequest(page: "poi-detail", params: ["merchantId": shop])
     }
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.

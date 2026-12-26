@@ -934,6 +934,45 @@ import XCTest
         XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
     }
 
+    /// links-1226c: a tap on a place path opens the place, by its node or its shop. Made-up ids.
+    func testAPlaceTapOpensThePlace() {
+        let path = "subpackageRoam/poi-detail/index"
+        XCTAssertTrue(tap("\(path)?poiId=41") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap("\(path)?id=41") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap("\(path)?merchantId=7") == ("poi-detail", ["merchantId": "7"]))
+        XCTAssertTrue(tap("\(path)?poiId=41&merchantId=7") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap(path) == ("home", [:]))
+        for bad in Self.badIDs {
+            XCTAssertTrue(tap("\(path)?poiId=\(bad)&merchantId=7") == ("home", [:]), bad)
+            XCTAssertTrue(tap("\(path)?merchantId=\(bad)") == ("home", [:]), bad)
+        }
+    }
+
+    /// links-1226c: a shop's place is shared by `merchantId`, which Core refuses: the link opens the place all the same,
+    /// after the saved sign-in is read. Any other link goes on to the session.
+    func testASharedShopPlaceOpensThePlace() throws {
+        let origins: Set<String> = ["https://www.example.com"]
+        let path = "subpackageRoam/poi-detail/index"
+        func shared(_ text: String) -> QuestOutsidePage? {
+            URL(string: text).flatMap { NativeSessionLinkPage.sharedPage($0, origins: origins) }
+        }
+        for start in ["chein://mp/", "https://www.example.com/", "https://www.example.com/app/", "https://www.example.com/app/mp/"] {
+            let page = try XCTUnwrap(shared("\(start)\(path)?merchantId=7"), start)
+            XCTAssertEqual(page.request.page, "poi-detail", start)
+            XCTAssertEqual(page.request.params, ["merchantId": "7"], start)
+            XCTAssertEqual(page.path, path, start)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: false, signedIn: false), .restore, start)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: true, signedIn: false), .open, start)
+        }
+        XCTAssertNotNil(shared("https://www.example.com/\(path)?merchantId=7&from=singlemessage&isappinstalled=0"))
+        for other in ["chein://mp/\(path)?poiId=41", "chein://mp/\(path)?merchantId=07", "chein://mp/\(path)?merchantId=7&poiId=41",
+                      "chein://mp/\(path)", "chein://mp/pages/activity/list/index?merchantId=7", "chein://page/\(path)?merchantId=7",
+                      "http://www.example.com/\(path)?merchantId=7", "https://example.org/\(path)?merchantId=7",
+                      "https://user@www.example.com/\(path)?merchantId=7", "https://www.example.com/app/mp/app/\(path)?merchantId=7"] {
+            XCTAssertNil(shared(other), other)
+        }
+    }
+
     /// links-1226c: a shop code that starts the app waits for the saved sign-in, as a link to the member's page does (the
     /// page reads once). A guest then opens it; a code with only the shop's number names no member. Made-up ids.
     func testAShopCodeWaitsLikeAMemberLink() throws {

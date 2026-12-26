@@ -31,6 +31,7 @@ import UIKit
                     if session.nativeEntry != nil { session.dismissNativeEntry() }
                     landing = nil; open = request; return
                 }
+                if takeSharedPage(CheinDeepLink.canonicalURL(url)) { return }
                 session.receiveNativeURL(url)
                 takeEntry()
             }
@@ -42,6 +43,7 @@ import UIKit
                 open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "openOver": "topic-list"])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL, takeSharedPage(url) { return }
                 session.receiveUniversalLink(activity)
                 takeEntry()
             }
@@ -94,6 +96,16 @@ import UIKit
                 }
                 .cySheet(detents: [.large])
             }
+    }
+
+    /// links-1226c: a share of the mini-program that Core's page rules refuse. It opens through the inbox, by the rules of
+    /// a tap (`takeTap`: it waits for the saved sign-in, and the newest page wins).
+    private func takeSharedPage(_ url: URL) -> Bool {
+        guard let page = NativeSessionLinkPage.sharedPage(url, origins: session.appLinkRouter.origins) else { return false }
+        if session.nativeEntry != nil { session.dismissNativeEntry() }
+        landing = nil
+        QuestAppIntentInbox.shared.post(page)
+        return true
     }
 
     private func takeDeepLink() {
@@ -459,6 +471,32 @@ extension QuestOutsidePage {
 }
 
 enum NativeSessionLinkPage {
+    /// links-1226c: pages the mini-program shares with a key that Core (`MiniProgramPageLink`) refuses: page → that key.
+    static let sharedKeys: [String: String] = [NotificationTapPage.placePage: "merchantId"]
+
+    /// The page of such a share, as `chein://mp/<page>?…` or on the verified origin (also under `/app` and `/app/mp`), with
+    /// exactly its one key. Nil for every other link, which goes on to the session as before.
+    static func sharedPage(_ raw: URL, origins: Set<String>) -> QuestOutsidePage? {
+        let url = AppUniversalLinkRouter.withoutShareTracking(raw)
+        guard url.absoluteString.utf8.count <= 512, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+              let host = parts.host?.lowercased(),
+              let items = parts.queryItems, items.count == 1, let value = items[0].value else { return nil }
+        let scheme: String = parts.scheme?.lowercased() ?? ""
+        var path: String = parts.percentEncodedPath
+        if scheme == "https", origins.contains("https://" + host) {
+            if let prefix = ["/app/mp/", "/app/"].first(where: { path.hasPrefix($0) }) { path = "/" + String(path.dropFirst(prefix.count)) }
+        } else if scheme != CheinDeepLink.scheme || host != "mp" {
+            return nil
+        }
+        guard path.hasPrefix("/") else { return nil }
+        let page = String(path.dropFirst())
+        guard sharedKeys[page] == items[0].name else { return nil }
+        let query: [String: String] = [items[0].name: value]
+        guard let request = NotificationTapPage.page(path: page, query: query, content: false) else { return nil }
+        return QuestOutsidePage(request: request, path: page, query: query)
+    }
+
     static func request(_ link: CheinDeepLink) -> CheinOpenRequest? {
         switch link {
         case .roamGo: return CheinOpenRequest(page: "roam")
