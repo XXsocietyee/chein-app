@@ -215,15 +215,11 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
             try fence(session, scope: scope, path: path); try journal.clear(pending)
             throw failure
         } catch let failure as RegistrationResponseFailure {
-            // QA-533 (a): an existing own order becomes this record's receipt. The journal outlives a restart, so even an
-            // `errorCode` the server throws before any order clears it only once the own-order read agrees; every other
-            // refusal stays pending until the coordinator's `ownRegistrationID` read.
+            // QA-533 (a): an existing or saved own order becomes this record's receipt. The journal outlives a restart, so
+            // every other refusal stays pending until the coordinator's own-order read (`ownRegistrationID`) clears it.
             try fence(session, scope: scope, path: path)
             if let existing = failure.existingOrderID {
                 pending.acknowledgedSteps = existing; try journal.write(pending)
-            } else if failure.provesNoOrderWritten, approval.endpoint.paths.isSuperset(of: RegistrationProductionApproval.receiptPaths) {
-                _ = try? await ownRegistrationID(requestID: intent.requestID, activityID: scope.activityID,
-                                                 accountID: session.identity.accountID, token: token)
             }
             throw failure
         }

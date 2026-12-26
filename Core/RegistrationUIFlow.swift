@@ -78,6 +78,12 @@ public final class RegistrationUIFlow {
     /// The server's own sentence for the last refused join or cancel (nil: none, or not a short Chinese sentence).
     /// Cleared by the next join, cancel or opening of the form.
     public private(set) var waitlistRefusal: String?
+    private var waitlistRefusalScope: RegistrationWaitlistScope?
+    /// ui-3 12-26: the kept refusal, only while the sheet still shows the ticket it was for. The page draws this one.
+    public var shownWaitlistRefusal: String? {
+        guard let waitlistRefusal, waitlistRefusalScope == waitlistScope else { return nil }
+        return waitlistRefusal
+    }
     public private(set) var durableCreation: RegistrationDurableCreation = .none
     public private(set) var durableStatus: RegistrationStatusSnapshot?
     public private(set) var durableStatusFailed = false
@@ -603,6 +609,7 @@ public final class RegistrationUIFlow {
             guard matches(stamp, identity) else { return }
             waitlistStatus = nil; waitlistOutcomeUnknown = false
             waitlistRefusal = Self.waitlistRefusalSentence(failure.message)
+            waitlistRefusalScope = scope
             isMutatingWaitlist = false; changed()
             await loadWaitlist()
             return

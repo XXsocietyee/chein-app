@@ -375,21 +375,26 @@ public final class RegistrationCoordinator {
                 leadToOrder(existing, id: id, activityID: activityID, intent: intent)
                 return .applied
             }
-            if !refusal.provesNoOrderWritten {
-                let found: Int?
-                do {
-                    found = try await service.ownRegistrationID(requestID: intent.requestID, activityID: activityID,
-                                                                accountID: id, token: token)
-                } catch {
-                    guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
-                    records[id]?[activityID]?.state = unknown
-                    return .applied
-                }
+            // ui-3 12-26: a server fault (INTERNAL_ERROR, UPSTREAM_UNAVAILABLE, `retryable`) is no answer: it stays unknown.
+            if refusal.isServerFault {
+                records[id]?[activityID]?.state = unknown
+                return .applied
+            }
+            // Every refusal reads the player's own orders first (older servers answer BUSINESS_REJECTED also after a
+            // saved order), whatever its code says.
+            let found: Int?
+            do {
+                found = try await service.ownRegistrationID(requestID: intent.requestID, activityID: activityID,
+                                                            accountID: id, token: token)
+            } catch {
                 guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
-                if let found {
-                    leadToOrder(found, id: id, activityID: activityID, intent: intent)
-                    return .applied
-                }
+                records[id]?[activityID]?.state = unknown
+                return .applied
+            }
+            guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
+            if let found {
+                leadToOrder(found, id: id, activityID: activityID, intent: intent)
+                return .applied
             }
             // Proven: no order for this request id. Free it and ask for a fresh quote; the next confirm has a new id.
             records[id]?[activityID] = nil
@@ -402,7 +407,8 @@ public final class RegistrationCoordinator {
     /// QA-533 (b): the receipt read failed after a body refusal. The server had answered, so its work is finished: one
     /// more read of the player's own orders may free the lock or lead to the order. A lost answer is never re-checked.
     public var canRecheckRefusedCreate: Bool {
-        guard case .outcomeUnknown(_, .requestDidNotProduceUsableResponse(.business(_))) = creationState else { return false }
+        guard case .outcomeUnknown(_, .requestDidNotProduceUsableResponse(.business(let refusal))) = creationState,
+              !refusal.isServerFault else { return false }
         return !recheckingRefusal
     }
     private var recheckingRefusal = false

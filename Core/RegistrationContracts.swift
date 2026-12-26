@@ -308,13 +308,22 @@ public struct RegistrationResponseFailure: Error, Equatable {
     /// QA-533: `errorCode` and `data.registrationId` as `ApiRegistrationController.checkoutError` adds them (server).
     public let errorCode: String?
     public let registrationID: Int?
+    /// ui-3 12-26: `retryable` true is a server fault, not a refusal.
+    public let retryable: Bool?
     public var hasServerMessage: Bool { message != nil }
 
-    public init(code: Int?, message: String?, errorCode: String? = nil, registrationID: Int? = nil) {
+    public init(code: Int?, message: String?, errorCode: String? = nil, registrationID: Int? = nil, retryable: Bool? = nil) {
         self.code = code
         self.message = message
         self.errorCode = errorCode
         self.registrationID = registrationID.flatMap { $0 > 0 ? $0 : nil }
+        self.retryable = retryable
+    }
+
+    /// ui-3 12-26: INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable` mean the server did not finish: never a refusal.
+    public static let faultErrorCodes: Set<String> = ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"]
+    public var isServerFault: Bool {
+        retryable == true || errorCode.map { Self.faultErrorCodes.contains($0) } == true
     }
 
     /// QA-533 (server code): thrown in `RegistrationOrderCreateGateImpl.validate` (before the create transaction) or in
@@ -322,8 +331,9 @@ public struct RegistrationResponseFailure: Error, Equatable {
     /// order was written. A refusal without one of these codes may come from `finishOrder`, after the order was written.
     public static let noOrderErrorCodes: Set<String> = ["SELF_PLAY_CONTACTLESS_DISABLED", "SELF_PLAY_NOT_FREE"]
     /// `RegistrationPendingOrderException` (`CmsRegistrationServiceImpl.java:2519`, `:2594`, `:2633`): the player's own
-    /// existing order of this event, named in `data.registrationId`; this request wrote none.
-    public static let existingOrderErrorCodes: Set<String> = ["PENDING_ORDER_EXISTS", "ORDER_SUPERSEDED"]
+    /// existing order of this event, named in `data.registrationId`. REGISTRATION_SAVED_UNCONFIRMED (backend
+    /// `fix/signup-saved-answer-1226`): this request saved its order and failed afterwards; the order is opened, never freed.
+    public static let existingOrderErrorCodes: Set<String> = ["PENDING_ORDER_EXISTS", "ORDER_SUPERSEDED", "REGISTRATION_SAVED_UNCONFIRMED"]
 
     public var provesNoOrderWritten: Bool {
         guard let errorCode else { return false }
@@ -339,7 +349,7 @@ public struct RegistrationResponseFailure: Error, Equatable {
 /// Malformed or absent success data fails decoding instead of fabricating a free order.
 public struct RegistrationResponse<Value: Decodable>: Decodable {
     public let data: Value
-    private enum CodingKeys: String, CodingKey { case code, msg, data, errorCode }
+    private enum CodingKeys: String, CodingKey { case code, msg, data, errorCode, retryable }
     private enum RefusalDataKeys: String, CodingKey { case registrationId }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -352,7 +362,8 @@ public struct RegistrationResponse<Value: Decodable>: Decodable {
                 code: numericCode ?? stringCode.flatMap(Int.init),
                 message: try? c.decode(String.self, forKey: .msg),
                 errorCode: try? c.decode(String.self, forKey: .errorCode),
-                registrationID: registrationID
+                registrationID: registrationID,
+                retryable: try? c.decode(Bool.self, forKey: .retryable)
             )
         }
         data = try c.decode(Value.self, forKey: .data)
