@@ -465,6 +465,45 @@ enum L17ThemeUseMapping {
     }
 }
 
+/// topic-detail 游玩记录 and its 战报 card (GATE E1): exactly `GET api/play/theme/history?topicId=&limit=[&beforeSessionId=]`
+/// and `GET api/play/theme/card?sessionId=`, as `TopicService.themeHistory` / `themeCard` build them, with the signed-in
+/// player's own token and no body (`ApiThemeRuntimeController`, the member's own sessions only). Nothing else.
+enum ReviewedThemeHistoryReadRoute {
+    static let historyPath = "api/play/theme/history"
+    static let cardPath = "api/play/theme/card"
+
+    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "GET", request.httpBody == nil, request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
+              let url = request.url, url.fragment == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil,
+              let items = parts.queryItems, !items.isEmpty else { return false }
+        var values: [String: String] = [:]
+        for item in items {
+            guard values[item.name] == nil, let value = item.value, positive(value) else { return false }
+            values[item.name] = value
+        }
+        let names: Set<String> = Set(values.keys)
+        if parts.path == baseURL.appendingPathComponent(historyPath).path {
+            return names == ["topicId", "limit"] || names == ["topicId", "limit", "beforeSessionId"]
+        }
+        if parts.path == baseURL.appendingPathComponent(cardPath).path {
+            return names == ["sessionId"]
+        }
+        return false
+    }
+
+    private static func positive(_ text: String) -> Bool {
+        guard (1...19).contains(text.count), text.first != "0", text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        return Int64(text).map { $0 > 0 } ?? false
+    }
+}
+
 /// 复制为新模板: the draft write goes to its own approved sender, every other request (the `author-myinfo` read) to the
 /// composition transport. A request for the draft path never reaches the general transport, which refuses it in Release.
 struct L17TemplateCopyTransport: HTTPTransport {
