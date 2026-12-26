@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import CheinRoute
+import MapKit
 import SwiftUI
 
 /// A real conversation in the approved chat pages: the bubbles of im-chat for one person, the rows of channel-chat for a
@@ -173,6 +174,17 @@ extension L06ChatView {
         if live.attach.picture {
             items.append(L06MenuItem("图片", "Photo") { Task { @MainActor in reportPick(await live.sendPicture()) } })
         }
+        // The mini-program's order: 图片, 位置, 路线.
+        if live.attach.place {
+            items.append(L06MenuItem("位置", "Location") {
+                // The ＋ menu is still closing: a sheet presented now is dropped (QA-390, QA-575).
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    guard live.isOn, live.phase == .ready, live.attach.place, sheet == nil, pollForm == nil else { return }
+                    sheet = .location
+                }
+            })
+        }
         if live.attach.route {
             items.append(L06MenuItem("路线", "Route") { sheet = .routes })
         }
@@ -219,11 +231,7 @@ extension L06ChatView {
             let address = bubble.detail?.text(lang) ?? ""
             let place = [bubble.text.text(lang), address].filter { !$0.isEmpty }
             var items = [
-                L06MenuItem("Apple 地图", "Apple Maps") {
-                    var parts = URLComponents(string: "https://maps.apple.com/")
-                    parts?.queryItems = [URLQueryItem(name: "q", value: place.joined(separator: " "))]
-                    if let url = parts?.url { openURL(url) }
-                }
+                L06MenuItem("Apple 地图", "Apple Maps") { openPlace(bubble, words: place) }
             ]
             // 复制地址 only with a real address, written before the message says it was copied.
             if let copied = CheinMapApp.usable(address) {
@@ -245,6 +253,22 @@ extension L06ChatView {
         default:
             break
         }
+    }
+
+    /// A place with a point opens Maps at that spot. The point is GCJ-02, the system MapKit and Apple's map use in
+    /// mainland China, so it goes in as it is. Without a point Maps searches for the name and address.
+    func openPlace(_ bubble: L06Bubble, words: [String]) {
+        if let point = bubble.point {
+            let coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+            let name: String = bubble.text.text(lang)
+            if !name.isEmpty { item.name = name }
+            _ = item.openInMaps(launchOptions: nil)
+            return
+        }
+        var parts = URLComponents(string: "https://maps.apple.com/")
+        parts?.queryItems = [URLQueryItem(name: "q", value: words.joined(separator: " "))]
+        if let url = parts?.url { openURL(url) }
     }
 
     /// A system card opens the page its server id names; `session.go` says so instead of opening a page closed in 1.0.
@@ -398,6 +422,11 @@ extension L06ChatView {
             if result == nil || result == .busy, model.draft.isEmpty { model.draft = text }
             reportSend(result)
         }
+    }
+
+    /// One chosen place, one send; the same rules as a picture or a route (one open message, no second request).
+    func sendLivePlace(_ place: U3ChatLivePlace) {
+        Task { @MainActor in reportSend(await live.sendAttachment(.place(place))) }
     }
 
     func sendLiveRoute(_ route: U3ChatLiveRoute) {
@@ -749,5 +778,133 @@ struct L06ChatLiveRoutes: View {
         rows += answer.routes.filter { $0.topicID > 0 && !known.contains($0.topicID) }
         hasMore = answer.hasMore
         nextPage = page + 1
+    }
+}
+
+/// 发送位置 with the system's place search (MapKit `MKLocalSearch`): the approved sheet's search field and rows. No
+/// location permission is asked for and no position is read; a tap chooses one place, the sheet closes and that one
+/// place is sent. The points are what MapKit answers: GCJ-02 in mainland China, the same as WGS-84 elsewhere.
+struct L06ChatLivePlaces: View {
+    @Environment(\.cheinLang) private var lang
+    let choose: (U3ChatLivePlace) -> Void
+
+    @State private var query = ""
+    @State private var rows: [U3ChatLivePlace] = []
+    @State private var searching = false
+    @State private var failed = false
+    @State private var attempt = 0
+    @State private var chosen = false
+
+    private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L06Search(prompt: CheinCopy(zh: "搜索地点", en: "Search places"), text: $query)
+            if keyword.isEmpty {
+                L06ChatStateBox(icon: "mappin.and.ellipse", title: CheinCopy(zh: "搜索地点", en: "Search for a place"),
+                                detail: CheinCopy(zh: "输入地点名称或地址", en: "Enter a place name or address"))
+            } else if failed {
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "地点搜索失败", en: "Couldn't search places"),
+                                detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry")) { attempt += 1 }
+            } else if rows.isEmpty, searching {
+                ProgressView().tint(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在搜索地点", en: "Searching places").text(lang)))
+            } else if rows.isEmpty {
+                L06ChatStateBox(icon: "magnifyingglass", title: CheinCopy(zh: "没有找到地点", en: "No places found"),
+                                detail: CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
+            } else {
+                list
+            }
+        }
+        .task(id: "\(attempt)|\(keyword)") {
+            let asked: String = keyword
+            guard !asked.isEmpty else {
+                rows = []
+                searching = false
+                failed = false
+                return
+            }
+            // A short pause while typing, then one search.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await search(asked)
+        }
+    }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                Button { pick(row) } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.accent)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.accent.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                            L06Label(CheinCopy(zh: row.name, en: row.name), style: .subhead, weight: .semibold)
+                            if !row.address.isEmpty {
+                                L06Label(CheinCopy(zh: row.address, en: row.address), style: .footnote, color: CheinColor.textSecondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L06PressStyle())
+                .disabled(chosen)
+            }
+        }
+    }
+
+    /// One place per sheet: a second tap while it closes sends nothing.
+    private func pick(_ row: U3ChatLivePlace) {
+        guard !chosen else { return }
+        chosen = true
+        choose(row)
+    }
+
+    private func search(_ asked: String) async {
+        searching = true
+        failed = false
+        rows = []
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = asked
+        request.resultTypes = [.pointOfInterest, .address]
+        var found: [U3ChatLivePlace]? = nil
+        do {
+            let response: MKLocalSearch.Response = try await MKLocalSearch(request: request).start()
+            found = response.mapItems.compactMap { (item: MKMapItem) -> U3ChatLivePlace? in Self.place(item) }
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            found = []
+        } catch {
+            found = nil
+        }
+        // A newer search replaced this one.
+        guard !Task.isCancelled, asked == keyword else { return }
+        searching = false
+        if let found { rows = found } else { failed = true }
+    }
+
+    /// A result as the chat sends it: the place's name (else its address), its one-line address and its point.
+    static func place(_ item: MKMapItem) -> U3ChatLivePlace? {
+        let coordinate: CLLocationCoordinate2D = item.placemark.coordinate
+        guard let point = U3ChatLivePoint(latitude: coordinate.latitude, longitude: coordinate.longitude) else { return nil }
+        let address: String = oneLine(item.placemark.title ?? "", limit: 150)
+        let named: String = oneLine(item.name ?? "", limit: 60)
+        let name: String = named.isEmpty ? String(address.prefix(60)) : named
+        guard !name.isEmpty else { return nil }
+        return U3ChatLivePlace(name: name, address: address == name ? "" : address, point: point)
+    }
+
+    /// No line breaks or control characters (the server and the engine refuse them), at most `limit` characters.
+    static func oneLine(_ text: String, limit: Int) -> String {
+        let scalars = text.unicodeScalars.map { (scalar: Unicode.Scalar) -> Character in scalar.value < 32 ? " " : Character(scalar) }
+        let joined: String = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(joined.prefix(limit))
     }
 }
