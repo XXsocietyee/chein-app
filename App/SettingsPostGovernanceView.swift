@@ -48,16 +48,17 @@ struct PostGovernanceRow: Identifiable, Equatable {
         return .unknown
     }
     /// `timeText`: ISO strings cut to minutes, epoch millis formatted; anything else empty.
-    static func time(_ value: SquareGovernanceJSON) -> String {
-        if let text = value.string { return LocaleDisplay.civil(String(text.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: .current) }
+    static func time(_ value: SquareGovernanceJSON, locale: Locale) -> String {
+        if let text = value.string { return LocaleDisplay.civil(String(text.prefix(16)).replacingOccurrences(of: "T", with: " "), locale: locale) }
         if let millis = value.int, millis > 0 {
             // i18n r1: Chinese keeps `yyyy-MM-dd HH:mm`; English reads `Nov 27, 2026, 3:05 PM`.
-            return LocaleDisplay.dayTime(Date(timeIntervalSince1970: Double(millis) / 1000), locale: .current)
+            return LocaleDisplay.dayTime(Date(timeIntervalSince1970: Double(millis) / 1000), locale: locale)
         }
         return ""
     }
     /// Newest first; rows keep the latest appeal per enforcement (mini-program dedupe by `appeal_id`).
-    static func rows(_ enforcements: [SquareEnforcement]) -> [PostGovernanceRow] {
+    /// The times are written for `locale`: the language chosen in the app, not the phone's.
+    static func rows(_ enforcements: [SquareEnforcement], locale: Locale = cheinLiveLocale) -> [PostGovernanceRow] {
         var byID: [Int: (SquareEnforcement, Int?)] = [:]
         for record in enforcements where record.id > 0 {
             let appealID = record.raw["appeal_id"].int.flatMap { $0 > 0 ? $0 : nil }
@@ -72,7 +73,8 @@ struct PostGovernanceRow: Identifiable, Equatable {
             let reason = (record.raw["decision_reason"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return .init(id: record.id, typeKey: knownTypes.contains(type) ? type : "OTHER",
                          isPost: (record.raw["post_id"].int ?? 0) > 0,
-                         created: time(record.raw["create_time"]), ends: time(record.raw["ends_at"]), state: state,
+                         created: time(record.raw["create_time"], locale: locale), ends: time(record.raw["ends_at"], locale: locale),
+                         state: state,
                          decisionReason: state == .upheld || state == .reversed ? reason : "",
                          canAppeal: status == "ACTIVE" && appeal.isEmpty)
         }
@@ -191,7 +193,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             } }
             .accessibilityIdentifier("settings.postGov.error")
         case .ready:
-            let rows = PostGovernanceRow.rows(snapshot?.enforcements ?? [])
+            let rows = PostGovernanceRow.rows(snapshot?.enforcements ?? [], locale: locale)
             if rows.isEmpty {
                 ContentUnavailableView("mpd.postGov.empty", systemImage: "checkmark.shield").accessibilityIdentifier("settings.postGov.empty")
             } else {
@@ -348,7 +350,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
             editingID = nil; reason = ""
             notice = "mpd.postGov.confirming"
             await reload()
-            let landed = PostGovernanceRow.rows(self.snapshot?.enforcements ?? []).first { $0.id == enforcementID }.map { !$0.canAppeal } ?? false
+            let landed = PostGovernanceRow.rows(self.snapshot?.enforcements ?? [], locale: locale).first { $0.id == enforcementID }.map { !$0.canAppeal } ?? false
             notice = landed ? nil : "mpd.postGov.unconfirmed"
         } catch SquareGovernanceFailure.appealRefused(let message) {
             notice = Self.refusalNotice(message, locale: locale)

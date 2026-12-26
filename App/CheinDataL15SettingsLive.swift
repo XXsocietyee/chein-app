@@ -794,11 +794,14 @@ extension L15SettingsLive {
     }
 
     private func records(_ snapshot: SquareGovernanceSnapshot, coordinator: SquareGovernanceCoordinator) -> [L15SettingsGovernanceRecord] {
-        PostGovernanceRow.rows(snapshot.enforcements).map { row in
+        // The page has both languages: the same rows in the same order, each with its own times.
+        let chinese: [PostGovernanceRow] = PostGovernanceRow.rows(snapshot.enforcements, locale: Self.zhLocale)
+        let english: [PostGovernanceRow] = PostGovernanceRow.rows(snapshot.enforcements, locale: Self.enLocale)
+        return zip(chinese, english).map { row, englishRow in
             func both(_ key: String) -> (String, String) {
                 (appLocalized(String.LocalizationValue(key), locale: Self.zhLocale), appLocalized(String.LocalizationValue(key), locale: Self.enLocale))
             }
-            func meta(_ locale: Locale) -> String {
+            func meta(_ row: PostGovernanceRow, _ locale: Locale) -> String {
                 var parts = [appLocalized(String.LocalizationValue(row.isPost ? "mpd.postGov.target.post" : "mpd.postGov.target.account"), locale: locale)]
                 if !row.created.isEmpty { parts.append(row.created) }
                 if !row.ends.isEmpty { parts.append(appLocalized("mpd.postGov.until \(row.ends)", locale: locale)) }
@@ -818,7 +821,7 @@ extension L15SettingsLive {
             let appealable = row.canAppeal && coordinator.service.allows(.appeal(enforcementID: row.id, reason: ""))
             return L15SettingsGovernanceRecord(
                 id: String(row.id), typeZh: type.0, typeEn: type.1, labelZh: label.0, labelEn: label.1,
-                metaZh: meta(Self.zhLocale), metaEn: meta(Self.enLocale), noteZh: note?.0, noteEn: note?.1,
+                metaZh: meta(row, Self.zhLocale), metaEn: meta(englishRow, Self.enLocale), noteZh: note?.0, noteEn: note?.1,
                 reason: row.decisionReason.isEmpty ? nil : row.decisionReason, canAppeal: appealable, tone: tone)
         }
     }

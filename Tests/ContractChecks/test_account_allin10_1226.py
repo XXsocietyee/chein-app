@@ -40,5 +40,20 @@ class WithdrawIsOneWord(unittest.TestCase):
         for chinese, english in re.findall(r'C\("([^"]*撤回[^"]*)", "([^"]*)"\)', page):
             self.assertNotRegex(english, r"(?i)revok", chinese)
 
+class GovernanceTimes(unittest.TestCase):
+    def test_times_follow_the_language_of_the_app(self):
+        view = read(ROOT / "App" / "SettingsPostGovernanceView.swift")
+        self.assertNotIn("locale: .current", view)
+        self.assertIn("static func time(_ value: SquareGovernanceJSON, locale: Locale)", view)
+        self.assertIn("locale: Locale = cheinLiveLocale) -> [PostGovernanceRow]", view)
+        self.assertEqual(view.count("enforcements ?? [], locale: locale)"), 2)
+
+    def test_each_language_of_the_settings_page_has_its_own_times(self):
+        live = read(ROOT / "App" / "CheinDataL15SettingsLive.swift")
+        records = body(live, "private func records(_ snapshot: SquareGovernanceSnapshot")
+        self.assertIn("rows(snapshot.enforcements, locale: Self.zhLocale)", records)
+        self.assertIn("rows(snapshot.enforcements, locale: Self.enLocale)", records)
+        self.assertIn("metaZh: meta(row, Self.zhLocale), metaEn: meta(englishRow, Self.enLocale)", records)
+
 if __name__ == "__main__":
     unittest.main()
