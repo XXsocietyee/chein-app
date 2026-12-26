@@ -133,5 +133,17 @@ class SettingsPage(unittest.TestCase):
         self.assertIn("selectedMerchantMarketingConsentApproval(context) != nil", read(ROOT / "App/CheinDataL15SettingsLive.swift"))
 
 
+class MarketingPage(unittest.TestCase):
+    def test_a_failed_change_reads_the_list_again(self):
+        write = func_body(read(L15 / "MarketingScreen.swift"), "fileprivate func write(")
+        failed = write[write.index("case .failed:"):]
+        self.assertLess(failed.index("await data.settingsMarketing()"), failed.index("writing = nil"))
+        self.assertLess(failed.index("== on {"), failed.index('phase = "failed"'))
+
+    def test_saved_needs_the_new_value_in_the_servers_list(self):
+        body = func_body(read(ROOT / "App/CheinDataL15SettingsLive.swift"), "func settingsSetMarketing(")
+        self.assertLess(body.index("saved.value(channel) == on"), body.index("return .saved("))
+
+
 if __name__ == "__main__":
     unittest.main()

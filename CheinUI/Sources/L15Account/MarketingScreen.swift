@@ -14,7 +14,8 @@ struct MarketingScreen: View {
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        // Live: loading from the first frame, not the empty list of 正常.
+        _phase = State(initialValue: L15SettingsSource.data == nil ? state : "loading")
     }
 
     private var merchants: [(id: String, name: CheinCopy, mark: String)] {
@@ -220,15 +221,22 @@ extension MarketingScreen {
         writing = merchantID
         hub.pulse(.selection)
         let result: L15SettingsMarketingWrite = await data.settingsSetMarketing(merchantID: merchantID, coupon: coupon, on: on)
-        writing = nil
         switch result {
         case .saved(let rows):
+            writing = nil
             withAnimation(CheinMotion.pop) {
                 liveRows = rows
                 phase = rows.isEmpty ? "empty" : "normal"
             }
             return true
         case .failed:
+            // The answer may only have been lost, and after a failure every switch needs a fresh list: read it once.
+            if case .loaded(let rows) = await data.settingsMarketing() { liveRows = rows }
+            writing = nil
+            if liveValue(merchantID, coupon: coupon) == on {
+                withAnimation(CheinMotion.pop) { phase = "normal" }
+                return true
+            }
             withAnimation(CheinMotion.pop) { phase = "failed" }
             hub.pulse(.warning)
             return false

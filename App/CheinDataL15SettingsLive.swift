@@ -266,7 +266,8 @@ import UIKit
         if let error = state.error {
             return .failed(message: text(error))
         }
-        guard state.marketingLoaded else {
+        // Saved only when the server's list holds the new value: a write that never started changes nothing and sets no error.
+        guard state.marketingLoaded, let saved = state.marketing.first(where: { $0.id == merchantID }), saved.value(channel) == on else {
             return .failed(message: text("compliance.unavailable"))
         }
         return .saved(Self.merchants(state))
