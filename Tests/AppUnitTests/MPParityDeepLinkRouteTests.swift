@@ -1152,6 +1152,7 @@ import XCTest
             ("pages/search2/result/index?keyword=x&categoryId=3", ("search", [:])),
             ("pages/talent/search/index", ("search", [:])),
             ("pages/team/detail/index", ("my-teams", [:])),
+            ("pages/team/detail/index?teamId=41", ("team-detail", ["teamId": "41"])),
             ("pages/addressinfo/addressinfo?id=41", ("address-edit", ["id": "41"])),
             ("pages/addressinfo/addressinfo", ("address-edit", [:])),
             ("pages/club/roles/index?clubId=41", ("club-roles", ["clubId": "41"])),
@@ -1184,9 +1185,8 @@ import XCTest
         XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
         // A club's ticket card opens the native theme (waysin-1226), unless its source is one the server would refuse.
         XCTAssertTrue(link("pages/topic/index/index?id=41&sourceClubId=7").map { $0 == ("topic-detail", ["id": "41"]) } ?? false)
-        // What the native page cannot take keeps the reviewed screen: such a card, the roles of one session, one team.
-        for path in ["pages/topic/index/index?id=41&sourceClubId=7&via=session", "pages/club/roles/index?clubId=41&activityId=52",
-                     "pages/team/detail/index?teamId=41"] {
+        // What the native page cannot take keeps the reviewed screen: such a card, the roles of one session.
+        for path in ["pages/topic/index/index?id=41&sourceClubId=7&via=session", "pages/club/roles/index?clubId=41&activityId=52"] {
             XCTAssertNil(link(path), path)
         }
     }

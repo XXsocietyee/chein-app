@@ -395,7 +395,9 @@ extension QuestOutsidePage {
     /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).
     static let signInFirst: Set<String> = [
         "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index",
-        "subpackageMember/report-detail/index"
+        "subpackageMember/report-detail/index",
+        // links-1226c: one team is read once, and only for its members.
+        "pages/team/detail/index"
     ]
 
     static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {

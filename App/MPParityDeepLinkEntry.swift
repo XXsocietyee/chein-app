@@ -576,8 +576,9 @@ enum NotificationTapPage {
         // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
         "pages/search2/result/index": Row(page: "search"),
         "pages/talent/search/index": Row(page: "search"),
-        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
-        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // One team by `teamId` (the plan on the lock screen links it): L10 team-detail reads it since params-1226, and only
+        // for a member of that team; without one, 我的队伍.
+        "pages/team/detail/index": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
         // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
         "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
         // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
