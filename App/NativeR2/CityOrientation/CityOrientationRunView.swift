@@ -914,23 +914,27 @@ struct CityOrientationTeammatesSection: View {
     /// Control points on the route; 0 shows the count only (comp-r1 C6 team progress).
     var total: Int = 0
     @Environment(\.cyThemeLook) private var look
+    @Environment(\.teamTrailOnPage) private var trail
     private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     var body: some View {
-        Section {
-            ForEach(teams) { team in
-                CityOrientationTeamProgressRow(team: team, total: total)
-            }
-        } header: {
-            Text("nativeR2.city.teammates")
-                .foregroundStyle(surface.text2)
-        } footer: {
-            if teams.isEmpty {
-                Text("nativeR2.city.teammates.none")
+        // Without the team area on the server nobody can share, so there is nothing to say about anyone.
+        if trail?.model?.state.available == true {
+            Section {
+                ForEach(teams) { team in
+                    CityOrientationTeamProgressRow(team: team, total: total)
+                }
+            } header: {
+                Text("nativeR2.city.teammates")
                     .foregroundStyle(surface.text2)
+            } footer: {
+                if teams.isEmpty {
+                    Text("nativeR2.city.teammates.none")
+                        .foregroundStyle(surface.text2)
+                }
             }
+            .accessibilityIdentifier("nativeR2.city.teammates")
         }
-        .accessibilityIdentifier("nativeR2.city.teammates")
     }
 }
 
