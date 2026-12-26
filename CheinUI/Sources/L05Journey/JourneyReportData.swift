@@ -318,6 +318,13 @@ public extension JourneyReportData {
 
 // MARK: - Mapping (live values → the page's own models)
 
+/// One photo of the full-screen viewer; `id` is the stop's place in the report (two stops may share one picture).
+struct JourneyReportStopPhoto: Identifiable, Equatable {
+    let id: Int
+    let name: CheinCopy
+    let url: URL
+}
+
 enum JourneyReportLiveMapping {
     static func text(_ raw: String?) -> String? {
         guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
@@ -343,6 +350,19 @@ enum JourneyReportLiveMapping {
         }
         #endif
         return https(raw)
+    }
+
+    /// The stops of the run whose photo the viewer can open, in the report's order (MP `previewNodePhoto`: the photo
+    /// tapped, then the others by swiping). A row opens the viewer only where its stop is in here.
+    static func photos(_ report: JourneyReportLive?) -> [JourneyReportStopPhoto] {
+        (report?.nodes ?? []).enumerated().compactMap { index, node in
+            guard let raw = https(node.photoURL), let url = URL(string: raw) else { return nil }
+            return JourneyReportStopPhoto(id: index, name: copy(node.name) ?? stopName(index), url: url)
+        }
+    }
+
+    static func stopName(_ index: Int) -> CheinCopy {
+        CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)")
     }
 
     #if DEBUG

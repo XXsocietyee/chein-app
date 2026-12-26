@@ -653,16 +653,15 @@ struct JourneyReportPage: View {
                 .accessibilityAddTraits(.isHeader)
             JourneyReportGroup {
                 ForEach(Array(report.nodes.enumerated()), id: \.offset) { index, node in
-                    let photo = JourneyReportLiveMapping.https(node.photoURL)
                     JourneyReportNodeRow(
                         number: index + 1,
-                        name: JourneyReportLiveMapping.copy(node.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)"),
+                        name: JourneyReportLiveMapping.copy(node.name) ?? JourneyReportLiveMapping.stopName(index),
                         kind: JourneyReportLiveMapping.kind(node.assist),
                         score: node.score,
                         photo: JourneyReportLiveMapping.photo(node.photoURL),
                         divider: index > 0,
                         // The full-size viewer loads https photos only.
-                        action: photoAction(photo)
+                        action: photoAction(node, at: index)
                     )
                 }
             }
@@ -670,13 +669,13 @@ struct JourneyReportPage: View {
         }
     }
 
-    private func photoAction(_ photo: String?) -> (() -> Void)? {
-        guard let photo else { return nil }
-        return { presentPhoto(photo) }
+    private func photoAction(_ node: JourneyReportLiveNode, at index: Int) -> (() -> Void)? {
+        guard JourneyReportLiveMapping.https(node.photoURL) != nil else { return nil }
+        return { presentPhoto(index) }
     }
 
-    private func presentPhoto(_ url: String) {
-        live.photo = url
+    private func presentPhoto(_ stop: Int) {
+        live.photo = stop
         photoShown = true
     }
 
@@ -838,12 +837,13 @@ struct JourneyReportPage: View {
     }
 
     /// `nodephoto` (`cover: true`): the photo on black over the whole screen, 110 px from its top; × closes it.
+    /// Live, the photos of the other stops are a swipe away.
     private var photoViewer: some View {
-        ScrollView {
-            Group {
-                if isLive {
-                    livePhoto
-                } else {
+        Group {
+            if isLive {
+                JourneyReportPhotoPager(photos: JourneyReportLiveMapping.photos(report), start: live.photo ?? 0)
+            } else {
+                JourneyReportPhotoPage {
                     CheinPicture(L05Pic.cover(0), mode: .fit)
                         .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
@@ -851,11 +851,7 @@ struct JourneyReportPage: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.hit + CheinRadius.s)
-            .padding(.bottom, CheinSpace.titleToContent)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(JourneyReportPalette.ground.ignoresSafeArea())
     }
@@ -892,32 +888,6 @@ struct JourneyReportPage: View {
             ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { index, beat in
                 memoryRow(beat)
                     .l05RptStagger(index)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var livePhoto: some View {
-        if let photo = live.photo, let url = URL(string: photo) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
-                case .failure:
-                    L05Text(copy: CheinCopy(zh: "照片加载失败", en: "Couldn't load the photo"), style: .footnote, color: CheinColor.textSecondary, align: .center)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                case .empty:
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                @unknown default:
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                }
             }
         }
     }
@@ -1038,6 +1008,84 @@ struct JourneyReportPage: View {
     }
 }
 
+/// One page of the photo viewer: the picture 110 px from the top, scrolled only when it is taller than the screen.
+private struct JourneyReportPhotoPage<Picture: View>: View {
+    @ViewBuilder var picture: () -> Picture
+
+    var body: some View {
+        ScrollView {
+            picture()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.hit + CheinRadius.s)
+                .padding(.bottom, CheinSpace.titleToContent)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// The stop photos of a live report: opens on the tapped stop, the others by swiping sideways.
+private struct JourneyReportPhotoPager: View {
+    let photos: [JourneyReportStopPhoto]
+    @State private var shown: Int
+    @Environment(\.cheinLang) private var lang
+
+    init(photos: [JourneyReportStopPhoto], start: Int) {
+        self.photos = photos
+        _shown = State(initialValue: start)
+    }
+
+    var body: some View {
+        TabView(selection: $shown) {
+            ForEach(photos) { photo in
+                JourneyReportPhotoPage { picture(photo) }
+                    .tag(photo.id)
+            }
+        }
+        .journeyReportPaged()
+    }
+
+    private func picture(_ photo: JourneyReportStopPhoto) -> some View {
+        AsyncImage(url: photo.url) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(Self.label(photo).text(lang)))
+            case .failure:
+                L05Text(copy: CheinCopy(zh: "照片加载失败", en: "Couldn't load the photo"), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+            case .empty:
+                waiting
+            @unknown default:
+                waiting
+            }
+        }
+    }
+
+    private var waiting: some View {
+        ProgressView()
+            .tint(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+    }
+
+    static func label(_ photo: JourneyReportStopPhoto) -> CheinCopy {
+        CheinCopy(zh: photo.name.zh + "，节点照片", en: photo.name.en + ", stop photo")
+    }
+}
+
+private extension View {
+    /// Sideways pages without dots; the page style is iOS only (the package also builds for macOS).
+    @ViewBuilder
+    func journeyReportPaged() -> some View {
+        #if os(iOS)
+        tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        self
+        #endif
+    }
+}
+
 /// `nodephoto` shows the whole picture at its own aspect (`width:100%`, natural height).
 enum L05RptPhotoRatio {
     static func value(_ path: String) -> CGFloat {
@@ -1068,8 +1116,8 @@ struct JourneyReportLiveState: Equatable {
     var play: JourneyReportLivePlay?
     var extras: JourneyReportExtras?
     var memory: Memory = .loading
-    /// The stop photo the photo sheet shows.
-    var photo: String?
+    /// The stop (its place in the report) whose photo the viewer opens on.
+    var photo: Int?
     /// Why the server refused the run, in its own Chinese words; nil without a reason.
     var refusal: String?
 

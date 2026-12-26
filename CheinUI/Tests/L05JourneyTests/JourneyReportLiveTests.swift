@@ -172,6 +172,17 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     }
 }
 
+/// The viewer holds every https stop photo in the report's order, each under its own stop.
+@Test func liveReportViewerHoldsEveryStopPhoto() {
+    let same = "https://img.example/a.jpg"
+    let nodes = [node("1", "外滩源", photo: same), node("2", "圆明园路"), node("3", nil, photo: same),
+                 node("4", "北苏州路", photo: "http://img.example/b.jpg")]
+    let photos = JourneyReportLiveMapping.photos(report(nodes: nodes))
+    #expect(photos.map(\.id) == [0, 2])
+    #expect(photos.map(\.name.zh) == ["外滩源", "第 3 站"])
+    #expect(JourneyReportLiveMapping.photos(nil).isEmpty)
+}
+
 /// A refused run keeps the server's reason on the Chinese page; English and a bare code get the page's own line.
 @MainActor @Test func liveReportRefusalSaysTheServersReason() {
     let refused = JourneyReportFailure.refused(" 该局内容已不可查看 ")
