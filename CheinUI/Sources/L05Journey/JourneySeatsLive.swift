@@ -16,6 +16,8 @@ struct JourneySeatsLivePage: View {
     @State private var lobby: (any L05SeatsLobby)?
     @State private var opened = false
     @State private var shown = false
+    /// The app went to the background with this page open.
+    @State private var left = false
     @State private var gate = L05SeatWriteGate()
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
@@ -106,8 +108,13 @@ struct JourneySeatsLivePage: View {
         .l05AskOverlay($ask)
         .l05Toast($toast)
         .onAppear(perform: appear)
-        .onChange(of: scenePhase) { was, now in
-            if now == .active && was == .background { lobby?.l05ReloadOnShow() }
+        // iOS comes back by way of `.inactive`, so the way out is remembered: `was` is never `.background` here.
+        .onChange(of: scenePhase) { _, now in
+            if now == .background { left = true }
+            if now == .active && left {
+                left = false
+                lobby?.l05ReloadOnShow()
+            }
         }
         // As the old screen: once the sign-in sheet closes, the lobby is read again (signed in or not).
         .onChange(of: signInShown) { was, now in
