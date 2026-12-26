@@ -151,5 +151,23 @@ class Settings(unittest.TestCase):
         self.assertEqual(sheet.count("hint(C("), 2)
 
 
+class Deregister(unittest.TestCase):
+    def setUp(self):
+        self.page = read("DeregisterScreen.swift")
+
+    def test_a_reason_of_the_server_shows_no_arrow_that_leads_nowhere(self):
+        live = self.page[self.page.index("ForEach(liveBlockers.indices"):self.page.index("} else if L15SettingsSource.data == nil {")]
+        self.assertIn("action: nil)", live)
+        self.assertNotIn("rechecking", live)
+        line = func_body(self.page, "private func blockedLine(")
+        self.assertRegex(line, r'if opens \{\s*Image\(systemName: "chevron\.right"\)')
+
+    def test_live_counts_no_day_of_the_cooling_off_period(self):
+        self.assertIn("if !ended && L15SettingsSource.data == nil {", self.page)
+
+    def test_messages_on_the_page_are_neutral(self):
+        self.assertEqual(re.findall(r"AccountBanner\(\s*tone: \.failure", self.page), [])
+
+
 if __name__ == "__main__":
     unittest.main()
