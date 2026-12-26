@@ -129,9 +129,9 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
 }
 
 /// journey-landing on live data (12-26): an ended sign-in and a landing read before the account is back.
-@MainActor final class JourneyLandingSessionTests: XCTestCase {
-    private let valid = #"{"code":200,"data":{"state":"VALID","nextAction":"CLAIM_GIFT","product":{"topicId":12,"topicTitle":"江岸"}}}"#
-    private let ended = #"{"code":401,"msg":"登录已过期"}"#
+@MainActor extension PlayerJourneyProductionTests {
+    private static let valid = #"{"code":200,"data":{"state":"VALID","nextAction":"CLAIM_GIFT","product":{"topicId":12,"topicTitle":"江岸"}}}"#
+    private static let ended = #"{"code":401,"msg":"登录已过期"}"#
 
     private func source(_ transport: ScriptedJourneyTransport) throws -> JourneyLoopSource {
         try JourneyLoopSource(configuration: APIConfiguration(baseURL: XCTUnwrap(URL(string: "https://journey.example"))),
@@ -150,7 +150,7 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
     func testAClaimAnswered401KeepsTheButtonAndEndsTheSignIn() async throws {
         let transport = ScriptedJourneyTransport()
         let link = try XCTUnwrap(JourneyLandingLink(query: ["k": "g", "t": "gift-1"]))
-        transport.answers = [try JourneyPath.last(.gift): valid, try JourneyPath.last(.giftClaim): ended]
+        transport.answers = [try JourneyPath.last(.gift): Self.valid, try JourneyPath.last(.giftClaim): Self.ended]
         var expired: [String] = []
         let model = PlayerJourneyLandingModel(link: link, source: try source(transport), token: { "player-token" },
                                               onSignInExpired: { expired.append($0) })
@@ -170,9 +170,9 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         let transport = ScriptedJourneyTransport()
         let link = try XCTUnwrap(JourneyLandingLink(query: ["k": "g", "t": "gift-1"]))
         let gift = try JourneyPath.last(.gift)
-        transport.answers = [gift: ended]
+        transport.answers = [gift: Self.ended]
         var token: String? = "player-token"
-        let answer = valid
+        let answer = Self.valid
         let model = PlayerJourneyLandingModel(link: link, source: try source(transport), token: { token }, onSignInExpired: { _ in
             token = nil
             transport.answers = [gift: answer]
