@@ -80,6 +80,11 @@ public final class ParticipantMutationCoordinator {
         /// Kept from the review until a definite answer, and after a read settled the write, so the same content goes
         /// out under the same id. Contact data: in memory only, gone with the sign-in.
         var mutation: ParticipantMutation?
+        /// A new participant whose answer was lost, while the list shows one with its name and phone: that may be this
+        /// one or an older one. Its id is kept until the server gives the row for it.
+        var mayExist = false
+        /// The state before a review of the same content, so that cancelling the review keeps the id.
+        var beforeReview: ParticipantMutationState?
     }
 
     public init(writer: any ParticipantWriting, reader: any ProfileReading,
@@ -203,7 +208,8 @@ public final class ParticipantMutationCoordinator {
         }
         records[identity.accountID] = Record(id: confirmation.id, originalIdentity: identity,
                                              target: target, state: .awaitingConfirmation,
-                                             pending: repeated?.pending, mutation: mutation)
+                                             pending: repeated?.pending, mutation: mutation,
+                                             mayExist: repeated?.mayExist ?? false, beforeReview: repeated?.state)
         return confirmation
     }
     /// The same content as the write whose answer was lost. Before a read only a change or a deletion may go out again:
@@ -213,7 +219,7 @@ public final class ParticipantMutationCoordinator {
               record.originalIdentity == identity, record.mutation == mutation else { return nil }
         switch record.state {
         case .outcomeUnknown: return mutation.recordID == nil ? nil : record
-        case .succeeded, .notSent: return record
+        case .idle, .succeeded, .notSent, .rejected: return record
         default: return nil
         }
     }
@@ -222,7 +228,8 @@ public final class ParticipantMutationCoordinator {
     public func cancelConfirmation(_ confirmation: ParticipantConfirmation) {
         guard let record = records[confirmation.identity.accountID], record.id == confirmation.id,
               record.state == .awaitingConfirmation else { return }
-        records[confirmation.identity.accountID] = nil
+        guard let before = record.beforeReview else { records[confirmation.identity.accountID] = nil; return }
+        records[confirmation.identity.accountID]?.state = before
     }
 
     /// Invoke exclusively from the user's explicit confirmation action. A frozen intent,
@@ -298,7 +305,8 @@ public final class ParticipantMutationCoordinator {
                 records[account]?.state = .outcomeUnknown(.transport)
                 return .applied
             }
-            records[account]?.mutation = nil
+            // A refusal now does not prove that the first request failed too.
+            if nextState == .succeeded || !completed.mayExist { records[account]?.mutation = nil }
         default: break
         }
         records[account]?.state = nextState
@@ -393,8 +401,8 @@ public final class ParticipantMutationCoordinator {
     }
 
     /// Exactly one explicit read; no mutation, polling or automatic retry. What the server shows settles the write
-    /// and releases the lock: `succeeded` when the change is there, else `notSent`. A failed read, or a request that is
-    /// still out, keeps the lock.
+    /// and releases the lock: `succeeded` when the change is there, `notSent` when it is not, `idle` when the rows do not
+    /// prove it either way. A failed read, or a request that is still out, keeps the lock.
     @discardableResult
     public func readBackUncertainOutcome() async -> ParticipantCoordinatorAction {
         synchronizeSession()
@@ -447,8 +455,11 @@ public final class ParticipantMutationCoordinator {
         var row: ProfileParticipant?
         switch (result, record.mutation) {
         case (.received(let value), let mutation?):
-            let landed = Self.landed(mutation, in: value)
-            next = landed.done ? .succeeded : .notSent; row = landed.row
+            switch Self.landed(mutation, in: value) {
+            case .yes(let found): next = .succeeded; row = found
+            case .no: next = .notSent
+            case .unproven: next = .idle; records[account]?.mayExist = true
+            }
         // After a restart or a new sign-in only the lock is left. The rows just read are the answer.
         case (.received, nil): next = .idle
         // The participant was deleted meanwhile, so there is nothing left to change.
@@ -461,15 +472,15 @@ public final class ParticipantMutationCoordinator {
         if next == .succeeded { records[account]?.savedParticipant = row }
         if next != .notSent { onParticipantsChanged() }
     }
-    private static func landed(_ mutation: ParticipantMutation, in value: ParticipantReadback) -> (done: Bool, row: ProfileParticipant?) {
+    private enum Landed { case yes(ProfileParticipant?), no, unproven }
+    private static func landed(_ mutation: ParticipantMutation, in value: ParticipantReadback) -> Landed {
         switch (mutation, value) {
-        case (.save(let draft), .list(let rows)):
-            let row = rows.filter { shows(draft, $0) }.max { $0.id < $1.id }
-            return (row != nil, row)
-        case (.save(let draft), .detail(let row)): return shows(draft, row) ? (true, row) : (false, nil)
-        case (.delete(let id), .list(let rows)): return (!rows.contains { $0.id == id }, nil)
-        case (.setDefault, .detail(let row)): return row.isDefault ? (true, row) : (false, nil)
-        default: return (false, nil)
+        // The list carries no request id: a row with this name and phone may have been there before.
+        case (.save(let draft), .list(let rows)): return rows.contains { shows(draft, $0) } ? .unproven : .no
+        case (.save(let draft), .detail(let row)): return shows(draft, row) ? .yes(row) : .no
+        case (.delete(let id), .list(let rows)): return rows.contains { $0.id == id } ? .no : .yes(nil)
+        case (.setDefault, .detail(let row)): return row.isDefault ? .yes(row) : .no
+        default: return .no
         }
     }
     /// Name and phone are what the form writes; the server may choose the default participant itself.

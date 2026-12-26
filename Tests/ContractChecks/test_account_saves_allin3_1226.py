@@ -100,5 +100,20 @@ class ParticipantLock(unittest.TestCase):
         self.assertEqual(self.form.count('Task { await readBack() }'), 2)
 
 
+class SameNameAndPhone(unittest.TestCase):
+    core = read('Core/ParticipantCoordinator.swift')
+
+    def test_a_list_row_never_proves_a_new_participant(self):
+        landed = body(self.core, 'private static func landed(')
+        self.assertIn('case (.save(let draft), .list(let rows)): return rows.contains { shows(draft, $0) } ? .unproven : .no', landed)
+        settle = body(self.core, 'private func settle(')
+        self.assertIn('case .unproven: next = .idle; records[account]?.mayExist = true', settle)
+
+    def test_the_first_request_id_is_kept_for_the_same_content(self):
+        self.assertIn('case .idle, .succeeded, .notSent, .rejected: return record', body(self.core, 'private func repeatedWrite('))
+        self.assertIn('if nextState == .succeeded || !completed.mayExist { records[account]?.mutation = nil }', self.core)
+        self.assertIn('records[confirmation.identity.accountID]?.state = before', body(self.core, 'public func cancelConfirmation('))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -107,10 +107,10 @@ final class ParticipantCoordinatorSnapshotLifetimeTests: XCTestCase {
         let read = await coordinator.readBackUncertainOutcome()
         XCTAssertEqual(read, .applied)
         XCTAssertEqual(coordinator.readbackState, .received(.list([row])))
-        // The server's list settles it, not the late answer.
-        XCTAssertEqual(try snapshot(coordinator).row, row)
+        // The server's list releases the lock, not the late answer. A row with this name and phone proves no create.
+        XCTAssertNil(try snapshot(coordinator).row)
         XCTAssertEqual(try snapshot(coordinator).id, confirmation.id)
-        XCTAssertEqual(coordinator.state, .succeeded)
+        XCTAssertEqual(coordinator.state, .idle)
         XCTAssertTrue(coordinator.canPrepare)
         XCTAssertEqual(changes, 1)
         XCTAssertEqual(writer.requestIDs, [confirmation.id])

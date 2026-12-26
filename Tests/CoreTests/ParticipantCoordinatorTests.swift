@@ -72,8 +72,8 @@ final class ParticipantCoordinatorTests: XCTestCase {
         _ = await task.value
         XCTAssertEqual(writer.mutations.count, 1)
     }
-    /// The list shows the new participant: saved. Nothing is sent by the read, and the next participant is a new request.
-    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
+    /// A row with the same name and phone may have been there before: the lock goes, but nothing is called saved. Nothing
+    /// is sent by the read, and the next participant is a new request. Old name, kept for the CI lists.
     func testUnknownCreateReadbackDoesNotResubmitUnlockOrClaimSuccess() async throws {
         let (coordinator, writer, reader) = fixture()
         writer.operation = { _ in throw ParticipantWriteError.outcomeUnknown(.transport) }
@@ -87,7 +87,8 @@ final class ParticipantCoordinatorTests: XCTestCase {
         XCTAssertEqual(read, .applied)
         XCTAssertEqual(reader.listCalls, 1)
         XCTAssertEqual(coordinator.readbackState, .received(.list(reader.rows)))
-        XCTAssertEqual(coordinator.state, .succeeded); XCTAssertEqual(coordinator.savedParticipant, reader.rows.first)
+        XCTAssertEqual(coordinator.state, .idle); XCTAssertNil(coordinator.savedParticipant)
+        XCTAssertFalse(coordinator.readShows(confirmation.mutation))
         let duplicate = await coordinator.confirm(confirmation)
         XCTAssertEqual(duplicate, .blocked(.confirmationNoLongerValid))
         XCTAssertEqual(writer.mutations.count, 1)
@@ -107,12 +108,37 @@ final class ParticipantCoordinatorTests: XCTestCase {
                 reader.rows = [try participantFixture(), try JSONDecoder().decode(ProfileParticipant.self, from: JSONSerialization.data(withJSONObject: row))]
             }
             _ = await coordinator.readBackUncertainOutcome()
-            XCTAssertEqual(coordinator.state, landed ? .succeeded : .notSent)
-            XCTAssertEqual(coordinator.savedParticipant?.id, landed ? 99 : nil)
+            XCTAssertEqual(coordinator.state, landed ? .idle : .notSent); XCTAssertNil(coordinator.savedParticipant)
             let second = try coordinator.prepare(.save(draft), expectedIdentity: writer.identity!)
             XCTAssertEqual(second.id, first.id, "the server makes one participant, not two")
             XCTAssertEqual(writer.mutations.count, 1)
         }
+    }
+    /// The lost participant may be the one in the list. Until the server gives its row, no cancelled review and no refusal
+    /// may turn the same content into a second request.
+    func testAnUnprovenCreateKeepsItsIDUntilTheServerGivesTheRow() async throws {
+        let (coordinator, writer, reader) = fixture()
+        writer.operation = { _ in throw ParticipantWriteError.outcomeUnknown(.transport) }
+        let mutation = ParticipantMutation.save(participantDraftFixture())
+        let first = try coordinator.prepare(mutation, expectedIdentity: writer.identity!)
+        _ = await coordinator.confirm(first)
+        reader.rows = [try participantFixture()]
+        _ = await coordinator.readBackUncertainOutcome(); XCTAssertEqual(coordinator.state, .idle)
+        let cancelled = try coordinator.prepare(mutation, expectedIdentity: writer.identity!)
+        coordinator.cancelConfirmation(cancelled); XCTAssertEqual(coordinator.state, .idle)
+        for error in [ParticipantWriteError.notSent(.notConfigured), .rejected(.init(code: 400))] {
+            writer.operation = { _ in throw error }
+            let refused = try coordinator.prepare(mutation, expectedIdentity: writer.identity!)
+            XCTAssertEqual(refused.id, first.id)
+            _ = await coordinator.confirm(refused); XCTAssertTrue(coordinator.canPrepare)
+        }
+        writer.operation = { _ in }
+        let last = try coordinator.prepare(mutation, expectedIdentity: writer.identity!)
+        XCTAssertEqual(last.id, first.id)
+        _ = await coordinator.confirm(last)
+        XCTAssertEqual(coordinator.state, .succeeded); XCTAssertEqual(coordinator.savedParticipant?.id, 99)
+        // The server's row proves it. The same person once more is a new wish.
+        XCTAssertNotEqual(try coordinator.prepare(mutation, expectedIdentity: writer.identity!).id, first.id)
     }
     /// A change or a deletion gives the same server state twice, so 重试 may send it again before any read.
     func testTheSameEditOrDeleteMayGoOutAgainUnderItsID() async throws {
