@@ -217,10 +217,10 @@ struct L01HomeCitySheet: View {
 
 // MARK: - shared pieces (also used by 漫游)
 
-/// `.banner` (orange) / `.banner.err` (red): icon, wrapping text, text action on the right.
+/// `.banner` (orange) / `.banner.err` (red): an icon if it has one, wrapping text, text action on the right.
 struct L01HomeNotice: View {
     let text: CheinCopy
-    var symbol: String = "exclamationmark.triangle.fill"
+    var symbol: String? = "exclamationmark.triangle.fill"
     var tone: Color = CheinColor.warning
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
@@ -228,9 +228,11 @@ struct L01HomeNotice: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinRadius.xs) {
-            Image(systemName: symbol)
-                .font(.chein(.footnote, weight: .semibold))
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
             L01Text(text)
                 .font(.chein(.footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)

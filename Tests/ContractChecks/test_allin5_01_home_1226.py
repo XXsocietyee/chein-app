@@ -56,5 +56,16 @@ class CitySheet(unittest.TestCase):
         self.assertEqual(sheet.count("? .isSelected : []"), 2)
 
 
+class Posts(unittest.TestCase):
+    def test_the_states_draw_the_tile_of_the_page(self):
+        page = part("L01PostFeed.swift", "struct PostFeedPage", "enum L01FeedPages")
+        self.assertEqual(page.count("halo: true"), 3)
+        self.assertNotIn("L01TabState(", page)
+
+    def test_a_post_with_only_pictures_has_no_empty_line(self):
+        text = part("L01PostFeed.swift", "private var postText", "// MARK: avatar")
+        self.assertIn("if !text.isEmpty {", text)
+
+
 if __name__ == "__main__":
     unittest.main()
