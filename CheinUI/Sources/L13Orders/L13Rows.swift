@@ -382,13 +382,15 @@ struct L13SegmentBar: View {
                                     .matchedGeometryEffect(id: "l13-segment", in: thumb)
                             }
                         }
-                        .contentShape(Capsule())
+                        // The pill stays 36 pt; the tap area around it is 44 pt (HIG minimum).
+                        .padding(.vertical, (CheinHit.minimum - 36) / 2)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityAddTraits(selected == index ? .isSelected : AccessibilityTraits())
             }
         }
-        .padding(3)
+        .padding(.horizontal, 3)
         .background(CheinColor.surface, in: track)
         .animation(CheinMotion.push, value: selected)
         .padding(.horizontal, CheinSpace.side)
