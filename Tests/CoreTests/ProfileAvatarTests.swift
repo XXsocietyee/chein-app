@@ -206,6 +206,40 @@ import FoundationNetworking
         let replacement = try h.flow(); XCTAssertEqual(replacement.state, .unknown); XCTAssertFalse(replacement.canSelect)
         XCTAssertEqual(h.upload.forwarded.count, 1)
     }
+    /// A photo without an answer blocks the next one only while the upload can still be out.
+    func testLostUploadReleasesTheNextPhotoAfterItsTimeOut() async throws {
+        let h = try AvatarHarness(); h.upload.failAfterForward = true
+        let start = Date(timeIntervalSince1970: 1_000); h.journal.now = { start }
+        let flow = try h.flow(); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review)); flow.close()
+        h.journal.now = { start.addingTimeInterval(StoredProfileAvatarJournal.answerLimit - 1) }
+        XCTAssertFalse(try h.flow().canSelect)
+        h.journal.now = { start.addingTimeInterval(StoredProfileAvatarJournal.answerLimit) }
+        h.upload.failAfterForward = false
+        let next = try h.flow(); XCTAssertEqual(next.state, .ready); XCTAssertTrue(next.canSelect)
+        XCTAssertEqual(h.upload.forwarded.count, 1, "nothing is sent by itself")
+        next.prepare(try h.image()); await next.confirm(try XCTUnwrap(next.review)); XCTAssertEqual(next.state, .uploaded)
+    }
+    /// The app was closed during or right after an upload: that attempt can never end, so it blocks nothing.
+    func testAnAttemptOfAnEarlierStartBlocksNothing() async throws {
+        for answered in [false, true] {
+            let h = try AvatarHarness(); h.upload.failAfterForward = !answered
+            let flow = try h.flow(); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review))
+            let key = ProfileAvatarJournalKey(scope: flow.target.scope)
+            XCTAssertEqual(try h.journal.entry(for: key)?.phase, answered ? .acknowledged : .pending)
+            XCTAssertFalse(try h.flow().canSelect)
+            h.journal.launch = UUID()
+            XCTAssertEqual(try h.journal.entry(for: key)?.phase, .rejected); XCTAssertTrue(try h.flow().canSelect)
+        }
+    }
+    func testJournalEntryOfAnOlderVersionBlocksNothing() async throws {
+        let h = try AvatarHarness(); h.upload.failAfterForward = true
+        let flow = try h.flow(); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review))
+        let stored = try XCTUnwrap(h.storage.first)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: stored.value) as? [String: Any])
+        var entry = try XCTUnwrap(object["entry"] as? [String: Any]); entry["launch"] = nil; entry["startedAt"] = nil
+        object["entry"] = entry; h.storage[stored.key] = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertTrue(try h.flow().canSelect)
+    }
     func testJournalReservationFailureNeverDispatches() async throws {
         let h = try AvatarHarness(); let flow = try h.flow(); flow.prepare(try h.image()); h.failWrite = true
         await flow.confirm(try XCTUnwrap(flow.review)); XCTAssertEqual(h.upload.calls, 0); XCTAssertEqual(flow.state, .unknown)
@@ -333,14 +367,24 @@ import FoundationNetworking
         XCTAssertEqual(h.save.forwarded.count, 1); XCTAssertEqual(h.plain.plainSaves, 0)
         XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved")
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnacknowledgedMatchingImageReadbackStaysLockedAcrossEpoch() async throws {
         let h = try AvatarHarness(); _ = try await h.staged(); await h.coordinator.load(); h.save.failAfterForward = true
         await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
         await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
-        XCTAssertTrue(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        h.session = try .init(accountID: 41, epoch: 2, token: "fixture-token", viewerRevision: 4)
-        h.coordinator.synchronizeSession(); await h.coordinator.load()
-        XCTAssertTrue(h.coordinator.isLocked); XCTAssertEqual(h.save.forwarded.count, 1)
+        XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved")
+        XCTAssertEqual(h.save.forwarded.count, 1)
+    }
+    /// A photo that is not on the server is never dropped silently: only a caller that offers it again unlocks.
+    func testUnsavedPhotoKeepsTheLockUntilTheCallerSendsItAgain() async throws {
+        let h = try AvatarHarness(); _ = try await h.staged(); await h.coordinator.load()
+        h.save.failAfterForward = true; h.save.onStart = nil
+        await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
+        await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
+        await h.coordinator.load(); XCTAssertTrue(h.coordinator.isLocked)
+        await h.coordinator.load(resendsUploads: true)
+        XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saveFailed")
+        XCTAssertEqual(h.save.forwarded.count, 1)
     }
     func testOrdinaryTextSaveStillUsesOnlyOriginalTransportAndReconciliation() async throws {
         let h = try AvatarHarness(); await h.coordinator.load(); await h.coordinator.prepare(.init(name: "Other", introduction: "body"))
