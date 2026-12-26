@@ -116,6 +116,14 @@ public enum L09ScanRules {
         return ["VERIFIED", "REVIEWED"].contains(statusCode) ? .checkedIn : .otherPlayer
     }
 
+    /// The status a read again may settle an answer with; nil when that read did not answer (the server's yes stands).
+    static func reread(answered: Bool, statusCode: String?) -> String? { answered ? statusCode : nil }
+
+    /// A record that is checked in already needs no scan: another player's ticket would read as this one's.
+    static func offersScan(refunded: Bool, statusCode: String) -> Bool {
+        !refunded && !["VERIFIED", "REVIEWED"].contains(statusCode)
+    }
+
     /// Our own short text for an answer.
     static func title(_ answer: L09ScanAnswer) -> CheinCopy {
         switch answer {

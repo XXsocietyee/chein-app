@@ -34,6 +34,8 @@ struct CheckinScreen: View {
     /// 扫码签到 (CheckinScan.swift) and the session the record belongs to (本场带队 / 通知本场成员).
     @State private var scanning = false
     @State private var sessionID: Int?
+    /// Counts the reads that answered: a failed read again must not settle a scan with the old record.
+    @State private var recordReads = 0
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
@@ -366,6 +368,7 @@ struct CheckinScreen: View {
         switch result {
         case .loaded(let value):
             record = value
+            recordReads += 1
             withAnimation(CheinMotion.glass) { state = "normal" }
             if !quiet { sessionID = await L09CheckinScanLive.data?.l09CheckinSessionID(clubID: clubID, registrationID: registrationID) }
         case .failed(let message):
@@ -660,11 +663,11 @@ struct CheckinScreen: View {
         return actions
     }
 
-    /// 扫码签到 for a live, unrefunded record; 本场带队 / 通知本场成员 when the record names its session. Hidden otherwise.
+    /// 扫码签到 for a live record that is neither refunded nor checked in; 本场带队 / 通知本场成员 when the record names its session. Hidden otherwise.
     private var scanActions: [(CheinCopy, () -> Void)] {
         guard let scan = L09CheckinScanLive.data, let record, let clubID = liveClubID else { return [] }
         var actions: [(CheinCopy, () -> Void)] = []
-        if scan.l09ScanOpen, !record.refunded {
+        if scan.l09ScanOpen, L09ScanRules.offersScan(refunded: record.refunded, statusCode: record.statusCode) {
             actions.append((CheinCopy(zh: "扫码签到", en: "Scan ticket"), { scanning = true }))
         }
         if scan.l09SessionToolsOpen, let sessionID {
@@ -681,8 +684,9 @@ struct CheckinScreen: View {
     @ViewBuilder private var scanSheet: some View {
         if let scan = L09CheckinScanLive.data, let clubID = liveClubID, let registrationID = record?.registrationID {
             L09CheckinScanSheet(data: scan, clubID: clubID, registrationID: registrationID) {
+                let before: Int = recordReads
                 await loadLive(quiet: true)
-                return record?.registrationID == registrationID ? record?.statusCode : nil
+                return L09ScanRules.reread(answered: recordReads != before && record?.registrationID == registrationID, statusCode: record?.statusCode)
             }
         }
     }

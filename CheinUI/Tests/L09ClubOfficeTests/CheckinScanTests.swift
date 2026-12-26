@@ -106,3 +106,17 @@ import Testing
         #expect(title.zh.count <= 12 && title.en.count <= 40)
     }
 }
+
+@Test func aFailedReadAgainKeepsTheServersYes() {
+    let status: String? = L09ScanRules.reread(answered: false, statusCode: "PENDING")
+    #expect(status == nil)
+    #expect(L09ScanRules.settled(.checkedIn, statusCode: status) == .checkedIn)
+    #expect(L09ScanRules.reread(answered: true, statusCode: "PENDING") == "PENDING")
+}
+
+@Test func aCheckedInOrRefundedRecordOffersNoScan() {
+    #expect(L09ScanRules.offersScan(refunded: false, statusCode: "PENDING"))
+    #expect(!L09ScanRules.offersScan(refunded: false, statusCode: "VERIFIED"))
+    #expect(!L09ScanRules.offersScan(refunded: false, statusCode: "REVIEWED"))
+    #expect(!L09ScanRules.offersScan(refunded: true, statusCode: "PENDING"))
+}
