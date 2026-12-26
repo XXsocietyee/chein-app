@@ -67,6 +67,7 @@ import L02Discover
         let signedIn = reader.isAuthenticated
         async let publicRead = reader.events(city: nil)
         async let mineRead = myOfficialEvents(reader)
+        async let publishRead = officialCanPublish(reader)
         let publicRows: [OfficialEvent]
         do {
             publicRows = try await publicRead
@@ -82,12 +83,19 @@ import L02Discover
         for row in publicRows + mineRows where row.isCompleteRecord && seen.insert(row.id).inserted {
             events.append(Self.event(row, mine: mineIDs.contains(row.id)))
         }
-        return .loaded(L02LiveEvents(events: events, signedIn: signedIn, mineFailed: mineFailed))
+        let canPublish = await publishRead
+        return .loaded(L02LiveEvents(events: events, signedIn: signedIn, mineFailed: mineFailed, canPublish: canPublish))
     }
 
     private func myOfficialEvents(_ reader: any OfficialEventReading) async -> [OfficialEvent]? {
         guard reader.isAuthenticated else { return nil }
         return try? await reader.myEvents()
+    }
+
+    /// MP activity/list `canPublish`: only a true answer offers 我发布的; a guest, a failed read or false keep it out.
+    private func officialCanPublish(_ reader: any OfficialEventReading) async -> Bool {
+        guard reader.isAuthenticated else { return false }
+        return (try? await reader.canPublish()) == true
     }
 
     // MARK: 搜索

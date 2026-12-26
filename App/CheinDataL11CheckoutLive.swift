@@ -150,6 +150,9 @@ final class L11CheckoutLive: L11CheckoutData {
             return Self.attendanceResult(try await service.sendCommand(eventID: number, action: action, token: session.token))
         } catch OfficialOrganizerFailure.unauthorized {
             return .signedOut
+        } catch let refusal as OfficialAttendanceCommandRefusal {
+            // Refused before the server registered it: its sentence, and 重试 may ask again.
+            return .refused(Self.nonempty(refusal.message))
         } catch {
             return .unconfirmed
         }
