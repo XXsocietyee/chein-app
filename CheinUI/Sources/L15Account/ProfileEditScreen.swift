@@ -69,7 +69,7 @@ struct ProfileEditScreen: View {
                             }
                             .padding(.horizontal, CheinSpace.side)
                             Text(hub.text(C("正在读取个人资料", "Loading profile")))
-                                .font(.chein(.footnote))
+                                .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.top, 10)
@@ -230,6 +230,8 @@ struct ProfileEditScreen: View {
             if liveLoaded {
                 hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
                 phase = "normal"
+            } else if case .failed(let message) = result, message == "offline" {
+                phase = "offline"
             } else {
                 phase = "error"
             }
@@ -298,6 +300,8 @@ struct ProfileEditScreen: View {
             // Saved, only not read back: what the page shows is the profile now.
             savedProfile?.workPictureURLs = profile.pics
             savedProfile?.hasContactQR = profile.wechat
+            // The address of a new code is not known yet; the old picture must not stand for it.
+            if profile.stagedQR || !profile.wechat { savedProfile?.contactQRURL = nil }
         }
         profile.stagedAvatar = nil
         profile.stagedWorkCount = 0
@@ -346,41 +350,46 @@ struct ProfileEditScreen: View {
                 }
             }
             profileGroup(2) {
-                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
+                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), picturesSpoken: picsSpoken, trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
                     .cheinMenuSource()
-                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat && L15ALive.data == nil ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: qrPictures, picturesSpoken: C("已上传", "Uploaded"), trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
                     .cheinMenuSource()
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
-            // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
-            if phase == "submitting" {
-                AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
-            } else if phase == "success" {
-                AccountBanner(tone: .success, text: C("资料已保存", "Profile saved"))
-            } else if phase == "failed" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("资料没有保存", "Profile not saved"),
-                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
-                    actionTitle: C("重试保存", "Retry saving")
-                ) {
-                    withAnimation(CheinMotion.glass) { phase = "submitting" }
-                    hub.pulse(.light)
-                }
-            } else if phase == "save-taken" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("资料没有保存", "Profile not saved"),
-                    detail: C("昵称已被占用，请换一个", "That nickname is taken. Please choose another"),
-                    actionTitle: C("改昵称", "Change nickname")
-                ) {
-                    hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
-                }
-            }
+            saveStatus
+                // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
+                .padding(.horizontal, CheinSpace.side)
         }
         .padding(.bottom, 90) // prototype clearance above sticky Save
         .animation(CheinMotion.pop, value: phase)
         .animation(CheinMotion.pop, value: hub.profile.avatarReview)
+    }
+
+    @ViewBuilder private var saveStatus: some View {
+        if phase == "submitting" {
+            AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
+        } else if phase == "success" {
+            AccountBanner(tone: .success, text: C("资料已保存", "Profile saved"))
+        } else if phase == "failed" {
+            AccountBanner(
+                tone: .failure,
+                text: C("资料没有保存", "Profile not saved"),
+                detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
+                actionTitle: C("重试保存", "Retry saving")
+            ) {
+                withAnimation(CheinMotion.glass) { phase = "submitting" }
+                hub.pulse(.light)
+            }
+        } else if phase == "save-taken" {
+            AccountBanner(
+                tone: .failure,
+                text: C("资料没有保存", "Profile not saved"),
+                detail: C("昵称已被占用，请换一个", "That nickname is taken. Please choose another"),
+                actionTitle: C("改昵称", "Change nickname")
+            ) {
+                hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
+            }
+        }
     }
 
     // The page inserts a 14 pt spacer in addition to the shared group margin.
@@ -459,17 +468,13 @@ struct ProfileEditScreen: View {
                     .contentTransition(.opacity)
                     .animation(CheinMotion.glass, value: hub.text(displayName))
                 if phase == "avatar-rejected" {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(hub.text(C("头像已更新，图片安全复核中；未通过会被撤下", "Avatar updated and under image safety review; it will be removed if it fails")))
-                        Text(hub.text(C("头像未通过图片安全复核，正在撤下，请换一张", "Avatar failed the image safety review and is being removed — please choose another")))
-                    }
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.destructive)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(CheinRadius.s)
-                    .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
-                    .padding(.horizontal, CheinSpace.side)
+                    // `.member-review`: one 12 pt line under the name.
+                    Text(hub.text(C("头像未通过图片安全复核，正在撤下，请换一张", "Avatar failed the image safety review and is being removed — please choose another")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.destructive)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
                 } else if hub.profile.avatarReview {
                     Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -484,8 +489,8 @@ struct ProfileEditScreen: View {
                 if L15ALive.data == nil {
                     Button(action: backgroundSheet) {
                         Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, CheinSpace.side)
@@ -519,6 +524,21 @@ struct ProfileEditScreen: View {
         let count: Int = shown.stagedWorkCount
         if count > 0 { return C("新增 \(count) 张，保存后生效", "\(count) new · applies on Save") }
         return shown.pics.isEmpty ? C("未填写", "Not set") : nil
+    }
+
+    private var picsSpoken: CheinCopy {
+        let count: Int = shown.pics.count
+        let saved = C("\(count) 张", count == 1 ? "1 photo" : "\(count) photos")
+        guard shown.stagedWorkCount > 0, let added = picsTrailing else { return saved }
+        return C(saved.zh + "，" + added.zh, saved.en + ", " + added.en)
+    }
+
+    /// The saved code as its small picture; one that waits for 保存 is named in words.
+    private var qrPictures: [String] {
+        guard shown.wechat, !shown.stagedQR else { return [] }
+        guard L15ALive.data != nil else { return [AccountSample.wechatPicture] }
+        guard let url = savedProfile?.contactQRURL, !url.isEmpty else { return [] }
+        return [url]
     }
 
     private var wechatTrailing: CheinCopy? {
@@ -1052,7 +1072,7 @@ private struct ProfileMediaGrid<Tiles: View>: View {
     @ViewBuilder let tiles: () -> Tiles
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.tight), count: 3), spacing: AccountMetrics.tight) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.hair), count: 3), spacing: AccountMetrics.hair) {
             tiles()
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1120,7 +1140,7 @@ private struct PicsSheet: View {
                 }
             }
             Text(hub.text(C("最多 9 张，点 × 删除", "Up to 9. Tap × to delete")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1231,7 +1251,7 @@ private struct LivePicsSheet: View {
                 }
             }
             Text(hub.text(C("最多 9 张，点 × 删除", "Up to 9. Tap × to delete")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1265,7 +1285,7 @@ private struct LiveQRSheet: View {
                 }
             }
             Text(hub.text(C("仅互相关注的玩家可以看到", "Visible only to players who follow each other")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1336,7 +1356,7 @@ private struct WeChatSheet: View {
                 }
             }
             Text(hub.text(C("仅互相关注的玩家可以看到", "Visible only to players who follow each other")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1396,7 +1416,7 @@ private struct PrefsSheet: View {
                 ) { optionsTick += 1 }
             }
             Text(hub.text(C("最多选 3 个，会用于推荐主题", "Choose up to 3. Used to recommend themes")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1431,7 +1451,7 @@ private struct FlowChips: View {
                 let on = selected.contains(title)
                 Button { tap(title) } label: {
                     Text(hub.text(C(title, ProfilePrefs.english[title] ?? title)))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.footnote, weight: .medium))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
@@ -1449,7 +1469,7 @@ private struct FlowChips: View {
     }
 
     private func chipFill(on: Bool) -> Color {
-        on ? CheinColor.primaryFill : CheinColor.secondaryFill
+        on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha)
     }
 }
 
@@ -1460,6 +1480,8 @@ private struct ProfileLine: View {
     var detail: CheinCopy?
     var chips: [CheinCopy] = []
     var pictures: [String] = []
+    /// What VoiceOver says for `pictures`.
+    var picturesSpoken: CheinCopy? = nil
     var trailing: CheinCopy?
     var trailingEmpty: Bool = false
     /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
@@ -1480,13 +1502,14 @@ private struct ProfileLine: View {
     private var content: some View {
             // QA-387: stacked at accessibility sizes.
             AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                // `.member-intro`: 13 pt, 4 pt under the title.
+                VStack(alignment: .leading, spacing: AccountMetrics.thumbGap) {
                     AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                     if let detail {
                         Text(hub.text(detail))
-                            .font(.chein(.subhead))
+                            .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
@@ -1502,6 +1525,8 @@ private struct ProfileLine: View {
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(picturesSpoken.map { hub.text($0) } ?? ""))
                 } else if !chips.isEmpty {
                     chipWrap
                 } else if let trailing {
@@ -1528,7 +1553,7 @@ private struct ProfileLine: View {
     private var chipWrap: some View {
         ViewThatFits(in: .horizontal) {
             chipRow
-            VStack(alignment: .trailing, spacing: AccountMetrics.hair) {
+            VStack(alignment: .trailing, spacing: AccountMetrics.thumbGap) {
                 ForEach(chips.indices, id: \.self) { index in
                     chipLabel(chips[index])
                 }
@@ -1537,7 +1562,7 @@ private struct ProfileLine: View {
     }
 
     private var chipRow: some View {
-        HStack(spacing: AccountMetrics.hair) {
+        HStack(spacing: AccountMetrics.thumbGap) {
             ForEach(chips.indices, id: \.self) { index in
                 chipLabel(chips[index])
             }
