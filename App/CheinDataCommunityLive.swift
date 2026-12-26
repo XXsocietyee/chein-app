@@ -1,6 +1,8 @@
 import Foundation
 import CheinRoute
+import L01Frame
 import L06Messages
+import L17Topics
 
 /// Community post writes for the CheinUI lanes (帖文 feed, post-detail), over the same writers the old Square screens use:
 /// like and comment through `socialActionCoordinator.sendImmediately` (the community writer, `api/v1/community/posts/{id}/actions`
@@ -173,6 +175,51 @@ final class CheinCommunityLive: CheinCommunityData {
         case .unknown: return .unconfirmed
         case .rejected: return .failed(message: refusal)
         case .notSent: return .failed(message: nil)
+        }
+    }
+}
+
+/// 改编 on a live post's theme card, feed and post-detail (MP square/detail `goRemixTemplate`, post-card `remix` →
+/// `topic-template-remix.js`): the template is copied through the app's one 用这个模板 client,
+/// `L17TopicsData.l17UseTheme` (`POST api/template/topic-template/use`), which keeps one copy and one request id per
+/// account and template and asks again with that id after no answer. No second client, no request of its own here.
+extension CheinCommunityLive: L06PostTemplateRemix, L01PostTemplateRemix {
+    private var themeUse: (any L17TopicsData)? { CheinData.resolve(L17TopicsData.self) }
+
+    var remixesTemplates: Bool { themeUse?.l17ThemeUseOpen == true }
+
+    func remixTemplate(topicID: Int) async -> L06TemplateRemixResult {
+        guard let themeUse else { return .refused(message: nil) }
+        let result: L17ThemeUseResult = await themeUse.l17UseTheme(id: topicID)
+        return CheinTemplateRemixMapping.post(result)
+    }
+
+    func remixTemplate(topicID: Int) async -> L01TemplateRemixResult {
+        guard let themeUse else { return .refused(message: nil) }
+        let result: L17ThemeUseResult = await themeUse.l17UseTheme(id: topicID)
+        return CheinTemplateRemixMapping.feed(result)
+    }
+}
+
+/// The 用这个模板 client's answer as each page's own result, case by case.
+enum CheinTemplateRemixMapping {
+    static func post(_ result: L17ThemeUseResult) -> L06TemplateRemixResult {
+        switch result {
+        case .copied(let topicID): return .copied(topicID: topicID)
+        case .signIn: return .signIn
+        case .refused(let message): return .refused(message: message)
+        case .unconfirmed: return .unconfirmed
+        case .busy: return .busy
+        }
+    }
+
+    static func feed(_ result: L17ThemeUseResult) -> L01TemplateRemixResult {
+        switch result {
+        case .copied(let topicID): return .copied(topicID: topicID)
+        case .signIn: return .signIn
+        case .refused(let message): return .refused(message: message)
+        case .unconfirmed: return .unconfirmed
+        case .busy: return .busy
         }
     }
 }
