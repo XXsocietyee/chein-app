@@ -15,77 +15,69 @@ struct L16BadgeDetail: View {
         L16Sheet(title: CheinCopy(zh: "", en: ""), fits: true) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
-                    L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
+                    L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -5)
                 }
                 .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.cheinSerif(28, relativeTo: .title))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, CheinRadius.xs / 2)
-                L16Tag(text: badge.rarity.text(lang), tone: rarityTone)
-                Text(badge.about.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !badge.rarity.zh.isEmpty {
+                    L16DotStatus(word: badge.rarity.text(lang), tone: badge.rarityDot)
+                }
+                if !badge.about.zh.isEmpty {
+                    Text(badge.about.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinRadius.xs)
             .accessibilityElement(children: .combine)
-            L16Group {
-                infoRow(CheinCopy(zh: "获得时间", en: "Earned on").text(lang), badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit").text(lang) : (badge.earned?.text(lang) ?? ""))
-                Rectangle()
-                    .fill(CheinColor.secondaryFill)
-                    .frame(height: 0.5)
-                    .padding(.leading, CheinSpace.side)
-                infoRow(badge.locked ? CheinCopy(zh: "如何点亮", en: "How to light it up").text(lang) : CheinCopy(zh: "获得条件", en: "How to earn").text(lang), badge.condition.text(lang))
-            }
-            .padding(.horizontal, -CheinSpace.side)
+            if !facts.isEmpty { L16KVCard(rows: facts) }
             VStack(spacing: CheinRadius.xs) {
                 if badge.locked {
-                    CheinButton(CheinCopy(zh: "去点亮", en: "Light up").text(lang)) {
+                    CheinButton(CheinCopy(zh: "去点亮", en: "Go earn it").text(lang)) {
                         onClose()
                         bus.push(CheinLink.to("roam"), lang: lang)
                     }
                 } else {
-                    L16ActionButton(title: CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang), systemName: "chevron.right", kind: .primary, trailing: true) {
+                    CheinButton(CheinCopy(zh: "查看 3D 徽章", en: "View in 3D").text(lang)) {
                         onClose()
                         bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                     }
-                    L16ShareButton(title: CheinCopy(zh: "分享徽章", en: "Share badge"), kind: .secondary, subject: badge.name)
+                    L16ShareButton(title: CheinCopy(zh: "分享", en: "Share"), kind: .secondary, subject: badge.name)
                 }
             }
             .padding(.top, CheinRadius.xs)
         }
     }
 
-    private var rarityTone: L16Tone {
-        switch badge.rarity.zh {
-        case "稀有": .accent
-        case "史诗": .warning
-        case "限定": .seal
-        default: .secondary
-        }
+    /// `R.kv`: the day and the condition. A part the server did not send has no row.
+    private var facts: [(name: String, value: String)] {
+        let day = badge.locked ? CheinCopy(zh: "未点亮", en: "Locked") : (badge.earned ?? CheinCopy(zh: "", en: ""))
+        let how = badge.locked ? CheinCopy(zh: "如何点亮", en: "How to earn") : CheinCopy(zh: "获得条件", en: "Condition")
+        let rows: [(name: String, value: String)] = [
+            (name: CheinCopy(zh: "获得时间", en: "Earned").text(lang), value: day.text(lang)),
+            (name: how.text(lang), value: badge.condition.text(lang)),
+        ]
+        return rows.filter { !$0.value.isEmpty }
     }
+}
 
-    private func infoRow(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-            Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinSpace.side)
-            Text(value)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+extension L16Badge {
+    /// The dot of `.r5-badge` before the rarity word.
+    var rarityDot: Color {
+        switch rarity.zh {
+        case "稀有": return CheinColor.exploreNote
+        case "史诗": return CheinColor.warning
+        case "限定": return CheinColor.accent
+        default: return CheinColor.textTertiary
         }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -519,13 +511,13 @@ struct Badge3DPage: View {
             if !liveUnknown {
                 L16DotStatus(
                     word: badge.rarity.text(lang),
-                    tone: rarityDot,
+                    tone: badge.rarityDot,
                     rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Locked").text(lang) : (badge.earned?.text(lang) ?? "")]
                 )
             }
             Text(status.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, CheinRadius.s)
@@ -533,15 +525,6 @@ struct Badge3DPage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.side)
-    }
-
-    private var rarityDot: Color {
-        switch badge.rarity.zh {
-        case "稀有": CheinColor.exploreNote
-        case "史诗": CheinColor.warning
-        case "限定": CheinColor.accent
-        default: CheinColor.textTertiary
-        }
     }
 
     private var status: CheinCopy {
