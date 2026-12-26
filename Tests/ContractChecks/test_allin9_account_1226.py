@@ -51,6 +51,11 @@ class ServerWordsInEnglish(unittest.TestCase):
         self.assertNotIn("C(joined, joined)", page)
         self.assertEqual(page.count("ProfilePrefs.line("), 2)
 
+    def test_the_profile_translates_the_city(self) -> None:
+        page = read(L15 / "UserProfileScreen.swift")
+        self.assertNotIn("C(city, city)", page)
+        self.assertEqual(page.count("ProfileCityName.copy(city)"), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

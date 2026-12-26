@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Testing
 @testable import L15Account
@@ -18,4 +19,14 @@ import Testing
     #expect(line.en == "Photography check-in · Night tours")
     // A new category without an English word stays as the server sent it.
     #expect(ProfilePrefs.line(["滨江骑行"]).en == "滨江骑行")
+}
+
+@MainActor @Test func theHomeCityReadsInOneLanguage() {
+    #expect(ProfileCityName.copy("上海") == CheinCopy(zh: "上海", en: "Shanghai"))
+    #expect(ProfileCityName.copy("上海市") == CheinCopy(zh: "上海市", en: "Shanghai"))
+    #expect(ProfileCityName.copy("宁波") == CheinCopy(zh: "宁波", en: "宁波"))
+    // The same name as in the list of cities of the form.
+    for city in ProfileKitForm.cities {
+        #expect(ProfileCityName.english[city.zh] == city.en)
+    }
 }

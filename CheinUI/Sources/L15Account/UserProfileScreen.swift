@@ -387,11 +387,11 @@ struct UserProfileScreen: View {
     private var cityCopy: CheinCopy? {
         if isLiveMember {
             guard let city = liveMember?.city else { return nil }
-            return C(city, city)
+            return ProfileCityName.copy(city)
         }
         guard isSelf, let liveSelf else { return C("上海", "Shanghai") }
         guard let city = liveSelf.city, !city.isEmpty else { return nil }
-        return C(city, city)
+        return ProfileCityName.copy(city)
     }
 
     private func count(_ value: Int?) -> String {
@@ -777,7 +777,7 @@ struct UserProfileScreen: View {
                             AboutFact(title: C("路线偏好", "Route preferences"), value: ProfilePrefs.line(interests)) { hub.go("topic-list") }
                         }
                         if let city = profile?.city {
-                            AboutFact(title: C("城市", "City"), value: C(city, city))
+                            AboutFact(title: C("城市", "City"), value: ProfileCityName.copy(city))
                         }
                         if !works.isEmpty {
                             AboutFact(title: C("探索作品", "Showcase"), value: Self.photoCount(works.count)) { showsWorks = true }

@@ -850,6 +850,22 @@ enum ProfilePrefs {
     }
 }
 
+/// The home city as the server sends it (上海, 上海市), with its English name on the English page.
+enum ProfileCityName {
+    static let english: [String: String] = [
+        "上海": "Shanghai", "北京": "Beijing", "杭州": "Hangzhou", "苏州": "Suzhou", "成都": "Chengdu",
+        "广州": "Guangzhou", "深圳": "Shenzhen", "南京": "Nanjing", "武汉": "Wuhan", "西安": "Xi’an",
+        "重庆": "Chongqing", "厦门": "Xiamen", "天津": "Tianjin", "长沙": "Changsha", "郑州": "Zhengzhou",
+        "青岛": "Qingdao", "昆明": "Kunming", "沈阳": "Shenyang", "济南": "Jinan", "合肥": "Hefei"
+    ]
+
+    /// A city without an English name stays as sent.
+    static func copy(_ name: String) -> CheinCopy {
+        let short: String = name.hasSuffix("市") ? String(name.dropLast()) : name
+        return C(name, english[short] ?? name)
+    }
+}
+
 private struct ProfileEditor<Fields: View>: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
