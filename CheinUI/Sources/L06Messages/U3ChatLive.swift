@@ -1235,11 +1235,15 @@ final class U3ChatLiveStore: ObservableObject {
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
 
-    /// Why the server refused this message, in its own words; nil without a sentence.
+    /// Why the server refused this message, in its own words, for the Chinese page. Nil without a short Chinese sentence:
+    /// a code, a raw error or an English text never shows.
     func refusal(_ localID: String?) -> String? {
         let row = localID == nil ? pending.last : pending.first { $0.localID == localID }
         guard let row, row.state == .failed, let reason = row.reason?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-        return reason.isEmpty ? nil : reason
+        let low = reason.lowercased()
+        guard reason.count <= 80, !low.contains("exception"), !low.contains("error"),
+              reason.unicodeScalars.contains(where: { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        return reason
     }
 
     /// A failed row can go. For a refused attachment request the engine lets go of it first (`letGo`).
@@ -1290,7 +1294,11 @@ final class U3ChatLiveStore: ObservableObject {
     /// `before`: the row's state before a retry. A retry never removes a row unless the server answered with it.
     private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, reason: String?, before: SendState? = nil) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
-        pending[index].reason = reason
+        // A retry that never reached the server brings no sentence: the last refusal still stands.
+        switch result {
+        case .failed, .busy: pending[index].reason = reason ?? pending[index].reason
+        case .sent, .notConfirmed, .closed: pending[index].reason = nil
+        }
         if let clientID { pending[index].clientID = clientID }
         switch result {
         case .sent(let message):

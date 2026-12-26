@@ -573,7 +573,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         // The coordinator reads `api/im/send-receipt` first and posts the same client id again only on a miss.
         let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
         guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
-        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
+        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id), reason: sender.refusal)
     }
 
     private func settle(_ sender: MessageActionCoordinator, ok: Bool, clientID: String, conversationID id: Int) -> U3ChatLiveSendResult {

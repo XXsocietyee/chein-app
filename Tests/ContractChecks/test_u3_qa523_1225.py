@@ -25,7 +25,7 @@ class RefusedMessage(unittest.TestCase):
         self.assertIn("live.refusal(nil)", failed)
         self.assertIn("live.refusal(id)", read("CheinUI/Sources/L06Messages/ChatLive.swift"))
         live = read("App/CheinDataL06MessagesLive.swift")
-        self.assertIn("reason: sender.refusal", live)
+        self.assertEqual(live.count("reason: sender.refusal"), 2)
         self.assertIn("reason: owner.refusal", live)
 
     def test_the_mark_stands_beside_the_bubble(self):
