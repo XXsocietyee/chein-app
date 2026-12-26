@@ -245,6 +245,8 @@ enum NotificationTapPage {
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
+    static let placePage = "subpackageRoam/poi-detail/index"
+    static let xmasCityPage = "subpackageJourney/pages/xmas/city/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -318,6 +320,9 @@ enum NotificationTapPage {
         /// links-next-1224 (review's rule): this row's page is closed in 1.0 while its gate is shut. Every way in (link,
         /// share link, scan, tap) then opens the page's parent, never the page's own 暂未开放 or the old sheet.
         var closed: Closed? = nil
+        /// Query keys with a closed set of words the page reads: key → the link's word → the page's word, handed over
+        /// under the same key. Any other word is left out. With `details`, only a detail gets them.
+        var words: [String: [String: String]] = [:]
     }
 
     /// Where a page closed in 1.0 sends a link instead, and the switch that keeps it closed.
@@ -397,7 +402,9 @@ enum NotificationTapPage {
         // are free text, a closed set the page does not read, or not an id are not passed on.
         "pages/activity/list/index": Row(page: "activity-list"),
         "pages/address/address": Row(page: "address-list"),
-        "pages/agreement/index": Row(page: "legal"),
+        // The two documents of MP utils/agreement-docs.js: the notice about deleting an account by its two names, and the
+        // service agreement for every other word (L15 legal reads `type`).
+        "pages/agreement/index": Row(page: "legal", words: ["type": ["cancellation_notice": "deregister", "deregister": "deregister"]]),
         "pages/club/apply/index": Row(page: "club-apply"),
         "pages/club/create/index": Row(page: "club-create"),
         // The old management page: the club itself, whose role decides what it shows. A ban, appeal or report about one
@@ -532,10 +539,12 @@ enum NotificationTapPage {
         // links-next-1224: reviewed pages that still opened an old screen for a live player although a native page
         // reads the same id. Another player's 主页: the app's `member-profile` (the native user-profile of the approved
         // HTML, merchant subjects still on their public home; QuestifyApp's session page). `scope` / `preview` are a
-        // merchant previewing its own home: the reviewed screen. `tab` is dropped (the page opens on its first tab).
+        // merchant previewing its own home: the reviewed screen. `tab=about` (a shop's share card and code) and
+        // `tab=achievements` open that tab (`CheinSessionPage.memberTabs`); the other words are its first tab.
         "pages/userinfo/userinfo": Row(page: home, details: [Detail(key: "userId", page: "member-profile", param: "id"),
                                                              Detail(key: "id", page: "member-profile", param: "id")],
-                                       reviewedOnly: ["scope", "preview"]),
+                                       reviewedOnly: ["scope", "preview"],
+                                       words: ["tab": ["about": "about", "achievements": "achievements"]]),
         // An order by id (L13 order-detail reads `id`); a link by payment number (`outTradeNo`) is
         // looked up first (`OrderTradeNumberLink`), and so is a tap with one (`QuestOutsidePage.tradeNumber`).
         "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
@@ -567,8 +576,9 @@ enum NotificationTapPage {
         // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
         "pages/search2/result/index": Row(page: "search"),
         "pages/talent/search/index": Row(page: "search"),
-        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
-        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // One team by `teamId` (the plan on the lock screen links it): L10 team-detail reads it since params-1226, and only
+        // for a member of that team; without one, 我的队伍.
+        "pages/team/detail/index": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
         // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
         "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
         // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
@@ -603,6 +613,12 @@ enum NotificationTapPage {
         "pages/playkit/index/index": Row(page: home),
         "pages/publishkit/index/index": Row(page: home),
         "pages/crop/index": Row(page: "profile-edit"),
+
+        // links-1226c: pages whose link has its own rule (`NativeSessionLinkPage`), so that a tap opens them too, not 首页.
+        "subpackageA/pages/infomation/infomation": Row(page: "info-guide"),
+        "subpackageA/pages/infomationdetail/infomationdetail": Row(page: "info-guide", details: [Detail(key: "id", page: "info-detail", param: "id")]),
+        "subpackageMember/report-mine/index": Row(page: "report-list"),
+        "subpackageJourney/pages/xmas/index": Row(page: "journey-xmas"),
 
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
@@ -654,6 +670,8 @@ enum NotificationTapPage {
     /// a link to those comes as a content link, or as a page link with more keys, which has its row). Nil: no new page
     /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
+        // links-1226c: 发现 on 帖文 (`tab=feed`, the general card of a post, MP square-share.js) is the native 帖文 tab.
+        if path == "pages/talent/list/index", query["tab"] == "feed" { return CheinOpenRequest(page: "post-feed") }
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
         // waysin-1226: the club's 带票分享 theme card opens the native topic-detail; its club source is kept for the
@@ -675,6 +693,8 @@ enum NotificationTapPage {
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
         if path == challengePage { return challenge(query) }
+        if path == placePage { return place(query) }
+        if path == xmasCityPage { return xmasCity(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -746,14 +766,24 @@ enum NotificationTapPage {
                 params[name] = more
             }
             guard complete else { continue }
-            return CheinOpenRequest(page: detail.page, params: params)
+            return CheinOpenRequest(page: detail.page, params: params.merging(words(row, query)) { id, _ in id })
         }
         var params: [String: String] = [:]
         for (name, key) in row.params {
             guard let id = digits(query[key]) else { return CheinOpenRequest(page: row.fallback ?? home) }
             params[name] = id
         }
+        if row.details.isEmpty { params.merge(words(row, query)) { id, _ in id } }
         return CheinOpenRequest(page: row.page, params: params)
+    }
+
+    /// The row's known words of this query (`Row.words`).
+    private static func words(_ row: Row, _ query: [String: String]) -> [String: String] {
+        var found: [String: String] = [:]
+        for (key, known) in row.words {
+            if let asked = query[key], let word = known[asked] { found[key] = word }
+        }
+        return found
     }
 
     /// A play (MP pages/play/index): play-session opens only by its vetted `activityId` or `topicId` (`L19RootParams`).
@@ -803,6 +833,25 @@ enum NotificationTapPage {
         guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
     }
+
+    /// links-1226c: a shared place (MP utils/place-share.js) names its node by `poiId`; `id` is the native spelling. The
+    /// share of a shop without a node is a link only (`NativeSessionLinkPage.sharedPage`).
+    static func place(_ query: [String: String]) -> CheinOpenRequest? {
+        guard let id = digits(query["poiId"]) ?? digits(query["id"]) else { return nil }
+        return CheinOpenRequest(page: "poi-detail", params: ["id": id])
+    }
+
+    /// links-1226c: 圣诞寻树 of one city (MP xmas/city/index.js `?city=`), only a city of the app's catalogue; any other word
+    /// opens the city list, as there. Both pages go to 首页 themselves when the season is over.
+    static func xmasCity(_ query: [String: String]) -> CheinOpenRequest {
+        guard let city = query["city"], xmasCities.contains(city) else { return CheinOpenRequest(page: "journey-xmas") }
+        return CheinOpenRequest(page: "journey-xmas-city", params: ["city": city])
+    }
+
+    static let xmasCities: Set<String> = {
+        let cities: [XmasCity] = XmasHuntCatalogSource.bundled()?.cities ?? []
+        return Set(cities.map(\.id))
+    }()
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.
     static func sharedSettle(_ query: [String: String]) -> CheinOpenRequest? {

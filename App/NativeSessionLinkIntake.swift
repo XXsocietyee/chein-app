@@ -31,6 +31,7 @@ import UIKit
                     if session.nativeEntry != nil { session.dismissNativeEntry() }
                     landing = nil; open = request; return
                 }
+                if takeSharedPage(CheinDeepLink.canonicalURL(url)) { return }
                 session.receiveNativeURL(url)
                 takeEntry()
             }
@@ -42,6 +43,7 @@ import UIKit
                 open = CheinOpenRequest(page: "topic-detail", params: ["id": String(id), "openOver": "topic-list"])
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL, takeSharedPage(url) { return }
                 session.receiveUniversalLink(activity)
                 takeEntry()
             }
@@ -94,6 +96,16 @@ import UIKit
                 }
                 .cySheet(detents: [.large])
             }
+    }
+
+    /// links-1226c: a share of the mini-program that Core's page rules refuse. It opens through the inbox, by the rules of
+    /// a tap (`takeTap`: it waits for the saved sign-in, and the newest page wins).
+    private func takeSharedPage(_ url: URL) -> Bool {
+        guard let page = NativeSessionLinkPage.sharedPage(url, origins: session.appLinkRouter.origins) else { return false }
+        if session.nativeEntry != nil { session.dismissNativeEntry() }
+        landing = nil
+        QuestAppIntentInbox.shared.post(page)
+        return true
     }
 
     private func takeDeepLink() {
@@ -217,6 +229,11 @@ import UIKit
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .door = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+            // links-1226c: without a door code there is nothing to send: 首页, not the door sheet, which stayed empty.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .content(let target) = entry.intent, let request = NativeSessionLinkPage.request(target) {
             session.dismissNativeEntry()
             landing = nil
@@ -263,11 +280,6 @@ import UIKit
             session.dismissNativeEntry()
             landing = nil
             open = request
-        } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
-            // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
-            session.dismissNativeEntry()
-            landing = nil
-            open = CheinOpenRequest(page: "journey-xmas")
         } else if landing == nil {
             // The shell can show the entry only once no sheet of a page is up.
             NativeSessionLinkSheets.clear {
@@ -376,14 +388,16 @@ extension QuestOutsidePage {
         "subpackageA/pages/infomation/infomation", "subpackageA/pages/infomationdetail/infomationdetail",
         "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
         "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
-        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
+        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index", "subpackageJourney/pages/xmas/city/index",
         "pages/playkit/index/index", "pages/publishkit/index/index"
     ])
     /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
     /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).
     static let signInFirst: Set<String> = [
         "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index",
-        "subpackageMember/report-detail/index"
+        "subpackageMember/report-detail/index",
+        // links-1226c: one team is read once, and only for its members.
+        "pages/team/detail/index"
     ]
 
     static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {
@@ -393,6 +407,8 @@ extension QuestOutsidePage {
         let page: String
         switch intent {
         case .content(let target): page = target.inboundPage
+        // links-1226c: a shop code opens the page of its member, and waits as the link to that page does.
+        case .publicMerchant(.ownerMemberID): page = "pages/userinfo/userinfo"
         // A friend's shared footprint is read without an account.
         case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
         default: return .open
@@ -452,6 +468,41 @@ extension QuestOutsidePage {
 }
 
 enum NativeSessionLinkPage {
+    /// links-1226c: pages the mini-program shares with a key that Core (`MiniProgramPageLink`) refuses: page → that key.
+    static let sharedKeys: [String: String] = [
+        NotificationTapPage.placePage: "merchantId",
+        NotificationTapPage.xmasCityPage: "city"
+    ]
+
+    /// The page of such a share, as `chein://mp/<page>?…` or on the verified origin (also under `/app` and `/app/mp`), with
+    /// exactly its one key. Nil for every other link, which goes on to the session as before.
+    static func sharedPage(_ raw: URL, origins: Set<String>) -> QuestOutsidePage? {
+        let url = AppUniversalLinkRouter.withoutShareTracking(raw)
+        guard url.absoluteString.utf8.count <= 512, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+              let host = parts.host?.lowercased(),
+              let items = parts.queryItems, items.count == 1, let value = items[0].value else { return nil }
+        let scheme: String = parts.scheme?.lowercased() ?? ""
+        var path: String = parts.percentEncodedPath
+        if scheme == "https", origins.contains("https://" + host) {
+            if let prefix = ["/app/mp/", "/app/"].first(where: { path.hasPrefix($0) }) { path = "/" + String(path.dropFirst(prefix.count)) }
+        } else if scheme != CheinDeepLink.scheme || host != "mp" {
+            return nil
+        }
+        guard path.hasPrefix("/") else { return nil }
+        let page = String(path.dropFirst())
+        guard sharedKeys[page] == items[0].name else { return nil }
+        let query: [String: String] = [items[0].name: value]
+        guard let request = sharedRequest(page, value) ?? NotificationTapPage.page(path: page, query: query, content: false) else { return nil }
+        return QuestOutsidePage(request: request, path: page, query: query)
+    }
+
+    /// The place of a shop without a node of its own (MP poi-detail/index.js onLoad): L03 poi-detail reads the shop.
+    private static func sharedRequest(_ page: String, _ value: String) -> CheinOpenRequest? {
+        guard page == NotificationTapPage.placePage, let shop = NotificationTapPage.digits(value) else { return nil }
+        return CheinOpenRequest(page: "poi-detail", params: ["merchantId": shop])
+    }
+
     static func request(_ link: CheinDeepLink) -> CheinOpenRequest? {
         switch link {
         case .roamGo: return CheinOpenRequest(page: "roam")
@@ -502,11 +553,14 @@ enum NativeSessionLinkPage {
         switch intent {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
+        // MP home onLoad: an invitation, or a code that names no door. The inviter was queued on receive.
+        case .door(let door) where DoorParsing.scene(door.scene) == nil: return CheinOpenRequest(page: NotificationTapPage.home)
         case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
         // QA-554: a shop is a member in 1.0, so its code opens the native member page. A code with only the shop's own
-        // number names no member; the entry sheet says it can't be opened.
+        // number names no member; the entry sheet says it can't be opened. The shop opens on 关于, as in the
+        // mini-program (utils/merchant-home-link.js, `tab=about`).
         case .publicMerchant(.ownerMemberID(let owner)):
-            return CheinOpenRequest(page: "member-profile", params: ["id": String(owner.rawValue)])
+            return CheinOpenRequest(page: "member-profile", params: ["id": String(owner.rawValue), "tab": "about"])
         default: return nil
         }
     }

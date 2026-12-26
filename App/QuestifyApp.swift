@@ -477,9 +477,18 @@ extension MPParityRoute {
 /// A player's native 主页 on live data.
 @MainActor struct SessionMemberPage: View {
     let memberID: Int
+    /// The tab a link names (`CheinSessionPage.memberTabs`); nil opens the first.
+    var tab: String? = nil
     @Environment(\.cheinLang) private var lang
+
+    private var params: [String: String] {
+        var params: [String: String] = ["id": String(memberID)]
+        if let tab { params["tab"] = tab }
+        return params
+    }
+
     var body: some View {
-        L15AccountScreen(pageID: "user-profile", params: ["id": String(memberID)], lang: lang)
+        L15AccountScreen(pageID: "user-profile", params: params, lang: lang)
             // The App host draws the back in this bar (`CheinSessionChrome`), or the stack's system back.
             .environment(\.cheinPushedPage, true)
     }
@@ -601,10 +610,10 @@ extension MPParityRoute {
                 PlayerGameImport(session: session)
             }
         case let member where member.hasPrefix("member-profile/"):
-            if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
+            if let target = CheinSessionPage.member(path: member) {
                 // PAGE-STANDARD (account): another player's 主页 is the native `user-profile` of the approved HTML, on
                 // live data (`L15AccountMemberLive`), a merchant's too (QA-554: the shop page comes after 1.0).
-                SessionMemberPage(memberID: id)
+                SessionMemberPage(memberID: target.id, tab: target.tab)
                     .id(member)
             } else {
                 MPParityDestination(route: .nativeEntry(path))

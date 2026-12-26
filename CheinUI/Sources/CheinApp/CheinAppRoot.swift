@@ -73,6 +73,8 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .journey where id == "journey-seats": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05SeatsAsk.params(params)))
         // journey-settle reads its run's ids (digits only, `L05Frame.rootParams`).
         case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
+        // 徽章墙 after a check-in: the code of the new badge (`L05RootParams`).
+        case .journey where id == "p3-badge-wall": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05RootParams.filter(id, params)))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
@@ -219,6 +221,21 @@ enum L04RootParams {
     }
 }
 
+/// links-1226c: the badge 徽章墙 is opened for (`badgeCode`, from the place page's 查看徽章墙), only in the form of the
+/// server's codes. The other journey pages with parameters read their own (`L05JourneyFlow.rootParams`).
+enum L05RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        guard id == "p3-badge-wall", let code = params["badgeCode"], (1...64).contains(code.utf8.count),
+              code.allSatisfy({ isCodeCharacter($0) }) else { return [:] }
+        return ["badgeCode": code]
+    }
+
+    private static func isCodeCharacter(_ character: Character) -> Bool {
+        guard character.isASCII else { return false }
+        return character.isLetter || character.isNumber || character == "_" || character == "-"
+    }
+}
+
 /// Which push params reach an L18 page from the root router: publish-topic's seed (name / color / club-ai-plan
 /// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
 /// play-session's scope from the pushing lane (票夹 开始游戏: the vetted `topicId` / `activityId`). Without it the
@@ -351,7 +368,7 @@ public enum CheinApp {
             // One badge wall (coordinator 12-25, QA-497): in the live app `badges` is `p3-badge-wall`. The review host keeps
             // both pages for their pictures.
             if id == "badges", CheinData.liveFlag, !CheinApp.previewHost, let wall = CheinLane.owner["p3-badge-wall"] {
-                return AnyView(wall.screen("p3-badge-wall", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("p3-badge-wall"))
+                return AnyView(wall.screen("p3-badge-wall", state: "normal", params: params, lang: lang).cheinRoleBoundary().cheinPageMarker("p3-badge-wall"))
             }
             // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
             return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary().cheinPageMarker(id))

@@ -25,6 +25,7 @@ NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord'}
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}, 'city-stamp': {'kind', 'place'}},
+    'L05Journey': {'journey-xmas-city': {'city'}},
     'L10Teams': {'club-topic-detail': {'topicId', 'clubId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'},
                  'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
@@ -37,7 +38,7 @@ FILTERED = {
 CLOSED = {'city-stamp': 'roam', 'p3-stamp-camera': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
           'club-settlement': 'club-detail', 'club-payout': 'club-detail'}
 # Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
-APP_PAGES = {'member-profile': {'id'}}
+APP_PAGES = {'member-profile': {'id', 'tab'}}
 L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
 
 
@@ -108,7 +109,7 @@ def handled_paths():
     special = block(intake, 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:')
     paths |= set(re.findall(r'case "([^"]+)":', special))
     paths |= set(re.findall(r'case "([^"]+)": return "', block(intake, 'static func withdrawalPage', '}')))
-    paths |= {'subpackageJourney/pages/xmas/index', 'pages/club/detail/index'}  # takeEntry, ClubShareLink.page
+    paths |= {'pages/club/detail/index'}  # ClubShareLink.page
     return paths
 
 
@@ -175,6 +176,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         root = read(APP_ROOT)
         self.assertIn('case "poi-detail": keys = ["id", "poiId", "merchantId"]', root)
         self.assertIn('case "citynode-code": keys = ["poiId"]', root)
+        self.assertIn('case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))', root)
         self.assertIn('case "poi-challenge": keys = ["poiId"]', root)
         self.assertIn('if id == "ticket-wallet" {\n            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }', root)
         self.assertIn('guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }', root)

@@ -118,6 +118,22 @@ class OrderNumberLinkTests(unittest.TestCase):
         self.assertLess(look.index('guard session.nativeEntry?.id == id else { return }'), look.index('open = request'))
 
 
+class SharedPageTests(unittest.TestCase):
+    def test_a_share_core_refuses_is_taken_before_the_session_refuses_it(self):
+        body = block(read(INTAKE), 'func body(content: Content) -> some View {', 'private func takeDeepLink() {')
+        self.assertLess(body.index('takeSharedPage(CheinDeepLink.canonicalURL(url))'), body.index('session.receiveNativeURL(url)'))
+        self.assertLess(body.index('takeSharedPage(url)'), body.index('session.receiveUniversalLink(activity)'))
+        # It waits for the account as a tap does: only the inbox opens it.
+        shared = block(read(INTAKE), 'private func takeSharedPage(_ url: URL) -> Bool {', '\n    }\n')
+        self.assertIn('QuestAppIntentInbox.shared.post(page)', shared)
+        self.assertNotIn('open = ', shared)
+
+    def test_core_still_refuses_that_key(self):
+        # When Core takes `merchantId`, `sharedKeys` has to go.
+        rule = re.search(r'pages\["subpackageRoam/poi-detail/index"\] = Rule\(allowed: \[([^\]]*)\]', read('Core/MiniProgramPageLink.swift')).group(1)
+        self.assertNotIn('merchantId', rule)
+
+
 class TableTests(unittest.TestCase):
     # Reviewed player pages that keep the reviewed screen, each with its reason; the merchant and co-operation pages are
     # hidden in Release (`PlayerLaunch`).

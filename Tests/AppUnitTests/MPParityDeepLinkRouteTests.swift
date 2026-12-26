@@ -466,7 +466,7 @@ import XCTest
         let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
         let request = NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.ownerMemberID(owner)))
         XCTAssertEqual(request?.page, "member-profile")
-        XCTAssertEqual(request?.params, ["id": "41"])
+        XCTAssertEqual(request?.params, ["id": "41", "tab": "about"])
         let row = try XCTUnwrap(PublicMerchantRowID(7))
         XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.legacyMerchantRowID(row))))
     }
@@ -909,7 +909,140 @@ import XCTest
         XCTAssertTrue(link("subpackageMember/market/gift/index?mode=send").map { $0 == ("market-gift", [:]) } ?? false)
     }
 
-    /// links-next-1224: a profile link drops its tab (the native page opens on its first tab); a payment number has
+    /// links-1226c: a member link opens the tab it names (MP utils/merchant-home-link.js: a shop's card is `tab=about`).
+    /// The first tab needs no word; an unknown word is left out (a link with one is refused by Core).
+    func testAMemberLinkOpensItsTab() {
+        let path = "pages/userinfo/userinfo"
+        for key in ["userId", "id"] {
+            for tab in ["about", "achievements"] {
+                let expected = ("member-profile", ["id": "41", "tab": tab])
+                XCTAssertTrue(link("\(path)?\(key)=41&tab=\(tab)").map { $0 == expected } ?? false, tab)
+                XCTAssertTrue(tap("\(path)?\(key)=41&tab=\(tab)") == expected, tab)
+            }
+            for tab in ["posts", "projects", "", "x", "About"] {
+                XCTAssertTrue(tap("\(path)?\(key)=41&tab=\(tab)") == ("member-profile", ["id": "41"]), tab)
+            }
+        }
+        XCTAssertNil(link("\(path)?userId=41&tab=x"))
+        // Without a member there is no page for the tab.
+        XCTAssertTrue(tap("\(path)?tab=about") == ("home", [:]))
+        XCTAssertTrue(tap("\(path)?userId=abc&tab=about") == ("home", [:]))
+        // The code of a shop (`sh.<member>`), as a link to 首页.
+        let scene = NativeNavigationContract.homeScene(["scene": "sh.41"])
+        let shop = scene.flatMap { NativeSessionLinkPage.request($0) }
+        XCTAssertEqual(shop?.page, "member-profile")
+        XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
+    }
+
+    /// links-1226c: a tap on a place path opens the place by its node. Made-up ids.
+    func testAPlaceTapOpensThePlace() {
+        let path = "subpackageRoam/poi-detail/index"
+        XCTAssertTrue(tap("\(path)?poiId=41") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap("\(path)?id=41") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap("\(path)?poiId=41&merchantId=7") == ("poi-detail", ["id": "41"]))
+        XCTAssertTrue(tap(path) == ("home", [:]))
+        for bad in Self.badIDs {
+            XCTAssertTrue(tap("\(path)?poiId=\(bad)") == ("home", [:]), bad)
+        }
+    }
+
+    /// links-1226c: a shop's place is shared by `merchantId`, which Core refuses: the link opens the place all the same,
+    /// after the saved sign-in is read. Any other link goes on to the session.
+    func testASharedShopPlaceOpensThePlace() throws {
+        let origins: Set<String> = ["https://www.example.com"]
+        let path = "subpackageRoam/poi-detail/index"
+        func shared(_ text: String) -> QuestOutsidePage? {
+            URL(string: text).flatMap { NativeSessionLinkPage.sharedPage($0, origins: origins) }
+        }
+        for start in ["chein://mp/", "https://www.example.com/", "https://www.example.com/app/", "https://www.example.com/app/mp/"] {
+            let page = try XCTUnwrap(shared("\(start)\(path)?merchantId=7"), start)
+            XCTAssertEqual(page.request.page, "poi-detail", start)
+            XCTAssertEqual(page.request.params, ["merchantId": "7"], start)
+            XCTAssertEqual(page.path, path, start)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: false, signedIn: false), .restore, start)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: true, signedIn: false), .open, start)
+        }
+        XCTAssertNotNil(shared("https://www.example.com/\(path)?merchantId=7&from=singlemessage&isappinstalled=0"))
+        for other in ["chein://mp/\(path)?poiId=41", "chein://mp/\(path)?merchantId=07", "chein://mp/\(path)?merchantId=7&poiId=41",
+                      "chein://mp/\(path)", "chein://mp/pages/activity/list/index?merchantId=7", "chein://page/\(path)?merchantId=7",
+                      "http://www.example.com/\(path)?merchantId=7", "https://example.org/\(path)?merchantId=7",
+                      "https://user@www.example.com/\(path)?merchantId=7", "https://www.example.com/app/mp/app/\(path)?merchantId=7"] {
+            XCTAssertNil(shared(other), other)
+        }
+    }
+
+    /// links-1226c: a guide article, 我的举报 and 圣诞寻树 open from a tap as from a link; a share of one Christmas city,
+    /// which Core refuses, opens that city, an unknown one the city list. Made-up ids.
+    func testPagesWithTheirOwnLinkRuleOpenFromATapToo() throws {
+        let cases: [(String, (String, [String: String]))] = [
+            ("subpackageA/pages/infomation/infomation", ("info-guide", [:])),
+            ("subpackageA/pages/infomationdetail/infomationdetail?id=41", ("info-detail", ["id": "41"])),
+            ("subpackageMember/report-mine/index", ("report-list", [:])),
+            ("subpackageJourney/pages/xmas/index", ("journey-xmas", [:])),
+        ]
+        for (path, expected) in cases {
+            XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
+            XCTAssertTrue(tap(path) == expected, path)
+        }
+        XCTAssertTrue(tap("subpackageA/pages/infomationdetail/infomationdetail?id=abc") == ("info-guide", [:]))
+        let city = "subpackageJourney/pages/xmas/city/index"
+        XCTAssertNil(link("\(city)?city=sh"))
+        XCTAssertTrue(tap("\(city)?city=sh") == ("journey-xmas-city", ["city": "sh"]))
+        XCTAssertTrue(tap(city) == ("journey-xmas", [:]))
+        for (value, expected) in [("sh", "journey-xmas-city"), ("x", "journey-xmas"), ("", "journey-xmas")] {
+            let url = try XCTUnwrap(URL(string: "chein://mp/\(city)?city=\(value)"))
+            let page = try XCTUnwrap(NativeSessionLinkPage.sharedPage(url, origins: []), value)
+            XCTAssertEqual(page.request.page, expected, value)
+            XCTAssertEqual(page.request.params, expected == "journey-xmas" ? [:] : ["city": value], value)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: false, signedIn: false), .open, value)
+        }
+    }
+
+    /// links-1226c: a shop code that starts the app waits for the saved sign-in, as a link to the member's page does (the
+    /// page reads once). A guest then opens it; a code with only the shop's number names no member. Made-up ids.
+    func testAShopCodeWaitsLikeAMemberLink() throws {
+        let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
+        let shop = NativeEntryIntent.publicMerchant(.ownerMemberID(owner))
+        let page = try XCTUnwrap(MiniProgramPageLink(path: "pages/userinfo/userinfo", query: ["userId": "41", "tab": "about"]))
+        for (restored, signedIn) in [(false, false), (true, false), (false, true)] {
+            XCTAssertEqual(NativeSessionLinkWait.step(shop, restored: restored, signedIn: signedIn),
+                           NativeSessionLinkWait.step(.miniProgramPage(page), restored: restored, signedIn: signedIn))
+        }
+        XCTAssertEqual(NativeSessionLinkWait.step(shop, restored: false, signedIn: false), .restore)
+        let row = try XCTUnwrap(PublicMerchantRowID(7))
+        XCTAssertEqual(NativeSessionLinkWait.step(.publicMerchant(.legacyMerchantRowID(row)), restored: false, signedIn: false), .open)
+    }
+
+    /// links-1226c: the card of 邀请好友 (`pages/index/index?inviter=`, MP myinvite.js) opens 首页 at once, signed in or
+    /// not; a door code keeps the door sheet, which records the scan. Made-up ids.
+    func testAnInvitationCardOpensHome() throws {
+        for query in [["inviter": "41"], ["id": "41"]] {
+            let door = try XCTUnwrap(NativeNavigationContract.homeReferral(query))
+            let request = NativeSessionLinkPage.request(NativeEntryIntent.door(door))
+            XCTAssertEqual(request?.page, "home")
+            XCTAssertEqual(request?.params, [:])
+            XCTAssertEqual(NativeSessionLinkWait.step(.door(door), restored: false, signedIn: false), .open)
+        }
+        XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: "x", inviter: nil)))?.page, "home")
+        let code = String(repeating: "a", count: 32)
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: code, inviter: nil))))
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: code, inviter: "41"))))
+    }
+
+    /// links-1226c: the general post card (MP square-share.js) names the 帖文 tab of 发现, the other tab is 俱乐部.
+    func testTheDiscoverLinkOpensTheTabItNames() {
+        let path = "pages/talent/list/index"
+        XCTAssertTrue(link("\(path)?tab=feed").map { $0 == ("post-feed", [:]) } ?? false)
+        XCTAssertTrue(tap("\(path)?tab=feed") == ("post-feed", [:]))
+        for rest in ["", "?tab=club"] {
+            XCTAssertTrue(link(path + rest).map { $0 == ("clubs", [:]) } ?? false, rest)
+            XCTAssertTrue(tap(path + rest) == ("clubs", [:]), rest)
+        }
+        XCTAssertNil(link("\(path)?tab=x"))
+        XCTAssertTrue(tap("\(path)?tab=x") == ("clubs", [:]))
+    }
+
+    /// links-next-1224: a profile link to the first tab drops the word; a payment number has
     /// no by-number read and opens 我的订单, never a param.
     func testProfileAndOrderLinksKeepOnlyTheirId() {
         XCTAssertTrue(link("pages/userinfo/userinfo?userId=41&tab=posts").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
@@ -921,6 +1054,19 @@ import XCTest
         XCTAssertNil(link("pages/square/list/index?id=41"))
         XCTAssertTrue(tap("pages/square/list/index?id=41") == ("post-feed", [:]))
         XCTAssertTrue(tap("pages/square/detail/index?id=41") == ("post-detail", ["id": "41"]))
+    }
+
+    /// links-1226c: an agreement link opens the document it names (MP utils/agreement-docs.js), any other the service one.
+    func testAnAgreementLinkOpensItsDocument() {
+        let path = "pages/agreement/index"
+        for type in ["cancellation_notice", "deregister"] {
+            XCTAssertTrue(link("\(path)?type=\(type)").map { $0 == ("legal", ["type": "deregister"]) } ?? false, type)
+            XCTAssertTrue(tap("\(path)?type=\(type)") == ("legal", ["type": "deregister"]), type)
+        }
+        for type in ["", "user_agreement", "service", "x"] {
+            XCTAssertTrue(link("\(path)?type=\(type)").map { $0 == ("legal", [:]) } ?? false, type)
+            XCTAssertTrue(tap("\(path)?type=\(type)") == ("legal", [:]), type)
+        }
     }
 
     func testFreeTextNeverBecomesAParam() {
@@ -1006,6 +1152,7 @@ import XCTest
             ("pages/search2/result/index?keyword=x&categoryId=3", ("search", [:])),
             ("pages/talent/search/index", ("search", [:])),
             ("pages/team/detail/index", ("my-teams", [:])),
+            ("pages/team/detail/index?teamId=41", ("team-detail", ["teamId": "41"])),
             ("pages/addressinfo/addressinfo?id=41", ("address-edit", ["id": "41"])),
             ("pages/addressinfo/addressinfo", ("address-edit", [:])),
             ("pages/club/roles/index?clubId=41", ("club-roles", ["clubId": "41"])),
@@ -1036,10 +1183,10 @@ import XCTest
         XCTAssertTrue(link("\(settle)?activityId=8&topicId=7&pub=1&ref=abc").map { $0 == ("activity-detail", ["id": "8"]) } ?? false)
         XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
         XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
-        // What the native page cannot take keeps the reviewed screen: a club's ticket card, the roles of one session,
-        // one team.
-        for path in ["pages/topic/index/index?id=41&sourceClubId=7", "pages/club/roles/index?clubId=41&activityId=52",
-                     "pages/team/detail/index?teamId=41"] {
+        // A club's ticket card opens the native theme (waysin-1226), unless its source is one the server would refuse.
+        XCTAssertTrue(link("pages/topic/index/index?id=41&sourceClubId=7").map { $0 == ("topic-detail", ["id": "41"]) } ?? false)
+        // What the native page cannot take keeps the reviewed screen: such a card, the roles of one session.
+        for path in ["pages/topic/index/index?id=41&sourceClubId=7&via=session", "pages/club/roles/index?clubId=41&activityId=52"] {
             XCTAssertNil(link(path), path)
         }
     }

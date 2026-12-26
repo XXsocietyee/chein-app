@@ -49,6 +49,17 @@ import Testing
     #expect(L19RootParams.filter("play-nav", ["tn": "team", "topicId": "1"]) == ["tn": "team"])
 }
 
+/// links-1226c: 查看徽章墙 after a check-in hands over the code of the new badge, only in the form of a server code.
+@Test func theBadgeWallGetsOnlyABadgeCode() {
+    let wall = "p3-badge-wall"
+    #expect(L05RootParams.filter(wall, ["badgeCode": "ROAM_POI_12", "id": "3"]) == ["badgeCode": "ROAM_POI_12"])
+    for bad in ["", "a b", "x/y", "徽章", String(repeating: "A", count: 65)] {
+        #expect(L05RootParams.filter(wall, ["badgeCode": bad]).isEmpty)
+    }
+    #expect(L05RootParams.filter(wall, [:]).isEmpty)
+    #expect(L05RootParams.filter("p3-stamp-album", ["badgeCode": "ROAM_POI_12"]).isEmpty)
+}
+
 /// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a
 /// scope for the finish page's 查看成绩 and never opens a play alone. games-1226: `inviteCode` comes along only with a
 /// topic's play (`NotificationTapPage.playSessionReadsInvite` is on), never with an activity's or alone.

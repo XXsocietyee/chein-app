@@ -12,7 +12,7 @@ APP_ROOT = SOURCES / 'CheinApp/CheinAppRoot.swift'
 ALL = None  # every parameter is let through
 
 # Pages of the app itself, opened by `CheinRoutedPage` (`CheinSessionPage.memberProfilePath`), not by the root.
-APP_PAGES = {'member-profile': {'id'}}
+APP_PAGES = {'member-profile': {'id', 'tab'}}
 
 # Parameters the root does not let through. The page does not read them (checked at the page), so nothing is lost today:
 # page -> {parameter: why}. A page that starts to read one needs its line in CheinAppRoot, and leaves this list.
@@ -32,7 +32,7 @@ NOT_READ = {
     'team-detail': dict.fromkeys(('id', 'title'), 'L10Teams: a sample; a live team has `teamId`'),
     'order-list': {'topic': 'L13Orders: the list has no theme filter'},
     'badge-3d': {'n': 'L16Growth: reads the badge as `param`'},
-    'badges': {'badgeCode': 'L16Growth: the badge wall opens at its start'},
+    'badges': {'badgeCode': 'L16Growth: the sample wall; the live app opens `p3-badge-wall`, which gets the code'},
     'appeal': {'kind': 'L16Growth: reads none'},
     'report': dict.fromkeys(('kind', 'id', 'teamId', 'type', 'target'), 'L16Growth: reads `memberID` only'),
     'publish-activity': dict.fromkeys(('clubId', 'id'), 'L18Publish: a club id is no event'),
@@ -84,6 +84,7 @@ COMPUTED = {
     ('L20Play/Explore.swift', 'citynode-code'): {'poiId'},
     ('L20Play/Explore.swift', 'journey-report'): PLAY,
     ('L20Play/Fid5Circle.swift', 'play-session'): {'topicId', 'registrationId', 'inviteCode'},
+    ('CheinApp/CheinAppRoot.swift', 'p3-badge-wall'): {'badgeCode'},  # `badges` in the live app is this page
     ('App/CheinDataL05JourneyLive.swift', 'journey-report'): PLAY | {'runId'},
     ('App/CheinDataL05JourneySettleLive.swift', 'journey-settle'): {'activityId', 'topicId', 'runId', 'teamId'},
     ('App/MPParityDeepLinkEntry.swift', 'play-session'): {'topicId'},
@@ -158,7 +159,7 @@ def let_through():
     tables = {lane: switch_filter(root, lane[:3] + 'RootParams') for lane in
               ('L03RoamLive', 'L04Passport', 'L10Teams', 'L14Wallet', 'L18Publish', 'L20Play')}
     tables['L03RoamLive']['place-card'] = known['place']
-    tables['L05Journey'] = {'journey-report': known['report'], 'journey-seats': known['seats'], 'journey-settle': known['settle']}
+    tables['L05Journey'] = {'p3-badge-wall': {'badgeCode'}, 'journey-report': known['report'], 'journey-seats': known['seats'], 'journey-settle': known['settle']}
     tables['L13Orders'] = dict({page: {'id'} for page in re.findall(r'"([a-z-]+)"', re.search(
         r'guard \[([^\]]*)\]\.contains\(id\)', block(root, 'enum L13RootParams {', '\n}\n')).group(1))}, **{'ticket-wallet': {'focusId'}})
     tables['L16Growth'] = {'collection-book': {'deck', 'param'}, 'report': {'param', 'memberID'}}
@@ -284,6 +285,14 @@ class PageParamsTests(unittest.TestCase):
         self.assertIn('["activityId", "topicId"].contains(entry.key)', root)
         self.assertIn('["draftID", "chapterID"].contains($0.key)', root)
         self.assertIn('guard id == "club-event-ops", let when = params["when"]', root)
+        self.assertIn('params: L05RootParams.filter(id, params)', screen)
+        self.assertIn('guard id == "p3-badge-wall", let code = params["badgeCode"]', root)
+
+    def test_the_live_badge_wall_gets_the_code_of_the_new_badge(self):
+        root = read(APP_ROOT)
+        wall = block(root, 'if id == "badges", CheinData.liveFlag', '\n            }\n')
+        self.assertIn('wall.screen("p3-badge-wall", state: "normal", params: params, lang: lang)', wall)
+        self.assertIn('session.open(CheinLink.to("badges"), params: ["badgeCode": code])', read(SOURCES / 'L20Play/Poi.swift'))
 
     def test_every_written_parameter_reaches_its_page(self):
         self.assertGreater(len(self.pushes), 200)
