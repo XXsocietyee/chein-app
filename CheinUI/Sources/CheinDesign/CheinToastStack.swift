@@ -77,6 +77,7 @@ public struct CheinToastStack: View {
     @Environment(\.cheinLang) private var lang
     @State private var remaining: [UUID: Double] = [:]
     @State private var touched: Bool = false
+    @GestureState private var tracking: Bool = false
     @State private var drag: CGSize = .zero
     @State private var flungID: UUID? = nil
     @State private var flungOffset: CGSize = .zero
@@ -139,6 +140,12 @@ public struct CheinToastStack: View {
         .onAppear {
             arrived(toasts.map(\.id))
         }
+        .onChange(of: tracking) { _, active in
+            // The system took the touch away (no onEnded): the timers go on and the toast returns to its place.
+            guard !active, touched else { return }
+            touched = false
+            withAnimation(stackAnimation) { drag = .zero }
+        }
         .task(id: toasts.isEmpty) {
             await runTimers()
         }
@@ -198,6 +205,7 @@ public struct CheinToastStack: View {
 
     private func swipe(_ toast: CheinToast) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($tracking) { _, state, _ in state = true }
             .onChanged { value in
                 touched = true
                 let t: CGSize = value.translation

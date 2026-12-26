@@ -75,5 +75,15 @@ class SegmentThumb(unittest.TestCase):
         self.assertIn("reduceMotion ? id + String(index) : id", kit)
 
 
+class ToastTimers(unittest.TestCase):
+    def test_a_cancelled_touch_does_not_stop_the_timers_for_good(self):
+        stack = part("CheinToastStack.swift", "public struct CheinToastStack")
+        self.assertIn(".updating($tracking)", stack)
+        cancelled = stack[stack.index(".onChange(of: tracking)"):stack.index(".task(id: toasts.isEmpty)")]
+        self.assertIn("guard !active, touched else { return }", cancelled)
+        self.assertIn("touched = false", cancelled)
+        self.assertIn("drag = .zero", cancelled)
+
+
 if __name__ == "__main__":
     unittest.main()
