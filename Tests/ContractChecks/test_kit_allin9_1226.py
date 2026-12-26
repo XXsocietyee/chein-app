@@ -140,5 +140,15 @@ class SealRowValue(RowValue):
         self.assertLess(row.index(".cheinBarText()"), row.index(".frame(width: 30, height: 30)"))
 
 
+class SectionTitles(unittest.TestCase):
+    def test_title_and_link_stack(self):
+        for name, start in (("CheinPaper.swift", "public struct CheinPaperSection<"),
+                            ("CheinPlaySkin.swift", "public struct CheinPlaySection"),
+                            ("CheinSealKit.swift", "public struct CheinSealSectionHeader")):
+            head = part("CheinDesign/" + name, start)
+            self.assertIn("CheinLargeText.line(typeSize, alignment: .firstTextBaseline", head, start)
+            self.assertIn("if !typeSize.isAccessibilitySize { Spacer(", head, start)
+
+
 if __name__ == "__main__":
     unittest.main()

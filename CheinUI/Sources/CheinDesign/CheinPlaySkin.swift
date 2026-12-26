@@ -202,6 +202,7 @@ public struct CheinPlaySection: View {
     private let title: String
     private let link: String?
     private let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, link: String? = nil, action: (() -> Void)? = nil) {
         self.title = title
@@ -210,12 +211,12 @@ public struct CheinPlaySection: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        CheinLargeText.line(typeSize, alignment: .firstTextBaseline, stacked: 0) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if let link, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
@@ -232,6 +233,7 @@ public struct CheinPlaySection: View {
                 .buttonStyle(.plain)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 32)
         .padding(.bottom, 12 - 6)
     }

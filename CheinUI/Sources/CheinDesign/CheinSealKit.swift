@@ -225,6 +225,7 @@ public struct CheinSealSectionHeader: View {
     let title: String
     let more: String?
     let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, more: String? = nil, action: (() -> Void)? = nil) {
         self.title = title
@@ -233,12 +234,12 @@ public struct CheinSealSectionHeader: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12, stacked: 0) {
             Text(verbatim: title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinSealTone.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let more, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
@@ -246,6 +247,7 @@ public struct CheinSealSectionHeader: View {
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
                             .opacity(0.7)
+                            .accessibilityHidden(true)
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinSealTone.ink2)
@@ -255,6 +257,7 @@ public struct CheinSealSectionHeader: View {
                 .buttonStyle(CheinSealPressStyle(fade: true))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSealMetric.side)
     }
 }

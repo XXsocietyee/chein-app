@@ -444,6 +444,7 @@ public struct CheinPaperSection<Trailing: View>: View {
     private let top: CGFloat
     private let side: CGFloat
     private let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
@@ -453,15 +454,16 @@ public struct CheinPaperSection<Trailing: View>: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
             trailing
                 .font(.chein(.subhead, weight: .medium))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, side)
         .padding(.top, top)
         .padding(.bottom, 12)
