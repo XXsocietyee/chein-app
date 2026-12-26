@@ -68,11 +68,14 @@ import L04Passport
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         let reader = session.roamExperienceReader
         let local: Result<[RoamHistoryRecord], Error> = Result { try reader.history() }
-        let server: Result<[RoamPassportHistoryFact], Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
+        let server: Result<ServerWalks, Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
         let records: [RoamHistoryRecord] = (try? local.get()) ?? []
         var runs: [L04LiveRun]
+        var nextBefore: String?
         switch server {
-        case .success(let facts)?:
+        case .success(let walks)?:
+            let facts: [RoamPassportHistoryFact] = walks.facts
+            nextBefore = walks.nextBefore
             runs = facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
             runs += RoamPassportHistoryContract.pendingSync(records, facts: facts).map(Self.syncing)
         case .failure(let error)?:
@@ -89,24 +92,46 @@ import L04Passport
             inProgress = status == .unfinished || status == .finishPending
         }
         runs.sort { $0.recordedAtMs > $1.recordedAtMs }
-        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress))
+        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress, nextBefore: nextBefore))
     }
 
-    /// nil when the owner read is not configured for this account; otherwise every page (30 a page, at most 10).
-    private static func serverHistory(_ reader: RoamPassportHistoryReader) async -> Result<[RoamPassportHistoryFact], Error>? {
+    func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> {
+        guard let session, session.account != nil else { return .failed(message: Self.signInText) }
+        let records: [RoamHistoryRecord] = (try? session.roamExperienceReader.history()) ?? []
+        let server: Result<ServerWalks, Error>? = await Self.serverHistory(session.roamPassportHistoryReader, before: before)
+        switch server {
+        case .success(let walks)?:
+            let runs: [L04LiveRun] = walks.facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
+            return .loaded(L04LiveHistory(runs: runs, walkInProgress: false, nextBefore: walks.nextBefore))
+        case .failure(let error)?:
+            return .failed(message: Self.describe(error))
+        case nil:
+            return .failed(message: Self.describe(APIError.notConfigured))
+        }
+    }
+
+    /// Walks read in one go and the cursor of the next older one (nil at the last page).
+    private struct ServerWalks {
+        var facts: [RoamPassportHistoryFact]
+        var nextBefore: String?
+    }
+
+    /// nil when the owner read is not configured for this account; otherwise up to 10 pages (30 a page) from `start`.
+    /// What is left after them is read by 加载更多.
+    private static func serverHistory(_ reader: RoamPassportHistoryReader, before start: String? = nil) async -> Result<ServerWalks, Error>? {
         guard reader.isConfigured else { return nil }
         var facts: [RoamPassportHistoryFact] = []
         var seen = Set<String>()
-        var before: String? = nil
+        var before: String? = start
         do {
             for _ in 0..<10 {
                 let page: RoamPassportHistoryPage = try await reader.page(before: before)
                 // A walk repeated across a page boundary is one walk (one row, counted once).
                 facts += page.items.filter { seen.insert($0.sessionID).inserted }
-                guard page.hasMore, let next = page.nextBefore else { break }
-                before = next
+                before = page.hasMore ? page.nextBefore : nil
+                if before == nil { break }
             }
-            return .success(facts)
+            return .success(ServerWalks(facts: facts, nextBefore: before))
         } catch {
             return .failure(error)
         }
