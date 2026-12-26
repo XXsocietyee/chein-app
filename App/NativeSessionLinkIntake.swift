@@ -280,11 +280,6 @@ import UIKit
             session.dismissNativeEntry()
             landing = nil
             open = request
-        } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
-            // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
-            session.dismissNativeEntry()
-            landing = nil
-            open = CheinOpenRequest(page: "journey-xmas")
         } else if landing == nil {
             // The shell can show the entry only once no sheet of a page is up.
             NativeSessionLinkSheets.clear {
@@ -393,7 +388,7 @@ extension QuestOutsidePage {
         "subpackageA/pages/infomation/infomation", "subpackageA/pages/infomationdetail/infomationdetail",
         "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
         "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
-        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
+        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index", "subpackageJourney/pages/xmas/city/index",
         "pages/playkit/index/index", "pages/publishkit/index/index"
     ])
     /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
@@ -472,7 +467,10 @@ extension QuestOutsidePage {
 
 enum NativeSessionLinkPage {
     /// links-1226c: pages the mini-program shares with a key that Core (`MiniProgramPageLink`) refuses: page → that key.
-    static let sharedKeys: [String: String] = [NotificationTapPage.placePage: "merchantId"]
+    static let sharedKeys: [String: String] = [
+        NotificationTapPage.placePage: "merchantId",
+        "subpackageJourney/pages/xmas/city/index": "city"
+    ]
 
     /// The page of such a share, as `chein://mp/<page>?…` or on the verified origin (also under `/app` and `/app/mp`), with
     /// exactly its one key. Nil for every other link, which goes on to the session as before.

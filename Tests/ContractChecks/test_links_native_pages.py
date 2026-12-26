@@ -108,7 +108,7 @@ def handled_paths():
     special = block(intake, 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:')
     paths |= set(re.findall(r'case "([^"]+)":', special))
     paths |= set(re.findall(r'case "([^"]+)": return "', block(intake, 'static func withdrawalPage', '}')))
-    paths |= {'subpackageJourney/pages/xmas/index', 'pages/club/detail/index'}  # takeEntry, ClubShareLink.page
+    paths |= {'pages/club/detail/index'}  # ClubShareLink.page
     return paths
 
 

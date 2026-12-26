@@ -610,6 +610,15 @@ enum NotificationTapPage {
         "pages/publishkit/index/index": Row(page: home),
         "pages/crop/index": Row(page: "profile-edit"),
 
+        // links-1226c: pages whose link has its own rule (`NativeSessionLinkPage`), so that a tap opens them too, not 首页.
+        "subpackageA/pages/infomation/infomation": Row(page: "info-guide"),
+        "subpackageA/pages/infomationdetail/infomationdetail": Row(page: "info-guide", details: [Detail(key: "id", page: "info-detail", param: "id")]),
+        "subpackageMember/report-mine/index": Row(page: "report-list"),
+        // 圣诞寻树: the city page takes no city from outside (`L05Entry.resolve`), and only the city list knows whether the
+        // season is on, so the share of one city opens the list.
+        "subpackageJourney/pages/xmas/index": Row(page: "journey-xmas"),
+        "subpackageJourney/pages/xmas/city/index": Row(page: "journey-xmas"),
+
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
         "subpackageA/pages/video-bounty/index": Row(page: "video-bounty", closed: Closed(gate: .never, parent: home)),

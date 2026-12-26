@@ -973,6 +973,32 @@ import XCTest
         }
     }
 
+    /// links-1226c: a guide article, 我的举报 and 圣诞寻树 open from a tap as from a link; a share of one Christmas city,
+    /// which Core refuses, opens the city list. Made-up ids.
+    func testPagesWithTheirOwnLinkRuleOpenFromATapToo() throws {
+        let cases: [(String, (String, [String: String]))] = [
+            ("subpackageA/pages/infomation/infomation", ("info-guide", [:])),
+            ("subpackageA/pages/infomationdetail/infomationdetail?id=41", ("info-detail", ["id": "41"])),
+            ("subpackageMember/report-mine/index", ("report-list", [:])),
+            ("subpackageJourney/pages/xmas/index", ("journey-xmas", [:])),
+        ]
+        for (path, expected) in cases {
+            XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
+            XCTAssertTrue(tap(path) == expected, path)
+        }
+        XCTAssertTrue(tap("subpackageA/pages/infomationdetail/infomationdetail?id=abc") == ("info-guide", [:]))
+        let city = "subpackageJourney/pages/xmas/city/index"
+        XCTAssertNil(link("\(city)?city=sh"))
+        XCTAssertTrue(tap("\(city)?city=sh") == ("journey-xmas", [:]))
+        for value in ["sh", "x", ""] {
+            let url = try XCTUnwrap(URL(string: "chein://mp/\(city)?city=\(value)"))
+            let page = try XCTUnwrap(NativeSessionLinkPage.sharedPage(url, origins: []), value)
+            XCTAssertEqual(page.request.page, "journey-xmas", value)
+            XCTAssertEqual(page.request.params, [:], value)
+            XCTAssertEqual(NativeSessionLinkWait.step(page, restored: false, signedIn: false), .open, value)
+        }
+    }
+
     /// links-1226c: a shop code that starts the app waits for the saved sign-in, as a link to the member's page does (the
     /// page reads once). A guest then opens it; a code with only the shop's number names no member. Made-up ids.
     func testAShopCodeWaitsLikeAMemberLink() throws {
