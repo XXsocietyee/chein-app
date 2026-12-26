@@ -136,6 +136,11 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// 14 pt between the tabs and what they show; 4 of them are the page stack's.
+    private static let paneTop: CGFloat = 10
+    /// `.r5-post`: 14 pt between two cards.
+    private static let postGap: CGFloat = 14
+
     private var showsNavButtons: Bool {
         if isLiveMember { return liveMember != nil && (phase == "normal" || phase == "blocked") }
         return !(phase == "missing-param" || phase == "self" || phase == "signed-out" || phase == "not-found")
@@ -315,25 +320,29 @@ struct UserProfileScreen: View {
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
                 .modifier(AccountHeroTitle(title: headName))
             if !dimmed {
                 if let sub = subCopy {
                     Text(hub.text(sub))
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                        .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
                 }
                 if let city = cityCopy {
                     // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
                     Label { Text(hub.text(city)) } icon: { CheinPin(style: .caption) }
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
+                        .foregroundStyle(CheinPaper.ink3)
                 }
             }
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinPaper.side)
         .padding(.top, AccountMetrics.ring)
-        .padding(.bottom, CheinSpace.side)
+        // `.member-ptop` to the counts: 36 pt (4 of them are the page stack's); a blocked player's state box brings its own.
+        .padding(.bottom, dimmed ? CheinSpace.side : CheinSpace.side * 2)
     }
 
     private var avatarPath: String {
@@ -403,29 +412,38 @@ struct UserProfileScreen: View {
     private var statLayout: AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.hair))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+    }
+
+    /// `.r5-stats`: a 30 pt figure, 2 pt over a 13 pt --ink2 label. A figure wider than its column gets smaller instead of
+    /// reaching the next one.
+    private func statCell(_ value: String, _ label: CheinCopy) -> some View {
+        statLayout {
+            Text(value)
+                .font(CheinProfile.statFont(size: statSize))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(CheinColor.textPrimary)
+                .contentTransition(.numericText())
+            Text(hub.text(label))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
     }
 
     private var stats: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(HStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return layout {
             stat(isSelf ? (liveSelf != nil ? count(liveSelf?.following) : "12") : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
-            statLayout {
-                Text(isSelf && liveSelf != nil ? count(liveSelf?.likes) : "1,024")
-                    .font(CheinProfile.statFont(size: statSize))
-                    .monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(hub.text(C("获赞", "Likes received")))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            statCell(isSelf && liveSelf != nil ? count(liveSelf?.likes) : "1,024", C("获赞", "Likes received"))
+                .accessibilityElement(children: .combine)
         }
         .padding(.horizontal, CheinPaper.side)
     }
@@ -435,25 +453,12 @@ struct UserProfileScreen: View {
     private var memberStats: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(HStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         let items: [MemberStatItem] = memberStatItems
         return layout {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                statLayout {
-                    Text(item.value)
-                        .font(CheinProfile.statFont(size: statSize))
-                        .monospacedDigit()
-                        .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .contentTransition(.numericText())
-                    Text(hub.text(item.label))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                statCell(item.value, item.label)
+                    .accessibilityElement(children: .combine)
             }
             // Three equal columns as drawn, also when a count is missing.
             if !typeSize.isAccessibilitySize, !items.isEmpty, items.count < 3 {
@@ -494,21 +499,9 @@ struct UserProfileScreen: View {
 
     private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            statLayout {
-                Text(value)
-                    .font(CheinProfile.statFont(size: statSize))
-                    .monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .contentTransition(.numericText())
-                    .animation(CheinMotion.pop, value: value)
-                Text(hub.text(label))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            statCell(value, label)
+                .animation(CheinMotion.pop, value: value)
+                .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
         // The server lists follows for the signed-in account only, so another person's counts stay counts.
@@ -518,7 +511,7 @@ struct UserProfileScreen: View {
     private var actions: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
@@ -530,7 +523,7 @@ struct UserProfileScreen: View {
                     busy: following
                 ) { memberFollow() }
                 if showsMemberMessage {
-                    labeledButton(C("发消息", "Send message"), systemImage: "bubble.left.fill", primary: false, busy: chatBusy) {
+                    labeledButton(C("发消息", "Message"), systemImage: "bubble.left.fill", primary: false, busy: chatBusy) {
                         memberMessage()
                     }
                 }
@@ -552,14 +545,15 @@ struct UserProfileScreen: View {
                         hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
                     }
                 }
-                labeledButton(C("发消息", "Send message"), systemImage: "bubble.left.fill", primary: false, busy: false) {
+                labeledButton(C("发消息", "Message"), systemImage: "bubble.left.fill", primary: false, busy: false) {
                     hub.go("im-chat", params: ["name": hub.text(person.name)])
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side + AccountMetrics.stackGap)
-        .padding(.bottom, CheinSpace.side - AccountMetrics.stackGap)
+        // 22 pt under the counts, 24 pt over the tabs; 4 of each are the page stack's.
+        .padding(.top, 18)
+        .padding(.bottom, 20)
     }
 
     /// A guest sees 发消息 and is asked to sign in; a signed-in viewer sees it where the server can open a chat.
@@ -640,55 +634,55 @@ struct UserProfileScreen: View {
                 if livePosts.isEmpty {
                     AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
                 } else {
-                    VStack(spacing: AccountMetrics.tight) {
+                    VStack(spacing: Self.postGap) {
                         ForEach(Array(livePosts.enumerated()), id: \.element.id) { index, post in
                             PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
                                 .accountRise(index)
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.side)
+                    .padding(.top, Self.paneTop)
                 }
             } else if isLive {
                 AccountSkeleton()
             } else if phase == "empty" {
                 AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
             } else {
-                VStack(spacing: AccountMetrics.tight) {
+                VStack(spacing: Self.postGap) {
                     ForEach(Array(AccountSample.posts.enumerated()), id: \.element.id) { index, post in
                         PostCard(post: post)
                             .accountRise(index)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, Self.paneTop)
             }
         } else if tab == 1, isLive {
             AccountGroup(rise: 0) {
-                AccountRow(title: C("徽章", "Badges"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("排行榜", "Leaderboard"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                AccountRow(title: C("徽章", "Badges"), systemImage: "medal", tint: CheinPaper.seal, action: { hub.go("badges") })
+                AccountRow(title: C("排行榜", "Leaderboard"), systemImage: "trophy", tint: CheinPaper.tintGold, action: { hub.go("leaderboard") })
             }
-            .padding(.top, CheinSpace.side)
+            .padding(.top, Self.paneTop)
         } else if tab == 1 {
             AccountGroup(rise: 0) {
-                AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "+320 XP this week"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", tint: CheinPaper.seal, action: { hub.go("badges") })
+                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "+320 XP this week"), systemImage: "trophy", tint: CheinPaper.tintGold, action: { hub.go("leaderboard") })
             }
-            .padding(.top, CheinSpace.side)
+            .padding(.top, Self.paneTop)
         } else {
-            AccountGroup {
-                AccountRow(
-                    title: C("个人介绍", "Bio"),
-                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "Someone who loves film and old streets."),
-                    action: aboutBio
-                )
-                .cheinMenuSource()
-                AccountRow(title: C("路线偏好", "Route preferences"), value: prefValue, action: { hub.go("topic-list") })
-                if !isLive {
-                    AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
+            VStack(spacing: AboutMetrics.quoteGap) {
+                AboutQuote(text: aboutIntro)
+                AboutFacts {
+                    AboutFact(title: C("路线偏好", "Route preferences"), value: prefValue) { hub.go("topic-list") }
+                    if !isLive {
+                        AboutFact(title: C("俱乐部", "Club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club")) {
+                            hub.go("club-detail", params: ["id": "c2"])
+                        }
+                    }
+                    if let city = cityCopy { AboutFact(title: C("城市", "City"), value: city) }
                 }
             }
-            .padding(.top, CheinSpace.side)
+            .padding(.top, Self.paneTop)
         }
     }
 
@@ -709,7 +703,7 @@ struct UserProfileScreen: View {
             if memberPosts.isEmpty {
                 AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
             } else {
-                LazyVStack(spacing: AccountMetrics.tight) {
+                LazyVStack(spacing: Self.postGap) {
                     ForEach(Array(memberPosts.enumerated()), id: \.element.id) { index, post in
                         PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
                             .accountRise(index)
@@ -733,7 +727,7 @@ struct UserProfileScreen: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, Self.paneTop)
             }
         } else {
             AccountSkeleton()
@@ -752,7 +746,7 @@ struct UserProfileScreen: View {
                         withAnimation(CheinMotion.pop) { tab = 0 }
                     }
                 }
-                .padding(.top, CheinSpace.side)
+                .padding(.top, Self.paneTop)
             } else {
                 AccountStatus(systemImage: "medal", title: C("暂无公开成就", "No public achievements"))
             }
@@ -770,32 +764,24 @@ struct UserProfileScreen: View {
         if intro == nil, interests.isEmpty, profile?.city == nil, works.isEmpty {
             AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No bio yet"))
         } else {
-            AccountGroup {
-                if let intro {
-                    AccountRow(title: C("个人介绍", "Bio"), subtitle: C(intro, intro), showsChevron: false) {
-                        hub.choose(nil, [
-                            AccountAction(title: C("复制简介", "Copy bio")) {
-                                CheinShareTargets.copy(intro)
-                                hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
-                            }
-                        ])
-                    }
-                    .cheinMenuSource()
-                }
-                if !interests.isEmpty {
-                    let joined = interests.joined(separator: " · ")
-                    AccountRow(title: C("路线偏好", "Route preferences"), value: C(joined, joined)) { hub.go("topic-list") }
-                }
-                if let city = profile?.city {
-                    MemberInfoRow(title: C("城市", "City"), value: C(city, city))
-                }
-                if !works.isEmpty {
-                    AccountRow(title: C("探索作品", "Showcase"), value: Self.photoCount(works.count)) {
-                        showsWorks = true
+            VStack(spacing: AboutMetrics.quoteGap) {
+                if let intro { AboutQuote(text: C(intro, intro)) }
+                if !interests.isEmpty || profile?.city != nil || !works.isEmpty {
+                    AboutFacts {
+                        if !interests.isEmpty {
+                            let joined = interests.joined(separator: " · ")
+                            AboutFact(title: C("路线偏好", "Route preferences"), value: C(joined, joined)) { hub.go("topic-list") }
+                        }
+                        if let city = profile?.city {
+                            AboutFact(title: C("城市", "City"), value: C(city, city))
+                        }
+                        if !works.isEmpty {
+                            AboutFact(title: C("探索作品", "Showcase"), value: Self.photoCount(works.count)) { showsWorks = true }
+                        }
                     }
                 }
             }
-            .padding(.top, CheinSpace.side)
+            .padding(.top, Self.paneTop)
         }
     }
 
@@ -816,18 +802,10 @@ struct UserProfileScreen: View {
         return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
     }
 
-    private func aboutBio() {
-        if isSelf {
-            hub.go("profile-edit")
-        } else {
-            hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy bio")) {
-                    // The bio shown on the row, written before the message says it was copied.
-                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "Someone who loves film and old streets.")))
-                    hub.say(C("已复制简介", "Bio copied"))
-                }
-            ])
-        }
+    /// The bio in the 关于 bubble (its text can be selected and copied).
+    private var aboutIntro: CheinCopy {
+        guard isSelf else { return C("喜欢胶片和老街的人。", "Someone who loves film and old streets.") }
+        return selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)
     }
 
     /// Server member id, when the page was opened from live content.
@@ -954,7 +932,11 @@ struct UserProfileScreen: View {
             .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .padding(.horizontal, AccountMetrics.tight)
-            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(primary ? CheinColor.primaryFill : CheinPaper.ink.opacity(0.08), in: Capsule())
+            .overlay {
+                // `.btn.secondary`: a half-point edge.
+                if !primary { Capsule().strokeBorder(CheinPaper.ink.opacity(0.12), lineWidth: 0.5) }
+            }
         }
         .buttonStyle(AccountPressStyle())
     }
@@ -1041,7 +1023,7 @@ private struct PostCard: View {
         VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(post.whereWhen))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
+                .foregroundStyle(CheinPaper.ink3)
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(post.text))
                 .font(.chein(.subhead))
@@ -1101,29 +1083,108 @@ private struct MemberShareButton: View {
     }
 }
 
-/// A 关于 row that only states a value (`P.r5.kv` 城市): the look of `AccountRow`, no button and no chevron.
-private struct MemberInfoRow: View {
+private enum AboutMetrics {
+    /// Between the bio bubble and the facts.
+    static let quoteGap: CGFloat = 18
+    /// `.r5-quote`: 18 pt corners, 6 pt at the lower leading one.
+    static let quote: CGFloat = 18
+    static let quoteTail: CGFloat = 6
+    /// `.r5-kv`: 22 pt corners, 52 pt rows.
+    static let facts: CGFloat = 22
+    static let fact: CGFloat = 52
+}
+
+/// 关于, the bio (`P.r5.quote`): a bubble on --card2. The text can be selected, so the bio can be copied.
+private struct AboutQuote: View {
     @EnvironmentObject private var hub: AccountHub
-    let title: CheinCopy
-    let value: CheinCopy
+    let text: CheinCopy
+
+    private var bubble: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: AboutMetrics.quote, bottomLeadingRadius: AboutMetrics.quoteTail,
+                               bottomTrailingRadius: AboutMetrics.quote, topTrailingRadius: AboutMetrics.quote,
+                               style: .continuous)
+    }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(hub.text(title))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(hub.text(value))
-                .font(.chein(.body))
-                .foregroundStyle(CheinPaper.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.trailing)
+        Text(hub.text(text))
+            .font(.cheinFigure(16, weight: .regular, relativeTo: .callout))
+            .lineSpacing(AccountMetrics.thumbGap)
+            .foregroundStyle(CheinPaper.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 14)
+            .padding(.horizontal, CheinSpace.side)
+            .background(CheinPaper.raised, in: bubble)
+            .padding(.horizontal, CheinPaper.side)
+            .accessibilityLabel(Text(hub.text(C("个人介绍", "Bio"))))
+            .accessibilityValue(Text(hub.text(text)))
+    }
+}
+
+/// 关于, the facts (`P.r5.kv`): one card; every row draws the hairline over itself, and the first one is cut off.
+private struct AboutFacts<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .padding(.top, -0.5)
+            .background(CheinPaper.card)
+            .clipShape(RoundedRectangle(cornerRadius: AboutMetrics.facts, style: .continuous))
+            .padding(.horizontal, CheinPaper.side)
+    }
+}
+
+/// `.r5-kvr`: a 15 pt --ink2 name, the value in medium ink, and a chevron only where the row opens something.
+private struct AboutFact: View {
+    @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: CheinCopy
+    let value: CheinCopy
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            row.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var row: some View {
+        HStack(alignment: .center, spacing: 10) {
+            AccountRowLayout.line(typeSize, spacing: 10).callAsFunction {
+                Text(hub.text(title))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(hub.text(value))
+                    .fontWeight(.medium)
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            }
+            .font(.chein(.subhead))
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink.opacity(0.4))
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, AccountMetrics.tight)
-        .frame(minHeight: 56)
         .padding(.horizontal, 18)
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: AboutMetrics.fact)
+        .contentShape(Rectangle())
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(CheinPaper.line)
+                .frame(height: 0.5)
+                .padding(.leading, 18)
+                .accessibilityHidden(true)
+        }
     }
 }
 
