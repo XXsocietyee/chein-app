@@ -357,7 +357,7 @@ struct HomePage: View {
                 .padding(.top, L01A1.section)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco) { card in
+                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
                         stampCard(card)
                     }
                 }
@@ -407,7 +407,7 @@ struct HomePage: View {
                       more: CheinCopy(zh: "官方活动", en: "Official events").text(lang), identifier: "home.menu.activity-list") { session.open("activity-list") }
                 .padding(.top, L01A1.section)
             L01A1Group {
-                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.id) { index, card in
+                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.listID) { index, card in
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
@@ -991,6 +991,8 @@ struct L01HomeContent: Equatable {
 }
 
 extension L01LiveHomeCard {
+    /// 附近 and 推荐主题 can hold an activity and a topic with the same server number: the list needs both apart.
+    var listID: String { (isActivity ? "activity-" : "topic-") + id }
     /// QA-404: sample cards draw `localCover`; live cards (and their loading stand-ins) only their own cover.
     /// A sample card without a bundled picture (the "cover-missing" review state) is drawn like a live one.
     func cover(sample: Bool) -> L01Cover { sample && !localCover.isEmpty ? .sample : .live(url: coverURL) }

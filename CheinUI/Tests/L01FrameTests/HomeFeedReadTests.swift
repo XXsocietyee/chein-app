@@ -105,4 +105,10 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
             #expect(!model.content.reco.isEmpty)
         }
     }
+
+    @Test func anActivityAndATopicWithOneNumberAreTwoRows() {
+        let activity = L01LiveHomeCard(id: "12", isActivity: true, title: "夜行")
+        let topic = L01LiveHomeCard(id: "12", isActivity: false, title: "老城")
+        #expect(activity.listID != topic.listID)
+    }
 }
