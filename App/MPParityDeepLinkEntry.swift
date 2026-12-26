@@ -659,6 +659,8 @@ enum NotificationTapPage {
     /// a link to those comes as a content link, or as a page link with more keys, which has its row). Nil: no new page
     /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
+        // links-1226c: 发现 on 帖文 (`tab=feed`, the general card of a post, MP square-share.js) is the native 帖文 tab.
+        if path == "pages/talent/list/index", query["tab"] == "feed" { return CheinOpenRequest(page: "post-feed") }
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
         // waysin-1226: the club's 带票分享 theme card opens the native topic-detail; its club source is kept for the

@@ -934,6 +934,19 @@ import XCTest
         XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
     }
 
+    /// links-1226c: the general post card (MP square-share.js) names the 帖文 tab of 发现, the other tab is 俱乐部.
+    func testTheDiscoverLinkOpensTheTabItNames() {
+        let path = "pages/talent/list/index"
+        XCTAssertTrue(link("\(path)?tab=feed").map { $0 == ("post-feed", [:]) } ?? false)
+        XCTAssertTrue(tap("\(path)?tab=feed") == ("post-feed", [:]))
+        for rest in ["", "?tab=club"] {
+            XCTAssertTrue(link(path + rest).map { $0 == ("clubs", [:]) } ?? false, rest)
+            XCTAssertTrue(tap(path + rest) == ("clubs", [:]), rest)
+        }
+        XCTAssertNil(link("\(path)?tab=x"))
+        XCTAssertTrue(tap("\(path)?tab=x") == ("clubs", [:]))
+    }
+
     /// links-next-1224: a profile link to the first tab drops the word; a payment number has
     /// no by-number read and opens 我的订单, never a param.
     func testProfileAndOrderLinksKeepOnlyTheirId() {
