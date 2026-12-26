@@ -1489,7 +1489,9 @@ struct PostDetailView: View {
 
     private func likeLive(_ id: Int) {
         if asksSignIn() { return }
-        guard let community, !sending else {
+        // A tap while a write of this post runs sends nothing and says nothing.
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
             return
         }
@@ -1511,8 +1513,12 @@ struct PostDetailView: View {
         }
     }
 
+    /// One request per tap: a tap while it runs sends nothing. No answer is not confirmed: the text stays, the thread is
+    /// read again (a comment that arrived shows), and the writer holds this post until it is settled, so a second tap
+    /// sends no second comment.
     private func commentLive(_ id: Int, text: String) {
-        guard let community, !sending else {
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning)
             return
         }
@@ -1524,6 +1530,7 @@ struct PostDetailView: View {
             guard result == .done else {
                 let failure = CheinSafety.failureText(result)
                 session.toast(failure.zh, failure.en, haptic: .warning)
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
                 return
             }
             draft = ""

@@ -7,9 +7,18 @@ import CheinRoute
     func testOnlyAConfirmedWriteCountsAsDone() {
         XCTAssertEqual(CheinCommunityLive.result(.confirmed), .done)
         XCTAssertEqual(CheinCommunityLive.result(.signedOut), .signedOut)
-        for outcome in [SquareInstantActionOutcome.notSent, .rejected, .unknown] {
+        for outcome in [SquareInstantActionOutcome.notSent, .rejected] {
             XCTAssertEqual(CheinCommunityLive.result(outcome), .failed(message: nil))
         }
+        // community-1226: no answer may have been applied by the server, so it is not confirmed, never failed.
+        XCTAssertEqual(CheinCommunityLive.result(.unknown), .unconfirmed)
+    }
+
+    /// community-1226: a refusal carries the sentence the coordinator kept; only a refusal does.
+    func testARefusalKeepsTheServersSentence() {
+        XCTAssertEqual(CheinCommunityLive.result(.rejected, refusal: "该帖文已关闭互动"), .failed(message: "该帖文已关闭互动"))
+        XCTAssertEqual(CheinCommunityLive.result(.notSent, refusal: "该帖文已关闭互动"), .failed(message: nil))
+        XCTAssertEqual(CheinCommunityLive.result(.unknown, refusal: "该帖文已关闭互动"), .unconfirmed)
     }
 
     func testBadPostIDsAndEmptyCommentsSendNothing() async {
