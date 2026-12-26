@@ -76,6 +76,14 @@ public struct U3ChatLiveSender: Sendable, Equatable {
 /// A place card carries its name and address only, never a point: location cards are GCJ-02 unless they say
 /// `coordSystem: WGS84` (the mini-program stores GCJ-02 without a label), and this page draws no map from them;
 /// 导航过去 hands Maps the name and address as a search.
+/// The page a system notice or card names by its server id (server-notices-1226). Nothing else opens from a card.
+public enum U3ChatLiveTarget: Sendable, Equatable {
+    case activity(Int)
+    case topic(Int)
+    case post(Int)
+    case ticketWallet
+}
+
 public struct U3ChatLiveCard: Sendable, Equatable {
     public enum Kind: Sendable, Equatable { case route, signup, place, other }
 
@@ -86,14 +94,18 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// A route's cover and number of stops, as the message carries them; nil without them.
     public let cover: URL?
     public let stops: Int?
+    /// A notice's own page (event, theme, post, ticket wallet); nil when the server sent no usable id.
+    public let target: U3ChatLiveTarget?
 
-    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil) {
+    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
+                target: U3ChatLiveTarget? = nil) {
         self.kind = kind
         self.title = title
         self.lines = lines
         self.topicID = topicID
         self.cover = cover
         self.stops = stops
+        self.target = target
     }
 }
 
@@ -1642,7 +1654,9 @@ final class U3ChatLiveStore: ObservableObject {
             case .place:
                 return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
             case .signup, .other:
-                return L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                bubble.opens = card.target
+                return bubble
             }
         case .poll(let question):
             let who = message.sender.isMe ? "你" : (message.sender.name.isEmpty ? "有人" : message.sender.name)

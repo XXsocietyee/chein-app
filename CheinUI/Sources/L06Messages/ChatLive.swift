@@ -221,9 +221,27 @@ extension L06ChatView {
             }
             session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: items)
         case .route, .card:
-            if let topic = bubble.topicID { session.go("topic-detail", context: ["topic": topic], zoom: true) }
+            if let target = bubble.opens {
+                openTarget(target)
+            } else if let topic = bubble.topicID {
+                session.go("topic-detail", context: ["topic": topic], zoom: true)
+            }
         default:
             break
+        }
+    }
+
+    /// A system card opens the page its server id names; `session.go` says so instead of opening a page closed in 1.0.
+    func openTarget(_ target: U3ChatLiveTarget) {
+        switch target {
+        case .activity(let id):
+            session.go("activity-detail", context: ["id": String(id)], zoom: true)
+        case .topic(let id):
+            session.go("topic-detail", context: ["topic": String(id)], zoom: true)
+        case .post(let id):
+            session.go("post-detail", context: ["post": String(id)], zoom: true)
+        case .ticketWallet:
+            session.go("ticket-wallet", zoom: true)
         }
     }
 
