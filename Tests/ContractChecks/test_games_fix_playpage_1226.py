@@ -59,5 +59,13 @@ class LinksOpenSomething(unittest.TestCase):
         self.assertIn('if sensorMayStart, !nodeDone, node.sensorType == "audio_clip",', VIEW)
 
 
+class ServerReasonFollowsTheLanguage(unittest.TestCase):
+    def test_an_english_page_never_shows_the_raw_chinese_reason(self):
+        row = between(VIEW, "struct PlayExperienceIssueView: View {", "\n}\n")
+        self.assertIn("Self.reason(message, locale: locale)", row)
+        self.assertEqual(row.count("PlayerSafeMessage.display("), 1)
+        self.assertIn("if LocaleDisplay.isChinese(locale) { return safe }", row)
+
+
 if __name__ == "__main__":
     unittest.main()

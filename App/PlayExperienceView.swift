@@ -3136,6 +3136,15 @@ struct PlayReviewRefusalRow: View {
 struct PlayExperienceIssueView: View {
     let issue: PlayExperienceError
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.locale) private var locale
+    /// The server writes its reasons in Chinese. A Chinese page shows them; any other page shows our own line for a reason
+    /// we know, and nil (the general line) for the rest.
+    static func reason(_ message: String?, locale: Locale) -> String? {
+        guard let safe = PlayerSafeMessage.display(message) else { return nil }
+        if LocaleDisplay.isChinese(locale) { return safe }
+        let own = BackendErrorCatalog.sentence(code: nil, message: safe, language: .en)
+        return own == BackendErrorCatalog.generic.en ? nil : own
+    }
     static func showsReference(_ issue: PlayExperienceError) -> Bool {
         switch issue {
         case .unknownResult, .malformed, .rejected: return true
@@ -3147,7 +3156,7 @@ struct PlayExperienceIssueView: View {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
                 // r17 L23 / c7-P2-2: raw server text only when it is a player-facing sentence.
-                if let safe = PlayerSafeMessage.display(message) {
+                if let safe = Self.reason(message, locale: locale) {
                     Text(verbatim: safe).fixedSize(horizontal: false, vertical: true)
                 } else { Text("playx.error").fixedSize(horizontal: false, vertical: true) }
             } else if issue == .unauthorized {
