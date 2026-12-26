@@ -108,8 +108,11 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
     func invites() async -> L11OpsRead<[L11OpsInvite]> {
         guard let session, session.account != nil else { return .signedOut }
         do {
+            let started = Date()
             let found = try await session.officialEventReader.partyInbox()
             rows = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            // A reply without a proving answer ends when this read shows the party settled, or unchanged 120 s on.
+            session.officialActionCoordinator?.settleParties(found, readStartedAt: started)
             return .loaded(found.map(Self.invite))
         } catch {
             return Self.readFailure(error)
