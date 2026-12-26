@@ -31,3 +31,29 @@ private func topic(price: Int, unknown: Bool) -> L02Topic {
     #expect(card.priceText(.zh) == "¥39 起")
     #expect(card.spokenText(.zh) == "主题，外滩夜行，¥39 起，长期开放")
 }
+
+// u3-allin15 discover (12-26): the server's chip row replaces the first page's chips; the picked one is kept by name.
+
+@Test func topicChipKeepsPickedCategoryByName() {
+    let next: [String] = ["全部", "城市剧情", "自由探索", "玩法"]
+    #expect(L02TopicChips.index(of: "自由探索", in: next) == 2)
+}
+
+@Test func topicChipFallsBackToAllWhenGoneOrNonePicked() {
+    let next: [String] = ["全部", "城市剧情"]
+    #expect(L02TopicChips.index(of: "夜游", in: next) == 0)
+    #expect(L02TopicChips.index(of: "", in: next) == 0)
+}
+
+// u3-allin15 discover: a failed re-read of activity-list keeps rows only when they were read with this sign-in.
+
+@Test func activityListFailedReloadKeepsRowsOfSameSignIn() {
+    #expect(L02ActivityListReload.keepsRows(hasRows: true, signedIn: true, readWith: true))
+    #expect(L02ActivityListReload.keepsRows(hasRows: true, signedIn: false, readWith: false))
+}
+
+@Test func activityListFailedReloadShowsErrorWithoutRowsOrAfterSignInChange() {
+    #expect(!L02ActivityListReload.keepsRows(hasRows: false, signedIn: true, readWith: true))
+    #expect(!L02ActivityListReload.keepsRows(hasRows: true, signedIn: true, readWith: false))
+    #expect(!L02ActivityListReload.keepsRows(hasRows: true, signedIn: false, readWith: true))
+}
