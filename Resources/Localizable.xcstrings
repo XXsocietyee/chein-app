@@ -295005,6 +295005,23 @@
         }
       }
     },
+    "playx.run.end.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The run didn't end. Refresh and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有结束，刷新后再试"
+          }
+        }
+      }
+    },
     "playx.run.end.hold": {
       "extractionState": "manual",
       "localizations": {
