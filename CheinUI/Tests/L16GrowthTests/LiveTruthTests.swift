@@ -81,3 +81,15 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     bus.push("l16-no-such-page", lang: .en)
     #expect(bus.toast == "Can't open this yet")
 }
+
+@Test @MainActor func aReportsLineNamesTheDueDayOnlyWhileItIsOpen() {
+    func live(_ stage: String, eta: String?) -> L16Report {
+        L16LiveMap.report(L16LiveReport(id: "1", targetKey: "MEMBER", reason: nil, stageKey: stage, created: nil, eta: eta,
+                                        decided: stage == "RESOLVED", decision: nil, description: nil, timeline: []))
+    }
+    let open = live("INVESTIGATING", eta: "2026-12-12 18:00")
+    #expect(ReportDetailPage.statusLine(open, appealing: false).zh == "平台正在调查相关事实 · 2026-12-12 18:00 前给出结论")
+    #expect(ReportDetailPage.statusLine(open, appealing: true).zh == "申诉已受理，平台会重新调查")
+    #expect(ReportDetailPage.statusLine(live("INVESTIGATING", eta: nil), appealing: false).zh == "平台正在调查相关事实")
+    #expect(ReportDetailPage.statusLine(live("RESOLVED", eta: "2026-12-12 18:00"), appealing: false).zh == "平台已给出处理结论")
+}
