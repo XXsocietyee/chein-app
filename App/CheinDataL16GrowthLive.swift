@@ -210,6 +210,12 @@ import L16Growth
 
     // MARK: reports
 
+    /// The check of 设置 › 我的举报.
+    var reportHistoryOpen: Bool {
+        guard let session else { return false }
+        return L15SettingsLive.helpAvailable("report-list", session: session)
+    }
+
     private func currentReportReader() -> MemberReportProgressReader? {
         guard let session else { return nil }
         let identity = session.memberReportProgressIdentity

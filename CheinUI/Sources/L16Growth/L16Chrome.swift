@@ -1518,7 +1518,7 @@ public struct L16Screen: View {
         case .member(let memberID):
             ReportPage(state: "normal", target: "用户", memberID: memberID)
         case .missingTarget:
-            L16MissingReportTarget(canViewHistory: history != nil)
+            L16MissingReportTarget(canViewHistory: history != nil && (L16Live.data?.reportHistoryOpen ?? true))
         case .history:
             if let sessionPage, let history {
                 sessionPage(history)

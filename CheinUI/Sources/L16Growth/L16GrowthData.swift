@@ -284,11 +284,14 @@ public struct L16LiveBounties: Sendable, Equatable {
     /// True for a player of the US market (the app's `UserMarketMemory.legalDocumentMarket`, as for the legal
     /// documents): the complaint's contact field asks for an e-mail address instead of 手机号/微信.
     var contactIsEmail: Bool { get }
+    /// False when this account cannot read its reports (`report-list` would only say 暂未开放): no button leads there.
+    var reportHistoryOpen: Bool { get }
 }
 
 extension L16GrowthData {
     public var inviteLink: String? { nil }
     public var contactIsEmail: Bool { false }
+    public var reportHistoryOpen: Bool { true }
 }
 
 @MainActor enum L16Live {

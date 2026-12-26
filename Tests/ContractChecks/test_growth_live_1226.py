@@ -120,6 +120,13 @@ class Reports(unittest.TestCase):
         self.assertRegex(self.page, r"guard !sending else \{ return \}\s*sending = true\s*Task \{ @MainActor in\s*"
                                     r"await submitLive\(live\.0, member: live\.1\)\s*sending = false")
 
+    def test_no_way_to_a_closed_history(self) -> None:
+        live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+        self.assertIn('L15SettingsLive.helpAvailable("report-list", session: session)', live)
+        self.assertIn("if liveTarget == nil || historyOpen {", self.page)
+        self.assertRegex(self.page, r"if historyOpen \{\s*L16RepPill\(CheinCopy\(zh: \"查看我的举报\"")
+        self.assertIn("reportHistoryOpen ?? true", read(L16 / "L16Chrome.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

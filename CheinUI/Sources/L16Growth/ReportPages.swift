@@ -958,6 +958,11 @@ struct ReportPage: View {
         }
     }
 
+    /// 查看我的举报 only where the page can be read.
+    private var historyOpen: Bool {
+        CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil && (L16Live.data?.reportHistoryOpen ?? true)
+    }
+
     private var chosen: (CheinCopy, CheinCopy, CheinCopy?)? {
         L16Library.reportReasons.first { $0.0.zh == reason }
     }
@@ -1057,7 +1062,7 @@ struct ReportPage: View {
                 ? CheinCopy(zh: "我们会尽快核实处理，处理进度会通过系统消息通知你。", en: "We'll review it soon. You'll be notified of progress through system messages.")
                 : CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case no. RP20261211-0231. You'll be notified of progress through system messages.")) {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
-                if liveTarget == nil || CheinSessionPage.path(for: "report-list") != nil {
+                if liveTarget == nil || historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
                         bus.push(CheinLink.to("report-list"), lang: lang)
                     }
@@ -1076,8 +1081,8 @@ struct ReportPage: View {
         case "unconfirmed":
             // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
             L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
-                         detail: CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en)) {
-                if CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil {
+                         detail: historyOpen ? CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en) : nil) {
+                if historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
                         bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
                     }
