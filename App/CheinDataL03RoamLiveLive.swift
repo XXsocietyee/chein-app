@@ -553,8 +553,20 @@ import QuestifyCore
             published: node.isPublished,
             checkIn: checkInRule(node),
             ratingCount: node.ratingCount,
-            closed: node.status == 0
+            closed: node.status == 0,
+            photos: photos(node)
         )
+    }
+
+    /// The photos of a place without a shop (mini-program `scene-roam-poi-detail`): the gallery, else the cover. A shop
+    /// shows its own (`public-detail`). A cover without a credit, or photos whose licence is not confirmed, stay hidden.
+    static func photos(_ node: RoamNodeDetail) -> [URL] {
+        if let shop = node.merchantId, shop > 0 { return [] }
+        guard RoamPlaceSources.photosAllowed(node.photoCreditRaw) else { return [] }
+        if node.coverImage != nil, node.photoCreditRaw == nil { return [] }
+        let cover: [String] = node.coverImage.map { [$0] } ?? []
+        let sources: [String] = node.gallery.isEmpty ? cover : node.gallery
+        return sources.compactMap { StampAlbumPicURL.resolve($0) }
     }
 
     /// `RoamPOIActionRows.startCheckIn`: 1 answer / 暗号, 2 photo, 3 A–D choice (only with options), 4 QR code, else

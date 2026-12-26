@@ -234,13 +234,15 @@ struct POIDetailLivePage: View {
     }
 
     private func page(_ place: L03LivePlaceDetail) -> some View {
-        ScrollView {
+        // The shop's first photo; a place without a shop has its own.
+        let hero: URL? = loadedMerchant?.photos.first ?? place.photos.first
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let hero = loadedMerchant?.photos.first {
+                if let hero {
                     heroView(hero)
                 }
                 header(place)
-                    .padding(.top, loadedMerchant?.photos.first != nil ? -26 : CheinSpace.titleToContent)
+                    .padding(.top, hero != nil ? -26 : CheinSpace.titleToContent)
                 actions(place)
                     .padding(.top, 22)
                 progressReader { snapshot in
@@ -546,6 +548,10 @@ struct POIDetailLivePage: View {
             if let address = place.address { shopGroup(rows: [.address(address)], place: place) }
         case .empty?, nil:
             if place.merchantID == nil {
+                if place.photos.count > 1 {
+                    L03R4Section(title: L03Text.placeAlbum.text(lang))
+                    L03LiveGallery(photos: Array(place.photos.prefix(4))) { viewer = L03LivePhoto(url: $0) }
+                }
                 shopGroup(rows: nodeShopRows(place), place: place)
             }
         }

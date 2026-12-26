@@ -285,6 +285,10 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
     /// raw. MP subpackageRoam/nearby/index.js:956-957; parsing in utils/map-layers.js `poiQuotes`, roam-place-map.js `credit`.
     public let quotesJSON: String?
     public let photoCreditRaw: String?
+    /// `coverImg` and `galleryJson` (at most six, as MP utils/roam-place-map.js `galleryKeys`), as the server sends them:
+    /// a link or a storage key. Missing or malformed is nil or empty, never a decode failure.
+    public let coverImage: String?
+    public let gallery: [String]
     /// MP roam-place-card `ratingText(averageRating, ratingCount)`: shown only when the average is > 0 and the count,
     /// when present, is > 0. Lenient: a missing or odd value is nil, never a decode failure.
     public let averageRating: Double?
@@ -302,6 +306,7 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
         case merchantName, merchantAddress, templateTitle, validationMethod, completed, favorited, canInteract, needRedeem, couponId
         case photoRequired, questionName, questionA, questionB, questionC, questionD, badgeCode, photoRequireDesc
         case quotesJson, photoCredit, photo_credit, credit
+        case coverImg, galleryJson
         case averageRating, ratingCount
     }
     public init(from decoder: Decoder) throws {
@@ -334,8 +339,40 @@ public struct RoamNodeDetail: Decodable, Equatable, Identifiable {
         quotesJSON = (try? c.roamText(.quotesJson)) ?? nil
         photoCreditRaw = [CodingKeys.photoCredit, .photo_credit, .credit].lazy
             .compactMap { ((try? c.roamText($0)) ?? nil).flatMap { $0.isEmpty ? nil : $0 } }.first
+        coverImage = (try? c.roamText(.coverImg)) ?? nil
+        gallery = RoamNodeGallery.keys((try? c.roamText(.galleryJson)) ?? nil)
         averageRating = (try? c.decodeIfPresent(Double.self, forKey: .averageRating)) ?? nil
         ratingCount = c.roamInteger(.ratingCount)
+    }
+}
+
+/// `galleryJson`: a JSON list of texts, or of objects with `key` or `url`.
+enum RoamNodeGallery {
+    static let limit = 6
+
+    private struct Item: Decodable {
+        let source: String?
+        enum CodingKeys: String, CodingKey { case key, url }
+        init(from decoder: Decoder) throws {
+            if let text = try? decoder.singleValueContainer().decode(String.self) {
+                source = Self.clean(text)
+            } else if let c = try? decoder.container(keyedBy: CodingKeys.self) {
+                let key: String? = Self.clean(try? c.decode(String.self, forKey: .key))
+                let url: String? = Self.clean(try? c.decode(String.self, forKey: .url))
+                source = key ?? url
+            } else {
+                source = nil
+            }
+        }
+        private static func clean(_ raw: String?) -> String? {
+            guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+    }
+
+    static func keys(_ json: String?) -> [String] {
+        guard let json, let rows = try? JSONDecoder().decode([Item].self, from: Data(json.utf8)) else { return [] }
+        return Array(rows.compactMap { $0.source }.prefix(limit))
     }
 }
 

@@ -91,6 +91,18 @@ final class RoamContractTests: XCTestCase {
         XCTAssertThrowsError(try decode(RoamNodeDetail.self, "{}"))
         XCTAssertThrowsError(try decode(RoamNodeDetail.self, #"{"poiId":0}"#))
     }
+    func testNodePhotosAreOptionalAndNeverFailTheNode() throws {
+        let node = try decode(RoamNodeDetail.self, #"{"poiId":1,"coverImg":"roam/a.jpg","galleryJson":"[\"roam/b.jpg\",{\"key\":\" \",\"url\":\"https://img.example/c.jpg\"},7,\"\"]"}"#)
+        XCTAssertEqual(node.coverImage, "roam/a.jpg")
+        XCTAssertEqual(node.gallery, ["roam/b.jpg", "https://img.example/c.jpg"])
+        let many = try decode(RoamNodeDetail.self, #"{"poiId":1,"galleryJson":"[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\"]"}"#)
+        XCTAssertEqual(many.gallery, ["1", "2", "3", "4", "5", "6"])
+        for raw in ["{\"poiId\":1}", #"{"poiId":1,"coverImg":null,"galleryJson":null}"#, #"{"poiId":1,"coverImg":[],"galleryJson":"bad"}"#, #"{"poiId":1,"galleryJson":["a"]}"#] {
+            let bare = try decode(RoamNodeDetail.self, raw)
+            XCTAssertNil(bare.coverImage)
+            XCTAssertEqual(bare.gallery, [])
+        }
+    }
     func testExploreDayRequiresIdentityAndNamePreservesUnknownDistance() throws {
         let event = try decode(RoamExploreDay.self, #"{"activityId":"4","title":" Day "}"#)
         XCTAssertTrue(event.isDisplayable); XCTAssertEqual(event.title, "Day"); XCTAssertNil(event.distanceM)

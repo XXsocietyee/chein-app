@@ -30,5 +30,27 @@ class EventCover(unittest.TestCase):
         self.assertEqual(page.count("L03Picture(place.photo)"), 2)
 
 
+class PlacePhotos(unittest.TestCase):
+    def test_the_node_keeps_its_cover_and_gallery(self):
+        node = part(read("Core/RoamContracts.swift"), "public struct RoamNodeDetail:", "/// One quiz option on a city node:")
+        self.assertIn("coverImage = (try? c.roamText(.coverImg)) ?? nil", node)
+        self.assertIn("gallery = RoamNodeGallery.keys((try? c.roamText(.galleryJson)) ?? nil)", node)
+
+    def test_photos_without_a_confirmed_licence_stay_hidden(self):
+        photos = part(read(ADAPTER), "static func photos(", "static func checkInRule(")
+        shown = photos.index("return sources.compactMap")
+        for rule in ("shop > 0 { return [] }", "photosAllowed(node.photoCreditRaw) else { return [] }",
+                     "node.coverImage != nil, node.photoCreditRaw == nil { return [] }"):
+            self.assertLess(photos.index(rule), shown)
+        self.assertIn("photos: photos(node)", part(read(ADAPTER), "static func place(_ node", "static func photos("))
+
+    def test_the_page_draws_them_where_the_shop_photos_stand(self):
+        page = read(LANE + "POIDetailLiveView.swift")
+        self.assertIn("loadedMerchant?.photos.first ?? place.photos.first", page)
+        album = part(page, "if place.merchantID == nil {", "private func nodeShopRows(")
+        self.assertIn("L03Text.placeAlbum", album)
+        self.assertIn("L03LiveGallery(photos: Array(place.photos.prefix(4)))", album)
+
+
 if __name__ == "__main__":
     unittest.main()
