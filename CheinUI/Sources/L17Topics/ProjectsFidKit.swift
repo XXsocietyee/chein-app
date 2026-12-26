@@ -1,6 +1,8 @@
 import SwiftUI
+import PhotosUI
 import CheinAssets
 import CheinDesign
+import CheinRoute
 
 // Shared fidelity helpers for my-projects, project-detail, info-guide and info-detail.
 // Everything here is prefixed `L17Proj` so it cannot collide with the other topic-lane files.
@@ -866,4 +868,343 @@ private struct L17OneLine: ViewModifier {
 
 extension View {
     func l17OneLine() -> some View { modifier(L17OneLine()) }
+}
+
+// MARK: - live review record and appeal
+
+/// A live project whose review record the server keeps (`L17ProjectReviewData.l17ReviewOffered`).
+struct L17ProjReviewTarget: Identifiable, Equatable {
+    let laneID: String
+    let kind: String
+    let serverID: Int
+    /// The row's server state: rejected or offline.
+    let state: String
+    var id: String { laneID }
+}
+
+/// Where 审核记录 of a live row goes: the server's record (this file's sheet) when the app has it, else the page's own
+/// review sheet. The page opens the sheet itself: a card asks through the page's dialog channel (`pick`).
+@MainActor enum L17ProjReview {
+    static let pick: String = "live-review-"
+
+    static var data: L17ProjectReviewData? { L17Live.provider as? L17ProjectReviewData }
+
+    /// The server state the review record is kept for: turned down or taken down (mini-program `projectTarget`).
+    nonisolated static func serverState(_ status: String) -> String? {
+        switch status {
+        case "未通过": return "rejected"
+        case "已下架": return "offline"
+        default: return nil
+        }
+    }
+
+    static func target(_ laneID: String) -> L17ProjReviewTarget? {
+        guard let ref = L17LiveCache.projectRefs[laneID], let data else { return nil }
+        let project: L17Project = L17Data.project(laneID)
+        guard project.id == laneID, let state = serverState(project.status),
+              data.l17ReviewOffered(kind: ref.kind, id: ref.id, state: state) else { return nil }
+        return L17ProjReviewTarget(laneID: laneID, kind: ref.kind, serverID: ref.id, state: state)
+    }
+
+    static func open(_ laneID: String, session: Binding<L17Session>) {
+        if target(laneID) != nil {
+            session.wrappedValue.dialogPick = pick + laneID
+            session.wrappedValue.dialogTick += 1
+        } else {
+            session.wrappedValue.show(.audit(laneID))
+        }
+    }
+
+    /// The target a page's dialog pick asks for; nil for any other pick.
+    static func picked(_ dialogID: String?) -> L17ProjReviewTarget? {
+        guard let dialogID, dialogID.hasPrefix(pick) else { return nil }
+        return target(String(dialogID.dropFirst(pick.count)))
+    }
+}
+
+/// Words of the review sheet (mini-program `audit-timeline.js`). Server text is kept as written.
+enum L17ProjReviewWords {
+    static func title(_ row: L17LiveAuditRow) -> CheinCopy {
+        let base: CheinCopy
+        switch row.action {
+        case "SUBMIT": base = L17Copy("提交审核", "Submitted for review")
+        case "APPROVE": base = L17Copy("审核通过", "Approved")
+        case "REJECT": base = L17Copy("审核未通过", "Not approved")
+        case "REVERT": base = L17Copy("撤回审核", "Review withdrawn")
+        case "CANCEL": base = L17Copy("审核已取消", "Review canceled")
+        default: base = L17Copy("需修改", "Needs changes")
+        }
+        switch row.round {
+        case "APPEAL": return L17Copy("申诉 · \(base.zh)", "Appeal · \(base.en)")
+        case "REPORT": return L17Copy("举报复核 · \(base.zh)", "Report review · \(base.en)")
+        default: return base
+        }
+    }
+
+    static func tone(_ row: L17LiveAuditRow) -> Color {
+        row.action == "REJECT" || row.action == nil ? CheinColor.destructive : CheinColor.textPrimary
+    }
+
+    /// nil for a state we have no words for: the line is left out.
+    static func appealState(_ raw: String?) -> CheinCopy? {
+        switch raw {
+        case "SUBMITTED": return L17Copy("已提交", "Submitted")
+        case "REVIEWING": return L17Copy("复核中", "In review")
+        case "ACCEPTED": return L17Copy("申诉通过", "Accepted")
+        case "REJECTED": return L17Copy("申诉未通过", "Not accepted")
+        case "WITHDRAWN": return L17Copy("已撤回", "Withdrawn")
+        default: return nil
+        }
+    }
+
+    /// The line under the record. An appeal on its way without an answer always says so.
+    static func note(_ audit: L17LiveAudit) -> CheinCopy? {
+        if audit.pending, audit.note != .readFailed { return L17Copy("申诉结果待确认", "Appeal result not confirmed") }
+        switch audit.note {
+        case .none: return nil
+        case .confirmed?: return L17Copy("申诉已提交", "Appeal submitted")
+        case .unconfirmed?: return L17Copy("申诉结果待确认", "Appeal result not confirmed")
+        case .readFailed?: return L17Copy("申诉结果没能读取", "Couldn't read the appeal result")
+        case .storageFailed?: return L17Copy("申诉没能保存在本机", "Couldn't keep the appeal on this device")
+        case .refused(let message)?:
+            return L17Reason.words(message, else: L17Copy("申诉没能提交，请重试", "Couldn't submit the appeal. Please try again"))
+        case .imageFailed(let message)?:
+            return L17Reason.words(message, else: L17Copy("图片没能添加", "Couldn't add the picture"))
+        }
+    }
+
+    static func isError(_ note: L17LiveAppealNote?) -> Bool {
+        switch note {
+        case .refused?, .storageFailed?, .imageFailed?, .readFailed?: return true
+        default: return false
+        }
+    }
+}
+
+/// What 另存为模板 / 提交广场 say after the server answered (and, when unclear, after the read that followed).
+enum L17ProjSaveWords {
+    static func copy(_ result: L17LiveSaveResult, done: CheinCopy) -> CheinCopy {
+        let general: CheinCopy = L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
+        switch result {
+        case .done: return done
+        case .refused(let message): return L17Reason.words(message, else: general)
+        case .failed: return general
+        case .unconfirmed: return L17Copy("结果待确认", "Result not confirmed")
+        case .unavailable: return L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later")
+        }
+    }
+}
+
+/// 审核记录 of a live project as the server keeps it, with its appeal: reason and pictures, then the receipt.
+/// One request at a time; an answer for another account or an earlier step is dropped.
+struct L17ProjReviewSheet: View {
+    let target: L17ProjReviewTarget
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @State private var load: CheinLoad<L17LiveAudit> = .loading
+    @State private var busy = false
+    @State private var step = 0
+    @State private var composing = false
+    @State private var reason = ""
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var confirmedTick = 0
+
+    private static let reasonLimit: Int = 500
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: L17Metric.inset) {
+                    content
+                }
+                .padding(L17Metric.inset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle(L17Copy("审核记录", "Review history").text(lang))
+            .l17InlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L17Copy("关闭", "Close").text(lang)) { dismiss() }
+                }
+            }
+        }
+        .task(id: target.id) { await run(.read) }
+        .sheet(isPresented: $composing) { compose }
+        .onChange(of: picked) { _, items in ingest(items) }
+        .cheinHaptic(.success, trigger: confirmedTick)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch load {
+        case .loading:
+            L17ProjListBones(rows: 2)
+        case .failed, .empty:
+            L17ProjStateBox.failure(L17Copy("审核记录没能加载", "Couldn't load the review history")) {
+                Task { await run(.read) }
+            }
+        case .loaded(let audit):
+            record(audit)
+            appeal(audit)
+        }
+    }
+
+    @ViewBuilder
+    private func record(_ audit: L17LiveAudit) -> some View {
+        if audit.rows.isEmpty {
+            L17Text(L17Copy("暂无记录", "No records"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, L17Metric.stack)
+        } else {
+            L17ProjTimeline(items: audit.rows.map { (row: L17LiveAuditRow) -> L17ProjTimelineItem in
+                L17ProjTimelineItem(tone: L17ProjReviewWords.tone(row), title: L17ProjReviewWords.title(row),
+                                    detail: CheinCopy(zh: row.detail, en: row.detail))
+            })
+        }
+    }
+
+    @ViewBuilder
+    private func appeal(_ audit: L17LiveAudit) -> some View {
+        if let state = L17ProjReviewWords.appealState(audit.appealState) {
+            HStack {
+                L17Text(L17Copy("申诉", "Appeal"), style: .subhead, color: CheinColor.textSecondary)
+                Spacer(minLength: L17Metric.stack)
+                L17Text(state, style: .subhead, weight: .semibold)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        if let note = L17ProjReviewWords.note(audit) {
+            L17Text(note, style: .footnote, color: L17ProjReviewWords.isError(audit.note) ? CheinColor.destructive : CheinColor.textSecondary)
+        }
+        if case .imageFailed? = audit.note {
+            CheinButton(L17Copy("知道了", "OK").text(lang), kind: .secondary, enabled: !busy, haptic: .light) {
+                Task { await run(.dismissImageProblem) }
+            }
+        }
+        if audit.pending {
+            CheinButton(L17Copy("读取申诉结果", "Check appeal result").text(lang), kind: .secondary, enabled: !busy, haptic: .light) {
+                Task { await run(.receipt) }
+            }
+        }
+        if audit.canAppeal || audit.canAddImages {
+            pictures(audit)
+        }
+        if audit.canAppeal {
+            CheinButton(L17Copy("申诉", "Appeal").text(lang), enabled: !busy) {
+                reason = L17ProjReview.data?.l17AppealReason(kind: target.kind, id: target.serverID, state: target.state) ?? ""
+                composing = true
+            }
+            L17Text(L17Copy("每条内容只能申诉一次", "Each item can be appealed only once"), style: .caption, color: CheinColor.textTertiary)
+        }
+    }
+
+    @ViewBuilder
+    private func pictures(_ audit: L17LiveAudit) -> some View {
+        if audit.attachments > 0 {
+            L17Text(L17Copy("已添加 \(audit.attachments) 张图片", "\(cheinCount(audit.attachments, "picture", "pictures")) added"),
+                    style: .footnote, color: CheinColor.textSecondary)
+            if audit.canAppeal {
+                ForEach(0..<audit.attachments, id: \.self) { (index: Int) in
+                    Button(action: { Task { await run(.removeImage(index)) } }) {
+                        L17Text(L17Copy("移除第 \(index + 1) 张", "Remove picture \(index + 1)"), style: .subhead, color: CheinColor.destructive)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .disabled(busy)
+                }
+            }
+        }
+        if audit.uploading {
+            L17Text(L17Copy("图片上传中", "Uploading pictures"), style: .footnote, color: CheinColor.textSecondary)
+        } else if audit.canAddImages, audit.imageSlots > 0 {
+            PhotosPicker(selection: $picked, maxSelectionCount: audit.imageSlots, matching: .images) {
+                L17Text(L17Copy("添加申诉图片", "Add appeal pictures"), style: .subhead, weight: .semibold)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L17PressStyle())
+            .disabled(busy)
+        }
+    }
+
+    private var reasonReady: Bool {
+        let trimmed: String = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= Self.reasonLimit
+    }
+
+    private var compose: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                    TextField(L17Copy("申诉理由", "Appeal reason").text(lang), text: $reason, axis: .vertical)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(4...12)
+                        .padding(L17Metric.stack)
+                        .frame(minHeight: CheinSpace.fieldHeight * 2, alignment: .topLeading)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .onChange(of: reason) { _, new in
+                            if new.count > Self.reasonLimit { reason = String(new.prefix(Self.reasonLimit)) }
+                        }
+                    L17Text(L17Copy("\(reason.count)/\(Self.reasonLimit)", "\(reason.count)/\(Self.reasonLimit)"), style: .caption, color: CheinColor.textTertiary)
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .padding(L17Metric.inset)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(L17Copy("申诉", "Appeal").text(lang))
+            .l17InlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L17Copy("取消", "Cancel").text(lang)) { composing = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L17Copy("提交", "Submit").text(lang)) {
+                        let text: String = reason
+                        composing = false
+                        Task { await run(.submit(reason: text)) }
+                    }
+                    .disabled(!reasonReady || busy)
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func ingest(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        picked = []
+        Task { @MainActor in
+            var images: [Data] = []
+            for item in items {
+                if let raw: Data = try? await item.loadTransferable(type: Data.self) { images.append(raw) }
+            }
+            await run(.addImages(images))
+        }
+    }
+
+    private static func shows(_ load: CheinLoad<L17LiveAudit>) -> Bool {
+        if case .loaded = load { return true }
+        return false
+    }
+
+    /// One step at a time. The answer is kept only while it belongs to this sheet's step and account.
+    private func run(_ next: L17LiveAppealStep) async {
+        guard !busy, let data = L17ProjReview.data else { return }
+        busy = true
+        step += 1
+        let stamp: Int = step
+        let account: String? = L17Live.provider?.l17AccountKey
+        // A first read (or a retry after a failed one) shows the bones; a later read keeps the record on screen.
+        if case .read = next, !Self.shows(load) { load = .loading }
+        let result: CheinLoad<L17LiveAudit> = await data.l17Review(kind: target.kind, id: target.serverID, state: target.state, step: next)
+        busy = false
+        guard stamp == step, account == L17Live.provider?.l17AccountKey else { return }
+        if case .loaded(let audit) = result, audit.note == .confirmed, case .loaded(let before) = load, before.note != .confirmed {
+            confirmedTick += 1
+        }
+        load = result
+    }
 }
