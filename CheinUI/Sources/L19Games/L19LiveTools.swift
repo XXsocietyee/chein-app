@@ -10,6 +10,9 @@ import SwiftUI
 public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
+    case team
+    case lead
+    case trail
     case clues
     case backpack
     case teamBackpack
@@ -64,6 +67,31 @@ enum L19LiveTools {
 
     static func page(_ scope: L19PlayScope, _ tool: L19LiveToolID) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19ToolPage(scope: scope, tool: tool)
+    }
+}
+
+extension L19Session {
+    /// The play this page holds open. It stays through a recovery card or a read that keeps the page, and goes when the
+    /// run is over, the read fails or the account changes: from then on no tool could stop what the run keeps going.
+    var heldRun: L19PlayScope? {
+        guard pageID == "play-session", let read = livePlay, read.availability == .active,
+              L19PlayScope.from(params: routeParams) == read.scope else { return nil }
+        return read.scope
+    }
+}
+
+/// Behind the whole play page, not on the run's list or in the tools sheet: what the adapter keeps going for the open
+/// run (`L19GamesData.l19RunHost`) lives exactly as long as this page holds that run.
+struct L19LiveRunHost: View {
+    @EnvironmentObject private var model: L19Session
+
+    var body: some View {
+        if let scope = model.heldRun, let host = CheinData.resolve(L19GamesData.self)?.l19RunHost(scope: scope) {
+            host
+                .id(scope)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

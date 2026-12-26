@@ -170,6 +170,7 @@ struct L19Stage: View {
                     }
                 }
                 .modifier(L19ScenePhaseResume())
+                .background { L19LiveRunHost() }
             }
         case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {
