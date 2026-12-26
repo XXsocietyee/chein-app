@@ -258,6 +258,12 @@ import UIKit
         return .failed(message: state.error.map { text($0) } ?? text("compliance.unavailable"))
     }
 
+    /// `AccountComplianceService.setMarketing` asks `marketing-consents/result` before it sends anything. The server does not
+    /// have that route, so no change ever leaves the phone; the page is read only until the route is live.
+    var settingsMarketingWritable: Bool {
+        ShezhiMarketingIndexPageModel.routeIsLive(ShezhiMarketingIndexPageModel.resultPath)
+    }
+
     func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite {
         guard let coordinator = session.accountComplianceCoordinator,
               let row = coordinator.state.marketing.first(where: { $0.id == merchantID }) else {

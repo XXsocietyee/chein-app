@@ -103,7 +103,10 @@ struct MarketingScreen: View {
             )
         } else if phase == "normal" || phase == "failed" {
             if phase == "failed" {
-                AccountBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
+                // Live: the reason is not known to be the network, so it is not named.
+                AccountBanner(tone: .failure, text: L15SettingsSource.data == nil
+                    ? C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored")
+                    : C("营销同意状态未更新，开关已还原", "Marketing consent status wasn’t updated. The switch was restored"))
             }
             ForEach(Array(merchants.enumerated()), id: \.element.id) { index, merchant in
                 HStack(spacing: AccountMetrics.hair) {
@@ -143,16 +146,34 @@ struct MarketingScreen: View {
                     )
                 }
             }
-            AccountFoot(text: C("关闭后，商家不能再给你发券或推送活动；已领取的券不受影响", "When off, merchants can't send you coupons or push events; coupons already claimed are unaffected"))
+            AccountFoot(text: readOnly
+                ? C("暂不支持修改", "Changes aren't available yet")
+                : C("关闭后，商家不能再给你发券或推送活动；已领取的券不受影响", "When off, merchants can't send you coupons or push events; coupons already claimed are unaffected"))
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
         }
     }
 
-    private func toggle(_ title: CheinCopy, key: String, name: CheinCopy, coupon: Bool) -> some View {
+    /// Live, while the server can't confirm a change: the page shows what it holds and offers no switch.
+    private var readOnly: Bool { L15SettingsSource.data?.settingsMarketingWritable == false }
+
+    @ViewBuilder private func toggle(_ title: CheinCopy, key: String, name: CheinCopy, coupon: Bool) -> some View {
+        if readOnly {
+            let on = liveValue(Self.merchantID(key, coupon: coupon), coupon: coupon)
+            AccountRow(title: title, value: on ? C("已开启", "On") : C("已关闭", "Off"), showsChevron: false)
+        } else {
+            switchRow(title, key: key, name: name, coupon: coupon)
+        }
+    }
+
+    private static func merchantID(_ key: String, coupon: Bool) -> String {
+        String(key.dropLast(coupon ? "-coupon".count : "-event".count))
+    }
+
+    private func switchRow(_ title: CheinCopy, key: String, name: CheinCopy, coupon: Bool) -> some View {
         let binding: Binding<Bool>
         var save: (@MainActor (Bool) async -> Bool)?
         if liveRows != nil {
-            let merchantID = String(key.dropLast(coupon ? "-coupon".count : "-event".count))
+            let merchantID = Self.merchantID(key, coupon: coupon)
             // The switch follows the server's rows; the receipt waits for the write (`AccountToggleRow.save`).
             binding = Binding(
                 get: { liveValue(merchantID, coupon: coupon) },
@@ -213,7 +234,7 @@ extension MarketingScreen {
     /// The switch moves only once the server confirms; a failure restores it and shows the 未更新 banner.
     /// True when the server saved the change (the row then shows its receipt).
     @MainActor fileprivate func write(_ merchantID: String, coupon: Bool, on: Bool) async -> Bool {
-        guard let data = L15SettingsSource.data, writing == nil else { return false }
+        guard let data = L15SettingsSource.data, data.settingsMarketingWritable, writing == nil else { return false }
         guard let row = liveRows?.first(where: { $0.id == merchantID }), row.editable else {
             hub.say(C("上一次修改还在确认中，请稍后再试", "Your last change is still being confirmed. Try again shortly"), haptic: .warning)
             return false

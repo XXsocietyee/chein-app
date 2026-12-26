@@ -140,6 +140,24 @@ class MarketingPage(unittest.TestCase):
         self.assertLess(failed.index("await data.settingsMarketing()"), failed.index("writing = nil"))
         self.assertLess(failed.index("== on {"), failed.index('phase = "failed"'))
 
+    def test_read_only_while_the_server_cannot_confirm_a_change(self):
+        page = read(L15 / "MarketingScreen.swift")
+        self.assertIn("var readOnly: Bool { L15SettingsSource.data?.settingsMarketingWritable == false }", page)
+        row = func_body(page, "@ViewBuilder private func toggle(")
+        self.assertLess(row.index("AccountRow(title: title"), row.index("} else {"))
+        self.assertIn("data.settingsMarketingWritable, writing == nil", func_body(page, "fileprivate func write("))
+        live = read(ROOT / "App/CheinDataL15SettingsLive.swift")
+        self.assertIn("ShezhiMarketingIndexPageModel.routeIsLive(ShezhiMarketingIndexPageModel.resultPath)",
+                      func_body(live, "var settingsMarketingWritable: Bool"))
+        # Why: the write asks the result route before it sends anything.
+        service = func_body(read(ROOT / "Core/AccountComplianceService.swift"), "public func setMarketing(")
+        self.assertLess(service.index("let prior=try await client.result("), service.index("try await client.write("))
+
+    def test_a_live_failure_never_blames_the_network(self):
+        page = read(L15 / "MarketingScreen.swift")
+        blamed = page.index('C("营销同意状态未更新：网络超时')
+        self.assertIn("L15SettingsSource.data == nil", page[blamed - 80:blamed])
+
     def test_saved_needs_the_new_value_in_the_servers_list(self):
         body = func_body(read(ROOT / "App/CheinDataL15SettingsLive.swift"), "func settingsSetMarketing(")
         self.assertLess(body.index("saved.value(channel) == on"), body.index("return .saved("))

@@ -313,6 +313,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
 
     // 营销消息与优惠券
     func settingsMarketing() async -> CheinLoad<[L15SettingsMerchant]>
+    /// False while the server has no route that proves a change: the page shows what it holds and offers no switch.
+    var settingsMarketingWritable: Bool { get }
     func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite
 
     // 隐私保护
@@ -371,6 +373,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
 
 public extension L15SettingsData {
     func settingsAboutNow() -> L15SettingsAbout? { nil }
+    var settingsMarketingWritable: Bool { true }
     var privacyMediaOffered: Bool { true }
     func deregisterClosed() {}
     func deregisterResumed() -> Bool { false }
