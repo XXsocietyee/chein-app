@@ -88,7 +88,7 @@ struct PassportPage: View {
                     streak.padding(.top, 14)
                     mist.padding(.top, 24)
                 default:
-                    streak.padding(.top, 14)
+                    if Self.knowsGrowth(live) { streak.padding(.top, 14) }
                     if isLive == false { book.padding(.top, 24) }
                     stats.padding(.top, 26)
                     mine
@@ -334,20 +334,23 @@ struct PassportPage: View {
                     }
                 }
             }
-            streakBar
-            HStack(spacing: CheinRadius.s / 2) {
-                ForEach(0..<7, id: \.self) { index in
-                    let on = dayOn(index)
-                    Text(weekday(index))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
-                        .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
-                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
-                        .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
+            // Without a streak the walked days are not known: an unlit week would say "not walked".
+            if Self.knowsWeek(live) {
+                streakBar
+                HStack(spacing: CheinRadius.s / 2) {
+                    ForEach(0..<7, id: \.self) { index in
+                        let on = dayOn(index)
+                        Text(weekday(index))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
+                            .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
+                            .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
+                            .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
+                            .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
+                    }
                 }
+                .padding(.top, CheinRadius.xs / 4)
             }
-            .padding(.top, CheinRadius.xs / 4)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
@@ -398,6 +401,18 @@ struct PassportPage: View {
         guard let live else { return L04Copy.expLeft }
         guard let exp = live.experience else { return nil }
         return CheinCopy(zh: "\(exp) EXP", en: "\(exp) XP")
+    }
+
+    /// The growth center is a second read; when it fails the passport still shows, without what only it knows.
+    /// nil is the prototype, which has every value.
+    static func knowsWeek(_ live: L04LiveSummary?) -> Bool {
+        guard let live else { return true }
+        return live.streakDays != nil
+    }
+
+    static func knowsGrowth(_ live: L04LiveSummary?) -> Bool {
+        guard let live else { return true }
+        return live.streakDays != nil || live.level != nil || live.experience != nil
     }
 
     /// Monday = 0, in Asia/Shanghai like the server's day boundary.

@@ -66,3 +66,17 @@ private func record(share: String?, places: [L04LiveRecordPlace] = [], medals: [
     #expect(L04RecordWire.setOut(ms, startKnown: false, zone: shanghai)?.zh == "2026年12月1日")
     #expect(L04RecordWire.setOut(0, zone: shanghai) == nil)
 }
+
+/// The growth read failed: no unlit week and no empty streak card. A streak of 0 is known and shows.
+@MainActor @Test func passportShowsNoWeekItDoesNotKnow() {
+    let totals = L04LiveSummary(trips: 3, shops: 1, days: 2, kilometers: 4)
+    #expect(PassportPage.knowsWeek(totals) == false)
+    #expect(PassportPage.knowsGrowth(totals) == false)
+    let level = L04LiveSummary(trips: 3, shops: 1, days: 2, kilometers: 4, level: 2)
+    #expect(PassportPage.knowsWeek(level) == false)
+    #expect(PassportPage.knowsGrowth(level))
+    let newcomer = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0, streakDays: 0)
+    #expect(PassportPage.knowsWeek(newcomer))
+    #expect(PassportPage.knowsGrowth(newcomer))
+    #expect(PassportPage.knowsWeek(nil))
+}
