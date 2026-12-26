@@ -279,8 +279,7 @@ final class L01FrameLive: L01FrameData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// nearby-1226: with an area known (the area chosen on the map, or the one device fix 附近 made), 附近活动 reads the
-    /// activities around it (`api/roam/entry/nearby`, as the mini-program's roam tab does). Without an area, or when that
+    /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it (`api/roam/entry/nearby`, as the mini-program's roam tab does). Without an area, or when that
     /// read fails, QA-206: the open activities of `homeFeedReader` .nearby (read without a city), guests included; the
     /// public activity list is the last fallback. `nil` = every read failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
