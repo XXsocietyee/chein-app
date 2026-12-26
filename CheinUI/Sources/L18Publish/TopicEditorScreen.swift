@@ -1132,6 +1132,21 @@ struct TopicEditorScreen: View {
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
                     }
+                    // Live 商家招商 (openMerchantPool) and 俱乐部承接 (openClubPool, city routes without an owning club).
+                    if livePublish, let open = liveMerchantPool {
+                        sectionHead(c("商家招商", "Merchant recruitment"), missing: 0, target: "")
+                        group {
+                            toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: liveFlagBinding(open, \.merchantPool))
+                        }
+                        .l18TopicRise(2)
+                    }
+                    if livePublish, let lead = liveClubLead {
+                        sectionHead(c("俱乐部承接", "Club takeover"), missing: 0, target: "")
+                        group {
+                            toggleRow("person.2", c("邀请俱乐部带队", "Invite a club to lead"), isOn: liveFlagBinding(lead, \.clubLead))
+                        }
+                        .l18TopicRise(3)
+                    }
                     // Live 玩家组队 (teamMode, teamMaxMembers): city routes, when the stored values are ones the page can show.
                     if livePublish, let team = liveTeam {
                         sectionHead(c("玩家组队", "Player teams"), missing: 0, target: "")
@@ -4769,6 +4784,28 @@ struct TopicEditorScreen: View {
                 }
             }
         }
+    }
+
+    private var liveMerchantPool: Bool? {
+        guard liveSend != nil, let was = liveStored.merchantPool else { return nil }
+        return form.theme?.merchantPool ?? was
+    }
+
+    /// 邀请俱乐部带队: city routes with no owning club chosen on the page.
+    private var liveClubLead: Bool? {
+        guard liveSend != nil, form.playMode == 1, form.club.isEmpty, let was = liveStored.clubLead else { return nil }
+        return form.theme?.clubLead ?? was
+    }
+
+    private func liveFlagBinding(_ shown: Bool, _ key: WritableKeyPath<L18TopicThemeEdits, Bool?>) -> Binding<Bool> {
+        Binding(get: { shown }, set: { on in
+            lockOr {
+                var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+                edits[keyPath: key] = on
+                withAnimation(CheinMotion.pop) { form.theme = edits }
+                markDirty()
+            }
+        })
     }
 
     /// 玩家组队 to show: nil hides it (a free-explore route, or stored values the page can't show).

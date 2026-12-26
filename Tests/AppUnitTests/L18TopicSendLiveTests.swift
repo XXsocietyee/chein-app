@@ -1646,3 +1646,27 @@ private func topicThemePage(_ theme: String?) -> Data {
     #expect(odd.preserved["teamMode"] == nil)
     #expect(odd.preserved["teamMaxMembers"] == .number(9))
 }
+
+@MainActor @Test func merchantAndClubLeadChangeOnlyWhatThePageSet() {
+    var wire = topicSendStoredRoute()
+    wire.openMerchantPool = true
+    #expect(L18PublishLive.l18StoredTheme(wire).merchantPool == true)
+    #expect(L18PublishLive.l18StoredTheme(wire).clubLead == false)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clubLead":false}"#), chapterIDs: [])
+    #expect(wire.openMerchantPool == true)
+    #expect(wire.preserved["openClubPool"] == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"merchantPool":false,"clubLead":true}"#), chapterIDs: [])
+    #expect(wire.openMerchantPool == false)
+    #expect(wire.preserved["openClubPool"] == .number(1))
+
+    // A future club-lead value, or a route with an owning club: never replaced.
+    var odd = topicSendStoredRoute()
+    odd.preserved["openClubPool"] = .number(2)
+    #expect(L18PublishLive.l18StoredTheme(odd).clubLead == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"clubLead":true}"#), chapterIDs: [])
+    #expect(odd.preserved["openClubPool"] == .number(2))
+    var owned = topicSendStoredRoute()
+    owned.clubID = 8
+    L18PublishLive.l18ApplyTheme(&owned, page: topicThemePage(#"{"clubLead":true}"#), chapterIDs: [])
+    #expect(owned.preserved["openClubPool"] == nil)
+}

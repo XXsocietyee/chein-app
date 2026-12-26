@@ -84,11 +84,18 @@ public struct L18TopicThemeEdits: Codable, Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
     public var look: L18TopicLookEdits?
     public var team: L18TopicTeam?
+    /// 开放给商家承接 (`openMerchantPool`).
+    public var merchantPool: Bool?
+    /// 邀请俱乐部带队 (`openClubPool`).
+    public var clubLead: Bool?
 
-    public init(clearRule: L18TopicClearRule? = nil, look: L18TopicLookEdits? = nil, team: L18TopicTeam? = nil) {
+    public init(clearRule: L18TopicClearRule? = nil, look: L18TopicLookEdits? = nil, team: L18TopicTeam? = nil,
+                merchantPool: Bool? = nil, clubLead: Bool? = nil) {
         self.clearRule = clearRule
         self.look = look
         self.team = team
+        self.merchantPool = merchantPool
+        self.clubLead = clubLead
     }
 }
 
@@ -98,17 +105,24 @@ public struct L18TopicStoredTheme: Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
     public var look: L18TopicLook?
     public var team: L18TopicTeam?
+    public var merchantPool: Bool?
+    /// Nil also when the route has an owning club (only a route without one is offered to club leads).
+    public var clubLead: Bool?
 
-    public init(clearRule: L18TopicClearRule?, look: L18TopicLook? = nil, team: L18TopicTeam? = nil) {
+    public init(clearRule: L18TopicClearRule?, look: L18TopicLook? = nil, team: L18TopicTeam? = nil,
+                merchantPool: Bool? = nil, clubLead: Bool? = nil) {
         self.clearRule = clearRule
         self.look = look
         self.team = team
+        self.merchantPool = merchantPool
+        self.clubLead = clubLead
     }
 
     /// A new route: the editor's own defaults.
-    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop, look: .newRoute, team: .newRoute)
+    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop, look: .newRoute, team: .newRoute,
+                                                     merchantPool: false, clubLead: false)
     /// Nothing read: every control is hidden.
-    public static let unknown = L18TopicStoredTheme(clearRule: nil, look: nil, team: nil)
+    public static let unknown = L18TopicStoredTheme(clearRule: nil)
 }
 
 enum L18TopicThemeRules {

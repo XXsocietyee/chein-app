@@ -1284,7 +1284,19 @@ extension L18PublishLive {
 
     /// The theme values the page can show of a stored route (a value it can't show is nil: the page hides its control).
     static func l18StoredTheme(_ wire: ProjectEditDraft) -> L18TopicStoredTheme {
-        L18TopicStoredTheme(clearRule: l18ClearRule(wire), look: l18Look(wire.preserved), team: l18Team(wire))
+        L18TopicStoredTheme(clearRule: l18ClearRule(wire), look: l18Look(wire.preserved), team: l18Team(wire),
+                            merchantPool: l18MerchantPool(wire), clubLead: l18ClubLead(wire))
+    }
+
+    /// 开放给商家承接 as the editor read it (`merchantStatus`); never on a merchant's own route.
+    static func l18MerchantPool(_ wire: ProjectEditDraft) -> Bool? {
+        wire.owner == .merchant ? nil : wire.openMerchantPool
+    }
+
+    /// 邀请俱乐部带队 as stored: only on a city route without an owning club, with a stored value of 0, 1 or none.
+    static func l18ClubLead(_ wire: ProjectEditDraft) -> Bool? {
+        guard ProjectClubLead.isEligible(wire), ProjectClubLead.supportsEditing(wire) else { return nil }
+        return ProjectClubLead.isSelected(wire)
     }
 
     /// 玩家组队 as stored: nil on a free-explore route or when a stored value is outside what the server keeps.
@@ -1365,6 +1377,10 @@ extension L18PublishLive {
             l18ApplyLook(look, to: &preserved, chapterIDs: chapterIDs)
             wire.preserved[ProjectEditLook.key] = preserved[ProjectEditLook.key]
         }
+        if let open = edits.merchantPool, let was = l18MerchantPool(wire), open != was { wire.openMerchantPool = open }
+        // A route given an owning club on the page is no longer offered to club leads (`openClubPool` goes out as 0).
+        if let lead = edits.clubLead, let was = l18ClubLead(wire), lead != was,
+           let changed = try? ProjectClubLead.applying(lead, to: wire) { wire = changed }
         if let team = edits.team, let was = l18Team(wire) {
             // Each key only when it differs; the size only while teams are on.
             if team.mode != was.mode, L18TopicTeam.modes.contains(team.mode) { wire.preserved["teamMode"] = .number(Decimal(team.mode)) }
