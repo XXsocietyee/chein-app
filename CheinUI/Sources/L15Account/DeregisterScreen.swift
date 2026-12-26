@@ -392,22 +392,24 @@ struct DeregisterScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(ended
                 ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted early in the morning. You can still cancel before then.")
-                : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can withdraw the request before the cooling-off period ends")))
+                : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can cancel the request before the cooling-off period ends")))
                 .font(.chein(.subhead))
                 .lineSpacing(DeregisterMetrics.lineGap)
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             // proto .member-kv: 9 pt rows under a .5 pt --line, tabular semibold value.
-            HStack {
+            // At accessibility sizes the time stands under its name; beside it both had a few characters per line.
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 Text(hub.text(ended ? C("冷静期结束时间", "Cooling-off period ends") : C("预计执行时间", "Estimated deletion time")))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: AccountMetrics.tight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(liveExecuteAfter ?? (L15SettingsSource.data != nil ? "—" : ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
                     .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, AccountMetrics.hair + 1)
             .overlay(alignment: .top) {
@@ -440,8 +442,8 @@ struct DeregisterScreen: View {
             if phase == "cancel-error" {
                 AccountBanner(
                     tone: .plain,
-                    text: C("撤销没有完成", "Withdrawal didn't finish"),
-                    detail: C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish"),
+                    text: C("撤销没有完成", "Cancellation didn't finish"),
+                    detail: C("网络异常，撤销申请没有完成", "Network error. The request wasn't canceled"),
                     actionTitle: C("重试", "Retry"),
                     busy: formBusy,
                     glyph: "exclamationmark.triangle"
@@ -452,7 +454,7 @@ struct DeregisterScreen: View {
             }
             Button {
                 let fail: CheinCopy? = phase == "cancel-error"
-                    ? C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish")
+                    ? C("网络异常，撤销申请没有完成", "Network error. The request wasn't canceled")
                     : nil
                 deck.danger(.cancelDeletion(failOnce: fail) {
                     await self.performCancel()
@@ -510,7 +512,7 @@ struct DeregisterScreen: View {
                 if let liveBlockers {
                     // The server names the reason, not a page: a line without an arrow. 我已处理，重新检查 checks again.
                     ForEach(liveBlockers.indices, id: \.self) { index in
-                        blockedRow(title: C(liveBlockers[index], liveBlockers[index]), subtitle: nil, action: nil)
+                        blockedRow(title: DeregisterReason.copy(liveBlockers[index]), subtitle: nil, action: nil)
                     }
                 } else if L15SettingsSource.data == nil {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Withdraw it, then apply"), action: { hub.go(CheinLink.to("withdraw-history")) })
@@ -751,7 +753,7 @@ struct DeregisterScreen: View {
 
     private var codeButton: String {
         if cooldown > 0 { return "\(cooldown)s" }
-        return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get verification code"))
+        return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get code"))
     }
 
     private func sendCode() {
@@ -853,5 +855,27 @@ extension DeregisterScreen {
             next = "error"
         }
         withAnimation(CheinMotion.pop) { phase = next }
+    }
+}
+
+/// The reasons why an account cannot be deleted yet: the server's fixed Chinese sentences
+/// (`AccountDeregistrationServiceImpl.collectBlockers`), with their English for the English page.
+enum DeregisterReason {
+    static let english: [String: String] = [
+        "账户余额未处理": "Your account still has a balance",
+        "存在处理中的提现，请等到账后再申请注销": "A withdrawal is in progress. Apply again once it has arrived",
+        "存在待审核的银行提现，请等到账后再申请注销": "A bank withdrawal is waiting for review. Apply again once it has arrived",
+        "持有商家身份，请先处理商家业务": "You hold a merchant role. Close the merchant business first",
+        "持有俱乐部身份，请先处理俱乐部业务": "You hold a club role. Close the club business first",
+        "存在处理中的退款，请等到账后再申请注销": "A refund is in progress. Apply again once it has arrived",
+        "存在待支付或退款处理中的通行证订单，请完成后再申请注销": "A pass order is unpaid or being refunded. Finish it first",
+        "存在进行中订单或退款": "An order or refund is in progress",
+        "存在待支付或未核销的有效报名": "A sign-up is unpaid or unredeemed",
+        "账号已并入另一个仍在使用的账号": "This account was merged into another account in use"
+    ]
+
+    /// A sentence that is not in the list stays as sent: the reason is never left out.
+    static func copy(_ reason: String) -> CheinCopy {
+        C(reason, english[reason] ?? reason)
     }
 }
