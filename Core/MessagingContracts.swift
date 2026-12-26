@@ -312,7 +312,9 @@ public struct MessagingCard: Equatable {
             return result.isEmpty ? nil : result
         }
         let title = text(j["title"]) ?? text(fallbackTitle)
-        let subtitle = text(j["sub"]), meta = text(j["meta"])
+        // Row 3 of server-notices-1226: a team status card (InAppNotifyChannel `teamStatus`) carries the team's name only
+        // as `teamTitle` and no team id, so it names the team and opens nothing.
+        let subtitle = text(j["sub"]) ?? (type == "teamStatus" ? text(j["teamTitle"]) : nil), meta = text(j["meta"])
         guard title != nil || subtitle != nil || meta != nil || !labels.isEmpty
                 || result != nil || text(j["action"]) != nil || broadcastID != nil else { return nil }
         return Self(kind: .generic, title: title, subtitle: subtitle, meta: meta, topicID: nil,
