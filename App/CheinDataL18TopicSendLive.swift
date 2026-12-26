@@ -151,6 +151,8 @@ extension L18PublishLive {
         guard session.projectEditorIsConfigured else { return .failed }
         if let topicID {
             guard let target = await l18Target(session, topicID: topicID) else { return .failed }
+            let memory: String = l18MemoryKey(topicID, session)
+            Self.l18NoteUnsure(memory, target)
             if target.isLocked { await target.resolveStaleUpdate() }
             await l18ContinueIfAcknowledged(target)
             guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
@@ -162,6 +164,7 @@ extension L18PublishLive {
             // A pass route needs its owned club (the server refuses it at the first save); registration is not needed
             // for a cloud draft.
             guard !(draft.pass && draft.clubID == nil), await l18SaveCloud(wire, on: target) else {
+                Self.l18NoteUnsure(memory, target)
                 return .saved(.device, topicID: topicID)
             }
             await l18ContinueIfAcknowledged(target)
@@ -310,6 +313,8 @@ extension L18PublishLive {
         guard let target = await l18Target(session, topicID: topicID) else {
             return .failed(step: .publish, topicID: topicID, network: false, message: Self.l18Text("projectRemote.stale"))
         }
+        let memory: String = l18MemoryKey(topicID, session)
+        Self.l18NoteUnsure(memory, target)
         if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
         // An update without an answer (production has no request read-back): settled by reading the topic again.
         if target.isLocked { await target.resolveStaleUpdate() }
@@ -355,6 +360,7 @@ extension L18PublishLive {
             if !target.issues.isEmpty { return .invalid(missing: Self.l18Labels(target.issues)) }
             guard let confirmation = target.confirmation else { return .blocked(message: Self.l18Text(target.messageKey)) }
             await target.confirm(confirmation)
+            Self.l18NoteUnsure(memory, target)
             switch target.state {
             case .acknowledged:
                 await l18ContinueIfAcknowledged(target)
@@ -434,7 +440,10 @@ extension L18PublishLive {
         guard let baseline = target.snapshot, target.canSaveCloudDraft else { return false }
         var wire = baseline.draft
         Self.l18Dates(&wire, force: true)
-        guard await l18SaveCloud(wire, on: target) else { return false }
+        guard await l18SaveCloud(wire, on: target) else {
+            Self.l18NoteUnsure(l18MemoryKey(topicID, session), target)
+            return false
+        }
         // This save numbers the rows again too.
         await l18ContinueIfAcknowledged(target)
         if let stored = target.snapshot?.draft {
@@ -626,6 +635,8 @@ extension L18PublishLive {
         editor.synchronizeSession()
         let readBefore: Bool = editor.snapshot != nil && editor.state != .blocked
         let target: ProjectEditCoordinator = await l18Loaded(editor)
+        let memory: String = l18MemoryKey(topicID, session)
+        Self.l18NoteUnsure(memory, target)
         // A change whose answer was lost is settled first; then the page opens on the server's own copy, never on the
         // one read earlier in this app run (QA-485).
         if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
@@ -646,8 +657,9 @@ extension L18PublishLive {
             seed.page = Self.l18Page(envelope.draft)
             seed.pageSaved = Self.l18PageSaved(envelope.draft)
         }
-        // The page starts again from what the server has.
-        L18TopicRowMemory.written[l18MemoryKey(topicID, session)] = nil
+        // The page starts again from what the server has; a change still unsettled keeps the next save on the stored copy.
+        L18TopicRowMemory.written[memory] = nil
+        if !target.isLocked, target.state != .acknowledged { L18TopicRowMemory.unsure.remove(memory) }
         return .loaded(seed)
     }
 }
@@ -662,6 +674,9 @@ extension L18PublishLive {
     /// The page as the server last acknowledged it in this visit: what the next save compares with, so a value set
     /// back to the one the page opened with is a change again. Opening the page clears it.
     static var written: [String: L18TopicDraft] = [:]
+    /// Topics with a write whose outcome was unknown (it may have arrived) since the page last wrote with an answer or
+    /// was opened fresh: the next save compares the page with the stored copy, not with `written` or `loaded`.
+    static var unsure: Set<String> = []
 }
 
 extension L18PublishLive {
@@ -713,7 +728,24 @@ extension L18PublishLive {
                      written: Bool = true) {
         let keyed: L18TopicDraft = Self.l18Rekeyed(draft, l18Rows(topicID: topicID, session: session))
         l18NoteRows(Self.l18Learn(page: keyed, sent: sent, stored: stored), topicID: topicID, session: session)
-        if written { L18TopicRowMemory.written[l18MemoryKey(topicID, session)] = draft }
+        if written {
+            L18TopicRowMemory.written[l18MemoryKey(topicID, session)] = draft
+            L18TopicRowMemory.unsure.remove(l18MemoryKey(topicID, session))
+        }
+    }
+
+    /// Marks `key` when `editor` holds a write without a known outcome. Settling it later (`resolveStaleUpdate`,
+    /// `checkOutcome`) leaves the mark: the settled write may hold other text than the page compares with.
+    static func l18NoteUnsure(_ key: String, _ editor: ProjectEditCoordinator) {
+        if editor.isLocked || editor.state == .unknown { L18TopicRowMemory.unsure.insert(key) }
+    }
+
+    /// What a save compares the page with, under the stored rows' keys: the page this visit last wrote, else `loaded`,
+    /// else (and always while an outcome was unknown) the stored draft read back in the page's shape.
+    static func l18Reference(written: L18TopicDraft?, loaded: L18TopicDraft?, unsure: Bool, stored: ProjectEditDraft,
+                             rows: [String: String], settled: [String: String]) -> L18TopicDraft {
+        guard !unsure, let visit = written ?? loaded else { return l18Draft(from: stored) }
+        return l18Rekeyed(l18Rekeyed(visit, rows), settled)
     }
 
     func l18NoteRows(_ learned: [String: String], topicID: Int, session: AppSession) {
@@ -834,7 +866,9 @@ extension L18PublishLive {
     /// The page's change on a stored route: every stored value whose page field still equals what the page loaded is
     /// kept, so content the page can't show (or shows rounded) is never overwritten and unchanged chapters, stops and
     /// tickets keep their server ids. The page is compared with what this visit last wrote, else with `loaded`, the page's
-    /// own echo of an opened route, else with the stored draft read back in the page's shape.
+    /// own echo of an opened route, else with the stored draft read back in the page's shape. After a write whose outcome
+    /// was unknown it is always the stored draft (the server's copy once that write is settled), until the next write
+    /// with an answer or a fresh opening.
     func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
                     coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft? {
         let rows: [String: String] = baseline.topicID.map { l18Rows(topicID: $0, session: session) } ?? [:]
@@ -844,8 +878,11 @@ extension L18PublishLive {
         if let topicID = baseline.topicID { l18NoteRows(settled, topicID: topicID, session: session) }
         guard let fresh = await l18Wire(keyed, baseline: baseline, coordinator: coordinator, session: session) else { return nil }
         // Under the same keys, so an unchanged row still reads as unchanged after a save.
-        let written: L18TopicDraft? = baseline.topicID.flatMap { L18TopicRowMemory.written[l18MemoryKey($0, session)] }
-        let reference: L18TopicDraft = (written ?? loaded).map { Self.l18Rekeyed(Self.l18Rekeyed($0, rows), settled) } ?? Self.l18Draft(from: baseline.draft)
+        let memory: String? = baseline.topicID.map { l18MemoryKey($0, session) }
+        let written: L18TopicDraft? = memory.flatMap { L18TopicRowMemory.written[$0] }
+        let unsure: Bool = memory.map { L18TopicRowMemory.unsure.contains($0) } ?? false
+        let reference: L18TopicDraft = Self.l18Reference(written: written, loaded: loaded, unsure: unsure, stored: baseline.draft,
+                                                         rows: rows, settled: settled)
         return Self.l18Merge(page: keyed, loaded: reference, baseline: baseline.draft, fresh: fresh)
     }
 
