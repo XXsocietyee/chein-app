@@ -137,6 +137,16 @@ final class L02Session: ObservableObject {
         }
     }
 
+    /// u3-allin2-1226: the top frame becomes another page in place (same token, so no extra push or back step).
+    func replaceFrame(_ id: String, params: [String: String]) {
+        guard var last = stack.last else { return }
+        last.id = CheinLink.to(id)
+        last.state = "normal"
+        last.params = params
+        route = last.id
+        stack[stack.count - 1] = last
+    }
+
     func replaceState(_ state: String) {
         guard var last = stack.last else { return }
         last.state = state

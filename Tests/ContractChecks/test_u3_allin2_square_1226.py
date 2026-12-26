@@ -1,0 +1,65 @@
+"""UI-3 (12-26): all-in 2, area square (handoff/review-1222/u3-allin-1226/brief.md, third group; open points of #1317).
+Source guards: there is no Swift compiler here."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+L02 = ROOT / 'CheinUI/Sources/L02Discover'
+APP = ROOT / 'App'
+
+
+def read(path):
+    return path.read_text(encoding='utf-8')
+
+
+def strip_comments(source):
+    source = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
+    return re.sub(r'//[^\n]*', '', source)
+
+
+def between(source, start, end):
+    assert start in source, start
+    return source.split(start, 1)[1].split(end, 1)[0]
+
+
+class SquareHandsLivePostToPostDetail(unittest.TestCase):
+    def setUp(self):
+        self.page = strip_comments(read(L02 / 'Square.swift'))
+
+    def test_loaded_live_post_replaces_the_frame_with_post_detail(self):
+        loaded = between(self.page, 'case .loaded(let post):', 'case .empty:')
+        self.assertIn('var next: [String: String] = ["id": post.id]', loaded)
+        self.assertIn('if post.legacy { next["generation"] = "legacy" }', loaded)
+        self.assertIn('session.replaceFrame("post-detail", params: next)', loaded)
+        self.assertNotIn('livePost = post', loaded)
+
+    def test_no_not_available_message_is_left(self):
+        self.assertNotIn('notLiveYet', self.page)
+        self.assertNotIn('暂时还不能用', self.page)
+        self.assertNotIn("isn't available yet", self.page)
+
+    def test_replace_frame_keeps_the_token(self):
+        session = strip_comments(read(L02 / 'Session.swift'))
+        body = between(session, 'func replaceFrame(_ id: String, params: [String: String]) {', '\n    }\n')
+        self.assertIn('last.id = CheinLink.to(id)', body)
+        self.assertIn('last.params = params', body)
+        self.assertNotIn('token', body)
+        self.assertIn('stack[stack.count - 1] = last', body)
+
+    def test_live_reader_says_which_generation(self):
+        data = strip_comments(read(L02 / 'L02DiscoverSocialData.swift'))
+        self.assertIn('public let legacy: Bool', between(data, 'public struct L02LiveSquarePost', 'public struct L02LiveSquareComment'))
+        live = strip_comments(read(APP / 'CheinDataL02DiscoverSocialLive.swift'))
+        read_post = between(live, 'func squarePost(id: String?) async', 'func squareLike(')
+        self.assertIn('legacy: post.generation == .legacySquare', read_post)
+
+    def test_live_search_never_opens_square_for_a_post(self):
+        # Live search kinds have no post (Core GlobalSearchKind); a post result is a sample and keeps square.
+        core = read(ROOT / 'Core/SearchMapContracts.swift')
+        kinds = between(core, 'public enum GlobalSearchKind', '}')
+        self.assertNotIn('post', kinds)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -70,7 +70,8 @@ import L06Messages
             id: String(post.id), author: Self.name(post.nickname), when: post.createTime, text: post.contents ?? "",
             imageURLs: post.images, likes: post.likeCount ?? 0, liked: post.isLiked == 1,
             commentTotal: post.commentCount ?? rows.count, mine: me > 0 && post.memberID == me,
-            comments: comments, commentsFailed: commentsFailed, authorID: post.memberID > 0 ? post.memberID : nil))
+            comments: comments, commentsFailed: commentsFailed, authorID: post.memberID > 0 ? post.memberID : nil,
+            legacy: post.generation == .legacySquare))
     }
 
     func squareLike(postID: String, on: Bool) async -> L02LiveWrite {
