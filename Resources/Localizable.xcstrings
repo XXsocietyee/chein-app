@@ -280419,23 +280419,6 @@
         }
       }
     },
-    "playTools.pref.bgm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Background music"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "背景音乐"
-          }
-        }
-      }
-    },
     "playTools.pref.motion": {
       "extractionState": "manual",
       "localizations": {
