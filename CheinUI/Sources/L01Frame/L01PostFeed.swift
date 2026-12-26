@@ -792,6 +792,8 @@ struct L01ThreadCard: View {
                     Image(systemName: on ? "checkmark" : "plus")
                         .font(.chein(.caption, weight: .heavy))
                         .imageScale(.small)
+                        // A fixed 18 pt circle: its sign stops growing at .xxxLarge (now on every live card with 「+」).
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
                         .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
                         .background(on ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
@@ -1999,7 +2001,7 @@ public enum L01FeedLanes {
             last[chosen] = entry.paging
             if let row = entry.row, seen.insert(row.id).inserted { rows.append(row) }
         }
-        let ended: [Bool] = (0..<2).map { index in
+        let ended: [Bool] = (0..<2).map { (index: Int) -> Bool in
             guard let lane = lanes[index] else { return true }
             return taken[index] >= lane.entries.count && !lane.continues
         }
