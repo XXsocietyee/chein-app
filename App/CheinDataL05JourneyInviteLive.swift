@@ -59,7 +59,12 @@ import L05Journey
     func l05TakeLanding() -> (any L05InviteLanding)? {
         guard let session, let link = landing.take(owner: Self.owner(session)), let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
-        let model = PlayerJourneyLandingModel(link: link, source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneyLandingModel(link: link, source: source, token: { [weak session] in session?.token },
+                                              onSignInExpired: { [weak session] credential in
+            // The app's own expiry: the open page stays and shows its signed-out state with 登录.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         let live = L05InviteLandingLive(model: model, link: link, signedIn: { [weak session] in
             guard let token = session?.token else { return false }
             return AuthRequestBuilder.isValidToken(token)

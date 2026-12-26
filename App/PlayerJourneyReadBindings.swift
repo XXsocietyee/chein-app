@@ -212,11 +212,15 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// G8-J (MP landing/index.js:150-155 `requireLogin(...).then(ok => run())`): the claim tapped while signed out runs
     /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
     @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?
+    /// Gets the credential of a claim the server answered 401 (the saved sign-in ended). Nil: the refusal is shown.
+    @ObservationIgnored private let onSignInExpired: (@MainActor (String) -> Void)?
 
-    init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?) {
+    init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?,
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
         self.link = link
         self.source = source
         self.token = token
+        self.onSignInExpired = onSignInExpired
     }
 
     /// Counts the reads: only the newest one draws (a guest's read may still run when the saved sign-in comes back).
@@ -283,6 +287,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             do {
                 // JLAND-r11-2: sent live; the kept request id is resent for 查询领取结果 (MP landing/index.js:201-215).
                 let envelope = try await source.giftClaimLive(token: link.token, requestID: requestID, sessionToken: session)
+                if endedSignIn(envelope, credential: session) { return }
                 applyClaim(JourneyLandingClaim.gift(envelope, targetID: target.map(\.id)))
             } catch {
                 // Refused before send: keep the request id. Do not draw a claimed gift.
@@ -292,6 +297,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             // The saved request id is reused for 查询领取结果 (MP `savedRequestId('seat', token)`, landing/index.js:172).
             do {
                 let envelope = try await source.seatClaim(token: link.token, sessionToken: session)
+                if endedSignIn(envelope, credential: session) { return }
                 applyClaim(JourneyLandingClaim.seat(envelope, canBuyOwn: link.activityID != nil || link.topicID != nil))
             } catch {
                 markClaimBusy(false)
@@ -299,6 +305,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
         case .view, .buyOwn, .enterRun:
             markClaimBusy(false)
         }
+    }
+
+    /// A 401 is not a refusal of the claim: the button stays, and the player signs in and claims again.
+    private func endedSignIn(_ envelope: JourneyEnvelope, credential: String) -> Bool {
+        guard let onSignInExpired, envelope.code == "401" || envelope.httpStatus == 401 else { return false }
+        markClaimBusy(false)
+        onSignInExpired(credential)
+        return true
     }
 
     private var retainedGiftKey: String?
