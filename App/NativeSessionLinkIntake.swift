@@ -89,7 +89,11 @@ import SwiftUI
 
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
-        if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+        if case .publicMerchant = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
             // links-next-1224: a team code opens 我的队伍 with its invitation sheet, not the old team screen.
             session.dismissNativeEntry()
             landing = nil
@@ -214,6 +218,10 @@ enum NativeSessionLinkPage {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
         case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
+        // QA-554: a shop is a member in 1.0, so its code opens the native member page. A code with only the shop's own
+        // number names no member; the entry sheet says it can't be opened.
+        case .publicMerchant(.ownerMemberID(let owner)):
+            return CheinOpenRequest(page: "member-profile", params: ["id": String(owner.rawValue)])
         default: return nil
         }
     }

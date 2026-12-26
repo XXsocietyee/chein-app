@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// No tracking provider is approved in the current app. Never simulate successful cleanup.
@@ -80,8 +81,11 @@ struct NativeEntryPageLeaves: PreferenceKey {
                         } else {
                             SessionTeamDetailView(lookup: .invitation(route.code)).id(session.teamViewIdentity)
                         }
-                    case .publicMerchant(let target):
-                        PublicMerchantHomeView(target: target, context: session.publicMerchantHomeContext).id(session.sessionRevision)
+                    case .publicMerchant(.ownerMemberID(let owner)):
+                        SessionMemberPage(memberID: owner.rawValue).id(session.sessionRevision)
+                    case .publicMerchant(.legacyMerchantRowID):
+                        // QA-554: only the shop's own number, and 1.0 has neither a shop page nor a read that names its member.
+                        NativeRouteErrorView(failure: .cannotOpen, goHome: { session.dismissNativeEntry(); goHome() })
                     case .content(let target):
                         AuditedContentEntry(target: target, session: session, goHome: goHome)
                     case .miniProgramPage(let link):
