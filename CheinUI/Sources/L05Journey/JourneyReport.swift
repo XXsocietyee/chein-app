@@ -322,8 +322,9 @@ struct JourneyReportPage: View {
                 if hero != nil && !blocked { JourneyReportTopFade() }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Live and finished without a share link: no empty bar.
-                if !blocked && (!isLive || inProgress || report?.shareURL != nil) { cta }
+                // Live and finished without a share link and without a settle: no empty bar. A run of an activity
+                // without a topic has no share link, and its 结算 still opens.
+                if !blocked && (!isLive || inProgress || report?.shareURL != nil || settleLink != nil) { cta }
             }
         }
         .overlay {
