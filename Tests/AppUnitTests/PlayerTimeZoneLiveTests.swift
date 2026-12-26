@@ -345,3 +345,19 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(3)) == 3)
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(nil)) == 3)
 }
+
+/// QA-584: a pass started with one tap reads 进行中 on order-list / order-detail, while its state (and with it 申请退款)
+/// stays 未开始; neither field reads as before.
+@Test func aPassStartedWithOneTapReadsInProgress() throws {
+    func row(_ extra: String) throws -> ProfileOrder {
+        let json = #"{"id":41,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"cmsTopic":{"startDate":"2026-12-01","endDate":"2027-01-31"}"# + extra + "}"
+        return try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8))
+    }
+    let started = try row(#","playStartedAt":"2026-12-12 08:00:00""#)
+    #expect(L13LiveMap.status(started.historyState(now: nextMorning)) == .notStarted)
+    #expect(L13LiveMap.statusTag(started.historyTagKey(now: nextMorning))?.zh == "进行中")
+    #expect(started.startedByPlayOnly(now: nextMorning))
+    let neither = try row("")
+    #expect(L13LiveMap.statusTag(neither.historyTagKey(now: nextMorning))?.zh == "可使用")
+    #expect(!neither.startedByPlayOnly(now: nextMorning))
+}

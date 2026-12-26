@@ -1070,9 +1070,15 @@ struct L13OrderDetailPage: View {
             if let scanned = time(facts?.firstScanAt) ?? time(facts?.redeemedAt) {
                 steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: scanned, phase: .done))
             }
-            steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlaying, time: nil, phase: status == .completed ? .done : .current))
+            // Live: plain 游玩中; the sample step's 已核销 1/3 is no server fact.
+            steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlayingLive, time: nil, phase: status == .completed ? .done : .current))
         case .notStarted, .nonRefundable:
-            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
+            if facts?.playStarted == true {
+                // QA-584: started with one tap; `playStartedAt` is the newest run's start, so no time.
+                steps.append(L13TimelineStep(id: "play", title: L13Copy.stepPlayingLive, time: nil, phase: .current))
+            } else {
+                steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
+            }
         case .unknown:
             // No step the server has not stated.
             break

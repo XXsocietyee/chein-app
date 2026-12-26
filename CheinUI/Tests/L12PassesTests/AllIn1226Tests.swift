@@ -113,6 +113,7 @@ private func allIn1226Record(state: String, kind: String = "activity", verified:
             ("manualRefund", "人工售后", "Human after-sales support", 0),
             ("nonRefundable", "不可退款", "Non-refundable", 0),
             ("passEnded", "已结束", "Ended", 3),
+            ("playStarted", "进行中", "In progress", 2),
             ("pendingPayment", "待支付", "Awaiting payment", 0),
             ("unknown", "状态待确认", "Status pending", 0)
         ]

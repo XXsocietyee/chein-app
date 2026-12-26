@@ -490,6 +490,8 @@ final class L12PassesLive: L12PassesData {
         case "orderLifecycle.state.passEnded"?: return "passEnded"
         case "playerJourney.parity.state.activityCancelled"?: return "activityCancelled"
         case "profile.orderParity.refundApplication.review"?: return "refundReview"
+        // QA-584: started with one tap; the order state stays `.notStarted`, so the record keeps its cancel row.
+        case "orderLifecycle.state.inProgress"? where code == .notStarted: return "playStarted"
         default: return code.rawValue
         }
     }
