@@ -70,5 +70,14 @@ class Complaint(unittest.TestCase):
                          r'if historyFailed, history\.isEmpty \{[^}]*zh: "加载失败"')
 
 
+class Growth(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = read(L16 / "GrowthPages.swift")
+
+    def test_unread_badges_are_not_no_badges(self) -> None:
+        self.assertIn('phase == "normal" && live != nil && live?.badgeCount == nil', self.page)
+        self.assertIn('} else if phase == "error" || badgesUnread {', self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
