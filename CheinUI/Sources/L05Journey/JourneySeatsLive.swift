@@ -462,6 +462,14 @@ struct JourneySeatsLivePage: View {
             : AnyLayout(HStackLayout(spacing: CheinRadius.s))
     }
 
+    /// Who, the state, and until when: the value VoiceOver reads for an invited row.
+    private func spoken(_ row: L05SeatInvited) -> String {
+        let state: String = Self.kindLabel(row.kind).text(lang)
+        let until: String? = L05Day.copy(row.expires)?.text(lang)
+        let parts: [String?] = [row.who, state, until]
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func invitedRow(_ row: L05SeatInvited) -> some View {
         L05Group(inset: 6) {
             rowLayout {
@@ -483,7 +491,7 @@ struct JourneySeatsLivePage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(CheinCopy(zh: "第 \(row.no) 席", en: "Seat \(row.no)").text(lang)))
-                .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), L05Day.copy(row.expires)?.text(lang)].compactMap { $0 }.joined(separator: " · ")))
+                .accessibilityValue(Text(spoken(row)))
                 if row.canCancel {
                     L05LinkButton(title: CheinCopy(zh: "撤回", en: "Withdraw"), danger: true) { askWithdraw(row) }
                         .disabled(current?.writing == true && withdrawing == row.id)
