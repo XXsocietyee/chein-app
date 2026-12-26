@@ -297,7 +297,7 @@ final class L01FrameLive: L01FrameData {
             L01LiveActivity(
                 id: String(row.id),
                 title: row.name,
-                startDate: row.startDate ?? "",
+                startDate: Self.placeText(row.startDate, row.placeTime) ?? "",
                 place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                 distanceMeters: row.distanceMeters,
                 coverURL: L01FrameLive.nonempty(row.imageURL),
@@ -334,7 +334,7 @@ final class L01FrameLive: L01FrameData {
             rows.append(L01LiveActivity(
                 id: String(id),
                 title: item.name,
-                startDate: item.startDate ?? "",
+                startDate: Self.startText(item) ?? "",
                 place: L01FrameLive.nonempty(item.place) ?? "",
                 distanceMeters: item.distanceMeters,
                 coverURL: L01FrameLive.nonempty(item.imageURL),
@@ -446,6 +446,17 @@ final class L01FrameLive: L01FrameData {
         return wallet.tickets.filter(\.isLeftToPlay).count
     }
 
+    /// The server's start text at the place; unchanged while the server names no zone (#1379).
+    static func placeText(_ raw: String?, _ place: PlaceTimeFields) -> String? {
+        CheinPlaceTime.wallText(utc: place.startAtUtc, chinaText: raw, timezone: place.timezone) ?? raw
+    }
+
+    /// The same for a feed row. A theme has no zone field: its text stays.
+    static func startText(_ item: HomeFeedItem) -> String? {
+        guard case .activity(let activity) = item else { return item.startDate }
+        return placeText(item.startDate, activity.placeTime)
+    }
+
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
         let isActivity: Bool
         let id: String
@@ -459,7 +470,7 @@ final class L01FrameLive: L01FrameData {
             distance = meters < 1000 ? "\(Int(meters.rounded())) m" : String(format: "%.1f km", meters / 1000)
         }
         var time = ""
-        if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let raw = startText(item), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             time = HomeFeedDate.display(raw, locale: Locale.current)
         }
         var price: Int?
@@ -550,7 +561,7 @@ final class L01FrameLive: L01FrameData {
                     id: String(row.id),
                     title: L01FrameLive.nonempty(row.title) ?? "",
                     coverURL: L01FrameLive.nonempty(row.coverURL),
-                    startDate: L01FrameLive.nonempty(row.startDate),
+                    startDate: L01FrameLive.nonempty(Self.placeText(row.startDate, row.placeTime)),
                     amount: row.actualPaidAmount,
                     free: L13LiveMap.isFree(row),
                     status: status,
