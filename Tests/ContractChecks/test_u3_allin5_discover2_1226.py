@@ -101,5 +101,17 @@ class MyLikesNodes(unittest.TestCase):
         self.assertLess(pull.index('if liveNodesTab && nodesFailed {'), pull.index('session.say(L02SNCopy.refreshed, lang)'))
 
 
+
+class SearchMapCategory(unittest.TestCase):
+    """search-map: an unknown 品类 plus a failed activity read is an error, not an empty map."""
+
+    def test_unknown_category_failure_is_an_error(self):
+        live = strip_comments(read(APP / 'CheinDataL02DiscoverLive.swift'))
+        body = between(live, 'func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {', 'var points = Self.points(result.activities)')
+        missing = between(body, 'case .missing:', 'if result.activityFailure')
+        self.assertIn('activitiesOnly = true', missing)
+        self.assertIn('if result.activityFailure != nil && (result.nodeFailure != nil || activitiesOnly) { return .failed(message: "unavailable") }', body)
+
+
 if __name__ == '__main__':
     unittest.main()
