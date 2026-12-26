@@ -150,7 +150,7 @@ private func keptStore() -> (L13KeptWalletStore, URL) {
                          noGame: false, seat: true)
     let bytes = try #require(L13KeptWallet.encode([keptTicket("41"), seat], accountID: 7, market: "cn"))
     let text = String(decoding: bytes, as: UTF8.self)
-    for word in ["code", "token", "qr", "phone", "registrationId", "topicId\":\"31\"", "seat-9005"] {
+    for word in ["code", "token", "qr", "phone", "registrationId", "play", "seat-9005"] {
         #expect(!text.lowercased().contains(word.lowercased()), "kept file holds \(word)")
     }
     let back = try #require(L13KeptWallet.decode(bytes, accountID: 7, market: "cn"))
