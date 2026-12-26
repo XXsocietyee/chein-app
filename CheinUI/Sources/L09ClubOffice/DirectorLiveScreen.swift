@@ -263,6 +263,7 @@ struct DirectorLiveScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             L09DirHero(activity: heroActivity, status: L09DirLivePlan.heroStatus(desk.stage), ended: desk.stage == .ended,
                        rounds: L09DirLivePlan.rounds(desk)) { _ in }
+            meetTime(desk)
             let tools: [L09DirLivePlan.Tool] = L09DirLivePlan.tools(desk)
             if !tools.isEmpty {
                 L09DirSection(title: CheinCopy(zh: "现场", en: "On site"))
@@ -282,6 +283,14 @@ struct DirectorLiveScreen: View {
                 L09DirRunSection(ops: ops, activityID: activityID, consoleLocked: locked) { await reload() }
                     .id(activityID)
             }
+        }
+    }
+
+    /// 集合时间, where the provider has it (hidden once the session has ended).
+    @ViewBuilder private func meetTime(_ desk: L09DirDesk) -> some View {
+        if let source = data as? L09DirectorMeetTime, let activityID, desk.stage != .ended {
+            L09DirMeetSection(source: source, activityID: activityID, stage: desk.stage, consoleLocked: locked) { await reload() }
+                .id(activityID)
         }
     }
 
@@ -311,6 +320,7 @@ struct DirectorLiveScreen: View {
     /// D1 准备总览: 站点准备, 队伍与角色, 开始活动 and the warn line.
     private func prep(_ desk: L09DirDesk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            meetTime(desk)
             let stops: [L09DirLine] = L09DirLivePlan.prepStops(desk)
             if !stops.isEmpty {
                 L09DirKicker(copy: CheinCopy(zh: "站点准备", en: "Stop readiness"))
