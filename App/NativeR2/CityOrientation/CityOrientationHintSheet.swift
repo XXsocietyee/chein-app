@@ -18,6 +18,7 @@ import SwiftUI
     @State private var teamPool: TeamPoolHintModel?
     @State private var loading = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.cyThemeLook) private var look
 
     private var ladder: PlayHelpLadderModel? {
         // A failed read keeps the ladder panel: it shows the offline state with its own retry.
@@ -26,24 +27,36 @@ import SwiftUI
     }
 
     var body: some View {
-        Group {
-            if let ladder {
-                PlayHelpLadderPanel(model: ladder, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
-                                     analyticsNodeID: nodeID, close: { dismiss() })
-            } else if loading {
-                CYSkeleton(variant: .detail, label: "playx.loading")
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            } else {
-                ContentUnavailableView {
-                    Label("playHUD.hint", systemImage: "lightbulb")
-                } description: {
-                    Text("nativeR2.city.hint.onStop")
-                } actions: { CYStateActions {
-                    Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
-                        .buttonStyle(.cy(.primary))
-                        .accessibilityIdentifier("nativeR2.city.hint.openStop")
-                } }
+        NavigationStack {
+            Group {
+                if let ladder {
+                    PlayHelpLadderPanel(model: ladder, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
+                                         analyticsNodeID: nodeID, close: { dismiss() })
+                } else if loading {
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else {
+                    ContentUnavailableView {
+                        Label("playHUD.hint", systemImage: "lightbulb")
+                    } description: {
+                        Text("nativeR2.city.hint.onStop")
+                    } actions: { CYStateActions {
+                        Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
+                            .buttonStyle(.cy(.primary))
+                            .accessibilityIdentifier("nativeR2.city.hint.openStop")
+                    } }
+                }
+            }
+            // A navigation stack covers the sheet surface, so the page draws its ground, as the stop sheet does.
+            .background(CYDSSurface(look: look).bg)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // The sheet also closes without a swipe (VoiceOver, Switch Control).
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("nativeR2.city.close") { dismiss() }
+                        .accessibilityIdentifier("nativeR2.city.hint.close")
+                }
             }
         }
         .presentationDetents([.medium, .large])

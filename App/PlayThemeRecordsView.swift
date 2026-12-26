@@ -8,7 +8,19 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.playThemeReplay) private var replayBinding
+    @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var replay = PlayThemeReplayState()
+    /// 登录 was tapped on the result sheet: the sign-in sheet opens once that sheet has gone.
+    @State private var signsInAfterCard = false
+
+    /// A read failed and no account is signed in: 登录 is the way on, a retry is not. A 401 signs the player out
+    /// (`AppSession.expireIfCurrentCredential`); a refusal to a signed-in player keeps its reason.
+    private var signIn: (() -> Void)? {
+        guard model.issue != nil, let session = offlineWriteSession.session, session.account == nil else { return nil }
+        return rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
 
     var body: some View {
         List {
@@ -33,7 +45,9 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                 }
             }
-            if model.cardSessionID == nil, let issue = model.issue {
+            if model.cardSessionID == nil, let signIn {
+                signedOutState(signIn)
+            } else if model.cardSessionID == nil, let issue = model.issue {
                 // A retryable history read keeps the loaded rows and carries its own retry (and the offline line).
                 // 401 / 403 / code 2 is not offered one.
                 if issue == .historyFailed, PlayThemeRecordsPagination.isOffered(model) {
@@ -41,7 +55,7 @@ import SwiftUI
                                   retryIdentifier: "playx.themeRecords.more") { readMore() }
                 } else { issueText(issue) }
             }
-            if PlayThemeRecordsPagination.isOffered(model), model.issue != .historyFailed {
+            if signIn == nil, PlayThemeRecordsPagination.isOffered(model), model.issue != .historyFailed {
                 CYLoadMoreRow("playx.themeRecords.more", isLoading: model.busy) { readMore() }
                     .accessibilityIdentifier("playx.themeRecords.more")
             }
@@ -50,16 +64,30 @@ import SwiftUI
         .background(CYColor.bgPage)
         .cyPageTitle("playx.themeRecords.title")
         .accessibilityIdentifier("playx.themeRecords")
-        .task { if model.rows.isEmpty { await model.open() } }
+        // Signing in brings a new model for the new account: its rows are read too.
+        .task(id: ObjectIdentifier(model)) { if model.rows.isEmpty { await model.open() } }
         // The rows are kept for the whole play page, so a run that ended since then needs a way to show.
         .refreshable { await model.open() }
         .onDisappear { model.close() }
-        .cySheet(isPresented: Binding(get: { model.cardSessionID != nil }, set: { if !$0 { model.closeCard() } })) { Group {
+        .cySheet(isPresented: Binding(get: { model.cardSessionID != nil }, set: { if !$0 { model.closeCard() } }), onDismiss: { openSignInAfterCard() }) { Group {
             NavigationStack { cardContent.toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("action.close") { model.closeCard() }
                     .accessibilityLabel(Text("playx.themeRecords.backToList")).accessibilityIdentifier("playx.themeRecords.closeCard")
             } } }
         }.cySheet(detents: [.large]) }
+    }
+
+    private func signedOutState(_ action: @escaping () -> Void) -> some View {
+        CYEmptyState(systemImage: "person.crop.circle", "topicXcx.records.signedOut",
+                     messageIdentifier: "playx.themeRecords.signedOut",
+                     actionTitle: "mp.common.signIn", actionIdentifier: "playx.themeRecords.signIn", action: action)
+            .listRowBackground(Color.clear)
+    }
+
+    private func openSignInAfterCard() {
+        guard signsInAfterCard else { return }
+        signsInAfterCard = false
+        rootSignIn.signedOutAction(fallback: rootTabSwitch)?()
     }
 
     private func readMore() {
@@ -174,7 +202,9 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playx.themeRecords.cardLoading")
             }
-            if let issue = model.issue {
+            if signIn != nil {
+                signedOutState { signsInAfterCard = true; model.closeCard() }
+            } else if let issue = model.issue {
                 if model.card == nil, let session = model.cardSessionID {
                     // No card yet: retry after a transport miss, and after 401 / 403 / code 2 (`error && !readFailure && !card`).
                     // A team result comes with the list itself, so only a new list can bring it; that closes this sheet.

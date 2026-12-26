@@ -43,6 +43,7 @@ import SwiftUI
     @State private var deskConfirmShown = false
     /// MP `previewNodeImages` (index.wxml:1139): the station's photos, full size.
     @State private var photosShown = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cyThemeLook) private var look
@@ -61,18 +62,27 @@ import SwiftUI
         return snapshot.isDone(node)
     }
     private var distance: Double? { location.distance(toLatitude: node?.latitude, longitude: node?.longitude) }
+    /// The stop's own game comes first: until it is done every scan is refused, and the stop page is where it is played.
+    private var gameComesFirst: Bool { model.reviewRefusal(nodeID: nodeID) == .advancedRequired }
     /// Scan stops capture in this sheet; every other task keeps the stop page.
     private var scansInPlace: Bool {
-        guard let snapshot = model.snapshot, let node else { return false }
+        guard let snapshot = model.snapshot, let node, !gameComesFirst else { return false }
         let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         return task == .scan || task == .merchantScan
     }
-    /// MP `onScanArrive` (index.js:6711-6732): 扫码到达 sends the station code to /checkin from any station card.
-    /// Photo stops keep the stop page, where the camera lives.
+    /// MP `onScanArrive` (index.js:6711-6732): 扫码到达 sends the station code to /checkin. It is offered only where
+    /// `PlayExperienceCoordinator.review` takes a scan, and only where there is a code to scan: a scan task asks for one
+    /// itself, any other stop needs a route with station codes. Photo stops keep the stop page, where the camera lives.
     private var scanArrives: Bool {
-        guard let snapshot = model.snapshot, let node else { return false }
-        switch PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) {
-        case .scan, .merchantScan, .arrive, .answer: return true
+        guard let snapshot = model.snapshot, let node, !gameComesFirst else { return false }
+        return Self.takesStationCode(task: PlayNodeTask.resolve(mode: snapshot.result.mode, node: node), node: node,
+                                hasStationCodes: hasStationCodes)
+    }
+    static func takesStationCode(task: PlayNodeTask, node: PlayNode, hasStationCodes: Bool) -> Bool {
+        switch task {
+        case .scan, .merchantScan: return true
+        case .arrive: return hasStationCodes
+        case .answer: return node.arrived != true && (node.needScan == true || (node.needGPS == true && hasStationCodes))
         default: return false
         }
     }
@@ -90,6 +100,14 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             content
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // The sheet also closes without a swipe (VoiceOver, Switch Control).
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("nativeR2.city.close") { dismiss() }
+                            .accessibilityIdentifier("nativeR2.city.punch.close")
+                    }
+                }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -484,19 +502,19 @@ import SwiftUI
         if node.latitude != nil {
             let anyDone = snapshot.visibleNodes.contains { snapshot.isDone($0) }
             if !anyDone, location.access == .denied {
-                // c1-P2-3 (MP `_hasStationCodes`): a street route without station codes never offers scanning.
-                Text(LocalizedStringKey(hasStationCodes ? "nativeR2.city.punch.startFooter" : "nativeR2.city.punch.locationOffNoCode"))
+                // c1-P2-3 (MP `_hasStationCodes`): a stop that takes no code never offers scanning.
+                Text(LocalizedStringKey(scanArrives ? "nativeR2.city.punch.startFooter" : "nativeR2.city.punch.locationOffNoCode"))
                     .cyText(.meta).foregroundStyle(surface.text2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativeR2.city.punch.firstStopNote")
                 enableLocationButton
-                if hasStationCodes {
+                if scanArrives {
                     Button("nativeR2.city.punch.scan") { startScan() }
                         .buttonStyle(.cy(.link))
                         .disabled(model.phase == .submitting)
                         .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
                 }
-            } else if PlayArrivalAccuracy.isLow(location.fix?.accuracyMeters) {
+            } else if scanArrives, PlayArrivalAccuracy.isLow(location.fix?.accuracyMeters) {
                 Text("playx.device.lowAccuracy").cyText(.meta).foregroundStyle(surface.text2)
                     .accessibilityIdentifier("nativeR2.city.punch.lowAccuracy")
             } else if location.access == .denied {
@@ -518,7 +536,7 @@ import SwiftUI
         switch offer {
         case .start?:
             guard let fix = location.freshFix, let distance else {
-                if location.access == .denied { return hasStationCodes ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
+                if location.access == .denied { return scanArrives ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
                 // Permission not asked yet, or this use stopped on the privacy page: nothing is being read.
                 if !location.isHeld { return "nativeR2.city.lock.locationOffNoCode" }
                 return location.signalLost ? "nativeR2.city.lock.noSignal" : "nativeR2.city.lock.noFix"
