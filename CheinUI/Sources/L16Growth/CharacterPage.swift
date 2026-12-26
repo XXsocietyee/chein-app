@@ -290,10 +290,10 @@ struct CharacterPage: View {
             if !shown.isEmpty {
                 L16StatGrid(stats: shown.map { attr in
                     L16Stat(value: "\(attr.shown(template: template))", unit: "/\(attr.max)", label: attr.label.text(lang))
-                }) { index in
+                }, action: { index in
                     opens += 1
                     sheet = .attribute(shown[index])
-                }
+                })
             }
         }
     }

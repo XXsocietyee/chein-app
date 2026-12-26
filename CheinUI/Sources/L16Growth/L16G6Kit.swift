@@ -176,8 +176,8 @@ struct L16StatGrid: View {
     let stats: [L16Stat]
     var size: CGFloat = 30
     var action: ((Int) -> Void)?
-    /// Which columns open something; the others are plain figures. After `action`, so a caller's trailing closure
-    /// stays the action.
+    /// Which columns open something; the others are plain figures. After `action`, and callers name
+    /// `action:`, because Swift 5 gives a trailing closure to the last one.
     var opens: (Int) -> Bool = { _ in true }
     @Environment(\.dynamicTypeSize) private var typeSize
     /// How much the text size grows a `.title` figure and a `.subheadline` unit, so the shared size fits what is drawn.

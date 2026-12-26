@@ -105,19 +105,26 @@ struct ProfileEditScreen: View {
             // paper ground, so there is no blurred ambient copy of the cover behind the whole page.
             .overlay(alignment: .bottom) {
                 if showsSave {
-                    CheinButton(
-                        hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
-                        enabled: phase != "submitting" && !sendingPhoto
-                    ) {
-                        withAnimation(CheinMotion.glass) { phase = "submitting" }
-                    }
-                    .overlay(alignment: .trailing) {
-                        if phase == "submitting" {
-                            AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
-                                .padding(.trailing, CheinSpace.titleToContent)
-                                .allowsHitTesting(false)
+                    // QA-591: the message stands right above the button; under the last group it lay behind it.
+                    VStack(spacing: CheinSpace.cardGap) {
+                        saveStatus
+                            // Solid behind the pale success banner, so no row shows through.
+                            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        CheinButton(
+                            hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
+                            enabled: phase != "submitting" && !sendingPhoto
+                        ) {
+                            withAnimation(CheinMotion.glass) { phase = "submitting" }
+                        }
+                        .overlay(alignment: .trailing) {
+                            if phase == "submitting" {
+                                AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
+                                    .padding(.trailing, CheinSpace.titleToContent)
+                                    .allowsHitTesting(false)
+                            }
                         }
                     }
+                    .animation(CheinMotion.pop, value: phase)
                     .padding(.horizontal, CheinSpace.side)
                     .background(alignment: .top) {
                         LinearGradient(
@@ -356,13 +363,15 @@ struct ProfileEditScreen: View {
                     .cheinMenuSource()
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
-            saveStatus
-                // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
-                .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.bottom, 90) // prototype clearance above sticky Save
+        // Clearance above the sticky 保存, and above its message, so the last row can always be scrolled free.
+        .padding(.bottom, showsSaveStatus ? 180 : 90)
         .animation(CheinMotion.pop, value: phase)
         .animation(CheinMotion.pop, value: hub.profile.avatarReview)
+    }
+
+    private var showsSaveStatus: Bool {
+        ["submitting", "success", "failed", "save-taken"].contains(phase)
     }
 
     @ViewBuilder private var saveStatus: some View {
