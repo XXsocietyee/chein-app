@@ -62,6 +62,31 @@ import XCTest
     private func ready(_ flow: RegistrationUIFlow) {
         flow.open(); flow.setName("Fixture Person"); flow.setPhone("13800000000")
     }
+    /// QA-521, mixed event: the full ticket can be picked for its waitlist and is not priced until a place is held.
+    func testAFullTicketOfAMixedEventIsPickedForItsWaitlistOnly() async throws {
+        let service = WaitlistFlowFixture(); service.statusValue = try status("WAITING")
+        let flow = try RegistrationUIFlow(activity: activity(), coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) },
+                                          quoteEnabled: true, creationPolicy: .offlineFixture, waitlistService: service, now: { self.expiry.addingTimeInterval(-3600) })
+        ready(flow)
+        XCTAssertTrue(flow.selectTicket(id: 12)); XCTAssertFalse(flow.waitlistOnly)
+        await flow.requestQuote(); XCTAssertEqual(service.selections.map(\.ticketID), [12])
+        XCTAssertTrue(flow.activity.tickets.allSatisfy { flow.canPick($0) })
+        XCTAssertTrue(flow.selectTicket(id: 11)); XCTAssertTrue(flow.waitlistOnly)
+        await flow.requestQuote(); await flow.loadWaitlist()
+        XCTAssertEqual(service.selections.count, 1); XCTAssertEqual(flow.quoteState, .idle); XCTAssertFalse(flow.isQuoting)
+        XCTAssertEqual(flow.waitlistStatus?.state, .waiting); XCTAssertFalse(flow.prepareConfirmation())
+        service.statusValue = try status()
+        await flow.reviewWaitlistOffer()
+        XCTAssertFalse(flow.waitlistOnly); XCTAssertEqual(service.selections.last?.ticketID, 11)
+    }
+    func testAFullTicketThatIsClosedOrHasNoWaitlistServiceStaysGrey() async throws {
+        let service = WaitlistFlowFixture(); service.statusValue = try status("WAITING")
+        let closed = try JSONDecoder().decode(ActivityDetail.self, from: Data(#"{"id":7,"name":"Fixture","omsTicketList":[{"id":11,"name":"Closed","startTime":"2020-01-01 00:00:00","remainingInventory":0}]}"#.utf8))
+        let late = try RegistrationUIFlow(activity: closed, coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) }, waitlistService: service)
+        ready(late); XCTAssertFalse(late.canPick(closed.tickets[0]))
+        let plain = try RegistrationUIFlow(activity: activity(), coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) })
+        ready(plain); XCTAssertEqual(plain.activity.tickets.map { plain.canPick($0) }, [false, true])
+    }
     func testOnlyCurrentScopedOfferBypassesClosedTicketWindow() async throws {
         let service = WaitlistFlowFixture(); service.statusValue = try status()
         var clock = expiry.addingTimeInterval(-3600)

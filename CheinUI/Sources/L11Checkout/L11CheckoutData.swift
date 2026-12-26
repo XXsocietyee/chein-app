@@ -32,6 +32,8 @@ public enum L11LiveAction: Sendable, Equatable {
     case signIn
     /// A signed-in viewer can open the app's existing live sign-up flow for this event.
     case signUp
+    /// QA-521: a full ticket with a waitlist; opens the sign-up form on that ticket.
+    case waitlist(L11LiveWaitlist)
     /// Already signed up: 已报名 (opens nothing).
     case signedUp
     /// The viewer hosts this event: 取消活动并退款 opens the reason form, never a sign-up (mini-program `isOwner`).
@@ -40,6 +42,20 @@ public enum L11LiveAction: Sendable, Equatable {
     case unavailable(L11LiveCopy)
     /// Nothing to press: one plain sentence takes the button's place.
     case notice(L11LiveCopy)
+}
+
+/// Where the player stands on the waitlist of a full ticket: may join, is in the queue, or has a place held.
+public enum L11LiveWaitlist: Sendable, Equatable {
+    case join, waiting, offered
+
+    /// HTML zzz-r2-1219f.js :125 加入候补; the other two open the same form.
+    var title: CheinCopy {
+        switch self {
+        case .join: CheinCopy(zh: "加入候补", en: "Join waitlist")
+        case .waiting: CheinCopy(zh: "查看候补", en: "View waitlist")
+        case .offered: CheinCopy(zh: "确认名额", en: "Confirm your spot")
+        }
+    }
 }
 
 /// Server text is shown as is in both languages; app sentences carry both.
@@ -90,9 +106,15 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let host: String?
     public let hostIsShop: Bool
     public let tickets: [L11LiveTicket]
-    public let action: L11LiveAction
+    public private(set) var action: L11LiveAction
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
     public let topicID: String?
+
+    public func with(action: L11LiveAction) -> L11LiveActivity {
+        var copy = self
+        copy.action = action
+        return copy
+    }
 
     /// Every ticket costs 0. A sold ticket keeps its price on the server, so nobody has paid for this event.
     var isFree: Bool { !tickets.isEmpty && tickets.allSatisfy { $0.price == 0 } }
@@ -168,6 +190,8 @@ public struct L11LiveOfficialSignup {
 public protocol L11CheckoutData: AnyObject {
     var isSignedIn: Bool { get }
     func activity(id: String) async -> L11LiveRead<L11LiveActivity>
+    /// The waitlist this player may use on a full ticket of the event just read; nil: none, or no answer.
+    func waitlist(for event: L11LiveActivity) async -> L11LiveWaitlist?
     func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent>
     /// The app's existing live sign-up flow for the activity last read with this id, or nil when there is none.
     func registration(activityID: String) -> AnyView?
@@ -180,6 +204,7 @@ public protocol L11CheckoutData: AnyObject {
 }
 
 public extension L11CheckoutData {
+    func waitlist(for event: L11LiveActivity) async -> L11LiveWaitlist? { nil }
     func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? { nil }
     func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview { .refused(nil) }
     func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult { .refused(nil) }

@@ -200,10 +200,8 @@ struct L11LiveCheckoutSample: View {
 
     /// The dock's content; the page draws it in the kit bar.
     @ViewBuilder private var dock: some View {
-        if soldOut {
-            L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
-        } else if closed {
-            // The page says 报名已截止 itself.
+        if soldOut || closed {
+            // The page says 报名已截止 itself; a full ticket has no price and no consent (QA-521).
             EmptyView()
         } else if refused {
             // The app's submit-failure line for a refused price: short title, the server's sentence, 重新获取价格.
@@ -226,8 +224,10 @@ struct L11LiveCheckoutSample: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
-                           isOn: consent) { consent.toggle() }
+        if !soldOut {
+            L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
+                               isOn: consent) { consent.toggle() }
+        }
         L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed && !refused) {}
     }
 
