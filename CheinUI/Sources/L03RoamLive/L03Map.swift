@@ -514,7 +514,7 @@ struct L03RoamPinSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            L03AdaptiveRow {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L03Paint.color(poi.tone))
@@ -527,7 +527,7 @@ struct L03RoamPinSheet: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
             }
-            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+            L03AdaptiveRow(alignment: .top) {
                 CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                     onClose()
                     chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])

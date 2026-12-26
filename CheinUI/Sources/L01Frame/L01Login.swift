@@ -595,7 +595,7 @@ public struct L01SignInForm: View {
             if link == nil {
                 CheinLegalLine(CheinCopy(
                     zh: "继续即表示你同意 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
-                    en: "By continuing you agree to the [User Agreement](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
+                    en: "By continuing you agree to the [Terms of Service](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
                 ).text(lang))
             }
         }

@@ -402,6 +402,7 @@ private struct RecordSharePresenter: ViewModifier {
                 } label: {
                     Text(RecordShareText.label(item).text(lang))
                         .font(.chein(.subhead, weight: .semibold))
+                        .l04Wrap(.center)
                         .foregroundStyle(on ? Color.black : RecordShareInk.note)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .padding(.vertical, 3)
@@ -460,8 +461,11 @@ private struct RecordSharePresenter: ViewModifier {
     private func primaryLabel(_ copy: CheinCopy) -> some View {
         HStack(spacing: 6) {
             if busy { ProgressView().tint(Color.black) }
-            Text(copy.text(lang)).font(.chein(.body, weight: .semibold))
+            Text(copy.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .l04Wrap(.center)
         }
+        .padding(.horizontal, RecordShareMetric.side)
         .foregroundStyle(Color.black)
         .frame(maxWidth: .infinity, minHeight: RecordShareMetric.buttonHeight)
         .padding(.vertical, 4)

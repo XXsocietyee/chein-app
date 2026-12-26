@@ -323,7 +323,7 @@ enum AccountSample {
     static let addresses: [AccountAddress] = []
     #endif
     static let people = [
-        AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Society"), mutual: true, avatar: "member/memoji-1.webp"),
+        AccountPerson(id: "u2", name: C("阿柚", "A-You"), sub: C("Lv.4 · 苏州河摄影社", "Lv.4 · Suzhou Creek Photo Club"), mutual: true, avatar: "member/memoji-1.webp"),
         AccountPerson(id: "u3", name: C("老周", "Lao Zhou"), sub: C("Lv.3 · 外滩夜行俱乐部", "Lv.3 · Bund Night Walk Club"), mutual: false, avatar: "member/memoji-2.webp"),
         AccountPerson(id: "u4", name: C("一颗橙", "An orange"), sub: C("Lv.2 · 上海", "Lv.2 · Shanghai"), mutual: true, avatar: "member/memoji-3.webp"),
         AccountPerson(id: "u5", name: C("河岸记录者", "Riverbank recorder"), sub: C("Lv.6 · 本周 +320 EXP", "Lv.6 · +320 XP this week"), mutual: false, avatar: "avatar.jpg"),
@@ -1270,6 +1270,7 @@ struct AccountStateButton: View {
                 .foregroundStyle(CheinColor.primaryText)
                 // One line as drawn; at the accessibility sizes the whole title wraps instead of being cut.
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, CheinRadius.card + 2)
                 .frame(minWidth: AccountMetrics.stateButton, minHeight: CheinHit.minimum)
@@ -1438,6 +1439,8 @@ struct AccountTabs: View {
     @Binding var selection: Int
     @Namespace private var mark
 
+    nonisolated static func isOneWord(_ title: String) -> Bool { !title.contains(" ") }
+
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.segInset))
@@ -1449,8 +1452,12 @@ struct AccountTabs: View {
                     withAnimation(reduceMotion ? nil : CheinMotion.pop) { selection = index }
                     hub.pulse(.selection)
                 } label: {
+                    let oneWord: Bool = Self.isOneWord(hub.text(titles[index]))
                     Text(hub.text(titles[index]))
                         .font(.chein(.subhead, weight: .semibold))
+                        // 成就 / Achievements is wider than a third of a 320 pt page: one word shrinks, it never breaks.
+                        .lineLimit(oneWord ? 1 : nil)
+                        .minimumScaleFactor(oneWord ? 0.6 : 1)
                         .foregroundStyle(selection == index ? CheinPaper.ink : CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
@@ -1755,7 +1762,7 @@ enum AccountLinks {
         "im-chat": C("聊天", "Chat"),
         "report": C("举报", "Report"),
         "club-apply": C("成为主理人", "Become a club host"),
-        "merchant-intro": C("成为商家", "Partner with Chein"),
+        "merchant-intro": C("成为商家", "Become a merchant"),
         "merchant-home": C("商家工作台", "Merchant dashboard"),
         "my-likes": C("我的收藏", "Saved"),
         "invite": C("邀请记录", "Invite history"),

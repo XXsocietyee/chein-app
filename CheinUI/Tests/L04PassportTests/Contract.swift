@@ -163,6 +163,8 @@ private func o3Run(_ id: String, _ ms: Int64, km: Double? = 1, syncing: Bool = f
     #expect(merged.nextBeforeID == nil)
     #expect(merged.counts == [3, 0, 0])
     #expect(merged.month == "2026-12")
+    #expect(first.weeks.isEmpty)
+    #expect(merged.weeks == [1, 1, 1, 0, 0])
 }
 
 /// std-poi-detail-1223: the live citynode-code issues a code only for a real node id; a sample id keeps the box.

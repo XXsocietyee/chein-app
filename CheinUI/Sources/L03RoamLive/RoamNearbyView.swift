@@ -5,7 +5,7 @@ import CheinRoute
 import MapKit
 
 enum NearbySheet: Identifiable {
-    case team(String), range, style, pin(String), apply(String), fail(String)
+    case team(String), range, style, pin(String), apply(String), fail(String), report(String)
     var id: String {
         switch self {
         case .team(let id): "team-\(id)"
@@ -14,13 +14,14 @@ enum NearbySheet: Identifiable {
         case .pin(let id): "pin-\(id)"
         case .apply(let id): "apply-\(id)"
         case .fail(let id): "fail-\(id)"
+        case .report(let id): "report-\(id)"
         }
     }
     /// The team a team or apply sheet draws from the read.
     var teamID: String? {
         switch self {
         case .team(let id), .apply(let id): id
-        case .range, .style, .pin, .fail: nil
+        case .range, .style, .pin, .fail, .report: nil
         }
     }
 }
@@ -77,9 +78,11 @@ struct RoamNearbyPage: View {
     @State private var withdrawing = false
     /// Live 地点玩法 / 商家 around the same point (nil = not read yet), nearest first.
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
+    /// One of the two reads behind the places gave no answer: the rows of the other are there, and the list says so.
+    @State private var placesCut = false
     /// The place page or the challenge was opened from a card: the places are read again when this page is back.
     @State private var placesStale = false
-    /// The picked option of 地点玩法 (a tag of the read; empty = 全部地点).
+    /// The picked option of 地点玩法 or 商家 (a kind of the read; empty = all).
     @State private var placeTag = ""
     /// The live place of the open card, and what its own read said.
     @State private var picked: L03LivePlace?
@@ -104,7 +107,10 @@ struct RoamNearbyPage: View {
         return false
     }
     /// 地点玩法 / 商家 without an answer yet: nothing may say there are none.
-    private var placesUnanswered: Bool { isLive && filter >= 2 && (livePlaces == nil || placesFailed) }
+    private var placesUnanswered: Bool {
+        guard isLive, filter >= 2 else { return false }
+        return livePlaces == nil || placesFailed || (placesCut && shownPlaces.isEmpty)
+    }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
     /// The activity 去买这场的票 / 去买票 open for team `id`: the live team's own (nil hides the button), the sample's
     /// `a1` in previews (the same sample activity the team pages open).
@@ -275,8 +281,8 @@ struct RoamNearbyPage: View {
         .l03HideSystemBack()
         .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
-            // Team, fail and picker sheets open at medium; the apply form is tall.
-            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") }, onPop: { sheet = nil }) { item in
+            // Team, fail and picker sheets open at medium; the apply form and the report are tall.
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") || $0.id.hasPrefix("report") }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
             } above: {
                 if let menu {
@@ -366,6 +372,7 @@ struct RoamNearbyPage: View {
         let list = expanded
         mode = "loading"
         livePlaces = nil
+        placesCut = false
         let radius = self.radius
         let result: CheinLoad<L03LiveNearby> = await data.nearbyTeams(radiusMeters: radius)
         guard seq == liveSeq else { return }
@@ -393,7 +400,7 @@ struct RoamNearbyPage: View {
         case .failed(let message):
             // QA-172: the reason the read did not run or failed (sign-in, account, availability), never a silent failure.
             // QA-194: it is the error box's detail line, not a toast laid over the box.
-            failureReason = message.isEmpty ? nil : message
+            failureReason = L03ServerLine.shown(message, lang)
             mode = "error"
             return
         }
@@ -401,21 +408,28 @@ struct RoamNearbyPage: View {
         if L03NearbyRule.answered(mode: mode), livePlaces == nil { await loadPlaces() }
     }
 
-    /// `GET /api/roam/pois` around the same point and radius. A read that was cut off leaves the places as they were.
+    /// `GET /api/roam/pois` and the themes and events of `GET /api/roam/hangout/nearby` around the same point and radius.
+    /// A read that was cut off leaves the places as they were.
     private func loadPlaces() async {
         guard let data = L03Wire.data else { return }
         let seq = liveSeq
         let radius = self.radius
-        let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: radius)
+        let pois: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: radius)
         guard seq == liveSeq else { return }
-        switch result {
+        let events: CheinLoad<[L03LivePlace]> = await data.nearbyEvents(radiusMeters: radius)
+        guard seq == liveSeq else { return }
+        let answer = L03NearbyPlaces.joined(pois, events)
+        placesCut = answer.cut
+        switch answer.load {
         case .loading:
             if !Task.isCancelled { livePlaces = .failed(message: "") }
         case .loaded(let rows):
+            // Half an answer never takes away places that are there.
+            if answer.cut, !places.isEmpty { return }
             placesStale = false
             livePlaces = .loaded(L03NearbyPlaces.nearestFirst(rows, latitude: nearbyArea.latitude, longitude: nearbyArea.longitude))
             // The picked option is no longer in the answer.
-            if !placeTag.isEmpty, !L03NearbyPlaces.tags(rows).contains(placeTag) { placeTag = "" }
+            if !placeTag.isEmpty, !L03NearbyPlaces.tags(rows, shops: filter == 3).contains(placeTag) { placeTag = "" }
         case .empty:
             placesStale = false
             livePlaces = .empty
@@ -449,7 +463,7 @@ struct RoamNearbyPage: View {
                 sheet = nil
                 chrome.go(CheinLink.to("login"))
             case .failed(let message):
-                chrome.say(message.isEmpty ? L03NearbyLive.applyFailed.text(lang) : message)
+                chrome.say(L03ServerLine.shown(message, lang, own: L03NearbyLive.applyFailed))
             }
         }
     }
@@ -479,7 +493,9 @@ struct RoamNearbyPage: View {
                     menuChip(placeChip, index: 2, options: placeOptions, counts: placeCounts) { index in
                         placeTag = isLive && index > 0 ? placeOptions[index].zh : ""
                     }
-                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops], counts: shopCounts)
+                    menuChip(shopChip, index: 3, options: shopOptions, counts: shopCounts) { index in
+                        placeTag = isLive && index > 0 ? shopOptions[index].zh : ""
+                    }
                 }
             }
             // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
@@ -509,7 +525,7 @@ struct RoamNearbyPage: View {
     /// 全部地点 and the kinds under it; live the kinds are the read places' own tags.
     private var placeOptions: [CheinCopy] {
         guard isLive else { return L03NearbyCopy.placeKinds }
-        return [L03NearbyCopy.placeKinds[0]] + L03NearbyPlaces.tags(places).map { CheinCopy(zh: $0, en: $0) }
+        return [L03NearbyCopy.placeKinds[0]] + L03NearbyPlaces.tags(places).map { L03NearbyPlaces.word($0) }
     }
 
     /// The number beside each option; empty until the places have answered.
@@ -522,14 +538,27 @@ struct RoamNearbyPage: View {
 
     private var shopCounts: [Int] {
         guard isLive else { return [0] }
-        return placesAnswered ? [L03NearbyPlaces.shown(places, filter: 3, tag: "").count] : []
+        guard placesAnswered else { return [] }
+        let all = L03NearbyPlaces.shown(places, filter: 3, tag: "").count
+        return [all] + L03NearbyPlaces.tags(places, shops: true).map { L03NearbyPlaces.shown(places, filter: 3, tag: $0).count }
+    }
+
+    /// 全部商家 and the read shops' own kinds.
+    private var shopOptions: [CheinCopy] {
+        guard isLive else { return [L03NearbyCopy.allShops] }
+        return [L03NearbyCopy.allShops] + L03NearbyPlaces.tags(places, shops: true).map { CheinCopy(zh: $0, en: $0) }
     }
 
     private var placesAnswered: Bool { livePlaces != nil && !placesFailed }
 
     /// 地点玩法, or the picked kind.
     private var placeChip: String {
-        filter == 2 && !placeTag.isEmpty ? placeTag : L03Text.placeGame.text(lang)
+        filter == 2 && !placeTag.isEmpty ? L03NearbyPlaces.word(placeTag).text(lang) : L03Text.placeGame.text(lang)
+    }
+
+    /// 商家, or the picked kind.
+    private var shopChip: String {
+        filter == 3 && !placeTag.isEmpty ? placeTag : L03NearbyCopy.shops.text(lang)
     }
 
     /// The two dropdown chips are system menus (prototype `.xcxn-mdd` listbox).
@@ -742,7 +771,7 @@ struct RoamNearbyPage: View {
 
     /// 地点玩法 / 商家 while they are read, and without an answer: 重试 reads them again.
     @ViewBuilder private var placesNote: some View {
-        if placesFailed {
+        if placesFailed || placesCut {
             VStack(spacing: CheinSpace.cardGap) {
                 Text(L03Text.nearbyFail.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -751,6 +780,7 @@ struct RoamNearbyPage: View {
                     .l03Fit()
                 CheinButton(L03Text.retry.text(lang)) {
                     livePlaces = nil
+                    placesCut = false
                     Task { await loadPlaces() }
                 }
             }
@@ -763,7 +793,7 @@ struct RoamNearbyPage: View {
 
     /// A card's VoiceOver name: every line it draws, without the empty ones.
     private func spoken(_ parts: String...) -> String {
-        parts.filter { !$0.isEmpty }.joined(separator: "，")
+        parts.filter { !$0.isEmpty }.joined(separator: L03Text.comma(lang))
     }
 
     /// `r.badge` of a team, on its card and its list row: the seats (3/4); without a known capacity 主题队伍.
@@ -1093,6 +1123,7 @@ struct RoamNearbyPage: View {
             }
             // The teams are there but the places did not answer: the list says so instead of looking complete.
             if isLive && filter == 0 && placesFailed && !teams.isEmpty { placesNote }
+            if isLive && filter != 1 && placesCut && !shownPlaces.isEmpty { placesNote }
         }
     }
 
@@ -1111,29 +1142,32 @@ struct RoamNearbyPage: View {
             L03Picture(team.cover)
                 .frame(width: Self.rowPicture, height: Self.rowPicture)
                 .clipShape(CheinRadius.continuous(13))
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(team.name.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                if !team.sub.text(lang).isEmpty {
-                    Text(team.sub.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
+            // The badge stands under the words at the accessibility sizes.
+            L03AdaptiveRow {
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(team.name.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
+                    if !team.sub.text(lang).isEmpty {
+                        Text(team.sub.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l03Fit()
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // `.xcxn-badge.team`: the seats, as on the card (not a button).
+                Text(teamBadge(team))
+                    .font(.chein(.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.accent)
+                    .multilineTextAlignment(.center)
+                    .l03Fit()
+                    .padding(.horizontal, L03Measure.tight + 1)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .background(CheinColor.accent.opacity(0.18), in: Capsule())
             }
-            Spacer(minLength: L03Measure.tight)
-            // `.xcxn-badge.team`: the seats, as on the card (not a button).
-            Text(teamBadge(team))
-                .font(.chein(.caption, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.accent)
-                .multilineTextAlignment(.center)
-                .l03Fit()
-                .padding(.horizontal, L03Measure.tight + 1)
-                .padding(.vertical, L03Measure.tight / 2)
-                .background(CheinColor.accent.opacity(0.18), in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(L03NearbyCard())
@@ -1145,33 +1179,36 @@ struct RoamNearbyPage: View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             Group {
                 if place.photo.isEmpty {
-                    L03HexBadge(symbol: place.isShop ? "storefront" : "mappin")
+                    L03HexBadge(symbol: place.symbol)
                 } else {
                     L03Picture(place.photo)
                         .clipShape(Circle())
                 }
             }
             .frame(width: Self.rowPicture, height: Self.rowPicture)
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(place.name)
-                    .font(.chein(.body, weight: .semibold))
+            // The badge stands under the words at the accessibility sizes.
+            L03AdaptiveRow {
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(place.name)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                    if !place.address.isEmpty {
+                        Text(place.address)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l03Fit()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(L03NearbyPlaces.badge(place).text(lang))
+                    .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                if !place.address.isEmpty {
-                    Text(place.address)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
-                }
+                    .padding(.horizontal, L03Measure.tight + 1)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .background(CheinColor.secondaryFill, in: Capsule())
             }
-            Spacer(minLength: L03Measure.tight)
-            Text(L03NearbyPlaces.badge(place).text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-                .padding(.horizontal, L03Measure.tight + 1)
-                .padding(.vertical, L03Measure.tight / 2)
-                .background(CheinColor.secondaryFill, in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(L03NearbyCard())
@@ -1203,6 +1240,13 @@ struct RoamNearbyPage: View {
             if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
                 applySheet(team)
             }
+        case .report(let id):
+            if let data = L03Wire.data {
+                L03ReviewReportSheet(teamID: id, data: data) { line in
+                    sheet = nil
+                    if let line { chrome.say(line, lang) }
+                }
+            }
         case .fail(let teamID):
             // 去买票 opens the team's activity; a live team without an activity id has no 去买票.
             let activity: String? = ticketActivity(teamID)
@@ -1227,11 +1271,15 @@ struct RoamNearbyPage: View {
             canWithdraw: !isLive || (L03Wire.data?.canWithdrawApplications ?? false),
             // 去买这场的票 needs the team's activity id (`L03LiveTeam.activityID`); without one it is left out.
             canBuyTicket: ticketActivity(team.id) != nil,
-            // The report page takes no team: live it would end in "no target".
-            canReport: !isLive,
+            // Live: 举报队伍 sends the team itself; not on the player's own team, as in the mini-program.
+            canReport: !isLive || ((L03Wire.data?.canReportTeams ?? false) && liveTeam(team.id)?.status != .leader),
             onPrimary: { joinPrimary(team, mode: mode) },
             onWithdraw: { withdraw(team) },
             onReport: {
+                if isLive {
+                    sheet = .report(team.id)
+                    return
+                }
                 sheet = nil
                 chrome.go(CheinLink.to("report"))
             },
@@ -1287,7 +1335,7 @@ struct RoamNearbyPage: View {
                 sheet = nil
                 chrome.go(CheinLink.to("login"))
             case .failed(let message):
-                chrome.say(message.isEmpty ? L03NearbyLive.withdrawFailed.text(lang) : message)
+                chrome.say(L03ServerLine.shown(message, lang, own: L03NearbyLive.withdrawFailed))
             }
         }
     }
@@ -1343,6 +1391,7 @@ struct RoamNearbyPage: View {
             game: placeGame,
             hint: isLive && !(L03Wire.data?.locationAllowed ?? true),
             facts: placeFacts,
+            visited: picked?.found ?? false,
             onStage: { setPlace($0) },
             // Live: 去这里 is the way there; the HTML's card only closes.
             onGoHere: { if picked != nil { navigateToPlace() } else { placeStage = nil } },
@@ -1355,8 +1404,13 @@ struct RoamNearbyPage: View {
         .task(id: picked?.id) { await readPicked() }
     }
 
-    /// The card of a live place: what the list knows at once, its challenge as soon as the place read answers.
+    /// The card of a live place: what the list knows at once, its challenge as soon as the place read answers. A theme or
+    /// an event opens its own page.
     private func openLivePlace(_ place: L03LivePlace) {
+        if let page = place.ownPage {
+            chrome.go(CheinLink.to(page), params: ["id": place.id])
+            return
+        }
         picked = place
         placeFacts = nil
         openPlace(game: false, stage: "poi")
@@ -1616,6 +1670,8 @@ struct RoamNearbyPage: View {
 /// roam-nearby copy (`roam.js` roam-nearby, mini-program discover page).
 enum L03NearbyCopy {
     static let shops = CheinCopy(zh: "商家", en: "Shops")
+    /// The badge of one shop; the chip names them all.
+    static let shop = CheinCopy(zh: "商家", en: "Shop")
     static let allShops = CheinCopy(zh: "全部商家", en: "All shops")
     static let placeKinds = [
         CheinCopy(zh: "全部地点", en: "All places"),
@@ -1629,6 +1685,12 @@ enum L03NearbyCopy {
     static func rangeText(_ meters: Int) -> CheinCopy {
         CheinCopy(zh: "\(meters / 1000) 公里", en: "\(meters / 1000) km")
     }
+    static let visited = CheinCopy(zh: "到过", en: "Visited")
+    static let theme = CheinCopy(zh: "主题", en: "Theme")
+    static let event = CheinCopy(zh: "活动", en: "Event")
+    static let freeExplore = CheinCopy(zh: "自由探索", en: "Free explore")
+    static let orienteering = CheinCopy(zh: "城市定向", en: "City Orienteering")
+    static let popularEvent = CheinCopy(zh: "热门活动", en: "Popular event")
     static let mapMode = CheinCopy(zh: "地图", en: "Map")
     static let listMode = CheinCopy(zh: "列表", en: "List")
     static let nearby = CheinCopy(zh: "附近", en: "Nearby")

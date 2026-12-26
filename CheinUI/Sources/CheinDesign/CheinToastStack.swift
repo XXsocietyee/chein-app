@@ -74,6 +74,7 @@ public struct CheinToastStack: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.cheinLang) private var lang
     @State private var remaining: [UUID: Double] = [:]
     @State private var touched: Bool = false
     @State private var drag: CGSize = .zero
@@ -122,6 +123,8 @@ public struct CheinToastStack: View {
                     .opacity(shown ? 1 : 0)
                     .zIndex(layer)
                     .allowsHitTesting(isFront)
+                    // With VoiceOver the timers stand still and there is no swipe: this closes the toast.
+                    .accessibilityAction(named: closeLabel) { close(toast) }
                     .accessibilityHidden(!isFront)
                     .gesture(swipe(toast), including: isFront ? GestureMask.all : GestureMask.subviews)
                     .transition(insertion)
@@ -153,8 +156,20 @@ public struct CheinToastStack: View {
             resultKind = result
             resultTicks += 1
         }
+        if voiceOver, let newest = fresh.last {
+            let words = [newest.title, newest.message ?? ""].filter { !$0.isEmpty }
+            AccessibilityNotification.Announcement(words.joined(separator: ", ")).post()
+        }
         seen = Set(ids)
         remaining = remaining.filter { ids.contains($0.key) }
+    }
+
+    private var closeLabel: Text { Text(CheinCopy(zh: "关闭", en: "Close").text(lang)) }
+
+    private func close(_ toast: CheinToast) {
+        withAnimation(stackAnimation) {
+            toasts.removeAll { $0.id == toast.id }
+        }
     }
 
     private func runTimers() async {
@@ -257,6 +272,7 @@ private struct CheinToastCard: View {
             Image(systemName: toast.symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(toast.tint)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(toast.title)
                     .font(.chein(.subhead, weight: .semibold))

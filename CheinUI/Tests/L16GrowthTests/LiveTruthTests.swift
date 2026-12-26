@@ -93,3 +93,45 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(ReportDetailPage.statusLine(live("INVESTIGATING", eta: nil), appealing: false).zh == "平台正在调查相关事实")
     #expect(ReportDetailPage.statusLine(live("RESOLVED", eta: "2026-12-12 18:00"), appealing: false).zh == "平台已给出处理结论")
 }
+
+@Test @MainActor func everyEventOfAReportShowsWithThePlatformsNote() {
+    let events = [
+        L16LiveReportEvent(stageKey: "SUBMITTED", note: nil, time: "2026-12-02 21:14"),
+        L16LiveReportEvent(stageKey: nil, note: "已联系活动方", time: "2026-12-03 09:00"),
+        L16LiveReportEvent(stageKey: "RESOLVED", note: "帖文已删除", time: nil),
+    ]
+    let nodes = ReportDetailPage.liveNodes(events, created: "2026-12-02 21:14", lang: .zh)
+    #expect(nodes.map(\.title) == ["举报已提交", "进度更新", "进入「已处理」"])
+    #expect(nodes.map(\.note) == ["", "已联系活动方", "帖文已删除"])
+    #expect(nodes[2].time.isEmpty)
+}
+
+@Test func theServersChineseSentenceStaysOffTheEnglishPage() {
+    let own = CheinCopy(zh: "投诉没有提交", en: "Complaint not submitted")
+    let refused = L16LiveMap.message(" 你对该主题已有处理中的投诉 ", fallback: own)
+    #expect(refused.zh == "你对该主题已有处理中的投诉")
+    #expect(refused.en == "Complaint not submitted")
+    #expect(L16LiveMap.message("Too short", fallback: own).en == "Too short")
+    #expect(L16LiveMap.message("", fallback: own) == own)
+}
+
+@Test func theServersKnownWordsHaveTheirEnglish() {
+    #expect(L16LiveMap.reason("自伤或自杀风险").en == "Risk of self-harm or suicide")
+    #expect(L16LiveMap.reason("新的原因").en == "新的原因")
+    #expect(L16LiveMap.complaintStatus("已先行垫付").en == "Paid in advance")
+    #expect(L16LiveMap.complaintStatus(nil).zh == "状态待确认")
+    #expect(L16LiveMap.event("").zh == "未命名活动")
+}
+
+@Test @MainActor func onlyABadgeTheReadBeforeDidNotHaveIsNew() {
+    func record(_ codes: [String]) -> L16LiveGrowth {
+        let badges = codes.map { code in
+            L16LiveBadge(code: code, name: "n-" + code, nameEn: nil, iconURL: nil, earnedAt: "", about: nil, condition: nil, group: "")
+        }
+        return L16LiveGrowth(nickname: nil, avatarURL: nil, level: nil, experience: 0, points: 0, badgeCount: codes.count,
+                             completedTopics: 0, mileageKm: 0, streakDays: nil, pointsRank: nil, badges: badges)
+    }
+    #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: nil).isEmpty)
+    #expect(GrowthCenterPage.newlyEarned(record(["a", "b"]), since: record(["a"])) == ["n-b"])
+    #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: record(["a", "b"])).isEmpty)
+}

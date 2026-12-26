@@ -52,6 +52,16 @@ private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: In
     #expect(PostFeedPage.card(feedRow("5", at: "2026-12-20 10:00:00", club: 2)).id == "live-club-5")
 }
 
+/// MP cy-post-card `repostBy`: a reposted post says who reposted it; the original does not.
+@MainActor
+@Test func aRepostedPostNamesWhoRepostedIt() {
+    let post = feedRow("5", at: "2026-12-20 10:00:00", club: 2, repost: 9).post
+    #expect(L01ThreadCard.repostCopy(L01FeedRow(post: post, clubID: 2, repostID: 9, reposter: "阿城"))?.zh == "阿城 转发了")
+    #expect(L01ThreadCard.repostCopy(L01FeedRow(post: post, clubID: 2, repostID: 9, reposter: " "))?.en == "Chein player reposted")
+    #expect(L01ThreadCard.repostCopy(L01FeedRow(post: post, clubID: 2)) == nil)
+    #expect(L01ThreadCard.repostCopy(nil) == nil)
+}
+
 /// MP cy-post-card: 「+」 only when the server says the viewer does not follow the author; never on an own post.
 @MainActor
 @Test func liveCardOffersFollowOnlyWhenTheServerSaysNotFollowed() {

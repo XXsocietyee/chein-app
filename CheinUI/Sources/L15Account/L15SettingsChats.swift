@@ -121,6 +121,7 @@ public enum L15SettingsChatClear: Sendable, Equatable {
 
 /// A record in the sheet's row look. It shows everything, so it opens nothing and has no chevron.
 struct L15SettingsChatRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let record: L15SettingsChatRecord
 
     private var lines: [String] {
@@ -131,9 +132,11 @@ struct L15SettingsChatRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // At accessibility sizes the symbol stands over the text, as in `AccountRow`.
+        AccountRowLayout.line(typeSize, spacing: 12, alignment: .top).callAsFunction {
             Image(systemName: "sparkles")
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(Color.white)
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))

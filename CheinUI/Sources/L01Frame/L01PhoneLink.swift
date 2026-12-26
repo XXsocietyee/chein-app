@@ -35,7 +35,7 @@ public enum L01PhoneLinkCopy {
     public static let tooManyTries = CheinCopy(zh: "尝试次数过多，请 5 分钟后重试", en: "Too many attempts. Try again in 5 minutes.")
     public static let dailyLimit = CheinCopy(zh: "今日验证码已达上限，请明天重试", en: "Daily code limit reached. Try again tomorrow.")
     public static let network = CheinCopy(zh: "网络错误，请重试", en: "Network error. Try again.")
-    public static let invalidPhone = CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
+    public static let invalidPhone = CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit phone number")
     public static let tooSoon = CheinCopy(zh: "操作过于频繁，请稍后重试", en: "Too many requests. Try again shortly.")
     public static let codeNotSent = CheinCopy(zh: "验证码发送失败，请稍后重试", en: "Couldn't send the code. Try again later.")
     public static let busy = CheinCopy(zh: "账号正在处理，请稍后重新验证", en: "Your account is busy. Verify again in a moment.")

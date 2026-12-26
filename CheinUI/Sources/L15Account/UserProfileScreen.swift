@@ -10,7 +10,7 @@ struct UserProfileScreen: View {
     let state: String
     let params: [String: String]
     @State private var phase: String
-    @State private var tab = 0
+    @State private var tab: Int
     @State private var following = false
     /// Live own profile and posts (nil = sample data: previews, CheinHost, tests).
     @State private var liveSelf: L15ASelfProfile?
@@ -30,6 +30,8 @@ struct UserProfileScreen: View {
     @State private var memberPostsLoadingMore = false
     /// The next page of 帖文 failed: the list keeps its rows and ends in a 重试 row.
     @State private var memberPostsMoreFailed = false
+    /// Live, own profile: what the viewer posted in clubs, after the community posts; nil until it was read.
+    @State private var clubPosts: [L15APost]?
     @State private var chatBusy = false
     @State private var showsWorks = false
 
@@ -41,6 +43,7 @@ struct UserProfileScreen: View {
         self.params = params
         self.memberSource = memberSource
         _phase = State(initialValue: state)
+        _tab = State(initialValue: L15AMember.tab(params: params))
     }
 
     @MainActor private var memberData: (any L15AccountMemberData)? { L15AMember.data ?? memberSource }
@@ -199,6 +202,10 @@ struct UserProfileScreen: View {
         // The own posts come page by page like another player's: `selfPosts` holds the first page only.
         if let id = pagedPostsID, let paged = memberData {
             await loadMemberPosts(id: id, data: paged, more: false)
+            let clubs: [L15APost]? = await data.selfClubPosts()
+            guard !Task.isCancelled else { return }
+            // A failed read keeps the ones already shown and says nothing: the community posts own the messages.
+            clubPosts = clubs ?? clubPosts ?? []
             return
         }
         let posts: CheinLoad<[L15APost]> = await data.selfPosts()
@@ -386,11 +393,11 @@ struct UserProfileScreen: View {
     private var cityCopy: CheinCopy? {
         if isLiveMember {
             guard let city = liveMember?.city else { return nil }
-            return C(city, city)
+            return ProfileCityName.copy(city)
         }
         guard isSelf, let liveSelf else { return C("上海", "Shanghai") }
         guard let city = liveSelf.city, !city.isEmpty else { return nil }
-        return C(city, city)
+        return ProfileCityName.copy(city)
     }
 
     private func count(_ value: Int?) -> String {
@@ -686,6 +693,12 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// The own club posts stand under the last community post, as in the mini-program.
+    private var shownClubPosts: [L15APost] {
+        guard isSelf, !memberPostsHasMore else { return [] }
+        return clubPosts ?? []
+    }
+
     /// 帖文 read page by page: another player's, and live the own ones.
     @ViewBuilder private var pagedPosts: some View {
         if memberPostsSignedOut {
@@ -700,7 +713,10 @@ struct UserProfileScreen: View {
                 actionTitle: C("重试", "Retry")
             ) { reloadTick += 1 }
         } else if let memberPosts {
-            if memberPosts.isEmpty {
+            if memberPosts.isEmpty, isSelf, clubPosts == nil {
+                // Nothing in the community, the clubs are still being read: not "no posts" yet.
+                AccountSkeleton()
+            } else if memberPosts.isEmpty, shownClubPosts.isEmpty {
                 AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
             } else {
                 LazyVStack(spacing: Self.postGap) {
@@ -724,6 +740,10 @@ struct UserProfileScreen: View {
                         }
                         .buttonStyle(AccountPressStyle())
                         .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Tries again to load more posts"))))
+                    }
+                    ForEach(shownClubPosts) { post in
+                        PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""),
+                                 clubID: post.clubID)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -773,11 +793,10 @@ struct UserProfileScreen: View {
                 if !interests.isEmpty || profile?.city != nil || !works.isEmpty {
                     AboutFacts {
                         if !interests.isEmpty {
-                            let joined = interests.joined(separator: " · ")
-                            AboutFact(title: C("路线偏好", "Route preferences"), value: C(joined, joined)) { hub.go("topic-list") }
+                            AboutFact(title: C("路线偏好", "Route preferences"), value: ProfilePrefs.line(interests)) { hub.go("topic-list") }
                         }
                         if let city = profile?.city {
-                            AboutFact(title: C("城市", "City"), value: C(city, city))
+                            AboutFact(title: C("城市", "City"), value: ProfileCityName.copy(city))
                         }
                         if !works.isEmpty {
                             AboutFact(title: C("探索作品", "Showcase"), value: Self.photoCount(works.count)) { showsWorks = true }
@@ -797,13 +816,8 @@ struct UserProfileScreen: View {
 
     private var prefValue: CheinCopy {
         if !isSelf { return C("摄影 · 夜游", "Photography · Night tours") }
-        if let liveSelf {
-            let joined = liveSelf.interests.joined(separator: " · ")
-            return joined.isEmpty ? C("未填写", "Not set") : C(joined, joined)
-        }
-        let zh = hub.profile.prefs.joined(separator: " · ")
-        let en = hub.profile.prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
-        return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
+        let names: [String] = liveSelf?.interests ?? hub.profile.prefs
+        return names.isEmpty ? C("未填写", "Not set") : ProfilePrefs.line(names)
     }
 
     /// A tap on another player's bio offers to copy it.
@@ -963,13 +977,18 @@ private struct PostCard: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.accountZoom) private var zoom
     let post: (id: String, whereWhen: CheinCopy, text: CheinCopy, picture: String)
+    /// A club post opens and shares its club (`L01PostFeed.openPost`); `post-detail` knows community posts only.
+    var clubID: Int? = nil
 
     /// Live data (the own profile or another player's): the menu keeps only what works.
     private var isLive: Bool { L15ALive.data != nil }
 
     private var postBody: String { hub.text(post.text).trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var postLink: String? { CheinShareLink.link("pages/square/detail/index?id=\(post.id)") }
+    private var postLink: String? {
+        if let clubID { return CheinShareLink.link("pages/club/detail/index?id=\(clubID)&postId=\(post.id)") }
+        return CheinShareLink.link("pages/square/detail/index?id=\(post.id)")
+    }
 
     /// A live post with neither text nor a link has nothing to share, so it offers no 分享 (#1064).
     private var sharesPost: Bool { !isLive || !postBody.isEmpty || postLink != nil }
@@ -989,15 +1008,19 @@ private struct PostCard: View {
         )
     }
 
-    var body: some View {
-        Button {
-            hub.cardZoom = post.id
-            hub.go("post-detail", params: ["id": post.id])
-        } label: {
-            card
+    private func openPost() {
+        if let clubID {
+            hub.go("club-detail", params: ["id": String(clubID)])
+            return
         }
+        hub.cardZoom = post.id
+        hub.go("post-detail", params: ["id": post.id])
+    }
+
+    var body: some View {
+        Button(action: openPost) { card }
         .buttonStyle(AccountPressStyle())
-        .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
+        .modifier(AccountCardZoom(id: zoom == nil || clubID != nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
             if sharesPost {
                 if isLive {
@@ -1020,10 +1043,7 @@ private struct PostCard: View {
                     hub.say(C("已复制链接", "Link copied"), haptic: .selection)
                 } label: { Label(hub.text(C("复制链接", "Copy link")), systemImage: "link") }
             }
-            Button {
-                hub.cardZoom = post.id
-                hub.go("post-detail", params: ["id": post.id])
-            } label: { Label(hub.text(C("预览", "Preview")), systemImage: "eye") }
+            Button(action: openPost) { Label(hub.text(C("预览", "Preview")), systemImage: "eye") }
             if !isLive {
                 Button {
                     hub.say(C("将减少类似内容", "We'll show less like this"), haptic: .selection)
