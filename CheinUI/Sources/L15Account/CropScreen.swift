@@ -490,7 +490,7 @@ struct CropScreen: View {
             hub.profile.stagedAvatar = staged.avatar ?? photo.jpeg
             hub.say(L15APhotoCache.staged)
             hub.back()
-        case .notSent, .rejected:
+        case .notSent, .rejected, .nameRefused:
             liveFailure = L15ALive.copy(result)
             withAnimation(CheinMotion.pop) { phase = "failed" }
             hub.pulse(.warning)

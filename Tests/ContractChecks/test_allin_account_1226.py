@@ -133,5 +133,14 @@ class ParticipantPhoneCountry(unittest.TestCase):
         self.assertIn("ParticipantPhone.start(market: CheinRoutePrice.market())", func_body(address, "private func seed()"))
 
 
+class RefusedNickname(unittest.TestCase):
+    def test_an_invalid_name_is_not_called_taken(self) -> None:
+        live = read(LIVE)
+        self.assertEqual(live.count("return .nameRefused(taken: true, message: remote)"), 2)
+        self.assertEqual(live.count("return .nameRefused(taken: false, message: remote)"), 2)
+        form = read(L15 / "ProfileEditScreen.swift")
+        self.assertIn('["占用", "已被使用", "已存在", "taken"]', func_body(form, "static func isTaken("))
+
+
 if __name__ == "__main__":
     unittest.main()

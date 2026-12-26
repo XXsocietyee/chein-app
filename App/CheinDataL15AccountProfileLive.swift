@@ -252,7 +252,11 @@ import SwiftUI
         switch key {
         case "profile.edit.saved":
             return .done
-        case "profile.edit.rejected", "profile.edit.nicknameTaken", "profile.edit.nicknameInvalid":
+        case "profile.edit.nicknameTaken":
+            return .nameRefused(taken: true, message: remote)
+        case "profile.edit.nicknameInvalid":
+            return .nameRefused(taken: false, message: remote)
+        case "profile.edit.rejected":
             return .rejected(message: remote)
         case "profile.edit.notSent", "profile.edit.changed", "profile.edit.loadFailed":
             return .notSent
@@ -457,7 +461,11 @@ import SwiftUI
             coordinator.leaveScreen()
             retireMedia()
             return .done
-        case "profile.edit.rejected", "profile.edit.nicknameTaken", "profile.edit.nicknameInvalid":
+        case "profile.edit.nicknameTaken":
+            return .nameRefused(taken: true, message: remote)
+        case "profile.edit.nicknameInvalid":
+            return .nameRefused(taken: false, message: remote)
+        case "profile.edit.rejected":
             return .rejected(message: remote)
         case "profile.edit.notSent", "profile.edit.changed", "profile.edit.loadFailed":
             return .notSent

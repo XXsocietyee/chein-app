@@ -1291,6 +1291,8 @@ struct ProfileKitForm: View {
     @State private var original = ""
     /// The nickname the server (or the sample list) refused; the error clears as soon as the text changes.
     @State private var takenName: String?
+    /// Why the server refused `takenName`.
+    @State private var refusal = ProfileKitForm.takenCopy
     @State private var nickCap = 16
     @State private var bioCap = 60
     @State private var busy: Bool
@@ -1331,7 +1333,7 @@ struct ProfileKitForm: View {
     private var trimmed: String { nick.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var nickError: CheinCopy? {
-        if let takenName, takenName == trimmed { return Self.takenCopy }
+        if let takenName, takenName == trimmed { return refusal }
         guard !trimmed.isEmpty else { return nil }
         if trimmed.contains(where: { "<>{}\\".contains($0) }) {
             return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
@@ -1497,13 +1499,10 @@ struct ProfileKitForm: View {
                     hub.profile.stagedWorkCount = 0
                     hub.profile.stagedQR = false
                     commit(name: name, intro: intro, prefs: picked, city: home)
-                case .rejected(let message):
-                    if Self.isTaken(message) {
-                        takenName = name
-                        hub.pulse(.error)
-                    } else {
-                        hub.say(L15ALive.copy(result), haptic: .warning)
-                    }
+                case .nameRefused(let taken, _) where presence.onScreen:
+                    refuse(name, because: taken ? Self.takenCopy : L15ALive.copy(result))
+                case .rejected(let message) where presence.onScreen && Self.isTaken(message):
+                    refuse(name, because: Self.takenCopy)
                 default:
                     hub.say(L15ALive.copy(result), haptic: .warning)
                 }
@@ -1520,6 +1519,13 @@ struct ProfileKitForm: View {
         }
     }
 
+    /// The reason stays under 昵称 until the text changes.
+    private func refuse(_ name: String, because reason: CheinCopy) {
+        refusal = reason
+        takenName = name
+        hub.pulse(.error)
+    }
+
     private func commit(name: String, intro: String, prefs picked: [String], city home: String) {
         hub.profile.name = name
         hub.profile.intro = intro
@@ -1530,9 +1536,10 @@ struct ProfileKitForm: View {
         if presence.onScreen, !hub.stack.isEmpty { hub.back(haptic: false) }
     }
 
-    /// The server's nickname-taken refusal (its own message names the nickname).
+    /// A refusal whose message says that the nickname is taken (a server without `NICKNAME_TAKEN`). A message that only
+    /// names the nickname, such as one about its words, is another reason and is shown as it is.
     static func isTaken(_ message: String?) -> Bool {
         guard let message = message?.lowercased() else { return false }
-        return ["昵称", "占用", "已被使用", "已存在", "taken", "nickname"].contains { message.contains($0) }
+        return ["占用", "已被使用", "已存在", "taken"].contains { message.contains($0) }
     }
 }
