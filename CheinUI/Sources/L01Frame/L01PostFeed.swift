@@ -132,6 +132,9 @@ struct PostFeedPage: View {
     /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
     @State private var followedAuthors: Set<Int> = []
     @State private var followingAuthors: Set<Int> = []
+    /// Club posts reposted or undone from the feed (every row of the post shows it), and those being sent now.
+    @State private var repostStates: [Int: L01FeedRepost] = [:]
+    @State private var repostPending: Set<Int> = []
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
@@ -238,6 +241,7 @@ struct PostFeedPage: View {
         if case .loaded(let shown) = rows { feedRows = shown } else { feedRows = [] }
         // The new rows carry the server's follow state.
         followedAuthors = []
+        repostStates = [:]
         hasMore = more
         loadingMore = false
         moreFailed = false
@@ -304,6 +308,37 @@ struct PostFeedPage: View {
             hasMore = false
         case .failed, .loading:
             moreFailed = true
+        }
+    }
+
+    /// A club row's repost state: the one confirmed from this feed, else the server's.
+    private func repostState(_ row: L01FeedRow?) -> L01FeedRepost? {
+        guard let row, row.clubID != nil, let id = Int(row.post.id), id > 0 else { return nil }
+        return repostStates[id] ?? L01FeedRepost(reposted: row.reposted, count: row.post.reposts ?? 0)
+    }
+
+    private func repostAction(_ row: L01FeedRow?) -> (() -> Void)? {
+        guard let row, row.clubID != nil, let id = Int(row.post.id), id > 0 else { return nil }
+        return { repost(id, from: row) }
+    }
+
+    /// 转发 on a club post: one request per post at a time; the icon and count change only with the server's answer.
+    private func repost(_ id: Int, from row: L01FeedRow) {
+        guard !repostPending.contains(id), let before = repostState(row) else { return }
+        guard let paging = L01Live.provider as? L01PostFeedData else { return }
+        repostPending.insert(id)
+        Task { @MainActor in
+            let answer: L01RepostAnswer = await paging.l01ClubRepost(postID: id, reposted: before.reposted, count: before.count)
+            repostPending.remove(id)
+            switch answer {
+            case .done(let state):
+                repostStates[id] = state
+            case .busy:
+                break
+            case .failed(let result):
+                let text = CheinSafety.failureText(result)
+                session.toast(CheinCopy(zh: text.zh, en: text.en))
+            }
         }
     }
 
@@ -448,7 +483,9 @@ struct PostFeedPage: View {
                     card: card,
                     row: rowsByCard[card.id],
                     followsLive: card.authorID.map { followedAuthors.contains($0) } ?? false,
-                    onFollow: followAction(card.authorID)
+                    onFollow: followAction(card.authorID),
+                    repostLive: repostState(rowsByCard[card.id]),
+                    onRepost: repostAction(rowsByCard[card.id])
                 )
                     // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
                     .onAppear { Self.prefetch(after: index, in: cards) }
@@ -622,6 +659,9 @@ struct L01ThreadCard: View {
     /// A live card: the author was followed from the feed, and what 「+」 does.
     var followsLive: Bool = false
     var onFollow: (() -> Void)? = nil
+    /// A club post: its repost state and what 转发 does (MP `onRepostPost`).
+    var repostLive: L01FeedRepost? = nil
+    var onRepost: (() -> Void)? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1101,8 +1141,27 @@ struct L01ThreadCard: View {
 
     /// F10: there is no repost endpoint for live posts, so a live post offers no 转发 (it would always end in 暂时不能转发).
     @ViewBuilder private var repostAct: some View {
-        if card.liveID == nil || (CheinData.samplesAllowed && clubID == nil) {
+        if clubID != nil, let state = repostLive, let onRepost {
+            clubRepostAct(state, onRepost)
+        } else if card.liveID == nil || (CheinData.samplesAllowed && clubID == nil) {
             sampleRepostAct
+        }
+    }
+
+    /// A club post reposts or undoes at once (MP club-post-repost.js); the icon turns with the server's answer only.
+    private func clubRepostAct(_ state: L01FeedRepost, _ onRepost: @escaping () -> Void) -> some View {
+        actButton(
+            symbol: "arrow.2.squarepath",
+            count: l01FeedCount(state.count, lang),
+            label: state.reposted ? CheinCopy(zh: "撤销转发", en: "Undo repost") : CheinCopy(zh: "转发", en: "Repost"),
+            tint: state.reposted ? CheinColor.success : CheinColor.textSecondary,
+            pop: repostTicks,
+            spin: true,
+            action: onRepost
+        )
+        .accessibilityAddTraits(state.reposted ? .isSelected : [])
+        .onChange(of: state.reposted) { _, now in
+            if now { repostTicks += 1 }
         }
     }
 
@@ -1946,4 +2005,27 @@ public protocol L01PostFeedData: AnyObject {
     /// MP `onFollowPost`: follow the author of a card (`api/user/follow/action`, follow 1). Done also when the author was
     /// already followed.
     func l01FollowAuthor(memberID: Int) async -> CheinSafetyResult
+    /// MP utils/club-post-repost.js `toggleRepost`: `api/club/post/repost` or `repost/undo` `{postId}` from the state
+    /// shown. `.busy` while a request for the same post runs (nothing is sent).
+    func l01ClubRepost(postID: Int, reposted: Bool, count: Int) async -> L01RepostAnswer
+}
+
+/// What a card shows of a club post's reposts: whether the viewer reposted it, and the counter.
+public struct L01FeedRepost: Sendable, Equatable {
+    public let reposted: Bool
+    public let count: Int
+
+    public init(reposted: Bool, count: Int) {
+        self.reposted = reposted
+        self.count = max(0, count)
+    }
+}
+
+public enum L01RepostAnswer: Sendable, Equatable {
+    /// The server's state after the change.
+    case done(L01FeedRepost)
+    /// A request for this post is still running: nothing was sent.
+    case busy
+    /// Refused (with the server's sentence), not confirmed, or signed out.
+    case failed(CheinSafetyResult)
 }

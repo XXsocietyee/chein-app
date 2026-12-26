@@ -127,5 +127,33 @@ class ThemeCardTests(unittest.TestCase):
         self.assertIn("if liveTopic == nil {", card)
 
 
+class RepostTests(unittest.TestCase):
+    """(5) repost and undo of a club post, as the approved HTML draws 转发: one request per post, the server's state
+    only, the four results."""
+
+    def test_the_adapter_uses_the_repost_toggle(self):
+        src = read(LIVE)
+        repost = body(src, "func l01ClubRepost(postID: Int, reposted: Bool, count: Int)")
+        self.assertIn("repostToggle.begin(postID: key", repost)
+        self.assertIn("else { return .busy }", repost)
+        self.assertIn("ticket.endpoint.rawValue", repost)
+        self.assertIn('["postId": postID]', repost)
+        self.assertIn("return .failed(.unconfirmed)", repost)
+        self.assertIn("result: .networkFailure", repost)
+        self.assertIn('case repost = "api/club/post/repost"', read("Core/ClubPostRepostToggle.swift"))
+        self.assertIn('case undo = "api/club/post/repost/undo"', read("Core/ClubPostRepostToggle.swift"))
+
+    def test_the_card_turns_with_the_answer_only(self):
+        src = read(PAGE)
+        repost = body(src, "private func repost(_ id: Int, from row: L01FeedRow) {")
+        self.assertIn("guard !repostPending.contains(id)", repost)
+        self.assertIn("repostStates[id] = state", repost)
+        self.assertIn("CheinSafety.failureText(result)", repost)
+        act = body(src, "private func clubRepostAct(")
+        self.assertIn("action: onRepost", act)
+        self.assertIn(".isSelected", act)
+        self.assertIn('CheinCopy(zh: "撤销转发", en: "Undo repost")', act)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -101,3 +101,13 @@ private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: In
     #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 55)).play == nil)
     #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 0, topicTitle: "老城寻宝")).play == nil)
 }
+
+/// MP club-post-repost.js: the counter never goes below zero; a repost entry and its original share one state.
+@Test func repostStateNeverCountsBelowZero() {
+    #expect(L01FeedRepost(reposted: false, count: -1).count == 0)
+    #expect(L01RepostAnswer.done(L01FeedRepost(reposted: true, count: 4)) != .busy)
+    let original = feedRow("40", at: "2026-12-01 10:00:00", club: 7)
+    let entry = feedRow("40", at: "2026-12-21 09:00:00", club: 7, repost: 88)
+    #expect(original.post.id == entry.post.id)
+    #expect(original.id != entry.id)
+}

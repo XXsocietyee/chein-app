@@ -123,6 +123,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     private var feedClubBefore: Int?
     private var feedOwner: Int?
     private var feedGeneration = 0
+    /// MP club-post-repost.js `_repostPending`: one request per post until its answer.
+    private var repostToggle = ClubPostRepostToggle()
 
     /// One page of a lane: rows newest first, whether the server has more, and the cursor of the next page.
     private enum FeedLaneRead {
@@ -314,6 +316,35 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             return .failed(message: coordinator.refusal(target: target))
         default:
             return .unconfirmed
+        }
+    }
+
+    func l01ClubRepost(postID: Int, reposted: Bool, count: Int) async -> L01RepostAnswer {
+        guard postID > 0 else { return .failed(.failed(message: nil)) }
+        let key = String(postID)
+        let shown = ClubPostRepostToggle.State(reposted: reposted, count: count)
+        guard let ticket = repostToggle.begin(postID: key, rows: [.init(id: key, isCommunity: false, state: shown)]) else { return .busy }
+        let answer = await sendClubPostWrite(path: ticket.endpoint.rawValue, body: ["postId": postID])
+        switch answer.0 {
+        case .done:
+            let data: [String: Any]? = answer.1
+            let response = ClubPostRepostToggle.Response(code: 200, message: nil, reposted: data?["reposted"] as? Bool,
+                                                         repostCount: data?["repostCount"] as? Int)
+            switch repostToggle.resolve(ticket, result: .response(response)) {
+            case .applied(let state):
+                return .done(L01FeedRepost(reposted: state.reposted, count: state.count))
+            case .ignored:
+                return .busy
+            case .rolledBack, .rolledBackNetwork:
+                // A 200 without the state (`changeRepost` always sends it): the change may have happened.
+                return .failed(.unconfirmed)
+            }
+        case .failed(let message):
+            _ = repostToggle.resolve(ticket, result: .response(.init(code: nil, message: message, reposted: nil, repostCount: nil)))
+            return .failed(.failed(message: message))
+        case .signedOut, .unconfirmed:
+            _ = repostToggle.resolve(ticket, result: .networkFailure)
+            return .failed(answer.0)
         }
     }
 
