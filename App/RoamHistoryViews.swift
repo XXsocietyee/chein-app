@@ -711,6 +711,9 @@ struct RoamHexagon: Shape {
         }()
         let explored = record.explorePct.map { "\($0)%" }
         let title = record.meaningfulZone ?? appLocalized("playerShare.session.fallbackTitle", locale: locale)
+        // As the shared link: the first and last tenth are left out, so the picture shows neither where the walk began nor
+        // where it ended (often the player's home). A track that cannot be cut is not drawn.
+        let shown: [RoamHistoryPoint] = RoamWalkShareTrim.trim(record.track, percent: RoamWalkShareTrim.defaultPercent)?.track ?? []
         return CYShareCardContent(
             kind: .walk,
             eyebrow: appLocalized("roamSub.w208.share.brand.session", locale: locale),
@@ -723,7 +726,7 @@ struct RoamHexagon: Shape {
                 CYShareStat(appLocalized("roam.experience.explorePct", locale: locale), explored),
                 CYShareStat(appLocalized("roam.share.card.footprints", locale: locale), String(record.footprintCount))
             ],
-            silhouette: CYShareCardContent.silhouette(latitudes: record.track.map(\.lat), longitudes: record.track.map(\.lng)),
+            silhouette: CYShareCardContent.silhouette(latitudes: shown.map(\.lat), longitudes: shown.map(\.lng)),
             artSeed: "roam-\(record.ts)",
             artSymbol: "figure.walk",
             caption: appLocalized("playerShare.session.complete", locale: locale),
