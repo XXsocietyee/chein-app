@@ -23,6 +23,21 @@ import CoreLocation
         XCTAssertEqual(catalog.route(topicID: 9_920_101)?.city.id, "hk")
     }
 
+    /// An online copy with a bundled topic missing or in another city is older than the app: it is not read.
+    func testAnOlderOnlineCatalogueIsNotRead() {
+        func catalog(_ city: String, _ topics: [Int]) -> XmasHuntCatalog {
+            XmasHuntCatalog(cities: [XmasCity(id: city, name: city, trees: [], routes: topics.map { topic in
+                XmasRoute(id: "r\(topic)", name: "R", km: 1, mins: 10, start: .init(name: "s", lat: 22, lng: 114),
+                          stops: [], path: nil, topicId: topic)
+            })])
+        }
+        let local = catalog("hk", [9_920_101, 9_920_201])
+        XCTAssertTrue(XmasHuntCatalogSource.keepsTopics(of: local, in: catalog("hk", [9_920_101, 9_920_201, 9_920_301])))
+        XCTAssertFalse(XmasHuntCatalogSource.keepsTopics(of: local, in: catalog("sh", [9_920_101, 9_920_201])))
+        XCTAssertFalse(XmasHuntCatalogSource.keepsTopics(of: local, in: catalog("hk", [9_920_101])))
+        XCTAssertTrue(XmasHuntCatalogSource.keepsTopics(of: nil, in: local))
+    }
+
     /// WGS-84 → GCJ-02 for the mainland (Apple Maps draws GCJ-02 there); Hong Kong / Macau and GCJ catalogues stay.
     func testMainlandWGSIsProjectedToGCJForDisplay() {
         // Shanghai People's Square: the GCJ-02 offset is about +0.0020 lng / -0.0020 lat (a few hundred metres).

@@ -79,14 +79,26 @@ enum XmasHuntCatalogSource {
     }
 
     static func load(session: URLSession = .shared) async -> XmasHuntCatalog? {
+        let local = bundled()
         var request = URLRequest(url: XmasHuntCatalog.remoteURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 6)
         request.httpMethod = "GET"
         if let (data, response) = try? await session.data(for: request),
            (response as? HTTPURLResponse)?.statusCode == 200,
-           let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty {
+           let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty, keepsTopics(of: local, in: remote) {
             return XmasMapDatum.forDisplay(remote)
         }
-        return bundled()
+        return local
+    }
+
+    /// An online copy that lacks a bundled topic, or has it in another city, is older than the app and is not read
+    /// (9920101 was a Shanghai route before it became Hong Kong).
+    static func keepsTopics(of local: XmasHuntCatalog?, in remote: XmasHuntCatalog) -> Bool {
+        guard let local else { return true }
+        return local.cities.allSatisfy { city in
+            city.routes.compactMap(\.topicId).allSatisfy { topic in
+                remote.route(topicID: topic)?.city.id == city.id
+            }
+        }
     }
 
     /// Topic ids of the hunt (the mini-program `xmas-entry.js` id list), from the bundled catalogue.

@@ -117,6 +117,13 @@ class English(unittest.TestCase):
 
 
 class Source(unittest.TestCase):
+    def test_an_older_online_copy_does_not_replace_the_bundled_one(self):
+        load = ENTRY.split('static func load(session: URLSession = .shared)', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('keepsTopics(of: local, in: remote)', load)
+        self.assertIn('return local', load)
+        rule = ENTRY.split('static func keepsTopics(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('remote.route(topicID: topic)?.city.id == city.id', rule)
+
     def test_the_hunt_is_on_only_with_a_published_topic(self):
         self.assertIn('Set(bundled()?.topicIDs ?? [])', ENTRY)
         live = (ROOT / 'App/CheinDataL05JourneyLive.swift').read_text(encoding='utf-8')
