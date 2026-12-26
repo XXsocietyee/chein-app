@@ -15,7 +15,7 @@ class WaitlistRefusalIsShown(unittest.TestCase):
 
     def test_the_waitlist_section_draws_the_kept_refusal(self):
         section = self.sheet.split("@ViewBuilder private var waitlistSection: some View {", 1)[1].split("if let status = flow.waitlistStatus {", 1)[0]
-        self.assertIn("Self.waitlistRefusalLine(flow.waitlistRefusal, CoreLoopCopy(locale: locale))", section)
+        self.assertIn("Self.waitlistRefusalLine(flow.shownWaitlistRefusal, CoreLoopCopy(locale: locale))", section)
         self.assertIn('symbol: "exclamationmark.triangle"', section)
         self.assertIn('"registration.waitlist.refusal"', section)
 
