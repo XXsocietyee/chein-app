@@ -45,7 +45,8 @@ struct L16CharBusyButton: View {
     }
 
     private var ink: Color {
-        kind == .primary && style != .link ? CheinColor.primaryText : CheinColor.textPrimary
+        if style == .link { return CheinColor.textSecondary }
+        return kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary
     }
 
     @ViewBuilder
@@ -56,7 +57,7 @@ struct L16CharBusyButton: View {
                     .font(.chein(style == .compact ? .footnote : .body, weight: .semibold))
             }
             Text(title)
-                .font(.chein(style == .compact ? .footnote : (style == .link ? .subhead : .body), weight: .semibold))
+                .font(.chein(style == .compact ? .footnote : (style == .link ? .subhead : .body), weight: style == .link ? .regular : .semibold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if busy {
