@@ -26,6 +26,9 @@ final class L08ClubAdminLive: L08ClubAdminData {
     private var editSnapshots: [Int: ClubOperationsSnapshot] = [:]
     /// Uploaded images waiting for the next save, per club.
     private var stagedMedia: [Int: [ClubProfileMediaField: ClubProfileMediaReceipt]] = [:]
+    /// club-create: the create snapshot the uploads are scoped to, and the pictures waiting for 创建俱乐部.
+    private var createSnapshot: ClubOperationsSnapshot?
+    private var createMedia: [ClubProfileMediaField: ClubProfileMediaReceipt] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -484,6 +487,116 @@ final class L08ClubAdminLive: L08ClubAdminData {
             }
         }
         return nil
+    }
+
+    // MARK: club-create pictures (the same reviewed upload as club-edit, scoped to the create target)
+
+    func createPictures() async -> L08CreatePictures? {
+        guard let session, session.account != nil else { return nil }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity, access.isConfigured, let service = access.profileMedia,
+              chinaWrites([ClubProfileMediaService.path, ClubOperationsCommand.create(ClubOperationsDraft()).path]) else { return nil }
+        do {
+            let snapshot: ClubOperationsSnapshot = try await access.snapshot(target: .create)
+            guard snapshot.target == .create, snapshot.canCreate,
+                  let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID),
+                  service.permitsAlbum(scope) else { return nil }
+            if createSnapshot != snapshot { createMedia = [:] }
+            createSnapshot = snapshot
+            return L08CreatePictures(cover: true, logo: true)
+        } catch {
+            return nil
+        }
+    }
+
+    func uploadCreateImage(field: L08ImageField, image: Data) async -> L08ImageUploadResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let snapshot = createSnapshot else { return .notSent }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity else { return .signedOut }
+        guard let service = access.profileMedia,
+              let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID),
+              service.permitsAlbum(scope) else { return .unreadable }
+        let mediaField: ClubProfileMediaField = field == .logo ? .logo : .cover
+        guard let selected = Self.l08Crop(image, square: field == .logo), mediaField.accepts(selected) else { return .unreadable }
+        do {
+            let receipt: ClubProfileMediaReceipt = try await service.upload(selected, field: mediaField, scope: scope, ownerCurrent: { [weak self] in
+                guard let self, let live = self.session else { return false }
+                return live.clubOperationsAccess.identity == identity && self.createSnapshot == snapshot
+            })
+            createMedia[mediaField] = receipt
+            return .staged(url: receipt.reference)
+        } catch let failure as ClubProfileMediaFailure {
+            switch failure {
+            case .notSent, .disabled, .stale, .invalid: return .notSent
+            case .rejected: return .rejected
+            case .revoked: return .signedOut
+            case .reviewPending: return .underReview
+            case .locked, .unknown: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
+    }
+
+    func discardCreateImages() {
+        createMedia = [:]
+    }
+
+    /// The club-create submit of `L08ClubsLive.createClub`, with the uploaded pictures staged into the draft.
+    func createClubWithPictures(_ form: L08ClubDraft) async -> L08CreateResult? {
+        guard !createMedia.isEmpty else { return nil }
+        guard let session else { return .notSent(message: nil) }
+        let coordinator: ClubOperationsCoordinator = session.clubOperationsCoordinator
+        guard session.account != nil, let identity = coordinator.identity else { return .signedOut }
+        var draft = ClubOperationsDraft()
+        draft.name = form.name
+        draft.city = form.city
+        draft.description = form.about
+        draft.keywords = form.keywords
+        draft.style = form.style
+        draft.clubType = form.clubType
+        draft.activityPrefs = form.prefs
+        for receipt in createMedia.values {
+            do {
+                try draft.stageMedia(receipt)
+            } catch {
+                createMedia = [:]
+                return .notSent(message: nil)
+            }
+        }
+        let review: ClubOperationsReview
+        do {
+            review = try await coordinator.prepare(.create(draft), target: .create, expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubOperationsBlock {
+            switch block {
+            case .signedOut: return .signedOut
+            case .pending: return .unknown(message: nil)
+            default: return .notSent(message: nil)
+            }
+        } catch {
+            return .notSent(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: .create) {
+        case .acknowledged(let receipt):
+            createMedia = [:]
+            createSnapshot = nil
+            let clubID: String? = receipt.clubID.map { (id: Int) -> String in String(id) }
+            if receipt.pendingReview == true { return .pendingReview(clubID: clubID) }
+            return .created(clubID: clubID)
+        case .rejected(let failure):
+            if failure.isUnauthorized { return .signedOut }
+            if let message = failure.message, message.contains("名称") || message == ClubNameCheck.takenFallback {
+                return .nameTaken(message: message)
+            }
+            return .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
     }
 
     // MARK: club-ai-plan

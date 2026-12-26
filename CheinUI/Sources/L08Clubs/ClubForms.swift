@@ -1977,8 +1977,12 @@ struct ClubCreatePage: View {
     @State private var createUnknown = false
     /// Live: the create is out; stepping back keeps waiting for its answer instead of dropping it (and a second club).
     @State private var writing = false
+    /// Live: the cover / logo this account may upload while creating (nil: the tiles stay hidden), and the upload out.
+    @State private var pictures: L08CreatePictures?
+    @State private var uploading: String?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var admin: L08ClubAdminData? { CheinData.resolve(L08ClubAdminData.self) }
     private var shown: String { live ?? state }
 
     init(state: String) {
@@ -2149,6 +2153,9 @@ struct ClubCreatePage: View {
             token = UUID()
             submitting = false
             checking = false
+            uploading = nil
+            // A create that is out keeps its pictures until its answer.
+            if !writing { admin?.discardCreateImages() }
         }
         .l08Pop($pop)
         .animation(CheinMotion.push, value: mode)
@@ -2348,12 +2355,22 @@ struct ClubCreatePage: View {
                 .padding(.top, -4)
                 .accessibilityLabel(Text(CheinCopy(zh: "已选 \(prefs.count) / 3", en: "Selected \(prefs.count) of 3").text(lang)))
         } else if step == 3 {
-            // Live mode hides the cover / logo pickers: their pictures are prototype art and the native page has no
-            // reviewed media upload yet (`ClubCreatePageModel.mediaUploadVisible == false`); set them later in 编辑资料.
+            // Live: the tiles show only where this account may upload (the reviewed club-edit upload, create scope);
+            // otherwise they stay hidden and the pictures are set later in 编辑资料.
             if data == nil {
                 HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
                     L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }
                     L08FmMediaTile(title: CheinCopy(zh: "Logo · 1:1", en: "Logo · 1:1"), path: logo, label: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo")) { openSheet("logo") }
+                }
+                .l08FmRise(1)
+            } else if let pictures, pictures.cover || pictures.logo {
+                HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
+                    if pictures.cover {
+                        L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }
+                    }
+                    if pictures.logo {
+                        L08FmMediaTile(title: CheinCopy(zh: "Logo · 1:1", en: "Logo · 1:1"), path: logo, label: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo")) { openSheet("logo") }
+                    }
                 }
                 .l08FmRise(1)
             }
@@ -2426,7 +2443,78 @@ struct ClubCreatePage: View {
 
     /// `A.openSheet` 选择封面 / 选择 Logo: a centered 17 pt title, the photo strip (cover tiles 150 wide, logo 90),
     /// and a grey 拍摄 pill with the camera glyph (it hands back home-bg.jpg, as the prototype does).
-    private func imageSheet(_ kind: String) -> some View {
+    @ViewBuilder private func imageSheet(_ kind: String) -> some View {
+        if data != nil {
+            liveImageSheet(kind)
+        } else {
+            sampleImageSheet(kind)
+        }
+    }
+
+    /// Live: the owner's own photo, cropped to 16:9 / 1:1 and uploaded; it is attached when the club is created.
+    private func liveImageSheet(_ kind: String) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose logo"), style: .body, weight: .semibold)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinRadius.xs / 2)
+            L08AdminPhotoPick(title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"), busy: uploading == kind) { (bytes: Data?) in
+                Task { @MainActor in await upload(kind: kind, bytes: bytes) }
+            }
+            .disabled(uploading != nil && uploading != kind)
+            .padding(.horizontal, CheinSpace.side)
+            L08Text(copy: kind == "cover"
+                        ? CheinCopy(zh: "封面会裁成 16:9", en: "The cover is cropped to 16:9")
+                        : CheinCopy(zh: "Logo 会裁成正方形", en: "The logo is cropped square"),
+                    style: .footnote, color: CheinPaper.ink3)
+                .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.vertical, CheinSpace.side)
+    }
+
+    /// A picked photo → cropped upload; the tile shows it once the server took it.
+    private func upload(kind: String, bytes: Data?) async {
+        guard let admin, uploading == nil else { return }
+        guard let bytes, !bytes.isEmpty else {
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            return
+        }
+        let ticket = token
+        uploading = kind
+        let field: L08ImageField = kind == "cover" ? .cover : .logo
+        let result: L08ImageUploadResult = await admin.uploadCreateImage(field: field, image: bytes)
+        guard ticket == token else { return }
+        uploading = nil
+        switch result {
+        case .staged(let url):
+            withAnimation(CheinMotion.pop) {
+                if kind == "cover" { cover = url } else { logo = url }
+            }
+            sheet = nil
+            say(CheinCopy(zh: "已上传", en: "Uploaded"))
+        case .underReview:
+            sheet = nil
+            say(CheinCopy(zh: "图片审核中，通过后才能使用", en: "The image is under review and can be used once approved"))
+        case .signedOut:
+            failTicks += 1
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .unreadable:
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
+        case .rejected:
+            failTicks += 1
+            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one"))
+        case .notSent:
+            failTicks += 1
+            say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))
+        case .unknown:
+            failTicks += 1
+            sheet = nil
+            say(CheinCopy(zh: "上传结果未确认，请稍后再选这张图", en: "Upload not confirmed — pick this picture again later"))
+        }
+    }
+
+    private func sampleImageSheet(_ kind: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose logo"), style: .body, weight: .semibold)
                 .frame(maxWidth: .infinity)
@@ -2623,8 +2711,17 @@ struct ClubCreatePage: View {
                                      keywords: keywords.trimmingCharacters(in: .whitespacesAndNewlines),
                                      style: style.trimmingCharacters(in: .whitespacesAndNewlines))
             writing = true
+            let pictured: L08ClubAdminData? = (cover.isEmpty && logo.isEmpty) ? nil : admin
             Task { @MainActor in
-                let result = await data.createClub(draft)
+                // With an uploaded cover / logo the create carries them; otherwise the usual create.
+                var sent: L08CreateResult?
+                if let pictured { sent = await pictured.createClubWithPictures(draft) }
+                let result: L08CreateResult
+                if let sent {
+                    result = sent
+                } else {
+                    result = await data.createClub(draft)
+                }
                 writing = false
                 guard ticket == token else { return }
                 submitting = false
@@ -2666,6 +2763,10 @@ struct ClubCreatePage: View {
         case .loaded(let eligibility):
             switch eligibility {
             case .allowed:
+                let ticket = token
+                let offered: L08CreatePictures? = await admin?.createPictures()
+                guard ticket == token else { return }
+                pictures = offered
                 withAnimation(CheinMotion.push) {
                     live = "normal"
                     if mode != "form" { mode = "intro" }
