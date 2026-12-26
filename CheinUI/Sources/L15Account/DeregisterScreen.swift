@@ -398,16 +398,18 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             // proto .member-kv: 9 pt rows under a .5 pt --line, tabular semibold value.
-            HStack {
+            // At accessibility sizes the time stands under its name; beside it both had a few characters per line.
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 Text(hub.text(ended ? C("冷静期结束时间", "Cooling-off period ends") : C("预计执行时间", "Estimated deletion time")))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: AccountMetrics.tight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(liveExecuteAfter ?? (L15SettingsSource.data != nil ? "—" : ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
                     .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, AccountMetrics.hair + 1)
             .overlay(alignment: .top) {

@@ -94,6 +94,12 @@ class LargestText(unittest.TestCase):
         self.assertLess(row.index(".cheinBarText()"), row.index("width: AccountMetrics.tile"))
 
 
+    def test_the_time_of_the_deletion_stacks(self) -> None:
+        card = body(read(L15 / "DeregisterScreen.swift"), "private var cooling: some View")
+        row = card[card.index("AccountRowLayout.line(typeSize"):card.index("Text(liveExecuteAfter")]
+        self.assertNotIn("Spacer(", row)
+
+
 
 if __name__ == "__main__":
     unittest.main()
