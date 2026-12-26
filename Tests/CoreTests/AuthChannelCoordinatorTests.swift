@@ -183,6 +183,37 @@ final class AuthChannelCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.state.issue, .smsOutcomeUnknown); XCTAssertFalse(coordinator.state.smsSent)
         XCTAssertEqual(coordinator.smsCooldownRemaining, 60); XCTAssertEqual(service.calls.count, 1)
     }
+    /// The code can arrive although the answer was lost: the page takes it, and only the player's tap sends another.
+    func testLostSendAnswerOpensTheCodeStepWithoutASecondText() async throws {
+        let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
+        let first = Task { await coordinator.sendSMSCode(phone: "10000000000") }
+        await service.waitForCalls(1)
+        service.sms.removeFirst().resume(throwing: URLError(.timedOut))
+        await first.value
+        XCTAssertTrue(coordinator.state.smsUnconfirmed); XCTAssertFalse(coordinator.state.smsSent)
+        coordinator.clearIssue()
+        XCTAssertTrue(coordinator.state.smsUnconfirmed); XCTAssertEqual(service.calls.count, 1)
+        // A refused second text does not take the first one back.
+        host.now = host.now.addingTimeInterval(60)
+        let second = Task { await coordinator.sendSMSCode(phone: "10000000000") }
+        await service.waitForCalls(2)
+        service.sms.removeFirst().resume(throwing: APIError.businessCode(500))
+        await second.value
+        XCTAssertEqual(coordinator.state.issue, .smsNotSent); XCTAssertTrue(coordinator.state.smsUnconfirmed)
+        // Another number starts clean.
+        coordinator.resetPhoneFeedback()
+        XCTAssertFalse(coordinator.state.smsUnconfirmed)
+    }
+    func testRefusedSendDoesNotOpenTheCodeStep() async throws {
+        for error in [APIError.businessCode(500), APIError.httpStatus(426)] {
+            let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
+            let task = Task { await coordinator.sendSMSCode(phone: "10000000000") }
+            await service.waitForCalls(1)
+            service.sms.removeFirst().resume(throwing: error)
+            await task.value
+            XCTAssertFalse(coordinator.state.smsUnconfirmed); XCTAssertFalse(coordinator.state.smsSent)
+        }
+    }
     /// QA-436: the server's SMS service refused. The page says the code was not sent and never blames the number.
     func testRefusedSMSSaysTheCodeWasNotSent() async throws {
         let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)

@@ -574,6 +574,7 @@ private struct NativeSessionLogin: View {
                 sending: model.state.work == .sendingSMS,
                 signingIn: model.state.work == .phoneLogin || model.state.work == .passwordLogin,
                 sent: model.state.smsSent,
+                unconfirmed: model.state.smsUnconfirmed,
                 authenticated: session.account != nil,
                 error: issue(model, at: tick.date),
                 cooldown: AuthChannelCoordinator.smsCooldownRemaining(until: model.state.nextSMSAllowedAt, now: tick.date),
