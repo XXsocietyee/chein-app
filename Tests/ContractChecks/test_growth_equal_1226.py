@@ -61,7 +61,7 @@ class ReportDetail(unittest.TestCase):
         self.assertIn("running: !report.decided && !appealing", self.detail)
 
     def test_the_words_of_the_reporter_are_a_quote(self) -> None:
-        self.assertIn("quote(desc.text(lang), by: report.created)", self.detail)
+        self.assertIn("quote(desc.text(lang), by: L16ReportDate.full(report.created).text(lang))", self.detail)
         self.assertIn("UnevenRoundedRectangle", block(self.detail, "private func quote("))
 
     def test_all_reports_is_a_row_and_nothing_follows_an_appeal(self) -> None:

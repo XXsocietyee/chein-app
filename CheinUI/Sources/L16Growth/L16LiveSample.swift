@@ -100,7 +100,7 @@ private final class L16LiveSampleData: L16GrowthData {
             topicName: "街头寻味猎人", created: true, running: true,
             attributes: [
                 L16LiveCharacterAttribute(key: "stamina", label: "体力", value: 58, min: 0, max: 100, kind: "bar", kept: false),
-                L16LiveCharacterAttribute(key: "taste", label: "味觉", value: 4, min: 0, max: 5, kind: "stars", kept: true),
+                L16LiveCharacterAttribute(key: "taste", label: "味觉", value: 4, min: 0, max: 5, kind: "stars", kept: true, level: "老饕"),
                 L16LiveCharacterAttribute(key: "clue", label: "线索", value: 9, min: 0, max: 20, kind: "number", kept: false),
             ],
             momentum: L16LiveCharacterMeter(label: nil, value: 3, total: 6),

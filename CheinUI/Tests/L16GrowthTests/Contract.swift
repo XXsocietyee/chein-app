@@ -156,7 +156,8 @@ enum L16GrowthContract {
     let syncing = L16LiveMap.invitePerson(L16LiveInvitee(id: "8", name: "阿柚", avatarURL: "", joinedAt: "2026-12-09 20:14:00", reward: .notSynced))
     #expect(syncing.syncing)
     #expect(syncing.avatarURL == nil)
-    #expect(syncing.when.zh == "2026-12-09 20:14")
+    #expect(syncing.when.zh == "12月9日 20:14")
+    #expect(syncing.when.en == "Dec 9, 8:14 PM")
     let paid = L16LiveMap.invitePerson(L16LiveInvitee(id: "9", name: "老周", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120")))
     #expect(paid.reward.zh == "+120")
     #expect(!paid.muted)
@@ -174,6 +175,18 @@ enum L16GrowthContract {
         L16LiveBoardRow(rank: 2, name: "街", avatarURL: nil, points: 8),
     ], myRank: nil, myPoints: nil)
     #expect(L16LiveMap.boardRows(board).map(\.memberID) == ["42", nil])
+}
+
+@Test func liveBoardRowsKeepThePictureTheRankAndTheOwnRow() {
+    let board = L16LiveBoard(rows: [
+        L16LiveBoardRow(rank: 1, name: "城", avatarURL: "https://example.invalid/a.png", points: 10, memberID: "42"),
+        L16LiveBoardRow(rank: 1, name: "街", avatarURL: "", points: 10, memberID: "43"),
+    ], myRank: 1, myPoints: 10, myMemberID: "43")
+    let rows = L16LiveMap.boardRows(board)
+    #expect(rows.map(\.avatarURL) == ["https://example.invalid/a.png", nil])
+    // Two equal scores share the server's place.
+    #expect(rows.map(\.rank) == [1, 1])
+    #expect(rows.map(\.mine) == [false, true])
 }
 
 @Test func liveBadgesKeepTheirPicture() {

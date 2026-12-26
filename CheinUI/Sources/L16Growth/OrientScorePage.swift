@@ -482,7 +482,7 @@ struct OrientScorePage: View {
     private var disputeRow: some View {
         if chainStep == 3 {
             reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Score dispute").text(lang), sub: nil,
-                      status: (CheinCopy(zh: "已采纳", en: "Accepted").text(lang), CheinColor.success)) { bus.push(CheinLink.to("appeal"), lang: lang) }
+                      status: (CheinCopy(zh: "已采纳", en: "Upheld").text(lang), CheinColor.success)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else if !settled {
             reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Score dispute").text(lang),
                       sub: CheinCopy(zh: "公示期内可提出", en: "During public notice").text(lang), status: nil, action: nil)
