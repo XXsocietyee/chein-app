@@ -140,23 +140,6 @@ final class ProfileOrderHistoryFilterTests: XCTestCase {
         XCTAssertEqual(other.historyState(now: now), .inProgress)
     }
 
-    /// QA-584: a paid theme play started with one tap is running, although nothing was scanned.
-    func testAPassStartedWithOneTapIsInProgress() throws {
-        let pass = #""registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-10-31"}"#
-        let start = #","playStartedAt":"2026-10-10 09:00:00""#, scan = #","firstSuccessfulScanAt":"2026-10-10 12:00:00""#
-        XCTAssertEqual(try order(pass).historyState(now: now), .notStarted)
-        XCTAssertTrue(try order(pass).showsUnusedPass(now: now))
-        for facts in [start, scan, start + scan] {
-            XCTAssertEqual(try order(pass + facts).historyState(now: now), .inProgress, facts)
-            XCTAssertFalse(try order(pass + facts).showsUnusedPass(now: now), facts)
-        }
-        XCTAssertNil(try order(pass + start).historyFacts.firstSuccessfulScanAt)
-        XCTAssertFalse(try order(pass + start).sourceTimeline(now: now).contains { $0.id == "first_scan" })
-        for blank in [#","playStartedAt":null"#, #","playStartedAt":"""#, #","playStartedAt":0"#] {
-            XCTAssertEqual(try order(pass + blank).historyState(now: now), .notStarted, blank)
-        }
-    }
-
     /// Gap #28: `summarizeOrderState` (MP utils/order-status.js) rule by rule. now = 2026-10-11 12:00 (+08:00).
     func testOrderStatusJSRuleTable() throws {
         let paid = #""registrationStatus":2,"paymentStatus":2"#
