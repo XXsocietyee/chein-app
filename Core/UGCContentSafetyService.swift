@@ -119,6 +119,9 @@ public enum UGCContentSafetyError: Error, Equatable, Sendable {
     case invalidTarget
     case invalidResponse
     case serverRejected(String?)
+    /// The write went out and no readable answer came back (HTTP 5xx, a body without a `code`): the server may have
+    /// applied it, so it is neither done nor refused.
+    case notConfirmed
 }
 
 public protocol UGCContentSafetyServing: Sendable {
@@ -306,7 +309,8 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
 
         let (data, status) = try await transport.send(request)
         let decoded = decodeEnvelope(data)
-        let accepted = (200..<300).contains(status) && (decoded.code == nil || decoded.code == 200)
+        try Self.settleWrite(status: status, code: decoded.code)
+        let accepted = (200..<300).contains(status) && decoded.code == 200
         guard accepted else {
             // A 404 (post lookup, or HTTP 404) keeps the server's whole message, not a collapsed unknown.
             if status == 404 || decoded.code == 404 {
@@ -393,9 +397,18 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         )
         let (data, status) = try await transport.send(request)
         let decoded = decodeEnvelope(data)
-        guard (200..<300).contains(status), (decoded.code == nil || decoded.code == 200) else {
+        try Self.settleWrite(status: status, code: decoded.code)
+        guard (200..<300).contains(status), decoded.code == 200 else {
             throw UGCContentSafetyError.serverRejected(decoded.message)
         }
+    }
+
+    /// The answers of a report, block or unblock that are not a refusal: 401 is signed out; HTTP 5xx, and a 2xx whose
+    /// body has no readable `code`, are no answer (`notConfirmed`). Every other answer is read by the caller.
+    public static func settleWrite(status: Int, code: Int?) throws {
+        if status == 401 || code == 401 { throw UGCContentSafetyError.signedOut }
+        if (500..<600).contains(status) { throw UGCContentSafetyError.notConfirmed }
+        if (200..<300).contains(status), code == nil { throw UGCContentSafetyError.notConfirmed }
     }
 
     private func makeCommunityReportRequest(

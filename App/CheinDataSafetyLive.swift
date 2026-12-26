@@ -26,6 +26,10 @@ final class CheinSafetyLive: CheinSafetyData {
     private var reads = CheinBlocklistReads()
     private var readTriggers: AnyCancellable?
     private var backgroundRead: Task<Void, Never>?
+    /// Report, block and unblock requests that are running, by account, kind and target.
+    private var runningWrites: [String: Task<CheinSafetyResult, Never>] = [:]
+    /// Reports whose result was not confirmed, with the requestId they went out with.
+    private var unconfirmedReports: [String: String] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -49,6 +53,14 @@ final class CheinSafetyLive: CheinSafetyData {
 
     func report(_ target: CheinReportTarget, reason: String, note: String) async -> CheinSafetyResult {
         guard isSignedIn else { return .signedOut }
+        let account = viewerID ?? 0
+        return await once("\(account)|report|\(target)") { [weak self] in
+            guard let self else { return .failed(message: nil) }
+            return await self.sendReport(target, reason: reason, note: note, account: account)
+        }
+    }
+
+    private func sendReport(_ target: CheinReportTarget, reason: String, note: String, account: Int) async -> CheinSafetyResult {
         let label = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         let code = CheinReportReason.matching(label).rawValue
         switch target {
@@ -60,29 +72,68 @@ final class CheinSafetyLive: CheinSafetyData {
             break
         }
         let option = UGCReportReasonOption(code: code, label: label.isEmpty ? "其他" : label)
+        // The same report again after "not confirmed" keeps its requestId, so the server stores it at most once.
+        let fingerprint = "\(account)|\(target)|\(option.label)|\(note)"
+        let requestID: String = unconfirmedReports[fingerprint] ?? UUID().uuidString.lowercased()
+        // The community routes check the server's current policy version (`api/v1/community/capabilities`, as the old
+        // report sheet reads it); the fixed one is used only when that read fails.
+        var policyVersion: String = UGCReportReasonOption.fallbackPolicyVersion
+        if Self.usesReportPolicy(target) {
+            let policy: UGCContentSafetyCapabilities = await context.loadCapabilities()
+            policyVersion = policy.policyVersion
+        }
+        let result: CheinSafetyResult
         do {
             _ = try await context.submitReport(target: Self.ugcTarget(target), reason: option, details: note,
-                                               policyVersion: UGCReportReasonOption.fallbackPolicyVersion)
-            return .done
+                                               policyVersion: policyVersion, requestID: requestID)
+            result = .done
         } catch {
-            return Self.result(error)
+            result = Self.result(error)
         }
+        if result == .unconfirmed {
+            unconfirmedReports[fingerprint] = requestID
+        } else {
+            unconfirmedReports[fingerprint] = nil
+        }
+        return result
     }
 
     func block(memberID: Int, name: String) async -> CheinSafetyResult {
         guard isSignedIn else { return .signedOut }
         guard memberID > 0, context.canActOnAuthor(memberID: memberID) else { return .failed(message: nil) }
-        do {
-            try await context.blockUser(memberID: memberID, authorName: nil)
-            rememberName(name, for: memberID)
-            return .done
-        } catch {
-            return Self.result(error)
+        let account = viewerID ?? 0
+        return await once("\(account)|block|\(memberID)") { [weak self] in
+            guard let self else { return .failed(message: nil) }
+            do {
+                try await self.context.blockUser(memberID: memberID, authorName: nil)
+                self.rememberName(name, for: memberID)
+                return .done
+            } catch {
+                return Self.result(error)
+            }
         }
     }
 
     func unblock(memberID: Int) async -> CheinSafetyResult {
         guard isSignedIn else { return .signedOut }
+        let account = viewerID ?? 0
+        return await once("\(account)|unblock|\(memberID)") { [weak self] in
+            guard let self else { return .failed(message: nil) }
+            return await self.sendUnblock(memberID: memberID)
+        }
+    }
+
+    /// A second tap while the same write runs waits for it and gets its result: one request, never two.
+    private func once(_ key: String, _ work: @escaping @MainActor () async -> CheinSafetyResult) async -> CheinSafetyResult {
+        if let running = runningWrites[key] { return await running.value }
+        let task: Task<CheinSafetyResult, Never> = Task { @MainActor in await work() }
+        runningWrites[key] = task
+        let result: CheinSafetyResult = await task.value
+        runningWrites[key] = nil
+        return result
+    }
+
+    private func sendUnblock(memberID: Int) async -> CheinSafetyResult {
         // A list read before this unblock would put the person back.
         await stopBackgroundRead()
         if let flow = blacklist, flow.isCurrent,
@@ -268,10 +319,19 @@ final class CheinSafetyLive: CheinSafetyData {
         }
     }
 
+    /// Targets sent to `api/v1/community/reports` or `api/community-trust/reports/submit`, which carry `policyVersion`.
+    static func usesReportPolicy(_ target: CheinReportTarget) -> Bool {
+        switch target {
+        case .post, .comment, .member, .club, .activity: return true
+        case .clubPost, .clubPostComment, .topic, .review: return false
+        }
+    }
+
     static func result(_ error: Error) -> CheinSafetyResult {
         if CheinSafety.isUnconfirmed(error) { return .unconfirmed }
         switch error as? UGCContentSafetyError {
         case .signedOut?: return .signedOut
+        case .notConfirmed?: return .unconfirmed
         case .serverRejected(let message)?: return .failed(message: message)
         default: return .failed(message: nil)
         }
@@ -291,16 +351,24 @@ final class CheinSafetyLive: CheinSafetyData {
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["id": id], options: [.sortedKeys])
         do {
             let (data, status) = try await session.runtimeHTTPTransport.send(request)
-            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            let code = (json?["code"] as? Int) ?? (json?["code"] as? String).flatMap(Int.init)
-            let message = json?["msg"] as? String
-            guard (200..<300).contains(status), code == nil || code == 200 else {
-                return status == 401 || code == 401 ? .signedOut : .failed(message: message)
-            }
-            return .done
+            return Self.clubReportResult(data: data, status: status)
         } catch {
-            return CheinSafety.isUnconfirmed(error) ? .unconfirmed : .failed(message: nil)
+            return Self.result(error)
         }
+    }
+
+    /// 401 is signed out; HTTP 5xx or a body without a code is no answer, so the report is not confirmed.
+    static func clubReportResult(data: Data, status: Int) -> CheinSafetyResult {
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code: Int? = (json?["code"] as? Int) ?? (json?["code"] as? String).flatMap(Int.init)
+        let message = json?["msg"] as? String
+        do {
+            try UGCContentSafetyHTTPService.settleWrite(status: status, code: code)
+        } catch {
+            return result(error)
+        }
+        guard (200..<300).contains(status), code == 200 else { return .failed(message: message) }
+        return .done
     }
 
     private var namesKey: String {
