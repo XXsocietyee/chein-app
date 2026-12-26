@@ -339,3 +339,14 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
     // No list either: not confirmed, never failed or done.
     #expect(L17ProjWrite.verdict(.failed(message: "timeout"), reread: .failed, done: done).en == "Result not confirmed")
 }
+
+// themes 13: a live template's player count reads in English on the English page; Chinese stays as sent.
+@Test func livePlayerCountHasAnEnglishForm() {
+    #expect(L17Live.people("1-4人") == L17Copy("1-4人", "1-4 players"))
+    #expect(L17Live.people("4 人") == L17Copy("4 人", "4 players"))
+    #expect(L17Live.people("1") == L17Copy("1", "1 player"))
+    #expect(L17Live.people("2-6") == L17Copy("2-6", "2-6 players"))
+    // Not a count: as sent in both.
+    #expect(L17Live.people("不限") == L17Copy("不限", "不限"))
+    #expect(L17Live.people("人") == L17Copy("人", "人"))
+}

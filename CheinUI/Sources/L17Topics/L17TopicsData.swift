@@ -892,6 +892,23 @@ enum L17LiveCache {
 
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
+    /// A template's `players` arrives as "1-4", "1-4人" or "4 人" (`DiscoveryPlayTemplate.playersRange`): Chinese as
+    /// sent, English "1-4 players" / "1 player". Any other text stays as sent in both.
+    nonisolated static func people(_ raw: String) -> CheinCopy {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var range: String = text
+        for unit in ["人数", "人"] where range.hasSuffix(unit) {
+            range = String(range.dropLast(unit.count))
+            break
+        }
+        range = range.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed: Set<Character> = Set("0123456789-–~～ ")
+        guard !range.isEmpty, range.allSatisfy({ allowed.contains($0) }), range.contains(where: { $0.isNumber }) else {
+            return L17Copy(text, text)
+        }
+        return L17Copy(text, range == "1" ? "1 player" : "\(range) players")
+    }
+
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
         L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
                   currency: row.currency)
@@ -977,7 +994,7 @@ enum L17LiveCache {
             short: short,
             group: curated?.group ?? "city",
             minutes: live.minutes,
-            people: live.players.isEmpty ? (curated?.people ?? copy("")) : copy(live.players),
+            people: live.players.isEmpty ? (curated?.people ?? copy("")) : people(live.players),
             difficulty: live.difficulty.isEmpty ? (curated?.difficulty ?? copy("")) : copy(live.difficulty),
             uses: live.uses,
             symbol: curated?.symbol ?? "sparkles",

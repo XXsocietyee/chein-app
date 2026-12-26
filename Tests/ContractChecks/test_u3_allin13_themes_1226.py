@@ -7,6 +7,8 @@
    one write per tap through the project writer; a server "done" or a re-read decides done / refused / not confirmed.
 3. template-detail 下架 / 重新上架 / 删除 of my own template: no raw server text on the English page, no "not
    available yet" line; the rows are drawn only with the writer, and a re-read decides the result.
+4. English: a live template's player count ("1-4人") reads "1-4 players" on the English page.
+5. Purchase sheet at the largest text: refund rule and party size stack instead of three squeezed columns.
 """
 import pathlib
 import re
@@ -98,6 +100,23 @@ class OwnTemplateWrites(unittest.TestCase):
         self.assertIn('private var ownWritesOffered: Bool { !L17Live.isLive || L17Live.projectWrites }', self.game)
         self.assertIn('ownWritesOffered ? L17MenuItem(id: "tpl-delete"', self.game)
         self.assertIn('!ownWritesOffered ? nil : L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist"', self.game)
+
+
+class EnglishAndLargestText(unittest.TestCase):
+    def test_player_count_mapped_by_code(self):
+        data = code('L17Topics/L17TopicsData.swift')
+        self.assertIn(': people(live.players),', data)
+        self.assertNotIn(': copy(live.players),', data)
+        people = block(data, 'nonisolated static func people(_ raw: String) -> CheinCopy {')
+        self.assertIn('return L17Copy(text, range == "1" ? "1 player" : "\\(range) players")', people)
+
+    def test_purchase_footer_stacks_at_accessibility_sizes(self):
+        sheet = (ROOT / 'App/TopicPurchaseCheckoutView.swift').read_text(encoding='utf-8')
+        footer = sheet[sheet.index('if checkout.totalKnown {'):sheet.index('.accessibilityIdentifier("topicPurchase.trust")')]
+        self.assertIn('let stacked: Bool = typeSize.isAccessibilitySize', footer)
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading, spacing: 4))', footer)
+        self.assertIn('if checkout.refund != nil && !stacked { Text(verbatim: "·").accessibilityHidden(true) }', footer)
+        self.assertNotIn('HStack(spacing: 6) {', footer)
 
 
 if __name__ == '__main__':
