@@ -132,9 +132,10 @@ struct MarketPassOrderScreen: View {
     }
 
     /// Under 退款进度 when declined: the server's Chinese reason (`L12Live.reason`), else the lane's line.
-    private var rejectLine: CheinCopy? {
+    /// Without a `rejectReason` (null or blank) the live page reads the lane's own line, never an empty one.
+    private var rejectLine: CheinCopy {
         guard let feed else { return L12Copy.alreadyPlayed }
-        guard let reason = feed.rejectReason else { return nil }
+        let reason: String? = feed.rejectReason
         return L12Live.reason(reason, fallback: L12Copy.refundDeclinedLine)
     }
 
@@ -217,7 +218,7 @@ struct MarketPassOrderScreen: View {
                 }
             }
             if live == "refund-rejected" {
-                Text(rejectLine?.text(lang) ?? "")
+                Text(rejectLine.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
                     .padding(.horizontal, L12Paper.side + 4)
