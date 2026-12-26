@@ -209,6 +209,11 @@ class PlaceParity(unittest.TestCase):
         app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
         self.assertIn("closed: node.status == 0", app)
 
+    def test_the_place_card_names_the_rating_the_server_sent(self):
+        card = read("PlaceCardSheet.swift")
+        self.assertIn("rating = detail.rating", part(card, "private func readFavourite(", "private func loadFavourite("))
+        self.assertIn("rating.map { (PlaceCardText.rating, $0) }", part(card, "private var rows: some View", "// MARK: Actions"))
+
 
 if __name__ == "__main__":
     unittest.main()
