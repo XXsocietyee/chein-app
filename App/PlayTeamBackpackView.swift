@@ -1,3 +1,4 @@
+import L19Games
 import SwiftUI
 
 /// One page's TEAM read and what is open on it.
@@ -10,11 +11,16 @@ import SwiftUI
     /// The server's sentence with that failure, when it sent one.
     private(set) var refreshMessage: String?
     private var ownerID: Int?
+    /// The names of the route's stops, set by a host that knows them: a team task and an exchange name only their stop's id.
+    @ObservationIgnored var stops: [PlayThemeRouteNodeRef] = []
 
     init(read: PlayTeamBackpackRead = .hidden) { self.read = read }
 
     /// True while a TEAM snapshot is shown, so the host hides its personal projection (`scope === 'TEAM'` wins).
     var active: Bool { if case .loaded = read { return true }; return false }
+
+    /// 归零 of the shown snapshot.
+    var zero: PlayThemeBackpack.ZeroHP? { if case .loaded(let snapshot) = read { return snapshot.backpack.zeroHP }; return nil }
 
     func reload(_ gap: PlayRuntimeGapProduction?) async { _ = await reread(gap) }
 
@@ -65,6 +71,13 @@ import SwiftUI
         content
             .task(id: runtimeGap?.activityID) { await page.reload(runtimeGap) }
             .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await page.reload(runtimeGap) } } }
+            // When the recovery time is up the server is asked once; it alone says whether the value is back.
+            .task(id: page.zero?.deadlineAt) {
+                guard let left = page.zero?.secondsLeft() else { return }
+                if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left) * 1_000_000_000) }
+                guard !Task.isCancelled else { return }
+                await page.reload(runtimeGap)
+            }
             .cySheet(item: Binding(get: { page.help.map(HelpSheetID.init) }, set: { if $0 == nil { closeHelp() } })) { _ in
                 if let help = page.help {
                     PlayCoopHelpSheet(flow: help) { closeHelp() }
@@ -102,32 +115,55 @@ import SwiftUI
     var hidesFailure = false
     /// The play page's picture reader. Nil shows how many pictures a clue has.
     var imageReader: (any RetainedPublicImageReading)? = nil
+    var part = Part.all
     @Environment(\.playRuntimeGap) private var runtimeGap
     @Environment(\.locale) private var locale
+    /// The live page's way to a stop. Nil (every other host) draws no 打开任务.
+    @Environment(\.l19OpenStop) private var openStop
+
+    /// `PlayTeamBackpackView` draws the items itself, with their commands, between the other two parts.
+    enum Part { case all, status, workAndClues }
 
     var body: some View {
         switch page.read {
         case .hidden: EmptyView()
         case .failed(let message):
             // mp-states r3 (MP pages/play/theme-backpack.wxml:16 cy-inline-error title + retry): one failure state, retry inside.
-            if !hidesFailure {
+            if !hidesFailure, part != .workAndClues {
                 Section {
                     PlayTeamBackpackFailure(message: PlayServerReason.sentence(message, locale: locale)) { Task { await page.reload(runtimeGap) } }
                 }.accessibilityIdentifier("playTeam.failed")
             }
         case .loaded(let snapshot):
-            if page.refreshFailed {
+            if page.refreshFailed, part == .all || (part == .status && !hidesFailure) {
                 Section {
                     CYInlineError(text: Text(verbatim: PlayServerReason.line(page.refreshMessage, own: appLocalized("play.refreshFailed", locale: locale), locale: locale)),
                                   retryTitle: "playx.backpack.retry", retryIdentifier: "playTeam.refreshRetry") { Task { await page.reload(runtimeGap) } }
                 }
             }
-            content(snapshot)
+            if part != .workAndClues { status(snapshot) }
+            if part == .all { things(snapshot.backpack) }
+            if part != .status { tasks(snapshot) }
+            if part == .all { tradeSection(snapshot) }
+            if part != .status { clues(snapshot.backpack) }
         }
     }
 
-    @ViewBuilder private func content(_ snapshot: PlayTeamBackpackSnapshot) -> some View {
+    /// MP theme-player-ops.js `runText` / `exitText`: why nothing can be done now. Nil while the run goes on as usual.
+    static func runLine(_ view: PlayWireValue) -> String? {
+        let exit = PlayThemePlayerOpsRules.exitText(view)
+        if !exit.isEmpty { return exit }
+        let state = view["run"]["operationStatus"].text
+        guard state == "INTERRUPTED" || state == "CANCELLED" || (state == "PAUSED" && view["run"]["authorityMode"].text == "ONLINE") else { return nil }
+        let line = PlayThemePlayerOpsRules.runText(view)
+        return line.isEmpty ? nil : line
+    }
+
+    @ViewBuilder private func status(_ snapshot: PlayTeamBackpackSnapshot) -> some View {
         let bag = snapshot.backpack
+        if let line = Self.runLine(snapshot.view) {
+            Section { Text(verbatim: line).accessibilityIdentifier("playTeam.run") }
+        }
         Section {
             LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody).accessibilityLabel(Text("playx.backpack.slots.a11y \(bag.used) \(bag.capacity)")) } label: { Text("playTeam.load") }
             ForEach(bag.values, id: \.key) { row in
@@ -141,6 +177,43 @@ import SwiftUI
             if bag.claimOnly { Text("playx.backpack.claimOnly").cyText(.bodyCompact) }
         } header: { Text("playTeam.title") }
         .accessibilityIdentifier("playTeam.summary")
+        if let zero = bag.zeroHP { zeroSection(zero, reason: snapshot.view["zeroHp"]["disabledReason"].text) }
+    }
+
+    /// MP theme-backpack.wxml `zeroHpView` for a team: what happened, how far the recovery is and who has to act.
+    /// 同步恢复状态 is a team command the player grant does not admit, so no button is drawn; the host reads again when the time is up.
+    private func zeroSection(_ zero: PlayThemeBackpack.ZeroHP, reason: String?) -> some View {
+        Section {
+            Text(LocalizedStringKey("playx.backpack.zeroPolicy." + (zero.policy.flatMap { ["WAIT", "CHALLENGE", "STEPS", "BLOCK_HP_COST", "BLOCK_PAID", "THEME_FAIL"].contains($0) ? $0 : nil } ?? "OTHER")))
+                .cyText(.cardTitle)
+            if let message = zero.message { Text(verbatim: message) }
+            if let progress = zero.progress, let required = zero.required {
+                ProgressView(value: Double(max(0, min(progress, required))), total: Double(required)) {
+                    LabeledContent {
+                        Text(verbatim: "\(progress) / \(required)").accessibilityLabel(Text("a11y.value.ofTotal \(progress) \(required)"))
+                    } label: {
+                        Text(LocalizedStringKey(zero.policy == "CHALLENGE" ? "playx.backpack.zero.challengeCount" : "playx.backpack.zero.steps"))
+                    }
+                }
+            }
+            if zero.deadlineAt != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let left = zero.secondsLeft(now: context.date) ?? 0
+                    Group {
+                        if left > 0 { Text("playx.backpack.zeroCountdown \(left / 60) \(left % 60)") } else { Text("playx.backpack.zeroDue") }
+                    }
+                    .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+            if let line = PlayServerReason.sentence(reason, locale: locale) {
+                Text(verbatim: line).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            }
+        }
+        .accessibilityIdentifier("playTeam.zeroHP")
+    }
+
+    @ViewBuilder private func things(_ bag: PlayThemeBackpack) -> some View {
         if !bag.pending.isEmpty {
             Section("playx.backpack.pending") {
                 ForEach(bag.pending) { row in
@@ -166,25 +239,51 @@ import SwiftUI
                 }
             }
         }
-        let quests = snapshot.helpQuests
+    }
+
+    /// Every task of the team with its state (MP `actionRows`). Starting and settling one are the leader's team commands,
+    /// which stay out of this page; a task that is running opens its stop, and a cooperative one offers its shared hints.
+    static func tasks(in snapshot: PlayTeamBackpackSnapshot, stops: [PlayThemeRouteNodeRef]) -> [PlayThemeGameplayActionRow] {
+        PlayThemeGameplayRules.actionRows(snapshot.view, nodes: stops).filter { $0.kind == "QUEST" }
+    }
+
+    /// A reason the app has no words for arrives as the server's code (`PlayThemeGameplayReasons.text`). It is not shown.
+    static func isCode(_ text: String) -> Bool { text.range(of: "^[A-Z0-9_]+$", options: .regularExpression) != nil }
+
+    static func offersHints(_ row: PlayThemeGameplayActionRow, in snapshot: PlayTeamBackpackSnapshot) -> Bool {
+        snapshot.cooperation.object != nil && PlayCoopHelp.canHelp(snapshot.cooperation, questKey: row.contentId)
+    }
+
+    @ViewBuilder private func tasks(_ snapshot: PlayTeamBackpackSnapshot) -> some View {
+        let quests = Self.tasks(in: snapshot, stops: page.stops)
         if !quests.isEmpty {
             Section("playTeam.quests") {
                 ForEach(quests) { row in
                     PlayItemRow {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: row.title)
-                            if !row.statusText.isEmpty { Text(verbatim: row.statusText).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                            if !row.statusText.isEmpty, !Self.isCode(row.statusText) { Text(verbatim: row.statusText).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                        Button("playTeam.hint") { openHelp(snapshot, questKey: row.contentId) }
-                            .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
-                            .disabled(page.help != nil)
-                            .accessibilityLabel(Text("playTeam.hint.a11y \(row.title)"))
-                            .accessibilityIdentifier("playTeam.hint.\(row.contentId)")
+                        if let openStop, let stop = row.nodeId, row.enabled, PlayThemeBackpackView.opensStop(row) {
+                            Button(row.actionLabel) { openStop(stop) }
+                                .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+                                .accessibilityLabel(Text(verbatim: appJoinedPair(row.actionLabel, row.title, locale: locale)))
+                                .accessibilityIdentifier("playTeam.open.\(row.contentId)")
+                        }
+                        if Self.offersHints(row, in: snapshot) {
+                            Button("playTeam.hint") { openHelp(snapshot, questKey: row.contentId) }
+                                .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+                                .disabled(page.help != nil)
+                                .accessibilityLabel(Text("playTeam.hint.a11y \(row.title)"))
+                                .accessibilityIdentifier("playTeam.hint.\(row.contentId)")
+                        }
                     }
                 }
             }
         }
-        tradeSection(snapshot)
+    }
+
+    @ViewBuilder private func clues(_ bag: PlayThemeBackpack) -> some View {
         if !bag.clues.isEmpty {
             Section("playx.backpack.tab.clues") {
                 ForEach(bag.clues) { clue in
@@ -204,7 +303,7 @@ import SwiftUI
     }
 
     @ViewBuilder private func tradeSection(_ snapshot: PlayTeamBackpackSnapshot) -> some View {
-        let trade = snapshot.trade
+        let trade = PlayThemeTradeRules.present(snapshot.view, nodes: page.stops)
         if !trade.tradeTargets.isEmpty || !trade.tradeRows.isEmpty {
             Section("playTeam.trade") {
                 LabeledContent("playTeam.trade.locked") { Text(verbatim: trade.tradeLockedText) }
@@ -488,6 +587,11 @@ import SwiftUI
 @available(macOS 14.0, *)
 @MainActor struct PlayTeamBackpackView: View {
     @Bindable var model: PlayTeamBackpackCoordinator
+    /// The run's own team read (live play page): its values, tasks, hints and clues then stand on this page too.
+    var page: PlayTeamBackpackPage? = nil
+    var imageReader: (any RetainedPublicImageReading)? = nil
+    @Environment(\.playRuntimeGap) private var runtimeGap
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     /// The item waiting for the discard question.
     @State private var discarding: PlayTeamBackpackItem?
@@ -506,18 +610,30 @@ import SwiftUI
     private func perform(_ command: @escaping @MainActor () async -> Void) {
         Task {
             await command()
-            if Self.rereads(after: model.receipt.kind) { await model.reload() }
+            if Self.rereads(after: model.receipt.kind) { await readAll() }
         }
     }
 
+    private func readAll() async {
+        await model.reload()
+        await page?.reload(runtimeGap)
+    }
+
     var body: some View {
+        if let page { list.modifier(PlayTeamBackpackHost(page: page)) } else { list }
+    }
+
+    private var list: some View {
         List {
+            // One failure on the page: that of the items, which has the retry.
+            if let page { PlayTeamBackpackSections(page: page, hidesFailure: model.phase == .failed, part: .status) }
             stateRows
             if model.phase != .empty, !model.items.isEmpty { itemRows }
             if model.phase != .empty, !model.pending.isEmpty { pendingRows }
             if model.busy {
                 ProgressView("playx.phase.needsReadback").accessibilityIdentifier("play.teamBackpack.busy")
             } else if model.receipt.kind != .blank { receiptRows }
+            if let page { PlayTeamBackpackSections(page: page, imageReader: imageReader, part: .workAndClues) }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -525,7 +641,9 @@ import SwiftUI
         .appNavigationTitle("play.teamBackpack.title")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.reload() }
-        .refreshable { await model.reload() }
+        // A teammate may have used or taken something meanwhile.
+        .onChange(of: scenePhase) { _, phase in if phase == .active, !model.busy { Task { await model.reload() } } }
+        .refreshable { await readAll() }
         .confirmationDialog("play.teamBackpack.discardAsk", isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
                             titleVisibility: .visible, presenting: discarding) { item in
             Button("play.teamBackpack.discard", role: .destructive) { perform { await model.discard(item.id) } }

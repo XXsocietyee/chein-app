@@ -22,6 +22,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 人物表 of a play with a cast.
     case cast
     case clues
+    /// 伏笔: the hidden threads of the story this run has laid so far.
+    case thoughts
     /// 案件册, only for a run whose casebook holds something.
     case casebook
     /// 各站奖励: what each stop of this run gave the player.
@@ -175,6 +177,7 @@ struct L19LiveToolsPresentation: ViewModifier {
                 .presentationDragIndicator(.visible)
                 .presentationBackground { CheinPresentationSurface() }
         }
+        .modifier(L19TeamNotices(covered: isPresented))
     }
 
     private func gone() {

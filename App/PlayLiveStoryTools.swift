@@ -143,6 +143,56 @@ struct PlayLiveCluesPage: View {
     }
 }
 
+// MARK: 伏笔
+
+extension PlayLiveTools {
+    /// MP index.wxml 伏笔: only the ones the server already sent for this run.
+    func thoughtsTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard let thoughts = run.runtime.map({ PlayToolsFacts.thoughts($0.storyThoughts) }), !thoughts.isEmpty else { return nil }
+        let done = thoughts.filter(\.isDone).count
+        return L19LiveTool(id: .thoughts, title: Self.words("playTools.thoughts.section"),
+                           subtitle: CheinCopy(zh: "已应验 \(done)/\(thoughts.count)", en: "\(done) of \(thoughts.count) came true"), symbol: "sparkles")
+    }
+}
+
+@MainActor struct PlayLiveThoughtsPage: View {
+    let model: PlayExperienceCoordinator
+    @Environment(\.cheinLang) private var lang
+
+    /// 已应验, n/N 步, or 还没应验 where the server gives no count.
+    static func state(_ thought: PlayStoryThoughtItem) -> CheinCopy {
+        if thought.isDone { return CheinCopy(zh: "已应验", en: "Came true") }
+        guard thought.needed > 0 else { return CheinCopy(zh: "还没应验", en: "Not yet") }
+        return CheinCopy(zh: "\(thought.progress)/\(thought.needed) 步", en: "\(thought.progress) of \(thought.needed) steps")
+    }
+
+    var body: some View {
+        let thoughts = PlayToolsFacts.thoughts(model.storyThoughts)
+        List {
+            ForEach(thoughts) { thought in
+                LabeledContent {
+                    Text(verbatim: Self.state(thought).text(lang)).monospacedDigit()
+                } label: {
+                    Text(verbatim: thought.name)
+                }
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .overlay {
+            // The play was read again without them while the page was up.
+            if thoughts.isEmpty {
+                CYEmptyState(systemImage: "sparkles", verbatimTitle: CheinCopy(zh: "现在没有伏笔", en: "Nothing here right now").text(lang))
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYColor.bgPage)
+        .navigationTitle(Text("playTools.thoughts.section"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("play.live.thoughts")
+    }
+}
+
 // MARK: 旅程手记 · 入场码 · 人物表 (play-session.js sheet `tools`)
 
 extension PlayLiveTools {
