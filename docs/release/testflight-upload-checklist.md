@@ -1,92 +1,151 @@
-# TestFlight upload checklist (owner) · TestFlight 上传清单（业主）
+# TestFlight upload checklist · TestFlight 上传清单
 
-Lane T, 2026-11-26. The owner signs and uploads; no agent run signs, uploads or submits. 由业主签名并上传；代理不签名、不上传、不提交。
+Rewritten 2026-12-26 from the code on `ui/batch-1222-b34`. Every fact names its file. Older pages in
+`docs/release` (`TESTFLIGHT.md`, `testflight-internal.md`, `release-checklist.md`) are history; where they differ,
+this page and the named files win.
 
-Older notes (`TESTFLIGHT.md`, `testflight-internal.md`) remain for history. This page is the current one.
+Who does each step: **[owner]** the account owner, **[lead]** the build lead, **[auto]** a script or workflow.
+Nobody uploads, and no workflow is started for an upload, until the owner has said yes for this exact commit and
+build number (step 6).
 
-## 0. What is in the build · 构建内容
+## 1. Pick the commit · 选定提交
 
-| Item | Value | Where |
+- [ ] **[lead]** Write down the full commit hash to ship. Every later step uses this one commit; a new commit
+      restarts at step 1.
+- [ ] **[lead]** These must be green **on that commit** (a green run on an older commit does not count):
+
+| Check | Where it runs | File |
 |---|---|---|
-| Bundle id | `com.chengyinhub.chengyinApp` (widget: `com.chengyinhub.chengyinApp.LiveActivity`) | `Config/Release.xcconfig`, `tools/generate_project.py` |
-| Version (版本) | `1.0.0` | `Config/Base.xcconfig` `MARKETING_VERSION` |
-| Build (构建版本) | `2` | `Config/Base.xcconfig` `CURRENT_PROJECT_VERSION` |
-| API host | `https://www.chengyinhub.com/prod-api/`, realm `cn-prod`, market CN | `Config/Release.xcconfig` |
-| Signing | Automatic. Team: the owner's account in Xcode. | Xcode, step 2 |
-| Export compliance | `ITSAppUsesNonExemptEncryption = NO` | `Config/Info.plist` |
-| Privacy manifest | `Resources/PrivacyInfo.xcprivacy` | see `app-privacy-answers.md` |
-| Money | Player payments, refunds, host-cancel refunds, payout and withdrawal open in Release (owner 11-26). **Virtual goods off** (`storekit-products.md`). | `App/RegionalLaunchConfiguration.swift` |
+| App compile (Debug, simulator) | job `app` of *CheinUI compile check*, or job `debug-build` of *iOS CI* | `.github/workflows/cheinui-compile.yml`, `.github/workflows/ios-ci.yml` |
+| Release compile | job `release` of *Fixture world check* (also greps the product for fixture code); job `platforms` of *Current native checks* builds Release for a device | `.github/workflows/fixture-world-check.yml`, `.github/workflows/native-ios.yml` |
+| Contract limit | *contract-check ratchet*: failures + errors at or below `RATCHET` | `.github/workflows/contract-ratchet.yml` |
+| Core | job `core` (macOS) of *iOS tests (GitHub-hosted)*; `core-linux` is an early signal only | `.github/workflows/ios-tests-hosted.yml` |
+| App tests, shards 01–04 | job `appunit`, schemes `QuestifyAppUnitTests-Shard01` … `-Shard04` (or Xcode Cloud *Release tests*) | `.github/workflows/ios-tests-hosted.yml`, `docs/ci/xcode-cloud-setup.md` |
+| CheinUI | job `cheinui` of *iOS tests (GitHub-hosted)* | `.github/workflows/ios-tests-hosted.yml` |
+| Pictures | *Host parity shots*, blank gate verdict green | `.github/workflows/host-parity-shots.yml` |
 
-For every later upload raise only the build: `python3 tools/bump_version.py --apply --marketing 1.0.0 --build 3`. App Store Connect rejects a repeated build number.
+  Merges into `ui/batch-1222-b34` carry `[skip ci]`, and most of these workflows run only by dispatch or on other
+  branches, so the build lead checks each one for the hash and asks before dispatching a Mac workflow.
+- [ ] **[lead]** On a checkout of the commit, all of these print PASS (Linux is enough):
+  `python3 -B tools/check_scaffold.py`, `tools/check_release_config.py`, `tools/check_release_preflight.py`,
+  `tools/check_release_excludes.py`, `tools/check_release_sample_data.py`, `tools/check_design_fixture_release_exclusion.py`,
+  `tools/check_privacy_manifest.py`, `tools/check_info_plist_usage.py`, `tools/check_l2_environment_configs.py`.
+  `scripts/release/preflight.sh` runs most of them and stops the archive when one fails.
 
-## 1. Before you open Xcode · 打开 Xcode 之前
+## 2. Version and build number · 版本号与构建号
 
-- [ ] `git fetch && git checkout` the branch you intend to ship (the merge of `ui/combined-r7` with this lane and Lane G).
-- [ ] `python3 tools/check_scaffold.py` ends with PASS lines and no FAIL.
-- [ ] `python3 tools/contract_ratchet.py --check` reports no new failures.
-- [ ] Lane G (`claude/player-release-gate`) is merged, so the merchant center, onboarding and coop entries are hidden in Release. If it is not merged, merchant tools are reachable in this build.
-- [ ] App Store Connect > Apps: the app record (Apple ID `6832441069`) has bundle id `com.chengyinhub.chengyinApp`.
+- [ ] **[lead]** Read the pair: `python3 -B tools/bump_version.py` (prints `MARKETING_VERSION` and
+      `CURRENT_PROJECT_VERSION` from `Config/Base.xcconfig`; today `1.0.0` and `24`).
+- [ ] **[owner]** Decides the build number: one higher than the newest build in TestFlight (`docs/release/version-scheme.md`
+      rules 4–6). The version stays `1.0.0`.
+- [ ] **[lead]** For a Mac archive: commit the new number with
+      `python3 -B tools/bump_version.py --apply --marketing 1.0.0 --build <n>`. The pair lives only in `Config/Base.xcconfig`;
+      `tools/archive_unsigned.py` rejects a second assignment in a local xcconfig.
+- [ ] **[owner]** For Xcode Cloud *TestFlight internal*: set App Store Connect → Xcode Cloud → Settings → Build Number
+      above the newest TestFlight build. Xcode Cloud writes its own `CFBundleVersion`.
+      **[auto]** `ci_scripts/ci_post_clone.sh` stops the run when that number is not above the committed
+      `CURRENT_PROJECT_VERSION`.
 
-## 2. Signing · 签名
+## 3. Developer account: signing and capabilities · 开发者账号：签名与能力
 
-- [ ] Xcode > Settings > Accounts: sign in with the Apple ID that is Admin or App Manager on the developer team.
-- [ ] Open `Questify.xcodeproj`. Target **Questify** > Signing & Capabilities: **Automatically manage signing** on, pick your team. Do the same for target **QuestifyLiveActivity**.
-- [ ] Capability **Sign in with Apple** shows on the Questify target (from `Config/Questify.entitlements`). Automatic signing registers it on the App ID.
-- [ ] Do not commit any change Xcode makes to the project, a team id, a `.p12`, a `.mobileprovision` or an API key. The repo is public. If Xcode edits `project.pbxproj`, discard that change after archiving (`git checkout Questify.xcodeproj`); the project is generated by `tools/generate_project.py`.
+All done by the **[owner]** in the Apple developer account; nothing of it is committed.
 
-## 3. Archive · 归档
+- [ ] App ID `com.chengyinhub.chengyinApp` (`Config/Release.xcconfig`) and the widget extension
+      `com.chengyinhub.chengyinApp.LiveActivity` (`tools/generate_project.py`, `$(inherited).LiveActivity`) exist,
+      under the team in `Config/Release.xcconfig` `DEVELOPMENT_TEAM`.
+- [ ] Signing is automatic (`Config/Base.xcconfig` `CODE_SIGN_STYLE = Automatic`; `scripts/release/archive.sh`
+      exports with `signingStyle` automatic; Xcode Cloud uses its cloud-managed certificate).
+- [ ] Capabilities on the app ID, matching `Config/Questify.entitlements`:
+      **Sign in with Apple**, **Push Notifications** (`aps-environment`), **App Groups** with
+      `group.com.chengyinhub.chengyinApp`.
+- [ ] Capability on the widget ID, matching `Config/QuestifyLiveActivity.entitlements`: **App Groups**, same group.
+- [ ] **Associated Domains** is not needed: `Config/Base.xcconfig` has `QUESTIFY_ASSOCIATED_DOMAINS = NO`, so the
+      build uses `Config/Questify.entitlements` (no `applinks`). Turn it on only together with that switch and the
+      hosted AASA file.
+- [ ] **WeatherKit** is not needed: `Config/OwnerValues.xcconfig` `CY_WEATHERKIT_ENABLED = NO`, no WeatherKit entitlement.
+- [ ] **Declared Age Range** stays **out**. No entitlements file carries it, and nobody adds it, until the owner has
+      switched the capability on for the App ID. The code asks the system only behind `canImport(DeclaredAgeRange)`
+      and iOS 26 (`CheinUI/Sources/CheinRoute/CheinAgeRangeBridge.swift`); without the entitlement the age form is
+      used (`App/CheinAgeGateLive.swift`). Adding it before the capability is on breaks signing.
+- [ ] **[lead]** Do not commit a team change, certificate, profile or key, and discard any change Xcode makes to
+      `Questify.xcodeproj` (it is generated by `tools/generate_project.py`). The repository is public.
 
-- [ ] Scheme **Questify**, destination **Any iOS Device (arm64)**.
-- [ ] **Product > Archive**. The first build phase, **Release Identity Gate**, stops the build if the host, realm or bundle id is empty or a placeholder.
-- [ ] Organizer opens with the archive; Version 1.0.0 (2).
+## 4. Export compliance · 出口合规
 
-## 4. Upload · 上传
+- [ ] **[auto]** `Config/Info.plist` has `ITSAppUsesNonExemptEncryption = false`, so App Store Connect does not ask.
+- [ ] **[owner]** If it asks anyway: only exempt encryption (HTTPS through the system, CryptoKit for the app's own
+      local data); no proprietary algorithm. `Config/Info.plist` has no App Transport Security exception
+      (`tools/check_info_plist_usage.py`).
 
-- [ ] Organizer > select the archive > **Distribute App** > **App Store Connect** > **Upload**.
-- [ ] Keep: automatic signing, upload symbols (dSYM), manage version and build number **off** (the repo owns them).
-- [ ] Wait for the "has completed processing" email (usually 5–30 min). The build appears under App Store Connect > the app > **TestFlight** > iOS Builds.
+## 5. Privacy manifest and permission texts · 隐私清单与权限说明
 
-## 5. Export compliance · 出口合规
+- [ ] **[auto]** `Resources/PrivacyInfo.xcprivacy` (app) and `LiveActivityWidget/PrivacyInfo.xcprivacy` (widget) are in
+      the bundle (`tools/generate_project.py`). `tools/check_privacy_manifest.py`: tracking off, 17 collected data
+      types, 3 required-reason API categories, all matched to the source.
+- [ ] **[auto]** Permission texts: camera, location when in use, microphone, motion in `Config/Base.xcconfig`
+      (`INFOPLIST_KEY_NS…UsageDescription`); add-to-Photos in `Config/Info.plist`. No Always-location key; background
+      location only through `UIBackgroundModes` `location` during a walk or run the player started.
+      `tools/check_info_plist_usage.py` checks each is used and translated (en, zh-Hans).
+- [ ] **[owner]** App Store Connect App Privacy answers match the 17 types of the manifest.
 
-`ITSAppUsesNonExemptEncryption = NO` is in the Info.plist, so App Store Connect should not ask. If it does ask (for example on an older build):
+## 6. What Release leaves out, and what stays off · Release 不包含与保持关闭的内容
 
-| Question | Answer |
-|---|---|
-| Does your app use encryption? / 你的 App 是否使用加密？ | Yes, only exempt encryption: HTTPS through Apple's networking, and Apple CryptoKit (AES-GCM, SHA-256) to protect the app's own local data. No proprietary or non-standard algorithm. |
-| Does it qualify for an exemption? / 是否符合豁免？ | Yes: uses only encryption available in Apple's operating system / standard HTTPS. Select "None of the algorithms mentioned above" when asked about proprietary or non-standard algorithms. |
-| France / 法国 declaration | Not needed (not distributed there by this build). |
+- [ ] **[auto]** No sample data or fixtures: `tools/generate_project.py` puts design fixtures, `Resources/DebugFixtures`
+      and `handoff/fixtures/fixture-*.json` in the Release `EXCLUDED_SOURCE_FILE_NAMES`; `tools/check_release_excludes.py`,
+      `tools/check_release_sample_data.py` (no new finding over its baseline) and `tools/check_design_fixture_release_exclusion.py`
+      read the Release projection; the *Fixture world check* `release` job greps the built product.
+- [ ] **[auto]** No test server: `Config/Release.xcconfig` pins the production host and realm `cn-prod` after every
+      include, so a local xcconfig cannot change them; the city-game test region is set for Debug only
+      (`Config/Base.xcconfig`). The *Release Identity Gate* build phase (`tools/generate_project.py`) stops a Release
+      build with an empty or placeholder host, realm or bundle id.
+- [ ] **[auto]** Every payment off: `Core/ReleaseCommerce.swift` `v1NoPurchase = true` closes payment, payout,
+      withdrawal and virtual goods in every Release build (`App/ReviewedAreaSwitch.swift`). Passes are not sold: pass pay
+      sends only while payment is on (`Core/PlatformPass.swift`). Refunds of what a player already has stay open.
+      The `Config/*.storekit` files are not in the generated project. WeChat and Alipay stay off
+      (`QUESTIFY_WECHAT_SDK_APPROVED = 0`, empty `QUESTIFY_ALIPAY_APP_SCHEME`, `Config/Base.xcconfig`).
+- [ ] **[auto]** Password sign-in is compiled out of Release (`App/LoginView.swift`). Topic self-play sign-up is hidden
+      (`Config/Release.xcconfig` empties `QUESTIFY_SIGNUP_NOTICE_URL`).
+- [ ] **[lead]** City games: open only in a TestFlight-channel archive (`RELEASE_CHANNEL=testflight` in
+      `scripts/release/archive.sh`, or Xcode Cloud *TestFlight internal*, which marks the export internal-only).
+      The committed `Config/Release.xcconfig` keeps `QUESTIFY_CITY_GAMES_PREVIEW = NO`.
 
-Evidence: `Core/ContentDraftDurableJournal.swift` and `Core/PlayDurableRecovery.swift` use `CryptoKit` `AES.GCM` for on-device journals; all network traffic is HTTPS (no ATS exception in `Config/Info.plist`).
+## 7. Owner's yes, then archive and upload · 业主同意后再归档上传
 
-## 6. Internal testing group · 内部测试组
+- [ ] **[lead]** Send the owner: the commit hash, the build number, the list from step 1 with links, and the open
+      points of this page.
+- [ ] **[owner]** Says yes for that hash and build number. Without it, stop here.
+- [ ] **[owner]** Either starts Xcode Cloud *TestFlight internal* on the commit (`docs/ci/xcode-cloud-setup.md`), or on
+      the owner's Mac runs `scripts/release/archive.sh` with the TestFlight channel and then `scripts/release/upload.sh`
+      (both refuse to run without their explicit confirmation variable).
+- [ ] **[auto]** `scripts/release/archive.sh` / `ci_scripts/ci_post_xcodebuild.sh` stop when the archived app does not
+      carry `QuestifyCityGamesPreview = YES` or lacks the `games` folder.
+- [ ] **[auto]** App Store Connect sends "has completed processing"; the build shows under TestFlight → iOS Builds.
 
-- [ ] TestFlight > **Internal Testing** > **+** > group name `Internal`. Add App Store Connect users (Admin, App Manager, Developer or Marketing roles; up to 100).
-- [ ] Turn on **Automatic distribution** so new builds reach the group.
-- [ ] Add the build to the group. Internal builds skip Beta App Review.
-- [ ] "What to Test" (copy):
-  - zh-Hans: 首个内部构建：请按下方清单测试登录、浏览、漫游、玩法和支付/退款。此构建连接正式环境，请使用测试账号，并勿对真实用户数据做破坏性操作。
-  - en: First internal build. Please follow the test list: sign-in, browse, roam, play, payment and refund. This build talks to production; use test accounts and do not damage real user data.
+## 8. First tester: the owner alone · 首位测试者：仅业主
 
-## 7. What to test first · 首测清单
+- [ ] **[owner]** Internal group with only the owner. No other tester, group or automatic distribution yet.
+- [ ] **[owner]** On the first signed build: one real **Sign in with Apple**. Only after it works does anyone else
+      get the build.
 
-Production backend: use test accounts, small amounts, and refund what you buy.
+## 9. What to check on the phone first · 手机上先查什么
 
-1. [ ] Install from TestFlight; first launch shows the usage-consent gate; Browse enters the tab shell.
-2. [ ] Settings > About shows Version 1.0.0, Build 2.
-3. [ ] Sign in with Apple; SMS sign-in; sign out; password login is absent.
-4. [ ] Permission prompts appear in your device language (zh-Hans and en) with the new texts: location (roam / I've arrived), camera (QR scan, stamp photo), microphone (IM voice), photos add (save a walk card), motion (step count).
-5. [ ] Roam: start a walk, lock the phone for 2 minutes, unlock; the route kept recording and the location indicator showed; finish stops it.
-6. [ ] Play a self-play topic end to end (start, a node, ending).
-7. [ ] Money: buy a low-price event ticket, see it in Orders and the ticket wallet, then refund it; check the refund state. If you host a club event, cancel it and check the host-cancel refund.
-8. [ ] Virtual goods are not offered: platform pass, seat packs and paid templates show no buy button.
-9. [ ] Merchant center, merchant onboarding and coop entries are not visible from Me, Settings, search or a deep link (needs Lane G).
-10. [ ] Delete-account entry exists in Settings (do not complete it on a real account).
-11. [ ] Live Activity appears on the Lock Screen during a roam walk.
+**[owner]**, in this order:
 
-Report problems in TestFlight (screenshot feedback) or to the repo with the build number.
+1. Install from TestFlight; the app is called **Chein** (`INFOPLIST_KEY_CFBundleDisplayName`); the usage-consent gate shows.
+2. Settings → About: version 1.0.0 and the build number from step 2.
+3. Sign in with Apple (real account), then sign out; phone-code sign-in; no password sign-in.
+4. Permission prompts in the phone's language when used: location, camera, microphone, motion, add to Photos.
+5. Start a roam walk, lock the phone two minutes: route keeps recording, location indicator shows, ending the
+   walk stops it. The Live Activity shows on the Lock Screen.
+6. No buy or pay button anywhere: passes, tickets that cost money, templates.
+7. No merchant center, no AI, no sharing with nearby players.
+8. City games open while signed in (TestFlight channel only).
+9. Account deletion entry is in Settings (do not finish it on a real account).
 
-## 8. After internal testing · 内部测试之后
+## 10. How to go back · 如何回退
 
-- External testing needs Beta App Review: fill Test Information (contact, demo account, review notes from `app-review-notes.md`).
-- App Privacy answers in App Store Connect: copy from `app-privacy-answers.md` (now 16 data types, see the Lane T addendum).
-- Do not turn virtual goods on until `storekit-products.md` section 4 is done.
+- [ ] **[owner]** A bad build: App Store Connect → TestFlight → the build → **Expire Build**. Testers keep the
+      previous build only if it has not expired.
+- [ ] **[lead]** Fix on a new commit or revert the merge on the branch (no force-push), then restart at step 1 with a
+      build number higher than the expired one: a number cannot be used twice.
+- [ ] **[owner]** To stop Xcode Cloud: disable the workflow (`docs/ci/xcode-cloud-setup.md`, "Turning it off").
