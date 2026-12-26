@@ -369,6 +369,32 @@ public protocol L19GamesData: AnyObject {
     func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
     /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
+    /// games-1226 S: the server offers its help ladder at this open stop, so the stop sheet shows 提示.
+    func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool
+    /// The app's help ladder for the stop (hints, skip, answer, and the team's pool in a team run), as a sheet's page.
+    /// `changed` runs when the server took one of them; `close` closes the sheet.
+    func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView?
+    /// What the player can do after a refused arrival at the stop (next step, replacement stop, appeal); nil without one.
+    func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView?
+    /// The app's report sheet for a problem at the stop.
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView?
+}
+
+/// The ways on that the stop sheet itself has, for `l19RefusedArrival`. A nil way draws no button.
+public struct L19RefusedArrivalWays {
+    /// A new arrival with a new location reading, as 我到了.
+    public let arriveAgain: (() -> Void)?
+    public let scan: (() -> Void)?
+    public let refresh: () -> Void
+    /// Opens the replacement stop the server approved.
+    public let openStation: (Int) -> Void
+
+    public init(arriveAgain: (() -> Void)?, scan: (() -> Void)?, refresh: @escaping () -> Void, openStation: @escaping (Int) -> Void) {
+        self.arriveAgain = arriveAgain
+        self.scan = scan
+        self.refresh = refresh
+        self.openStation = openStation
+    }
 }
 
 extension L19GamesData {
@@ -380,4 +406,8 @@ extension L19GamesData {
     public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
+    public func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool { false }
+    public func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? { nil }
+    public func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? { nil }
+    public func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? { nil }
 }
