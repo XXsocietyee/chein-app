@@ -838,9 +838,12 @@ enum L17TopicsLiveFormat {
                              photos: row.photos.filter { $0.hasPrefix("https://") })
     }
 
-    static func project(_ row: CreatorContentProject, zone: TimeZone = .current) -> L17LiveProject {
-        // The approved forms (`12月13日 – 1月31日`, `12月12日 19:30`), China days for a route, an event in the phone's zone.
-        let when: (zh: String, en: String) = L17LiveWhen.label(start: row.startTime, end: row.endTime, kind: row.bizType, zone: zone)
+    /// `place`: the row's `timezone`, `startAtUtc`, `endAtUtc` (empty while `CreatorContentProject` does not carry them).
+    static func project(_ row: CreatorContentProject, zone: TimeZone = .current, place: PlaceTimeFields = .empty) -> L17LiveProject {
+        // The approved forms (`12月13日 – 1月31日`, `12月12日 19:30`), China days for a route, an event in the phone's zone;
+        // with a known place zone, the time at the place (`L17LiveWhen.label(…place:)`).
+        let at: L17LivePlace = L17LivePlace(timezone: place.timezone, startAtUtc: place.startAtUtc, endAtUtc: place.endAtUtc)
+        let when: (zh: String, en: String) = L17LiveWhen.label(start: row.startTime, end: row.endTime, kind: row.bizType, zone: zone, place: at)
         let invite = row.projectTypeText == CreatorContentProject.pendingChapterInviteTypeText
         return L17LiveProject(id: row.sourceID,
                               kind: row.bizType,
@@ -1578,5 +1581,84 @@ extension L17TopicsLive: L17TemplateReportData {
         guard let session, l17SignedIn, id > 0 else { return nil }
         let target: UGCReportPresentationTarget = UGCReportPresentationTarget(target: .template(id: id, personal: false), subjectTitle: title)
         return AnyView(UGCReportSheet(presentation: target).environment(\.ugcSafetyContext, session.makeUGCSafetyContext()))
+    }
+}
+
+// MARK: - 我的项目 · 取消主题并退款
+
+/// Mini-program myproject cancelTopic / onConfirmCancelTopic through the my-project writer (`MyProjectHTTPMutator`):
+/// the preview's epoch and count are kept per account and theme in `TopicCancelIntentStore` before the cancel is sent,
+/// and removed only after a DONE answer for the same epoch. An answer for another account is dropped.
+extension L17TopicsLive: L17ProjectCancelData {
+    @MainActor private enum TopicCancelLiveStore {
+        /// The epoch and count the last ask chose, by account and theme: the confirmation sends exactly these.
+        static var chosen: [String: (epoch: String, count: Int)] = [:]
+    }
+
+    /// The personal list sends no scope, like the activity cancel of this page.
+    private static let topicCancelScope: String = ""
+
+    /// The same rule as 取消活动 (signed in, China, reviewed host) with the host-cancel refund switch on.
+    var l17TopicCancelOpen: Bool { l17CancelActivity && ReleaseMoneyWriteSwitch.isEnabled(.hostCancelRefund) }
+
+    private func topicCancelWriter() -> MyProjectMutating? {
+        let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()
+        return mutator is GatedMyProjectMutator ? nil : mutator
+    }
+
+    func l17TopicCancelAsk(topicID: Int) async -> L17TopicCancelAsk {
+        guard topicID > 0, l17TopicCancelOpen, let account: Int = session?.account?.id,
+              let writer: MyProjectMutating = topicCancelWriter() else { return .unavailable }
+        let preview: TopicCancelPreviewOutcome = await writer.previewTopicCancel(id: topicID, scope: Self.topicCancelScope)
+        guard session?.account?.id == account else { return .dropped }
+        let key: String = "\(account):\(topicID)"
+        switch preview {
+        case .ready(let paidPlayers, let epoch):
+            let peek: TopicCancelIntentPeek = TopicCancelIntentStore().peek(actor: account, scope: Self.topicCancelScope, id: topicID)
+            switch peek {
+            case .intent(let kept):
+                TopicCancelLiveStore.chosen[key] = (kept.epoch, kept.count)
+                return .confirm(count: kept.count, resumed: true)
+            case .unreadable:
+                TopicCancelLiveStore.chosen[key] = nil
+                return .kept
+            case .none:
+                TopicCancelLiveStore.chosen[key] = (epoch, paidPlayers)
+                return .confirm(count: paidPlayers, resumed: false)
+            }
+        case .refused(let message): return .refused(message: message)
+        case .incomplete: return .noCount
+        case .network: return .network
+        case .unavailable: return .unavailable
+        }
+    }
+
+    func l17TopicCancel(topicID: Int) async -> L17TopicCancelResult {
+        guard topicID > 0, l17TopicCancelOpen, let account: Int = session?.account?.id,
+              let writer: MyProjectMutating = topicCancelWriter() else { return .unavailable }
+        let key: String = "\(account):\(topicID)"
+        let store: TopicCancelIntentStore = TopicCancelIntentStore()
+        let selection: (epoch: String, count: Int)
+        if let chosen: (epoch: String, count: Int) = TopicCancelLiveStore.chosen[key] {
+            selection = chosen
+        } else if case .intent(let kept) = store.peek(actor: account, scope: Self.topicCancelScope, id: topicID) {
+            selection = (kept.epoch, kept.count)
+        } else {
+            return .unavailable
+        }
+        guard let intent: TopicCancelIntent = store.remember(actor: account, scope: Self.topicCancelScope, id: topicID,
+                                                            epoch: selection.epoch, count: selection.count) else { return .notSaved }
+        let answer: TopicCancelAnswer = await writer.cancelTopic(id: topicID, scope: Self.topicCancelScope, epoch: intent.epoch)
+        guard session?.account?.id == account else { return .dropped }
+        switch answer {
+        case .done(let receipt):
+            store.acknowledge(actor: account, scope: Self.topicCancelScope, id: topicID, epoch: intent.epoch)
+            TopicCancelLiveStore.chosen[key] = nil
+            return .done(refunded: receipt.refundedOrders, manual: receipt.manualOrders, closedPending: receipt.closedPendingOrders)
+        case .refused(let message): return .refused(message: message)
+        case .unconfirmed: return .unconfirmed
+        case .busy: return .busy
+        case .unavailable: return .unavailable
+        }
     }
 }
