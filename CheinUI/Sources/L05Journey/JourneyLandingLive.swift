@@ -214,7 +214,7 @@ struct JourneyLandingLivePage: View {
     private func claimBar(_ content: L05LandingContent) -> some View {
         L05InvCTA {
             if let error = content.actionError {
-                L05Text(copy: content.unconfirmed ? CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.") : CheinCopy(zh: error, en: error),
+                L05Text(copy: content.unconfirmed ? CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.") : Self.refusal(error),
                         style: .footnote, color: CheinColor.destructive, align: .center)
                     .frame(maxWidth: .infinity)
             }
@@ -232,6 +232,11 @@ struct JourneyLandingLivePage: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// A claim the server refused, in its words; the English page has its own line for a Chinese one.
+    static func refusal(_ message: String) -> CheinCopy {
+        L05ServerLine.copy(message, or: CheinCopy(zh: "领取失败", en: "Couldn't claim it"))
     }
 
     static func primaryTitle(_ primary: L05LandingPrimary, kind: L05LandingKind) -> CheinCopy {

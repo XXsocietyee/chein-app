@@ -141,7 +141,7 @@ import L05Journey
     }
 
     func l05SignIn() {
-        PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.seats.auth", locale: .current))
+        PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.seats.auth", locale: L05AppSentence.locale))
     }
 }
 
@@ -159,9 +159,11 @@ enum L05SeatsMapping {
     }
 
     static func ready(_ content: JourneySeatsContent, writing: Bool) -> L05SeatsContent {
-        let unconfirmedText = appLocalized("mp.seats.unconfirmed", locale: .current)
-        let error = content.actionError?.trimmingCharacters(in: .whitespacesAndNewlines).l05SeatsText
-        let unconfirmed = error == unconfirmedText
+        let answer = content.actionError?.trimmingCharacters(in: .whitespacesAndNewlines).l05SeatsText
+        let unclear = answer.map { L05AppSentence.matches($0) { appLocalized("mp.seats.unconfirmed", locale: $0) } }
+        let unconfirmed = unclear == true
+        // 邀请失败 and 撤销失败 are the model's own; any other line is the server's.
+        let error = answer.map { L05AppSentence.shown($0, keys: ["mp.seats.invite.failed", "mp.seats.cancel.failed"]) }
         let cover = content.headCoverURL.flatMap { URL(string: $0) }.flatMap { $0.scheme?.lowercased() == "https" ? $0.absoluteString : nil }
         let avatar = content.me?.avatarURL.flatMap { $0.scheme?.lowercased() == "https" ? $0.absoluteString : nil }
         let name = content.me?.name.trimmingCharacters(in: .whitespacesAndNewlines).l05SeatsText
