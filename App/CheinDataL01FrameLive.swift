@@ -330,7 +330,12 @@ final class L01FrameLive: L01FrameData {
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
         // 附近 is the city's themes (as in the MP); without a city nothing is near. Open activities have 发现 › 活动.
         if section == .nearby, city == nil { return .empty }
-        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        let core: HomeFeedSection
+        switch section {
+        case .recommended: core = .recommended
+        case .nearby: core = .nearby
+        case .upcoming: core = .upcoming
+        }
         do {
             let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()

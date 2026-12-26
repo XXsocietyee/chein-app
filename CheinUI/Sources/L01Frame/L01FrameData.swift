@@ -304,8 +304,8 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
-    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections). `city`: the 首页 city in Chinese without 市 ("上海"),
-    /// nil while none is chosen or located.
+    /// 首页 推荐主题 rail, 附近 list and its upcoming events (home-feed reader sections). `city`: the 首页 city in
+    /// Chinese without 市 ("上海"), nil while none is chosen or located.
     func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]>
     /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
@@ -375,6 +375,8 @@ public enum L01HomeSection: String, Sendable, Equatable {
     case recommended
     /// 附近 list: themes of the 首页 city; none without a city.
     case nearby
+    /// Events that open soon: the last rows of the 附近 list (`hs.upcoming` in the approved page). Not tied to a city.
+    case upcoming
 }
 
 /// One 推荐主题 stamp, 附近 row or 发现 card on 首页, already in display text.

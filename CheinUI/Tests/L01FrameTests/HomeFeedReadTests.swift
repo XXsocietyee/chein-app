@@ -16,11 +16,13 @@ private final class ScriptedHome: L01FrameData {
     func l01Templates() async -> CheinLoad<L01LiveTemplates> { .empty }
     func l01Roam() async -> CheinLoad<L01LiveRoam> { .empty }
     func l01Month() async -> CheinLoad<L01LiveMonth> { .empty }
+    /// Answers per section; one that is not listed has one row.
+    var sections: [L01HomeSection: CheinLoad<[L01LiveHomeCard]>] = [:]
     /// The city each section was read for ("recommended 上海").
     var askedCities: [String] = []
     func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         askedCities.append("\(section.rawValue) \(city ?? "-")")
-        return .loaded([L01LiveHomeCard(id: "1", isActivity: false, title: "老城")])
+        return sections[section] ?? .loaded([L01LiveHomeCard(id: "1", isActivity: section == .upcoming, title: "老城")])
     }
     func l01HomeCounts() async -> L01LiveHomeCounts { counts }
     /// Runs once while the next feed page is being read.
@@ -137,6 +139,17 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
             data.askedCities = []
             await model.load(city: nil, lang: .zh, owner: 7)
             #expect(data.askedCities.contains("recommended -"))
+        }
+    }
+
+    /// allin2-08: the upcoming events are the last rows of 附近, also when the city has no themes or none is chosen.
+    @Test func upcomingEventsCloseTheNearbyList() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(model.content.nearbyRows.map(\.listID) == ["topic-1", "activity-1"])
+            data.sections = [.nearby: .empty]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.content.nearbyRows.map(\.listID) == ["activity-1"])
         }
     }
 

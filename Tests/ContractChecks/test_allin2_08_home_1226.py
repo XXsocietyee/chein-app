@@ -52,6 +52,13 @@ class AllinHomeSecondPass(unittest.TestCase):
         section = part(app, "func l01HomeSection(", "var l01HomeReady")
         self.assertIn("if section == .nearby, city == nil { return .empty }", section)
 
+    def test_the_upcoming_events_are_read_and_shown(self):
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("case .upcoming: core = .upcoming", part(app, "func l01HomeSection(", "var l01HomeReady"))
+        home = frame("L01HomeA1.swift")
+        self.assertIn("data.l01HomeSection(.upcoming, city: keyword)", home)
+        self.assertIn("ForEach(Array(content.nearbyRows.enumerated())", home)
+
 
 if __name__ == "__main__":
     unittest.main()

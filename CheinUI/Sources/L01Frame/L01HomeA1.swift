@@ -402,12 +402,12 @@ struct HomePage: View {
 
     @ViewBuilder
     private var nearbySection: some View {
-        if !content.nearby.isEmpty {
+        if !content.nearbyRows.isEmpty {
             L01A1Head(title: CheinCopy(zh: "附近", en: "Nearby").text(lang),
                       more: CheinCopy(zh: "官方活动", en: "Official events").text(lang), identifier: "home.menu.activity-list") { session.open("activity-list") }
                 .padding(.top, L01A1.section)
             L01A1Group {
-                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.listID) { index, card in
+                ForEach(Array(content.nearbyRows.enumerated()), id: \.element.listID) { index, card in
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
@@ -723,28 +723,31 @@ final class L01HomeModel {
         let keyword = city.map { L01HomeCity.short($0, .zh) }
         async let reco = data.l01HomeSection(.recommended, city: keyword)
         async let near = data.l01HomeSection(.nearby, city: keyword)
+        async let soon = data.l01HomeSection(.upcoming, city: keyword)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
         async let seals = data.l01StampSeals(limit: 12)
-        let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
+        let (recoLoad, nearLoad, soonLoad, monthLoad, countValue) = await (reco, near, soon, month, counts)
         let sealsLoad = await seals
         if Task.isCancelled || mine != generation { return nil }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
+        if case .loaded(let rows) = soonLoad { next.upcoming = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
         next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad,
                                         city: city.map { L01HomeCity.short($0, lang) }, lang: lang)
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
-        // Without a city 附近 was not asked, so 推荐主题 alone decides.
-        let failed = L01PullKeep.isFailed(recoLoad) && (city == nil || L01PullKeep.isFailed(nearLoad))
+        // Without a city the themes of 附近 were not asked.
+        let failed = L01PullKeep.isFailed(recoLoad) && L01PullKeep.isFailed(soonLoad) && (city == nil || L01PullKeep.isFailed(nearLoad))
         if keepShown {
             if failed { return false }
             shownCity = city
             var sealsFailed = false
             if case .failed = sealsLoad { sealsFailed = true }
-            content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
+            content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, upcoming: soonLoad,
+                                               passFailed: sealsFailed)
             if !keepFeed { await refreshFeed(data: data) }
             return true
         }
@@ -878,15 +881,22 @@ struct L01HomeContent: Equatable {
     var tickets: Int?
     var reco: [L01LiveHomeCard]
     var nearby: [L01LiveHomeCard]
+    /// Events that open soon, shown as the last rows of 附近.
+    var upcoming: [L01LiveHomeCard] = []
+
+    /// 附近 as the approved page lists it: the themes, then the upcoming events; at most four of each.
+    var nearbyRows: [L01LiveHomeCard] { Array(nearby.prefix(4)) + Array(upcoming.prefix(4)) }
 
     /// Native behaviour 7: the content after a pull to refresh. A section that did not come back (failed or still
     /// loading) keeps its shown rows; a count the server did not send keeps the shown one; a pass whose stamps failed
     /// to read keeps the shown pass.
     static func refreshed(_ shown: L01HomeContent, with next: L01HomeContent, reco: CheinLoad<[L01LiveHomeCard]>,
-                          nearby: CheinLoad<[L01LiveHomeCard]>, passFailed: Bool) -> L01HomeContent {
+                          nearby: CheinLoad<[L01LiveHomeCard]>, upcoming: CheinLoad<[L01LiveHomeCard]> = .empty,
+                          passFailed: Bool) -> L01HomeContent {
         var result = next
         if !Self.cameBack(reco) { result.reco = shown.reco }
         if !Self.cameBack(nearby) { result.nearby = shown.nearby }
+        if !Self.cameBack(upcoming) { result.upcoming = shown.upcoming }
         result.unread = next.unread ?? shown.unread
         result.tickets = next.tickets ?? shown.tickets
         if passFailed { result.pass = shown.pass }
