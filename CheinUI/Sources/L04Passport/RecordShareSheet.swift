@@ -359,7 +359,8 @@ private struct RecordSharePresenter: ViewModifier {
             Slider(value: $percent, in: 10...40, step: 1) {
                 Text(RecordShareText.trim.text(lang))
             }
-            .disabled(imageOnly != nil)
+            // While the link is made its hidden share is fixed: the link must match what the map shows.
+            .disabled(imageOnly != nil || busy)
             .frame(minHeight: 44)
             .accessibilityValue(RecordShareText.each(step).text(lang))
         }
@@ -407,6 +408,7 @@ private struct RecordSharePresenter: ViewModifier {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(RecordShareInk.segment))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(RecordShareText.audience.text(lang))
+        .disabled(busy)
         .padding(.horizontal, RecordShareMetric.side)
         .padding(.top, RecordShareMetric.blockTop)
     }
