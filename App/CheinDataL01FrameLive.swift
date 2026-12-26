@@ -183,14 +183,17 @@ final class L01FrameLive: L01FrameData {
         async let playsRead = try? session.discoveryPlayTemplates(keyword: "", packType: .single)
         async let categoriesRead = try? session.discoveryCategories(type: 4)
         guard let topics: [DiscoveryTopicTemplate] = await topicsRead else { return .failed(message: "") }
-        let plays: [DiscoveryPlayTemplate] = await playsRead ?? []
+        let playsAnswer: [DiscoveryPlayTemplate]? = await playsRead
+        let plays: [DiscoveryPlayTemplate] = playsAnswer ?? []
         let categories: [DiscoveryCategory] = await categoriesRead ?? []
         let value = L01LiveTemplates(
             themes: topics.map(L01FrameLive.theme),
             games: plays.map(L01FrameLive.game),
-            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) }
+            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) },
+            gamesRead: playsAnswer != nil
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return value.gamesRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func theme(_ item: DiscoveryTopicTemplate) -> L01LiveTemplate {

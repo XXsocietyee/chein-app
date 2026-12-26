@@ -71,6 +71,12 @@ class AllinHome(unittest.TestCase):
         self.assertIn("if value.isEmpty { return recommendedRead ? .empty : .failed(message: \"\") }", app)
         self.assertIn('} else if shown == "error" || recommendedUnread {', clubs)
 
+    def test_templates_say_when_the_games_were_not_read(self):
+        page = frame("L01Template.swift")
+        self.assertIn("if games.isEmpty && loaded?.gamesRead == false {\n                liveFailed", page)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("gamesRead: playsAnswer != nil", app)
+
 
 if __name__ == "__main__":
     unittest.main()

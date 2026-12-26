@@ -175,8 +175,11 @@ public struct L01LiveTemplates: Sendable, Equatable {
     public let games: [L01LiveTemplate]
     /// Category chips after 全部; empty hides nothing (全部 stays).
     public let chips: [L01LiveChip]
+    /// False when the play templates could not be read: 玩法 offers 重试, never "no templates".
+    public let gamesRead: Bool
 
-    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip]) {
+    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip], gamesRead: Bool = true) {
+        self.gamesRead = gamesRead
         self.themes = themes
         self.games = games
         self.chips = chips
