@@ -1371,7 +1371,7 @@ struct L17ProjectDetail: View {
             }
         }
         // Live: no menu over a project that is not shown (加载失败, 这个项目不属于你).
-        if showsContent || !L17Live.isLive {
+        if (showsContent || !L17Live.isLive) && !moreActions.isEmpty {
             ToolbarItem(placement: .l17Trail) {
                 L17ProjMenu(actions: moreActions)
                     .disabled(writing)
@@ -1424,10 +1424,12 @@ struct L17ProjectDetail: View {
                         .padding(.top, 28)
                         .l17ProjRise(7)
                 }
-                rules
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.stack)
-                    .padding(.bottom, L17Metric.block)
+                if !(liveMode && status == "已结束") {
+                    rules
+                        .padding(.horizontal, L17Metric.inset)
+                        .padding(.top, L17Metric.stack)
+                }
+                Color.clear.frame(height: L17Metric.block)
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: status)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(L17ProjScrollKey.space)).minY } action: { y in
@@ -1950,8 +1952,9 @@ struct L17ProjectDetail: View {
         .accessibilityValue(Text(rulesOpen ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)))
     }
 
-    /// 取消发布 (withdraw a review) has no writer: a live row under review has no bottom button.
-    private var hasPrimary: Bool { !(liveMode && status == "审核中") }
+    /// 取消发布 (withdraw a review) has no writer: a live row under review has no bottom button. Nor has an ended one: the
+    /// server locks a theme that has started.
+    private var hasPrimary: Bool { !(liveMode && ["审核中", "已结束"].contains(status)) }
 
     @ViewBuilder
     private var primary: some View {
@@ -2055,7 +2058,7 @@ struct L17ProjectDetail: View {
 
     /// The route's own edit (`openEdit`); an event has no edit page (nil).
     private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
-        guard let ref = liveRef, ref.kind == "topic" else { return nil }
+        guard let ref = liveRef, ref.kind == "topic", status != "已结束" else { return nil }
         var opened: L17ProjAction = action
         opened.run = { openEdit() }
         return opened
@@ -2204,7 +2207,7 @@ enum L17ProjTools {
     /// ticket types, so neither is offered.
     static func liveMoreIDs(kind: String, serverID: Int, status: String) -> [String] {
         var ids: [String] = []
-        if kind == "topic" { ids.append("qa-edit") }
+        if kind == "topic", status != "已结束" { ids.append("qa-edit") }
         if playerPage(kind: kind, serverID: serverID, status: status) != nil { ids.append("qa-player") }
         return ids
     }
