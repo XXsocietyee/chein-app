@@ -56,6 +56,10 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
     @State private var sheet: OrientScoreReviewSheetTarget?
     /// Filled by the sheet's 提交; validated into the confirm step once the sheet is gone.
     @State private var pendingReview: (kind: OrientScoreReviewModel.Kind, reason: String)?
+    /// The text last handed to the confirm step, kept until it is sent: a second try starts from the same words.
+    @State private var draft: (sheet: String, value: OrientScoreReviewDraft)?
+    /// The run's stops for 申诉漏记任务.
+    private let loadStops: () async -> [OrientScoreStop]?
 
     init(session: AppSession, score: OrientSessionScore, entries: [OrientScoreTimelineRow],
          showsActions: Bool = true, requestedEntry: Binding<Int?> = .constant(nil), reviewBusy: Binding<Bool> = .constant(false),
@@ -70,6 +74,11 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
         self.reviewBusy = reviewBusy
         // PLY-25-5: status 1 or 2, a deadline, and no dispute still in status 0. Sync and settle stay off.
         canDispute = score.canDispute
+        let scope = score.scope
+        loadStops = { [weak session] in
+            guard let session else { return nil }
+            return await OrientScoreStops.read(session: session, topicID: scope.topicID, activityID: scope.activityID)
+        }
         _selection = StateObject(wrappedValue: selection)
         let built = OrientScoreReviewFactory.makeSubmitter(OrientScoreReviewContext(
             session: session, score: score, entryID: { selection.entryID }, nodeID: { selection.nodeID }))
@@ -123,7 +132,10 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
             publishBusy()
             openRequested(requestedEntry.wrappedValue)
         }
-        .onChange(of: model.state) { _, _ in publishBusy() }
+        .onChange(of: model.state) { _, now in
+            if case .submitted = now { draft = nil }
+            publishBusy()
+        }
         .onChange(of: requestedEntry.wrappedValue) { _, id in openRequested(id) }
         .onChange(of: requestedForm.wrappedValue) { _, kind in openRequestedForm(kind) }
         .cySheet(item: $sheet, onDismiss: {
@@ -132,7 +144,9 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
             model.review(kind: pending.kind, reason: pending.reason)
         }) { target in
             OrientScoreAppealSheetView(kind: target.kind, entryID: target.entryID.map { String($0) }, isBusy: busy,
+                draft: draft?.sheet == target.id ? draft?.value : nil, loadStops: loadStops,
                 onSubmit: { node, reason in
+                    draft = (target.id, OrientScoreReviewDraft(nodeID: node, reason: reason))
                     selection.entryID = target.kind == .appeal ? target.entryID : nil
                     selection.nodeID = target.kind == .appeal && target.entryID == nil ? node : nil
                     pendingReview = (target.kind == .dispute ? .dispute : .appeal, reason)
@@ -211,7 +225,7 @@ struct OrientScoreReviewSheetTarget: Identifiable, Equatable {
                     .accessibilityIdentifier("orientScore.review.failed")
             }
         case .unavailable:
-            Label("orientScore.review.unavailable",
+            Label("orientScore.notice.notSent",
                   systemImage: "exclamationmark.circle")
                 .foregroundStyle(CYColor.textSecondary)
                 .accessibilityElement(children: .combine)

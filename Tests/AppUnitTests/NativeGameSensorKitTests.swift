@@ -20,6 +20,19 @@ import XCTest
             XCTAssertTrue(start.enabled, kind.rawValue)
         }
     }
+    /// A refused answer or a failed read greys the kit's own button, so exactly one other button leads on.
+    func testEveryBlockedStateHasOneWayOn() {
+        func way(_ phase: String, state: Bool = true, pending: Bool = false, start: Bool = false) -> PlayKitWayOn? {
+            PlayKitWayOn.of(phase: phase, hasState: state, hasPending: pending, startUnknown: start, recoveryRequired: false)
+        }
+        for phase in ["rejected", "idle", "disabled", "unknown"] { XCTAssertEqual(way(phase), .reload, phase) }
+        XCTAssertEqual(way("unknown", pending: true), .check)
+        XCTAssertEqual(way("unknown", state: false, start: true), .check)
+        XCTAssertEqual(way("unknown", state: false), .check, "a failed first store read reopens the start button")
+        XCTAssertEqual(way("retryable", pending: true), .sendAgain)
+        for phase in ["rejected", "idle", "disabled"] { XCTAssertNil(way(phase, state: false), phase) }
+        for phase in ["ready", "loading", "submitting", "stale", "refused"] { XCTAssertNil(way(phase), phase) }
+    }
     func testTimedKitsWithoutAFirstRowPublishTheirButton() async throws {
         for kind in [PlayKitScreenKind.countdown, .typeIn, .reaction] {
             var published: [NativeGameSubmit?] = []

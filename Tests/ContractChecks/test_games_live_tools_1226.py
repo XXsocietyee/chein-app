@@ -86,7 +86,9 @@ class GamesLiveTools1226(unittest.TestCase):
 
     def test_a_task_opens_its_stop_after_the_sheet_has_gone(self):
         wrapper = self.tools.split('private struct PlayLiveBackpackPage: View {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('openStop: openStop, imageReader: imageReader, tab: tab)', wrapper)
+        self.assertIn('openStop: openStop, imageReader: imageReader, tab: tab,', wrapper)
+        # The page carries the name of the row that opened it.
+        self.assertIn('tab == .game ? "playx.backpack.tab.game"', wrapper)
         self.assertIn('imageReader: session.journeyNarrativeImageReader', func(self.tools, 'backpackPage'))
         sheet = read(PACKAGE + 'L19LiveTools.swift')
         self.assertIn('nextStop = stop\n                    isPresented = false', sheet)
