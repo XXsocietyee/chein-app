@@ -195,7 +195,12 @@ import SwiftUI
         guard let session, accountID != nil else { return .failed(message: "signed-out") }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
         guard coordinator.isConfigured else { return .failed(message: "unavailable") }
+        let open: Bool = coordinator.isLocked
         let fresh: Bool = await coordinator.load()
+        if open, !coordinator.isLocked, coordinator.messageKey != "profile.edit.saveFailed" {
+            // This read shows the save whose answer never came: its photos are saved and wait no longer.
+            retireMedia()
+        }
         guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: "load") }
         let phone: String
         switch snapshot.phoneDisplay {
@@ -246,10 +251,16 @@ import SwiftUI
         guard let session, accountID != nil else { return .signedOut }
         if session.profileEditCoordinator.isLocked {
             // 重试保存 after an unknown answer: only a fresh read can tell. If it shows the save, that one is done (with
-            // its photos), and what was typed since is saved now.
-            _ = await session.profileEditCoordinator.load()
+            // its photos), and what was typed since is saved now. If not, the waiting photos and removals go out again.
+            _ = await session.profileEditCoordinator.load(resendsPhotos: true)
             guard !session.profileEditCoordinator.isLocked else { return .unknown }
-            retireMedia()
+            if session.profileEditCoordinator.messageKey != "profile.edit.saveFailed" {
+                retireMedia()
+            } else if let model = media, !Self.stillFits(model.draft, session.profileEditCoordinator.snapshot) {
+                // The profile changed elsewhere: Core refuses these photos at every try, so the page asks for them again.
+                retireMedia()
+                return .notSent
+            }
         }
         if let model = media, mediaAccountID == accountID,
            !model.draft.stagedUploads.isEmpty || Self.removesPhotos(model.draft) {
@@ -459,6 +470,14 @@ import SwiftUI
         draft.removesContactQR || draft.casePictureSubset != nil
     }
 
+    /// The waiting photos and removals were made for this profile.
+    private static func stillFits(_ draft: ProfileEditDraft, _ snapshot: ProfileEditSnapshot?) -> Bool {
+        guard let snapshot else { return false }
+        let profile: String = ProfileAvatarExact.snapshot(snapshot)
+        return draft.stagedUploads.allSatisfy { $0.receipt.target.snapshotHash == profile }
+            && draft.casePictureSubset?.matches(source: snapshot.casePics) != false
+    }
+
     func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
         await inOrder { await self.keepWorkPictures(shown: shown, keeping: keeping, uploads: uploads) }
     }
@@ -626,6 +645,9 @@ import SwiftUI
     private func sendParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
         if id == nil, let open = openCreate, open.name == name, open.phone == phone,
            coordinator.canRetryOriginalCreate(open.original) {
             // 重试保存 after an unknown answer: the same request with its own id, so the server never adds two.
@@ -639,26 +661,48 @@ import SwiftUI
                 let detail: ProfileParticipant = try await session.participantReader.profileParticipant(id: value)
                 draft = ParticipantFormDraft(detail: detail)
             } catch {
+                if case .outcomeUnknown = coordinator.state { return .unknown }
                 return .notSent
             }
+            guard coordinator.identity == owner else { return .signedOut }
         } else {
             draft = ParticipantFormDraft()
         }
         draft.fullName = name
         draft.mobilePhone = phone
         if draft.validation != nil { return .rejected(message: nil) }
-        return await participantWrite(.save(draft))
+        return await participantWrite(.save(draft), settled: settled)
     }
 
     func deleteParticipant(id: String) async -> L15AWriteResult {
         guard session != nil, accountID != nil else { return .signedOut }
         guard let value = Int(id), value > 0 else { return .notSent }
-        return await toTheEnd { await self.participantWrite(.delete(id: value)) }
+        return await toTheEnd { await self.sendDelete(id: value) }
     }
 
-    private func participantWrite(_ mutation: ParticipantMutation) async -> L15AWriteResult {
+    private func sendDelete(id: Int) async -> L15AWriteResult {
         guard let session else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
+        return await participantWrite(.delete(id: id), settled: settled)
+    }
+
+    /// An earlier participant write without an answer locks the account until the server's state was read. True when
+    /// this read settled it. If the lock stays, Core still lets only the same content go out again, under its first id.
+    private func settleLostWrite(_ coordinator: ParticipantMutationCoordinator) async -> Bool {
+        guard case .outcomeUnknown = coordinator.state else { return false }
+        _ = await coordinator.readBackUncertainOutcome()
+        if case .outcomeUnknown = coordinator.state { return false }
+        return true
+    }
+
+    private func participantWrite(_ mutation: ParticipantMutation, settled: Bool) async -> L15AWriteResult {
+        guard let session else { return .signedOut }
+        let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        // 重试 of a write that did arrive: the read just showed it, so nothing goes out again.
+        if settled, coordinator.readShows(mutation) { return .done }
         guard let identity = coordinator.identity else { return .signedOut }
         let confirmation: ParticipantConfirmation
         do {

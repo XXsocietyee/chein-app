@@ -26,7 +26,8 @@ import XCTest
         }
         XCTAssertEqual(session.participantCoordinator.savedParticipant?.id, 9)
     }
-    /// The server's list shows the participant whose answer was lost: saved, without a second create.
+    /// The list shows a participant like the one whose answer was lost. It may be older, so nothing is called saved; the
+    /// same content goes out under its first id, and the server's row settles it.
     func testReadSettlesAnUnknownCreate() async throws {
         let (h, session) = try await setup()
         let model = ParticipantFormModel(id: nil, reader: session.participantReader, coordinator: session.participantCoordinator)
@@ -35,9 +36,13 @@ import XCTest
         _ = await model.confirmMutation(); XCTAssertTrue(model.showsOwnedUnknown)
         h.wire.failAddress = false
         await model.readBack()
-        XCTAssertFalse(model.showsOwnedUnknown); XCTAssertEqual(session.participantCoordinator.state, .succeeded)
-        XCTAssertEqual(session.participantCoordinator.savedParticipant?.id, 9)
+        XCTAssertFalse(model.showsOwnedUnknown); XCTAssertEqual(session.participantCoordinator.state, .idle)
+        XCTAssertNil(session.participantCoordinator.savedParticipant)
         XCTAssertEqual(h.wire.addressRequests.filter { $0.url?.path.hasSuffix("/action") == true }.count, 1)
+        let first = try XCTUnwrap(model.originalCreateRetry).requestID
+        model.prepareSave(); XCTAssertEqual(model.confirmation?.id, first)
+        let saved = await model.confirmMutation(); XCTAssertTrue(saved)
+        XCTAssertEqual(session.participantCoordinator.savedParticipant?.id, 9)
     }
     func testNilCreateACKDoesNotAutoSelectOrClaimSuccess() async throws {
         let (h, session) = try await setup(); h.wire.missingCreateRow = true
