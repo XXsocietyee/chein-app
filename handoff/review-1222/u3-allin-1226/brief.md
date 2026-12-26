@@ -26,6 +26,7 @@ You own one area of the iOS app (list at the end). Find what is still wrong for 
 
 ## Delivery
 - One branch and one draft PR, both named in your task. Push after the first repair and after every further one; open the draft PR within 20 minutes. Commit messages contain `[skip ci]` and end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Keep the PR small: about 300 changed lines without tests, the worst faults first. One commit per repair, so a part can be taken alone. What does not fit goes into the PR text as a list with file and line.
 - Use `git` instead of `gh` wherever possible and no polling loops: the GitHub limit is shared.
 - Merge nothing, start no Mac CI, set no label, change no other branch.
 - PR text: a table of the listed pages with "fine" or what was repaired (file, line, before, after); open questions; a line `Pictures: page-id page-id@state …` with only pages whose look changes, or `Pictures: none`; "changes N App files"; end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
