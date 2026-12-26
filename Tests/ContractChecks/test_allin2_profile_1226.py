@@ -137,5 +137,24 @@ class NicknameCheck(unittest.TestCase):
         self.assertIn("data.checksNicknames else { return nil }", func_body(self.form, "private var nicknameReads"))
 
 
+class OwnPage(unittest.TestCase):
+    def test_the_level_is_the_one_of_the_me_tab(self) -> None:
+        # QA-552: 个人主页 showed the account level (`levelId`), 我的 the exploration level.
+        level = func_body(read(LIVE), "func explorationLevel() async -> Int?")
+        self.assertIn("overview.center.value?.level ?? overview.progress.value?.level", level)
+        self.assertIn("center?.level ?? progress?.level", read(ROOT / "App" / "CheinDataL01FrameLive.swift"))
+        page = read(L15 / "UserProfileScreen.swift")
+        self.assertIn("guard let level = explorationLevel else", func_body(page, "private var selfLevel: CheinCopy"))
+        self.assertNotIn("liveSelf.level", page)
+
+    def test_another_player_has_no_level(self) -> None:
+        data = read(L15 / "L15AMemberProfileData.swift")
+        self.assertNotIn("level", data[data.index("public struct L15AMemberProfile:"):data.index("public enum L15AMemberLoad")])
+        self.assertNotIn("城市探索者", func_body(read(L15 / "UserProfileScreen.swift"), "private var subCopy: CheinCopy?"))
+
+    def test_one_photo_is_singular(self) -> None:
+        self.assertIn('count == 1 ? "1 photo"', func_body(read(L15 / "UserProfileScreen.swift"), "static func photoCount("))
+
+
 if __name__ == "__main__":
     unittest.main()

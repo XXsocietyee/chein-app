@@ -59,3 +59,9 @@ private func profile(following: Int? = nil, followers: Int? = nil, likes: Int? =
     #expect(L15AMember.stats(profile(following: 3, likes: 9)).map(\.value) == [3, 9])
 }
 
+
+@Test func onePhotoIsSingularInEnglish() {
+    #expect(UserProfileScreen.photoCount(1).en == "1 photo")
+    #expect(UserProfileScreen.photoCount(2).en == "2 photos")
+    #expect(UserProfileScreen.photoCount(1).zh == "1 张")
+}

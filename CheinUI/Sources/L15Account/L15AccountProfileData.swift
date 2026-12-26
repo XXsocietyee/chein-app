@@ -70,6 +70,7 @@ public struct L15ASelfProfile: Sendable, Equatable {
     public var name: String
     public var avatarURL: String?
     public var intro: String
+    /// The account level. It is not the exploration level (`explorationLevel()`) and never stands beside 城市探索者.
     public var level: Int?
     public var city: String?
     public var following: Int?
@@ -259,6 +260,8 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     func setFollow(memberID: String, follow: Bool) async -> L15AWriteResult
 
     func selfProfile() async -> CheinLoad<L15ASelfProfile>
+    /// The viewer's exploration level (Lv.N 城市探索者), as 我的 and the passport show it; nil when it cannot be read.
+    func explorationLevel() async -> Int?
     func selfPosts() async -> CheinLoad<[L15APost]>
 
     func editableProfile() async -> CheinLoad<L15AEditableProfile>
@@ -302,6 +305,7 @@ public struct L15AStagedPhotos: Sendable, Equatable {
 }
 
 public extension L15AccountProfileData {
+    func explorationLevel() async -> Int? { nil }
     var checksNicknames: Bool { false }
     func checkNickname(_ name: String) async -> L15ANicknameCheck { .failed }
     func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? { nil }

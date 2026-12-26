@@ -145,6 +145,15 @@ import SwiftUI
         }
     }
 
+    /// The growth reads 我的 takes its level from (`L01FrameLive.l01Profile`), in the same order. Without them there is no
+    /// level: the profile's `levelId` counts something else.
+    func explorationLevel() async -> Int? {
+        guard let session, let owner = accountID else { return nil }
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated, let overview = try? await reader.overview(), accountID == owner else { return nil }
+        return GrowthCenterFormatting.nonnegative(overview.center.value?.level ?? overview.progress.value?.level)
+    }
+
     func selfPosts() async -> CheinLoad<[L15APost]> {
         guard let session, let owner = accountID else { return .failed(message: "signed-out") }
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
