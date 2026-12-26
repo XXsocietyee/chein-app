@@ -71,7 +71,8 @@ struct OfficialRoutesPage: View {
         guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            // A pull that was cut off keeps the list: with routes on screen nothing would read them again.
+            if liveRoutes == nil { mode = "loading" }
         case .loaded(let rows):
             let plan = L03OfficialHunt.plan(rows)
             liveHunt = plan.showsHunt

@@ -142,6 +142,10 @@ class OfficialRoutes(unittest.TestCase):
         self.assertIn("liveTopics = plan.topics.map { L03Wire.official($0) }", page)
         self.assertIn("liveRoutes = plan.routes.map { L03Wire.official($0) }", page)
 
+    def test_a_cut_off_pull_keeps_the_list(self):
+        load = part(read(self.PAGE), "private func loadLive(refreshing:", "private var showsHunt")
+        self.assertIn('if liveRoutes == nil { mode = "loading" }', load)
+
 
 if __name__ == "__main__":
     unittest.main()
