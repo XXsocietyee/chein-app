@@ -983,6 +983,17 @@ enum L17ProjReviewWords {
 
 /// What 另存为模板 / 提交广场 say after the server answered (and, when unclear, after the read that followed).
 enum L17ProjSaveWords {
+    /// 另存为模板 after a lost answer: the person decides on a second save.
+    static func again(_ project: L17Project, laneID: String) -> L17Dialog {
+        L17Dialog(
+            title: L17Copy("再次另存？", "Save again?"),
+            message: L17Copy("「\(project.title.zh)」上次的结果待确认，再次另存可能出现两份模板。", "The last save of “\(project.title.en)” isn't confirmed. Saving again may create a second template."),
+            confirmTitle: L17Copy("再次另存", "Save again"),
+            cancelTitle: L17Copy("取消", "Cancel"),
+            confirmID: "confirm-save-\(laneID)"
+        )
+    }
+
     static func copy(_ result: L17LiveSaveResult, done: CheinCopy) -> CheinCopy {
         let general: CheinCopy = L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
         switch result {

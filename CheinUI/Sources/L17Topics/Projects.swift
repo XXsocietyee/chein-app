@@ -676,6 +676,10 @@ enum L17ProjOps {
             session.wrappedValue.report(L17Copy("操作成功", "Done"))
         }
         let save = L17ProjAction(id: "save-\(id)", title: L17Copy("另存为模板", "Save as template"), symbol: "square.on.square") {
+            if let ref = L17LiveCache.projectRefs[id], MainActor.assumeIsolated({ L17ProjReview.data?.l17SaveAsTemplatePending(topicID: ref.id) == true }) {
+                session.wrappedValue.ask(L17ProjSaveWords.again(project, laneID: id))
+                return
+            }
             session.wrappedValue.ask(L17Dialog(
                 title: L17Copy("另存为模板", "Save as template"),
                 message: L17Copy("「\(project.title.zh)」会出现在主题模板货架上，其他人可以复制它作为草稿起点。", "“\(project.title.en)” will appear on the theme template shelf, where others can copy it as a starting draft."),

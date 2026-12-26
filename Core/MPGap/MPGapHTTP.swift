@@ -147,7 +147,7 @@ public enum MPGapHTTP {
         return request
     }
 
-    private static func validateActionResponse(data: Data, status: Int) throws {
+    static func validateActionResponse(data: Data, status: Int) throws {
         let envelope = try? JSONDecoder().decode(StatusEnvelope.self, from: data)
         if status == 401 || envelope?.code == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else {

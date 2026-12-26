@@ -545,6 +545,7 @@ final class L08ClubAdminLive: L08ClubAdminData {
     }
 
     /// The club-create submit of `L08ClubsLive.createClub`, with the uploaded pictures staged into the draft.
+    /// Nil = the pictures are no longer held (sign-in or create right changed): nothing was sent, the page asks for them again.
     func createClubWithPictures(_ form: L08ClubDraft) async -> L08CreateResult? {
         guard !createMedia.isEmpty else { return nil }
         guard let session else { return .notSent(message: nil) }
@@ -563,7 +564,7 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 try draft.stageMedia(receipt)
             } catch {
                 createMedia = [:]
-                return .notSent(message: nil)
+                return nil
             }
         }
         let review: ClubOperationsReview

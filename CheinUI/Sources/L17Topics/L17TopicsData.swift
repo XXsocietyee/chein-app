@@ -457,7 +457,7 @@ public enum L17LiveSaveResult: Sendable, Equatable {
     case refused(message: String?)
     /// Nothing was sent (a read before it failed, or the row no longer allows it).
     case failed
-    /// Sent without a known answer; the next tap reads first and sends again only when the read shows nothing.
+    /// Sent without a known answer; the next tap reads first, and a second send needs the person's own confirmation.
     case unconfirmed
     /// Not in this build or for this account.
     case unavailable
@@ -473,6 +473,8 @@ public enum L17LiveSaveResult: Sendable, Equatable {
     /// The reason saved with the appeal (a draft or the one sent); empty when none.
     func l17AppealReason(kind: String, id: Int, state: String) -> String
     var l17SaveAsTemplateOpen: Bool { get }
+    /// The last save of this theme had no known answer: 另存为模板 then asks again before a second one.
+    func l17SaveAsTemplatePending(topicID: Int) -> Bool
     func l17SaveAsTemplate(topicID: Int) async -> L17LiveSaveResult
     /// The template is approved and not on the plaza (or was sent back), as the last read of 我的模板 says.
     func l17MarketSubmitOffered(templateID: Int) -> Bool
