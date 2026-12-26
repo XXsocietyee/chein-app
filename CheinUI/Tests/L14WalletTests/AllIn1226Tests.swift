@@ -646,3 +646,19 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
     let titled = L14WalletOrder(id: "8", name: "外滩夜行 · 成人票", amount: 126)
     #expect(titled.nameEN == "外滩夜行 · 成人票")
 }
+
+/// Fifteenth group: a live withdrawal's stages mark only what its server status proves. 处理中 (待审核 or 审核通过)
+/// has only 发起提现 done; 审核失败 is reviewed and returned without an offline payout; 状态待确认 proves nothing more.
+@MainActor
+@Test func liveWithdrawalStagesClaimOnlyTheServerStatus() {
+    let processing: [Bool] = L14Session.liveWithdrawStages(0).map { $0.1 }
+    #expect(processing == [true, false, false, false])
+    let paid: [Bool] = L14Session.liveWithdrawStages(1).map { $0.1 }
+    #expect(paid == [true, true, true, true])
+    #expect(L14Session.liveWithdrawStages(1)[3].0 == L14Copy.credited)
+    let refused: [Bool] = L14Session.liveWithdrawStages(2).map { $0.1 }
+    #expect(refused == [true, true, false, true])
+    #expect(L14Session.liveWithdrawStages(2)[3].0 == L14Copy.returnedBalance)
+    let unknown: [Bool] = L14Session.liveWithdrawStages(3).map { $0.1 }
+    #expect(unknown == [true, false, false, false])
+}
