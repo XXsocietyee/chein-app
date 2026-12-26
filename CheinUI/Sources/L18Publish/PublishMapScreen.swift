@@ -273,21 +273,20 @@ struct PublishMapScreen: View {
     /// coordinate, the camera fitted to all of them (`.automatic`). Seals don't move by hand; a tap selects.
     private var liveRouteMap: some View {
         let points: [(number: Int, stop: MapStop, coordinate: CLLocationCoordinate2D)] = placed
+        let above: [Bool] = Self.namesAbove(points.map { $0.coordinate })
         return Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
             if points.count > 1 {
                 MapPolyline(coordinates: points.map { $0.coordinate })
                     .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
             }
-            ForEach(points, id: \.stop.id) { point in
+            ForEach(Array(points.enumerated()), id: \.element.stop.id) { offset, point in
                 Annotation(coordinate: point.coordinate, anchor: .center) {
-                    livePin(number: point.number, stop: point.stop)
+                    livePin(number: point.number, stop: point.stop, nameAbove: above[offset])
                 } label: {
-                    // Drawn by the map under the seal; VoiceOver reads the seal's own label (number and name) once.
                     Text(livePinName(point.stop).text(lang))
-                        .accessibilityHidden(true)
                 }
-                // The system draws each stop's name under its seal and hides the names that would cover each other.
-                .annotationTitles(.automatic)
+                // The system's titles leave out names near each other; the seal draws its own.
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -299,7 +298,21 @@ struct PublishMapScreen: View {
         stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
     }
 
-    private func livePin(number: Int, stop: MapStop) -> some View {
+    /// Two close stops write their names on opposite sides: a stop's name goes above its seal when its nearest stop lies
+    /// south of it, else below.
+    static func namesAbove(_ points: [CLLocationCoordinate2D]) -> [Bool] {
+        points.indices.map { index in
+            let here = points[index]
+            func distance(_ other: CLLocationCoordinate2D) -> Double {
+                hypot(other.latitude - here.latitude, (other.longitude - here.longitude) * cos(here.latitude * .pi / 180))
+            }
+            guard let nearest = points.indices.filter({ $0 != index }).min(by: { distance(points[$0]) < distance(points[$1]) }) else { return false }
+            let other = points[nearest]
+            return other.latitude == here.latitude ? index < nearest : other.latitude < here.latitude
+        }
+    }
+
+    private func livePin(number: Int, stop: MapStop, nameAbove: Bool) -> some View {
         let tilt: [Double] = [-5, 3, -2, 6]
         let name: CheinCopy = livePinName(stop)
         return Button { select(number - 1) } label: {
@@ -307,6 +320,18 @@ struct PublishMapScreen: View {
                 .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
+                .overlay(alignment: nameAbove ? .bottom : .top) {
+                    // The dark plate keeps the name readable where the route runs through it.
+                    Text(name.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, CheinRadius.xs / 2)
+                        .background(Color.black.opacity(0.72), in: Capsule())
+                        .offset(y: nameAbove ? 3 - CheinHit.minimum : CheinHit.minimum - 3)
+                        .allowsHitTesting(false)
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(lang == .en ? "Stop \(number) \(name.en)" : "第 \(number) 站 \(name.zh)"))
