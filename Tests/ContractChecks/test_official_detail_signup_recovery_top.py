@@ -1,5 +1,5 @@
 """K50-P03 lane-layout: MP official-detail/index.wxml:2 puts the SIGNUP recovery card (`recoveryShown`)
-first in od-root. The native detail draws it as the first List row and shares one flow with 参与情况."""
+first in od-root. The native detail draws it as the first row under the hero and shares one flow with 参与情况."""
 import pathlib
 import unittest
 
@@ -11,10 +11,15 @@ GAP = (ROOT / "App/PlayerGapViews.swift").read_text(encoding="utf-8")
 
 class OfficialDetailSignupRecoveryTop(unittest.TestCase):
     def test_recovery_is_first_list_row(self):
-        start = DETAIL.index("List {")
-        first = DETAIL[start:start + 80]
-        self.assertIn("signupRecovery()", first)
-        self.assertLess(DETAIL.index("signupRecovery()", start), DETAIL.index("OfficialEventCard(event: event)", start))
+        # f20cadc18: the List became a ScrollView / LazyVStack under the full-bleed hero photo; the recovery card is
+        # the first row after the hero, above the facts and everything else.
+        start = DETAIL.index("return ScrollView {\n            LazyVStack(")
+        rows = DETAIL[start:].split("\n", 2)[2]
+        lines = [line.strip() for line in rows.split("\n") if line.strip()]
+        self.assertEqual(lines[0], "officialFullBleedHero(event: event, presentation: presentation)")
+        self.assertEqual(lines[1], "signupRecovery()")
+        self.assertEqual(DETAIL.count("signupRecovery()") - DETAIL.count("func signupRecovery()"), 1)
+        self.assertLess(DETAIL.index("signupRecovery()", start), DETAIL.index("OfficialDetailFactsStrip(", start))
 
     def test_recovery_part_and_shared_flow(self):
         self.assertIn("part: .recovery, sharedFlow: flow", DETAIL)

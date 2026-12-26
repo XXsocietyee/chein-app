@@ -22,10 +22,16 @@ class W204P2OrdersParticipationChecks(unittest.TestCase):
 
     def test_discover_cta_prefers_closure_then_root_switch_to_home(self):
         self.assertIn('@Environment(\\.rootTabSwitch) private var rootTabSwitch', self.orders)
-        empty = self.orders.split('if let discoverRoutes {', 1)[1].split('TimelineView(', 1)[0]
-        self.assertIn('} else if rootTabSwitch.isAvailable {', empty)
-        self.assertIn('rootTabSwitch(.home)', empty)
-        self.assertEqual(self.orders.count('.accessibilityIdentifier("profile.orders.discover")'), 2)
+        # The preference moved into one helper used by the single empty-state capsule: the injected route first,
+        # then the root Home tab, else no action (so the capsule is not drawn as a dead button).
+        helper = self.orders.split('private var discoverAction: (() -> Void)? {', 1)[1].split('\n    }\n', 1)[0]
+        closure = helper.index('if let discoverRoutes { return { discoverRoutes() } }')
+        switch = helper.index('guard rootTabSwitch.isAvailable else { return nil }')
+        self.assertLess(closure, switch)
+        self.assertLess(switch, helper.index('let tabs = rootTabSwitch\n        return { tabs(.home) }'))
+        self.assertEqual(self.orders.count('discoverAction'), 2)
+        self.assertEqual(self.orders.count('"profile.orders.discover"'), 1)
+        self.assertIn('actionIdentifier: "profile.orders.discover", action: discoverAction)', self.orders)
 
     def test_order_detail_support_is_read_only_navigation(self):
         detail = self.orders.split('struct ProfileOrderDetailView', 1)[1].split('struct ProfileOrderTicketScheduleRows', 1)[0]
@@ -38,7 +44,8 @@ class W204P2OrdersParticipationChecks(unittest.TestCase):
 
     def test_start_falls_back_to_ticket_wallet_route(self):
         self.assertIn('verification, support, ticketWallet\n', self.journey)
-        self.assertIn('Button("playerJourney.start", systemImage: "ticket") { open(.ticketWallet) }', self.journey)
+        # The start button lost its ticket glyph in the MP restyle; it still opens the wallet route.
+        self.assertIn('Button("playerJourney.start") { open(.ticketWallet) }', self.journey)
         # One shared wallet host (PLY-21-3): play entry, pending order and sign-in on every wallet entry.
         self.assertIn('SessionTicketWalletHost(isPushed: true)', self.journey)
         self.assertLess(self.journey.index('if let target = detail.record.playEntry {'), self.journey.index('open(.ticketWallet)'))

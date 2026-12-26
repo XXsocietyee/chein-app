@@ -56,12 +56,20 @@ class OrderJoinClubTests(unittest.TestCase):
     def test_join_club_opens_the_organisers_club_or_is_not_drawn(self):
         detail = read(L13 + 'OrderDetailView.swift')
         nxt = body(detail, 'private var nextBlock: some View', 'private var footer')
-        self.assertIn('if status == .completed, session.data == nil || liveClubID != nil {', nxt)
+        # The block also shows for a live completion (next edition row); 加入俱乐部 itself stays bound to the club id.
+        self.assertIn('if status == .completed, session.data == nil || liveClubID != nil || completion != nil {', nxt)
         sample = nxt.index('session.go("club-apply"')
         self.assertLess(nxt.rfind('if session.data == nil {', 0, sample), sample)
         self.assertIn('} else if let club = liveClubID {', nxt)
+        join = nxt[nxt.rfind('if session.data == nil {', 0, sample):]
+        join = join[:join.index('.padding(.vertical')]
+        # Only two join buttons: the sample one and the one behind the live club id; nothing else draws it.
+        self.assertEqual(join.count('L13Copy.joinClub'), 2)
+        self.assertLess(join.index('} else if let club = liveClubID {'), join.rindex('L13Copy.joinClub'))
+        self.assertEqual(nxt.count('L13Copy.joinClub'), 2)
         self.assertIn('session.go("club-detail", params: ["id": club])', nxt)
-        self.assertIn('clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })',
+        # statusTag now follows clubID in the same call, so the argument ends with ',' instead of ')'.
+        self.assertIn('clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil },',
                       read('App/CheinDataL13OrdersLive.swift'))
 
 
