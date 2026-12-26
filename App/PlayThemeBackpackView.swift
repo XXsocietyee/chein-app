@@ -921,6 +921,8 @@ struct PlayThemeTaskChoice: Identifiable, Equatable {
     @State private var image: UIImage?
     @State private var loadedRaw: String?
     @State private var failed = false
+    /// The host is not approved: a plain placeholder, without a Retry that cannot work.
+    @State private var refused = false
     @State private var attempt = 0
     private struct Request: Hashable { let raw: String; let attempt: Int }
     var body: some View {
@@ -934,6 +936,10 @@ struct PlayThemeTaskChoice: Identifiable, Equatable {
                 .accessibilityLabel(Text("media.destination.openImage"))
                 .accessibilityValue(position)
                 .accessibilityIdentifier("playx.backpack.cluePicture")
+            } else if refused {
+                Image(systemName: "photo").foregroundStyle(CYColor.textSecondary)
+                    .accessibilityLabel(Text("media.destination.failed")).accessibilityValue(position)
+                    .accessibilityIdentifier("playx.backpack.cluePicture.refused")
             } else if failed {
                 Button { attempt += 1 } label: {
                     VStack(spacing: CYSpacing.xs) {
@@ -960,13 +966,15 @@ struct PlayThemeTaskChoice: Identifiable, Equatable {
 
     private func load() async {
         if image != nil, loadedRaw == raw { return }
-        image = nil; failed = false
-        guard let url = URL(string: raw) else { failed = true; return }
+        image = nil; failed = false; refused = false
+        guard let url = URL(string: raw) else { refused = true; return }
         do {
             let clean = try RetainedImageSanitizer.sanitize(try await reader.image(url: url))
             try Task.checkCancellation()
             guard let decoded = UIImage(data: clean.jpeg) else { failed = true; return }
             loadedRaw = raw; image = decoded
+        } catch RetainedImageFailure.disabled {
+            refused = true
         } catch { if !Task.isCancelled { failed = true } }
     }
 }
