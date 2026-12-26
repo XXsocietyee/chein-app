@@ -238,7 +238,7 @@ struct MeRoot: View {
             CheinPaperA1Row(lead: .icon("medal.fill", tint: CheinPaper.tintGold), title: t("徽章墙", "Badge wall"),
                             divider: true, action: { session.open("badges") }) { Text(verbatim: empty ? t("0 枚", "0") : t("6 枚", "6")) }
             CheinPaperA1Row(lead: .icon("sparkles", tint: CheinPaper.tintSlate), title: t("成长中心", "Growth"),
-                            divider: true, action: { session.open("growth") }) { Text(verbatim: empty ? "Lv.1" : "Lv.6") }
+                            divider: true, action: { session.open("growth") }) { Text(verbatim: L01Live.level(empty ? "1" : "6").text(lang)) }
         }
     }
 

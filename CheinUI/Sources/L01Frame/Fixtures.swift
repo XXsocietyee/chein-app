@@ -95,8 +95,8 @@ enum L01Fixtures {
 
     static let city = CheinCopy(zh: "上海", en: "Shanghai")
     static let meName = CheinCopy(zh: "探索者", en: "Explorer")
-    static let meLevel = CheinCopy(zh: "Lv.6 城市探索者", en: "Lv.6 City Explorer")
-    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New Explorer")
+    static let meLevel = CheinCopy(zh: "Lv.6 城市探索者", en: "Lv 6 City Explorer")
+    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv 1 New Explorer")
     static let following = 12
     static let fans = 34
     static let streak = 5

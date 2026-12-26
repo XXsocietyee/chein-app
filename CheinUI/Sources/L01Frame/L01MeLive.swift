@@ -207,7 +207,7 @@ struct L01MeLive: View {
     // MARK: header (`.a1-me-h`)
 
     private var subtitle: String {
-        let level = t("Lv.\(number(profile?.level)) 城市探索者", "Lv.\(number(profile?.level)) City Explorer")
+        let level = t("Lv.\(number(profile?.level)) 城市探索者", "Lv \(number(profile?.level)) City Explorer")
         guard let city = profile?.city else { return level }
         return "\(level) · \(city)"
     }
@@ -342,7 +342,7 @@ struct L01MeLive: View {
                 }
                 CheinPaperA1Row(lead: .icon("sparkles", tint: CheinPaper.tintSlate), title: t("成长中心", "Growth"),
                               divider: true, action: { session.open("growth") }) {
-                    Text(verbatim: "Lv.\(number(profile?.level))")
+                    Text(verbatim: L01Live.level(number(profile?.level)).text(lang))
                 }
             }
             let tiles = typeSize.isAccessibilitySize

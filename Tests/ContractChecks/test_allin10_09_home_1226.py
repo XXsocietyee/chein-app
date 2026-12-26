@@ -33,6 +33,15 @@ class Words(unittest.TestCase):
         for path in FRAME.glob("*.swift"):
             self.assertNotIn('"Exploration goal"', path.read_text(encoding="utf-8"), path.name)
 
+    def test_an_english_level_has_a_space(self):
+        self.assertIn('stays "Lv 3"', (ROOT / "TRANSLATION.md").read_text(encoding="utf-8"))
+        for path in FRAME.glob("*.swift"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r'en: "[^"]*Lv\.', path.name)
+            self.assertNotRegex(text, r'verbatim: [^\n]*"Lv\.', path.name)
+        self.assertIn('CheinCopy(zh: "Lv.\\(value)", en: "Lv \\(value)")', frame("L01FrameData.swift"))
+        self.assertIn('"Lv \\(number(profile?.level)) City Explorer"', frame("L01MeLive.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

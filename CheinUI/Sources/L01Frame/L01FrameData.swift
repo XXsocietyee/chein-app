@@ -673,6 +673,9 @@ enum L01Live {
         return CheinCopy(zh: dayZh + " " + clock, en: dayEn + ", " + clock)
     }
 
+    /// A level as a page writes it: Lv.6 / Lv 6 (TRANSLATION.md, Levels).
+    static func level(_ value: String) -> CheinCopy { CheinCopy(zh: "Lv.\(value)", en: "Lv \(value)") }
+
     static func failedCopy(_ message: String) -> (zh: String, en: String) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty

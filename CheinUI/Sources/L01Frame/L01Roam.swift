@@ -969,7 +969,7 @@ private struct L01RoamStreakCard: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
-                    Text(verbatim: "Lv.\(level)")
+                    Text(verbatim: L01Live.level(level).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(verbatim: (live == nil ? "1,280" : text(live?.experience)) + (lang == .en ? " XP" : " EXP"))
