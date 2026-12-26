@@ -85,8 +85,8 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var payIsFree: Bool {
-        guard let quotedPay else { return false }
-        return quotedPay == .zero
+        // QA-522: without a quote (still reading, or refused) the ticket's own price says it.
+        (quotedPay ?? selected?.listedPrice) == .zero
     }
 
     private var canPay: Bool {
