@@ -343,7 +343,8 @@ struct L14WithdrawApply: View {
 }
 
 /// Money strings the r2 pages draw: `¥2,108` (grouped, no cents when whole) and `12月8日 14:22` row dates.
-private enum L14FundsMoney {
+/// Shared with the withdrawal detail sheet (L14Sheets), so a row and its detail write the same time.
+enum L14FundsMoney {
     static func grouped(_ value: Double) -> String {
         let whole = value.rounded() == value
         return "¥" + value.formatted(.number.precision(.fractionLength(whole ? 0 : 2)).locale(Locale(identifier: "en_US")))
