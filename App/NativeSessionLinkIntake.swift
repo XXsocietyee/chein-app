@@ -1,6 +1,7 @@
 import CheinRoute
 import L04Passport
 import SwiftUI
+import UIKit
 
 /// P07: chein:// and Universal Links in the native UI. Intake still records `pendingDeepLink` / `nativeEntry`; this
 /// root reads them. A content link opens its native page (topic → topic-detail); every other entry opens the entry
@@ -40,6 +41,10 @@ import SwiftUI
             }
             .onChange(of: session.pendingDeepLink, initial: true) { _, link in
                 if link != nil { takeDeepLink() }
+            }
+            // Every way in from outside sets `open` (links, notification taps, controls): the page never comes up behind a sheet.
+            .onChange(of: open?.id) { _, request in
+                if request != nil { NativeSessionLinkSheets.clear() }
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
@@ -138,6 +143,11 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = CheinOpenRequest(page: "journey-xmas")
+        } else if landing == nil {
+            // The shell can show the entry only once no sheet of a page is up.
+            NativeSessionLinkSheets.clear {
+                if session.nativeEntry?.id == entry.id { landing = entry }
+            }
         } else {
             landing = entry
         }
@@ -150,6 +160,44 @@ import SwiftUI
         case "pages/coop/withdraw/records/index": return "withdraw-history"
         default: return nil
         }
+    }
+}
+
+/// A link, a notification tap or a control opens a page in the shell. The shell closes its own sheets, but a sheet that a
+/// page presented (a filter, a team, a ticket) stayed up and hid the new page. The sheets close first; a sheet that must
+/// not be swiped away (a running payment, unsaved text), an alert and a full-screen play stay.
+@MainActor enum NativeSessionLinkSheets {
+    struct Layer: Equatable {
+        /// A full-screen cover.
+        let cover: Bool
+        /// It may not be closed from outside: `interactiveDismissDisabled`, or an alert that waits for an answer.
+        let locked: Bool
+    }
+
+    /// `layers`: what is presented above the shell, from the bottom up. Only the sheets above the top cover count, as in
+    /// `PlayerJourneySignInPresenter.closeSheets`.
+    static func closes(_ layers: [Layer]) -> Bool {
+        let sheets: [Layer] = Array(layers.reversed().prefix(while: { !$0.cover }))
+        return !sheets.isEmpty && !sheets.contains { $0.locked }
+    }
+
+    /// Runs `open` at once when there is nothing to close, otherwise when the sheets are gone.
+    static func clear(then open: @escaping @MainActor () -> Void = {}) {
+        guard closes(presented()) else { open(); return }
+        PlayerJourneySignInPresenter.closeSheets { _ in open() }
+    }
+
+    private static func presented() -> [Layer] {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).filter { $0.windowLevel == .normal }
+        var layers: [Layer] = []
+        var next = (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController?.presentedViewController
+        while let current = next {
+            layers.append(Layer(cover: PlayerJourneySignInPresenter.isCover(current.modalPresentationStyle),
+                                locked: current.isModalInPresentation || current is UIAlertController))
+            next = current.presentedViewController
+        }
+        return layers
     }
 }
 
