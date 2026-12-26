@@ -102,4 +102,36 @@ import XCTest
         XCTAssertEqual(session.pendingDeepLink, .roamGo)
         XCTAssertNil(session.nativeEntry)
     }
+
+    /// links-1226: a WeChat pay return (`wx<AppID>://pay/…`) and an Alipay return the waiting adapter accepts go on to
+    /// the payment drivers; before, the safety intake took them as inert and the pay step only ended by its timeout.
+    func testProviderReturnsReachThePaymentDrivers() throws {
+        XCTAssertTrue(DeepLinkSafetyIntake.isProviderReturn(scheme: "wx1234567890abcdef", alipayWaiting: false))
+        XCTAssertTrue(DeepLinkSafetyIntake.isProviderReturn(scheme: "chein-alipay-unset", alipayWaiting: true))
+        XCTAssertFalse(DeepLinkSafetyIntake.isProviderReturn(scheme: "chein-alipay-unset", alipayWaiting: false))
+        for scheme in ["chein", "chengyin", "https", "http", "weixin", "javascript", "file"] {
+            XCTAssertFalse(DeepLinkSafetyIntake.isProviderReturn(scheme: scheme, alipayWaiting: false), scheme)
+        }
+        XCTAssertFalse(DeepLinkSafetyIntake.isProviderReturn(scheme: "chein", alipayWaiting: true))
+        let session = AppSession()
+        let pay = try XCTUnwrap(URL(string: "wx1234567890abcdef://pay/?returnKey=&ret=0"))
+        XCTAssertFalse(session.consumeDeepLinkSafetyAudit(pay))
+        // Nothing waits on that payment here: the drivers refuse it and nothing opens a payment page.
+        XCTAssertNil(session.pendingDeepLink)
+    }
+
+    /// links-1226: a closed chein link opens 无法打开此页面 instead of nothing; it never opens the closed page.
+    func testClosedCheinLinkSaysSoAndOpensNothingClosed() throws {
+        for raw in ["chein://login", "chein://mp/pages/pay/index", "chengyin://mp/pages/coop/withdraw/apply",
+                    "chein://mp/subpackageMember/signup/index?password=x"] {
+            let session = AppSession()
+            session.receiveNativeURL(try XCTUnwrap(URL(string: raw)))
+            XCTAssertEqual(session.nativeEntry?.intent, NativeEntryIntent.routeError(.unsupported), raw)
+            XCTAssertNil(session.pendingDeepLink, raw)
+        }
+        // The display-only withdrawal page still opens (QA-163).
+        let session = AppSession()
+        session.receiveNativeURL(try XCTUnwrap(URL(string: "chein://mp/pages/coop/withdraw/index")))
+        XCTAssertNotEqual(session.nativeEntry?.intent, NativeEntryIntent.routeError(.unsupported))
+    }
 }

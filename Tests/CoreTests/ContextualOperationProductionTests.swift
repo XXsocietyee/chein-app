@@ -201,6 +201,61 @@ import FoundationNetworking
         XCTAssertEqual(owner.state, .unknown); XCTAssertEqual(wire.writes, 1)
         XCTAssertEqual(ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8)).state, .unknown)
     }
+    /// Review 12-26: a lost answer may be sent again by the person, under the first request_id, also after a relaunch.
+    func testLostReviewIsResentUnderItsFirstRequestID() async throws {
+        let c = try context(), wire = ContextualProductionWire(); wire.failWrite = true
+        let writer = try reviews(wire, approval: reviewApproval(), current: { c }), store = try journal()
+        let owner = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8))
+        let expected = try XCTUnwrap(writer.session)
+        await owner.submit(draft, expected: expected)
+        XCTAssertEqual(owner.state, .unknown); XCTAssertFalse(owner.canSubmit); XCTAssertTrue(owner.canResend)
+        let reopened = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8))
+        XCTAssertTrue(reopened.canResend)
+        await reopened.resend(draft, expected: expected)
+        XCTAssertEqual(reopened.state, .unknown); XCTAssertTrue(reopened.canResend)
+        wire.failWrite = false
+        await reopened.resend(draft, expected: expected)
+        XCTAssertEqual(reopened.state, .acknowledged); XCTAssertFalse(reopened.keptEarlierReview); XCTAssertFalse(reopened.canResend)
+        let ids = wire.requests.filter { $0.url?.path.hasSuffix("/add") == true }.map { request -> String in
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            return body.components(separatedBy: "name=\"request_id\"\r\n\r\n").last?.components(separatedBy: "\r\n").first ?? ""
+        }
+        XCTAssertEqual(ids.count, 3); XCTAssertEqual(Set(ids).count, 1)
+    }
+    /// The first send had arrived: an edited resend gets the stored review back and never posts a second one.
+    func testEditedResendKeepsTheStoredReview() async throws {
+        let c = try context(), wire = ContextualProductionWire(); wire.failWrite = true
+        let writer = try reviews(wire, approval: reviewApproval(), current: { c })
+        let owner = ContextualReviewHost(writer: writer, journal: try journal()).coordinator(.topic(8)), expected = try XCTUnwrap(writer.session)
+        await owner.submit(draft, expected: expected)
+        wire.failWrite = false
+        await owner.resend(.init(rating: 2, contents: "Edited"), expected: expected)
+        XCTAssertEqual(owner.state, .acknowledged); XCTAssertTrue(owner.keptEarlierReview)
+    }
+    /// A refused resend frees the review only when it also settles the first send.
+    func testRefusedResendKeepsTheIDUnlessItSettlesTheFirstSend() async throws {
+        for (reply, released) in [(#"{"code":500,"msg":"评论提交中，请稍后查看"}"#, false), (#"{"code":401,"msg":"请登录"}"#, false),
+                                  (#"{"code":429}"#, false), (#"{"code":500,"msg":"内容不合适"}"#, true)] {
+            let c = try context(), wire = ContextualProductionWire(); wire.failWrite = true
+            let writer = try reviews(wire, approval: reviewApproval(), current: { c }), store = try journal()
+            let owner = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8)), expected = try XCTUnwrap(writer.session)
+            await owner.submit(draft, expected: expected)
+            wire.failWrite = false; wire.writeReply = reply
+            await owner.resend(draft, expected: expected)
+            XCTAssertEqual(owner.state, released ? .rejected : .unknown)
+            XCTAssertEqual(owner.canResend, !released); XCTAssertEqual(owner.canSubmit, released)
+            XCTAssertEqual(owner.refusalMessage, released ? "内容不合适" : nil)
+            let reopened = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8))
+            XCTAssertEqual(reopened.canResend, !released)
+        }
+    }
+    func testReviewRefusalKeepsTheServersSentence() async throws {
+        let c = try context(), wire = ContextualProductionWire(); wire.writeReply = #"{"code":500,"msg":" 内容不合适 "}"#
+        let writer = try reviews(wire, approval: reviewApproval(), current: { c })
+        let owner = ContextualReviewHost(writer: writer, journal: try journal()).coordinator(.topic(8))
+        await owner.submit(draft, expected: try XCTUnwrap(writer.session))
+        XCTAssertEqual(owner.state, .rejected); XCTAssertEqual(owner.refusalMessage, "内容不合适"); XCTAssertTrue(owner.canSubmit)
+    }
     func testDefinitiveBusinessRejectionAllowsFreshReviewedRetry() async throws {
         let c = try context(), wire = ContextualProductionWire(); wire.writeReply = #"{"code":500}"#
         let writer = try reviews(wire, approval: reviewApproval(), current: { c }), owner = ContextualReviewHost(writer: writer, journal: try journal()).coordinator(.topic(8))

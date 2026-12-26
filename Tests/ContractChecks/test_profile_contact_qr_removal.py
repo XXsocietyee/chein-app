@@ -22,7 +22,7 @@ class ProfileContactQRRemovalContracts(unittest.TestCase):
         self.assertIn('case name, introduction, avatar, wechat, casePics, tagIds', keys)
         self.assertNotIn('removesContactQR', keys)
         self.assertNotIn('member_id', keys)
-        self.assertIn('&& wechat == snapshot.wechat', s)
+        self.assertIn('&& ProfileStoredMedia.same(wechat, snapshot.wechat)', s)
 
     def test_effective_dirty_state_accounts_for_empty_qr_and_restoration(self):
         s = section('Core/ProfileEditContracts.swift', 'public func hasChanges', 'public var isValid')
@@ -59,8 +59,8 @@ class ProfileContactQRRemovalContracts(unittest.TestCase):
 
     def test_before_review_and_before_write_qr_drift_are_byte_exact(self):
         s = read('Core/ProfileEditCoordinator.swift')
-        self.assertIn('!draft.removesContactQR || latest.wechat.utf8.elementsEqual(original.wechat.utf8)', s)
-        self.assertIn('!value.payload.removesContactQR || latest.wechat.utf8.elementsEqual(value.snapshot.wechat.utf8)', s)
+        self.assertIn('!draft.removesContactQR || ProfileStoredMedia.same(latest.wechat, original.wechat)', s)
+        self.assertIn('!value.payload.removesContactQR || ProfileStoredMedia.same(latest.wechat, value.snapshot.wechat)', s)
         self.assertIn('if unresolved.acknowledged && matches', s)
         self.assertIn('messageKey = "profile.edit.readbackUnconfirmed"', s)
         self.assertIn('try await service.save(value.payload, token: expected.token)', s)

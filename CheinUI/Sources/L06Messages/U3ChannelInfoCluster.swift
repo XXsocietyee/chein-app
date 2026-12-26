@@ -76,6 +76,8 @@ struct U3ChannelInfoFace: View {
             } else {
                 Text(person.letter)
                     .font(.chein(size >= CheinHit.minimum ? .title3 : (size >= 36 ? .subhead : .footnote), weight: .semibold))
+                    // The circle keeps its size, so its letter stops growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: size, height: size)

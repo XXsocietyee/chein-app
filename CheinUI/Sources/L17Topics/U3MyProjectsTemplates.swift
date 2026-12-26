@@ -93,6 +93,9 @@ struct U3MyProjectsTemplatesPane: View {
     @State private var takingOff: U3MyProjectsTemplatesRow?
     @State private var gameMenu: U3MyProjectsTemplatesRow?
     @State private var deletingGame: U3MyProjectsTemplatesRow?
+    @State private var deleteAsk = false
+    @State private var gameMenuAsk = false
+    @State private var deleteGameAsk = false
     @State private var audit: U3MyProjectsTemplatesAuditItem?
     @State private var successTick = 0
     @State private var warningTick = 0
@@ -135,43 +138,31 @@ struct U3MyProjectsTemplatesPane: View {
             } message: { row in
                 Text(L17Copy("下架后，其他人不能再从广场选用「\(row.title.zh)」。", "Others can no longer pick “\(row.title.en)” from the square.").text(lang))
             }
-            .confirmationDialog(
+            // QA-564: the kit's lists, a full-width sheet at the accessibility text sizes. Each row is kept when its
+            // list closes (only the flag goes back), so the title and the action still name the row tapped.
+            .cheinActions(
                 deleting.map { L17Copy("删除节点玩法「\($0.title.zh)」？", "Delete node game “\($0.title.en)”?").text(lang) } ?? "",
-                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                titleVisibility: .visible,
-                presenting: deleting
-            ) { row in
-                Button(L17Copy("删除玩法", "Delete game").text(lang), role: .destructive) { Task { await run(.delete, on: row) } }
-                // `template.delete` alt: only while it is on the square.
-                if row.market == .online {
-                    Button(L17Copy("改为从玩法库下架", "Take it off the library instead").text(lang)) { Task { await run(.takeOff, on: row) } }
-                }
-                Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
-            } message: { _ in
-                Text(L17Copy(
+                message: L17Copy(
                     "只是不想让别人再用的话，从玩法库下架就够了。已经引用了这个玩法的节点不受影响，继续按原配置跑。此操作不可撤销，玩法配置无法找回。",
                     "If you only want others to stop using it, taking it off the library is enough. Stops that already use it keep running as set up. This can't be undone."
-                ).text(lang))
-            }
-            .confirmationDialog(
+                ).text(lang),
+                isPresented: $deleteAsk,
+                actions: deleteActions,
+                cancel: L17Copy("取消", "Cancel").text(lang)
+            )
+            .cheinActions(
                 gameMenu?.title.text(lang) ?? "",
-                isPresented: Binding(get: { gameMenu != nil }, set: { if !$0 { gameMenu = nil } }),
-                titleVisibility: .visible,
-                presenting: gameMenu
-            ) { row in
-                gameMenuButtons(row)
-            }
-            .confirmationDialog(
+                isPresented: $gameMenuAsk,
+                actions: gameMenuActions,
+                cancel: L17Copy("取消", "Cancel").text(lang)
+            )
+            .cheinActions(
                 deletingGame.map { L17Copy("删除「\($0.title.zh)」？", "Delete “\($0.title.en)”?").text(lang) } ?? "",
-                isPresented: Binding(get: { deletingGame != nil }, set: { if !$0 { deletingGame = nil } }),
-                titleVisibility: .visible,
-                presenting: deletingGame
-            ) { row in
-                Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { deleteGame(row) }
-                Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
-            } message: { _ in
-                Text(L17Copy("已经用了它的玩法模板会停用这一关", "Game templates using it will turn this stop off").text(lang))
-            }
+                message: L17Copy("已经用了它的玩法模板会停用这一关", "Game templates using it will turn this stop off").text(lang),
+                isPresented: $deleteGameAsk,
+                actions: deleteGameActions,
+                cancel: L17Copy("取消", "Cancel").text(lang)
+            )
             .sheet(item: $audit) { item in
                 U3MyProjectsTemplatesAuditSheet(row: item.row) { appealed in
                     if appealed { markAppealed(item.row) }
@@ -313,6 +304,7 @@ struct U3MyProjectsTemplatesPane: View {
             }
         case .imported:
             gameMenu = row
+            gameMenuAsk = true
         }
     }
 
@@ -323,6 +315,7 @@ struct U3MyProjectsTemplatesPane: View {
         case .delete:
             warningTick += 1
             deleting = row
+            deleteAsk = true
         case .audit: audit = U3MyProjectsTemplatesAuditItem(row: row)
         case .edit: edit(row)
         case .submit, .withdraw, .putOn: Task { await run(op, on: row) }
@@ -413,23 +406,42 @@ struct U3MyProjectsTemplatesPane: View {
 
     // MARK: imported games (old 我的模板 › 导入的 menu)
 
-    @ViewBuilder
-    private func gameMenuButtons(_ row: U3MyProjectsTemplatesRow) -> some View {
+    private var deleteActions: [CheinPopupAction] {
+        guard let row = deleting else { return [] }
+        var list: [CheinPopupAction] = [
+            CheinPopupAction(L17Copy("删除玩法", "Delete game").text(lang), role: .destructive) { Task { await run(.delete, on: row) } }
+        ]
+        // `template.delete` alt: only while it is on the square.
+        if row.market == .online {
+            list.append(CheinPopupAction(L17Copy("改为从玩法库下架", "Take it off the library instead").text(lang)) { Task { await run(.takeOff, on: row) } })
+        }
+        return list
+    }
+
+    private var deleteGameActions: [CheinPopupAction] {
+        guard let row = deletingGame else { return [] }
+        return [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { deleteGame(row) }]
+    }
+
+    private var gameMenuActions: [CheinPopupAction] {
+        guard let row = gameMenu else { return [] }
+        var list: [CheinPopupAction] = []
         if row.personal == .approved {
-            Button(L17Copy("用它做玩法模板", "Make a game template with it").text(lang)) {
+            list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a game template with it").text(lang)) {
                 session.go("template-editor", params: ["game": "import"])
-            }
+            })
         }
         // 试玩 opens nothing yet (only a toast): a live app does not offer it.
         if !L17Live.isLive {
-            Button(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) }
+            list.append(CheinPopupAction(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) })
         }
-        Button(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") }
-        Button(L17Copy("删除", "Delete").text(lang), role: .destructive) {
+        list.append(CheinPopupAction(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") })
+        list.append(CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) {
             warningTick += 1
             deletingGame = row
-        }
-        Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
+            deleteGameAsk = true
+        })
+        return list
     }
 
     private func deleteGame(_ row: U3MyProjectsTemplatesRow) {

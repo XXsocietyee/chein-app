@@ -108,6 +108,8 @@ struct CustomersScreen: View {
     @State private var liveMonthNew = 0
     @State private var liveHasMore = false
     @State private var livePage = 1
+    /// Raised when page 1 replaces the rows: a later page asked before that belongs to the old list.
+    @State private var liveList = 0
     @State private var liveLoadingMore = false
     @State private var liveMoreFailed = false
     @State private var liveClubID: Int?
@@ -262,7 +264,7 @@ struct CustomersScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
                 copy: liveRows != nil
-                    ? CheinCopy(zh: "\(liveTotal) 位 · 本月新增 \(liveMonthNew)", en: "\(liveTotal) people · \(liveMonthNew) new this month")
+                    ? CheinCopy(zh: "\(liveTotal) 位 · 本月新增 \(liveMonthNew)", en: "\(cheinCount(liveTotal, "person", "people")) · \(liveMonthNew) new this month")
                     : sourceEmpty
                     ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 people · 0 new this month")
                     : CheinCopy(zh: "\(ClubFixtures.customers.count) 位 · 本月新增 2", en: "\(ClubFixtures.customers.count) people · 2 new this month"),
@@ -383,13 +385,16 @@ struct CustomersScreen: View {
         }
         guard let clubID = liveClubID else { return }
         let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
+        // A pull runs outside the filter's task: its answer is for the filter and keyword it was asked with.
+        let asked: String = shownRowsKey
         let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: 1)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, asked == shownRowsKey else { return }
         switch result {
         case .loading:
             return
         case .empty:
             liveRows = []
+            liveList += 1
             liveTotal = 0
             liveMonthNew = 0
             liveHasMore = false
@@ -405,6 +410,7 @@ struct CustomersScreen: View {
             mode = L09ClubResolve.state(for: message)
         case .loaded(let page):
             liveRows = page.rows.map { (row: L09LiveCustomer) -> ClubCustomer in L09CustomersLive.customer(row) }
+            liveList += 1
             liveTotal = page.total
             liveMonthNew = page.monthNew
             liveHasMore = page.hasMore
@@ -421,13 +427,14 @@ struct CustomersScreen: View {
         guard let data = L09CustomersLive.data, let clubID = liveClubID, let current = liveRows,
               liveHasMore, !liveLoadingMore else { return }
         let key: String = liveKey
+        let list: Int = liveList
         let next: Int = livePage + 1
         let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
         liveLoadingMore = true
         liveMoreFailed = false
         let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: next)
         liveLoadingMore = false
-        guard key == liveKey else { return }
+        guard key == liveKey, list == liveList else { return }
         switch result {
         case .loading:
             return
@@ -492,7 +499,8 @@ struct CustomersScreen: View {
 
     /// `.clubs-b-member` row (min 72): mark 44, name, one-line `B.custMeta`, then 待核销 / 备注 and the chevron.
     private func customerRow(_ customer: ClubCustomer) -> some View {
-        Button {
+        let remark: CheinCopy = L09CustomersLive.remark(customer, saved: office.customerRemark(customer.id))
+        return Button {
             searchFocused = false
             office.open(customer.live
                 ? L09CustomersLive.detailLink(memberID: customer.id, clubID: liveClubID)
@@ -514,7 +522,7 @@ struct CustomersScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if customer.pending > 0 {
                     L09Dot(tone: CheinColor.warning, word: CheinCopy(zh: "待核销", en: "To redeem"))
-                } else if !customer.remark.zh.isEmpty {
+                } else if !remark.zh.isEmpty {
                     L09Dot(tone: CheinColor.textTertiary, word: CheinCopy(zh: "备注", en: "Note"))
                 }
                 Image(systemName: "chevron.right")

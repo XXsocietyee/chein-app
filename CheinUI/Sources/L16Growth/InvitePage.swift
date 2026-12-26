@@ -5,6 +5,7 @@ import CheinRoute
 
 struct InvitePage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -16,6 +17,8 @@ struct InvitePage: View {
     /// Live invitees (L16GrowthData); nil keeps the prototype sample.
     @State private var liveInvitees: [L16LiveInvitee]?
     @State private var liveTotal: Int?
+    /// 已到账 of the whole ledger (people, points); nil counts the loaded rows.
+    @State private var livePaid: (people: Int, points: String)?
     @State private var livePage = 1
     @State private var liveTick = 0
 
@@ -40,6 +43,7 @@ struct InvitePage: View {
 
     private var rewardTotal: String {
         guard liveInvitees != nil || L16Live.data != nil else { return "+360" }
+        if let livePaid { return "+" + livePaid.points }
         var sum = Decimal(0)
         for value in liveEarned { sum += Decimal(string: value) ?? 0 }
         return "+" + NSDecimalNumber(decimal: sum).stringValue
@@ -50,13 +54,18 @@ struct InvitePage: View {
         guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
-                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 rewarded")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 paid")
         }
         let invited = liveTotal ?? liveInvitees.count
-        let paid = liveEarned.count
+        let paid = livePaid?.people ?? liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
-            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) rewarded")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
+    }
+
+    static func paid(_ page: L16LiveInvitePage) -> (people: Int, points: String)? {
+        guard let people = page.paidCount, let points = page.paidPoints else { return nil }
+        return (people: people, points: points)
     }
 
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
@@ -71,11 +80,13 @@ struct InvitePage: View {
             var seen = Set<String>()
             liveInvitees = page.invitees.filter { seen.insert($0.id).inserted }
             liveTotal = page.total
+            livePaid = Self.paid(page)
             livePage = 1
             more = !page.hasMore
             phase = page.invitees.isEmpty ? "empty" : (page.rewardsReady ? "normal" : "pending-sync")
         case .empty:
             liveInvitees = []
+            livePaid = nil
             phase = "empty"
         case .failed(let message):
             if refreshing, L16Network.keepsPage(message) {
@@ -103,6 +114,7 @@ struct InvitePage: View {
                 livePage = next
                 if !fresh.isEmpty { liveInvitees = current + fresh }
                 liveTotal = page.total ?? liveTotal
+                livePaid = Self.paid(page) ?? livePaid
                 more = !page.hasMore || fresh.isEmpty
                 failedOnce = false
                 retried = false
@@ -117,15 +129,44 @@ struct InvitePage: View {
 
     private static let title = CheinCopy(zh: "邀请记录", en: "Invite history")
 
-    /// trust.js `invite`: the bar carries only the title (`nav: { title: '邀请记录' }`); the page has no invite or
-    /// share button of its own.
+    /// The words of a shared invite link: the subject, then the line that stands next to the link.
+    static let shareTitle = CheinCopy(zh: "邀请好友", en: "Invite friends")
+    static let shareText = CheinCopy(zh: "城瘾 · 邀请你一起探索城市", en: "Chein · Come explore the city with me")
+
+    /// Only a read history offers the share (also an empty one: nobody has accepted yet).
+    static func sharesLink(_ phase: String) -> Bool { ["normal", "pending-sync", "empty"].contains(phase) }
+
+    /// The player's own invite link (L16GrowthData.inviteLink). The sample page has none and keeps the bar of trust.js
+    /// `invite`, which carries only the title.
+    private var shareLink: String? {
+        guard liveInvitees != nil, Self.sharesLink(phase), let link = L16Live.data?.inviteLink, !link.isEmpty else { return nil }
+        return link
+    }
+
     var body: some View {
-        L16Page(title: Self.title) { states }
+        page
             // Invitees come from the server: pull to read them again (what is shown stays while reading).
             .refreshable { if !loadingMore { await loadLive(refreshing: true) } }
             .task(id: liveTick) { await loadLive() }
             .animation(CheinMotion.push, value: more)
             .animation(CheinMotion.push, value: phase)
+    }
+
+    /// Without a link the bar has no trailing item at all (an empty one would still draw its glass).
+    @ViewBuilder
+    private var page: some View {
+        if let shareLink {
+            L16Page(title: Self.title, trail: {
+                CheinShareNow(title: Self.shareTitle.text(lang), text: Self.shareText.text(lang), link: shareLink) {
+                    // A plain bar symbol, as `L16ShareIconButton` draws it: the system draws the glass.
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(Self.shareTitle.text(lang)))
+            }) { states }
+        } else {
+            L16Page(title: Self.title) { states }
+        }
     }
 
     @ViewBuilder
@@ -176,11 +217,11 @@ struct InvitePage: View {
             if syncing {
                 Text(CheinCopy(zh: "待同步", en: "Syncing").text(lang))
                     .font(.chein(.largeTitle, weight: .heavy))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.xs)
             } else {
-                L16BigNumber(value: rewardTotal, unit: CheinCopy(zh: "积分", en: "pts").text(lang), size: 72)
+                L16BigNumber(value: rewardTotal, unit: CheinCopy(zh: "积分", en: "pts").text(lang), size: L16StateMetric.tile)
             }
             HStack(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
@@ -208,7 +249,7 @@ struct InvitePage: View {
     private var heroStats: [L16Stat] {
         let people = months.flatMap(\.people)
         let invited = liveInvitees == nil ? people.count : (liveTotal ?? people.count)
-        let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : liveEarned.count
+        let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : (livePaid?.people ?? liveEarned.count)
         var stats = [
             L16Stat(value: "\(invited)", label: CheinCopy(zh: "已邀请", en: "Invited").text(lang)),
             // trust.js: 已到账 is — while the rewards are syncing.
@@ -216,12 +257,13 @@ struct InvitePage: View {
         ]
         // The balance comes with the sample only; live pages reach it from the kicker (积分明细).
         if liveInvitees == nil, L16Live.data == nil {
-            stats.append(L16Stat(value: "1 280", label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
+            stats.append(L16Stat(value: "1280", label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
         }
         return stats
     }
 
-    private var faceSize: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    /// `.r5-inv-av img` 30 pt.
+    private var faceSize: CGFloat { CheinSpace.sectionTop }
 
     private func faceTone(_ index: Int) -> Color {
         switch index % 4 {
@@ -256,8 +298,8 @@ struct InvitePage: View {
 
     /// trust.js `invStatus`: 已加入 · 奖励发放中 while syncing, 已加入 · 首购待完成, else 首购奖励已到账.
     private func statusWord(_ person: L16InvitePerson) -> CheinCopy {
-        if syncing || person.syncing { return CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way") }
-        if person.muted { return CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending") }
+        if syncing || person.syncing { return CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · reward on its way") }
+        if person.muted { return CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · first purchase pending") }
         return CheinCopy(zh: "首购奖励已到账", en: "First-purchase reward paid")
     }
 
@@ -295,7 +337,7 @@ struct InvitePage: View {
             HStack(alignment: .firstTextBaseline) {
                 if !month.label.zh.isEmpty {
                     Text(month.label.text(lang))
-                        .font(.chein(.title3, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -347,22 +389,28 @@ struct InvitePage: View {
                 .background(CheinColor.secondaryFill)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                Text(shownName(person))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+            // At the accessibility sizes the reward stands under the name and status.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(shownName(person))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(rewardWord(person))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(mute ? CheinColor.textTertiary : CheinColor.accent)
+                    .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
-                L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(rewardWord(person))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(mute ? CheinColor.textSecondary : CheinColor.accent)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: L16Metric.rowHeight)
     }
 
     /// `member-lnk` 加载更多 → 正在加载… → (once, sometimes) 没加载出来 · 重试.
@@ -380,7 +428,7 @@ struct InvitePage: View {
                 Text(loadingMore
                     ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang)
                     : (failedOnce && !retried ? CheinCopy(zh: "加载失败 · 重试", en: "Couldn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
-                    .font(.chein(.subhead, weight: .medium))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

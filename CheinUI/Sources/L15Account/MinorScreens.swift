@@ -503,12 +503,14 @@ struct GuardianAuthScreen: View {
             CheinPickerField(hub.text(C("你与孩子的关系", "Your relationship")), value: relation.isEmpty ? nil : relationText(relation)) {
                 choosingRelation = true
             }
-            .confirmationDialog(hub.text(C("你与孩子的关系", "Your relationship")), isPresented: $choosingRelation, titleVisibility: .visible) {
-                ForEach(["父母", "祖父母", "其他法定监护人"], id: \.self) { item in
-                    Button(relationText(item)) { relation = item; hub.pulse(.selection) }
-                }
-                Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-            }
+            .cheinActions(
+                hub.text(C("你与孩子的关系", "Your relationship")),
+                isPresented: $choosingRelation,
+                actions: ["父母", "祖父母", "其他法定监护人"].map { item in
+                    CheinPopupAction(relationText(item)) { relation = item; hub.pulse(.selection) }
+                },
+                cancel: hub.text(C("取消", "Cancel"))
+            )
         }
         .padding(.horizontal, CheinSpace.side)
         .onChange(of: name) { _, _ in error = nil }

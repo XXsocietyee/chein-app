@@ -20,6 +20,8 @@ enum PlaceCardInk {
     static let rowLine = rgb(50, 50, 54)
     /// `.plh .t small`, `.pfs small`, `.prw em` #98989D.
     static let label = rgb(152, 152, 157)
+    /// `.plc-fcs span` (12 人来过) #D1D1D6.
+    static let people = rgb(209, 209, 214)
     /// `.pm` map well while tiles load #0C0C0C.
     static let mapWell = grey(12)
     /// `.pbs div.on` (路线): white with black text; everything else white text.

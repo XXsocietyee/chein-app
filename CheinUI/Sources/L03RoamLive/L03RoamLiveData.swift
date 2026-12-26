@@ -42,6 +42,10 @@ enum L03OfficialHunt {
         let rows: [L03LiveRoute]
         /// Nothing at all to show: the page's empty state.
         var isEmpty: Bool { !showsHunt && rows.isEmpty }
+        /// Platform city topics: they open `topic-detail`.
+        var topics: [L03LiveRoute] { rows.filter { $0.isTopic } }
+        /// City routes: they open `official-route`.
+        var routes: [L03LiveRoute] { rows.filter { !$0.isTopic } }
     }
 
     static func plan(_ rows: [L03LiveRoute]) -> Plan {
@@ -113,14 +117,28 @@ public struct L03LivePlace: Identifiable, Equatable, Sendable {
     public let found: Bool
     /// Found, but its reward is waiting to be redeemed.
     public let pendingRedeem: Bool
+    /// GCJ-02 in mainland China, as the teams; nil when the server sent no usable point.
+    public let latitude: Double?
+    public let longitude: Double?
+    /// Remote cover (https); empty when the place has none.
+    public let photo: String
+    public let tags: [String]
+    /// The place's own description; empty when the server sent none.
+    public let summary: String
 
-    public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool) {
+    public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool,
+                latitude: Double? = nil, longitude: Double? = nil, photo: String = "", tags: [String] = [], summary: String = "") {
         self.id = id
         self.name = name
         self.isShop = isShop
         self.address = address
         self.found = found
         self.pendingRedeem = pendingRedeem
+        self.latitude = latitude
+        self.longitude = longitude
+        self.photo = photo
+        self.tags = tags
+        self.summary = summary
     }
 }
 
@@ -160,8 +178,11 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
     /// The activity the team plays (`activityId` of `/api/team/nearby`); nil when the server sends none or 0.
     /// 去买这场的票 / 去买票 open `activity-detail` with it and are left out without it.
     public let activityID: String?
+    /// Members and seats as the server counts them (`joinedCount`, `maxMembers`); nil when it sends none.
+    public let joined: Int?
+    public let seats: Int?
 
-    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil) {
+    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil, joined: Int? = nil, seats: Int? = nil) {
         self.id = id
         self.name = name
         self.sub = sub
@@ -174,6 +195,8 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty || trimmed == "0" ? nil : trimmed
         }
+        self.joined = joined.flatMap { $0 > 0 ? $0 : nil }
+        self.seats = seats.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -249,6 +272,8 @@ public protocol L03RoamLiveData: AnyObject {
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
     func applyToTeam(id: String) async -> L03JoinResult
+    /// 提交申请 with 给队长的话 (`message` of `api/team/apply`, at most 200 characters; empty for none).
+    func applyToTeam(id: String, note: String) async -> L03JoinResult
     /// True when `withdrawApplication` reaches the server; false hides 撤回申请 (the pending note stays).
     var canWithdrawApplications: Bool { get }
     /// 撤回申请 for a pending application to team `teamID`.
@@ -256,6 +281,13 @@ public protocol L03RoamLiveData: AnyObject {
 }
 
 // MARK: - Page helpers
+
+/// A read that ended without an answer (`CheinLoad.loading`).
+enum L03CutRead {
+    /// The page left (its task is cancelled): it stays on loading and reads again when it is back. Still on screen,
+    /// nothing would read again, so it is the error state with 重试.
+    static func mode(left: Bool) -> String { left ? "loading" : "error" }
+}
 
 enum L03Wire {
     @MainActor static var data: L03RoamLiveData? { l03Live(L03RoamLiveData.self) }
@@ -338,6 +370,8 @@ struct L03Picture: View {
 
 extension L03RoamLiveData {
     public func unfinishedWalkMeters() -> Double? { nil }
+    /// A provider without notes sends the plain application.
+    public func applyToTeam(id: String, note: String) async -> L03JoinResult { await applyToTeam(id: id) }
     public var canWithdrawApplications: Bool { false }
     public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
 }

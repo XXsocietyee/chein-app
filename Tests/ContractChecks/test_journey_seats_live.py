@@ -76,6 +76,52 @@ class JourneySeatsLiveTests(unittest.TestCase):
         adapter = code(ADAPTER)
         self.assertNotRegex(adapter, r'(UserDefaults|Keychain|write\(to|FileManager)')
 
+    def test_a_refused_or_unclear_hand_over_reads_the_lobby_again(self):
+        page = code(PAGE)
+        answer = page.split('private func handedOver(', 1)[1].split('\n    }', 1)[0]
+        # Any answer reads again, but only for the lobby it was asked on.
+        self.assertLess(answer.index('ObjectIdentifier(asked) else { return }'), answer.index('asked.l05Load()'))
+        self.assertLess(answer.index('asked.l05Load()'), answer.index('if sent {'))
+        sheet = page.split('struct L05SeatsTransferSheet: View {', 1)[1]
+        self.assertEqual(sheet.count('onRefused('), 2)
+        # 查询结果 asks the server also when a read since then no longer lists the seat.
+        transfer = code(ADAPTER).split('func l05Transfer(', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('unclearSeat == seat ||', transfer)
+        self.assertEqual(transfer.count('unclearSeat = nil'), 2)
+        self.assertEqual(transfer.count('unclearSeat = seat'), 1)
+
+    def test_another_account_gets_a_new_lobby(self):
+        page = code(PAGE)
+        changed = page.split('private func accountChanged(', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(changed.index('kept = nil'), changed.index('openLobby()'))
+        self.assertNotIn('l05Load()', changed)
+        opened = page.split('private func openLobby() {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(opened.index('provider.l05Lobby(registrationID: $0)'), opened.index('lobby?.l05Load()'))
+
+    def test_another_account_never_gets_the_request_memory(self):
+        adapter = code(ADAPTER)
+        keep = adapter.split('private func keepRequests(for account: Int?) {', 1)[1].split('\n    }', 1)[0]
+        # An expired sign-in keeps the memory; only another account drops it.
+        self.assertLess(keep.index('guard let account else { return }'), keep.index('last != account { source = nil }'))
+        self.assertIn('sourceAccount = account', keep)
+        changed = adapter.split('static func accountChanged(_ session: AppSession) {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(changed.index('seats.keepRequests(for: session.account?.id)'), changed.index('seats.l05SeatsAccount ='))
+        # The source is made once and kept nowhere else.
+        self.assertEqual(adapter.count('playerJourneySource()'), 1)
+
+    def test_back_from_another_app_reads_again(self):
+        page = code(PAGE)
+        # The phase before `.active` is `.inactive` on iOS: the page remembers that it was left.
+        self.assertNotIn('was == .background', page)
+        back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
+        self.assertIn('if now == .background { left = true }', back)
+        self.assertLess(back.index('now == .active && left'), back.index('l05ReloadOnShow()'))
+
+    def test_seat_rows_stack_at_the_accessibility_sizes(self):
+        page = code(PAGE)
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading', page)
+        self.assertEqual(page.count('            rowLayout {'), 2)
+
     def test_registration_id_is_plain_digits(self):
         data = code(DATA)
         self.assertIn('public static let paramKeys = ["registrationId"]', data)

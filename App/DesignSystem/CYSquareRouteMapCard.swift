@@ -26,17 +26,34 @@ struct CYSquareRouteMapCard: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: height)
                     .accessibilityIdentifier("square.routeMap.loading")
-            case .idle, .empty:
-                if let snapshotURL, let url = URL(string: snapshotURL), url.scheme == "https" {
-                    card {
-                        CYAsyncImage(url: url) { image in
-                            if let loaded = image.image { loaded.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
-                        }
-                    } caption: { Text("route.snapshot", tableName: "SocialParity") }
+            case .idle:
+                // QA-1226 F32: a lifecycle modifier on an empty group never fires. Before the first read an invisible
+                // line keeps the group drawn, so `.task` runs and the read ends in the map, the snapshot or nothing.
+                if let url = snapshot {
+                    snapshotCard(url)
+                } else {
+                    Color.clear
+                        .frame(height: 0)
+                        .accessibilityHidden(true)
                 }
+            case .empty:
+                if let url = snapshot { snapshotCard(url) }
             }
         }
         .task(id: topicID) { await load() }
+    }
+
+    private var snapshot: URL? {
+        guard let snapshotURL, let url = URL(string: snapshotURL), url.scheme == "https" else { return nil }
+        return url
+    }
+
+    private func snapshotCard(_ url: URL) -> some View {
+        card {
+            CYAsyncImage(url: url) { image in
+                if let loaded = image.image { loaded.resizable().scaledToFill() } else { Color(uiColor: .secondarySystemFill) }
+            }
+        } caption: { Text("route.snapshot", tableName: "SocialParity") }
     }
 
     private func card<M: View, C: View>(@ViewBuilder _ media: () -> M, @ViewBuilder caption: () -> C) -> some View {

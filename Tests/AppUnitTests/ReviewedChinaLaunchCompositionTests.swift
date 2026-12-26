@@ -569,6 +569,167 @@ import XCTest
         await assertClosed { try await guest.send(self.jsonPost(base.appendingPathComponent("api/coop/list"), [:], token: token)) }
     }
 
+    /// ui-3 all-in 4 seats: 票夹 claims the seats sent to the player's own verified phone and then reads them
+    /// (`WalletSeatInvitationSource`). Before, the shipped composition refused the claim, so a transferred seat never arrived.
+    func testShippedChinaSendsTheWalletSeatClaimAndReadForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        let api = try APIConfiguration(baseURL: base)
+        let seats = await WalletSeatInvitationSource(configuration: api, transport: transport).load(token: token)
+        XCTAssertEqual(recorder.paths, ["api/play/seat-invitations/claim-phone", "api/play/seat-invitations/mine"])
+        XCTAssertTrue(seats.isEmpty)
+
+        // Only the exact claim: another body or a query stays closed, and nothing reaches the wire.
+        let claim = base.appendingPathComponent("api/play/seat-invitations/claim-phone")
+        await assertClosed { try await transport.send(self.jsonRequest(claim, #"{"phone":"13800000000"}"#, token: token)) }
+        var query = try XCTUnwrap(URLComponents(url: claim, resolvingAgainstBaseURL: false))
+        query.queryItems = [URLQueryItem(name: "phone", value: "13800000000")]
+        await assertClosed { try await transport.send(self.jsonRequest(try XCTUnwrap(query.url), "{}", token: token)) }
+        XCTAssertEqual(recorder.paths.count, 2)
+    }
+
+    /// ui-3 all-in 5 officialplayer (GATE A1): 官方活动 我的 and the publisher check are sent for a signed-in player,
+    /// exactly as `PlayerContentOfficialReader` drafts them. Before, both fell to the last `else` and the tab always failed.
+    func testShippedChinaSendsOfficialMyEventsAndCanPublishForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        let mine = try PlayerContentMPAppWire.rehome(PlayerContentMPContract.officialMyEvents(baseURL: base),
+                                                      onto: base, token: token, stripContentType: true)
+        let check = try PlayerContentMPAppWire.rehome(PlayerContentMPContract.officialCanPublish(baseURL: base),
+                                                       onto: base, token: token, stripContentType: true)
+        _ = try await transport.send(mine)
+        _ = try await transport.send(check)
+        XCTAssertEqual(recorder.paths, ["api/official/my-events", "api/official/can-publish"])
+
+        // Another token, a guest, a body or a query stays closed, and nothing more reaches the wire.
+        var foreign = mine
+        foreign.setValue("other.player.token", forHTTPHeaderField: "Authorization")
+        await assertClosed { try await transport.send(foreign) }
+        var posted = mine
+        posted.httpMethod = "POST"
+        posted.httpBody = Data("{}".utf8)
+        await assertClosed { try await transport.send(posted) }
+        var query = try XCTUnwrap(URLComponents(url: try XCTUnwrap(mine.url), resolvingAgainstBaseURL: false))
+        query.queryItems = [URLQueryItem(name: "memberId", value: "7")]
+        var queried = mine
+        queried.url = query.url
+        await assertClosed { try await transport.send(queried) }
+        let guest = composition.transport()
+        guest.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil) }
+        await assertClosed { try await guest.send(mine) }
+        XCTAssertEqual(recorder.paths.count, 2)
+    }
+
+    func testOfficialPlayerReadRouteMatchesOnlyTheTwoOwnReads() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        func get(_ path: String) -> URLRequest {
+            var request = URLRequest(url: base.appendingPathComponent(path))
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(token, forHTTPHeaderField: "Authorization")
+            return request
+        }
+        XCTAssertTrue(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: token))
+        XCTAssertTrue(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/can-publish"), baseURL: base, token: token))
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: nil))
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: "other.player.token"))
+        for other in ["api/official/my-published", "api/official/v2/party-inbox", "api/official/my-events/1", "api/official/invites"] {
+            XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get(other), baseURL: base, token: token))
+        }
+        var typed = get("api/official/my-events")
+        typed.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(typed, baseURL: base, token: token))
+    }
+
+    func testSeatClaimPhoneRouteMatchesOnlyTheWalletClaim() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        let claim = base.appendingPathComponent("api/play/seat-invitations/claim-phone")
+        XCTAssertTrue(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: token))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: "other.player.token"))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: nil))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, #"{"a":1}"#, token: token), baseURL: base, token: token))
+        var get = jsonRequest(claim, "{}", token: token)
+        get.httpMethod = "GET"
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(get, baseURL: base, token: token))
+        for other in ["api/play/seat-invitations/claim", "api/play/seat-invitations/claim-phone/abc", "api/play/seat-invitations/transfer-phone"] {
+            XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(base.appendingPathComponent(other), "{}", token: token), baseURL: base, token: token))
+        }
+    }
+
+    /// GATE E1: topic-detail 游玩记录 and its 战报 card read the signed-in player's own play history of one theme with a
+    /// bodiless GET and a query, as `TopicService.themeHistory` / `themeCard` build it. The shipped composition refused it.
+    private func themeRead(_ base: URL, _ path: String, _ query: [(String, String)], token: String?) throws -> URLRequest {
+        var parts = try XCTUnwrap(URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false))
+        parts.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
+        var request = URLRequest(url: try XCTUnwrap(parts.url))
+        request.httpMethod = "GET"
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    func testShippedChinaSendsTheThemeHistoryAndCardReadsForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        _ = try await transport.send(themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/history")
+        _ = try await transport.send(themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20"), ("beforeSessionId", "9")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/history")
+        _ = try await transport.send(themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/card")
+        let before = recorder.paths.count
+        // Another query, a foreign token or a guest reaches nothing.
+        await assertClosed { try await transport.send(self.themeRead(base, "api/play/theme/history", [("topicId", "42"), ("memberId", "7")], token: token)) }
+        await assertClosed { try await transport.send(self.themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: "other.player.token")) }
+        let guest = composition.transport()
+        guest.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil) }
+        await assertClosed { try await guest.send(self.themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: nil)) }
+        XCTAssertEqual(recorder.paths.count, before)
+    }
+
+    func testThemeHistoryReadRouteMatchesOnlyTheTwoExactReads() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        let history = try themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20")], token: token)
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: token))
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/history",
+            [("topicId", "42"), ("limit", "20"), ("beforeSessionId", "9")], token: token), baseURL: base, token: token))
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: token),
+            baseURL: base, token: token))
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: "other.player.token"))
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: nil))
+        var post = history
+        post.httpMethod = "POST"
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(post, baseURL: base, token: token))
+        var body = history
+        body.httpBody = Data("{}".utf8)
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(body, baseURL: base, token: token))
+        for query in [[("topicId", "42")], [("topicId", "0"), ("limit", "20")], [("topicId", "-1"), ("limit", "20")],
+                      [("topicId", "42"), ("limit", "20"), ("limit", "5")], [("topicId", "042"), ("limit", "20")],
+                      [("topicId", "42"), ("limit", "20"), ("sessionId", "9")]] {
+            XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/history", query, token: token),
+                baseURL: base, token: token), "\(query)")
+        }
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/card", [("topicId", "42")], token: token),
+            baseURL: base, token: token))
+        for other in ["api/play/theme/state", "api/play/history", "api/play/theme/history/1"] {
+            XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, other, [("topicId", "42"), ("limit", "20")], token: token),
+                baseURL: base, token: token), other)
+        }
+    }
+
     private func shipped(_ recorder: PlayerReadRecorder) -> AppCompositionRoot {
         RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
@@ -898,7 +1059,7 @@ import XCTest
         // g-partials owner item: the player TEAM backpack command is a reviewed player write.
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/command"))
         XCTAssertTrue(try XCTUnwrap(composition.playerWriteGrant(player)).play.paths.contains("api/game/session/command"))
-        // Only a TEAM item command body passes (PlayTeamItemCommandBody); valid bodies are covered by the team-command test.
+        // Only an exact TEAM item, director or player command body passes; valid bodies are covered by their own tests.
         await assertClosed { try await transport.send(self.jsonRequest(player.baseURL.appendingPathComponent("api/game/session/command"), #"{"activityId":41,"type":"ITEM_USE"}"#, token: token)) }
         // R12: the player's own journey reads.
         for path in ["api/registration/my-joined", "api/play/my-completed"] {
@@ -1584,6 +1745,51 @@ import XCTest
         // The TEAM item command stays open; a director body never rides on it.
         await assertSent(h, jsonRequest(url, #"{"action":"ITEM_USE","activityId":41,"expectedRevision":3,"nodeId":null,"payload":{"contentId":"tea"},"requestId":"pg-theme-abc12345"}"#,
                                         token: h.player.session.token), "api/game/session/command", "ITEM_USE")
+    }
+
+    // MARK: the player's own commands of 本局线索
+
+    func testPlayerGateAdmitsTheFiveOwnCommandsExactly() async throws {
+        let h = try directorHarness()
+        let path = "api/game/session/command", token = h.player.session.token
+        let url = h.player.baseURL.appendingPathComponent(path)
+        let photo = h.player.baseURL.appendingPathComponent("synthetic.jpg").absoluteString
+        let samples: [(PlayPlayerCommand.Action, [String: PlayWireValue])] = [
+            (.confirmRole, [:]), (.choice, ["choiceId": .string("choice-a")]), (.hint, ["level": .integer(1)]), (.reveal, [:]),
+            (.submit, ["taskCode": .string("task-a"), "evidenceUrls": .array([.string(try PlayPlayerCommand.textEvidence("钟楼"))])]),
+            (.submit, ["taskCode": .string("task-a"), "evidenceUrls": .array([.string(photo)])])
+        ]
+        XCTAssertEqual(Set(samples.map { $0.0 }), Set(PlayPlayerCommand.Action.allCases))
+        for (action, payload) in samples {
+            let label = action.rawValue
+            let command = try PlayPlayerCommand(activityID: 41, nodeID: action == .confirmRole ? nil : 7, requestID: "player-gate-1",
+                                                expectedRevision: 3, action: action, payload: payload)
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+            let body = String(decoding: try encoder.encode(command.json), as: UTF8.self)
+            await assertSent(h, jsonRequest(url, body, token: token), path, label)
+            // The app's own client under the Release play capabilities sends the same request.
+            let before = h.recorder.paths.count
+            _ = try? await h.service.playerCommand(command, token: token)
+            XCTAssertEqual(h.recorder.paths.count, before + 1, label)
+            let changes: [(String, String)] = [
+                (#""activityId":41"#, #""activityId":"41""#), (#""activityId":41"#, #""activityId":41,"perspective":"PLAYER""#),
+                (#""activityId":41"#, #""activityId":41,"activityId":41"#), (#""action":"\#(action.rawValue)""#, #""action":"UNKNOWN_ACTION""#),
+                (#","requestId":"player-gate-1""#, ""), (#""requestId":"player-gate-1""#, #""requestId":"\#(String(repeating: "a", count: 9_000))""#)
+            ]
+            for (old, new) in changes {
+                let bad = body.replacingOccurrences(of: old, with: new)
+                XCTAssertNotEqual(bad, body, "\(label) \(old)")
+                await assertNotSent(h, jsonRequest(url, bad, token: token), "\(label) \(new.prefix(60))")
+            }
+            var plain = jsonRequest(url, body, token: token)
+            plain.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+            await assertNotSent(h, plain, "\(label) not JSON")
+            var query = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            query.queryItems = [URLQueryItem(name: "activityId", value: "41")]
+            await assertNotSent(h, jsonRequest(try XCTUnwrap(query.url), body, token: token), "\(label) query on the POST")
+        }
+        await assertNotSent(h, jsonRequest(url, #"{"action":"PLAYER_SUBMIT","activityId":41,"expectedRevision":3,"nodeId":7,"payload":{"evidenceUrls":["https:\/\/other.example.test\/a.jpg"],"taskCode":"task-a"},"requestId":"player-gate-1"}"#,
+                                           token: token), "photo address of another host")
     }
 
     private func assertClosed(_ body: () async throws -> some Any) async {

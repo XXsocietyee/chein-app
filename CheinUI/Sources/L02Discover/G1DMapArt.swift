@@ -149,6 +149,8 @@ struct G1DMapDiamond: View {
         L02Glyph(symbol, .subhead, weight: .bold)
             .foregroundStyle(CheinPaper.onSeal)
             .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
+            // u3-allin-1226: the glyph of a fixed 38 pt diamond caps at .xxxLarge, so AX5 keeps it inside the pin.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(CheinPaper.seal)

@@ -175,58 +175,113 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
 
     def test_pinned_footer_bars_use_cy_footer_bar(self):
         for rel in (
-            "App/ActivityDetailView.swift",
-            "App/RegistrationSheetView.swift",
             "App/MerchantCityNodeCreateView.swift",
-            "App/SquareDetailView.swift",
             "App/QuestifyMotionComponents.swift",
         ):
             self.assertIn("CYFooterBar", read_swift(rel), f"{rel} must use CYFooterBar for its pinned footer action bar.")
+        # Liquid Dark (std-refs sec.5): the activity detail pins its one main action in the shared .cyBottomCTA,
+        # still behind showsFooter (registrationEnabled gate); no hand-made bottom bar.
+        activity = read_swift("App/ActivityDetailView.swift")
+        self.assertNotIn("CYFooterBar", activity)
+        self.assertEqual(activity.count(".cyBottomCTA {"), 1)
+        self.assertIn(".cyBottomCTA {\n            if showsFooter(detail) {", activity)
+        self.assertNotIn(".safeAreaInset(edge", activity)
+        # ui-3 LiveCheckoutKit: the registration sheet pins its checkout bar in the shared L11 dock, on iOS 18
+        # through L11LiveCheckoutPage (kit bar L11Dock), on iOS 17 in the bottom safe-area inset as L11LiveDock.
+        registration = read_swift("App/RegistrationSheetView.swift")
+        self.assertNotIn("CYFooterBar", registration)
+        self.assertIn("L11LiveCheckoutPage(title: title, showsDock: showsDock) {", registration)
+        self.assertIn(".safeAreaInset(edge: .bottom, spacing: 0) {\n                    if showsDock { L11LiveDock { dock } }", registration)
+        self.assertIn("RegistrationLiquidSections(title: pageTitle, showsDock: showsCheckoutBar || confirmedRegistrationID != nil, dock: {", registration)
+        kit = read_swift("CheinUI/Sources/L11Checkout/LiveCheckoutKit.swift")
+        self.assertIn("public struct L11LiveDock<Content: View>: View {", kit)
+        self.assertIn("public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {", kit)
+        # 1a9c03817 (Threads-style square detail): the pinned bar is the comment bar, in the bottom safe-area inset,
+        # only for a loaded post; signed out it opens sign-in, signed in it opens the comment editor.
+        square = read_swift("App/SquareDetailView.swift")
+        self.assertNotIn("CYFooterBar", square)
+        self.assertEqual(square.count(".safeAreaInset(edge: .bottom, spacing: 0) {"), 1)
+        bar = square.split(".safeAreaInset(edge: .bottom, spacing: 0) {", 1)[1].split(".navigationDestination(", 1)[0]
+        self.assertIn("if post != nil, loadedKey == key, let signIn = signedOutSignIn {\n                commentBar(avatar: nil) {", bar)
+        self.assertIn('.accessibilityIdentifier("square.commentBar.signIn")', bar)
+        self.assertIn("if let post, let actions, actions.identity.accountID != nil, loadedKey == key {\n                commentBar(", bar)
+        self.assertIn(".disabled(!post.viewerCanComment)", bar)
+        self.assertIn('.accessibilityIdentifier("square.commentBar")', bar)
         # R10-PC-B-N6: the topic bottom bar is the system `.bar` material inside the host's bottom safe-area inset.
         topic_bar = read_swift("App/TopicXcxSections.swift")
         self.assertNotIn("CYFooterBar {", topic_bar)
-        self.assertIn(".background(.bar)", topic_bar)
+        # 474e10d57 (topic detail MP 1:1): the bar sits on the opaque page canvas under a hairline instead of the
+        # .bar material, still inside the host's bottom safe-area inset.
+        action_bar = topic_bar.split("struct TopicXcxActionBar: View {", 1)[1].split("private var barContent: some View {", 1)[0]
+        self.assertIn("var body: some View {\n        VStack(spacing: 0) {\n            Divider().overlay(CYDS.Tone.hairline)\n            barContent", action_bar)
+        self.assertIn(".background(CYDS.Tone.bg)", action_bar)
+        self.assertIn(".safeAreaInset(edge: .bottom) {\n            TopicXcxActionBar(topic: value,", read_swift("App/TopicDetailView.swift"))
         # native r2 (8bd25cb04 / 28976a8a0 / da7f2c201): one pinned primary CTA is a system bottom bar —
         # a bottom safe-area inset on the .bar material holding a .borderedProminent button (same id, same gate).
-        for rel, ident in (
-            ("App/OrderLifecycleView.swift", '"orderLifecycle.review." + action.rawValue'),
-            ("App/InvoiceLaunchApplyView.swift", '"invoice.submit"'),
-            ("App/ProfileEditView.swift", '"profile.edit.review"'),
-        ):
-            src = read_swift(rel)
-            self.assertNotIn("CYFooterBar", src)
-            self.assertIn(".safeAreaInset(edge: .bottom, spacing: 0)", src, rel)
-            bar = src[src.index(".safeAreaInset(edge: .bottom, spacing: 0)"):] if rel != "App/OrderLifecycleView.swift" \
-                else src[src.index("private var pinnedPrimary"):]
-            # G11 (DESIGN-SYSTEM.md §6.1 / §6.3): once its screen lane has migrated it, the pinned primary is the
-            # design-system primary and floats with no bar behind it; until then it is the system bar + button.
-            migrated = ".buttonStyle(.cy(.primary))" in bar
+        # G11 (DESIGN-SYSTEM.md §6.1 / §6.3): once its screen lane has migrated it, the pinned primary is the
+        # design-system primary (.cy style or CYSubmitButton kind .primary) with no .bar material behind it.
+        def check_primary(rel, bar, ident):
+            migrated = ".buttonStyle(.cy(" in bar or "kind: .primary" in bar
             if migrated:
                 self.assertNotIn(".background(.bar)", bar, rel)
             else:
-                self.assertIn(".background(.bar)", src, rel)
+                self.assertIn(".background(.bar)", bar, rel)
                 self.assertIn(".buttonStyle(.borderedProminent)", bar, rel)
             self.assertIn(".disabled(", bar, rel)
             self.assertIn(f".accessibilityIdentifier({ident})", bar, rel)
-        # native r2 (59d575d2c N-07, 8c9408404 NAT-6): single form saves are the toolbar confirmation action.
-        for rel, ident in (
-            ("App/ParticipantFormView.swift", "participant.form.save"),
-            ("App/InvoiceLaunchTitleEditor.swift", "invoice.title.save"),
-        ):
-            src = read_swift(rel)
-            self.assertNotIn("CYFooterBar", src)
-            item = src[src.index("ToolbarItem(placement: .confirmationAction)"):]
-            self.assertIn(f'.accessibilityIdentifier("{ident}")', item, rel)
+        # pp10 (12-10, MP scene-member-order-detail secondary-actions): the first cancel / refund action is the danger
+        # button leading the actions card at the foot of the order, no longer a pinned bar; same gate and id.
+        order = read_swift("App/OrderLifecycleView.swift")
+        self.assertNotIn("CYFooterBar", order)
+        bar = order[order.index("private var pinnedPrimary"):].split("private func reloadAfterPayment", 1)[0]
+        self.assertIn(".buttonStyle(.cy(.destructive))", bar)
+        self.assertIn(".disabled(coordinator.isAttemptBlocking(action, orderID: detail.id))", bar)
+        check_primary("App/OrderLifecycleView.swift", bar, '"orderLifecycle.review." + action.rawValue')
+        self.assertIn('CYGroupedSectionCard("orderLifecycle.actions") {\n            pinnedPrimary', order)
+        self.assertEqual(order.count("            pinnedPrimary\n"), 1)
+        # MP .bmbottom: invoice apply keeps its page-coloured bottom inset with 提交申请.
+        invoice = read_swift("App/InvoiceLaunchApplyView.swift")
+        self.assertNotIn("CYFooterBar", invoice)
+        bar = invoice[invoice.index("// MP .bmbottom: a fixed bar in the page colour"):]
+        self.assertTrue(bar.split("\n", 1)[1].lstrip().startswith(".safeAreaInset(edge: .bottom, spacing: 0) {"))
+        bar = bar.split(".cyPushedChrome(", 1)[0]
+        check_primary("App/InvoiceLaunchApplyView.swift", bar, '"invoice.submit"')
+        # gerenziliao.wxml:94-95: profile edit's 保存 is the design-system floating primary (a bottom safe-area inset).
+        profile = read_swift("App/ProfileEditView.swift")
+        self.assertNotIn("CYFooterBar", profile)
+        bar = profile[profile.index(".cyFloatingPrimary {"):]
+        check_primary("App/ProfileEditView.swift", bar.split("\n    }\n", 1)[0], '"profile.edit.review"')
+        floating = read_swift("App/DesignSystem/CYDSPageTemplates.swift").split("func cyFloatingPrimary<Actions: View>(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("safeAreaInset(edge: .bottom, spacing: 0) {", floating)
+        # native r2 (59d575d2c N-07, 8c9408404 NAT-6) made single form saves a toolbar confirmation action; the MP
+        # parity passes put them back in the MP cy-footer-bar: the one design-system primary pinned at the bottom.
+        participant = read_swift("App/ParticipantFormView.swift")
+        self.assertNotIn("CYFooterBar", participant)
+        self.assertNotIn("ToolbarItem(placement: .confirmationAction)", participant)
+        bar = participant[participant.index(".cyBottomCTA {"):].split("\n    }\n", 1)[0]
+        self.assertIn(".buttonStyle(.cy(.primary, fullWidth: true, isLoading: model.operation == .submitting))", bar)
+        self.assertIn(".disabled(!model.canReviewForSave)", bar)
+        self.assertIn('.accessibilityIdentifier("participant.form.save")', bar)
+        title = read_swift("App/InvoiceLaunchTitleEditor.swift")
+        self.assertNotIn("CYFooterBar", title)
+        self.assertNotIn("ToolbarItem(placement: .confirmationAction)", title)
+        bar = title[title.index("// MP cy-footer-bar with the one 保存 primary"):].split(".cyPushedChrome(", 1)[0]
+        self.assertTrue(bar.split("\n", 1)[1].lstrip().startswith(".safeAreaInset(edge: .bottom, spacing: 0) {"))
+        self.assertIn(".buttonStyle(.cy(.primary, busy: model.busy))", bar)
+        self.assertIn(".disabled(saveLocked || model.busy ||", bar)
+        self.assertIn('.accessibilityIdentifier("invoice.title.save")', bar)
         # native r2: the project editor's pinned action bar is now the system bottom toolbar (same actions/ids).
-        # G11-editor (DESIGN-SYSTEM §6.3): it is the design-system floating pinned primary (same actions/ids).
+        # G11-editor (DESIGN-SYSTEM §6.3) made it the floating pinned primary; now it is the authoring dock in the
+        # bottom safe-area inset (same actions/ids).
         editor = read_swift("App/ProjectEditView.swift")
-        bar = editor[editor.index(".cyPinnedPrimary {"):]
+        self.assertIn(".safeAreaInset(edge: .bottom) {\n            bottomAuthoringDock(opening: opening)\n        }", editor)
+        bar = editor[editor.index("private func bottomAuthoringDock("):]
         for ident in ("projectEdit.saveCloudDraft", "projectEdit.submitServerDraft", "projectEdit.review"):
             self.assertIn(f'.accessibilityIdentifier("{ident}")', bar)
         # r10 C-F4: MP fabu/index.js (saveDraft=1) bar is 保存草稿 + 下一步; 存到本机 moved into the ⋯ menu.
         self.assertNotIn('.accessibilityIdentifier("projectEdit.saveLocal")', bar)
         menu = editor[editor.index('.accessibilityIdentifier("projectEdit.saveLocal")'):]
-        self.assertIn('.accessibilityIdentifier("projectEdit.more")', menu[:menu.index(".cyPinnedPrimary {")])
+        self.assertIn('.accessibilityIdentifier("projectEdit.more")', menu[:menu.index("bottomAuthoringDock(opening: opening)")])
 
     def test_sheets_use_player_sheet_glass_and_no_cynight_chrome(self):
         # Native restyle (native-ios-r1 §3.4): sheets use the system corners and background in the role

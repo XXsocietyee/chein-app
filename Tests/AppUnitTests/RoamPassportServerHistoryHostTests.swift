@@ -28,6 +28,18 @@ import UIKit
         XCTAssertEqual(summary.trips,20);XCTAssertEqual(page.items.first?.sessionID,"9");XCTAssertEqual(record.sessionID,"9")
         XCTAssertEqual(wire.requests.map {$0.url!.lastPathComponent},["summary","history","record"])
     }
+    /// allin3-02: an export whose file comes from the passport reads the history once and prepares nothing on the server.
+    func testAnExportFromThePassportOnlyReadsTheHistory()async throws {
+        let wire=Wire(),session=try root(wire,Grants()).makeSession();await login(session);wire.requests=[]
+        let live=L04PassportLive(session:session)
+        let step=await live.l04PrepareExport(start:"2023-11-01",endExclusive:"2023-12-01")
+        XCTAssertEqual(step,.prepared(read:0,expected:1))
+        XCTAssertEqual(wire.requests.map {$0.url!.lastPathComponent},["history"])
+        let ready=await live.l04ReadExport()
+        guard case .ready(let file)=ready else {return XCTFail("\(ready)")}
+        XCTAssertEqual(file.rows,1);XCTAssertEqual(wire.requests.count,1)
+        if let url=file.url {try? FileManager.default.removeItem(at:url)}
+    }
     func testTransportCloneRetainsOnlyExactPassportGrantAndRejectsOtherRoutes()async throws {
         let wire=Wire(),transport=try root(wire,Grants()).transport()
         transport.current={.init(epoch:1,accountID:81,role:"player",token:"synthetic-passport",viewerRevision:1)}

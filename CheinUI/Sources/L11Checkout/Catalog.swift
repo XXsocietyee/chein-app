@@ -112,9 +112,21 @@ public struct L11CheckoutRoot: View {
             preview
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
             // QA-201: the event pages read the server (guests too); a field it does not send stays hidden.
-            L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data)
+            L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data, asksCancel: params["cancel"] == "1")
+        } else if L11OfficialLive.serves(pageID), let ops = CheinData.resolve(L11OfficialOpsData.self) {
+            // 官方活动邀约 / 我发布的 read and answer the server (`L11OfficialOpsData`); the lane stack carries the page's
+            // toasts, confirmations and the push to 登录. The pages draw no sample while `l11OfficialOps` is set.
+            L11CheckoutPreview(pageID: pageID, state: "normal", params: [:])
+                .environment(\.l11OfficialOps, ops)
+                .environment(\.l11Organizer, CheinData.resolve(L11OrganizerData.self))
+        } else if pageID == "official-organizer", let organizer = CheinData.resolve(L11OrganizerData.self) {
+            // 主办控制台 reads publish-check and the event and sends the commands (`L11OrganizerData`); `id` is the event.
+            L11CheckoutPreview(pageID: pageID, state: "normal", params: [:])
+                .environment(\.l11Organizer, organizer)
+                .environment(\.l11OrganizerEventID, params["id"])
+                .environment(\.l11OfficialOps, CheinData.resolve(L11OfficialOpsData.self))
         } else if L11Official.ids.contains(pageID) {
-            // No official-ops route in the data layer yet: the honest state, never sample duties.
+            // Without the live data (no session): the honest state, never samples.
             L11OfficialUnavailable(pageID: pageID)
         } else {
             // PR #1104: no way into this branch is left in Release (checkout / checkout-success / participant-pick are
@@ -225,6 +237,11 @@ struct L11Page: View {
     var id: String
     var state: String = "normal"
     var params: [String: String] = [:]
+    /// Set on the live official-ops pages: an event they open is the routed live page, never the sample detail.
+    @Environment(\.l11OfficialOps) private var officialLive
+    /// Set on the live 主办控制台 and the live pages that push it.
+    @Environment(\.l11Organizer) private var organizerLive
+    @Environment(\.l11OrganizerEventID) private var organizerRootID
 
     var body: some View {
         page
@@ -238,6 +255,11 @@ struct L11Page: View {
         switch id {
         case "activity-detail":
             ActivityDetailView(store: store)
+        case "official-detail" where officialLive != nil:
+            L11ExternalPage(store: store, id: id, state: state, params: params)
+        case "official-detail" where organizerLive != nil:
+            // 主办控制台's event row: the live event page, never the sample detail.
+            L11ExternalPage(store: store, id: id, state: state, params: params)
         case "official-detail":
             OfficialDetailView(store: store)
         case "checkout":
@@ -251,7 +273,11 @@ struct L11Page: View {
         case "official-mine":
             OfficialMineView(store: store, state: state)
         case "official-organizer":
-            OfficialOrganizerView(store: store, state: state)
+            if let organizerLive {
+                OfficialOrganizerLiveView(store: store, data: organizerLive, rawID: params["id"] ?? organizerRootID)
+            } else {
+                OfficialOrganizerView(store: store, state: state)
+            }
         default:
             L11ExternalPage(store: store, id: id, state: state, params: params)
         }

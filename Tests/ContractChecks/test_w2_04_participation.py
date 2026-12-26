@@ -35,7 +35,12 @@ class ParticipationParityChecks(unittest.TestCase):
 
     def test_status_projection_keeps_shared_summary_unchanged(self):
         shared = read('Core/OrderLifecycleContracts.swift')
-        self.assertNotIn('firstSuccessfulScanAt', shared)
+        # firstSuccessfulScanAt joined the shared order contract on purpose for the live first-scan timeline step
+        # (2bfc96bfc). The shared summary state still never reads it, and the participation projection keeps reading
+        # its own parity field, not the shared one.
+        summary = shared.split('func summary(now: Date = Date()) -> OrderLifecycleSummary {', 1)[1].split('func timeline(', 1)[0]
+        self.assertNotIn('firstSuccessfulScanAt', summary)
+        self.assertNotIn('order.firstSuccessfulScanAt', self.core)
         self.assertNotIn('cancelTime', shared)
         for text in ['let base = order.summary(now: now).state',
                      'OrderLifecycleTime.date(parity.activityCancelTime) != nil',
@@ -50,7 +55,11 @@ class ParticipationParityChecks(unittest.TestCase):
             self.assertNotIn(text, self.views)
         detail = self.journey.split('@MainActor struct ParticipationDetailView: View {', 1)[1].split('@MainActor struct CompletedPlayHistoryView', 1)[0]
         self.assertIn('OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope)', detail)
-        self.assertIn('detail.sourceCanCancel() ? "playerJourney.cancellation" : "playerJourney.orderProgress"', detail)
+        # MP footer (9fc5c13dc): 取消参与 is drawn only when the source allows a cancel, and it only opens the existing
+        # order screen; the old always-on 订单进度 link is not part of the MP page.
+        cancel = detail.split('@ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {', 1)[1]
+        self.assertIn('if detail.sourceCanCancel() {\n            NavigationLink { OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope) } label: {\n                Text("pp9.participation.cancel")', cancel)
+        self.assertEqual(detail.count('OrderLifecycleView('), 1)
         self.assertIn('if detail.showsContactService() {', detail)
         self.assertIn('order.refundable == true', self.core)
         # 需修改 shows 去修改 and hides 取消参与 / 联系客服. Cancel and 开始游戏 stay on their existing paths.
@@ -58,9 +67,10 @@ class ParticipationParityChecks(unittest.TestCase):
         self.assertIn('needsModification = raw["displayStatus"].text == "需修改"', contracts)
         self.assertIn('guard !needsModification else { return false }', self.core)
         self.assertIn('!sourceCanCancel(now: now) && !needsModification', self.core)
-        bottom = detail.split('.safeAreaInset(edge: .bottom)', 1)[1].split('.navigationDestination(item: $merchantApplyID)', 1)[0]
-        self.assertIn('Button("playerJourney.start", systemImage: "play.fill") { open(.play(target)) }', bottom)
-        self.assertIn('Button("playerJourney.start", systemImage: "ticket") { open(.ticketWallet) }', bottom)
+        # The fixed footer is the design-system bottom CTA now; 开始游戏 lost its glyphs, same two targets.
+        bottom = detail.split('.cyBottomCTA {', 1)[1].split('.navigationDestination(item: $merchantApplyID)', 1)[0]
+        self.assertIn('if let target = detail.record.playEntry {\n                            Button("playerJourney.start") { open(.play(target)) }', bottom)
+        self.assertIn('} else {\n                            Button("playerJourney.start") { open(.ticketWallet) }', bottom)
         # a11y-dt r3: 取消参与 / 去修改 / 联系客服 live in footerSecondaryActions (bar below AX sizes, last list section at AX).
         self.assertIn('footerSecondaryActions(detail)', bottom)
         footer = detail.split('@ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {', 1)[1].split('private func lifecycleLink(', 1)[0]
@@ -83,12 +93,21 @@ class ParticipationParityChecks(unittest.TestCase):
 
     def test_detail_header_stats_and_fixed_rules(self):
         detail = self.journey.split('@MainActor struct ParticipationDetailView: View {', 1)[1].split('@MainActor struct CompletedPlayHistoryView', 1)[0]
-        self.assertIn('ParticipationDetailHeader(detail: detail)', detail)
-        self.assertIn('ProgressView("playerJourney.parity.detailLoading")', detail)
+        # The header became the MP order info card (title row + card with 最终节点), the stats their own two cells, and
+        # the first load the detail skeleton with the same words (9fc5c13dc).
+        self.assertIn('ParticipationDetailInfoCard(detail: detail)', detail)
+        self.assertIn('CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")', detail)
         self.assertIn('Text("playerJourney.parity.fixedRules")', detail)
-        self.assertIn('"playerJourney.parity.finalNode"', detail)
-        self.assertIn('detail.pendingText', detail)
-        self.assertIn('detail.verifiedText) \\(detail.totalText)', detail)
+        info = self.journey.split('private struct ParticipationDetailInfoCard: View {', 1)[1].split('private extension View {', 1)[0]
+        self.assertIn('if let node = detail.nodeName {\n                factRow(MPAsset.FeatureIcon.dCyinfo1, "playerJourney.parity.finalNode", node)', info)
+        self.assertIn('if detail.showOrderStats {\n                    ParticipationOrderStats(detail: detail, stacked: typeSize.isAccessibilitySize)', detail)
+        stats = self.journey.split('private struct ParticipationOrderStats: View {', 1)[1].split('\n}\n', 1)[0]
+        # Live page pendingOrderText / verifiedOrderText / totalOrderText: an unknown count paints 0, not a dash.
+        for count in ['let pending = detail.pending.map(String.init) ?? "0"', 'let verified = detail.verified.map(String.init) ?? "0"',
+                      'let total = detail.total.map(String.init) ?? "0"']:
+            self.assertIn(count, stats)
+        self.assertIn('"playerJourney.parity.people \\(pending)"', stats)
+        self.assertIn('"playerJourney.parity.peopleRatio \\(verified) \\(total)"', stats)
         self.assertIn('ProfileParticipationSchedule(', self.views)
         self.assertIn('Text("playerJourney.parity.countdown \\(days)")', self.views)
 

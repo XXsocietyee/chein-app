@@ -82,7 +82,7 @@ public struct StoredSessionRoleStore {
     public func clear() { defaults.removeObject(forKey: key) }
 }
 
-/// QA-174: the last committed account's id and nickname (no credential), written on every committed session and cleared
+/// QA-174: the last committed account's id, nickname and photo address (no credential), written on every committed session and cleared
 /// with the stored role on logout / expiry. A cold start without a connection rebuilds the signed-in account from it only
 /// when it is the same account as the stored role, so offline never looks signed out.
 public struct CachedSessionAccountStore {
@@ -94,13 +94,23 @@ public struct CachedSessionAccountStore {
     /// Also clears the offline mark: this account was just read from the server.
     public func record(_ account: Account) {
         guard account.id > 0 else { clear(); return }
-        defaults.set(["id": String(account.id), "nickname": account.nickname], forKey: key)
+        recordFace(account)
         defaults.removeObject(forKey: key + ".offline")
+    }
+    /// QA-517: only the name and photo; whether the account was restored offline stays.
+    public func recordFace(_ account: Account) {
+        guard account.id > 0 else { return }
+        defaults.set(["id": String(account.id), "nickname": account.nickname, "avatar": account.avatar], forKey: key)
+    }
+    /// The last name and photo known on this device for that account (no role: this never restores a session).
+    public func known(id: Int) -> Account? {
+        guard id > 0, let entry = defaults.dictionary(forKey: key) as? [String: String], entry["id"] == String(id) else { return nil }
+        return Account(id: id, nickname: entry["nickname"] ?? "", avatar: entry["avatar"] ?? "", role: "", userType: nil, xp: 0, level: 1)
     }
     public func account(for stored: StoredSessionRole) -> Account? {
         guard let entry = defaults.dictionary(forKey: key) as? [String: String],
               let raw = entry["id"], let id = Int(raw), id > 0, id == stored.accountID else { return nil }
-        return Account(id: id, nickname: entry["nickname"] ?? "", avatar: "", role: stored.role, userType: nil, xp: 0, level: 1)
+        return Account(id: id, nickname: entry["nickname"] ?? "", avatar: entry["avatar"] ?? "", role: stored.role, userType: nil, xp: 0, level: 1)
     }
     public func markRestoredOffline() { defaults.set(true, forKey: key + ".offline") }
     public var restoredOffline: Bool { defaults.bool(forKey: key + ".offline") }
@@ -158,5 +168,49 @@ extension CNAccountSessionService {
         // Byte equality rejects extra/duplicate fields, role/identity injection, alternate
         // framing, malformed boundaries, unbounded payloads and noncanonical encodings.
         return canonical.httpBody == body
+    }
+}
+
+/// QA-517: the name and photo of the signed-in account. `api/userInfo`, which makes and restores the session, carries
+/// neither for any member; `api/user/info` (the profile read) does. A field the answer does not have is unknown (nil),
+/// which is not the same as a name the member has not set ("").
+public struct AccountFace: Equatable, Sendable {
+    public let accountID: Int
+    public let nickname: String?
+    public let avatar: String?
+    public init(accountID: Int, nickname: String?, avatar: String?) {
+        self.accountID = accountID; self.nickname = nickname; self.avatar = avatar
+    }
+
+    /// The answer of `api/user/info` asked for `accountID`; nil for a refused, broken or foreign answer.
+    public static func read(status: Int, body: Data, accountID: Int) -> AccountFace? {
+        guard accountID > 0, (200..<300).contains(status),
+              let root = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              (root["code"] as? NSNumber)?.intValue == 200, let data = root["data"] as? [String: Any],
+              (data["id"] as? NSNumber)?.intValue == accountID else { return nil }
+        func field(_ key: String) -> String? {
+            guard let value = data[key] else { return nil }
+            if value is NSNull { return "" }
+            return (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return AccountFace(accountID: accountID, nickname: field("nickname"), avatar: field("avatar"))
+    }
+}
+
+public extension Account {
+    /// The name and photo of the profile read; what that answer does not have stays. Role, type, points and level stay.
+    func applying(_ face: AccountFace) -> Account {
+        guard face.accountID == id else { return self }
+        return showing(nickname: face.nickname ?? nickname, avatar: face.avatar ?? avatar)
+    }
+
+    /// A session answer without a name or photo never wipes the ones already known for the same account.
+    func keepingFace(of known: Account?) -> Account {
+        guard let known, known.id == id else { return self }
+        return showing(nickname: nickname.isEmpty ? known.nickname : nickname, avatar: avatar.isEmpty ? known.avatar : avatar)
+    }
+
+    private func showing(nickname: String, avatar: String) -> Account {
+        Account(id: id, nickname: nickname, avatar: avatar, role: role, userType: userType, xp: xp, level: level)
     }
 }

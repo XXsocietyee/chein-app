@@ -33,6 +33,7 @@ public struct PlaceCardSheet: View {
 
     @StateObject private var route = PlaceCardRouteModel()
     @State private var favourited: Bool
+    @State private var favouritedKnown: Bool
     @State private var favouriteBusy = false
     @State private var favouriteHaptic = 0
     @State private var favouriteFailed = 0
@@ -44,6 +45,9 @@ public struct PlaceCardSheet: View {
     @State private var cameraTick = 0
     /// Sample only: the size of the drawn map, which the marks over it are laid out in.
     @State private var mapSize = CGSize.zero
+    /// Bar and content, measured: the sheet is as tall as they are (`sheetOpts: { fit: true }`), 0 before the first layout.
+    @State private var barHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -59,13 +63,14 @@ public struct PlaceCardSheet: View {
         self.place = place
         self.fixture = fixture
         _favourited = State(initialValue: fixture?.favourited ?? place.favourited)
+        _favouritedKnown = State(initialValue: fixture != nil || place.favouritedKnown)
         _camera = State(initialValue: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 700, longitudinalMeters: 700)))
     }
 
     public var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if typeSize.isAccessibilitySize { header }
+                if namedInContent { header }
                 PlaceCardVisitorsRow(roamID: place.roamID, fixture: fixture?.visitors)
                 buttons
                 facts
@@ -73,8 +78,10 @@ public struct PlaceCardSheet: View {
                 rows
             }
             .padding(.bottom, PlaceCardMetric.side)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { barHeight = $0 }
         .background(PlaceCardInk.sheet.ignoresSafeArea())
         .foregroundStyle(PlaceCardInk.ink)
         .navigationTitle(place.name)
@@ -84,16 +91,25 @@ public struct PlaceCardSheet: View {
         #endif
         .toolbar { toolbar }
         .environment(\.colorScheme, .dark)
-        .presentationDetents([.fraction(PlaceCardMetric.detent), .large])
+        .presentationDetents([opening, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(PlaceCardInk.sheet)
         .cheinHaptic(.success, trigger: favouriteHaptic)
         .cheinHaptic(.error, trigger: favouriteFailed)
         .task { await start() }
+        .task { await loadFavourite() }
         .onChange(of: route.phase) { _, phase in frame(phase) }
     }
 
-    // MARK: Header (toolbar; at accessibility sizes the name moves into the content so it can wrap)
+    private var opening: PresentationDetent {
+        contentHeight > 0 ? .height(barHeight + contentHeight) : .fraction(PlaceCardMetric.detent)
+    }
+
+    // MARK: Header (toolbar; at accessibility sizes, and for a long name, it moves into the content so it can wrap)
+
+    private var namedInContent: Bool {
+        typeSize.isAccessibilitySize || PlaceCardTitle.wraps(place.name, place.subtitle)
+    }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(iOS)
@@ -106,7 +122,7 @@ public struct PlaceCardSheet: View {
             .accessibilityLabel(PlaceCardText.close.text(lang))
         }
         ToolbarItem(placement: .principal) {
-            if !typeSize.isAccessibilitySize { titleBlock }
+            if !namedInContent { titleBlock }
         }
         ToolbarItem(placement: .topBarTrailing) {
             if let url = place.shareURL {
@@ -155,18 +171,26 @@ public struct PlaceCardSheet: View {
             : AnyLayout(HStackLayout(spacing: PlaceCardMetric.buttonGap))
     }
 
+    private var routeActions: [CheinPopupAction] {
+        var actions = [CheinPopupAction(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }]
+        if amapInstalled, let url = place.amapURL {
+            actions.append(CheinPopupAction(PlaceCardText.amap.text(lang)) { openURL(url) })
+        }
+        return actions
+    }
+
     @ViewBuilder private var buttons: some View {
         stackLayout {
             Button { routeMenu = true } label: {
                 PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
             }
-            .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
-                Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
-                if amapInstalled, let url = place.amapURL {
-                    Button(PlaceCardText.amap.text(lang)) { openURL(url) }
-                }
-                Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
-            }
+            // The menu at the button shows no title; the list of the largest text covers the button, so it names itself.
+            .cheinActions(
+                typeSize.isAccessibilitySize ? PlaceCardText.routeMenu.text(lang) : nil,
+                isPresented: $routeMenu,
+                actions: routeActions,
+                cancel: PlaceCardText.cancel.text(lang)
+            )
             if let url = place.phoneURL {
                 Button { openURL(url) } label: {
                     PlaceCardButtonLabel(symbol: "phone", title: PlaceCardText.call.text(lang), primary: false)
@@ -205,6 +229,20 @@ public struct PlaceCardSheet: View {
         return data.isAvailable
     }
 
+    /// The node's own flag (`api/city/nodes/{id}`, the place page's read); nil without an answer.
+    private func readFavourite(_ poi: Int) async -> Bool? {
+        guard let data = l03Live(L03PlaceDetailData.self),
+              case .loaded(let detail) = await data.place(id: String(poi)) else { return nil }
+        return detail.favourited
+    }
+
+    private func loadFavourite() async {
+        guard !favouritedKnown, showsFavourite, let poi = place.poiID else { return }
+        guard let saved = await readFavourite(poi), !favouritedKnown, !favouriteBusy else { return }
+        favourited = saved
+        favouritedKnown = true
+    }
+
     private func toggleFavourite() {
         if fixture != nil {
             favourited.toggle()
@@ -217,6 +255,15 @@ public struct PlaceCardSheet: View {
         Task { @MainActor in
             defer { favouriteBusy = false }
             do {
+                if !favouritedKnown {
+                    // The write only toggles: a place that is already saved must not be taken out by this tap.
+                    guard let saved = await readFavourite(poi) else { throw PlaceCardFavouriteUnread() }
+                    favouritedKnown = true
+                    if saved {
+                        favourited = true
+                        return
+                    }
+                }
                 favourited = try await data.toggle(poiID: poi)
                 if favourited { favouriteHaptic += 1 }
             } catch {
@@ -267,10 +314,13 @@ public struct PlaceCardSheet: View {
 
     // MARK: Map
 
-    private var showsYou: Bool {
+    private var showsLine: Bool {
         if case .route = route.phase { return true }
         return false
     }
+
+    /// `me: !pinOnly`: you are on the map while the way is still worked out, too.
+    private var showsYou: Bool { showsLine || route.phase == .loading }
 
     /// The live card keeps MapKit's own `MapPolyline` and `Annotation`: they move with the map, and nothing shows that
     /// they are missing on a phone (the 12-22 picture run loaded no tile at all). Only the sample (`fixture != nil`)
@@ -279,7 +329,7 @@ public struct PlaceCardSheet: View {
         MapReader { proxy in
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
                 if fixture == nil {
-                    if let line = route.polyline, showsYou {
+                    if let line = route.polyline, showsLine {
                         MapPolyline(line)
                             .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
                     }
@@ -312,13 +362,13 @@ public struct PlaceCardSheet: View {
         .padding(.horizontal, PlaceCardMetric.side)
         .padding(.top, PlaceCardMetric.mapTop)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((showsYou ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
     }
 
     /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at
     /// their map positions (`PlaceCardMarks.layout`).
     private func marks(_ proxy: MapProxy) -> some View {
-        let projected = showsYou ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
+        let projected = showsLine ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
         let layout = PlaceCardMarks.layout(pin: proxy.convert(place.coordinate, to: .local), line: projected, cameraTick: cameraTick, size: mapSize)
         return ZStack(alignment: .topLeading) {
             if layout.line.count > 1 {
@@ -398,6 +448,22 @@ public struct PlaceCardSheet: View {
         let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
         item.name = place.name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+    }
+}
+
+/// The saved flag could not be read, so nothing was written.
+private struct PlaceCardFavouriteUnread: Error {}
+
+/// The bar holds one line of about twelve Chinese characters between its two buttons; a longer name (or a line under it
+/// of more than twenty) would be cut there.
+enum PlaceCardTitle {
+    static func wraps(_ name: String, _ sub: String?) -> Bool {
+        width(name) > 12 || width(sub ?? "") > 20
+    }
+
+    /// In Chinese characters: a Latin letter counts for a little more than half.
+    private static func width(_ text: String) -> Double {
+        text.unicodeScalars.reduce(0) { $0 + ($1.value < 0x2E80 ? 0.55 : 1) }
     }
 }
 

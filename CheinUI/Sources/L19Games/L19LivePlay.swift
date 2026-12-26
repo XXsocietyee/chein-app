@@ -18,6 +18,8 @@ struct L19LivePlay: View {
     @StateObject private var maps = L19LiveMapShots()
     /// How the open station (`model.liveStop`) is shown: the fork card, its sheet, or the station page after the card.
     @State private var stops = L19LiveStopFlow()
+    /// The tools sheet of the top bar (L19LiveTools.swift).
+    @State private var toolsOpen = false
 
     var body: some View {
         if let read = model.livePlay {
@@ -26,7 +28,8 @@ struct L19LivePlay: View {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
                     // play-session.js `hud`: round back, centred title, the progress pill; pull to refresh reads again.
-                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, inBar: read.asksBeforeLeaving, back: { model.back() })
+                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, inBar: read.asksBeforeLeaving,
+                                  scope: read.scope, openTools: { toolsOpen = true }, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     L19LiveOpening(read: read, samplePicture: samplePicture)
                         .padding(.horizontal, CheinSpace.side)
@@ -84,6 +87,8 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            // The tools of this run; closing the sheet reads the play again, as closing a stop does.
+            .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: toolsClosed))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
@@ -135,6 +140,17 @@ struct L19LivePlay: View {
     private func stopClosed() {
         model.openWaitingChapter()
         refresh()
+    }
+
+    /// The tools sheet has gone. A stop a tool asked for opens now, and closing that stop reads the play again; without
+    /// one the play is read here. A stop this run does not show cannot open, and the page says so.
+    private func toolsClosed(_ stop: Int?) {
+        guard let stop else { return stopClosed() }
+        guard model.liveStation(stop) != nil else {
+            model.report(L19LiveCopy.notOpen, haptic: .warning)
+            return stopClosed()
+        }
+        model.openLiveStop(stop)
     }
 
     private func checkAgain() {
@@ -213,6 +229,11 @@ struct L19LiveStopSheet: View {
     @State private var answer = ""
     @State private var code = ""
     @State private var scanning = false
+    /// games-1226 S: the server offers help at this stop, so 提示 is drawn.
+    @State private var helpOffered = false
+    @State private var extra: Extra?
+    /// The help page changed the run; the play is read again when the page closes.
+    @State private var runChanged = false
 
     var body: some View {
         ScrollView {
@@ -238,6 +259,7 @@ struct L19LiveStopSheet: View {
                         L19Text(text: station.story)
                     }
                     actions(station)
+                    helpLinks(station)
                 }
             }
             .padding(CheinSpace.side)
@@ -254,6 +276,121 @@ struct L19LiveStopSheet: View {
             }
         }
         .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }
+        .sheet(item: $extra, onDismiss: extraClosed) { extra in extraPage(extra).environment(\.cheinSystemBack, false) }
+        // On the scroll view, which is always drawn. A new read of the run asks again.
+        .task(id: model.livePlay) { await readHelpOffer() }
+    }
+
+    // MARK: Hints, report and a refused arrival (games-1226 S)
+
+    private enum Extra: String, Identifiable {
+        case hints, report
+        var id: String { rawValue }
+    }
+
+    private static let hints = CheinCopy(zh: "提示", en: "Hints")
+    private static let report = CheinCopy(zh: "报告问题", en: "Report a problem")
+    private static let nextStep = CheinCopy(zh: "到达本站后再试，或使用现场的码", en: "Try again at this stop, or use the code on site")
+
+    private var data: L19GamesData? { CheinData.resolve(L19GamesData.self) }
+
+    private func awaitsArrival(_ station: L19PlayStation) -> Bool {
+        station.task == .arrive || (station.needsArrival && !station.arrived)
+    }
+
+    private func readHelpOffer() async {
+        guard let data, let scope = model.livePlay?.scope, let station = model.liveStation(stationID), !station.done, !station.locked, !station.closed else {
+            helpOffered = false
+            return
+        }
+        let offered = await data.l19OffersHelp(scope: scope, stationID: stationID)
+        guard !Task.isCancelled else { return }
+        helpOffered = offered
+    }
+
+    private func reportPage() -> AnyView? {
+        guard let scope = model.livePlay?.scope else { return nil }
+        return data?.l19ReportIssue(scope: scope, stationID: stationID) { extra = nil }
+    }
+
+    /// kits.js `hintRow`: quiet grey links under the stop's own buttons; under each other when they do not fit.
+    @ViewBuilder
+    private func helpLinks(_ station: L19PlayStation) -> some View {
+        let offersHints = helpOffered && !station.done && !station.locked && !station.closed
+        let offersReport = reportPage() != nil
+        if offersHints || offersReport {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinSpace.cardGap) { links(hints: offersHints, report: offersReport) }
+                VStack(alignment: .leading, spacing: 0) { links(hints: offersHints, report: offersReport) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func links(hints: Bool, report: Bool) -> some View {
+        if hints { link(Self.hints, opens: .hints, identifier: "play.live.hints").disabled(busy) }
+        if report { link(Self.report, opens: .report, identifier: "play.live.report") }
+    }
+
+    private func link(_ title: CheinCopy, opens page: Extra, identifier: String) -> some View {
+        Button { extra = page } label: {
+            Text(title.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.leading)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L19Press())
+        .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder
+    private func extraPage(_ page: Extra) -> some View {
+        switch page {
+        case .hints:
+            if let scope = model.livePlay?.scope,
+               let help = data?.l19StopHelp(scope: scope, stationID: stationID, changed: { runChanged = true }, close: { extra = nil }) {
+                help
+            }
+        case .report:
+            if let report = reportPage() { report }
+        }
+    }
+
+    private func extraClosed() {
+        guard runChanged else { return }
+        runChanged = false
+        readAgain()
+    }
+
+    private func readAgain() {
+        Task { await model.loadLivePlay(keepsPage: true) }
+    }
+
+    /// The app's section for a refused arrival; without one, a line that says what to do next.
+    @ViewBuilder
+    private func refusedArrival(_ station: L19PlayStation) -> some View {
+        let open = canSubmit && !station.closed && !station.locked
+        let arrives = open && awaitsArrival(station)
+        let ways = L19RefusedArrivalWays(
+            arriveAgain: arrives ? { Task { await model.liveArrive(station.id) } } : nil,
+            scan: arrives || (open && station.task == .scan) ? { scanning = true } : nil,
+            refresh: { readAgain() },
+            openStation: { model.openLiveStop($0) })
+        if let scope = model.livePlay?.scope, let section = data?.l19RefusedArrival(scope: scope, stationID: station.id, ways: ways) {
+            section
+        } else if arrives, let notice = model.liveNotice, Self.needsNextStep(notice) {
+            L19Text(text: Self.nextStep.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                .accessibilityIdentifier("play.live.nextStep")
+        }
+    }
+
+    /// A refusal that names no way on. The other lines already say what to do, or are no refusal (not confirmed yet).
+    static func needsNextStep(_ notice: L19LiveNotice) -> Bool {
+        let complete = [L19LiveCopy.pending, L19Copy.networkBlip, L19LiveCopy.accuracyLow, L19LiveCopy.locationOff,
+                        L19LiveCopy.scanRequired, L19LiveCopy.noCamera]
+        return notice.failed && !complete.contains(notice.text)
     }
 
     private var busy: Bool { model.liveBusy != nil }
@@ -265,6 +402,9 @@ struct L19LiveStopSheet: View {
             L19Banner(text: notice.text.text(lang), tone: notice.failed ? CheinColor.destructive : CheinColor.textSecondary,
                       icon: notice.failed ? "exclamationmark.triangle" : "checkmark.circle")
                 .accessibilityIdentifier("play.live.notice")
+        }
+        if !station.done {
+            refusedArrival(station)
         }
         if station.done {
             L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.textSecondary, icon: "checkmark.seal")
@@ -287,7 +427,7 @@ struct L19LiveStopSheet: View {
             }
         } else if !canSubmit {
             L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
-        } else if station.task == .arrive || (station.needsArrival && !station.arrived) {
+        } else if awaitsArrival(station) {
             arrival(station)
         } else if station.task == .scan {
             scanStep(station)

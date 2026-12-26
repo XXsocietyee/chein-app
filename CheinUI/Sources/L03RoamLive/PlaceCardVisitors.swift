@@ -95,7 +95,7 @@ struct PlaceCardVisitorsRow: View {
                 // At the accessibility sizes the count stands under the faces, not one character per line beside them.
                 (typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
-                    : AnyLayout(HStackLayout(spacing: CheinSpace.side + 2))) {
+                    : AnyLayout(HStackLayout(spacing: 10))) {
                     if !shown.discs.isEmpty {
                         HStack(spacing: -8) {
                             ForEach(Array(shown.discs.enumerated()), id: \.offset) { _, disc in
@@ -107,7 +107,7 @@ struct PlaceCardVisitorsRow: View {
                     Text(shown.label.text(lang))
                         .font(.chein(.subhead))
                         .monospacedDigit()
-                        .foregroundStyle(PlaceCardInk.label)
+                        .foregroundStyle(PlaceCardInk.people)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -14,7 +14,8 @@ class OrderWords(unittest.TestCase):
     def test_every_word_of_the_core_rule_reaches_the_page(self):
         rule = read('Core/ProfileOrderHistoryFilter.swift').split('func historyTagKey', 1)[1].split('\n    }\n}', 1)[0]
         keys = set(re.findall(r'return "([\w.]+)"$', rule, re.M)) | set(re.findall(r'\{ return "([\w.]+)" \}', rule))
-        self.assertEqual(len(keys), 4)
+        # u3-allin11 QA-584: + orderLifecycle.state.inProgress (a pass started with one tap); each key still needs its case.
+        self.assertEqual(len(keys), 5)
         live = read('App/CheinDataL13OrdersLive.swift')
         for key in keys:
             self.assertIn(f'case "{key}":', live)

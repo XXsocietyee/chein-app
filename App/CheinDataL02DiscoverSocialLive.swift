@@ -70,7 +70,8 @@ import L06Messages
             id: String(post.id), author: Self.name(post.nickname), when: post.createTime, text: post.contents ?? "",
             imageURLs: post.images, likes: post.likeCount ?? 0, liked: post.isLiked == 1,
             commentTotal: post.commentCount ?? rows.count, mine: me > 0 && post.memberID == me,
-            comments: comments, commentsFailed: commentsFailed, authorID: post.memberID > 0 ? post.memberID : nil))
+            comments: comments, commentsFailed: commentsFailed, authorID: post.memberID > 0 ? post.memberID : nil,
+            legacy: post.generation == .legacySquare))
     }
 
     func squareLike(postID: String, on: Bool) async -> L02LiveWrite {
@@ -415,10 +416,16 @@ import L06Messages
                 return .open(page: request.page, params: request.params)
             }
             return landing(intent)
+        case .publicMerchant:
+            // QA-554: a shop code opens the native member page; one with only the shop's number can't be opened (the landing says so).
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
+        case .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }
@@ -532,7 +539,49 @@ enum L02NoticeTime {
             if english { clock.locale = Locale(identifier: "en_US") }
             return clock.string(from: date)
         }
-        clock.dateFormat = "yyyy/M/d"
+        // u3-allin5-1226: an English page reads "Mar 4, 2025", not the Chinese 2025/3/4.
+        clock.dateFormat = english ? "MMM d, yyyy" : "yyyy/M/d"
+        if english { clock.locale = Locale(identifier: "en_US") }
         return clock.string(from: date)
+    }
+}
+
+// MARK: my-likes 据点 (u3-allin5-1226)
+
+/// The 据点 tab of 我的收藏, with the reads of the old 收藏 screen (`AccountCollectionFavoritesView`) and MP
+/// `pages/mylike` OFF-FAV-01: `GET api/city/nodes/favorites` and the toggle `POST api/city/nodes/{poiId}/favorite`.
+extension L02DiscoverSocialLive {
+    var savedNodesOffered: Bool { session.account != nil && session.playerGapService != nil }
+
+    func savedNodes() async -> CheinLoad<[L02LiveSavedNode]> {
+        guard session.account != nil else { return .failed(message: "signedOut") }
+        guard let service = session.playerGapService else { return .failed(message: "notConfigured") }
+        guard let rows: [CityFavoriteNode] = await service.favoriteCityNodes() else { return .failed(message: "") }
+        if rows.isEmpty { return .empty }
+        return .loaded(rows.map { row in
+            L02LiveSavedNode(id: String(row.id), name: row.name, address: row.address ?? "", cover: row.cover)
+        })
+    }
+
+    func unsaveNode(id: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let service = session.playerGapService, let value = Int(id), value > 0 else { return .failed(message: "") }
+        let reply: PlayerGapReply = await service.postCityNodeFavorite(poiID: value)
+        return Self.nodeUnsave(reply)
+    }
+
+    /// MP mylike.js nodeUnfavorite: only `favorited: false` removes the card; a 200 that still says saved (a toggle
+    /// raced it) is not a removal, and no answer is not a failure: both are read again.
+    static func nodeUnsave(_ reply: PlayerGapReply) -> L02LiveWrite {
+        switch reply {
+        case .ok(let data, _):
+            return data["favorited"].bool == false ? .done : .unknown
+        case .refused(_, let message):
+            return .failed(message: message ?? "")
+        case .unauthorized:
+            return .signInRequired
+        case .unknown, .retryable:
+            return .unknown
+        }
     }
 }

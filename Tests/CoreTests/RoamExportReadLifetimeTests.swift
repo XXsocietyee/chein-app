@@ -89,6 +89,24 @@ import FoundationNetworking
         XCTAssertEqual(notice.count, 0)
         XCTAssertEqual(model.phase, .complete); XCTAssertNil(model.shareableFile)
     }
+    /// allin2-01: a cancelled prepare or part ends that request; the next tap is sent again.
+    func testCancelledRequestsNeverStayBusy() async throws {
+        let tools = ExportReadTools(), model = RoamExportCoordinator(tools: tools, pageSize: 2)
+        tools.holdPrepare = true
+        let preparing = Task { await self.prepare(model) }
+        await held { tools.heldPrepare != nil }
+        preparing.cancel(); tools.releasePrepare(); await preparing.value
+        XCTAssertEqual(model.phase, .choosing); XCTAssertNil(model.checkpoint)
+        await prepare(model); XCTAssertEqual(model.phase, .prepared)
+        let checkpoint = try XCTUnwrap(model.checkpoint)
+        tools.holdPage = true
+        let reading = Task { await model.readNext() }
+        await held { tools.heldPage != nil }
+        reading.cancel(); tools.releasePage(); await reading.value
+        XCTAssertEqual(model.phase, .prepared); XCTAssertEqual(model.checkpoint, checkpoint)
+        await model.readNext(); await model.readNext()
+        XCTAssertEqual(model.shareableFile?.rows, 3)
+    }
     func testCancelledQueuedReadAndUnconfiguredScopeNeverDispatch() async {
         let tools = ExportReadTools(), model = RoamExportCoordinator(tools: tools, pageSize: 2)
         await prepare(model)

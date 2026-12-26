@@ -28,20 +28,36 @@ import SwiftUI
     private var host: URL? { session.regionalConfiguration?.apiConfiguration?.baseURL }
     private var offered: Bool { PlayerGapService.offersPrivacyAnalytics(baseURL: host) }
 
+    /// The change that is on its way, and how many were sent. Shared, because the sign-in sync has its own instance.
+    private static var usageWrite: Task<PrivacyUsageWrite, Never>?
+    private static var usageWrites = 0
+
     func privacyUsage() async -> PrivacyUsageRead {
         guard offered else { return .hidden }
+        // A change that is on its way is answered first, so this read holds its result.
+        _ = await Self.usageWrite?.value
         guard let account = accountID else { return .onPhone(on: gate.deviceChoice ?? false) }
         await sendSignedOutChoice() // a choice from before sign-in goes first, so the row shows it
         guard let service = session.playerGapService else { return .hidden }
-        switch await service.privacyAnalyticsState() {
+        let before = gate.memberChoice(account)
+        let writes = Self.usageWrites
+        let reply = await service.privacyAnalyticsState()
+        guard accountID == account else { return .hidden }
+        // A change went out meanwhile. For 关闭 the stored choice is already off, so comparing it is not enough: the old
+        // "on" of this answer was stored again and usage events went out. Read once more, after that change.
+        guard Self.usageWrites == writes else { return await privacyUsage() }
+        // Changed while this read was on its way: the newer choice stands, an old "on" never comes back.
+        guard gate.memberChoice(account) == before else {
+            return .ready(on: gate.mayTrack(accountID: account, baseURL: host))
+        }
+        switch reply {
         case .state(let state):
-            guard accountID == account else { return .hidden }
             gate.recordServer(state, accountID: account)
             return .ready(on: gate.mayTrack(accountID: account, baseURL: host)) // `DEFAULT` shows off: this person never chose
         case .notOffered, .loginRequired, .tryAgain:
             // A read that did not work never shows a guessed value or an error: the row is left out. With the row gone
             // nobody could turn it off, so an earlier "on" stops too (the next good read brings the member's own choice back).
-            if accountID == account, !gate.deviceUnsent { stopUntilRead(account) }
+            if !gate.deviceUnsent { stopUntilRead(account) }
             return .hidden
         }
     }
@@ -59,20 +75,47 @@ import SwiftUI
             gate.recordServer(PrivacyAnalyticsState(enabled: false, changedAt: nil, source: .member), accountID: account)
             Self.dropQueue(account)
         }
+        let earlier = Self.usageWrite
+        Self.usageWrites += 1
+        let number = Self.usageWrites
+        let write = Task<PrivacyUsageWrite, Never> { @MainActor in
+            _ = await earlier?.value
+            return await self.sendUsage(on, previous: previous, account: account, service: service)
+        }
+        Self.usageWrite = write
+        let result = await write.value
+        if Self.usageWrites == number { Self.usageWrite = nil }
+        return result
+    }
+
+    private func sendUsage(_ on: Bool, previous: Bool?, account: Int, service: PlayerGapService) async -> PrivacyUsageWrite {
+        guard accountID == account else { return .failed }
         let reply = await service.privacyAnalyticsSet(enabled: on)
         guard accountID == account else { return .failed }
         switch reply {
         case .state(let state):
-            gate.recordServer(state, accountID: account)
-            let saved = gate.mayTrack(accountID: account, baseURL: host)
-            // Turned on: what waited from before this moment is not sent either.
-            if !saved || previous != true { Self.dropQueue(account) }
-            return .saved(on: saved)
+            return confirmed(state, previous: previous, account: account)
         case .loginRequired:
             gate.setFailed(wanted: on, previous: previous, accountID: account); return .signInRequired
-        case .notOffered, .tryAgain:
+        case .tryAgain:
+            // The answer may be lost although the change was saved: only what the server holds now counts.
+            if case .state(let held) = await service.privacyAnalyticsState(), accountID == account,
+               (held.source == .member && held.enabled) == on {
+                return confirmed(held, previous: previous, account: account)
+            }
+            guard accountID == account else { return .failed }
+            gate.setFailed(wanted: on, previous: previous, accountID: account); return .failed
+        case .notOffered:
             gate.setFailed(wanted: on, previous: previous, accountID: account); return .failed
         }
+    }
+
+    private func confirmed(_ state: PrivacyAnalyticsState, previous: Bool?, account: Int) -> PrivacyUsageWrite {
+        gate.recordServer(state, accountID: account)
+        let saved = gate.mayTrack(accountID: account, baseURL: host)
+        // Turned on: what waited from before this moment is not sent either.
+        if !saved || previous != true { Self.dropQueue(account) }
+        return .saved(on: saved)
     }
 
     /// Empties this account's stored queue directly: `session.analyticsEventClient` is nil while the privacy agreement is
@@ -94,11 +137,14 @@ import SwiftUI
         }
         if gate.memberChoice(account) != true { Self.dropQueue(account) }
         if gate.deviceUnsent { await sendSignedOutChoice(); return }
+        _ = await Self.usageWrite?.value
+        guard accountID == account else { return }
         let before = gate.memberChoice(account)
+        let writes = Self.usageWrites
         guard let service = session.playerGapService else { stopUntilRead(account); return }
         let reply = await service.privacyAnalyticsState()
         // Changed or signed out while this was on its way: the newer state stands.
-        guard accountID == account, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
+        guard accountID == account, Self.usageWrites == writes, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
         guard case .state(let state) = reply else {
             // An older server (no switch), no sign-in or no answer: nothing is sent until a read works.
             stopUntilRead(account); return
@@ -137,10 +183,13 @@ import SwiftUI
     // MARK: 我的资料副本
 
     func privacyDataCopyOffered() async -> Bool {
-        guard accountID != nil, let reader = session.g6FeatureFlagsReader() else { return false }
-        guard case .loaded(let flags) = await reader.load(token: session.token) else { return false }
-        // NOTE: LaunchFeatureFlags.knownKeys must list "personalDataCopy" (PR "Needs a decision"); until then this is false.
-        return flags.isOn("personalDataCopy")
+        guard accountID != nil else { return false }
+        // The page's own gate (switch, route, a proof this phone can give): the row never leads to 暂不支持. A read that
+        // failed keeps the row, because the page has the error state and 重试.
+        switch await MyDataCopyLive(session: session).dataCopyGate() {
+        case .ready, .failed: return true
+        case .signedOut, .unavailable: return false
+        }
     }
 
     // MARK: 同意记录

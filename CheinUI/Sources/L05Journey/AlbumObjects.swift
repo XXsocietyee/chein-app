@@ -17,6 +17,8 @@ struct ObjectCardsPage: View {
     @State private var liveObjects: [L05Object]?
     @State private var liveFilter = "all"
 
+    private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveObjects != nil) }
+
     private var filterKey: String {
         if liveObjects != nil || L05JourneyLive.data != nil { return liveFilter }
         if state == "filtered" { return "food" }
@@ -39,17 +41,18 @@ struct ObjectCardsPage: View {
                 AlbumChips(active: "object") { tools }
                 ZStack(alignment: .top) {
                     stateBody
-                        .id(state)
+                        .id(shown)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduce ? nil : CheinMotion.glass, value: state)
+                .animation(reduce ? nil : CheinMotion.glass, value: shown)
             }
         }
         .accessibilityHidden(sheet != nil)
         .overlay {
             if case .categories = sheet {
-                L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
+                // Close leading and 分类 in the middle, as in the approved sheet.
+                L05DragSheet(full: false, title: CheinCopy(zh: "分类", en: "Category"), onDismiss: { sheet = nil }) {
                     L05AlbCategorySheet(current: filterKey) { key in
                         if L05JourneyLive.data != nil {
                             liveFilter = key
@@ -71,17 +74,31 @@ struct ObjectCardsPage: View {
             }
         }
         .l05Toast($toast)
-        .task { await load() }
+        .task { await load(refreshing: L05AlbRead.keeps(state, read: liveObjects != nil)) }
+        // The saved sign-in came back after the page opened, or another account signed in.
+        .onChange(of: accountEpoch) { _, _ in
+            forget()
+            Task { await load() }
+        }
         .onAppear { showRenameFault() }
         .onChange(of: state) { _, _ in showRenameFault() }
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
+
+    /// Nothing of the account that left stays on the pile or in the sheets.
+    private func forget() {
+        sheet = nil
+        liveObjects = nil
+        L05JourneyLiveCache.objects = []
     }
 
     private var renameFault: CheinCopy? {
         switch state {
         case "rename-fail":
-            return CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
+            return RenameSheet.refusalLine(nil)
         case "rename-net":
-            return CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+            return RenameSheet.offline
         default:
             return nil
         }
@@ -99,13 +116,16 @@ struct ObjectCardsPage: View {
     private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
+            forget()
             state = "signed-out"
             return
         }
         let filter = liveFilter
         if !refreshing { state = "loading" }
+        let epoch = accountEpoch
         let result = await data.l05Objects(category: filter)
-        guard filter == liveFilter else { return }
+        // Another category, left while reading (the page reads again when it comes back), or the account before.
+        guard filter == liveFilter, epoch == accountEpoch, !Task.isCancelled else { return }
         switch result {
         case .loaded(let value):
             let cards = value.objects.enumerated().map { L05JourneyLive.object($0.element, index: $0.offset) }
@@ -132,6 +152,10 @@ struct ObjectCardsPage: View {
         }
     }
 
+    private func retry() {
+        Task { await load() }
+    }
+
     /// §ahtools: category pill (white once filtered) + the 聚成一团 sparkle pill (white while gathered).
     private var tools: some View {
         HStack(spacing: CheinRadius.xs) {
@@ -151,7 +175,7 @@ struct ObjectCardsPage: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(CheinCopy(zh: "分类：\(filterName.zh)", en: "Category: \(filterName.en)").text(lang)))
-            if state == "normal" || state == "gathered" {
+            if shown == "normal" || shown == "gathered" {
                 L05AlbTap(scale: 0.96) {
                     state = state == "gathered" ? "normal" : "gathered"
                 } label: {
@@ -172,7 +196,7 @@ struct ObjectCardsPage: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch state {
+        switch shown {
         case "signed-out":
             ScrollView {
                 L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in"), boxed: true) {
@@ -186,16 +210,22 @@ struct ObjectCardsPage: View {
         case "error":
             ScrollView {
                 // `.fill` keeps the halo tile: the p3-object-cards@error reference shows it above the going-back line.
+                // The live page never goes back by itself, so it does not say so: it offers 重试 for the same category.
+                let live = L05JourneyLive.data != nil
                 L05Status(
                     symbol: "exclamationmark.triangle.fill",
                     title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
-                    detail: CheinCopy(zh: "正在返回…", en: "Going back…"),
+                    detail: live ? nil : CheinCopy(zh: "正在返回…", en: "Going back…"),
+                    actionTitle: live ? CheinCopy(zh: "重试", en: "Retry") : nil,
+                    action: live ? { retry() } : nil,
                     boxed: true
                 )
             }
         case "loading":
             ScrollView { L05AlbSkeletonCards() }
                 .scrollDisabled(true)
+                .accessibilityElement()
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载藏品", en: "Loading collectibles").text(lang)))
         case "empty", "filtered-empty":
             ScrollView {
                 ZStack(alignment: .top) {
@@ -246,7 +276,35 @@ private struct L05AlbGround: View {
     }
 }
 
-/// §pile (520 pt, clipped). Objects drop from 120 pt above the pile, rotated −40°, with a 0.12 s stagger
+/// Where the objects of the pile lie (proto `pileSpots`), in the prototype's 370 pt width.
+enum L05AlbPileSpots {
+    /// Rows of four that fit above the ground in the pile's own 520 pt.
+    private static let rows = 6
+    private static let step: CGFloat = 70
+
+    /// Height the pile grows by for more than 24 objects: the app reads up to 200, and the later rows lay above the
+    /// clipped top, where nobody could see or open them. Gathered objects need no more room.
+    static func extra(count: Int, gathered: Bool) -> CGFloat {
+        guard !gathered else { return 0 }
+        return CGFloat(max(0, (count + 3) / 4 - rows)) * step
+    }
+
+    static func spot(_ index: Int, count: Int, gathered: Bool) -> (x: CGFloat, y: CGFloat, turn: Double) {
+        if gathered {
+            let x = 130 + CGFloat((index * 13) % 40) - 20
+            let y = 200 + CGFloat((index * 17) % 40) - 20
+            return (x, y, Double(index * 51))
+        }
+        let x = 10 + CGFloat((index * 97) % 260)
+        let y = 400 + extra(count: count, gathered: false) - CGFloat(index / 4) * step - CGFloat((index * 31) % 30)
+        return (x, y, Double((index * 53) % 50) - 25)
+    }
+
+    /// 0.12 s from object to object; from the 13th on they fall together, so a full pile lies after 1.5 s.
+    static func delay(_ index: Int) -> Double { Double(min(index, 12)) * 0.12 }
+}
+
+/// §pile (520 pt, clipped; taller for more than 24 objects). Objects drop from 120 pt above the pile, rotated −40°, with a 0.12 s stagger
 /// (rjdrop 0.9 s overshoot) onto `x = 10 + (i·97 % 260)`, `y = 400 − ⌊i/4⌋·70 − (i·31 % 30)`, `r = (i·53 % 50) − 25`;
 /// gathered: `x = 130 ± 20`, `y = 200 ± 20`, `r = i·51`.
 private struct L05AlbPile: View {
@@ -269,7 +327,7 @@ private struct L05AlbPile: View {
                 L05AlbGround()
                     .frame(width: geo.size.width, height: geo.size.height)
                 ForEach(Array(objects.enumerated()), id: \.element.id) { index, object in
-                    let place = spot(index)
+                    let place = L05AlbPileSpots.spot(index, count: objects.count, gathered: gathered)
                     let down = dropped || reduce
                     L05AlbTap(scale: 0.92) { tap(object) } label: {
                         L05AlbObjectArt(object: object)
@@ -278,25 +336,14 @@ private struct L05AlbPile: View {
                     .rotationEffect(.degrees(down ? place.turn : -40))
                     .offset(x: place.x * scale, y: down ? place.y : -(tile + CheinSpace.side * 2.25))
                     .zIndex(Double(index))
-                    .animation(reduce ? nil : CheinMotion.pop.speed(0.55).delay(Double(index) * 0.12), value: dropped)
+                    .animation(reduce ? nil : CheinMotion.pop.speed(0.55).delay(L05AlbPileSpots.delay(index)), value: dropped)
                     .accessibilityLabel(Text(object.title.text(lang)))
                 }
             }
         }
-        .frame(height: Self.height)
+        .frame(height: Self.height + L05AlbPileSpots.extra(count: objects.count, gathered: gathered))
         .clipped()
         .onAppear { dropped = true }
-    }
-
-    private func spot(_ index: Int) -> (x: CGFloat, y: CGFloat, turn: Double) {
-        if gathered {
-            let x = 130 + CGFloat((index * 13) % 40) - 20
-            let y = 200 + CGFloat((index * 17) % 40) - 20
-            return (x, y, Double(index * 51))
-        }
-        let x = 10 + CGFloat((index * 97) % 260)
-        let y = 400 - CGFloat(index / 4) * 70 - CGFloat((index * 31) % 30)
-        return (x, y, Double((index * 53) % 50) - 25)
     }
 }
 
@@ -315,20 +362,19 @@ private struct L05AlbCategorySheet: View {
     let current: String
     var pick: (String) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                L05AlbSheetTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
-                    ForEach(L05Objects.categories) { category in
-                        tile(category)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                Color.clear.frame(height: CheinRadius.s + CheinSpace.titleToContent)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
+            ForEach(L05Objects.categories) { category in
+                tile(category)
             }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, CheinRadius.s)
+        // The kit body: the sheet is as tall as the nine tiles, and scrolls when the text outgrows it.
+        .cheinSheetBody()
     }
 
     private func tile(_ category: L05Category) -> some View {
@@ -364,9 +410,15 @@ struct ObjectDetailSheet: View {
 
     private var coin: CGFloat { CheinSpace.rowHeight * 3 - 6 }
 
+    /// What VoiceOver says of the coin: the side that shows, and the place written on the back.
+    private var side: CheinCopy {
+        guard Int((angle / 180).rounded()) % 2 != 0 else { return CheinCopy(zh: "正面", en: "Front") }
+        guard !object.place.zh.isEmpty else { return CheinCopy(zh: "背面", en: "Back") }
+        return CheinCopy(zh: "背面，\(object.place.zh)", en: "Back, \(object.place.en)")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            L05SheetHeader(title: object.title)
             VStack(spacing: CheinRadius.xs) {
                 L05AlbTap(scale: 0.96) {
                     withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
@@ -379,15 +431,18 @@ struct ObjectDetailSheet: View {
                     .contentShape(Circle())
                 }
                 .accessibilityLabel(Text(object.title.text(lang)))
+                .accessibilityValue(Text(side.text(lang)))
                 .accessibilityHint(Text(CheinCopy(zh: "点一下翻面", en: "Tap to flip").text(lang)))
                 L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary, align: .center)
             }
             .frame(maxWidth: .infinity)
+            .padding(.top, CheinRadius.s + 2)
             .padding(.bottom, CheinRadius.s + 2)
             L05Group {
                 L05HitButton(action: rename) {
                     row(symbol: "pencil", tone: CheinPaper.leadWell, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
                 }
+                .accessibilityHint(Text(CheinCopy(zh: "改名", en: "Rename").text(lang)))
                 divider
                 row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
             }
@@ -402,10 +457,10 @@ struct ObjectDetailSheet: View {
                             leave()
                             l05.open(CheinLink.to("poi-detail?id=p1"))
                         } label: {
-                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                         }
                     } else {
-                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                             .accessibilityElement(children: .combine)
                     }
                 }
@@ -437,7 +492,7 @@ struct ObjectDetailSheet: View {
     private var reverse: some View {
         ZStack {
             L05AlbSilver()
-            L05Text(copy: object.place, style: .body, weight: .heavy, color: CheinColor.primaryText.opacity(0.8), align: .center)
+            L05AlbCoinText(text: object.place.text(lang), lines: 4)
                 .padding(CheinSpace.side)
         }
         .clipShape(Circle())
@@ -470,9 +525,9 @@ struct ObjectDetailSheet: View {
             (typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                 : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
-                L05Text(copy: title, style: .body)
+                L05Text(copy: title, style: .subhead)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
-                L05Text(copy: value, style: .body, color: CheinColor.textSecondary,
+                L05Text(copy: value, style: .subhead, color: CheinColor.textSecondary,
                         align: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -485,16 +540,24 @@ struct ObjectDetailSheet: View {
     }
 }
 
+/// Whether the rename sheet of a running request is still open; the request outlives it.
+@MainActor final class L05AlbRenameRun {
+    var onScreen = true
+}
+
 struct RenameSheet: View {
     let object: L05Object
     var fault: CheinCopy? = nil
     var onDone: (CheinCopy) -> Void
+    /// The answer came after the sheet was closed: what it said, without closing what is open now.
+    var onLate: (CheinCopy) -> Void = { _ in }
     @Environment(\.cheinLang) private var lang
     @State private var name = ""
     @State private var note = ""
     @State private var hideFault = false
     @State private var saving = false
     @State private var saveTask: Task<Void, Never>?
+    @State private var run = L05AlbRenameRun()
     @ScaledMetric(relativeTo: .caption) private var labelInset = CheinSpace.sectionTop
     private let fieldLabel = CheinCopy(zh: "卡名", en: "Card name")
 
@@ -533,19 +596,27 @@ struct RenameSheet: View {
                         hideFault = true
                         if !note.isEmpty { note = "" }
                     }
-                HStack(alignment: .top) {
-                    Text(message)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.destructive)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.xs)
+                // `.field .hint`: the fault with its sign, the count right behind it.
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                    if !message.isEmpty {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("\(name.count)/64")
                         .font(.chein(.caption))
                         .foregroundStyle(message.isEmpty ? CheinColor.textTertiary : CheinColor.destructive)
                         .monospacedDigit()
+                        .fixedSize()
                 }
-                .padding(.horizontal, CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.xs * 0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinRadius.xs * 0.75)
+                .padding(.top, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
@@ -558,15 +629,33 @@ struct RenameSheet: View {
         // No pull down while the new name is being sent.
         .interactiveDismissDisabled(saving)
         .onAppear {
+            run.onScreen = true
             if name.isEmpty { name = object.title.text(lang) }
         }
-        .onDisappear { saveTask?.cancel() }
+        .onDisappear {
+            run.onScreen = false
+            // A live rename is not cut off: the server may have the new name already, and the card must show it.
+            if L05JourneyLive.data == nil { saveTask?.cancel() }
+        }
     }
 
     private var message: String {
         if !note.isEmpty { return note }
         guard !hideFault, let fault else { return "" }
         return fault.text(lang)
+    }
+
+    static let offline = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+
+    /// The server explains a refusal in Chinese. The English page shows its own line then (as `L15ALive.serverCopy`).
+    static func refusalLine(_ message: String?) -> CheinCopy {
+        let own = CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
+        let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !sentence.isEmpty else { return own }
+        let chinese: Bool = sentence.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return CheinCopy(zh: sentence, en: chinese ? own.en : sentence)
     }
 
     private func save() {
@@ -581,21 +670,27 @@ struct RenameSheet: View {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
             let id = object.id
+            let run = self.run
+            let epoch = data.l05AccountEpoch
+            let late = onLate
             saveTask = Task { @MainActor in
                 let result = await data.l05RenameObject(id: id, title: trimmed)
-                guard !Task.isCancelled else { return }
+                // Another account signed in meanwhile: the answer is not about its cards.
+                guard epoch == data.l05AccountEpoch else { return }
                 saving = false
                 switch result {
                 case .renamed(let saved):
                     L05JourneyLiveCache.objects = L05JourneyLiveCache.objects.map { item in
                         item.id == id ? L05JourneyLive.renamed(item, title: saved) : item
                     }
-                    onDone(CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”"))
+                    let done = CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”")
+                    if run.onScreen { onDone(done) } else { late(done) }
                 case .dropped:
-                    note = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.").text(lang)
+                    let dropped = Self.offline
+                    if run.onScreen { note = dropped.text(lang) } else { late(dropped) }
                 case .failed(let message):
-                    let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    note = sentence.isEmpty ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later").text(lang) : sentence
+                    let refused = Self.refusalLine(message)
+                    if run.onScreen { note = refused.text(lang) } else { late(refused) }
                 }
             }
             return
@@ -640,22 +735,22 @@ private struct ObjectSheetStack: View {
 
     var body: some View {
         CheinSheetHost(kind: .tall, onClose: { sheet = nil }) {
-            L05SheetNav(title: nil, onDismiss: { sheet = nil }) {
+            L05AlbTallSheet(title: objectID.flatMap { L05Objects.find($0)?.title } ?? CheinCopy(zh: "", en: "")) {
                 ScrollView {
                     if let id = objectID, let object = L05Objects.find(id) {
                         ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
-                            .environment(\.l05DismissSheet, { sheet = nil })
                     }
                 }
             }
+            .environment(\.l05DismissSheet, { sheet = nil })
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
                     CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {
                         L05SheetNav(title: nil, onDismiss: { sheet = .card(id) }) {
-                            RenameSheet(object: object, fault: fault) { outcome in
+                            RenameSheet(object: object, fault: fault, onDone: { outcome in
                                 sheet = nil
                                 onToast(outcome)
-                            }
+                            }, onLate: onToast)
                             .environment(\.l05DismissSheet, { sheet = .card(id) })
                         }
                     }

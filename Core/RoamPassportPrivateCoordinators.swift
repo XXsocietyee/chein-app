@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Shared issue vocabulary for the three private tools. `message` is the server's refusal text, shown verbatim.
 public enum RoamPrivateToolIssue: Equatable {
@@ -23,6 +26,11 @@ public enum RoamPrivateToolIssue: Equatable {
         default: return .readFailed(api)
         }
     }
+}
+
+/// A transfer that was cancelled ends as either of these; it says nothing about the server.
+private func roamReadWasCancelled(_ error: Error) -> Bool {
+    error is CancellationError || (error as? URLError)?.code == .cancelled
 }
 
 // MARK: 时光胶囊
@@ -53,6 +61,12 @@ public enum RoamPrivateToolIssue: Equatable {
     public var isBusy: Bool { settlementInFlight || phase == .loading || phase == .sending }
     public var canWrite: Bool { tools.allowsWrites && tools.identity == owner && owner != nil }
     private func live() -> Bool { owner != nil && tools.identity == owner }
+    /// A request that ended without an answer (cancelled, or the account changed) is never still loading, and nothing
+    /// of an account that left stays.
+    private func rest() {
+        if !live() { items = []; hasMore = false; nextBeforeID = nil; opened = nil }
+        phase = items.isEmpty ? .idle : .ready
+    }
     private func reset() { generation += 1; items = []; hasMore = false; nextBeforeID = nil; opened = nil; review = nil; deleteReview = nil; phase = .idle }
 
     /// Hide this page, not the session's original pending request or an issued settlement.
@@ -98,10 +112,12 @@ public enum RoamPrivateToolIssue: Equatable {
         if !more { opened = nil; deleted = false }
         do {
             let page = try await tools.capsules(beforeID: cursor)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { rest(); return }
             items = page.items; hasMore = page.hasMore; nextBeforeID = page.nextBeforeID; phase = .ready
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { rest(); return }
             clearDeniedRead(error)
             if !more { items = []; hasMore = false }
             issue = .from(error); phase = .failed
@@ -115,11 +131,13 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .loading; issue = nil
         do {
             let value = try await tools.capsule(id: capsule.id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { rest(); return }
             opened = value.state == .open ? value : nil; phase = .ready
             if value.state != .open { await load() }
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { rest(); return }
             clearDeniedRead(error)
             issue = .from(error); phase = .failed
         }
@@ -163,13 +181,15 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .sending; issue = nil
         do {
             _ = try await tools.createCapsule(draft)
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { rest(); return false }
             if tools.pendingCapsule == draft { tools.pendingCapsule = nil }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
             return true
         } catch {
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { rest(); return false }
             if error is RoamPrivatePendingJournalError {
                 // The minimal identity could not be made durable (or the journal is
                 // unreadable), so nothing was sent. The draft stays pending in memory
@@ -214,12 +234,14 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .loading; issue = nil
         do {
             _ = try await tools.capsuleReceipt(requestID: requestID)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { rest(); return }
             if let pending, tools.pendingCapsule == pending { tools.pendingCapsule = nil }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { issue = .outcomeUnknown; rest(); return }
             let denied = clearDeniedRead(error)
             issue = .outcomeUnknown; phase = denied ? .failed : .ready
         }
@@ -243,10 +265,12 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .sending; issue = nil
         do {
             _ = try await tools.deleteCapsule(id: id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { rest(); return }
             opened = nil; deleted = presents(presentation); items.removeAll { $0.id == id }; phase = .ready
         } catch {
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { rest(); return }
             // Unknown deletes keep the opened capsule; rereading the list shows whether it is gone.
             issue = .from(error); phase = .ready
         }
@@ -282,6 +306,8 @@ public enum RoamPrivateToolIssue: Equatable {
     public var periods: [RoamGoalPeriod] { RoamGoalPeriod.periods(now: tools.now) }
     public var today: String { RoamShanghaiCalendar.dateText(dayNumber: RoamShanghaiCalendar.dayNumber(now: tools.now)) }
     private func live() -> Bool { owner != nil && tools.identity == owner }
+    /// The phase of a request that ended without an answer (cancelled, or the account changed): never still loading.
+    private var restingPhase: Phase { rows.isEmpty ? .idle : .ready }
 
     /// Hide this page, not the session's original pending request or an issued settlement.
     /// Plain reads retire immediately. A create/delete/receipt already inside the reader still
@@ -324,11 +350,13 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .loading; issue = nil
         do {
             let page = try await tools.goals(beforeID: more ? nextBeforeID : nil)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             rows = more ? rows + page.items.filter { item in !rows.contains { $0.id == item.id } } : page.items
             hasMore = page.hasMore; nextBeforeID = page.nextBeforeID; phase = .ready
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { phase = restingPhase; return }
             clearDeniedRead(error)
             if !more { rows = []; hasMore = false }
             issue = .from(error); phase = .failed
@@ -341,10 +369,12 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .loading; issue = nil
         do {
             let value = try await tools.goal(id: id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             detail = value; phase = .ready
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { phase = restingPhase; return }
             let denied = clearDeniedRead(error)
             issue = .from(error); phase = denied ? .failed : .ready
         }
@@ -387,14 +417,16 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .sending; issue = nil
         do {
             let value = try await tools.createGoal(draft)
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { phase = restingPhase; return false }
             if tools.pendingGoal == draft { tools.pendingGoal = nil }
             if presents(presentation) { detail = value }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
             return true
         } catch {
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { phase = restingPhase; return false }
             if error is RoamPrivatePendingJournalError {
                 // Nothing was sent: the minimal identity could not be made durable (or
                 // the journal is unreadable). The reviewed draft stays pending as-is.
@@ -435,13 +467,15 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .loading; issue = nil
         do {
             let value = try await tools.goalReceipt(requestID: requestID)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             if let pending, tools.pendingGoal == pending { tools.pendingGoal = nil }
             if presents(presentation) { detail = value }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { issue = .outcomeUnknown; phase = restingPhase; return }
             let denied = clearDeniedRead(error)
             issue = .outcomeUnknown; phase = denied ? .failed : .ready
         }
@@ -466,12 +500,14 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .sending; issue = nil
         do {
             let value = try await tools.cancelGoal(id: id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             if presents(presentation) { detail = value }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
         } catch {
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             issue = .from(error); phase = .ready
         }
     }
@@ -542,10 +578,12 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .preparing; issue = nil
         do {
             let value = try await tools.prepareExport(request)
-            guard ticket == generation, presentationActive, !Task.isCancelled, live(), tools.isConfigured else { return }
+            guard ticket == generation, presentationActive else { return }
+            guard !Task.isCancelled, live(), tools.isConfigured else { phase = .choosing; return }
             checkpoint = value; phase = .prepared
         } catch {
-            guard ticket == generation, presentationActive, !Task.isCancelled, live(), !(error is CancellationError) else { return }
+            guard ticket == generation, presentationActive else { return }
+            guard !Task.isCancelled, live(), !roamReadWasCancelled(error) else { phase = .choosing; return }
             issue = .from(error); phase = .choosing
         }
     }
@@ -562,7 +600,9 @@ public enum RoamPrivateToolIssue: Equatable {
         phase = .reading; issue = nil
         do {
             let chunk = try await tools.exportPage(original)
-            guard ticket == generation, presentationActive, !Task.isCancelled, live(), tools.isConfigured, checkpoint == original else { return }
+            guard ticket == generation, presentationActive else { return }
+            // The checkpoint did not move: the same part can be read again.
+            guard !Task.isCancelled, live(), tools.isConfigured, checkpoint == original else { phase = .prepared; return }
             if chunk.restartRequired || chunk.data == nil {
                 parts = []; file = nil; checkpoint = nil; sourceChanged = true; phase = .choosing
                 return
@@ -576,7 +616,8 @@ public enum RoamPrivateToolIssue: Equatable {
                 phase = .complete
             } else { phase = .prepared }
         } catch {
-            guard ticket == generation, presentationActive, !Task.isCancelled, live(), !(error is CancellationError) else { return }
+            guard ticket == generation, presentationActive else { return }
+            guard !Task.isCancelled, live(), !roamReadWasCancelled(error) else { phase = .prepared; return }
             issue = .from(error); phase = .failed
         }
     }

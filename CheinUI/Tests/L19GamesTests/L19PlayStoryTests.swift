@@ -123,6 +123,15 @@ import Testing
         #expect(L19StoryForkOutcome.settle(sent: false, refusal: "", stale: false, unavailable: false, unsettled: true) == .refused(""))
     }
 
+    // games-w4: the server's sentence on a Chinese page only; a kept command asks for a retry, not for another choice.
+    @Test @MainActor func refusalIsInThePageLanguage() {
+        #expect(L19StoryForkCard.refusal("这条路还没开", locked: true, lang: .zh) == "这条路还没开")
+        #expect(L19StoryForkCard.refusal("这条路还没开", locked: false, lang: .en) == L19StoryForkCopy.refused.en)
+        #expect(L19StoryForkCard.refusal("这条路还没开", locked: true, lang: .en) == L19StoryForkCopy.refusedLocked.en)
+        #expect(L19StoryForkCard.refusal("", locked: true, lang: .zh) == L19StoryForkCopy.refusedLocked.zh)
+        #expect(L19StoryForkCard.refusal("", locked: false, lang: .zh) == L19StoryForkCopy.refused.zh)
+    }
+
     // Second round, point 6: an unsettled earlier choice opens with the option that command sent selected, when the
     // read knows it and it is still offered; otherwise nothing is selected (not even a single option).
     @Test func unsettledChoiceShowsTheSentOption() {
