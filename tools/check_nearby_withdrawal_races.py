@@ -80,7 +80,10 @@ class NearbyWithdrawalSourceChecks(unittest.TestCase):
     def test_unknown_outcome_and_durable_replay_guards_are_retained(self):
         self.assertIn("switch outcome { case .unknown: break; default: locks.remove", C)
         self.assertIn("!settledActions.contains(.init(action))", C)
-        self.assertNotIn("settledActions.remove", C)
+        # allin3-02: only the opposite action ends a finished one (an apply after a withdrawal, and the reverse).
+        self.assertEqual(C.count("settledActions.remove(.init(.apply("), 2)
+        self.assertEqual(C.count("settledActions.remove(.init(.withdraw("), 2)
+        self.assertEqual(C.count("settledActions.remove"), 4)
         self.assertEqual(A.count("if try journal.read(owner: owner, target: target) != nil"), 2)
         self.assertIn("case prepared, dispatched, acknowledged", A)
 
@@ -114,7 +117,7 @@ class NearbyWithdrawalSourceChecks(unittest.TestCase):
             "testLateApplyAckCannotDowngradeNewerJoinedOrLeaderRead",
             "testLateAckCannotImportBarrierAfterLogoutAndSameSessionRebind",
             "testCoordinatorRecreationDoesNotPretendToHaveServerWithdrawalAuthority",
-            "testKnownReplayBoundaryIsNotSilentlyRemovedForApplyWithdrawApplyCycle",
+            "testApplyIsOpenAgainAfterAnAcknowledgedWithdrawal",
         ]:
             self.assertIn("func " + name, T)
 

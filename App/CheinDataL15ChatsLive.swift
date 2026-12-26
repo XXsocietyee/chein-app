@@ -26,9 +26,14 @@ import L15Account
         guard coordinator === reader, let data = reader.data else { return .failed }
         Self.save(!data.records.isEmpty, session)
         let records: [L15SettingsChatRecord] = data.records.reversed().map { record in
-            L15SettingsChatRecord(id: record.id, ask: record.userMessage, reply: record.npcReply, time: record.sourceTime)
+            L15SettingsChatRecord(id: record.id, ask: record.userMessage, reply: record.npcReply, time: Self.time(record.sourceTime))
         }
         return .loaded(records, retentionDays: data.retentionDays)
+    }
+
+    /// The server sends a text or a number of seconds or milliseconds; the row shows a day and an hour, or nothing.
+    static func time(_ raw: String?) -> String? {
+        DeregistrationStatusRules.timestamp(raw).map { LocaleDisplay.dayTime($0, locale: .current) }
     }
 
     /// For the row in Settings. `NPCChatRecordsAsks` decides whether the server is asked at all: the export address has no

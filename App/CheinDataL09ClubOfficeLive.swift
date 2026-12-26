@@ -1,5 +1,6 @@
 import CheinRoute
 import Foundation
+import L08Clubs
 import L09ClubOffice
 import SwiftUI
 
@@ -225,5 +226,59 @@ extension L09ClubOfficeLive {
         CheinData.register(L09DirectorData.self, director)
         // Every way into 活动导演台 / 队伍状态 (club detail, activity detail, topic detail) reads `CheinDirector.canRead`.
         CheinData.register(CheinDirectorAccess.self, director)
+        // club-detail 成员与活动概况: plays, completions and the completion rate (`L08ClubNumbersData`, below).
+        CheinData.register(L08ClubNumbersData.self, live)
+    }
+}
+
+// MARK: - club-detail overview numbers (L08 `L08ClubNumbersData`)
+
+/// 成员与活动概况 for the club's owner: the same `stats` read and projection (`ClubStatsOverview`) the old
+/// `ClubStatsOverviewView` used. Only numbers the server sent reach the page; an unknown rate stays nil.
+extension L09ClubOfficeLive: L08ClubNumbersData {
+    /// The China host only (a US build has none), with a configured governance reader.
+    var clubNumbersAvailable: Bool {
+        guard let session else { return false }
+        return RegionalLaunchConfiguration.storefrontMarket == .china && session.clubGovernanceAccess.isConfigured
+    }
+
+    var clubNumbersAccount: String? {
+        guard let identity: ClubReadIdentity = session?.clubGovernanceAccess.identity,
+              let accountID: Int = identity.accountID, accountID > 0 else { return nil }
+        return "\(accountID)|\(identity.epoch)"
+    }
+
+    func clubNumbers(clubID: Int) async -> L08ClubNumbersResult {
+        guard let session, clubID > 0 else { return .failed(offline: false) }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, (identity.accountID ?? 0) > 0 else { return .refused }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID)
+        let context: ClubGovernanceReadContext = ClubGovernanceReadContext(
+            operation: .stats, scope: scope, identity: identity, viewerRevision: 0,
+            authorizationGeneration: access.authorizationGeneration, accessIdentity: ObjectIdentifier(access))
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.stats, scope: scope, options: [:])
+            guard access.identity == identity else { return .failed(offline: false) }
+            let overview: ClubStatsOverview = try ClubStatsOverview(snapshot: snapshot, context: context)
+            return .loaded(L08ClubNumbers(plays: overview.participants, completions: overview.completed,
+                                          ratePercent: Self.ratePercent(overview.completion)))
+        } catch {
+            return Self.numbersFailure(error)
+        }
+    }
+
+    /// The server's percentage; no participants or an unknown rate is no number.
+    private static func ratePercent(_ completion: ClubStatsCompletion) -> Double? {
+        if case .percentage(let value) = completion { return value }
+        return nil
+    }
+
+    private static func numbersFailure(_ error: Error) -> L08ClubNumbersResult {
+        if error is URLError { return .failed(offline: true) }
+        if let failure = error as? ClubGovernanceFailure, failure == .forbidden || failure == .signedOut {
+            return .refused
+        }
+        if let api = error as? APIError, api == .unauthorized { return .refused }
+        return .failed(offline: false)
     }
 }

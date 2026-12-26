@@ -1,3 +1,4 @@
+import CheinDesign
 import Testing
 @testable import L01Frame
 
@@ -80,4 +81,35 @@ private func expectSignedOut(_ session: L01Session) {
     let same = signedInFrame()
     same.accountChanged(from: .signedIn(L01CurrentAccount(id: 7, nickname: "a")), to: .signedIn(L01CurrentAccount(id: 7, nickname: "renamed")))
     #expect(same.liked == ["p1"] && same.followed == ["p2"] && same.reposted == ["p3"])
+}
+
+/// The held pages belong to the person whose sign-in expired. Somebody else who signs in gets none of them: not the
+/// open order, the sheet, the posts of that run or the line on screen. The same person comes back to all of it.
+@MainActor
+@Test func anotherPersonNeverGetsTheHeldPages() {
+    let first = L01AccountSource.signedIn(L01CurrentAccount(id: 7, nickname: "a"))
+    let session = signedInFrame()
+    session.toast(CheinCopy(zh: "已登录", en: "Signed in"))
+    let posts = session.posts
+    session.accountChanged(from: first, to: .signedOut, pagesHeld: true)
+    session.accountChanged(from: .signedOut, to: .signedIn(L01CurrentAccount(id: 8, nickname: "b")))
+    #expect(session.rootID == "me" && session.stack.isEmpty && session.entries.isEmpty)
+    #expect(session.sheet == nil && session.shareTarget == nil && session.outcome == nil)
+    #expect(session.posts !== posts)
+    #expect(session.state(for: "me") == "normal")
+
+    let same = signedInFrame()
+    same.accountChanged(from: first, to: .signedOut, pagesHeld: true)
+    same.accountChanged(from: .signedOut, to: first)
+    #expect(same.rootID == "clubs" && same.stack == ["settings", "privacy"] && same.sheet == .share)
+}
+
+/// Only an expiry holds pages: a guest's pages stay when somebody signs in after a real sign-out.
+@MainActor
+@Test func aSignOutHoldsNoPagesForTheNextPerson() {
+    let session = signedInFrame()
+    session.accountChanged(from: .signedIn(L01CurrentAccount(id: 7, nickname: "a")), to: .signedOut)
+    session.open("topic-detail", params: ["id": "12"])
+    session.accountChanged(from: .signedOut, to: .signedIn(L01CurrentAccount(id: 8, nickname: "b")))
+    #expect(session.stack == ["topic-detail"])
 }

@@ -9,7 +9,7 @@ struct IslandRootModifier: ViewModifier {
         content
             .environment(IslandCenter.shared)
             .background {
-                if IslandCenter.isEnabled {
+                if NativeR2Flags.island {
                     IslandWindowInstaller()
                         .frame(width: 0, height: 0)
                         .accessibilityHidden(true)
@@ -39,6 +39,9 @@ final class IslandSceneProbe: UIView {
 
 @MainActor enum IslandWindowRegistry {
     private static var windows: [ObjectIdentifier: IslandPassthroughWindow] = [:]
+
+    /// True once an island window lives on a scene (`IslandCenter.isEnabled`).
+    static var hasWindow: Bool { windows.values.contains { $0.windowScene != nil } }
 
     static func install(on scene: UIWindowScene) {
         let key = ObjectIdentifier(scene)

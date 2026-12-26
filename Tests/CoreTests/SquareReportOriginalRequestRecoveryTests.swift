@@ -170,3 +170,123 @@ import FoundationNetworking
         XCTAssertTrue(transport.requests.allSatisfy{$0.httpMethod == "GET"})
     }
 }
+
+/// allin4-report-1226: the report POST is refused in HTTP 200 (code other than 200). The fixture
+/// stores the row only when `storesBeforeRefusal` is set; `reports/mine?requestId=` reads the truth.
+@MainActor private final class RefusingReportTransport: SquareReportOfflineTransport {
+    let fixture = SquareReportFixtureTransport()
+    var requests: [URLRequest] = []
+    var refuse = true
+    var storesBeforeRefusal = false
+    var envelope: [String: SquareGovernanceJSON] = ["code": .integer(400), "msg": .string("举报规则版本已更新，请刷新后重试"),
+                                                    "errorCode": .string("VALIDATION_FAILED")]
+    var mineStatus = 200
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        requests.append(request)
+        let path = request.url?.path ?? ""
+        if path.hasSuffix("/community/reports"), request.httpMethod == "POST", refuse {
+            if storesBeforeRefusal { _ = try await fixture.send(request) }
+            return (try JSONEncoder().encode(SquareGovernanceJSON.object(envelope)), 200)
+        }
+        if path.hasSuffix("/reports/mine"), mineStatus != 200 { return (Data(), mineStatus) }
+        return try await fixture.send(request)
+    }
+    var posts: Int { requests.filter { $0.httpMethod == "POST" }.count }
+    var mineReads: Int { requests.filter { $0.url?.path.hasSuffix("/reports/mine") == true }.count }
+}
+@MainActor final class SquareReportRefusalReleaseTests: XCTestCase {
+    private func model(_ transport: RefusingReportTransport, defaults: UserDefaults? = nil) throws -> SquareReportCoordinator {
+        let service = SquareReportService(offlineConfiguration: try .init(baseURL: URL(string: "https://example.com/base")!), transport: transport)
+        return SquareReportCoordinator(service: service, journal: SquareGovernanceJournal(defaults: defaults), caseStore: SquareReportCaseStore(defaults: defaults))
+    }
+    private func review(_ model: SquareReportCoordinator, access: OriginalReportAccess) async throws -> SquareReportReview {
+        let snapshot = try await model.load(target: try SquareReportTarget(post: SquareReportFixtures.post()), access: access)
+        return try model.prepare(snapshot: snapshot, reasonCode: "SPAM", description: "Synthetic facts", access: access)
+    }
+    func testRefusedReportWithNoStoredRowFreesTargetAcrossRestartAndKeepsSentence() async throws {
+        let suite = "refused-report-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        let transport = RefusingReportTransport(), access = OriginalReportAccess()
+        let first = try model(transport, defaults: defaults)
+        let sent = try await review(first, access: access)
+        do { _ = try await first.confirm(sent, access: access); XCTFail() }
+        catch { XCTAssertEqual(error as? SquareReportFailure, .rejected(400)) }
+        let target = sent.snapshot.target, identity = sent.snapshot.identity
+        XCTAssertEqual(transport.mineReads, 1)
+        XCTAssertFalse(first.isLocked(target: target, identity: identity))
+        XCTAssertEqual(first.refusal(target: target, identity: identity), "举报规则版本已更新，请刷新后重试")
+        // After a restart the target is still free, and one new tap sends exactly one new request.
+        transport.refuse = false
+        let restarted = try model(transport, defaults: defaults)
+        XCTAssertFalse(restarted.isLocked(target: target, identity: identity))
+        let again = try await review(restarted, access: access)
+        XCTAssertNotEqual(again.requestID, sent.requestID)
+        let receipt = try await restarted.confirm(again, access: access)
+        XCTAssertEqual(receipt.id, 9901)
+        XCTAssertEqual(transport.posts, 2)
+        XCTAssertTrue(restarted.isLocked(target: target, identity: identity))
+        XCTAssertNil(restarted.refusal(target: target, identity: identity))
+    }
+    func testRefusalWhoseRequestWasStoredIsTheReportAndKeepsTheLock() async throws {
+        let transport = RefusingReportTransport(), access = OriginalReportAccess()
+        transport.storesBeforeRefusal = true
+        let reports = try model(transport)
+        let sent = try await review(reports, access: access)
+        let receipt = try await reports.confirm(sent, access: access)
+        XCTAssertEqual(receipt.id, 9901)
+        XCTAssertTrue(reports.isLocked(target: sent.snapshot.target, identity: sent.snapshot.identity))
+        XCTAssertNil(reports.refusal(target: sent.snapshot.target, identity: sent.snapshot.identity))
+        XCTAssertEqual(transport.posts, 1)
+    }
+    func testInternalErrorAndRetryableRefusalsStayUnknownWithoutARead() async throws {
+        let bodies: [[String: SquareGovernanceJSON]] = [
+            ["code": .integer(500), "msg": .string("系统繁忙，请稍后重试"), "errorCode": .string("INTERNAL_ERROR")],
+            ["code": .integer(500), "msg": .string("服务暂不可用"), "errorCode": .string("UPSTREAM_UNAVAILABLE"), "retryable": .bool(true)],
+            ["code": .integer(500), "msg": .string("请稍后再试"), "retryable": .bool(true)]]
+        for body in bodies {
+            let transport = RefusingReportTransport(), access = OriginalReportAccess()
+            transport.envelope = body
+            let reports = try model(transport)
+            let sent = try await review(reports, access: access)
+            do { _ = try await reports.confirm(sent, access: access); XCTFail() }
+            catch { XCTAssertEqual(error as? SquareReportFailure, .unknown) }
+            XCTAssertEqual(transport.mineReads, 0)
+            XCTAssertTrue(reports.isLocked(target: sent.snapshot.target, identity: sent.snapshot.identity))
+            XCTAssertNil(reports.refusal(target: sent.snapshot.target, identity: sent.snapshot.identity))
+        }
+    }
+    func testRefusalWithAFailedReadOrChangedAccountStaysLocked() async throws {
+        let failed = RefusingReportTransport(), access = OriginalReportAccess()
+        failed.mineStatus = 500
+        let reports = try model(failed)
+        let sent = try await review(reports, access: access)
+        do { _ = try await reports.confirm(sent, access: access); XCTFail() }
+        catch { XCTAssertEqual(error as? SquareReportFailure, .unknown) }
+        XCTAssertTrue(reports.isLocked(target: sent.snapshot.target, identity: sent.snapshot.identity))
+
+        let switched = RefusingReportTransport(), other = OriginalReportAccess()
+        switched.fixture.onRequest = { request in
+            if request.url?.path.hasSuffix("/reports/mine") == true {
+                await MainActor.run { other.identity = .init(accountID: 82, epoch: 2, namespace: "original-report-tests") }
+            }
+        }
+        let second = try model(switched)
+        let review2 = try await review(second, access: other)
+        do { _ = try await second.confirm(review2, access: other); XCTFail() }
+        catch { XCTAssertEqual(error as? SquareReportFailure, .unknown) }
+        XCTAssertTrue(second.isLocked(target: review2.snapshot.target, identity: review2.snapshot.identity))
+        XCTAssertEqual(switched.posts, 1)
+    }
+    func testRefusalWithoutAChineseSentenceFreesTargetWithoutASentence() async throws {
+        for message in ["java.lang.IllegalStateException: duplicate", "Report rejected", "举报失败 error 42"] {
+            let transport = RefusingReportTransport(), access = OriginalReportAccess()
+            transport.envelope = ["code": .integer(400), "msg": .string(message), "errorCode": .string("BUSINESS_REJECTED")]
+            let reports = try model(transport)
+            let sent = try await review(reports, access: access)
+            do { _ = try await reports.confirm(sent, access: access); XCTFail() }
+            catch { XCTAssertEqual(error as? SquareReportFailure, .rejected(400)) }
+            XCTAssertFalse(reports.isLocked(target: sent.snapshot.target, identity: sent.snapshot.identity))
+            XCTAssertNil(reports.refusal(target: sent.snapshot.target, identity: sent.snapshot.identity))
+        }
+    }
+}

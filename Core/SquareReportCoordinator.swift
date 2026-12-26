@@ -13,6 +13,7 @@ import Foundation
     private var inFlight = false
     private var consumed = Set<UUID>()
     private var receipts: [String: SquareReportReceipt] = [:]
+    private var refusals: [String: String] = [:]
     public init(service: SquareReportService, journal: SquareGovernanceJournal? = nil, caseStore: SquareReportCaseStore? = nil) {
         self.service = service; self.journal = journal ?? .persistent()
         self.caseStore = caseStore ?? (service.synthetic ? .ephemeral() : .persistent())
@@ -31,6 +32,11 @@ import Foundation
     }
     public func receipt(target: SquareReportTarget, identity: SquareGovernanceIdentity) -> SquareReportReceipt? {
         receipts[receiptKey(target: target, identity: identity)]
+    }
+    /// The server's own sentence of the last refused report of this target (Chinese, at most 80
+    /// characters, no "exception" or "error"), or nil. Only set when the refusal freed the target.
+    public func refusal(target: SquareReportTarget, identity: SquareGovernanceIdentity) -> String? {
+        refusals[receiptKey(target: target, identity: identity)]
     }
     public func load(target: SquareReportTarget, access: any SquareReportAccess) async throws -> SquareReportSnapshot {
         try await load(target: target, refreshingTarget: false, access: access)
@@ -79,10 +85,39 @@ import Foundation
         consumed.insert(review.id)
         // The existing lock remains if durable proof storage fails. Never dispatch without readback.
         try caseStore.reserveOriginal(review)
-        let result = try await service.submit(review, token: token) { try self.check(fresh.identity, access: access) }
+        refusals.removeValue(forKey: receiptKey(target: fresh.target, identity: fresh.identity))
+        let result = try await submitSettlingRefusal(review, fresh: fresh, token: token, access: access)
         receipts[receiptKey(target: fresh.target, identity: fresh.identity)] = result
         caseStore.record(result.id, target: fresh.target, identity: fresh.identity)
         return result
+    }
+    /// A business refusal frees the target only when `reports/mine?requestId=` proves that this exact
+    /// request stored nothing (`submitReport` writes in one transaction, keyed by requestId). A found
+    /// row is the report itself. A failed read, a changed account, or an envelope marked
+    /// INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or retryable stays unknown and keeps the lock.
+    private func submitSettlingRefusal(_ review: SquareReportReview, fresh: SquareReportSnapshot, token: String,
+                                       access: any SquareReportAccess) async throws -> SquareReportReceipt {
+        let identity = fresh.identity, target = fresh.target
+        do {
+            return try await service.submit(review, token: token) { try self.check(identity, access: access) }
+        } catch let refusal as SquareReportSubmitRefusal {
+            guard refusal.settlable else { throw SquareReportFailure.unknown }
+            let intent: SquareReportOriginalIntent
+            let stored: SquareReportReceipt?
+            do {
+                guard let saved = try caseStore.original(target: target, identity: identity) else { throw SquareReportFailure.unknown }
+                intent = saved
+                stored = try await service.original(intent, token: token) { try self.check(identity, access: access) }
+                try check(identity, access: access)
+            } catch { throw SquareReportFailure.unknown }
+            if let stored { return stored }
+            try caseStore.releaseOriginal(intent, target: target, identity: identity)
+            journal.remove(target.lockKey, identity: identity)
+            if let sentence = SocialActionRefusal(serverMessage: refusal.message)?.sentence {
+                refusals[receiptKey(target: target, identity: identity)] = sentence
+            }
+            throw SquareReportFailure.rejected(refusal.code)
+        }
     }
     public func recover(target: SquareReportTarget, expectedIdentity: SquareGovernanceIdentity,
                         access: any SquareReportAccess) async throws -> SquareReportReceipt? {

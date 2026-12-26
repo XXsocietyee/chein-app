@@ -104,6 +104,7 @@ struct PhoneLinkFormView: View {
                 sending: model.state.work == .sendingCode,
                 linking: model.state.work == .linking || model.state.work == .joining,
                 sent: model.state.codeSent,
+                unconfirmed: model.state.codeUnconfirmed,
                 locked: model.isLocked(at: tick.date),
                 error: model.error(at: tick.date)?.text(lang),
                 cooldown: model.cooldown(at: tick.date),

@@ -383,6 +383,13 @@ struct MyTeamsView: View {
         Task { @MainActor in
             let result: L10TeamJoinResult = await live.joinTeam(teamID: invite.teamID, code: invite.code)
             joiningInvite = false
+            if let status = L10ReceivedInvite.status(after: result) {
+                // The sheet and its row follow the server's answer instead of offering 加入 again.
+                var changed: L10ReceivedInvite = invite
+                changed.status = status
+                if let index = invites.firstIndex(where: { $0.id == invite.id }) { invites[index] = changed }
+                if openInvite?.id == invite.id { openInvite = changed }
+            }
             switch result {
             case .joined(let teamID):
                 openInvite = nil

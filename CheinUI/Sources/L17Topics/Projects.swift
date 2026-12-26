@@ -417,10 +417,12 @@ struct L17MyProjects: View {
         }
         guard !writing else { return true }
         writing = true
+        // The list of the tapped row, also when another tab is open by the time the answer comes.
+        let writeTab: Int = tab
         Task {
             let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
             // Never a local edit: the list is read again after every answer, and the message waits for that read.
-            let rows: [L17LiveProject]? = await reread(tab)
+            let rows: [L17LiveProject]? = await reread(writeTab)
             let check: L17ProjWrite.Reread = L17ProjWrite.check(rows, prefix: prefix, laneID: projectID)
             session.report(L17ProjWrite.verdict(result, reread: check, done: L17ProjWrite.doneCopy(prefix)))
             writing = false
@@ -706,8 +708,13 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            // 取消活动 (a refund): only where the writer may send it (signed in, China, reviewed host, refund switch).
-            case "cancel": return cancel && kind == "activity" ? action : nil
+            // 取消活动: only where it may be sent (signed in, China, reviewed host, refund switch). QA-558: the event page
+            // cancels it. Its form reads who would be refunded, asks for the reason, and names no refund on a free event.
+            case "cancel":
+                guard cancel, kind == "activity" else { return nil }
+                var opened: L17ProjAction = action
+                opened.run = { session.wrappedValue.go("activity-detail", params: ["id": String(serverID), "cancel": "1"]) }
+                return opened
             default: return nil
             }
         }
@@ -811,16 +818,41 @@ struct L17ProjectCard: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `hs-addr`: the map apps on this phone and 复制地址, as home-feed and the event page offer them.
+    @State private var mapChoice = false
+    @State private var mapApps: [CheinMapApp] = [.apple]
 
     private var actions: [L17ProjAction] {
         project.invite ? [] : L17ProjOps.actions(for: project, session: $session)
     }
 
+    /// 在地图中打开 opens the map-app choice for the project's address (not the roam map, which cannot search it).
     private var liftActions: [L17ProjAction] {
-        guard let address = project.address else { return actions }
+        guard let address = project.address, CheinMapApp.usable(address.text(lang)) != nil else { return actions }
         return actions + [L17ProjAction(id: "map-\(project.id)", title: L17Copy("在地图中打开", "Open in Maps"), symbol: "map") {
-            session.go("roam-map", params: ["q": address.zh])
+            mapApps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+            mapChoice = true
         }]
+    }
+
+    private var mapActions: [CheinPopupAction] {
+        let place: String = project.address?.text(lang) ?? ""
+        let name: String = project.title.text(lang)
+        var rows: [CheinPopupAction] = mapApps.map { app in
+            CheinPopupAction(app.title.text(lang)) {
+                Task { @MainActor in
+                    guard await !app.open(name: name, address: place) else { return }
+                    session.report(app.failure)
+                }
+            }
+        }
+        if let address = CheinMapApp.usable(place) {
+            rows.append(CheinPopupAction(L17Copy("复制地址", "Copy address").text(lang)) {
+                CheinShareTargets.copy(address)
+                session.report(L17Copy("地址已复制", "Address copied"))
+            })
+        }
+        return rows
     }
 
     private var canSwipeDelete: Bool {
@@ -843,6 +875,7 @@ struct L17ProjectCard: View {
         .contentShape(Rectangle())
         .modifier(L17ProjLift(actions: liftActions))
         .modifier(L17ProjSwipe(enabled: canSwipeDelete, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
+        .cheinActions(project.title.text(lang), message: project.address?.text(lang), isPresented: $mapChoice, actions: mapActions)
     }
 
     private var face: some View {
@@ -1338,7 +1371,7 @@ struct L17ProjectDetail: View {
             }
         }
         // Live: no menu over a project that is not shown (加载失败, 这个项目不属于你).
-        if showsContent || !L17Live.isLive {
+        if (showsContent || !L17Live.isLive) && !moreActions.isEmpty {
             ToolbarItem(placement: .l17Trail) {
                 L17ProjMenu(actions: moreActions)
                     .disabled(writing)
@@ -1391,10 +1424,12 @@ struct L17ProjectDetail: View {
                         .padding(.top, 28)
                         .l17ProjRise(7)
                 }
-                rules
-                    .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.stack)
-                    .padding(.bottom, L17Metric.block)
+                if !(liveMode && status == "已结束") {
+                    rules
+                        .padding(.horizontal, L17Metric.inset)
+                        .padding(.top, L17Metric.stack)
+                }
+                Color.clear.frame(height: L17Metric.block)
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: status)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(L17ProjScrollKey.space)).minY } action: { y in
@@ -1495,7 +1530,8 @@ struct L17ProjectDetail: View {
 
     private var statusText: CheinCopy {
         switch status {
-        case "进行中": return L17Copy("售票中", "On sale")
+        // QA-583: a live row says what the server says (进行中); a free route sells nothing.
+        case "进行中" where !liveMode: return L17Copy("售票中", "On sale")
         case "审核中": return L17Copy("待审核", "Pending review")
         case "未通过": return L17Copy("审核未通过", "Not approved")
         case "草稿": return L17Copy("草稿", "Drafts")
@@ -1916,8 +1952,9 @@ struct L17ProjectDetail: View {
         .accessibilityValue(Text(rulesOpen ? L17Copy("已展开", "Expanded").text(lang) : L17Copy("已收起", "Collapsed").text(lang)))
     }
 
-    /// 取消发布 (withdraw a review) has no writer: a live row under review has no bottom button.
-    private var hasPrimary: Bool { !(liveMode && status == "审核中") }
+    /// 取消发布 (withdraw a review) has no writer: a live row under review has no bottom button. Nor has an ended one: the
+    /// server locks a theme that has started.
+    private var hasPrimary: Bool { !(liveMode && ["审核中", "已结束"].contains(status)) }
 
     @ViewBuilder
     private var primary: some View {
@@ -2021,7 +2058,7 @@ struct L17ProjectDetail: View {
 
     /// The route's own edit (`openEdit`); an event has no edit page (nil).
     private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
-        guard let ref = liveRef, ref.kind == "topic" else { return nil }
+        guard let ref = liveRef, ref.kind == "topic", status != "已结束" else { return nil }
         var opened: L17ProjAction = action
         opened.run = { openEdit() }
         return opened
@@ -2170,7 +2207,7 @@ enum L17ProjTools {
     /// ticket types, so neither is offered.
     static func liveMoreIDs(kind: String, serverID: Int, status: String) -> [String] {
         var ids: [String] = []
-        if kind == "topic" { ids.append("qa-edit") }
+        if kind == "topic", status != "已结束" { ids.append("qa-edit") }
         if playerPage(kind: kind, serverID: serverID, status: status) != nil { ids.append("qa-player") }
         return ids
     }

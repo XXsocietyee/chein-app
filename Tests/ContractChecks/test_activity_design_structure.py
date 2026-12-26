@@ -15,23 +15,34 @@ def app(name):
 class ActivityDesignStructureTests(unittest.TestCase):
     def test_detail_sections_prioritize_real_summary_then_description_map_tickets(self):
         source = app("ActivityDetailView.swift")
-        order = [source.index(value) for value in (
-            "E1ActivityHero(summary:detail.summary)",
+        fold = source.split("private func detailContent", 1)[1].split("private func activityFullBleedHero", 1)[0]
+        # Liquid Dark redesign (cd5a5c63a full-bleed hero, ca5d68c11 MP card structure): the hero still shows the
+        # real summary first, then the facts (集合点 opens Maps), the tickets and the "more info" disclosure last.
+        order = [fold.index(value) for value in (
+            "activityFullBleedHero(detail.summary)",
             # mp-home r3 continue: MP detail has no map section; the facts (集合点 opens Maps) follow the hero.
-            "ActivityDetailMetaSection(facts:",
+            "ActivityDetailMetaSection(\n                    facts: ActivityDetailHeaderFacts(detail: detail),",
             # mp-home r3 continue 87: the row wraps the card with the MP ticket__more disclosure (onlyTicket open).
-            "ActivityTicketRow(ticket:ticket, startsExpanded:",
-            "if showsMoreInfo { moreInfoSections(detail) }",
+            "ActivityTicketRow(ticket: ticket, startsExpanded:",
+            "if showsMoreInfo {\n                    CYGroupedSectionCard {\n                        moreInfoSections(detail)",
         )]
         self.assertEqual(order, sorted(order))
-        # The description is still a real-source section, now behind the "more info" disclosure.
-        self.assertLess(source.index('Section("activity.about")'), source.index("ActivityAssociatedPlaysSection"))
-        fold = source.split("private func detailContent", 1)[1].split("private func moreInfoSections", 1)[0]
+        # The description is still a real-source section (now its own grouped card) before the associated plays.
+        self.assertIn('if let text = ActivityPresentation.nonempty(detail.summary.description) {\n                    CYGroupedSectionCard("activity.about")', fold)
+        self.assertLess(fold.index('CYGroupedSectionCard("activity.about")'), fold.index("ActivityAssociatedPlaysSection"))
         # mp-home r3 continue 36: no map section; the 集合点 fact carries the shared static snippet (level B, P28).
         self.assertNotIn("Map(initialPosition", fold)
-        self.assertIn('HomeTodayMeetingPointMap(point: mapPoint, place: mapPlace)\n                    .accessibilityIdentifier("activity.detail.meetingPointMap")', source)
+        self.assertNotIn("Map(initialPosition", source)
+        self.assertIn("mapPoint: Self.meetingPointMapPoint(detail.summary),", fold)
+        meta = source.split("private struct ActivityDetailMetaSection", 1)[1]
+        self.assertIn("if let mapPoint {\n                standaloneMapCard(mapPoint)", meta)
+        card = meta.split("private func standaloneMapCard(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("HomeTodayMeetingPointMap(point: point, place: mapPlace)", card)
+        self.assertIn('.accessibilityIdentifier("activity.detail.meetingPointMap")', card)
         self.assertNotIn("E1ActivityInfoCard", fold)
-        self.assertIn(".listStyle(.insetGrouped)", source)
+        # The inset-grouped list became one scroll of grouped dark cards (Liquid Dark).
+        self.assertIn("ScrollView {\n            LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {", fold)
+        self.assertNotIn(".listStyle(", fold)
         # ds-consistency r3 run 26: the page inherits the one 24 pt section spacing from CYScreenStyle.
         self.assertNotIn(".listSectionSpacing(", source)
 
@@ -56,31 +67,39 @@ class ActivityDesignStructureTests(unittest.TestCase):
         # Guest sign-in first, then the MP merchant block (商家用户不可报名活动), then the registration sheet.
         self.assertIn("if let guestSignIn { guestSignIn() }\n                else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                else { tileOpenedSheet = true; showsRegistration = true }", city_cta)
         self.assertIn("var registrationEnabled=false", source)
-        self.assertIn(".safeAreaInset(edge:.bottom,spacing:0)", source)
+        # Liquid Dark bottom CTA (std-refs sec.5) replaced the bottom safeAreaInset footer.
+        self.assertIn(".cyBottomCTA {\n            if showsFooter(detail) {", source)
         # mp-home r3 (19:50 sweep): the footer goes through showsFooter, which keeps the registrationEnabled gate and hides the dead MP "—" pill.
-        self.assertIn("if showsFooter(detail) { registrationAction(detail) }", source)
-        self.assertIn("guard registrationEnabled else { return false }", source)
-        self.assertEqual(source.count('accessibilityIdentifier("activity.openRegistration")'), 1)
+        footer = source.split(".cyBottomCTA {\n            if showsFooter(detail) {", 1)[1].split("\n            }\n        }", 1)[0]
+        self.assertIn("registrationAction(detail)", footer)
+        self.assertIn("private func showsFooter(_ detail: ActivityDetail) -> Bool {\n        guard registrationEnabled else { return false }", source)
+        # v3 sec.5 (ff837b8b6): the footer's one white primary is built by footerPill(_:) and attached at one call site.
+        pill = source.split("private func footerPill(_ detail: ActivityDetail) -> ActivityFooterPill {", 1)[1].split("/// fix-1128b-social #27", 1)[0]
+        self.assertEqual(pill.count('identifier: "activity.openRegistration")'), 1)
+        self.assertEqual(source.count("let pill = footerPill(detail)"), 1)
+        self.assertIn("CYPillButton(LocalizedStringKey(pill.titleKey), action: pill.action)\n                    .disabled(pill.isDisabled)\n                    .accessibilityIdentifier(pill.identifier)", source)
         # MP scene-play-activity-detail/index.wxml:149-153: a cancelled activity is a disabled pill, the host
         # footer is 取消活动并退款, signup shows noTicketText or 立即报名 and is disabled when it cannot confirm,
         # and every other state is a disabled actionText pill.
         # index.js:396-399: a guest hits ensureLoginFor('signup') before the registration page opens.
         self.assertIn('Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))', source)
-        self.assertIn('accessibilityIdentifier("activity.openRegistration.blocked")', source)
-        self.assertIn("} else if primaryAction == .signUp {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {\n                    if let guestSignIn { guestSignIn() }\n                    // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;\n                    // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).\n                    else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                    else { showsRegistration = true }\n                }", source)
-        self.assertIn("} else if primaryAction == .unavailable {\n                CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {}\n                    .disabled(true)", source)
+        self.assertIn('if primaryAction == .signUp, let block = detail.signUpBlock(now: Date()) {\n            // PC-C-1-3: nothing can be bought; the pill is disabled and names the reason (MP noTicketText).\n            return ActivityFooterPill(titleKey: block.titleKey, isDisabled: true,\n                                      identifier: "activity.openRegistration.blocked", action: {})', pill)
+        self.assertIn('if primaryAction == .signUp {\n            return ActivityFooterPill(titleKey: primaryAction.titleKey, isDisabled: false,\n                                      identifier: "activity.openRegistration") {\n                if let guestSignIn { guestSignIn() }\n                // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;\n                // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).\n                else if isMerchantViewer { signUpToast = \"activity.signUp.merchantBlocked\" }\n                else { showsRegistration = true }\n            }', pill)
+        self.assertIn('if primaryAction == .unavailable {\n            return ActivityFooterPill(titleKey: primaryAction.titleKey, isDisabled: true,\n                                      identifier: "activity.primaryAction", action: {})', pill)
         # A registered or cancelled activity never reopens the registration sheet.
-        self.assertIn("if action != .cancelled, walletAvailable { showsTicketWallet = true }", source)
+        self.assertIn("isDisabled: action == .cancelled || (!walletAvailable && !canPlay),", pill)
+        self.assertIn("if canPlay { showsPlay = true }\n            else if action != .cancelled, walletAvailable { showsTicketWallet = true }", pill)
         # r11 R7-PC-B1-13: the allowed gate is unchanged; the sheet also gets the topic-page ticket resolved by name
         # (MP pages/topic/index/index.js:1312-1351).
-        self.assertIn("if let access,case .allowed(let detail)=access {\n                SessionRegistrationSheet(activity:detail)", source)
+        self.assertIn("if let access, case .allowed(let detail) = access {\n                SessionRegistrationSheet(activity: detail)", source)
         sheet = app("SessionRegistrationSheet.swift")
         self.assertIn("creationPolicy:Self.freeWhenUnapproved(session.registrationCreationPolicy(activityID:activity.summary.id))", sheet)
         self.assertIn("if case .disabled = issued { return .free }", sheet)
         self.assertIn("registrationApproval: RegistrationProductionApproval? = nil", app("AppSession.swift"))
         self.assertIn('registrationStorefront: @escaping () -> String? = { nil }', app("AppSession.swift"))
         # The primary action must not be attached to an error/loading/club-gate root.
-        self.assertLess(source.index("private func detailContent"), source.index(".safeAreaInset"))
+        self.assertLess(source.index("private func detailContent"), source.index(".cyBottomCTA {"))
+        self.assertLess(source.index(".cyBottomCTA {"), source.index("private func activityFullBleedHero"))
 
     def test_existing_accessibility_identifiers_are_preserved(self):
         sources = "\n".join(app(name) for name in (
@@ -132,12 +151,34 @@ class ActivityDesignStructureTests(unittest.TestCase):
         self.assertEqual(source.count("dynamicTypeSize.isAccessibilitySize"), 2)
         self.assertIn(".fixedSize(horizontal:false,vertical:true)", source)
         self.assertIn("QuestifyMetadataLine(label:", source)
-        self.assertIn(".buttonStyle(QuestifyCardButtonStyle())", app("ActivityBrowserView.swift"))
+        # 3d8c4652b / 3411d290c: list cards are the borderless dark stream; the card link is a plain button whose only
+        # motion is the shared hero zoom, which resolves Reduce Motion (QuestifyCardButtonStyle is retired here).
+        browser = app("ActivityBrowserView.swift")
+        self.assertIn("NavigationLink(value: ActivityListDestination(id: item.id)) {\n                ActivityStreamCard(item: item, showsPlace: placeURL == nil)\n                    .cyHeroSource(item.id, in: hero, cornerRadius: CYDS.Radius.card)\n            }\n            .buttonStyle(.plain)\n            .accessibilityIdentifier(\"activity.row.\\(item.id)\")", browser)
+        hero = app("DesignSystem/CYMotion.swift").split("private struct CYHeroSource<ID: Hashable>: ViewModifier {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("@QuestifyReduceMotion private var reduceMotion", hero)
+        for forbidden in ("scaleEffect", ".animation(", "cyPressEffect"):
+            self.assertNotIn(forbidden, browser)
         self.assertIn("@QuestifyReduceMotion private var reduceMotion", app("QuestifyMotion.swift"))
         for name in ("ActivityBrowserView.swift", "ActivityDetailView.swift", "ActivityPresentationComponents.swift"):
             content = app(name)
             # Restyled list cards clamp title/meta to two lines (home-card rules); nothing else may truncate.
             content = content.replace(".lineLimit(2)", "") if name == "ActivityPresentationComponents.swift" else content
+            if name == "ActivityBrowserView.swift":
+                # 3411d290c (aligned with the home activity stream): the stream card title clamps to one line only
+                # below accessibility sizes, and the eyebrow and the two tag chips are one-line labels. Exactly these.
+                self.assertEqual(content.count(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)"), 1)
+                self.assertEqual(content.count(".lineLimit(1)"), 2)
+                content = content.replace(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", "").replace(".lineLimit(1)", "")
+            if name == "ActivityDetailView.swift":
+                # The glass caption on the 集合点 map snippet is one line; the same place wraps in full in the 集合点
+                # meta row above it (metaRow uses fixedSize vertical). Exactly this one, inside standaloneMapCard.
+                self.assertEqual(content.count(".lineLimit("), 1)
+                card = content.split("private func standaloneMapCard(", 1)[1].split("@ViewBuilder private var meetingPointValue", 1)[0]
+                self.assertIn("meetingPointValue\n                    .cyText(.meta, weight: .semibold)\n                    .foregroundStyle(CYDS.Tone.text)\n                    .lineLimit(1)", card)
+                self.assertIn("metaRow(\"activityParity.header.meetingPoint\") {\n                    meetingPointValue", content)
+                self.assertIn("value()\n                .multilineTextAlignment(.trailing)\n                .fixedSize(horizontal: false, vertical: true)", content)
+                content = content.replace(card, "")
             for forbidden in ("minimumScaleFactor", ".lineLimit(", "repeatForever", "sensoryFeedback", "accessibilityContrast", "environment(\\.accessibilityReduceMotion"):
                 self.assertNotIn(forbidden, content)
             # Any animation must go through the shared reduce-motion resolver.

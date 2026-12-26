@@ -648,6 +648,15 @@ private struct NativeGameSkinScope: ViewModifier {
     }
 }
 
+/// The timed and sensor kits sit around the shell, outside `NativeGameSkinScope`: they read the same skin from here.
+struct NativeGameKitSkin: ViewModifier {
+    let name: NativeGameSkin.Name
+    @Environment(\.cyThemeLook) private var look
+    func body(content: Content) -> some View {
+        content.environment(\.nativeGameSkin, NativeGameSkin.resolve(name, look: look))
+    }
+}
+
 private struct NativeGameSkinKey: EnvironmentKey { static let defaultValue: NativeGameSkin? = nil }
 
 extension EnvironmentValues {

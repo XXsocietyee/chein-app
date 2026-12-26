@@ -370,6 +370,8 @@ struct L02SearchMapLive: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
     @Environment(\.l02Pushed) private var pushed
+    /// u3-allin-1226: back from iOS Settings with location on, 定位 comes back instead of 去设置.
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cheinPushedPage) private var hostPushed
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
 
@@ -439,6 +441,10 @@ struct L02SearchMapLive: View {
         .task {
             showsMe = script == nil && (L02Live.data?.l02LocationAllowed ?? false)
             await load(moveCamera: true)
+        }
+        .onChange(of: scenePhase) { _, next in
+            guard next == .active, denied, script == nil, L02Live.data?.l02LocationAllowed == true else { return }
+            denied = false
         }
         .onChange(of: listID) { _, id in
             // Turning the cards centres the card's pin.
@@ -1149,7 +1155,8 @@ struct L02SearchMapLive: View {
             await load(moveCamera: false)
             searchingArea = false
             showArea = false
-            if phase == .ready || phase == .empty {
+            // u3-allin-1226: kept results under the offline banner are the old area's, never this area's count.
+            if (phase == .ready || phase == .empty) && !offlineKept {
                 areaDone += 1
                 // zz-discover.js: the count of the area's results.
                 let count = places.count

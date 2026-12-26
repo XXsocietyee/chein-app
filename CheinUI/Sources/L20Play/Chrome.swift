@@ -29,31 +29,8 @@ enum Ink {
 }
 
 enum L20Open {
-    static func outcome(for id: String) -> String {
-        switch id {
-        case "login": return "已打开登录"
-        case "play-session": return "已打开这一局"
-        case "channel-chat": return "已打开队伍频道"
-        case "leaderboard": return "已打开排行榜"
-        case "roam-start": return "已打开城市漫游"
-        case "roam-history": return "已打开漫游记录"
-        case "roam-passport": return "已打开漫游护照"
-        case "theme-picker": return "已打开全部主题"
-        case "topic-list": return "已打开主题列表"
-        case "orienteering": return "已打开计分定向"
-        case "monopoly": return "已打开城市大富翁"
-        case "citynode-code": return "已打开核销码"
-        case "journey-report": return "已打开旅程手记"
-        case "order-detail": return "已打开订单"
-        case "topic-pricing": return "已打开权益包"
-        case "refund": return "已打开退款"
-        case "city-stamp": return "已打开城市签"
-        case "badges": return "已打开徽章墙"
-        case "home": return "已回到首页"
-        case "post-compose": return "已打开发帖"
-        default: return "已打开下一页"
-        }
-    }
+    /// A page the app cannot open says so; it never says it was opened.
+    static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can't open this yet")
 }
 
 enum L20Dialog: Identifiable {
@@ -323,6 +300,7 @@ final class L20Session: ObservableObject {
         apply(next)
     }
 
+    /// `outcome` tells what the opened page does not say itself; when the page cannot open, none of it happened.
     func open(_ id: String, state next: String? = nil, params query: [String: String] = [:], outcome zh: String? = nil) {
         if framed {
             if L20Play.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
@@ -331,7 +309,7 @@ final class L20Session: ObservableObject {
                 pushed = L20Push(pageID: id, state: next ?? L20Play.pages.first { $0.id == id }?.states.first ?? "normal", params: query)
                 if let zh, !zh.hasPrefix("已打开") { report(zh) }
             } else {
-                report(zh ?? L20Open.outcome(for: id))
+                report(L20Open.cannotOpen, haptic: .warning)
             }
             return
         }
@@ -349,7 +327,7 @@ final class L20Session: ObservableObject {
             // The pushed page is the outcome; only keep notes that say something the page does not.
             if let zh, !zh.hasPrefix("已打开") { report(zh) }
         } else {
-            report(zh ?? L20Open.outcome(for: id))
+            report(L20Open.cannotOpen, haptic: .warning)
         }
     }
 

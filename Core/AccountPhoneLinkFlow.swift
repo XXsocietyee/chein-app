@@ -50,6 +50,8 @@ public struct AccountPhoneLinkState: Equatable {
     public fileprivate(set) var question: AccountPhoneLinkQuestion?
     public fileprivate(set) var outcome: AccountPhoneLinkOutcome?
     public fileprivate(set) var codeSent = false
+    /// The send ended without an answer: a code may be on its way, so the form takes one and never says it was sent.
+    public fileprivate(set) var codeUnconfirmed = false
     public fileprivate(set) var nextCodeAllowedAt: Date?
     /// 绑定 and 重新发送 are off until then.
     public fileprivate(set) var lockedUntil: Date?
@@ -129,6 +131,7 @@ public final class AccountPhoneLinkFlow {
         guard !state.isWorking else { return }
         state.issue = nil
         state.codeSent = false
+        state.codeUnconfirmed = false
         state.codeSpent = false
         applyLock(for: phone)
         publish()
@@ -171,7 +174,10 @@ public final class AccountPhoneLinkFlow {
         state.work = .sendingCode
         state.issue = nil
         state.codeSpent = false
+        // A later refusal does not take back an earlier text to the same number that got no answer.
+        let earlierUnconfirmed = state.codeUnconfirmed
         state.codeSent = false
+        state.codeUnconfirmed = false
         // Before the request: a lost answer does not prove that no SMS went out.
         state.nextCodeAllowedAt = now().addingTimeInterval(Self.resendSeconds)
         publish()
@@ -186,8 +192,19 @@ public final class AccountPhoneLinkFlow {
             state.issue = Self.sendIssue(error)
             // The device never got through, so nothing was sent and the person can try again at once.
             if OfflineIdempotentWriteQueue.isPreSendUnreachable(error) { state.nextCodeAllowedAt = nil }
+            state.codeUnconfirmed = earlierUnconfirmed || Self.mayHaveSent(error)
         }
         publish()
+    }
+
+    /// No answer, or one that cannot be read. 426: the server refused this app version, so no code comes.
+    private static func mayHaveSent(_ error: Error) -> Bool {
+        if error is AuthChannelError || OfflineIdempotentWriteQueue.isPreSendUnreachable(error) { return false }
+        switch error as? APIError {
+        case nil, .malformedResponse?: return true
+        case .httpStatus(let status)?: return status != 426
+        default: return false
+        }
     }
 
     private static func sendIssue(_ error: Error) -> AccountPhoneLinkIssue {

@@ -251,7 +251,7 @@ struct L16GrowPill: View {
 
 // MARK: - Chips
 
-/// `.chips button` / `.member-chipsel button`: white when on, press scales to 0.96, selection haptic.
+/// `.chips button`: a 34 pt capsule (white when on, the card colour when off) in a 44 pt target; press scales to 0.96.
 struct L16GrowChip: View {
     let title: String
     let isOn: Bool
@@ -265,19 +265,21 @@ struct L16GrowChip: View {
             action()
         } label: {
             Text(title)
-                .font(.chein(.footnote, weight: isOn ? .semibold : .medium))
-                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.m - 2)
-                .frame(minHeight: CheinHit.minimum)
-                .background(isOn ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .padding(.horizontal, CheinRadius.m + 1)
+                .padding(.vertical, CheinRadius.xs / 2)
+                .frame(minHeight: L16Metric.segHeight - L16Metric.segInset)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.surface, in: Capsule())
                 .overlay {
                     if outlined && !isOn {
                         Capsule().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
                     }
                 }
-                .contentShape(Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
                 .animation(CheinMotion.glass, value: isOn)
         }
         .buttonStyle(L16GrowChipPress())

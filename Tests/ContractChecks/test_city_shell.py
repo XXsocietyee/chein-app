@@ -78,7 +78,8 @@ class CityShell(unittest.TestCase):
         self.assertIn('hide(entry.web)', cover)
         self.assertIn('pause(entry.web)', cover)
         uncover = body(code(KEEPER), 'func uncover()')
-        self.assertIn('L19GamePause.resumeCall', uncover)
+        self.assertIn('goOn(entry.web)', uncover)
+        self.assertIn('L19GamePause.resumeCall', body(code(KEEPER), 'private func goOn('))
         self.assertIn('show(entry.web)', uncover)
 
     def test_the_game_is_never_rebuilt_for_the_channel(self):
@@ -175,9 +176,9 @@ class CityShell(unittest.TestCase):
     def test_the_games_own_round_button_is_hidden_from_the_app_side(self):
         # owner, 12-24: ◐ is hidden in the app; the file itself is pinned by test_owner_games_untouched.py
         tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
-        self.assertIn('static let hidden = ".sidebtn"', tidy)
+        self.assertIn('static let hidden = ".sidebtn,', tidy)
         self.assertIn("s.textContent='\\(hidden){display:none!important}'", tidy)
-        # one rule for one button, nothing else: no other selector, no text, no listener
+        # one display rule, nothing else: no text, no listener
         self.assertEqual(tidy.count('display:none'), 1)
         for word in ['innerHTML', 'addEventListener', '.remove(', 'querySelector', 'classList']:
             self.assertNotIn(word, tidy)
@@ -194,6 +195,35 @@ class CityShell(unittest.TestCase):
             self.assertIn(page, applies)
         self.assertNotIn('monopoly', applies)
         self.assertNotIn('city-fog', applies)
+
+    def test_the_player_number_and_the_makers_gallery_are_hidden_from_the_app_side(self):
+        # owner, 12-25 (QA-500): the number is worked out from the theme's id, 组件库 is for makers
+        tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
+        self.assertIn('static let hidden = ".sidebtn,.tkh__lib,.tkh__live"', tidy)
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        # the classes stand for these two things only, on the ticket page that replaces the first theme page
+        self.assertEqual(game.count("class: 'tkh__lib'"), 1)
+        self.assertIn("h('button', {class: 'tkh__lib', onclick: showGallery, text: '组件库'})", game)
+        self.assertEqual(game.count("class: 'tkh__live'"), 1)
+        self.assertIn("live = g.live || (P.app ? n + ' 人正在玩这条线'", game)
+        self.assertEqual(game.count('showHome = function () {'), 1)
+        # the one ticket with a true text in that line is not in the app's version of the page
+        self.assertEqual(game.count("live: '"), 1)
+        self.assertRegex(game, r"function homeExtras\(\) \{\s+if \(!XM \|\| P\.app\) return \[\];")
+
+    def test_the_sample_phones_bars_stay_hidden_when_the_phone_is_turned(self):
+        bars = code('CheinUI/Sources/L19Games/L19GameBars.swift')
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        names = re.search(r'static let hidden = "([^"]+)"', bars).group(1)
+        # the game's own rule, which stops at 520 px
+        self.assertRegex(game, r'@media \(pointer:coarse\) and \(max-width:520px\)\{\s*' + re.escape(names) + r'\{visibility:hidden\}')
+        self.assertIn('visibility:hidden!important', bars)
+        self.assertIn('L19GameBars.shim', body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func attach('))
+
+    def test_voiceover_reads_the_back_button_before_the_game(self):
+        frame = body(code(SHELL), 'private var frame: some View')
+        self.assertRegex(frame, r'\.accessibilityElement\(children: \.contain\)\s*\.accessibilitySortPriority\(-1\)')
+        self.assertLess(frame.index('.accessibilitySortPriority(-1)'), frame.index('L19RunClose('))
 
     def test_the_channel_button_takes_the_place_of_the_games_own(self):
         column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
@@ -220,7 +250,8 @@ class CityShell(unittest.TestCase):
     def test_a_page_that_loads_behind_the_channel_is_paused(self):
         finish = body(code(SHELL), 'func webView(_ webView: WKWebView, didFinish')
         self.assertIn('L19GameKeeper.shared.loaded(webView)', finish)
-        self.assertIn('entry.covered', body(code(KEEPER), 'func loaded('))
+        self.assertIn('!runs(entry)', body(code(KEEPER), 'func loaded('))
+        self.assertIn('covered: entry.covered', body(code(KEEPER), 'private func runs('))
 
     def test_the_button_puts_nothing_into_the_page(self):
         for word in ['evaluateJavaScript', 'WKUserScript', 'loadFileURL', 'proto/games']:

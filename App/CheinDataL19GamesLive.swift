@@ -19,9 +19,30 @@ import QuestifyCore
     /// no entry card (reading it would start the playkit session, a write), its station card still opens the fork.
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
+    private var forkOwners: [L19PlayScope: String] = [:]
+    /// Another member or another run starts with no branch read yet.
+    private func keepForks(scope: L19PlayScope, run: Int?) {
+        let owner = "\(l19AccountKey ?? "")#\(run ?? 0)"
+        guard forkOwners[scope] != owner else { return }
+        forgetForks(scope: scope)
+        forkOwners[scope] = owner
+    }
+    /// The end of a run: ending, next route, post, play again (PlayLiveFinish.swift).
+    let finish: PlayLiveFinish
+
+    /// games-1226 S: hints, report and a refused arrival on the stop sheet (PlayLiveStopHelp.swift).
+    private let stopHelp: PlayLiveStopHelp
 
     init(session: AppSession) {
         self.session = session
+        finish = PlayLiveFinish(session: session)
+        stopHelp = PlayLiveStopHelp(session: session)
+    }
+
+    /// A new run of the same play starts with no branch read yet.
+    func forgetForks(scope: L19PlayScope) {
+        endedForks[scope] = nil
+        openForks[scope] = nil
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
@@ -48,9 +69,12 @@ import QuestifyCore
     /// O5: pause a running city-orientation clock (durable pause record); the completion journal stays as it is.
     func l19SaveAndExit(scope: L19PlayScope) async -> Bool {
         guard let session, let runtime = session.playExperience(for: Self.core(scope)) else { return true }
-        guard runtime.canManageRun, runtime.clock.phase == .running else { return true }
+        // A clock that is not running has nothing to save here: finished stops are on the server.
+        guard runtime.clock.phase == .running else { return true }
+        guard runtime.canManageRun else { return false }
         await runtime.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Int64(Date().timeIntervalSince1970 * 1000))
-        return !runtime.remoteRunSaveFailed
+        // `pauseRun` returns without a word when it may not pause; the clock then still runs.
+        return runtime.clock.phase != .running && !runtime.remoteRunSaveFailed
     }
 
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
@@ -59,10 +83,12 @@ import QuestifyCore
         if let runtime = session.playExperience(for: core) {
             await runtime.load()
             if let snapshot = runtime.snapshot {
+                keepForks(scope: scope, run: snapshot.route?.sessionID)
                 return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
                     .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
                     .markingLastGood(runtime.showsLastGoodRead))
             }
+            if case .rejected(let code, let message)? = runtime.issue { return Self.refused(code, message: message, scope: scope) }
         }
         let reader: PlaySessionReader = session.playReader(for: core)
         do {
@@ -83,6 +109,17 @@ import QuestifyCore
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// The server answered and said no. 402 asks for a ticket (MP pages/play `needPass`), a busy server is worth another
+    /// try, and anything else shows its own reason; none of them is an expired link.
+    static func refused(_ code: Int, message: String?, scope: L19PlayScope) -> CheinLoad<L19PlayRead> {
+        if [408, 429, 502, 503, 504].contains(code) { return .failed(message: "") }
+        let chinese = AppLanguage.interfaceIsChinese(.current)
+        let own = chinese ? "暂时无法打开这个玩法" : "This play can't be opened right now"
+        return .loaded(L19PlayRead(scope: scope, title: "", summary: "", mode: .unknown,
+                                   availability: code == 402 ? .ticketRequired : .unavailable, stations: [], doneCount: 0, activityID: nil,
+                                   unavailableNote: PlayServerReason.line(message, own: own, chinese: chinese)))
     }
 
     // MARK: Commands
@@ -127,6 +164,40 @@ import QuestifyCore
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
+    }
+
+    // MARK: Help on the stop sheet (games-1226 S)
+
+    func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool {
+        await stopHelp.offersHelp(scope: Self.core(scope), nodeID: stationID)
+    }
+
+    func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? {
+        stopHelp.helpPage(scope: Self.core(scope), nodeID: stationID, changed: changed, close: close)
+    }
+
+    func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? {
+        stopHelp.refusedArrival(scope: Self.core(scope), nodeID: stationID, ways: ways)
+    }
+
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? {
+        stopHelp.reportSheet(scope: Self.core(scope), nodeID: stationID, close: close)
+    }
+
+    // MARK: Tools (PlayLiveTools.swift: which exist for this run, and their pages)
+
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool] {
+        session.map { PlayLiveTools.of($0).tools(scope: Self.core(scope)) } ?? []
+    }
+
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? {
+        session.flatMap { PlayLiveTools.of($0).page(tool, scope: Self.core(scope)) }
+    }
+
+    func l19RunHost(scope: L19PlayScope) -> AnyView? {
+        // Only an activity has a team.
+        guard let session, case .activity = scope else { return nil }
+        return AnyView(PlayLiveTeamHost(session: session, scope: Self.core(scope)))
     }
 
     // MARK: Fork (ui-1 play-story)
@@ -209,7 +280,7 @@ import QuestifyCore
     /// command (same key, exact retry only), but the player must still read the server's words.
     private static func forkOutcome(_ advanced: PlayAdvancedCoordinator, sent: Bool) async -> L19StoryForkOutcome {
         var refusal: String?
-        if case .rejected(_, let message)? = advanced.issue { refusal = trimmed(message) ?? "" }
+        if case .rejected(_, let message)? = advanced.issue { refusal = message.flatMap { PlayerSafeMessage.display($0) } ?? "" }
         let stale = advanced.issue == .staleSession
         let outcome = L19StoryForkOutcome.settle(
             sent: sent, refusal: refusal, stale: stale,
@@ -359,7 +430,7 @@ import QuestifyCore
                 passed: Self.trimmed(node.passText) ?? "",
                 done: snapshot.isDone(node),
                 locked: snapshot.isLocked(node),
-                lockReason: Self.trimmed(snapshot.lockReason(node)),
+                lockReason: Self.trimmed(CityOrientationServerLine.lockReason(node, in: snapshot, locale: Locale(identifier: W8Text.isChinese ? "zh-Hans" : "en"))),
                 task: Self.task(task),
                 question: Self.trimmed(node.question) ?? "",
                 options: options,
@@ -460,11 +531,11 @@ import QuestifyCore
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
-    /// sensor tasks have their own task page. Free explore (mode 2) is merchant scan, photo and verify, which the
-    /// L19 answer sheet cannot submit, so every free-explore station opens the full station page. Any other task the
+    /// sensor tasks have their own task page. Free explore (mode 2) is a shop stop: arrival, photo, this store's
+    /// consent and the redemption code, so its station page opens the store page (`PlayLiveShopStop`). Any other task the
     /// L19 sheet cannot finish also opens that page so the player is never left on a banner with no action.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
-        if mode == 2 { return true }
+        if PlayLiveShopStop.isShop(mode: mode) { return true }
         // QA-482: the server offers a check between arrival and the answer, and only the station page can roll it.
         // A stop that is done on arrival never gets one (as in the mini-program), so it keeps the sheet.
         if task == .answer && node.hasEnabledCheck { return true }
@@ -630,9 +701,12 @@ import QuestifyCore
         L19LaunchLook.installFromArguments()
         if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
         #endif
-        CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
+        let live = L19GamesLive(session: session)
+        PlayLiveFinish.live = live
+        CheinData.register(L19GamesData.self, L19GamesUsage(live, owner: { [weak session] in session?.account?.id },
                                                             record: { [weak session] in session?.recordUsage($0) }))
         CheinData.register(L19TeamPanelData.self, L19TeamPanelLive(session: session))
+        CheinData.register(L19PlayInviteData.self, L19PlayInviteLive(session: session))
     }
 }
 

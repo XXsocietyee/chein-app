@@ -85,6 +85,29 @@ private final class FakeChatData: U3ChatLiveData {
     }
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .done }
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    private(set) var noticeClicks: [Int] = []
+    func noticeOpened(broadcastID: Int) async { noticeClicks.append(broadcastID) }
+    var unreadReports: Int?
+    func reportUnread() async -> Int? { unreadReports }
+    var offersReviewLog = true
+    var reviewReads: [U3ChatLiveReviewRead] = []
+    private(set) var reviewTasks: [Int] = []
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead {
+        reviewTasks.append(taskID)
+        return reviewReads.isEmpty ? .failed(reason: nil, retry: true) : reviewReads.removeFirst()
+    }
+    var requestState: U3ChatLiveRequest?
+    func request(conversationID: Int) -> U3ChatLiveRequest? { requestState }
+    var requestAnswers: [U3ChatLiveRequestAnswer] = []
+    private(set) var decisions: [Bool] = []
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer {
+        decisions.append(accept)
+        await Task.yield()
+        let answer: U3ChatLiveRequestAnswer = requestAnswers.isEmpty ? .notConfirmed : requestAnswers.removeFirst()
+        // As the live adapter: once the server took it, the chat has no request to decide.
+        if answer == .done { requestState = U3ChatLiveRequest.none }
+        return answer
+    }
     var pollAnswers: [U3ChatLivePoll?] = []
     private(set) var pollReadCount = 0
     func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
@@ -125,6 +148,8 @@ private final class FakeChatData: U3ChatLiveData {
 
     var refusal: String?
     func pollRefusal(conversationID: Int) -> String? { refusal }
+    var notConfirmed = false
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool { notConfirmed }
 
     var createAnswer: U3ChatLiveOutcome = .failed
     private(set) var createCalls = 0
@@ -460,15 +485,46 @@ private func waitUntil(_ condition: () -> Bool) async {
 @Test func aFailedMessageCanBeSentAgainOrRemoved() async {
     let data = FakeChatData()
     data.latestPages = [page([])]
-    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed)]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: "内容违规")]
     let (store, box) = await openStore(data)
     #expect(await store.send("x") == .failed)
+    #expect(store.refusal(store.pending[0].localID) == "内容违规")
     #expect(store.pending.map(\.state) == [.failed])
     #expect(box.messages.last?.failed == true)
     #expect(store.unconfirmed.isEmpty)
     store.discard(store.pending[0].localID)
     #expect(store.pending.isEmpty)
     #expect(box.messages.isEmpty)
+}
+
+/// QA-523: 重新发送 refused again shows its own reason; a retry that never reached the server keeps the last one.
+@MainActor
+@Test func aSecondRefusalShowsItsOwnReason() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: "内容审核服务繁忙，请稍后重试")]
+    data.retryAnswers = [U3ChatLiveSend(clientID: nil, result: .failed, reason: "内容违规"), U3ChatLiveSend(clientID: nil, result: .failed)]
+    let (store, _) = await openStore(data)
+    #expect(await store.send("x") == .failed)
+    let id = store.pending[0].localID
+    #expect(store.refusal(id) == "内容审核服务繁忙，请稍后重试")
+    await store.retry(id)
+    #expect(store.refusal(id) == "内容违规")
+    await store.retry(id)
+    #expect(store.refusal(id) == "内容违规")
+}
+
+/// QA-523: only a short Chinese sentence is shown; anything else leaves the page's own line.
+@MainActor
+@Test func aLongOrEnglishOrRawReasonIsNotShown() async {
+    for reason in [String(repeating: "长", count: 81), "Message refused", "发送失败 NullPointerException", "Error 500 失败", " "] {
+        let data = FakeChatData()
+        data.latestPages = [page([])]
+        data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: reason)]
+        let (store, _) = await openStore(data)
+        #expect(await store.send("x") == .failed)
+        #expect(store.refusal(nil) == nil)
+    }
 }
 
 @MainActor
@@ -661,6 +717,23 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     data.releaseVote()
     #expect(await pending.value == nil)
     #expect(store.polls.isEmpty)
+}
+
+/// community-1226: a vote or an end whose answer was lost is "not confirmed", never "failed"; a refused one is failed.
+@MainActor
+@Test func aVoteOrEndWithoutAnAnswerIsNotConfirmed() async {
+    let data = FakeChatData()
+    let store = await openPollStore(data, poll: groupPoll(canClose: true))
+    data.notConfirmed = true
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == false)
+    #expect(store.pollNotConfirmed)
+    #expect(data.votes.count == 1)
+    data.notConfirmed = false
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == false)
+    #expect(!store.pollNotConfirmed)
+    data.notConfirmed = true
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == false)
+    #expect(store.pollNotConfirmed)
 }
 
 @MainActor
@@ -1434,4 +1507,153 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatBarLine.limit(page: 402, buttons: 3) == 150)
     #expect(L06ChatBarLine.limit(page: 0, buttons: 2) == L06ChatBarLine.limit(page: 375, buttons: 2))
     #expect(L06ChatBarLine.limit(page: 100, buttons: 3) == 44)
+}
+
+@MainActor
+@Test func aGroupChatReadAsClosedIsReadOnly() async {
+    // 12-26: a closed group kept its composer and 打个招呼, whose sends `send()` dropped without a word.
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜行群", peerID: nil, muted: false)
+    data.latestPages = [.failed(.closed)]
+    let (store, box) = await openStore(data, kind: .group)
+    #expect(box.phase == "ended")
+    #expect(store.readOnlyLine == CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only"))
+    #expect(await store.send("hi") == nil)
+    #expect(data.sentTexts.isEmpty)
+}
+
+// MARK: - System cards (server-notices-1226)
+
+@MainActor
+@Test func systemCardsKeepTheirTargetAndSayWhatToDoNext() {
+    let notice = U3ChatLiveCard(kind: .other, title: "场次取消通知", lines: ["“夜行”已取消。"], topicID: nil, target: .ticketWallet)
+    let cancelled = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 70, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(notice), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(cancelled.kind == .card)
+    #expect(cancelled.opens == .ticketWallet)
+    #expect(cancelled.topicID == nil)
+
+    let review = U3ChatLiveCard(kind: .other, title: "审核未通过", lines: ["原因：x\n第二行"], topicID: nil, target: .post(41),
+                                followUp: "请通过客服提供审核任务编号补充材料。", taskNumber: 77)
+    let bubble = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 71, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(review), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(bubble.opens == .post(41))
+    #expect(bubble.detail?.zh == "原因：x 第二行\n请通过客服提供审核任务编号补充材料。 任务编号 77")
+    #expect(bubble.detail?.en == "原因：x 第二行\n请通过客服提供审核任务编号补充材料。 Task no. 77")
+
+    // Without a follow-up or task number nothing is added; without an id nothing opens.
+    let plain = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil)
+    let quiet = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 72, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(plain), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(quiet.detail == nil)
+    #expect(quiet.opens == nil)
+    let numberOnly = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 5)
+    #expect(U3ChatLiveStore.nextStep(numberOnly) == CheinCopy(zh: "任务编号 5", en: "Task no. 5"))
+    #expect(U3ChatLiveStore.nextStep(U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 0)) == nil)
+}
+
+// chat2-1226 (FN F-im row 49): opening an official notice's card counts one click for its `bcId`, nothing else does.
+@MainActor
+@Test func aNoticeCardCarriesItsBroadcastAndCountsWhenOpened() async {
+    let card = U3ChatLiveCard(kind: .other, title: "活动变更", lines: [], topicID: nil, target: .activity(5), broadcastID: 91)
+    let notice = U3ChatLiveMessage(id: 70, sender: peer, body: .card(card), sentAt: nil)
+    #expect(U3ChatLiveStore.bubble(notice, conversationID: 7, kind: .direct).noticeID == 91)
+    let plain = U3ChatLiveCard(kind: .other, title: "活动变更", lines: [], topicID: nil, target: .activity(5))
+    #expect(U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 71, sender: peer, body: .card(plain), sentAt: nil), conversationID: 7, kind: .direct).noticeID == nil)
+    #expect(U3ChatLiveCard(kind: .other, title: "x", lines: [], topicID: nil, broadcastID: 0).broadcastID == nil)
+
+    let data = FakeChatData()
+    data.latestPages = [page([notice])]
+    let (store, _) = await openStore(data)
+    store.noticeOpened(91)
+    for _ in 0..<5 { await Task.yield() }
+    #expect(data.noticeClicks == [91])
+    store.noticeOpened(0)
+    for _ in 0..<5 { await Task.yield() }
+    #expect(data.noticeClicks == [91])
+}
+
+// chat2-1226 (FN F-im row 22): 我的举报 shows the server's count of new report updates, and no figure without one.
+@MainActor
+@Test func theReportEntryShowsTheServerCountOnly() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "通知")])]
+    let (store, _) = await openStore(data)
+    #expect(store.reportUnread == nil)
+    data.unreadReports = 3
+    await store.readReportUnread()
+    #expect(store.reportUnread == 3)
+    data.unreadReports = nil
+    await store.readReportUnread()
+    #expect(store.reportUnread == nil)
+    #expect(L06ChatView.reportLabel(nil) == CheinCopy(zh: "我的举报", en: "My reports"))
+    #expect(L06ChatView.reportLabel(2) == CheinCopy(zh: "我的举报，2 条新进度", en: "My reports, 2 new updates"))
+}
+
+// requests-1226 (#1429 wish 1): the server's request state draws the bar; one tap sends one decision; only the server's
+// code 200 takes the bar away; a refusal keeps it and its sentence; no answer reads the chat again.
+@MainActor
+@Test func aMessageRequestIsDecidedOnceAndOnlyTheServerTakesTheBarAway() async {
+    let data = FakeChatData()
+    data.requestState = .incoming
+    data.latestPages = [page([text(1, "你好")]), page([text(1, "你好")]), page([text(1, "你好")])]
+    let (store, box) = await openStore(data)
+    #expect(store.request == .incoming)
+    #expect(box.request)
+
+    var answers: [U3ChatLiveRequestAnswer] = []
+    data.requestAnswers = [.refused(reason: "消息请求状态已变化，请刷新后重试", changed: true)]
+    store.decideRequest(accept: true) { answers.append($0) }
+    store.decideRequest(accept: true) { answers.append($0) }
+    for _ in 0..<20 { await Task.yield() }
+    #expect(data.decisions == [true])
+    #expect(answers == [.refused(reason: "消息请求状态已变化，请刷新后重试", changed: true)])
+    #expect(box.request)
+    #expect(data.latestCalls.count == 2)
+
+    data.requestAnswers = [.done]
+    store.decideRequest(accept: true) { answers.append($0) }
+    for _ in 0..<20 { await Task.yield() }
+    #expect(data.decisions == [true, true])
+    #expect(answers.last == .done)
+    #expect(data.latestCalls.count == 3)
+    #expect(store.request == U3ChatLiveRequest.none)
+    #expect(!box.request)
+    #expect(box.gateSent == nil)
+
+    // The sender's side: 等待对方接受 from the server's word alone.
+    data.requestState = .waiting
+    store.push()
+    #expect(box.gateSent == true)
+    #expect(!box.request)
+}
+
+// requests-1226 (#1429 wish 2): 查看生成时记录 reads the current record of the card's task; 重试 only when it can change.
+@MainActor
+@Test func theReviewLogReadsTheTaskAndRetriesOnlyWhenItCanChange() async {
+    let card = U3ChatLiveCard(kind: .other, title: "审核未通过", lines: ["含广告"], topicID: nil, taskNumber: 88, reviewTask: 88)
+    let message = U3ChatLiveMessage(id: 80, sender: peer, body: .card(card), sentAt: nil)
+    #expect(U3ChatLiveStore.bubble(message, conversationID: 7, kind: .direct).reviewTask == 88)
+    #expect(U3ChatLiveCard(kind: .other, title: "x", lines: [], topicID: nil, reviewTask: 0).reviewTask == nil)
+
+    let data = FakeChatData()
+    data.latestPages = [page([message])]
+    let (store, _) = await openStore(data)
+    #expect(store.offersReviewLog)
+    let log = U3ChatLiveReviewLog(status: "审核未通过", steps: [.init(time: "2026-12-26 09:40", label: "审核未通过", reason: "含广告")])
+    data.reviewReads = [.failed(reason: nil, retry: true), .loaded(log)]
+    store.openReview(taskID: 88, title: CheinCopy(zh: "审核未通过", en: "审核未通过"), lines: [], chinese: true)
+    #expect(store.review?.phase == .loading)
+    for _ in 0..<10 { await Task.yield() }
+    #expect(store.review?.phase == .failed(reason: nil, retry: true))
+    store.retryReview(chinese: true)
+    for _ in 0..<10 { await Task.yield() }
+    #expect(store.review?.phase == .ready(log))
+    #expect(data.reviewTasks == [88, 88])
+
+    data.reviewReads = [.failed(reason: "无权查看该审批记录", retry: false)]
+    store.openReview(taskID: 88, title: CheinCopy(zh: "x", en: "x"), lines: [], chinese: true)
+    for _ in 0..<10 { await Task.yield() }
+    store.retryReview(chinese: true)
+    for _ in 0..<10 { await Task.yield() }
+    #expect(data.reviewTasks == [88, 88, 88])
+    #expect(L06ChatView.reviewFailureLine("无权查看该审批记录", retry: false) == CheinCopy(zh: "无权查看该审批记录", en: "This record can't be read."))
+    #expect(L06ChatView.reviewFailureLine("java.lang.Exception", retry: true).zh == "网络异常，审核记录没有加载")
 }

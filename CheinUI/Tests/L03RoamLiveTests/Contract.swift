@@ -148,7 +148,10 @@ enum L03RoamLiveContract {
     #expect(free.nameUnderRail(CGPoint(x: 360, y: 300), half: 44, width: 402))
     #expect(free.nameUnderRail(CGPoint(x: 200, y: 300), half: 44, width: 402) == false)
     #expect(free.nameUnderRail(CGPoint(x: 360, y: 700), half: 44, width: 402) == false)
-    #expect(L03MapFreeArea.walk.nameUnderRail(CGPoint(x: 400, y: 300), half: 44, width: 402) == false)
+    // The walk has its side column too (12-26): the map keeps clear of it.
+    #expect(L03MapFreeArea.walk.nameUnderRail(CGPoint(x: 400, y: 300), half: 44, width: 402))
+    #expect(L03MapFreeArea.walk.insets.trailing == 64)
+    #expect(L03MapFreeArea.card.insets.trailing == 0)
     #expect(L03WalkMapScene(track: [], fix: nil, places: []).free == .walk)
     #expect(L03MapFreeArea.walk.insets.top == 164)
 }

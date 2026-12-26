@@ -110,7 +110,8 @@ public protocol U3ChannelLiveData: AnyObject, Sendable {
     var accountKey: String { get }
     func clubs() async -> U3ChannelLiveRead<[U3ChannelLiveClub]>
     func chats() async -> U3ChannelLiveRead<[U3ChannelLiveChat]>
-    /// The writes answer true only when the server's answer proves the change.
+    /// The writes answer true only when the server's answer proves the change. False is not a refusal: the store reads the
+    /// list back before it says the change failed.
     func markRead(chatID: Int) async -> Bool
     func setMuted(_ muted: Bool, chatID: Int) async -> Bool
     /// Takes the chat out of this person's list; a new message brings it back.
@@ -252,6 +253,23 @@ enum U3ChannelLiveRules {
 
 // MARK: - Store
 
+/// What a mark, mute or delete came to. `unconfirmed`: no answer and no list to read it from, so neither done nor failed.
+/// `gone`: another person is on the page now, so nothing is said.
+enum U3ChannelLiveWrite: Equatable {
+    case done
+    case refused
+    case unconfirmed
+    case gone
+
+    /// Several rows at once: the least certain result is the one said.
+    static func worst(_ one: U3ChannelLiveWrite, _ two: U3ChannelLiveWrite) -> U3ChannelLiveWrite {
+        let order: [U3ChannelLiveWrite] = [.done, .refused, .unconfirmed, .gone]
+        let a: Int = order.firstIndex(of: one) ?? 0
+        let b: Int = order.firstIndex(of: two) ?? 0
+        return order[max(a, b)]
+    }
+}
+
 /// The page's lists. They stay while the app runs, so the page opens with what it showed last and reads again behind it;
 /// another account starts empty.
 @MainActor
@@ -356,43 +374,69 @@ final class U3ChannelLiveStore: ObservableObject {
         edit(id) { $0.unread = 0 }
     }
 
-    // MARK: Writes: shown at once, put back when the server does not confirm
+    // MARK: Writes: shown at once, then settled by the server's answer or by the list read back
 
-    func markRead(_ id: Int) async -> Bool {
-        guard let chat = chats?.first(where: { $0.id == id }) else { return false }
-        guard chat.unread > 0 else { return true }
-        return await write(change: { edit(id) { $0.unread = 0 } }, undo: { edit(id) { $0.unread = max($0.unread, chat.unread) } }) {
+    func markRead(_ id: Int) async -> Bool { await markReadOutcome(id) == .done }
+    func setMuted(_ muted: Bool, _ id: Int) async -> Bool { await setMutedOutcome(muted, id) == .done }
+    func remove(_ id: Int) async -> Bool { await removeOutcome(id) == .done }
+
+    func markReadOutcome(_ id: Int) async -> U3ChannelLiveWrite {
+        guard let chat = chats?.first(where: { $0.id == id }) else { return .refused }
+        guard chat.unread > 0 else { return .done }
+        return await write(id, change: { edit(id) { $0.unread = 0 } },
+                           undo: { edit(id) { $0.unread = max($0.unread, chat.unread) } },
+                           applied: { (row: U3ChannelLiveChat?) -> Bool in row != nil && row?.unread == 0 }) {
             await $0.markRead(chatID: id)
         }
     }
 
-    func setMuted(_ muted: Bool, _ id: Int) async -> Bool {
-        guard let chat = chats?.first(where: { $0.id == id }) else { return false }
-        guard chat.muted != muted else { return true }
-        return await write(change: { edit(id) { $0.muted = muted } }, undo: { edit(id) { $0.muted = chat.muted } }) {
+    func setMutedOutcome(_ muted: Bool, _ id: Int) async -> U3ChannelLiveWrite {
+        guard let chat = chats?.first(where: { $0.id == id }) else { return .refused }
+        guard chat.muted != muted else { return .done }
+        return await write(id, change: { edit(id) { $0.muted = muted } }, undo: { edit(id) { $0.muted = chat.muted } },
+                           applied: { (row: U3ChannelLiveChat?) -> Bool in row?.muted == muted }) {
             await $0.setMuted(muted, chatID: id)
         }
     }
 
-    func remove(_ id: Int) async -> Bool {
-        guard let chat = chats?.first(where: { $0.id == id }) else { return false }
-        return await write(change: { self.chats?.removeAll { $0.id == id } }, undo: {
+    func removeOutcome(_ id: Int) async -> U3ChannelLiveWrite {
+        guard let chat = chats?.first(where: { $0.id == id }) else { return .refused }
+        return await write(id, change: { self.chats?.removeAll { $0.id == id } }, undo: {
             if self.chats?.contains(where: { $0.id == id }) == false { self.chats?.append(chat) }
-        }) { await $0.remove(chatID: id) }
+        }, applied: { (row: U3ChannelLiveChat?) -> Bool in row == nil }) { await $0.remove(chatID: id) }
     }
 
-    private func write(change: () -> Void, undo: () -> Void, send: (any U3ChannelLiveData) async -> Bool) async -> Bool {
-        guard let data = source() else { return false }
+    /// A write the source does not confirm is not taken as refused: the server may have applied it. The list is read back
+    /// once; the row there decides. Without a list (timeout, offline, 5xx) the change stays shown and is `.unconfirmed`,
+    /// and the next open reads again.
+    private func write(_ id: Int, change: () -> Void, undo: () -> Void, applied: (U3ChannelLiveChat?) -> Bool,
+                       send: (any U3ChannelLiveData) async -> Bool) async -> U3ChannelLiveWrite {
+        guard let data = source() else { return .refused }
         let person = account
         writing += 1
         edits += 1
         change()
         let done = await send(data)
-        guard account == person else { return false }
+        follow()
+        guard account == person else { return .gone }
+        if done {
+            writing = max(0, writing - 1)
+            edits += 1
+            return .done
+        }
+        let back = await data.chats()
+        follow()
+        guard account == person else { return .gone }
         writing = max(0, writing - 1)
         edits += 1
-        if !done { undo() }
-        return done
+        guard case .loaded(let list) = back else {
+            readAt = nil
+            return .unconfirmed
+        }
+        let row: U3ChannelLiveChat? = list.first(where: { $0.id == id })
+        if applied(row) { return .done }
+        undo()
+        return .refused
     }
 
     private func edit(_ id: Int, _ change: (inout U3ChannelLiveChat) -> Void) {

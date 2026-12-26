@@ -23,3 +23,13 @@ import Testing
     #expect(!L01LoginFixture.isPassword("normal"))
 }
 #endif
+
+@Test func codeHelpNamesAppleOnlyWithItsButton() {
+    #expect(L01SignInForm.codeHelp(apple: true).zh.contains("Apple") && L01SignInForm.codeHelp(apple: true).en.contains("Apple"))
+    #expect(!L01SignInForm.codeHelp(apple: false).zh.contains("Apple") && !L01SignInForm.codeHelp(apple: false).en.contains("Apple"))
+}
+
+@Test func getCodeShowsTheWaitForAnotherNumber() {
+    #expect(L01SignInForm.sendTitle(wait: 0) == CheinCopy(zh: "获取验证码", en: "Get code"))
+    #expect(L01SignInForm.sendTitle(wait: 45) == CheinCopy(zh: "获取验证码 00:45", en: "Get code 00:45"))
+}

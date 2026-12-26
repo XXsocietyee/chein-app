@@ -491,6 +491,38 @@ final class RegistrationUIFlowTests: XCTestCase {
         XCTAssertEqual(service.creates.count, 1)
         XCTAssertFalse(flow.canReadStatus)
     }
+    /// QA-533 (c): a sign-up of event 7 without an answer keeps 7 locked, not event 8.
+    func testUnknownSignupOfOneEventLeavesAnotherEventOpen() async throws {
+        let service = UIRegistrationService(), reader = UIRegistrationParticipants()
+        service.createError = URLError(.timedOut)
+        let flow = try makeFlow(service, reader: reader)
+        await ready(flow); XCTAssertTrue(flow.prepareConfirmation()); await flow.confirm()
+        guard case .outcomeUnknown = flow.creationState else { return XCTFail("No answer is unknown") }
+        flow.leave()
+        let other = RegistrationUIFlow(activity: try makeActivity(id: 8), coordinator: flow.coordinator,
+            currentIdentity: { reader.identity }, quoteEnabled: true, creationPolicy: .offlineFixture)
+        other.open()
+        XCTAssertFalse(other.retainedForAnotherActivity)
+        XCTAssertTrue(other.canEdit)
+        XCTAssertEqual(other.creationState, .idle)
+        await other.requestQuote()
+        XCTAssertEqual(service.quotes.last?.ownerID, 8)
+        flow.open()
+        guard case .outcomeUnknown = flow.creationState else { return XCTFail("Event 7 keeps its own lock") }
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// QA-533 (d): a refused sign-up keeps the server's sentence for the page, also while it stays unknown.
+    func testRefusedSignupKeepsTheServerSentence() async throws {
+        let service = UIRegistrationService(), reader = UIRegistrationParticipants()
+        service.createError = RegistrationResponseFailure(code: 500, message: "票种已售罄")
+        let flow = try makeFlow(service, reader: reader)
+        await ready(flow); XCTAssertTrue(flow.prepareConfirmation()); await flow.confirm()
+        XCTAssertEqual(flow.createRefusal?.message, "票种已售罄")
+        guard case .outcomeUnknown = flow.creationState else { return XCTFail("No receipt read here: still unknown") }
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
     func testRetainedOtherActivityIsBlockedRatherThanSilentlyReplaced() async throws {
         let service = UIRegistrationService(), reader = UIRegistrationParticipants()
         let flow = try makeFlow(service, reader: reader)

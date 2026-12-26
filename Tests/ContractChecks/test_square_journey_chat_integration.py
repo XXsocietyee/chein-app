@@ -7,7 +7,12 @@ class SquareJourneyChatIntegration(unittest.TestCase):
  def test_normal_square_route_observes_session(self):
   s=read('App/SessionSquareBrowserView.swift')
   for x in ['@ObservedObject var session: AppSession','.id(session.sessionRevision)','session.squareWorkspace()','session.squareGovernance()']:self.assertIn(x,s)
-  self.assertIn('SessionSquareBrowserView(session: session',read('App/SessionHomeFeedView.swift'))
+  # PR #179 (be3b3ed6c) took the square block off the old App home; the App square page is now reached as the MP page
+  # pages/square/list/index (a landed link), still handed the observed session.
+  self.assertNotIn('SessionSquareBrowserView(',read('App/SessionHomeFeedView.swift'))
+  screen=read('App/MPReviewedPageScreen.swift')
+  case=screen.split('case "pages/square/list/index":',1)[1].split('\n        case ',1)[0]
+  self.assertIn('SessionSquareBrowserView(session: session, onClose: nil, onSignIn: { signIn() }, embedsNavigationStack: false)',case)
  def test_workspace_private_storage_and_grants_off(self):
   s=read('App/AppSession.swift');self.assertIn('SquareWorkspaceSecureStorage(scope: storageScope)',s)
   self.assertIn('model.session == identity',s);self.assertIn('self.currentSquareWorkspaceSession == identity',s)
@@ -43,10 +48,32 @@ class SquareJourneyChatIntegration(unittest.TestCase):
   for x in ['case journeyContent','case squareWorkspace = "square-workspace"','JourneyContentFixtureHostView()','SquareWorkspaceFixtureHost()']:self.assertIn(x,s)
  def test_real_bilingual_catalog_contains_all_packet_entries(self):
   actual=json.loads(read('Resources/Localizable.xcstrings'))['strings'];root='docs/square-journey-chat/packets/'
+  # Reworded on purpose in the plain-words passes (859729b4f and before); the frozen packets keep the old words.
+  # Each such key still exists in both languages, keeps the other language as packed, and holds exactly this wording.
+  reworded={
+   ('squareWorkspace.proofReady','zh-Hans'):'已上传',
+   ('squareWorkspace.acknowledged','zh-Hans'):'已提交，发布状态待确认',
+   ('journey.exhausted','en'):'Exhausted. Find somewhere to rest first.',('journey.exhausted','zh-Hans'):'力竭了，先找地方休整',
+   ('journey.cost','en'):'Cost',('journey.cost','zh-Hans'):'代价',
+   ('journey.recover','en'):'Look up the original result',('journey.recover','zh-Hans'):'查询原检定结果',
+   ('journey.settle','en'):'Judge',('journey.settle','zh-Hans'):'判定',
+  }
+  seen=set()
   for file in ['native-square-workspace-new/docs/square-workspace-localizations.json','native-square-governance-new/Resources/SquareGovernanceLocalizations.fragment.json','native-shop-npc-new/Resources/ShopNPC.xcstrings']:
-   for k,v in json.loads(read(root+file))['strings'].items():self.assertEqual(actual[k],v,k)
+   for k,v in json.loads(read(root+file))['strings'].items():
+    if not any(key==k for key,_ in reworded):self.assertEqual(actual[k],v,k);continue
+    self.assertEqual({x:y for x,y in actual[k].items() if x!='localizations'},{x:y for x,y in v.items() if x!='localizations'},k)
+    self.assertEqual(set(actual[k]['localizations']),set(v['localizations']),k)
+    for lang,node in v['localizations'].items():
+     if (k,lang) in reworded:
+      self.assertEqual(actual[k]['localizations'][lang],{'stringUnit':{'state':'translated','value':reworded[(k,lang)]}},k);seen.add((k,lang))
+     else:self.assertEqual(actual[k]['localizations'][lang],node,k)
   for k,langs in json.loads(read(root+'native-journey-checks-new/docs/localizations.json')).items():
-   for lang,value in langs.items():self.assertEqual(actual[k]['localizations'][lang]['stringUnit']['value'],value)
+   for lang,value in langs.items():
+    expected=reworded.get((k,lang),value)
+    if (k,lang) in reworded:seen.add((k,lang))
+    self.assertEqual(actual[k]['localizations'][lang]['stringUnit']['value'],expected)
+  self.assertEqual(seen,set(reworded))
  def test_merchant_and_node_identity_domains_stay_separate(self):
   self.assertNotIn('npcDestination:',read('App/AppSession.swift'))
   s=read('Core/ShopNPCHTTP.swift');self.assertNotIn('bizId',s);self.assertNotIn('merchantId',s)

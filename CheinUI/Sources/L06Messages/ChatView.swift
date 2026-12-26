@@ -27,6 +27,12 @@ struct L06Bubble: Identifiable, Equatable {
     var cover: URL? = nil
     /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
     var invite: L06TeamInvite? = nil
+    /// A live system card: the page its server id names (`U3ChatLiveCard.target`).
+    var opens: U3ChatLiveTarget? = nil
+    /// A live official notice card: its `bcId`, counted when the card is opened.
+    var noticeID: Int? = nil
+    /// A live review result card: the task whose current record 查看生成时记录 reads (`U3ChatLiveCard.reviewTask`).
+    var reviewTask: Int? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -60,6 +66,8 @@ struct L06ChatView: View {
     @StateObject var live: U3ChatLiveStore
     /// The poll form (a real group only), with the poll it opened for, taken once at the tap.
     @State var pollForm: L06ChatPollSheet?
+    /// Bumped each time the page shows, so the system chat reads its 我的举报 count again.
+    @State var reportReads = 0
     @State var sheet: L06ChatSheet?
     @State var sheetQuery = ""
     @State var jump: String?
@@ -328,7 +336,16 @@ struct L06ChatView: View {
         }
     }
 
-    var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }
+    var opensAtEnd: Bool {
+        Self.opensAtEnd(system: isSystem, live: live.isOn, phase: model.phase, empty: model.messages.isEmpty)
+    }
+
+    /// Where the list opens. QA-566: a chat without messages (a live room or chat reads as "normal") opens at the top,
+    /// so its welcome and 还没有消息 start whole under the title even when the largest text makes them taller than the page.
+    nonisolated static func opensAtEnd(system: Bool, live: Bool, phase: String, empty: Bool) -> Bool {
+        if empty { return false }
+        return !(system && !live || phase == "empty")
+    }
 
     var messageScroll: some View {
         ScrollViewReader { proxy in
@@ -532,9 +549,9 @@ struct L06ChatView: View {
             HStack(spacing: CheinRadius.xs) {
                 L06Label(CheinCopy(zh: "我的举报", en: "My reports"))
                 Spacer()
-                // The sample's one new update; the server sends no such count.
-                if !live.isOn {
-                    Text("1")
+                // Live: the server's count of new report updates; the sample shows its one.
+                if let count = reportBadge {
+                    Text(count > 99 ? "99+" : "\(count)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
                         .frame(minWidth: CheinRadius.m + 4, minHeight: CheinRadius.m + 4)
@@ -553,8 +570,20 @@ struct L06ChatView: View {
         .padding(.top, CheinRadius.xs / 2)
         .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text((live.isOn ? CheinCopy(zh: "我的举报", en: "My reports") : CheinCopy(zh: "我的举报，1 条新进度", en: "My reports, 1 new update")).text(lang)))
+        .accessibilityLabel(Text(Self.reportLabel(reportBadge).text(lang)))
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The figure on 我的举报: nil = none (no new update, or the server did not say).
+    var reportBadge: Int? {
+        guard live.isOn else { return 1 }
+        guard let count = live.reportUnread, count > 0 else { return nil }
+        return count
+    }
+
+    static func reportLabel(_ count: Int?) -> CheinCopy {
+        guard let count else { return CheinCopy(zh: "我的举报", en: "My reports") }
+        return CheinCopy(zh: "我的举报，\(count) 条新进度", en: count == 1 ? "My reports, 1 new update" : "My reports, \(count) new updates")
     }
 
     // MARK: - IM rows
@@ -672,9 +701,16 @@ struct L06ChatView: View {
                 if parts.count > 1 {
                     L06Label(parts[1], style: .footnote, color: L06ChatInk.secondary)
                 }
-                if !live.isOn || bubble.topicID != nil {
+                if !live.isOn || bubble.topicID != nil || bubble.opens != nil {
                     CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary, haptic: .selection) {
                         openCard(bubble)
+                    }
+                }
+                // chat.js / _shared.js `openReview`: the review card's own button opens 生成时记录.
+                if live.isOn, let task = bubble.reviewTask, live.offersReviewLog {
+                    CheinButton(CheinCopy(zh: "查看生成时记录", en: "View the record").text(lang), kind: .secondary, haptic: .selection) {
+                        live.openReview(taskID: task, title: bubble.text, lines: parts, chinese: lang == .zh)
+                        sheet = .review
                     }
                 }
             }
@@ -713,7 +749,6 @@ struct L06ChatView: View {
         return HStack(alignment: mine ? .center : .top, spacing: mine ? 9 : 4) {
             if mine {
                 Spacer(minLength: CheinSpace.sectionTop)
-                sendState(bubble)
             } else {
                 profileFace(bubble, size: 34, label: name(bubble.author))
             }
@@ -725,6 +760,12 @@ struct L06ChatView: View {
                     quoteChip(replyTo)
                 }
                 pressable(bubble) { bubbleBody(bubble) }
+                    // QA-523: beside the bubble itself; the column around a short bubble is wider.
+                    .overlay(alignment: .leading) {
+                        if mine {
+                            sendState(bubble).alignmentGuide(.leading) { $0.width }
+                        }
+                    }
                 reactRow(bubble, room: false)
                 if mine, bubble.id == lastMineID, !bubble.sending, !bubble.failed {
                     L06Label(L06UnservedGate.showsReadMark(read: bubble.read) ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: L06ChatInk.muted)
@@ -1524,10 +1565,12 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var composerBody: some View {
-        if kind == .direct, model.request {
+        if kind == .direct, model.request, !(live.isOn && live.blockedByMe == true) {
             L06IMRequests.Decision(name: peerName.text(lang), accept: acceptRequest, delete: deleteRequest, block: blockRequest) {
-                session.report(CheinCopy(zh: "对方", en: "them"))
+                if live.isOn { reportLive(messageID: nil) } else { session.report(CheinCopy(zh: "对方", en: "them")) }
             }
+            // One tap, one request: the bar waits for the server's answer.
+            .disabled(live.isOn && live.busy)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if kind == .direct, model.gateSent == true {
             L06IMRequests.SenderNote(sent: true)
@@ -1734,6 +1777,7 @@ struct L06ChatView: View {
                 .padding(.leading, CheinRadius.s + 2)
                 .padding(.vertical, CheinRadius.xs + 3)
                 .frame(minHeight: CheinHit.minimum)
+                .l06FieldTap($fieldFocused)
                 .accessibilityLabel(Text(CheinCopy(zh: "消息内容", en: "Message content").text(lang)))
                 .onChange(of: model.draft) { old, new in draftChanged(old: old, new: new) }
             Button { sheet = .emoji } label: {
@@ -1974,18 +2018,21 @@ struct L06ChatView: View {
     // MARK: stranger-DM request (recipient side)
 
     func acceptRequest() {
+        if live.isOn { decideLiveRequest(accept: true); return }
         withAnimation(CheinMotion.sheet) { model.request = false }
         session.toast("已接受，现在可以聊天了", "Accepted. You can chat now", haptic: .success)
     }
 
     func deleteRequest() {
         session.ask(CheinCopy(zh: "删除这条消息请求？", en: "Delete this message request?"), message: CheinCopy(zh: "对方不会收到通知。", en: "They won't be notified."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+            if live.isOn { decideLiveRequest(accept: false); return }
             session.back()
             session.toast("已删除请求", "Request deleted")
         }
     }
 
     func blockRequest() {
+        if live.isOn { confirmLiveBlock(); return }
         let person = peerName
         session.ask(CheinCopy(zh: "拉黑\(person.zh)？", en: "Block \(person.en)?"), message: CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
             withAnimation(CheinMotion.sheet) {
@@ -2055,7 +2102,9 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var reviewSheet: some View {
-        if model.phase == "review-loading" {
+        if live.isOn {
+            liveReviewSheet
+        } else if model.phase == "review-loading" {
             ProgressView().tint(CheinColor.textSecondary)
             L06Label(CheinCopy(zh: "正在读取当前审核记录…", en: "Reading this review record…"), style: .footnote, color: CheinColor.textSecondary)
         } else {

@@ -37,14 +37,22 @@ MISSING_FIELDS = [
     "commentNick",
     "commentText",
     "sportSubtitle",
-    "isFollowTheUser",
 ]
+# Decoded since (34e1db3a4, square feed list follow +): the note still lists it; the decoder keeps it optional,
+# nil when the row omits it, never a guessed 0.
+DECODED_FIELDS = {
+    "isFollowTheUser": ("public let isFollowTheUser: Int?",
+                        'let follow = post.first("isFollowTheUser", "is_follow_the_user")\n        isFollowTheUser = follow.isNull ? nil : follow.number'),
+}
 
 
 # social.portfolio.preview shares the words 查看大图 (cy-profile index.wxml:521).
 # Square detail's own image label (pages/square/detail/index.wxml:95) is still missing.
 # im.reportPeer.pickHeader is the IM peer-report sheet (选择举报原因); square detail's own report picker is still missing.
-UNRELATED_KEYS = {"ui.cloud05.admission.more", "share.title", "share.entry", "social.portfolio.preview", "im.reportPeer.pickHeader"}
+# club.channel.moreActions (club channel menu) and playGuide.menu.more (play guide menu) share the words 更多操作 too;
+# square detail's own ⋯ still has no such label (checked below that the view does not use either key).
+UNRELATED_KEYS = {"ui.cloud05.admission.more", "share.title", "share.entry", "social.portfolio.preview", "im.reportPeer.pickHeader",
+                  "club.channel.moreActions", "playGuide.menu.more"}
 
 
 def catalog_values():
@@ -75,7 +83,13 @@ class SquareDetailPageReadyContract(unittest.TestCase):
         for field in MISSING_FIELDS:
             self.assertIn("- %s" % field, note)
             self.assertNotIn(field, DECODER.read_text(encoding="utf-8"))
+        for field, lines in DECODED_FIELDS.items():
+            self.assertIn("- %s" % field, note)
+            for line in lines:
+                self.assertIn(line, DECODER.read_text(encoding="utf-8"))
         view = VIEW.read_text(encoding="utf-8")
+        for key in ("club.channel.moreActions", "playGuide.menu.more"):
+            self.assertNotIn('"%s"' % key, view)
         self.assertIn("SquareCountDisplay.text(post.likeCount)", view)
         self.assertIn("SquareDetailPageModel.emptyCommentsTitleKey", view)
         # visual-parity-2: empty comments show only 还没有评论 (the mini-program dropped the detail line).

@@ -186,4 +186,43 @@ final class ProfileOrderHistoryFilterTests: XCTestCase {
         XCTAssertEqual(ProfileOrderHistoryClock.end("2026-10-11"), OrderLifecycleTime.date("2026-10-11")?.addingTimeInterval(86_399.999))
         XCTAssertEqual(ProfileOrderHistoryClock.end("2026-10-11 10:00:00"), OrderLifecycleTime.date("2026-10-11 10:00:00"))
     }
+
+    /// QA-584 (server chengyin #991 `playStartedAt`): started = a scan or the newest one-tap run. Words and the timeline
+    /// only; `historyState` (which feeds 申请退款 / 取消报名) reads the scan alone, so it does not move.
+    func testPlayStartedAtIsAWordNeverAMoneyState() throws {
+        let window = #""registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-12-01"}"#
+        let scan = #","firstSuccessfulScanAt":"2026-10-10 12:00:00""#
+        let play = #","playStartedAt":"2026-10-10 13:00:00""#
+        // Neither: exactly as before.
+        let neither = try order(window)
+        XCTAssertNil(neither.historyFacts.playStartedAt)
+        XCTAssertEqual(neither.historyState(now: now), .notStarted)
+        XCTAssertEqual(neither.historyTagKey(now: now), "orderLifecycle.state.passReady")
+        XCTAssertFalse(neither.sourceTimeline(now: now).contains { $0.id == "play_started" || $0.id == "first_scan" })
+        // Only the scan: as before.
+        let scanned = try order(window + scan)
+        XCTAssertEqual(scanned.historyState(now: now), .inProgress)
+        XCTAssertEqual(scanned.historyTagKey(now: now), "orderLifecycle.state.inProgress")
+        XCTAssertEqual(scanned.sourceTimeline(now: now).filter { $0.id == "first_scan" }.count, 1)
+        XCTAssertFalse(scanned.sourceTimeline(now: now).contains { $0.id == "play_started" })
+        // Only the play start: the state stays 未开始 for the money rules; the word, notice and timeline say started.
+        let started = try order(window + play)
+        XCTAssertEqual(started.historyState(now: now), .notStarted)
+        XCTAssertFalse(started.showsUnusedPass(now: now))
+        XCTAssertTrue(started.startedByPlayOnly(now: now))
+        XCTAssertEqual(started.historyTagKey(now: now), "orderLifecycle.state.inProgress")
+        XCTAssertEqual(started.stateNotice(now: now)?.tagKey, "orderLifecycle.state.inProgress")
+        let step = try XCTUnwrap(started.sourceTimeline(now: now).first { $0.id == "play_started" })
+        XCTAssertNil(step.time)
+        XCTAssertEqual(step.labelKey, "play.prep.start")
+        // Both: the scan decides, as before; no second step.
+        let both = try order(window + scan + play)
+        XCTAssertEqual(both.historyState(now: now), .inProgress)
+        XCTAssertFalse(both.startedByPlayOnly(now: now))
+        XCTAssertEqual(both.historyTagKey(now: now), "orderLifecycle.state.inProgress")
+        XCTAssertFalse(both.sourceTimeline(now: now).contains { $0.id == "play_started" })
+        // Another order kind never reads it (the server sends it only for a pass).
+        let ticket = try order(#""registrationStatus":2,"paymentStatus":2,"purchaseKind":3,"cmsTopic":{"startDate":"2026-10-20","endDate":"2026-10-21"}"# + play)
+        XCTAssertEqual(ticket.historyTagKey(now: now), "orderLifecycle.state.notStarted")
+    }
 }

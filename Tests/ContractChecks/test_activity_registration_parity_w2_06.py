@@ -45,31 +45,37 @@ class ActivityDetailParityTests(unittest.TestCase):
         # Ready body only. The page-level cancelled state reuses activity.detail.cancelled
         # and does not show the meta rows or 关于这场活动.
         fold = source.split("private func detailContent", 1)[1].split("private func moreInfoSections", 1)[0]
+        # Liquid Dark redesign (cd5a5c63a, ca5d68c11): full-bleed hero, then grouped dark cards in the same MP order.
         ordered(self, fold, (
-            "E1ActivityHero(summary:detail.summary)",
+            "activityFullBleedHero(detail.summary)",
             # mp-home r3: MP shows the cancelled notice right under the hero; r3 continue: the native info card and
             # static map (no MP counterpart) are gone, so the facts and 主题路线 follow directly.
             'accessibilityIdentifier("activity.detail.cancelled")',
             # continue 36: the 集合点 fact carries the shared static map snippet (level B), still inside the facts.
-            "ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail), onOpenLocation: directionsAction(detail),",
+            "ActivityDetailMetaSection(\n                    facts: ActivityDetailHeaderFacts(detail: detail),\n                    onOpenLocation: directionsAction(detail),",
             # continue 91: MP 主题路线 is the last activity-meta row, so the link is passed into the fact section.
-            "topicRoute: topicRouteDestination(detail))",
-            'Section("activity.about")',
-            "ActivityPeopleSection(people:",
+            "topicRoute: topicRouteDestination(detail)\n                )",
+            'CYGroupedSectionCard("activity.about")',
+            "ActivityPeopleSection(\n                            people:",
             "ActivityAssociatedPlaysSection(plays:",
-            'E1IconHeader(systemImage: "ticket"',
+            'CYGroupedSectionCard("activity.tickets")',
             'accessibilityIdentifier("activity.more.toggle")',
-            "if showsMoreInfo { moreInfoSections(detail) }",
+            "if showsMoreInfo {\n                    CYGroupedSectionCard {\n                        moreInfoSections(detail)",
         ))
+        # The cancelled notice is only drawn for a cancelled activity.
+        self.assertLess(fold.index("if detail.isCancelled {"), fold.index('accessibilityIdentifier("activity.detail.cancelled")'))
         # MP scene-play-activity-detail: activity-meta follows the cancellation notice and precedes 关于这场活动.
         self.assertLess(fold.index('accessibilityIdentifier("activity.detail.cancelled")'), fold.index("ActivityDetailMetaSection("))
-        self.assertLess(fold.index("ActivityDetailMetaSection("), fold.index('Section("activity.about")'))
+        self.assertLess(fold.index("ActivityDetailMetaSection("), fold.index('CYGroupedSectionCard("activity.about")'))
         # R7-PC-C1-7: 关于这场活动 stays in the first fold, above people, not behind 更多信息.
-        self.assertLess(source.index('Section("activity.about")'), source.index("ActivityPeopleSection(people:"))
+        self.assertLess(source.index('CYGroupedSectionCard("activity.about")'), source.index("ActivityPeopleSection("))
         more = source.split("private func moreInfoSections", 1)[1].split("private func profileAction", 1)[0]
         self.assertNotIn('Section("activity.about")', more)
+        self.assertNotIn('"activity.about"', more)
         self.assertNotIn("ActivityDetailMetaSection(", more)
-        meta = source.split("private struct ActivityDetailMetaSection")[1].split("enum ActivityLocationAccessibility", 1)[0]
+        # The footer pill and state button structs now sit between the meta section and ActivityLocationAccessibility.
+        meta = source.split("private struct ActivityDetailMetaSection")[1].split("private struct ActivityFooterPill", 1)[0]
+        self.assertNotIn("struct ", meta.split("\n", 1)[1].replace("private struct ActivityFooterPill", ""))
         # mp-home r3 continue 116 (OWNER GOAL P0, no placeholder as data): no category hides 分类; no place reads 位置待确认.
         for token in ('"activityParity.header.category"', 'if let categoryText = facts.categoryText {',
                       '"activityParity.header.meetingPoint"', 'case .mapOnly', 'case .unconfirmed',
@@ -80,7 +86,8 @@ class ActivityDetailParityTests(unittest.TestCase):
                       'accessibilityIdentifier("activity.detail.category")',
                       'accessibilityIdentifier("activity.detail.meetingPoint")',
                       'accessibilityIdentifier("activity.detail.registeredCount")',
-                      ".font(.body)"):
+                      # Liquid Dark: the body token of the design system (Dynamic Type) replaced .font(.body).
+                      ".cyText(.body)"):
             self.assertIn(token, meta)
         # mp-home r3 continue: MP 集合点 row is tappable (`openLocation`), so the one Button opens Maps.
         self.assertEqual(meta.count("Button("), 1)
@@ -88,9 +95,16 @@ class ActivityDetailParityTests(unittest.TestCase):
         self.assertIn('accessibilityHint(Text("activity.meetingPoint.openMaps"))', meta)
         self.assertEqual(meta.count("?? 0"), 1)  # only the MP UI-04 已报名 count; no other fact is defaulted to 0
         self.assertNotIn('"—"', meta)  # mp-home r3 continue 116: no fact row prints a bare dash
+        # The one-line glass caption on the map snippet repeats the 集合点 value that wraps in full in its meta row.
+        map_card = meta.split("private func standaloneMapCard(", 1)[1].split("@ViewBuilder private var meetingPointValue", 1)[0]
+        self.assertEqual(map_card.count("lineLimit"), 1)
+        self.assertIn("meetingPointValue\n                    .cyText(.meta, weight: .semibold)\n                    .foregroundStyle(CYDS.Tone.text)\n                    .lineLimit(1)", map_card)
+        self.assertIn(".fixedSize(horizontal: false, vertical: true)", meta.split("private func metaRow<Value: View>(", 1)[1].split("@ViewBuilder private var meetingPointRow", 1)[0])
         for forbidden in ("Task", "URLSession", "lineLimit", "payment", "StoreKit", "WXApi",
                           ".system(size:", ".caption2", "Theme.Font"):
-            self.assertNotIn(forbidden, meta)
+            self.assertNotIn(forbidden, meta.replace(map_card, ""))
+        for forbidden in ("Task", "URLSession", "payment", "StoreKit", "WXApi", ".system(size:", ".caption2", "Theme.Font"):
+            self.assertNotIn(forbidden, map_card)
 
     def test_header_facts_keep_unknown_values_unknown(self):
         core = read("Core/ActivityDetailHeaderPresentation.swift")

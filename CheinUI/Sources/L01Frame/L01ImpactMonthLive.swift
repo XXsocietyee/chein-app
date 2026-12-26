@@ -19,19 +19,21 @@ struct L01ImpactMonthLiveBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero.padding(.top, CheinRadius.xs)
-            G1BDailyChart(
-                title: CheinCopy(zh: "每日路线", en: "Daily routes"),
-                daily: month.daily,
-                days: max(month.daysInMonth, 1),
-                start: CheinCopy(zh: "\(month.month)月1日", en: "\(L01ImpactMonthLiveBody.monthName(month.month)) 1"),
-                end: CheinCopy(zh: "\(month.month)月\(max(month.daysInMonth, 1))日", en: "\(L01ImpactMonthLiveBody.monthName(month.month)) \(max(month.daysInMonth, 1))"),
-                grown: grown
-            )
-            .padding(.top, CheinSpace.titleToContent)
+            if Self.showsDays(month) {
+                G1BDailyChart(
+                    title: CheinCopy(zh: "每日路线", en: "Daily routes"),
+                    daily: month.daily,
+                    days: max(month.daysInMonth, 1),
+                    start: CheinCopy(zh: "\(month.month)月1日", en: "\(L01ImpactMonthLiveBody.monthName(month.month)) 1"),
+                    end: CheinCopy(zh: "\(month.month)月\(max(month.daysInMonth, 1))日", en: "\(L01ImpactMonthLiveBody.monthName(month.month)) \(max(month.daysInMonth, 1))"),
+                    grown: grown
+                )
+                .padding(.top, CheinSpace.titleToContent)
+            }
             G1BStats(items: [
-                G1BStat(value: "\(month.routes)", label: CheinCopy(zh: "路线", en: "Routes")) { session.open(CheinLink.to("roam-history")) },
-                G1BStat(value: "\(month.places)", label: CheinCopy(zh: "地点", en: "Places")),
-                G1BStat(value: "\(month.stamps)", label: CheinCopy(zh: "邮票", en: "Stamps")),
+                G1BStat(value: month.routes.formatted(), label: CheinCopy(zh: "路线", en: "Routes")) { session.open(CheinLink.to("roam-history")) },
+                G1BStat(value: month.places.formatted(), label: CheinCopy(zh: "地点", en: "Places")),
+                G1BStat(value: month.stamps.formatted(), label: CheinCopy(zh: "邮票", en: "Stamps")),
             ])
             if !month.items.isEmpty { routes }
             G1BList {
@@ -50,6 +52,10 @@ struct L01ImpactMonthLiveBody: View {
         }
         .task(id: month.routes) { await countUp() }
     }
+
+    /// The bars and their 天 count need every record of the month. With only its first page read they would claim that
+    /// the player stayed in on the earlier days, so the chart is left out then.
+    static func showsDays(_ month: L01LiveMonth) -> Bool { !month.partial }
 
     private func countUp() async {
         let target: Int = month.routes
@@ -78,7 +84,7 @@ struct L01ImpactMonthLiveBody: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(shownRoutes)")
+                Text(shownRoutes.formatted())
                     .font(.system(size: heroSize, weight: .heavy))
                     .contentTransition(.numericText(value: Double(shownRoutes)))
                     .tracking(-5)
@@ -105,7 +111,7 @@ struct L01ImpactMonthLiveBody: View {
     }
 
     private var placesLine: Text {
-        let count = Text(" \(month.places) ").foregroundStyle(CheinColor.accent)
+        let count = Text(" \(month.places.formatted()) ").foregroundStyle(CheinColor.accent)
         if lang == .en {
             return Text("and visited") + count + Text(month.places == 1 ? "place" : "places")
         }
@@ -119,7 +125,8 @@ struct L01ImpactMonthLiveBody: View {
                 ForEach(month.items) { item in
                     G1BRow(
                         title: CheinCopy(zh: item.title.isEmpty ? "未命名路线" : item.title, en: item.title.isEmpty ? "Untitled route" : item.title),
-                        value: CheinCopy(zh: "\(item.month)月\(item.day)日", en: "\(L01ImpactMonthLiveBody.monthName(item.month)) \(item.day)")
+                        value: CheinCopy(zh: "\(item.month)月\(item.day)日", en: "\(L01ImpactMonthLiveBody.monthName(item.month)) \(item.day)"),
+                        action: { session.open(CheinLink.to("roam-history")) }
                     ) {
                         G1BIconTile(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: CheinColor.accent.opacity(0.32))
                     }

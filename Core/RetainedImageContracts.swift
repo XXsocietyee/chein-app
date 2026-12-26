@@ -163,6 +163,8 @@ import FoundationNetworking
     public let uploader: any RetainedImageUploading
     private var generation = 0
     private var acknowledgedAttempt: UUID?
+    /// Uploads this app is sending now, whichever coordinator sends them: `closeUnansweredStamp` never closes one of these.
+    private static var sending: Set<UUID> = []
     public var changed: (() -> Void)?
     private let journal: any ImageUploadJournal
     public init(uploader: any RetainedImageUploading, journal: (any ImageUploadJournal)? = nil) {
@@ -188,6 +190,8 @@ import FoundationNetworking
             try journal.begin(target: target, attemptID: review.id)
         } catch { state = .unknown; changed?(); return }
         let stamp = generation; state = .uploading; changed?()
+        Self.sending.insert(review.id)
+        defer { Self.sending.remove(review.id) }
         do {
             let image = try await uploader.upload(review)
             guard stamp == generation, uploader.scope == review.scope, image.scope == review.scope, !Task.isCancelled else { state = .unknown; changed?(); return }
@@ -216,6 +220,140 @@ import FoundationNetworking
             acknowledgedAttempt = nil; state = .idle; changed?(); return true
         } catch { state = .unknown; changed?(); return false }
     }
+    /// Stamps only. The picture of a stamp whose upload ended without an answer is not a stamp: that needs
+    /// `api/roam/stamp/create`, which is sent only with the address of an answered upload. So the attempt is closed and a
+    /// new photo may be sent. Finish a kept create (`RoamStampPending`) first. Every other field keeps its lock.
+    /// False: there is no open record, it cannot be read or written, or this app is still sending that upload.
+    @discardableResult public func closeUnansweredStamp() -> Bool {
+        guard state == .unknown else { return !locked }
+        guard let scope = uploader.scope, scope.destination == .stamp else { return false }
+        do {
+            let target = try ImageUploadTarget(scope: scope)
+            // No open record: the attempt never became durable, so nothing was sent.
+            guard let value = try journal.entry(for: target), !value.phase.permitsNewSelection,
+                  !Self.sending.contains(value.attemptID) else { return false }
+            try journal.record(target: target, attemptID: value.attemptID,
+                               phase: value.phase == .acknowledged ? .locallyApplied : .rejected)
+            acknowledgedAttempt = nil; state = .idle; changed?(); return true
+        } catch { return false }
+    }
     /// Unknown writes stay locked. No retry or fabricated reconciliation endpoint.
     public func clear() { generation += 1; state = locked ? .unknown : .idle; changed?() }
+}
+
+/// One stamp from photo to album, for both stamp cameras (集邮相机 and 今日城市签).
+///
+/// Saves run one after the other and to their end, also when the page is left. A create that never got its answer is
+/// finished first, with its kept picture, line and key; only then is a new photo sent. A photo that already became a
+/// stamp, or whose create is the kept one, never becomes a second stamp.
+@MainActor public final class RoamStampSaver {
+    public enum Outcome: Equatable, Sendable {
+        case saved(id: Int)
+        /// The camera write is not available for this account or deployment.
+        case unavailable
+        /// The upload got no answer. Nothing is in the album.
+        case noAnswer
+        /// A create was sent and its answer is missing. The next save finishes it first.
+        case unconfirmed
+        /// The server said no, with its sentence when it sent one.
+        case refused(message: String?)
+        /// The server no longer accepts this sign-in.
+        case signedOut
+        /// This phone cannot read or write its own record of the save, or cannot use the photo.
+        case notStored
+    }
+    public static let shared = RoamStampSaver()
+    private struct Photo: Equatable { let count: Int; let hash: Int }
+    private struct Sent {
+        let accountID: Int, realm: String, namespace: String?
+        let photo: Photo
+        let key: String
+        var stampID: Int?
+        func belongs(to scope: RetainedImageScope) -> Bool {
+            accountID == scope.accountID && realm == scope.realm && namespace == scope.namespace
+        }
+    }
+    /// The photos whose create was prepared, newest last. Memory only: after a restart no page holds them any more.
+    private var sent: [Sent] = []
+    private static let remembered = 8
+    private var last: Task<Outcome, Never>?
+    public init() {}
+
+    /// `photo`: the bytes the page holds (a retry sends the same). `make`: a new coordinator each time, or nil when the
+    /// camera is closed. `render`: the 4:5 crop.
+    public func save(photo: Data, caption: String, make: @escaping @MainActor () -> RoamStampCaptureCoordinator?,
+                     render: @escaping @MainActor (Data) -> RetainedSelectedImage?) async -> Outcome {
+        let before = last
+        let task = Task { @MainActor () -> Outcome in
+            _ = await before?.value
+            return await self.run(photo: photo, caption: caption, make: make, render: render)
+        }
+        last = task
+        return await task.value
+    }
+
+    private func run(photo: Data, caption: String, make: @MainActor () -> RoamStampCaptureCoordinator?,
+                     render: @MainActor (Data) -> RetainedSelectedImage?) async -> Outcome {
+        let mark = Self.mark(photo)
+        guard let first = make() else { return .unavailable }
+        if let id = sent.last(where: { $0.belongs(to: first.scope) && $0.photo == mark })?.stampID { return .saved(id: id) }
+        guard first.phase != .unavailable else { return .notStored }
+        if let kept = first.pending {
+            await first.create()
+            let same = sent.contains { $0.key == kept.idempotencyKey && $0.photo == mark }
+            switch first.phase {
+            case .created(let id):
+                became(id, key: kept.idempotencyKey)
+                if same { return .saved(id: id) }
+            case .failed:
+                // Refused for good; its record is gone. The same photo may be sent again on the next tap.
+                if same { return .refused(message: nil) }
+            default:
+                return .unconfirmed
+            }
+        }
+        guard let work = make() else { return .unavailable }
+        guard work.pending == nil, work.phase != .unavailable else { return .notStored }
+        if work.uploads.locked {
+            guard work.uploads.closeUnansweredStamp() else { return .notStored }
+            work.cancel()
+        }
+        guard let image = render(photo) else { return .notStored }
+        work.captured(image)
+        work.updateCaption(caption)
+        guard work.canUpload else { return .notStored }
+        await work.upload()
+        // The create record can be written although the step after it failed: then the kept create is what counts.
+        guard let key = work.pending?.idempotencyKey ?? make()?.pending?.idempotencyKey else {
+            if case .failed(.rejected(let code, let message)) = work.uploads.state {
+                return code == 401 ? .signedOut : .refused(message: message)
+            }
+            return work.uploads.closeUnansweredStamp() ? .noAnswer : .notStored
+        }
+        sent.append(Sent(accountID: work.scope.accountID, realm: work.scope.realm, namespace: work.scope.namespace,
+                         photo: mark, key: key, stampID: nil))
+        if sent.count > Self.remembered { sent.removeFirst() }
+        guard work.phase == .awaitingCreate else { return .unconfirmed }
+        await work.create()
+        switch work.phase {
+        case .created(let id):
+            became(id, key: key)
+            return .saved(id: id)
+        case .failed:
+            return .refused(message: nil)
+        default:
+            return .unconfirmed
+        }
+    }
+
+    private func became(_ id: Int, key: String) {
+        guard let index = sent.lastIndex(where: { $0.key == key }) else { return }
+        sent[index].stampID = id
+    }
+
+    private static func mark(_ data: Data) -> Photo {
+        var hasher = Hasher()
+        data.withUnsafeBytes { hasher.combine(bytes: $0) }
+        return Photo(count: data.count, hash: hasher.finalize())
+    }
 }

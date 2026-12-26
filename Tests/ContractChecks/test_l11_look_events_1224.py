@@ -150,7 +150,7 @@ class ScriptedLiveCovers(unittest.TestCase):
     def test_samples_name_a_bundled_cover(self):
         sample = read("L11LiveSample.swift")
         self.assertTrue(sample.strip().startswith("#if DEBUG") and sample.strip().endswith("#endif"))
-        self.assertIn('"live-nocover"]', sample)
+        self.assertIn('"live-nocover", "live-full", "live-waitlist"]', sample)
         self.assertIn('state == "live-nocover" ? nil : L11LiveSample.coverScheme + "fe-night.jpg"', sample)
         self.assertEqual(sample.count("coverURL: cover"), 2)
         self.assertNotIn("Self.picture(", sample)

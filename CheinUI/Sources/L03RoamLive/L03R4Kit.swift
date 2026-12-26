@@ -107,6 +107,10 @@ struct L03R4Row: View {
     var divider = false
     /// `.r4-pick` check on the trailing edge (route picker), instead of value / chevron.
     var checked: Bool? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility sizes the value stands under the title and no line is cut.
+    private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -115,7 +119,7 @@ struct L03R4Row: View {
                 Text(title)
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(large ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                 if subtitle != nil || dot != nil {
                     HStack(spacing: 6) {
@@ -126,10 +130,17 @@ struct L03R4Row: View {
                             Text(subtitle)
                                 .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textSecondary)
-                                .lineLimit(2)
+                                .lineLimit(large ? nil : 2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                }
+                if large, checked == nil, let value {
+                    Text(value)
+                        .font(.chein(.subhead))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +153,7 @@ struct L03R4Row: View {
                     .animation(CheinMotion.pop, value: checked)
                     .accessibilityHidden(true)
             } else {
-                if let value {
+                if !large, let value {
                     Text(value)
                         .font(.chein(.subhead))
                         .monospacedDigit()
@@ -220,9 +231,13 @@ struct L03R4Stat: Identifiable {
 struct L03R4Stats: View {
     let items: [L03R4Stat]
     var big = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // At the accessibility sizes the figures stand one under the other instead of in cut columns.
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
             ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {

@@ -16,6 +16,9 @@ import Foundation
 ///    grouping it by day, month, today or yesterday, follows rules 1 and 2.
 /// 5. A phone in China is on Beijing time, so rule 1 changes nothing there.
 ///
+/// When the server sends the place's zone (`timezone` and the UTC fields on events, routes, tickets and orders),
+/// `CheinPlaceTime` writes the time at the place; without them each page keeps the path described here.
+///
 /// Sample and picture states keep their own pinned zone (Shanghai) so that their pictures do not change.
 /// Never keep a `DateFormatter` or `Calendar` built with `player` in a static: the phone's zone can change while the
 /// app runs. Read `player` each time, or take the zone as a parameter.
@@ -64,41 +67,17 @@ public enum CheinZone {
     /// time and written again in the same pattern in `zone`. A text with its own offset, a day without a time of day
     /// (rule 3) and anything unreadable come back unchanged, so a phone in China shows exactly what the server sent.
     public static func wallText(_ raw: String, in zone: TimeZone) -> String {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let pattern = wallPattern(text) else { return raw }
-        let read = DateFormatter()
-        read.locale = Locale(identifier: "en_US_POSIX")
-        read.calendar = Calendar(identifier: .gregorian)
-        read.timeZone = beijing
-        read.dateFormat = pattern
-        guard let date = read.date(from: text) else { return raw }
+        guard let read = CheinPlaceTime.chinaRead(raw) else { return raw }
         let write = DateFormatter()
         write.locale = Locale(identifier: "en_US_POSIX")
         write.calendar = Calendar(identifier: .gregorian)
         write.timeZone = fixed(zone)
-        write.dateFormat = pattern
-        return write.string(from: date)
+        write.dateFormat = read.pattern
+        return write.string(from: read.date)
     }
 
     /// `wallText` for an optional value.
     public static func wallText(_ raw: String?, in zone: TimeZone) -> String? {
         raw.map { wallText($0, in: zone) }
-    }
-
-    private static func wallPattern(_ text: String) -> String? {
-        let chars = Array(text)
-        func shape(_ form: String) -> Bool {
-            let marks = Array(form)
-            guard marks.count == chars.count else { return false }
-            return zip(marks, chars).allSatisfy { mark, char in
-                mark == "9" ? (char.isASCII && char.isNumber) : mark == char
-            }
-        }
-        let forms: [(String, String)] = [
-            ("9999-99-99 99:99:99", "yyyy-MM-dd HH:mm:ss"), ("9999-99-99T99:99:99", "yyyy-MM-dd'T'HH:mm:ss"),
-            ("9999-99-99 99:99", "yyyy-MM-dd HH:mm"), ("9999-99-99T99:99", "yyyy-MM-dd'T'HH:mm"),
-            ("9999/99/99 99:99:99", "yyyy/MM/dd HH:mm:ss"), ("9999/99/99 99:99", "yyyy/MM/dd HH:mm"),
-        ]
-        return forms.first { shape($0.0) }?.1
     }
 }

@@ -50,9 +50,13 @@ extension L06TeamInvite {
     }
 
     /// Seat faces, with the player's own face added once they joined (`seats(INV.st === 'joined' ? [ME.av] : [])`).
+    /// QA-550: the own seat is the token `mySeat`, drawn by `L06MeFace`, so a live invitation never shows the sample face.
     var seatPictures: [String] {
-        status == .joined ? memberPictures + ["avatar.jpg"] : memberPictures
+        status == .joined ? memberPictures + [Self.mySeat] : memberPictures
     }
+
+    /// The player's own seat among `seatPictures`: not a picture path.
+    static let mySeat = L06People.me
 
     var seatCount: Int {
         let base = max(joined ?? memberPictures.count, memberPictures.count)
@@ -295,11 +299,17 @@ struct L06InviteSeats: View {
         HStack(spacing: 8) {
             HStack(spacing: -6) {
                 ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
-                    CheinPicture(face)
-                        .frame(width: size, height: size)
-                        .background(CheinPaper.card)
-                        .clipShape(Circle())
-                        .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 1.5))
+                    Group {
+                        if face == L06TeamInvite.mySeat {
+                            L06MeFace(size: size)
+                        } else {
+                            CheinPicture(face)
+                                .frame(width: size, height: size)
+                                .background(CheinPaper.card)
+                                .clipShape(Circle())
+                        }
+                    }
+                    .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 1.5))
                 }
                 ForEach(0..<open, id: \.self) { _ in
                     Circle()
@@ -339,6 +349,7 @@ struct L06TeamInviteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The measured opening height: inviter, quote, the top of the stamp and the two answers (`medium: true` in the
     /// prototype draws ~62 % of the screen).
     static let opened = PresentationDetent.fraction(0.62)
@@ -594,17 +605,22 @@ struct L06TeamInviteSheet: View {
         .cheinBottomFade(overlapping: 8)
     }
 
+    /// Accessibility sizes: two answers stack, each at full width, instead of wrapping in half a row.
+    private var answerRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     @ViewBuilder private var actions: some View {
         switch invite.status {
         case .pending, .declined:
-            HStack(spacing: 12) {
+            answerRow {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { onDecline() }
                     .disabled(joining)
                 CheinCapsuleButton(CheinCopy(zh: "加入", en: "Join").text(lang), isLoading: joining, haptic: .medium) { onJoin() }
                     .accessibilityIdentifier("im-chat.invite.join")
             }
         case .ticketRequired:
-            HStack(spacing: 12) {
+            answerRow {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { onDecline() }
                 if let onTicket {
                     CheinCapsuleButton(CheinCopy(zh: "去买这一场的票", en: "Get a ticket").text(lang)) { onTicket() }
