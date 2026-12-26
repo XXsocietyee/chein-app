@@ -390,6 +390,11 @@ public protocol L19GamesData: AnyObject {
     func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView?
     /// The app's report sheet for a problem at the stop.
     func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView?
+    /// The tools of this run in the order they are listed: only those the server or the run says exist. Read inside a
+    /// view's body, so an adapter that reads `@Observable` state redraws the list by itself. Empty draws no button.
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool]
+    /// A tool's own page, pushed in the tools sheet's stack; nil while the run cannot be opened.
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView?
 }
 
 /// What a finished run has to read again. Each part draws its row only when it is true.
@@ -490,4 +495,6 @@ extension L19GamesData {
     public func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? { nil }
     public func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? { nil }
     public func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? { nil }
+    public func l19Tools(scope: L19PlayScope) -> [L19LiveTool] { [] }
+    public func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { nil }
 }

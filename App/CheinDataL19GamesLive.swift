@@ -61,9 +61,12 @@ import QuestifyCore
     /// O5: pause a running city-orientation clock (durable pause record); the completion journal stays as it is.
     func l19SaveAndExit(scope: L19PlayScope) async -> Bool {
         guard let session, let runtime = session.playExperience(for: Self.core(scope)) else { return true }
-        guard runtime.canManageRun, runtime.clock.phase == .running else { return true }
+        // A clock that is not running has nothing to save here: finished stops are on the server.
+        guard runtime.clock.phase == .running else { return true }
+        guard runtime.canManageRun else { return false }
         await runtime.pauseRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Int64(Date().timeIntervalSince1970 * 1000))
-        return !runtime.remoteRunSaveFailed
+        // `pauseRun` returns without a word when it may not pause; the clock then still runs.
+        return runtime.clock.phase != .running && !runtime.remoteRunSaveFailed
     }
 
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
@@ -158,6 +161,16 @@ import QuestifyCore
 
     func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? {
         stopHelp.reportSheet(scope: Self.core(scope), nodeID: stationID, close: close)
+    }
+
+    // MARK: Tools (PlayLiveTools.swift: which exist for this run, and their pages)
+
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool] {
+        session.map { PlayLiveTools.of($0).tools(scope: Self.core(scope)) } ?? []
+    }
+
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? {
+        session.flatMap { PlayLiveTools.of($0).page(tool, scope: Self.core(scope)) }
     }
 
     // MARK: Fork (ui-1 play-story)

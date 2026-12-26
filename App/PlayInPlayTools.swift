@@ -714,6 +714,8 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let model: PlayExperienceCoordinator
     let backpack: PlayThemeBackpackCoordinator?
     let openBackpack: (() -> Void)?
+    /// Pushed in a stack that is already there (the live play's tools), so without a stack and a sheet of its own.
+    var pushed = false
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -738,7 +740,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
     private var evidence: [PlayEvidenceCard] { model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [] }
 
     var body: some View {
-        NavigationStack {
+        PlayClueDrawerFrame(pushed: pushed) {
             List {
                 switch readState {
                 case .loading:
@@ -812,17 +814,31 @@ struct PlayFaceDownRitualTarget: Identifiable {
                 }
             }
         }
-        .task { await read() }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .cyPlayerSheetGlass()
-        .cyLookSheetSurface()
+        .task { await backpack?.refresh() }
         .accessibilityIdentifier("play.clues.sheet")
     }
 
     private func read() async {
         await backpack?.refresh()
         answered = true
+    }
+}
+
+/// The drawer's own stack and sheet look; nothing around a pushed one.
+private struct PlayClueDrawerFrame<Page: View>: View {
+    let pushed: Bool
+    @ViewBuilder let page: () -> Page
+
+    var body: some View {
+        if pushed {
+            page()
+        } else {
+            NavigationStack { page() }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .cyPlayerSheetGlass()
+                .cyLookSheetSurface()
+        }
     }
 }
 
