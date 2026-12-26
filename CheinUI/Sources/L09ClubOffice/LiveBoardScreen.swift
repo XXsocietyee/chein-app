@@ -89,6 +89,11 @@ struct LiveBoardScreen: View {
         .task {
             guard live != nil else { return }
             await reload(spinner: false)
+        }
+        // The poll follows the board: a running board that arrives later (a retry or a pull after a failed or empty
+        // first read) starts it too.
+        .task(id: board?.running == true) {
+            guard live != nil, board?.running == true else { return }
             while !Task.isCancelled, board?.running == true {
                 try? await Task.sleep(for: .seconds(15))
                 guard !Task.isCancelled else { return }

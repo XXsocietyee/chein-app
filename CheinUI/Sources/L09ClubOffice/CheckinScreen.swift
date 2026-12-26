@@ -539,10 +539,13 @@ struct CheckinScreen: View {
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .accessibilityHidden(true)
+                    // A record without its theme opens nothing: no chevron, no link (as the customer row above).
+                    if person.topicID != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.s)
@@ -550,9 +553,10 @@ struct CheckinScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L09SettlementRowPress())
+            .disabled(person.topicID == nil)
             .accessibilityLabel(Text([person.topic.text(lang), orderSub(person)].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: ", ")))
-            .accessibilityHint(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
-            .accessibilityAddTraits(.isLink)
+            .accessibilityHint(person.topicID == nil ? Text("") : Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
+            .accessibilityAddTraits(person.topicID == nil ? [] : .isLink)
         }
     }
 
