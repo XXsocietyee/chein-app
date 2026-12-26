@@ -99,5 +99,15 @@ class PostDeleteAndCommentLike(unittest.TestCase):
         self.assertLess(delete.index("guard !deletingPost else { return }"), delete.index("await community.delete(postID: id)"))
 
 
+class ClosedGroupChatIsReadOnly(unittest.TestCase):
+    """channel-chat read as closed kept a composer and 打个招呼 whose sends were silently dropped."""
+
+    def test_a_closed_chat_has_the_read_only_line(self):
+        line = between(read(L06 + "U3ChatLive.swift"), "var readOnlyLine: CheinCopy? {", "\n    }\n")
+        self.assertIn("let closed: Bool = phase == .failed(.closed)", line)
+        self.assertIn("guard phase == .ready || closed else { return nil }", line)
+        self.assertIn("if ended || closed {", line)
+
+
 if __name__ == "__main__":
     unittest.main()

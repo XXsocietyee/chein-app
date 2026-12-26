@@ -813,8 +813,10 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// The line that replaces the composer, or nil.
     var readOnlyLine: CheinCopy? {
-        guard phase == .ready else { return nil }
-        if ended { return kind == .direct ? CheinCopy(zh: "这个组局已结束", en: "This meetup has ended") : CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only") }
+        // A chat the server reports closed is read only too: its composer and 打个招呼 could only fail silently.
+        let closed: Bool = phase == .failed(.closed)
+        guard phase == .ready || closed else { return nil }
+        if ended || closed { return kind == .direct ? CheinCopy(zh: "这个组局已结束", en: "This meetup has ended") : CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only") }
         if kind == .direct, blocked == true, blockedByMe != true {
             return CheinCopy(zh: "对方暂时不能接收你的消息", en: "They can't receive your messages right now")
         }
