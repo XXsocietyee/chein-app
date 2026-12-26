@@ -130,5 +130,46 @@ class OfflineWriteReplay(unittest.TestCase):
         self.assertIn('SessionOfflineSyncModel(directory: dir, now: { clock.now })', tests)
 
 
+class IslandWithoutWindow(unittest.TestCase):
+    """(4) No island window in 1.0: App toasts and foreground pushes take the visible fallback; Live Activities run."""
+
+    def test_the_island_presents_only_with_its_window(self):
+        center = code_only(read('App/NativeR2/Island/IslandCenter.swift'))
+        self.assertIn('static var isEnabled: Bool { NativeR2Flags.island && IslandWindowRegistry.hasWindow }', center)
+        window = code_only(read('App/NativeR2/Island/IslandWindow.swift'))
+        self.assertIn('static var hasWindow: Bool { windows.values.contains { $0.windowScene != nil } }', window)
+        installer = body_of(window, 'struct IslandRootModifier: ViewModifier')
+        self.assertIn('if NativeR2Flags.island {', installer)
+
+    def test_the_old_window_stays_retired(self):
+        for path in ('App/QuestifyApp.swift', 'App/NativeSessionServices.swift'):
+            source = code_only(read(path))
+            self.assertNotIn('.islandRoot()', source)
+            self.assertNotIn('IslandRootModifier()', source)
+
+    def test_toasts_and_foreground_push_fall_back_when_the_island_is_off(self):
+        shared = code_only(read('App/DesignSystem/CYSharedStates.swift'))
+        self.assertGreaterEqual(shared.count('if IslandCenter.isEnabled {'), 2)
+        self.assertGreaterEqual(shared.count('pill(content: content)'), 2)
+        push = code_only(read('App/MPParityDeepLinkEntry.swift'))
+        self.assertIn('guard IslandCenter.isEnabled else { completionHandler([.banner, .list, .sound, .badge]); return }', push)
+
+    def test_live_activities_follow_the_flag_not_the_window(self):
+        for path in ('App/QuestPlanActivityCenter.swift', 'App/QuestLiveActivityCenter.swift'):
+            source = code_only(read(path))
+            self.assertIn('guard NativeR2Flags.island else { return }', source)
+            self.assertNotIn('IslandCenter.isEnabled', source)
+        city = code_only(read('App/CityIslandModel.swift'))
+        refresh = body_of(city, 'private func refresh()')
+        self.assertIn('guard NativeR2Flags.island else { return }', refresh)
+        self.assertIn('if IslandCenter.isEnabled { mirror(next) }', refresh)
+        self.assertIn('send(next)', refresh)
+        self.assertNotIn('guard IslandCenter.isEnabled', refresh)
+        media = code_only(read('App/NativeR2/Island/IslandSources.swift'))
+        bridge = body_of(media, 'static func stateChanged(_ state: PlatformAudioState')
+        self.assertIn('guard NativeR2Flags.island else { return }', bridge)
+        self.assertIn('QuestLiveActivityCenter.shared.storyAudio(title: title, isPlaying: playing)', bridge)
+
+
 if __name__ == '__main__':
     unittest.main()
