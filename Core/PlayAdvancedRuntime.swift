@@ -238,6 +238,9 @@ public struct PlayAdvancedPending: Codable, Equatable {
     public let sessionID: Int; public let version: Int; public let key: String
     public let action: String; public let payload: [String: PlayWireValue]
 }
+/// `GET api/play/advanced/receipt` answered 404 with `data.intentNotExecuted`: the server never ran this action.
+/// It counts only after the action itself was answered; after a timeout the request may still be running.
+struct PlayAdvancedNotExecuted: Error, Equatable {}
 extension PlayExperienceService {
     public func startAdvanced(activityID: Int, topicID: Int, nodeID: Int, token: String) async throws -> PlayAdvancedState {
         guard activityID >= 0, topicID > 0, nodeID > 0 else { throw APIError.invalidRequest }
@@ -515,7 +518,7 @@ extension PlayExperienceService {
         catch { failure(error, session: review.owner, generation: generation, preservePending: true); return false }
         pending = command
         await sendPending()
-        let sent = pending == nil && phase == "ready" && self.state?.sessionID == review.sessionID && (self.state?.version ?? -1) > review.version
+        let sent = pending == nil && phase == "ready" && !wasRefused && self.state?.sessionID == review.sessionID && (self.state?.version ?? -1) > review.version
         if sent, review.action == "START_CHALLENGE", PlayKitChallengeStartGate.kinds.contains(review.kind) {
             acknowledgedChallengeStarts.insert("\(review.sessionID)|\(review.kind)")
         }
@@ -625,7 +628,51 @@ extension PlayExperienceService {
             try accept(result, session: session, generation: generation)
             if self.cardLifetime == cardLifetime { cardReceipts.accept(result, owner: session, pending: pending, requestedCard: pendingRequestedCard) }
             self.pending = nil; pendingRequestedCard = false
-        } catch { failure(error, session: session, generation: generation, preservePending: preservesUnknown) }
+        } catch {
+            // Without a store a first refusal is final; only a replay needs the server's proof.
+            if preservesUnknown, await settleAnswered(error, pending: pending, session: session, generation: generation) { return }
+            failure(error, session: session, generation: generation, preservePending: preservesUnknown)
+        }
+    }
+    /// The server refused the last action and did not run it; the player may act again.
+    public var wasRefused: Bool { if case .rejected? = issue { return true }; return false }
+    /// The server ANSWERED this action with a refusal. A refusal alone proves nothing, so its receipt is asked with the
+    /// same key: a stored action settles from it, a proven "not executed" frees the player, anything else (false) keeps
+    /// the command. A checked photo and a MOD command have their own proof.
+    private func settleAnswered(_ error: Error, pending: PlayAdvancedPending, session: PlayExperienceSession, generation: UInt64) async -> Bool {
+        guard case PlayExperienceError.rejected(let code, _) = error, [400, 403, 404, 409].contains(code),
+              modRecord == nil, !modProofRequired, pending.action != PhotoCheckPolicy.checkAction else { return false }
+        var receipt: PlayAdvancedState?
+        do { receipt = try await service.advancedReceipt(pending, token: session.token) }
+        catch is PlayAdvancedNotExecuted {}
+        catch { return false }
+        do {
+            try checkDurableOwner(session, generation)
+            if let receipt { try validate(receipt, session: session, generation: generation) }
+            if let recovery {
+                guard let stored = recoverySnapshot else { return false }
+                try await retireDurably(stored, recovery: recovery, session: session, generation: generation)
+                recoverySnapshot = nil
+            }
+        } catch { return false }
+        if let receipt {
+            settleFromReceipt(receipt, pending: pending, session: session)
+            let latest = state.flatMap { $0.sessionID == receipt.sessionID && $0.version > receipt.version ? $0 : nil } ?? receipt
+            do { try accept(latest, session: session, generation: generation) }
+            catch { failure(error, session: session, generation: generation) }
+            return true
+        }
+        self.pending = nil; pendingRequestedCard = false
+        do {
+            try accept(await service.advancedState(sessionID: pending.sessionID, token: session.token), session: session, generation: generation)
+            clearObjectCardReceipt()
+            issue = error as? PlayExperienceError // The server's sentence stays on screen until the next action.
+        } catch let unread {
+            // Freed, but the game could not be read again: the refusal is shown, 刷新 reads it.
+            let shown: Error = (unread as? PlayExperienceError) == .unauthorized || (unread as? PlayExperienceError) == .staleSession ? unread : error
+            failure(shown, session: session, generation: generation)
+        }
+        return true
     }
     public func recover() async {
         if recovery != nil { await recoverDurably(); return }
@@ -787,6 +834,7 @@ extension PlayExperienceService {
         } catch {
             if let stored = recoverySnapshot, stored.value.phase == .dispatching,
                let unknown = try? await recovery.transition(stored, to: .unknown, startedSessionID: nil) { recoverySnapshot = unknown }
+            if await settleAnswered(error, pending: pending, session: session, generation: generation) { return }
             // Even a business error may follow committed server work. The original
             // stays durable; no error response is manufactured into a non-commit receipt.
             durableFailure(error, session: session, generation: generation)
