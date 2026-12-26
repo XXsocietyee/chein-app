@@ -81,6 +81,14 @@ class GamesKitsA(unittest.TestCase):
         self.assertNotIn(".onTapGesture { stopwatchStop() }", timed)
         self.assertEqual(timed.count(".onSubmit { typingFocused = false }"), 2)
 
+    def test_a_tick_redraws_only_the_clock(self):
+        timed = src("NativeGameTimedKit")
+        kit = timed[timed.index("struct NativeGameTimedKit"):timed.index("private extension NativeGameTimedKit")]
+        self.assertNotIn("@State private var elapsed", kit)
+        self.assertNotIn("clock.elapsed", kit)
+        self.assertIn("if next != reaction { reaction = next }", kit)
+        self.assertNotIn("reaction.tick(now: now) }", kit)
+
     def test_large_text_and_targets(self):
         answer = src("NativeGameAnswerKits")
         self.assertIn(".frame(minWidth: 32, minHeight: 32)", answer)
