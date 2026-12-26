@@ -32,5 +32,13 @@ class LongChatHoldsItsPlace(unittest.TestCase):
         self.assertIn("guard let held else { return first != nil }", rule + "}")
 
 
+class OneEnglishTermForWithdraw(unittest.TestCase):
+    def test_a_withdrawn_live_message_uses_the_menu_term(self):
+        src = read("U3ChatLive.swift")
+        self.assertIn('CheinCopy(zh: "一条消息已撤回", en: "A message was withdrawn")', src)
+        self.assertNotIn("was unsent", src)
+        self.assertIn('CheinCopy(zh: "撤回", en: "Withdraw")', read("ChatView.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
