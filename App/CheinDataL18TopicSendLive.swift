@@ -379,7 +379,9 @@ extension L18PublishLive {
         }
         // b. The country (one for the whole route).
         if Self.l18SendsCountry(countryCode, justCreated: justCreated), let code = countryCode {
-            switch await l18SendCountry(code, topicID: topicID, session: session) {
+            // The first stop's zone goes with it only while the server takes one (`clubEventTimezone`).
+            let zone: String? = await l18PlaceTimes() ? Self.l18RouteZone(draft) : nil
+            switch await l18SendCountry(code, timezone: zone, topicID: topicID, session: session) {
             case .saved: break
             case .unauthorized: return .signedOut
             case .rejected(let message): return .failed(step: .country, topicID: topicID, network: false, message: message)
@@ -1218,14 +1220,21 @@ extension L18PublishLive {
         TopicPlaceCountry.shouldSend(code, newRoute: justCreated)
     }
 
-    func l18SendCountry(_ code: String, topicID: Int, session: AppSession) async -> L18CountryOutcome {
+    /// `placeTimezone`: the zone of the route's first stop with a picked place; nil when that stop has none (no later
+    /// stop stands in for it).
+    static func l18RouteZone(_ draft: L18TopicDraft) -> String? {
+        let first: L18TopicStop? = draft.chapters.flatMap(\.stops).first(where: { $0.latitude != nil && $0.longitude != nil })
+        return TopicPlaceCountry.zone(first?.timeZone)
+    }
+
+    func l18SendCountry(_ code: String, timezone: String? = nil, topicID: Int, session: AppSession) async -> L18CountryOutcome {
         guard let api = session.regionalConfiguration?.apiConfiguration, let context = session.currentRuntimeDependencyContext,
               let configuration = session.composition.sessionDependencies(context).businessConfiguration, configuration.matches(context),
               let factory = BusinessRuntimeFactory(configuration: configuration, api: api, transport: session.runtimeHTTPTransport,
                                                    current: { [weak session] in session?.currentRuntimeDependencyContext }),
               factory.routes([.projectWrite]).contains(where: { $0.method == "POST" && $0.path == TopicPlaceCountry.path }),
               let token = session.token,
-              let request = try? TopicPlaceCountry.request(baseURL: api.baseURL, topicID: topicID, code: code, token: token) else {
+              let request = try? TopicPlaceCountry.request(baseURL: api.baseURL, topicID: topicID, code: code, timezone: timezone, token: token) else {
             return .rejected(nil)
         }
         do {

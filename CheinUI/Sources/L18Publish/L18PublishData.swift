@@ -626,10 +626,12 @@ public struct L18TopicStop: Sendable, Equatable {
     public var templateID: Int?
     /// The stop's one photo (`imgUrl`), nil when none.
     public var photoURL: String?
+    /// IANA zone of the picked place (`L18PublishPlace.timeZone`), nil when unknown.
+    public var timeZone: String?
 
     public init(name: String, address: String, about: String, minutes: Int, id: String = "",
                 latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil, templateID: Int? = nil,
-                photoURL: String? = nil) {
+                photoURL: String? = nil, timeZone: String? = nil) {
         self.name = name
         self.address = address
         self.about = about
@@ -640,6 +642,7 @@ public struct L18TopicStop: Sendable, Equatable {
         self.countryCode = countryCode
         self.templateID = templateID
         self.photoURL = photoURL
+        self.timeZone = CheinPlaceTime.zone(timeZone)?.identifier
     }
 }
 

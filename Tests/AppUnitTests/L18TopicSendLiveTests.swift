@@ -1372,3 +1372,52 @@ private let placeSH = L18PublishPlace(name: "外滩源", address: "圆明园路 
     #expect(wire.timezone == "America/Los_Angeles")
     #expect(wire.tickets?.map(\.id) == [91])
 }
+
+// MARK: place-country with the first stop's zone (server draft feat/route-timezone)
+
+@MainActor @Test func placeCountryWithoutAZoneIsTodaysTwoFieldBody() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let today = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", token: "synthetic-topic-send-7", boundary: "B-1")
+    let none = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: nil, token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(none.httpBody == today.httpBody)
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "US") == ["topicId": "501", "placeCountryCode": "US"])
+}
+
+@MainActor @Test func placeCountryWithAZoneIsTheExactThreeFieldForm() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let request = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+    #expect(body == "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\nUS\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n")
+    #expect(TopicPlaceCountry.accepts(request, baseURL: base))
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == TopicPlaceCountry.path)
+    var tampered = request
+    tampered.httpBody = Data(body.replacingOccurrences(of: "America/Los_Angeles", with: "GMT-8").utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+    for value in ["+08:00", "Etc/GMT+8", "GMT-8", "PST", "", "Not/AZone"] {
+        #expect(throws: APIError.self) {
+            try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: value, token: "synthetic-topic-send-7")
+        }
+    }
+}
+
+@MainActor @Test func theRouteZoneIsTheFirstPlacedStopsAndNeverALaterOne() {
+    func route(_ stops: [L18TopicStop]) -> L18TopicDraft {
+        L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                      end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                      tickets: [], galleryURLs: [])
+    }
+    let opening = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    let la = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, latitude: 34.1184, longitude: -118.3004,
+                          countryCode: "US", timeZone: "America/Los_Angeles")
+    let ny = L18TopicStop(name: "Bryant Park", address: "", about: "", minutes: 30, latitude: 40.7536, longitude: -73.9832,
+                          countryCode: "US", timeZone: "America/New_York")
+    var unknown = la
+    unknown.timeZone = nil
+    #expect(L18PublishLive.l18RouteZone(route([opening, la, ny])) == "America/Los_Angeles")
+    #expect(L18PublishLive.l18RouteZone(route([unknown, ny])) == nil)
+    #expect(L18PublishLive.l18RouteZone(route([opening])) == nil)
+    #expect(L18TopicStop(name: "x", address: "", about: "", minutes: 30, timeZone: "+08:00").timeZone == nil)
+}
