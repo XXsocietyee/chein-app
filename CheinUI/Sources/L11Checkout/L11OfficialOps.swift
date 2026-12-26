@@ -1737,9 +1737,13 @@ struct OfficialOrganizerLiveView: View {
         } else {
             symbol = "xmark"; tint = CheinPaper.danger
             title = CheinCopy(zh: "发布检查未通过", en: "Publish check failed")
-            detail = CheinCopy(zh: "需先处理：", en: "Fix first: ").text(lang) + console.blockers.joined(separator: "、")
+            detail = CheinCopy(zh: "需先处理：", en: "Fix first: ").text(lang)
+                + L11OrganizerCheckWords.joined(console.blockers, english: lang == .en)
         }
-        for risk in console.risks { detail += "\n" + CheinCopy(zh: "风险：", en: "Risk: ").text(lang) + risk }
+        for risk in console.risks {
+            let shown: String = lang == .en ? L11OrganizerCheckWords.english(risk) : risk
+            detail += "\n" + CheinCopy(zh: "风险：", en: "Risk: ").text(lang) + shown
+        }
         let hint = L11OrganizerCopy.hint(.schedule, console)
         return L11OpsCard {
             HStack(spacing: CheinRadius.s) {
