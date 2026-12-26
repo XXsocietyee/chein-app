@@ -5,12 +5,15 @@ import CheinRoute
 import L01Frame
 import L06Messages
 
+/// im-list row writes (mark read, mute, delete, 全部标为已读): the members are in the im-list part of the class below.
+extension L06MessagesLive: L06IMListRowWriting {}
+
 /// Live data for L06Messages (im-list, post-detail, post-compose), built from the same AppSession readers
 /// the retired screens used: `messagingReader` (SessionMessagingHome / MessagingHomeView),
 /// `squareReader` (SessionSquareBrowserView detail) and `squareWorkspace()` (SquareWorkspaceView).
 /// No new endpoints; every write goes through the existing SquareWorkspaceCoordinator.
 @MainActor
-final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData, L06IMListRowWriting {
+final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData {
     private weak var session: AppSession?
 
     // post-compose: the draft and review prepared for the current publish.

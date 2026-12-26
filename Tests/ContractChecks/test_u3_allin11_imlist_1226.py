@@ -67,7 +67,9 @@ class TheAdapterReusesTheOldScreensWriters(unittest.TestCase):
         self.part = code(list_part(self.src))
 
     def test_the_adapter_conforms(self):
-        self.assertIn("final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData, L06IMListRowWriting {", self.src)
+        self.assertIn("extension L06MessagesLive: L06IMListRowWriting {}", self.src)
+        # The class header stays as test_u3_allin5_posts_1226 pins it.
+        self.assertIn("final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData {", self.src)
 
     def test_the_old_screen_had_these_writes(self):
         old = read(OLD_SCREEN)
