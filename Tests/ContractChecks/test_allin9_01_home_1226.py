@@ -30,6 +30,12 @@ class Home(unittest.TestCase):
         self.assertIn("L01FrameLive.homeCard($0, upcoming: section == .upcoming)", live())
         self.assertIn("if let opensAt = card.opensAt { return opens(opensAt).text(lang) }", frame("L01HomeA1.swift"))
 
+    def test_the_city_button_is_never_cut(self):
+        home = frame("L01HomeA1.swift")
+        self.assertIn("cityLabel(pin: typeSize < .xLarge && !narrowBar, chevron: typeSize < .xLarge || !narrowBar)", home)
+        self.assertIn(".onGeometryChange(for: Bool.self) { $0.size.width < 350 } action: { narrowBar = $0 }", home)
+        self.assertIn("Text(cityName ?? L01HomeCity.chooseShort.text(lang))", home)
+
 
 class Roam(unittest.TestCase):
     def test_a_nearby_event_names_its_time_beside_the_place(self):

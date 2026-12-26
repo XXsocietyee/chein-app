@@ -19,6 +19,8 @@ struct HomePage: View {
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     @State private var citySheet = false
+    /// The bar is on a 320 pt screen: beside the title the city button has 112 pt there.
+    @State private var narrowBar = false
     /// The city of the device's location, read only when the permission was given already (never asked here).
     @State private var locatedCity: String?
     @State private var taps = 0
@@ -123,7 +125,7 @@ struct HomePage: View {
                 // No city yet (none chosen, none located): 选择城市 opens the full city list.
                 if cityKey == nil { session.open("city-picker") } else { citySheet = true }
             } label: {
-                cityLabel(pin: typeSize < .xLarge)
+                cityLabel(pin: typeSize < .xLarge && !narrowBar, chevron: typeSize < .xLarge || !narrowBar)
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
             .accessibilityShowsLargeContentViewer { Label { Text(cityName ?? L01HomeCity.choose.text(lang)) } icon: { L01APin(style: .body) } }
@@ -179,18 +181,20 @@ struct HomePage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 6)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 350 } action: { narrowBar = $0 }
     }
 
-    /// The city on one line; with large text the pin goes first, then the name gets a little smaller. Not `ViewThatFits`:
+    /// The city on one line; with large text or on a narrow screen the pin goes first, with both the chevron too, then the
+    /// name gets smaller, so "Guangzhou" stays whole. Not `ViewThatFits`:
     /// it measured the label with the pin and then drew the one without it, in a capsule too wide for it.
-    private func cityLabel(pin: Bool) -> some View {
+    private func cityLabel(pin: Bool, chevron: Bool) -> some View {
         HStack(spacing: 6) {
             if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
-            Text(cityName ?? L01HomeCity.choose.text(lang))
+            Text(cityName ?? L01HomeCity.chooseShort.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
+                .minimumScaleFactor(0.6)
+            if chevron { Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold)) }
         }
     }
 
