@@ -88,7 +88,10 @@ struct SettingsScreen: View {
                                     deck.sheet { AIHistorySheet() }
                                 })
                             }
-                            AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", action: { hub.go(CheinLink.to("marketing")) })
+                            // Only where the merchants' consents can be read; elsewhere the page could only fail.
+                            if L15SettingsSource.data?.settingsHelpAvailable("marketing") ?? true {
+                                AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", action: { hub.go(CheinLink.to("marketing")) })
+                            }
                             AccountRow(title: C("帖文处置与申诉", "Post actions & appeals"), systemImage: "shield.fill", action: {
                                 hub.pulse(.light)
                                 deck.sheet { GovernanceSheet(mode: phase) }
@@ -206,6 +209,7 @@ struct SettingsScreen: View {
         .task(id: "\(phase == "signed-out")|\(hub.stack.last?.pageID ?? "")") {
             guard hub.stack.last.map({ $0.pageID == "settings" }) ?? true else { return }
             let read = await L15SettingsEntriesSource.load()
+            guard !Task.isCancelled else { return }
             withAnimation(CheinMotion.pop) { entries = read }
         }
         // Read again when the page is back on top, so the value follows a new password.
@@ -885,8 +889,10 @@ private struct GovernanceSheet: View {
     @State private var mode: String
     /// QA-170: prototype rows only without a live provider in a samples build; live data starts empty and loads.
     @State private var rows: [GovRecord]
-    @State private var reason = ""
-    @State private var appealBusy = false
+    /// One text per record: two open appeals never share what was typed.
+    @State private var reasons: [String: String] = [:]
+    /// The record whose appeal is on its way.
+    @State private var appealing: String?
 
     init(mode: String) {
         let live = L15SettingsSource.data != nil
@@ -1046,19 +1052,18 @@ private struct GovernanceSheet: View {
     }
 
     private func appealForm(_ id: String) -> some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-            TextField(hub.text(C("写下申诉理由（仅文字）", "Write your reason (text only)")), text: $reason, axis: .vertical)
+        let reason = Binding(get: { reasons[id] ?? "" }, set: { reasons[id] = String($0.prefix(500)) })
+        return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+            TextField(hub.text(C("写下申诉理由（仅文字）", "Write your reason (text only)")), text: reason, axis: .vertical)
                 .lineLimit(3...6)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(CheinRadius.s + 2)
                 .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
-                .onChange(of: reason) { _, newValue in
-                    if newValue.count > 500 { reason = String(newValue.prefix(500)) }
-                }
+                .disabled(appealing == id)
             HStack(spacing: AccountMetrics.tight) {
                 Button {
-                    reason = ""
+                    reasons[id] = nil
                 } label: {
                     Text(hub.text(C("取消", "Cancel")))
                         .font(.chein(.footnote, weight: .semibold))
@@ -1070,38 +1075,38 @@ private struct GovernanceSheet: View {
                 Button {
                     submitAppeal(id)
                 } label: {
-                    Text(hub.text(appealBusy ? C("提交中…", "Submitting…") : C("提交", "Submit")))
+                    Text(hub.text(appealing == id ? C("提交中…", "Submitting…") : C("提交", "Submit")))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(LanePressStyle())
-                .disabled(appealBusy)
+                .disabled(appealing != nil)
             }
         }
         .padding(.top, AccountMetrics.hair)
     }
 
     private func submitAppeal(_ id: String) {
-        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = (reasons[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             hub.say(C("请写下申诉理由", "Please write your reason for the appeal"), haptic: .warning)
             return
         }
-        guard !appealBusy else { return }
-        appealBusy = true
+        guard appealing == nil else { return }
+        appealing = id
         if let live = L15SettingsSource.data {
             Task { @MainActor in
                 let result: L15SettingsAppealResult = await live.governanceAppeal(recordID: id, reason: trimmed)
-                appealBusy = false
+                appealing = nil
                 switch result {
                 case .submitted:
-                    reason = ""
+                    reasons[id] = nil
                     hub.say(C("申诉已提交", "Appeal submitted"))
                     await loadLive()
                 case .unconfirmed(let message):
-                    reason = ""
+                    reasons[id] = nil
                     hub.say(C(message, message), haptic: .warning)
                     await loadLive()
                 case .failed(let message):
@@ -1112,14 +1117,14 @@ private struct GovernanceSheet: View {
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
-            guard appealBusy else { return }
-            appealBusy = false
+            guard appealing == id else { return }
+            appealing = nil
             guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
             rows[index].label = C("申诉处理中", "Appeal being processed")
             rows[index].note = C("复核完成前不是最终结论", "Not final until the review is done")
             rows[index].canAppeal = false
             rows[index].tone = .pending
-            reason = ""
+            reasons[id] = nil
             hub.say(C("申诉已提交", "Appeal submitted"))
         }
     }
@@ -1175,53 +1180,55 @@ private struct PrivacyLocationSheet: View {
                     dismiss()
                     hub.go(CheinLink.to("privacy"))
                 }
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
-                    closePresence()
-                }
-                if presenceError {
-                    AccountBanner(
-                        tone: .failure,
-                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
-                        actionTitle: C("重试", "Retry"),
-                        busy: busy == "presence-retry"
-                    ) {
+                if managesAccount {
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
                         closePresence()
                     }
-                }
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("漫游定位", "Roam location")))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(C("撤回后停止记录轨迹", "Withdrawing stops recording your track")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                sheetButton(
-                    roamError ? C("重试撤回漫游定位同意", "Retry withdrawing roam location consent") : C("撤回漫游定位同意", "Withdraw roam location consent"),
-                    id: "roam"
-                ) {
-                    withdrawRoam()
-                }
-                if roamError {
-                    AccountBanner(
-                        tone: .failure,
-                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
-                        actionTitle: C("重试", "Retry"),
-                        busy: busy == "roam-retry"
+                    if presenceError {
+                        AccountBanner(
+                            tone: .failure,
+                            text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
+                            actionTitle: C("重试", "Retry"),
+                            busy: busy == "presence-retry"
+                        ) {
+                            closePresence()
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        Text(hub.text(C("漫游定位", "Roam location")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(hub.text(C("撤回后停止记录轨迹", "Withdrawing stops recording your track")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    sheetButton(
+                        roamError ? C("重试撤回漫游定位同意", "Retry withdrawing roam location consent") : C("撤回漫游定位同意", "Withdraw roam location consent"),
+                        id: "roam"
                     ) {
                         withdrawRoam()
+                    }
+                    if roamError {
+                        AccountBanner(
+                            tone: .failure,
+                            text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
+                            actionTitle: C("重试", "Retry"),
+                            busy: busy == "roam-retry"
+                        ) {
+                            withdrawRoam()
+                        }
                     }
                 }
             }
@@ -1229,6 +1236,9 @@ private struct PrivacyLocationSheet: View {
         }
         .cheinSheetBar(hub.text(C("隐私与定位", "Privacy and location")), close: dismiss)
     }
+
+    /// Both switches belong to the account on the server. A guest has none, so 关闭 and 撤回 could only fail.
+    private var managesAccount: Bool { L15SettingsSource.data?.isSignedIn ?? true }
 
     private func sheetButton(_ title: CheinCopy, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
