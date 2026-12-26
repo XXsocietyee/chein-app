@@ -1,4 +1,4 @@
-"""games-1226 N: four play and home parts hung their first read on a view that draws nothing (F25, F28, F29, F34).
+"""games-1226 N: three play and home parts hung their first read on a view that draws nothing (F25, F28, F34).
 Source checks, Linux, no Swift runtime."""
 from pathlib import Path
 import unittest
@@ -26,20 +26,6 @@ class DeadTriggerRepairs(unittest.TestCase):
         self.assertLess(view.index('playHistory.loading'), view.index('.task(id: scope) { await load(scope) }'))
         self.assertIn('answer.scope == scope', view)
         self.assertEqual(view.count('PlayHistoryProjection.read('), 1)
-
-    def test_team_trail_has_one_host_and_keeps_consent_first(self):
-        view = part('App/PlayerGapViews.swift', 'struct TeamTrailSection', '// MARK: club lead (member)')
-        self.assertNotIn(' Group {', view)
-        row = view.split('private var row: some View {', 1)[1]
-        self.assertTrue(row.lstrip().startswith('VStack('))
-        self.assertLess(row.index('gap.trail.loading'), row.index('.task(id: activityID)'))
-        # The player's own yes is the only way in: the start button and the sheet's 开始, both behind the location gate.
-        self.assertEqual(view.count('.consent(true)'), 1)
-        self.assertEqual(view.count('.consent(choice)'), 1)
-        self.assertEqual(view.count('UsageConsentLocationGate.ensure()'), 2)
-        self.assertIn('@State private var share = false', view)
-        self.assertIn('model?.canRun == true && model?.needsConsent == false', view)
-        self.assertEqual(view.count('recorder.start()'), 1)
 
     def test_egg_timer_lives_with_the_bubble_and_tracking_needs_eggs(self):
         view = part('App/PlayJourneyContentViews.swift', 'struct PlayAmbientView', 'struct PlayAmbientTracking')

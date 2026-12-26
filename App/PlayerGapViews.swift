@@ -394,73 +394,53 @@ struct TeamTrailSection: View {
     private var recording: Bool { scenePhase == .active && !left && model?.canRun == true && model?.needsConsent == false }
     /// O5: the player left the team; nothing more is uploaded from this section.
     @State private var left = false
-    /// The activity whose first read has answered. Until then a placeholder line stands in the row.
-    @State private var answeredActivity: Int?
-    private var isLoading: Bool { answeredActivity != activityID && model?.state.available != true }
-    /// No row without the service, or once the first read says there is no team trail here (a failed read counts as that).
-    private var showsRow: Bool { service != nil && activityID > 0 && (isLoading || model?.state.available == true) }
 
     var body: some View {
-        if showsRow { row }
-    }
-
-    /// One VStack from the first state on. The read, the consent sheet and the recorder all hang on it: SwiftUI runs
-    /// none of them on a view that draws nothing, and a host that changed identity would run `onDisappear` (`finish`).
-    private var row: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if isLoading {
-                Label("playerGap.trail.title", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    .redacted(reason: .placeholder)
-                    .cySkeletonShimmer()
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("playx.loading"))
-                    .accessibilityIdentifier("gap.trail.loading")
-            } else if let model, model.state.available {
-                if model.needsConsent {
-                    // mp-journey r3: MP m-consent is a popup; the row only reopens it.
-                    Button { share = false; consentShown = true } label: {
-                        Label("playerGap.trail.title", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    }
-                    .accessibilityIdentifier("gap.trail.open")
-                } else if model.state.share {
-                    if !TeamTrailForegroundRecorder.isAuthorized {
-                        Text("playerGap.trail.needsLocation").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    }
-                    if model.showsSharingIndicator {
-                        // O9: visible while anything is recorded or shared; minutes left until it ends by itself.
-                        TimelineView(.periodic(from: .now, by: 30)) { _ in
-                            Label {
-                                Text("playerGap.trail.sharingArea \(Int(((model.remaining() ?? 0) / 60).rounded(.up)))")
-                            } icon: { Image(systemName: "location.fill") }
-                            .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+        Group {
+            if let model, model.state.available {
+                VStack(alignment: .leading, spacing: 8) {
+                    if model.needsConsent {
+                        // mp-journey r3: MP m-consent is a popup; the row only reopens it.
+                        Button { share = false; consentShown = true } label: {
+                            Label("playerGap.trail.title", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         }
-                        .accessibilityIdentifier("gap.trail.sharingIndicator")
-                    }
-                    ForEach(model.teams) { team in
-                        HStack {
-                            Text(verbatim: Self.initial(team)).cyText(.label).accessibilityHidden(true)
-                            Text(verbatim: team.name).cyText(.meta)
-                            Spacer()
-                            if team.done > 0 { Text("playerGap.trail.done \(team.done)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        .accessibilityIdentifier("gap.trail.open")
+                    } else if model.state.share {
+                        if !TeamTrailForegroundRecorder.isAuthorized {
+                            Text("playerGap.trail.needsLocation").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                         }
-                        .accessibilityElement(children: .combine)
+                        if model.showsSharingIndicator {
+                            // O9: visible while anything is recorded or shared; minutes left until it ends by itself.
+                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                Label {
+                                    Text("playerGap.trail.sharingArea \(Int(((model.remaining() ?? 0) / 60).rounded(.up)))")
+                                } icon: { Image(systemName: "location.fill") }
+                                .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            }
+                            .accessibilityIdentifier("gap.trail.sharingIndicator")
+                        }
+                        ForEach(model.teams) { team in
+                            HStack {
+                                Text(verbatim: Self.initial(team)).cyText(.label)
+                                Text(verbatim: team.name).cyText(.meta)
+                                Spacer()
+                                if team.done > 0 { Text("playerGap.trail.done \(team.done)").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                            }
+                        }
+                        Button("playerGap.trail.stop") { Task { await model.consent(false) } }
+                            .buttonStyle(CYPillButtonStyle(style: .tertiary))
+                    } else {
+                        Button("playerGap.trail.start") { Task { if await UsageConsentLocationGate.ensure() { await model.consent(true) } } }
+                            .buttonStyle(CYPillButtonStyle(style: .secondary))
                     }
-                    Button("playerGap.trail.stop") { Task { await model.consent(false) } }
-                        .buttonStyle(CYPillButtonStyle(style: .tertiary))
-                } else {
-                    Button("playerGap.trail.start") { Task { if await UsageConsentLocationGate.ensure() { await model.consent(true) } } }
-                        .buttonStyle(CYPillButtonStyle(style: .secondary))
                 }
             }
         }
         .task(id: activityID) {
-            answeredActivity = nil
             guard activityID > 0, let service = service else { model = nil; return }
             let trail = TeamTrailModel(service: service, activityID: activityID, access: { TeamTrailForegroundRecorder.access })
             model = trail
             await trail.load()
-            guard !Task.isCancelled else { return }
-            answeredActivity = activityID
             var wait = TeamTrailModel.interval
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(wait))
