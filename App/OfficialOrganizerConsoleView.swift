@@ -9,7 +9,7 @@ import L11Checkout
 @MainActor final class OfficialOrganizerConsoleModel: ObservableObject {
     enum Phase: Equatable { case loading, signedOut, denied(String?), error, ready }
     struct Intent: Codable, Equatable { var requestId: String; var action: String; var fields: [String: String] }
-    enum Outcome: Equatable { case applied(OfficialOrganizerAction, String), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
+    enum Outcome: Equatable { case applied(OfficialOrganizerAction, String), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction), notSent }
 
     let eventID: Int
     private let access: any OfficialOrganizerAccess
@@ -166,6 +166,7 @@ import L11Checkout
             if freshSubmit {
                 saveIntent(nil)
                 recoveryRequestID = nil
+                if failure != .unauthorized { outcome = .notSent }
             }
             if failure == .unauthorized {
                 state = nil
@@ -441,6 +442,11 @@ struct OfficialOrganizerConsoleView: View {
                 Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
                     .cyText(.body, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text)
+            case .notSent:
+                Label(locale.pick("未发送，请重试", "Not sent. Try again."), systemImage: "exclamationmark.triangle.fill")
+                    .cyText(.body, weight: .medium)
+                    .foregroundStyle(CYColor.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let id = model.recoveryRequestID { requestIDRow(id, showsIdentifier: true) }
             Button { model.acknowledgeRecovery() } label: {

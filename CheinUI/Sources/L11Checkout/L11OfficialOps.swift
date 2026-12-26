@@ -2027,7 +2027,7 @@ struct OfficialOrganizerLiveView: View {
             phase = "signed-out"
             return
         case .notSent:
-            store.toast(CheinCopy(zh: "请刷新后再操作", en: "Refresh before acting").text(lang), haptic: .warning)
+            store.toast(CheinCopy(zh: "未发送，请重试", en: "Not sent. Try again.").text(lang), haptic: .warning)
         }
         await load()
     }
