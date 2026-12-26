@@ -451,6 +451,8 @@ struct OfficialRoutePage: View {
         } else {
             L03Map(
                 lit: isLive ? [] : L03Data.litLive,
+                // The drawing's street names are Shanghai's; a live route can be in any city.
+                showLabels: !isLive,
                 showRoute: !isLive,
                 routeProgress: 0,
                 pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),

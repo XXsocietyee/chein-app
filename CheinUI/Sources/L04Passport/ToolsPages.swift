@@ -601,7 +601,7 @@ struct GoalsPage: View {
     @State private var target = 5
     @State private var period = 1
     @State private var startDate = "2026-12-11"
-    @State private var endDate = "2026-12-31"
+    @State private var endDate = "2027-01-01"
     @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false

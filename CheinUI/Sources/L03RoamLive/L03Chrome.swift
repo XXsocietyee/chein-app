@@ -727,6 +727,8 @@ struct L03Banner: View {
     let text: String
     var symbol = "location"
     var tone: Tone = .warning
+    /// The whole banner is a button that opens a page: a chevron says so.
+    var opens = false
     var actionTitle: String?
     var action: (() -> Void)?
 
@@ -749,6 +751,9 @@ struct L03Banner: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(L03PressStyle())
+            } else if opens {
+                L03Glyph("chevron.right", .footnote, weight: .semibold)
+                    .foregroundStyle(CheinColor.textTertiary)
             }
         }
         .padding(CheinSpace.side)

@@ -80,7 +80,8 @@ class PlaceDetail(unittest.TestCase):
         rows = part(self.page, "private func merchantRows(", "private func shopGroup(")
         self.assertIn("name != place.name", rows)
         self.assertNotIn("value.hours", rows)
-        self.assertIn("L03POICopy.fee", rows)
+        # 收费方式 is what a shop asks of a club; players do not see it (review, pictures 34).
+        self.assertNotIn("L03POICopy.fee", rows)
 
     def test_every_state_scrolls_and_the_failed_one_has_its_title(self):
         states = part(self.page, "var body: some View", "// MARK: Reads")

@@ -49,6 +49,15 @@ struct JourneySeatsLivePage: View {
         return nil
     }
 
+    /// Picture runs cannot scroll: `@live-refused` and `@live-unknown` open where their message is. The app opens at the top.
+    private var pictureAnchor: UnitPoint? {
+        #if DEBUG
+        return L05LiveSample.opensAtMessage ? .bottom : nil
+        #else
+        return nil
+        #endif
+    }
+
     private var signInShown: Bool { lobby?.l05SignInShown ?? false }
 
     private var reads: Int { lobby?.l05Reads ?? 0 }
@@ -78,6 +87,7 @@ struct JourneySeatsLivePage: View {
                     lobbyBody(content)
                         .padding(.top, 4)
                 }
+                .defaultScrollAnchor(pictureAnchor)
                 .refreshable { await refresh() }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if content.canGoToStart, let play = lobby?.l05PlayPage {

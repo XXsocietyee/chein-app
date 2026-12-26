@@ -56,9 +56,9 @@ final class L01LiveSample: L01FrameData {
 
     func l01Clubs() async -> CheinLoad<L01LiveClubs> {
         let clubs = [
-            L01LiveClub(id: "5101", name: "城市夜行社", city: "", members: 128, groups: 2, free: true, coverURL: nil),
-            L01LiveClub(id: "5102", name: "胶片散步", city: "", members: 46, groups: 0, free: false, coverURL: nil),
-            L01LiveClub(id: "5103", name: "周末寻味", city: "", members: 312, groups: 1, free: true, coverURL: nil)
+            L01LiveClub(id: "5101", name: "城市夜行社", city: "", members: 128, groups: 2, free: true, coverURL: "home-search/club.jpg"),
+            L01LiveClub(id: "5102", name: "胶片散步", city: "", members: 46, groups: 0, free: false, coverURL: "city-camera.jpg"),
+            L01LiveClub(id: "5103", name: "周末寻味", city: "", members: 312, groups: 1, free: true, coverURL: "home-search/friends.jpg")
         ]
         return .loaded(L01LiveClubs(recommended: clubs, joined: [clubs[0]], nearby: Array(clubs.suffix(2))))
     }
@@ -86,13 +86,13 @@ final class L01LiveSample: L01FrameData {
     func l01Templates() async -> CheinLoad<L01LiveTemplates> {
         let themes = [
             L01LiveTemplate(id: "6101", title: "夜色街区", sub: "4 个点位", tagZh: "主题", tagEn: "Theme", metaZh: "1 小时",
-                            metaEn: "1 h", coverURL: nil, categoryIDs: ["1"]),
+                            metaEn: "1 h", coverURL: "shanghai-slice.jpg", categoryIDs: ["1"]),
             L01LiveTemplate(id: "6102", title: "老街寻味", sub: "5 个点位", tagZh: "主题", tagEn: "Theme", metaZh: "2 小时",
-                            metaEn: "2 h", coverURL: nil, categoryIDs: ["2"])
+                            metaEn: "2 h", coverURL: "flavor-tour.jpg", categoryIDs: ["2"])
         ]
         let games = [
             L01LiveTemplate(id: "6201", title: "城市寻宝", sub: "单人", tagZh: "玩法", tagEn: "Game", metaZh: "30 分钟",
-                            metaEn: "30 min", coverURL: nil, quick: true)
+                            metaEn: "30 min", coverURL: "home-search/fog.jpg", quick: true)
         ]
         return .loaded(L01LiveTemplates(themes: themes, games: games,
                                         chips: [L01LiveChip(id: "1", name: "夜游"), L01LiveChip(id: "2", name: "美食")]))
@@ -101,9 +101,9 @@ final class L01LiveSample: L01FrameData {
     func l01Roam() async -> CheinLoad<L01LiveRoam> {
         let activities = [
             L01LiveActivity(id: "8101", title: "周五夜行", startDate: "2026-12-26 19:30:00", place: "老城街区",
-                            distanceMeters: 850, coverURL: nil),
+                            distanceMeters: 850, coverURL: "home-search/shop.jpg"),
             L01LiveActivity(id: "8102", title: "胶片散步", startDate: "2026-12-27 14:00:00", place: "河边步道",
-                            distanceMeters: 2300, coverURL: nil)
+                            distanceMeters: 2300, coverURL: "home-search/route-ph.jpg")
         ]
         return .loaded(L01LiveRoam(tickets: [], activities: activities))
     }
@@ -117,7 +117,7 @@ final class L01LiveSample: L01FrameData {
         .loaded(L01LiveProfile(level: 6, city: "杭州", following: 18, followers: 42, intro: "喜欢在城市里慢慢走。",
                                joinDate: "2026-08-02", streakDays: 5, experience: 1280, points: 360, pointsRank: 27,
                                badgeCount: 4,
-                               orders: [L01LiveOrderCard(id: "o-1", title: "夜色街区", coverURL: nil, startDate: "2026-12-12",
+                               orders: [L01LiveOrderCard(id: "o-1", title: "夜色街区", coverURL: "shanghai-slice.jpg", startDate: "2026-12-12",
                                                          amount: 68, status: CheinCopy(zh: "已完成", en: "Completed"))],
                                stamps: 4))
     }

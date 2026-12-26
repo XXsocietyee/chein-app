@@ -142,7 +142,7 @@ struct RoamStartPage: View {
                 if shown == "in-progress" {
                     // Prototype: the info banner itself is the way back into the open walk.
                     Button { chrome.go(CheinLink.to("roam-session")) } label: {
-                        L03Banner(text: (isLive ? L03StartLive.unfinished(meters: liveWalkMeters) : L03StartCopy.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
+                        L03Banner(text: (isLive ? L03StartLive.unfinished(meters: liveWalkMeters) : L03StartCopy.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info, opens: true)
                     }
                     .buttonStyle(L03PressStyle())
                     .padding(.top, CheinSpace.side)

@@ -924,6 +924,10 @@ private struct L15AOpenCreate {
     /// A refused read: sign-in asked, no such player, or a failure to retry. Only an explicit 404 (status, envelope code
     /// or `SocialAccountFailure`) or `memberUnavailable` means no such player. An answer that cannot be read
     /// (`malformedResponse`) is a failure: no backend contract says an unknown id comes back as success with empty data.
+    /// QA-596: for a closed, disabled or unknown member `ApiUmsMemberController.getPublicUserInfo` answers HTTP 200 with
+    /// code 500 and one fixed sentence, so that sentence is the only sign.
+    static let memberGone = "用户不存在或不可用"
+
     static func load(_ error: Error) -> L15AMemberLoad {
         if let api = error as? APIError {
             switch api {
@@ -935,6 +939,7 @@ private struct L15AOpenCreate {
         if let failure = error as? SocialAccountFailure {
             switch failure {
             case .memberUnavailable: return .notFound
+            case .rejected(_, memberGone): return .notFound
             case .rejected(let code, _): return code == 401 ? .signedOut : (code == 404 ? .notFound : .failed)
             }
         }

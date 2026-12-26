@@ -224,6 +224,15 @@ struct POIDetailLivePage: View {
 
     // MARK: Page
 
+    /// Picture runs cannot scroll: `@live-review` opens at the review, the last part. The app opens at the top.
+    private var pictureAnchor: UnitPoint? {
+        #if DEBUG
+        return L03LiveSampleStore.opensAtEnd ? .bottom : nil
+        #else
+        return nil
+        #endif
+    }
+
     private func page(_ place: L03LivePlaceDetail) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -268,6 +277,7 @@ struct POIDetailLivePage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .defaultScrollAnchor(pictureAnchor)
     }
 
     /// A shop without a place (opened by `merchantId`): the approved page with the shop's own blocks only: hero, name and
@@ -577,11 +587,7 @@ struct POIDetailLivePage: View {
         if !value.categories.isEmpty {
             rows.append(.plain(L03Text.category.text(lang), value.categories.joined(separator: " · ")))
         }
-        switch value.charge {
-        case .paid: rows.append(.plain(L03POICopy.fee.text(lang), L03PartsCopy.paid.text(lang)))
-        case .free: rows.append(.plain(L03POICopy.fee.text(lang), L03PartsCopy.free.text(lang)))
-        case .unknown: break
-        }
+        // 收费方式 (`charge`) says what a shop asks of a club that wants to use it, so a player's page leaves it out.
         if let address = value.address ?? place.address {
             rows.append(.address(address))
         }

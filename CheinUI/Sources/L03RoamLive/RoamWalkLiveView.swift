@@ -671,7 +671,9 @@ struct L03WalkLivePage: View {
     private var topRow: some View {
         HStack {
             if !isRoot || chrome.canExit {
+                // On the map: the same round glass as ⋯, so the arrow never lies bare on the streets.
                 CheinBackButton { leave() }
+                    .background(.ultraThinMaterial, in: Circle())
             }
             if let route = shownRoute {
                 // The walk's title names the route it follows.

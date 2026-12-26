@@ -354,7 +354,7 @@ struct JourneySettlePage: View {
                 }
                 .frame(width: CheinSpace.titleToContent - CheinRadius.xs / 2, height: CheinSpace.titleToContent - CheinRadius.xs / 2)
                 .animation(CheinMotion.press, value: spoiler)
-                L05Text(copy: CheinCopy(zh: "含剧透内容（标记 [剧透] 折叠防误看）", en: "Contains spoilers (mark with [Spoiler] to fold and avoid accidents)"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "含剧透", en: "Contains spoilers"), style: .footnote, color: CheinColor.textSecondary)
             }
             .frame(minHeight: CheinSpace.hit)
             .contentShape(Rectangle())
