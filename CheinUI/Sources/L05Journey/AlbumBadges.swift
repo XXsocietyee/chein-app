@@ -595,11 +595,12 @@ private struct L05AlbMedalStage: View {
 
     @ViewBuilder
     private var front: some View {
-        if let path = L05AlbBadgeArt.picture(index) {
-            // `.f` with a pin: #1c1c1e face, no gold, the pin at 78 %.
+        if L05AlbBadgeArt.picture(index) != nil {
+            // `.f` with a pin: #1c1c1e face, no gold, the pin at 78 %. The wall's own picture view, so a server picture
+            // that does not load falls back to the pin or the letter disc here too, not to a grey photo symbol.
             ZStack {
                 CheinColor.surface
-                L05JourneyPicture(path: path, mode: .fit)
+                L05AlbPin(badge: badge, index: index, glyphScale: 72.0 / 28.0)
                     .padding(medalSide * 0.11)
             }
             .clipShape(Circle())
