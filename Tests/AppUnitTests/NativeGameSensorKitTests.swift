@@ -115,6 +115,65 @@ import XCTest
         XCTAssertEqual(NativeGameTimedKit.stopwatchBarText(950), "00:00.95")
         XCTAssertEqual(NativeGameTimedKit.stopwatchBarText(61_230), "01:01.23")
     }
+
+    // MARK: games-w6: as in the mini-program
+
+    private func countdown(_ seconds: Int, submitted: Bool = false) -> PlayWireValue {
+        .object(["seconds": .int(seconds), "submitted": .bool(submitted)])
+    }
+    func testARunningCountdownOutlivesANewVersionOfItsSession() {
+        XCTAssertTrue(NativeGameTimedKit.countdownGoesOn(from: "7:1", to: "7:2", length: 60, segment: countdown(60)))
+    }
+    func testACountdownEndsWithItsSessionItsLengthOrItsAnswer() {
+        XCTAssertFalse(NativeGameTimedKit.countdownGoesOn(from: "7:1", to: "8:2", length: 60, segment: countdown(60)))
+        XCTAssertFalse(NativeGameTimedKit.countdownGoesOn(from: "7:1", to: "7:2", length: 60, segment: countdown(90)))
+        XCTAssertFalse(NativeGameTimedKit.countdownGoesOn(from: "7:1", to: "7:2", length: 60, segment: countdown(60, submitted: true)))
+        XCTAssertFalse(NativeGameTimedKit.countdownGoesOn(from: "", to: "", length: 60, segment: countdown(60)))
+    }
+    func testTheStopwatchFigureCanBeReadForThreeSeconds() {
+        XCTAssertEqual(NativeGameTimedKit.hideAfterMs, 3000)
+    }
+    func testOnlyTheExactTextHandsItselfIn() {
+        let free = PlayWireValue.object(["target": .string("Hello World")])
+        XCTAssertTrue(NativeGameTimedKit.typedExactly("hello world", segment: free))
+        XCTAssertFalse(NativeGameTimedKit.typedExactly("hello worl", segment: free))
+        XCTAssertFalse(NativeGameTimedKit.typedExactly("hello world!", segment: free))
+        let strict = PlayWireValue.object(["target": .string("Hello World"), "caseSensitive": .bool(true)])
+        XCTAssertFalse(NativeGameTimedKit.typedExactly("hello world", segment: strict))
+        XCTAssertTrue(NativeGameTimedKit.typedExactly("Hello World", segment: strict))
+        XCTAssertFalse(NativeGameTimedKit.typedExactly("", segment: .object([:])))
+        XCTAssertFalse(NativeGameTimedKit.typedExactly(" ", segment: .object(["target": .string(" ")])))
+    }
+    /// ◀ ▲ ▼ ▶ move the ball the way they point, and only while it runs.
+    func testAPushMovesTheBallTheWayItPoints() {
+        for (x, y) in [(-1.0, 0.0), (1, 0), (0, -1), (0, 1)] {
+            let stage = runningBall()
+            let from = stage.ball
+            stage.pushBall(x: x, y: y)
+            XCTAssertEqual(stage.ball.kicks, 1); XCTAssertEqual(stage.ball.hits, 0, "a push is no hit")
+            let now = ProcessInfo.processInfo.systemUptime
+            for step in 0...3 { stage.ball.ingest(x: 0, y: 0, timestamp: now + Double(step) * 0.016, randomUnit: 0.5) }
+            let dx = stage.ball.x - from.x, dy = stage.ball.y - from.y
+            XCTAssertGreaterThan(dx * x + dy * y, 1, "\(x) \(y)")
+            XCTAssertLessThan(abs(x == 0 ? dx : dy), 1, "\(x) \(y)")
+        }
+    }
+    func testNoPushWithoutARunningBall() {
+        let idle = PlayKitSensorStageModel(kind: .ballShake, segment: .object([:]), provider: PlayKitDormantSensorProvider())
+        idle.pushBall(x: 1, y: 0)
+        XCTAssertEqual(idle.ball.kicks, 0)
+        let still = runningBall()
+        still.pushBall(x: 0, y: 0)
+        XCTAssertEqual(still.ball.kicks, 0)
+    }
+    private func runningBall() -> PlayKitSensorStageModel {
+        let stage = PlayKitSensorStageModel(kind: .ballShake, segment: .object(["goal": .int(30)]), provider: PlayKitDormantSensorProvider())
+        stage.ball.calibrate()
+        for index in 0...12 { stage.ball.ingest(x: 0, y: 0, timestamp: Double(index) / 10, randomUnit: 0.5) }
+        stage.ball.beginAfterAcknowledgement()
+        stage.phase = .running
+        return stage
+    }
 }
 
 /// Has every sensor and sends nothing.
