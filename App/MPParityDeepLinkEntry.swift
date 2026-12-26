@@ -834,12 +834,11 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
     }
 
-    /// links-1226c: a shared place (MP utils/place-share.js) names its node (`poiId`), or, for a shop without one, the
-    /// shop (`merchantId`, read only then, MP poi-detail/index.js onLoad). L03 poi-detail reads both.
+    /// links-1226c: a shared place (MP utils/place-share.js) names its node by `poiId`; `id` is the native spelling. The
+    /// share of a shop without a node is a link only (`NativeSessionLinkPage.sharedPage`).
     static func place(_ query: [String: String]) -> CheinOpenRequest? {
-        if let id = digits(query["poiId"]) ?? digits(query["id"]) { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
-        guard (query["poiId"] ?? "").isEmpty, let shop = digits(query["merchantId"]) else { return nil }
-        return CheinOpenRequest(page: "poi-detail", params: ["merchantId": shop])
+        guard let id = digits(query["poiId"]) ?? digits(query["id"]) else { return nil }
+        return CheinOpenRequest(page: "poi-detail", params: ["id": id])
     }
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.

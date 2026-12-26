@@ -491,8 +491,14 @@ enum NativeSessionLinkPage {
         let page = String(path.dropFirst())
         guard sharedKeys[page] == items[0].name else { return nil }
         let query: [String: String] = [items[0].name: value]
-        guard let request = NotificationTapPage.page(path: page, query: query, content: false) else { return nil }
+        guard let request = sharedRequest(page, value) ?? NotificationTapPage.page(path: page, query: query, content: false) else { return nil }
         return QuestOutsidePage(request: request, path: page, query: query)
+    }
+
+    /// The place of a shop without a node of its own (MP poi-detail/index.js onLoad): L03 poi-detail reads the shop.
+    private static func sharedRequest(_ page: String, _ value: String) -> CheinOpenRequest? {
+        guard page == NotificationTapPage.placePage, let shop = NotificationTapPage.digits(value) else { return nil }
+        return CheinOpenRequest(page: "poi-detail", params: ["merchantId": shop])
     }
 
     static func request(_ link: CheinDeepLink) -> CheinOpenRequest? {

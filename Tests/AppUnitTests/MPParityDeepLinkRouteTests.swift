@@ -934,17 +934,15 @@ import XCTest
         XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
     }
 
-    /// links-1226c: a tap on a place path opens the place, by its node or its shop. Made-up ids.
+    /// links-1226c: a tap on a place path opens the place by its node. Made-up ids.
     func testAPlaceTapOpensThePlace() {
         let path = "subpackageRoam/poi-detail/index"
         XCTAssertTrue(tap("\(path)?poiId=41") == ("poi-detail", ["id": "41"]))
         XCTAssertTrue(tap("\(path)?id=41") == ("poi-detail", ["id": "41"]))
-        XCTAssertTrue(tap("\(path)?merchantId=7") == ("poi-detail", ["merchantId": "7"]))
         XCTAssertTrue(tap("\(path)?poiId=41&merchantId=7") == ("poi-detail", ["id": "41"]))
         XCTAssertTrue(tap(path) == ("home", [:]))
         for bad in Self.badIDs {
-            XCTAssertTrue(tap("\(path)?poiId=\(bad)&merchantId=7") == ("home", [:]), bad)
-            XCTAssertTrue(tap("\(path)?merchantId=\(bad)") == ("home", [:]), bad)
+            XCTAssertTrue(tap("\(path)?poiId=\(bad)") == ("home", [:]), bad)
         }
     }
 
