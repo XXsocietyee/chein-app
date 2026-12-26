@@ -77,6 +77,9 @@ class ParityTests(unittest.TestCase):
         self.assertIn('!facts.isEmpty, before != nil, !isCancellation(error)', tail)
         self.assertLess(tail.index('.success('), tail.index('.failure(error)'))
 
+    def test_a_walk_of_another_phone_is_a_platform_record(self):
+        self.assertIn('(platform ? L04Copy.platformOnly : L04Copy.noTrack)', code(L04 + 'L04RecordLive.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
