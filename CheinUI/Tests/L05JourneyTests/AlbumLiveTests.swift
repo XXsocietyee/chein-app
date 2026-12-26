@@ -114,3 +114,10 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(StampCameraPage.refusalLine(nil).zh == "未通过，照片已保留")
     #expect(StampCameraPage.refusalLine("").en == "Not accepted. Your photo is kept.")
 }
+
+/// allin2-01: the album counts all its stamps, not the pages read so far; without a count, the stamps shown.
+@Test func theAlbumCountIsTheServersTotal() {
+    #expect(L05AlbStampPages.count(read: 50, total: 132) == 132)
+    #expect(L05AlbStampPages.count(read: 51, total: 50) == 51)
+    #expect(L05AlbStampPages.count(read: 3, total: nil) == 3)
+}

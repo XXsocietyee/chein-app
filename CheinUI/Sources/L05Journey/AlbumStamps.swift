@@ -20,8 +20,10 @@ public enum L05StampSaveAnswer: Sendable, Equatable {
     case unavailable
 }
 
-/// The app's `L05JourneyData` adds this: a stamp save that says why it failed.
-@MainActor public protocol L05StampSaveData: AnyObject {
+/// The app's `L05JourneyData` adds this: the album's own count, and a stamp save that says why it failed.
+@MainActor public protocol L05StampAlbumData: AnyObject {
+    /// `total` of the last album page the server sent (`l05Stamps`); nil before one and after a failed read.
+    var l05StampTotal: Int? { get }
     func l05SaveStampAnswer(jpeg: Data, caption: String) async -> L05StampSaveAnswer
 }
 
@@ -37,6 +39,8 @@ struct StampAlbumPage: View {
     @State private var livePage = 0
     @State private var liveHasMore = false
     @State private var liveIDs: Set<String> = []
+    /// How many stamps the album has by the server; the pages read so far can hold fewer.
+    @State private var liveTotal: Int?
     private static let pageSize = 50
 
     private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveStamps != nil) }
@@ -90,6 +94,7 @@ struct StampAlbumPage: View {
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
             liveStamps = stamps
             liveIDs = Set(value.stamps.map { $0.id })
+            liveTotal = (data as? L05StampAlbumData)?.l05StampTotal
             livePage = first.page
             liveHasMore = value.hasMore
             state = stamps.isEmpty ? "empty" : "normal"
@@ -127,6 +132,7 @@ struct StampAlbumPage: View {
                 }
                 liveStamps = merged
                 liveIDs = seen
+                liveTotal = (data as? L05StampAlbumData)?.l05StampTotal
                 livePage = read.page
                 liveHasMore = value.hasMore
                 state = "normal"
@@ -184,6 +190,7 @@ struct StampAlbumPage: View {
             ScrollView {
                 L05AlbCollage(
                     stamps: liveStamps ?? [],
+                    total: L05AlbStampPages.count(read: (liveStamps ?? []).count, total: liveTotal),
                     state: state,
                     page: livePage,
                     hidden: openStamp?.id,
@@ -306,6 +313,9 @@ enum L05AlbStampPages {
     /// The most pages one read may skip, should a server answer the same page again and again.
     static let most = 20
 
+    /// The number over the collage: the server's, never fewer than the stamps shown under it.
+    static func count(read: Int, total: Int?) -> Int { max(read, total ?? read) }
+
     /// Reads `first`; a page whose stamps are all hidden is skipped while the server has more, so an album is never
     /// called empty (or ended) before its last page. `page` is the last page read.
     @MainActor static func read(
@@ -352,6 +362,8 @@ private struct L05AlbStampSkeleton: View {
 /// `rotate((i·37 % 21) − 10)`, 100 × 124 stamps; each rises in (rjin 0.6 s spring) with a 60 ms stagger.
 private struct L05AlbCollage: View {
     let stamps: [L05Stamp]
+    /// The number over the collage (`L05AlbStampPages.count`).
+    let total: Int
     let state: String
     /// The last page read: each one brings a new end of the collage, which asks for the next.
     let page: Int
@@ -370,11 +382,11 @@ private struct L05AlbCollage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                Text("\(stamps.count)")
+                Text("\(total)")
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                L05Text(copy: CheinCopy(zh: "枚", en: stamps.count == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "枚", en: total == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.vertical, 6)
@@ -785,7 +797,7 @@ struct StampCameraPage: View {
 
     /// The app says why a save failed; samples and tests only that it did.
     @MainActor private static func save(_ jpeg: Data, with data: L05JourneyData) async -> L05StampSaveAnswer {
-        if let live = data as? L05StampSaveData { return await live.l05SaveStampAnswer(jpeg: jpeg, caption: "") }
+        if let live = data as? L05StampAlbumData { return await live.l05SaveStampAnswer(jpeg: jpeg, caption: "") }
         switch await data.l05SaveStamp(jpeg: jpeg, caption: "") {
         case .saved(let id): return .saved(id: id)
         case .failed: return .noAnswer

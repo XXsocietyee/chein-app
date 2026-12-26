@@ -9,7 +9,7 @@ import L05Journey
 /// `PlayerJourneyPromoModel` (affiliate summary), `PlayerChristmasRoutes` / `XmasHuntHomeView`,
 /// `ProfileBadgesView`, `RoamStampAlbumView` / `RoamAlbumMetadataDestination`, `SessionRoamStampCameraView`
 /// and `SessionObjectCardsView` / `ObjectCardDetail` rename. No new endpoints; writes only through Core services.
-@MainActor @Observable final class L05JourneyLive: L05JourneyData, L05StampSaveData {
+@MainActor @Observable final class L05JourneyLive: L05JourneyData, L05StampAlbumData {
     @ObservationIgnored private weak var session: AppSession?
     /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
     private(set) var l05AccountEpoch = 0
@@ -140,6 +140,8 @@ import L05Journey
 
     // MARK: p3-stamp-album
 
+    @ObservationIgnored private(set) var l05StampTotal: Int?
+
     func l05Stamps(page: Int, pageSize: Int) async -> CheinLoad<L05JourneyStampPageLive> {
         guard let session else { return .failed(message: "unavailable") }
         // Same album as the account passport pile: the metadata album when configured, else the roam album.
@@ -155,8 +157,10 @@ import L05Journey
         do {
             result = try await reader.album(page: max(page, 1), pageSize: max(pageSize, 1))
         } catch {
+            l05StampTotal = nil
             return .failed(message: Self.issue(error))
         }
+        l05StampTotal = result.total
         let origins = approvedImageOrigins(session)
         let stamps: [L05JourneyStampLive] = result.list.filter { $0.isVisible }.map { stamp in
             L05JourneyStampLive(id: String(stamp.id), picture: Self.approved(stamp.picUrl, origins: origins),

@@ -66,6 +66,13 @@ class StampAlbum(unittest.TestCase):
     def test_the_collage_keeps_its_place_while_it_reads(self) -> None:
         self.assertIn('.id(showsCollage ? "collage" : shown)', source("AlbumStamps.swift"))
 
+    def test_the_count_is_the_servers(self) -> None:
+        page = source("AlbumStamps.swift")
+        self.assertIn("total: L05AlbStampPages.count(read: (liveStamps ?? []).count, total: liveTotal)", page)
+        self.assertEqual(page.count("liveTotal = (data as? L05StampAlbumData)?.l05StampTotal"), 2)
+        app = (LANE.parents[2] / "App/CheinDataL05JourneyLive.swift").read_text(encoding="utf-8")
+        self.assertIn("l05StampTotal = result.total", app)
+
     def test_no_sample_photo_for_a_live_stamp(self) -> None:
         text = source("AlbumStamps.swift")
         self.assertEqual(text.count("L05AlbPerf(picture: stamp.remote)"), 2)
