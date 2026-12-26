@@ -149,9 +149,11 @@ import Combine
                     guard let claim = owner.claim(offered) else { return }
                     Task { if await owner.execute(claim) { submitted() } }
                 } label: { Text(verbatim: localized(isUpload ? "upload" : "submit")) }
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("playerEvidence.review.confirm")
             } else { Text(verbatim: localized("expired")).fixedSize(horizontal: false, vertical: true) }
             Button { owner.cancel(offered) } label: { Text(verbatim: localized("cancel")) }
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playerEvidence.review.cancel")
         } header: { Text(verbatim: localized("title")) }
     }

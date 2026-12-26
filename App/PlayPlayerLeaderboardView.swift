@@ -5,6 +5,13 @@ import SwiftUI
 struct PlayPlayerLeaderboardView: View {
     let state: PlayPlayerLeaderboardState
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+    }
 
     var body: some View {
         Group {
@@ -24,14 +31,15 @@ struct PlayPlayerLeaderboardView: View {
             case .entries(let entries):
                 Section {
                     ForEach(entries) { entry in
-                        HStack(alignment: .center, spacing: CYDS.Space.x2) {
+                        rowLayout {
                             Text(verbatim: String(entry.rank))
                                 .cyText(.caption, monospacedDigit: true)
                                 .foregroundStyle(CYColor.textSecondary)
+                                .accessibilityLabel(Text("playTools.boardRank \(entry.rank)"))
                             name(entry)
-                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(verbatim: locale.pick("\(entry.score) 次协作", "\(entry.score) collaborations"))
+                            Text(verbatim: locale.pick("\(entry.score) 次协作", entry.score == 1 ? "1 collaboration" : "\(entry.score) collaborations"))
                                 .cyText(.caption, monospacedDigit: true)
                                 .foregroundStyle(CYColor.textSecondary)
                         }

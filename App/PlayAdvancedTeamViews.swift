@@ -49,7 +49,6 @@ import SwiftUI
                         .disabled(!model.canTeamInteract || !team.canRequestUnit)
                         .accessibilityIdentifier("advancedTeam.complete")
                 }
-                Text("advancedTeam.serverTurn").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                 if let state = model.state, state.remainingSeconds(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000)) == 0 {
                     CYStatusChip("advancedTeam.expired", systemImage: "clock.badge.xmark").accessibilityIdentifier("advancedTeam.expired")
                 }
@@ -93,8 +92,6 @@ import SwiftUI
                             if let member = captured.memberName { LabeledContent("advancedTeam.member", value: member) }
                             if let role = captured.roleLabel { LabeledContent("advancedTeam.role", value: role) }
                             Text(captured.action == .completeUnit ? "advancedTeam.complete" : "advancedTeam.assign")
-                            Text("advancedTeam.serverTurn")
-                            LabeledContent("playkit.version") { Text(verbatim: String(captured.version)) }
                         }
                         .padding(.horizontal, CYDS.Liquid.cardPadding)
                         .padding(.vertical, CYDS.Space.x2)
@@ -158,7 +155,7 @@ import SwiftUI
                             if row["rank"].integer == nil {
                                 Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
                             } else {
-                                Text(verbatim: rankText)
+                                Text(verbatim: rankText).accessibilityLabel(Text("playTools.boardRank \(row["rank"].integer ?? 0)"))
                             }
                         }
                         .monospacedDigit()
@@ -174,7 +171,11 @@ import SwiftUI
                         Spacer()
                         Text(verbatim: rawValue)
                             .monospacedDigit()
+                            .accessibilityLabel(metric == .elapsed
+                                ? Text(Duration.seconds(metricNumber), format: .units(allowed: [.hours, .minutes, .seconds], width: .wide))
+                                : Text(verbatim: rawValue))
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 if LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) != .error {
                     CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } }

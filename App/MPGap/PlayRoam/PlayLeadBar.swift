@@ -66,7 +66,8 @@ struct PlayLeadBar: View {
                 left(lead)
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
-                    .lineLimit(stacked ? 3 : 1)
+                    .lineLimit(stacked ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !stacked {
                 Spacer(minLength: 8)
@@ -75,7 +76,7 @@ struct PlayLeadBar: View {
                 Text(lead.isLeader ? "playx.leadBar.leader" : "playx.leadBar.member")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(stacked ? 2 : 1)
+                    .lineLimit(stacked ? nil : 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

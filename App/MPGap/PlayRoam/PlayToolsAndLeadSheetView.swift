@@ -508,7 +508,6 @@ public struct PlayToolsAndLeadSheetView: View {
                 if let broadcastNote {
                     Text(verbatim: broadcastNote).font(.footnote).foregroundStyle(.secondary)
                         .cyTextSwap(value: broadcastNote)
-                        .cyFeedback(.success, trigger: broadcastNote)
                 }
             }
             .cyShimmer(active: broadcastBusy)
@@ -531,8 +530,10 @@ public struct PlayToolsAndLeadSheetView: View {
         broadcastBusy = true
         Task {
             let note = await onTeamBroadcast(text)
+            // The line can be a refusal too, so it is read out and gets no success haptic.
             broadcastNote = note
             broadcastBusy = false
+            AccessibilityNotification.Announcement(note).post()
         }
     }
 

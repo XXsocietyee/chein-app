@@ -5,12 +5,18 @@ import SwiftUI
 /// (活动未开始 / 已结束, the footprints stay readable). Nothing when neither applies.
 struct PlayRunNoticeBanner: View {
     let snapshot: PlaySnapshot?
+    @Environment(\.locale) private var locale
+
+    /// The server's time line in Chinese; our own line in English.
+    static func timeText(_ time: String, chinese: Bool) -> String {
+        chinese ? time : "This run isn't open right now"
+    }
 
     var body: some View {
         if let snapshot, let notice = PlayRunRouteNotice.of(snapshot.route) {
             line(Text(LocalizedStringKey(notice.key)))
         } else if let snapshot, let time = PlayRunRouteNotice.timeLine(snapshot.result) {
-            line(Text(verbatim: time))
+            line(Text(verbatim: Self.timeText(time, chinese: ChannelCopy.isChinese(locale))))
         }
     }
 
