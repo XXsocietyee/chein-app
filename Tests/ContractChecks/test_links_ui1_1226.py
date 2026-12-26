@@ -135,7 +135,7 @@ class TableTests(unittest.TestCase):
         'subpackageMember/coupon/coupon': 'published-coupons has no live read',
         'subpackageMember/couponInfo/couponInfo': 'as coupon/coupon',
         'subpackageTools/capsule/index': 'no native page',
-        'pages/play/merchant/index': 'play', 'subpackageMember/character/index': 'play',
+        'pages/play/merchant/index': 'play',
         'subpackageMember/free-explore/index': 'play', 'subpackageMember/orient-score/index': 'play',
     }
 

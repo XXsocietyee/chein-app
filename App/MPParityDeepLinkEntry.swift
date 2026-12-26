@@ -567,6 +567,9 @@ enum NotificationTapPage {
         "subpackageMember/invoice-title-edit/index": Row(page: "invoice-title-edit"),
         // One report (L16 report-detail reads its number as `param`).
         "subpackageMember/report-detail/index": Row(page: "report-list", details: [Detail(key: "reportId", page: "report-detail", param: "param")]),
+        // links-1226b: the role card of one theme (L16 character reads its theme as `param`, digits only); without a theme
+        // 我的参与, where the page itself would go.
+        "subpackageMember/character/index": Row(page: "participation-list", details: [Detail(key: "topicId", page: "character", param: "param")]),
         // 提现, the same page as `pages/coop/withdraw/index` (`NativeSessionLinkIntake.withdrawalPage`).
         "subpackageMember/tixian/tixian": Row(page: "withdraw-apply"),
         // A link names no badge: 徽章墙.

@@ -118,6 +118,13 @@ class RootParamTests(unittest.TestCase):
         self.assertIn('if id == "play-nav" { return params.filter {', self.filter('L19RootParams'))
         self.assertIn('tn: model.routeParams["tn"]', read('CheinUI/Sources/L19Games/L19TurnNav.swift'))
 
+    def test_a_character_link_opens_the_native_role_card(self):
+        row = block(read('App/MPParityDeepLinkEntry.swift'), '"subpackageMember/character/index": Row(', '\n')
+        self.assertIn('Detail(key: "topicId", page: "character", param: "param")', row)
+        self.assertTrue(row.startswith('page: "participation-list"'))
+        self.assertIn('case "character": characterTopic == nil ? "participation-list" : pageID', read('CheinUI/Sources/L16Growth/L16Chrome.swift'))
+        self.assertIn(': params["param"]', self.root)
+
 
 if __name__ == '__main__':
     unittest.main()

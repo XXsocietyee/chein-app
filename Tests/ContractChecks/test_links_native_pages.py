@@ -29,7 +29,7 @@ FILTERED = {
                  'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
     'L14Wallet': {'invoice-apply': {'order'}, 'invoice-detail': {'id'}},
-    'L16Growth': {'report-detail': {'param'}},
+    'L16Growth': {'report-detail': {'param'}, 'character': {'param'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
 }

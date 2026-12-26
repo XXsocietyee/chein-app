@@ -928,6 +928,7 @@ import XCTest
             ("subpackageMember/invoice/index?id=41", ("invoice-detail", ["id": "41"])),
             ("subpackageMember/invoice-title-edit/index", ("invoice-title-edit", [:])),
             ("subpackageMember/report-detail/index?reportId=41", ("report-detail", ["param": "41"])),
+            ("subpackageMember/character/index?topicId=41", ("character", ["param": "41"])),
             ("subpackageMember/tixian/tixian", ("withdraw-apply", [:])),
             ("subpackageP3/pages/badge-3d/index", ("p3-badge-wall", [:])),
             ("subpackageRoam/official-route/index?id=41", ("official-route", ["id": "41"])),
