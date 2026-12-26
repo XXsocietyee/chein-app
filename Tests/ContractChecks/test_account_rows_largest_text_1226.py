@@ -15,6 +15,13 @@ class AccountRowsLargestText(unittest.TestCase):
         row = part("struct AccountToggleRow")
         self.assertLess(row.index(".cheinBarText()"), row.index("width: AccountMetrics.tile"))
 
+    def test_the_banner_stacks_and_its_symbol_is_silent(self):
+        banner = part("struct AccountBanner")
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: AccountMetrics.hair)", banner)
+        self.assertNotIn("HStack(", banner)
+        symbol = banner[banner.index("Image(systemName: glyph ?? symbol)"):]
+        self.assertIn(".accessibilityHidden(true)", symbol[:symbol.index("VStack(")])
+
 
 if __name__ == "__main__":
     unittest.main()

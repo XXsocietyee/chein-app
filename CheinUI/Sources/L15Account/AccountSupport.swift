@@ -1039,6 +1039,7 @@ struct AccountBanner: View {
     /// `plain`: `#phone .r5a .banner` — card2 fill, ink text, the action as the accent `.link` (offline cache, 保存失败).
     enum Tone { case info, success, failure, notice, plain }
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     var tone: Tone = .info
     let text: CheinCopy
     /// Second line under the banner title (audit states that name a title and a detail).
@@ -1051,13 +1052,15 @@ struct AccountBanner: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: AccountMetrics.hair) {
+        // At accessibility sizes the symbol, the text (whole width) and the action stand under each other.
+        AccountRowLayout.line(typeSize, spacing: AccountMetrics.hair).callAsFunction {
             if busy {
                 AccountSpinner(color: color, size: CheinRadius.m)
             } else {
                 Image(systemName: glyph ?? symbol)
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(color)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(hub.text(text))
@@ -1083,7 +1086,7 @@ struct AccountBanner: View {
             }
         }
         .padding(.horizontal, CheinRadius.s + 2)
-        .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
+        .padding(.vertical, actionTitle == nil || typeSize.isAccessibilitySize ? CheinRadius.s : 0)
         .background(tone == .plain ? CheinPaper.raised : color.opacity(0.14), in: CheinRadius.continuous(tone == .plain ? CheinRadius.m : CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
