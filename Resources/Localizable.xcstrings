@@ -251584,6 +251584,23 @@
         }
       }
     },
+    "play.refreshFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't refresh. Try again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新失败，请重试"
+          }
+        }
+      }
+    },
     "play.registrationRequired": {
       "extractionState": "manual",
       "localizations": {
@@ -282607,6 +282624,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "背包暂时无法查看"
+          }
+        }
+      }
+    },
+    "playx.backpack.tasksUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks aren’t available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务暂时无法查看"
           }
         }
       }

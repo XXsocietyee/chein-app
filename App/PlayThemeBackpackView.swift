@@ -48,7 +48,8 @@ import UIKit
         let version: Int
     }
     /// The tasks tab's own read of the theme state. `team`: the run's tasks belong to the team page.
-    private enum LiveTasks { case loading, loaded, team, failed }
+    /// `unavailable`: nobody is signed in or the run is not bound, so a retry could not succeed.
+    private enum LiveTasks: Equatable { case loading, loaded, team, unavailable, failed(String?) }
     enum Tab: String, CaseIterable { case items, clues, game }
 
     var body: some View {
@@ -89,6 +90,8 @@ import UIKit
             if model.actions != nil || model.backpack == nil { await model.refresh() }
             await syncLiveGameplay()
         }
+        // The binding can arrive after the page: the tasks are read then, with no tap.
+        .onChange(of: runtimeGap.map { ObjectIdentifier($0) }) { _, id in if id != nil { Task { await syncLiveGameplay() } } }
         .onDisappear {
             selection = nil; discardQuantities = [:]; actionError = nil
             model.actions?.suspend()
@@ -284,8 +287,12 @@ import UIKit
             CYEmptyStateView(systemImage: "checklist", title: "playx.backpack.noTasks")
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("playx.backpack.noTasks")
-        case .failed:
-            CYInlineError(text: Text("playx.backpack.gameUnavailable"), retryTitle: "playx.backpack.retry",
+        case .unavailable:
+            CYEmptyStateView(systemImage: "checklist", title: "playx.backpack.tasksUnavailable")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("playx.backpack.tasksUnavailable")
+        case .failed(let message):
+            CYInlineError(text: Text(verbatim: PlayServerReason.line(message, own: appLocalized("playx.backpack.gameUnavailable", locale: locale), locale: locale)), retryTitle: "playx.backpack.retry",
                           retryIdentifier: "playx.backpack.game.retry") { Task { liveTasks = .loading; await syncLiveGameplay() } }
         }
     }
@@ -433,8 +440,11 @@ import UIKit
     /// Personal (SOLO) theme state only: TEAM commands are not offered on this page.
     private func syncLiveGameplay() async {
         guard gameplay == nil else { return }
-        guard let raw = await runtimeGap?.themeState() else {
-            if !Task.isCancelled { liveTasks = .failed }
+        guard let gap = runtimeGap, let client = gap.client() else { liveTasks = .unavailable; return }
+        let read = await PlayThemeTasksRead.read(client: client, topicID: gap.topicID, activityID: gap.activityID)
+        guard !Task.isCancelled else { return }
+        guard case .loaded(let raw) = read else {
+            if case .failed(let message) = read { liveTasks = .failed(message) }
             return
         }
         guard raw["scope"].text != "TEAM" else { liveTasks = .team; return }
@@ -754,6 +764,20 @@ import UIKit
         case .text(let text): return Text(verbatim: text)
         case .carried: return Text("playx.backpack.carriedSupply")
         }
+    }
+}
+
+/// The tasks tab's read of the personal theme state. A refusal keeps the server's sentence.
+enum PlayThemeTasksRead: Equatable {
+    case failed(String?)
+    case loaded(PlayWireValue)
+
+    static func read(client: PlayRuntimeClient, topicID: Int, activityID: Int?) async -> PlayThemeTasksRead {
+        var query = ["topicId": String(topicID)]
+        if let activityID { query["activityId"] = String(activityID) }
+        guard let response = try? await client.get("api/play/theme/state", query: query) else { return .failed(nil) }
+        guard response.ok, response.data.object != nil else { return .failed(response.msg) }
+        return .loaded(response.data)
     }
 }
 

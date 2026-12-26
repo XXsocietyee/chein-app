@@ -5,19 +5,39 @@ import SwiftUI
     private(set) var read: PlayTeamBackpackRead = .hidden
     private(set) var help: PlayCoopHelpFlow?
     var tradeForm: PlayThemeTradeForm?
+    /// The last read failed and the snapshot from before it is still shown.
+    private(set) var refreshFailed = false
+    /// The server's sentence with that failure, when it sent one.
+    private(set) var refreshMessage: String?
+    private var ownerID: Int?
 
     init(read: PlayTeamBackpackRead = .hidden) { self.read = read }
 
     /// True while a TEAM snapshot is shown, so the host hides its personal projection (`scope === 'TEAM'` wins).
     var active: Bool { if case .loaded = read { return true }; return false }
 
-    func reload(_ gap: PlayRuntimeGapProduction?) async {
-        guard let gap, let activityID = gap.activityID, let client = gap.client() else { read = .hidden; return }
+    func reload(_ gap: PlayRuntimeGapProduction?) async { _ = await reread(gap) }
+
+    /// The snapshot this read brought. Nil when it brought none, also while an older one stays on screen.
+    func reread(_ gap: PlayRuntimeGapProduction?) async -> PlayTeamBackpackSnapshot? {
+        guard let gap, let activityID = gap.activityID, let client = gap.client() else { return take(.hidden, activityID: 0, ownerID: nil) }
+        let owner = gap.ownerID
         let next = await PlayTeamBackpackRead.read(client: client, activityID: activityID)
-        guard !Task.isCancelled else { return }
-        // An open exchange sheet draws from the snapshot: a failed read leaves it there, and the sheet says why.
-        if case .failed = next, tradeForm != nil { return }
-        read = next
+        guard !Task.isCancelled else { return nil }
+        return take(next, activityID: activityID, ownerID: owner)
+    }
+
+    /// A failed read keeps the snapshot of the same run and player, and says so above it.
+    @discardableResult
+    func take(_ next: PlayTeamBackpackRead, activityID: Int, ownerID: Int?) -> PlayTeamBackpackSnapshot? {
+        if case .failed(let message) = next, case .loaded(let held) = read, held.activityID == activityID, self.ownerID == ownerID {
+            refreshFailed = true; refreshMessage = message
+            return nil
+        }
+        read = next; self.ownerID = ownerID
+        refreshFailed = false; refreshMessage = nil
+        if case .loaded(let snapshot) = next { return snapshot }
+        return nil
     }
 
     func openHelp(_ flow: PlayCoopHelpFlow) {
@@ -54,7 +74,7 @@ import SwiftUI
             .cySheet(item: Binding(get: { page.tradeForm.map { TradeSheetID(key: $0.tradeKey) } }, set: { if $0 == nil { page.tradeForm = nil } })) { _ in
                 if case .loaded(let snapshot) = page.read, let form = page.tradeForm {
                     PlayTeamTradePreviewSheet(form: form, snapshot: snapshot, client: { runtimeGap?.client() },
-                                              reload: { await page.reload(runtimeGap); if case .loaded(let next) = page.read { return next }; return nil })
+                                              reload: { await page.reread(runtimeGap) })
                         .cyDomainSheet(detents: [.half, .full])
                 }
             }
@@ -96,6 +116,12 @@ import SwiftUI
                 }.accessibilityIdentifier("playTeam.failed")
             }
         case .loaded(let snapshot):
+            if page.refreshFailed {
+                Section {
+                    CYInlineError(text: Text(verbatim: PlayServerReason.line(page.refreshMessage, own: appLocalized("play.refreshFailed", locale: locale), locale: locale)),
+                                  retryTitle: "playx.backpack.retry", retryIdentifier: "playTeam.refreshRetry") { Task { await page.reload(runtimeGap) } }
+                }
+            }
             content(snapshot)
         }
     }
@@ -448,7 +474,8 @@ import SwiftUI
             case .unconfirmed(let message): error = PlayServerReason.line(message, own: appLocalized("playTeam.trade.unconfirmed", locale: locale), locale: locale); return
             case .stale:
                 // The backpack is re-read once; a preview still ahead of it is not shown.
-                guard attempt == 0, let next = await reload() else { error = appLocalized("playTeam.trade.stale", locale: locale); return }
+                guard attempt == 0 else { error = appLocalized("playTeam.trade.stale", locale: locale); return }
+                guard let next = await reload() else { error = appLocalized("play.refreshFailed", locale: locale); return }
                 basis = next
             }
         }
@@ -521,7 +548,7 @@ import SwiftUI
                 .listRowBackground(Color.clear)
         case .failed:
             if hasRows {
-                CYInlineError(text: Text("play.teamBackpack.failed"), retryTitle: "play.teamBackpack.retry",
+                CYInlineError(text: Text("play.refreshFailed"), retryTitle: "play.teamBackpack.retry",
                               retryIdentifier: "play.teamBackpack.retry") { Task { await model.reload() } }
             } else {
                 CYEmptyState(systemImage: "exclamationmark.triangle", "play.teamBackpack.failed",
