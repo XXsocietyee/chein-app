@@ -185,6 +185,7 @@ struct L03WalkLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.cheinMe) private var me
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -272,6 +273,10 @@ struct L03WalkLivePage: View {
             showDiscovery()
         }
         .onDisappear { model.unbind() }
+        // Signed in over this page: it does not appear again, so the new account's recorder is bound here.
+        .onChange(of: me != nil) { _, signedIn in
+            if signedIn, model.snap.phase == .signedOut { model.bind(data, foreground: scenePhase == .active) }
+        }
         .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": true]) }
         .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": false]) }
         .onChange(of: scenePhase) { _, value in

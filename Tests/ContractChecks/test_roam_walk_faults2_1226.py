@@ -78,6 +78,10 @@ class SignInOverThePage(unittest.TestCase):
         guest = part(page, "guard data.isSignedIn else {", 'mode = "signed-out"')
         self.assertIn("signInResume = ", guest)
 
+    def test_the_walk_binds_the_recorder_when_the_account_arrives(self):
+        page = part(read(PAGE), ".onChange(of: me != nil)", ".onChange(of: scenePhase)")
+        self.assertIn("model.snap.phase == .signedOut { model.bind(data", page)
+
 
 if __name__ == "__main__":
     unittest.main()
