@@ -435,6 +435,12 @@ public final class ParticipantMutationCoordinator {
         if ended { settle(identity.accountID, by: result, gone: gone) }
         return .applied
     }
+    /// A read settled a write without an answer, and the server showed exactly this one.
+    public func readShows(_ mutation: ParticipantMutation) -> Bool {
+        synchronizeSession()
+        guard let identity, let record = records[identity.accountID], record.originalIdentity == identity else { return false }
+        return record.state == .succeeded && record.mutation == mutation
+    }
     private func settle(_ account: Int, by result: ParticipantReadbackState, gone: Bool) {
         guard let record = records[account], case .outcomeUnknown = record.state else { return }
         let next: ParticipantMutationState

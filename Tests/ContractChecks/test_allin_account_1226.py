@@ -86,7 +86,7 @@ class ParticipantWrites(unittest.TestCase):
         self.assertIn("await coordinator.retryOriginalCreate(open.original)", send)
         # Only for the text it was made from: other text is another person.
         self.assertIn("open.name == name, open.phone == phone", send)
-        self.assertLess(send.index("retryOriginalCreate"), send.index("participantWrite(.save(draft))"))
+        self.assertLess(send.index("retryOriginalCreate"), send.index("participantWrite(.save(draft)"))
         self.assertIn("openCreate = nil", func_body(live, "private func outcome(of"))
 
 

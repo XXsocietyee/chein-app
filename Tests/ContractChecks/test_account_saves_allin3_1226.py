@@ -64,5 +64,35 @@ class UnsavedPhotosGoOutAgain(unittest.TestCase):
         self.assertIn('casePictureSubset?.matches(source: snapshot.casePics) != false', fits)
 
 
+class ParticipantLock(unittest.TestCase):
+    live = read('App/CheinDataL15AccountProfileLive.swift')
+    form = read('App/ParticipantFormView.swift')
+
+    def test_a_lost_answer_is_read_before_the_next_write(self):
+        settle = body(self.live, 'private func settleLostWrite(')
+        self.assertIn('await coordinator.readBackUncertainOutcome()', settle)
+        for name, write in (('sendParticipant', 'participantWrite(.save(draft)'), ('sendDelete', 'participantWrite(.delete(id: id)')):
+            with self.subTest(name):
+                send = body(self.live, f'private func {name}(')
+                self.assertLess(send.index('await settleLostWrite(coordinator)'), send.index(write))
+                # Another account may have signed in during the read.
+                self.assertIn('guard coordinator.identity == owner else { return .signedOut }', send)
+        self.assertIn('self.sendDelete(id: value)', body(self.live, 'func deleteParticipant('))
+
+    def test_a_write_that_arrived_is_not_sent_again(self):
+        write = body(self.live, 'private func participantWrite(')
+        self.assertLess(write.index('if settled, coordinator.readShows(mutation) { return .done }'), write.index('coordinator.prepare('))
+
+    def test_a_failed_detail_read_never_says_not_sent_under_the_lock(self):
+        send = body(self.live, 'private func sendParticipant(')
+        self.assertIn('if case .outcomeUnknown = coordinator.state { return .unknown }\n                return .notSent', send)
+
+    def test_a_form_opened_under_the_lock_loads_after_the_read(self):
+        self.assertIn('if !loaded, !showsOwnedUnknown { await load(); return }', body(self.form, '    func readBack() async {'))
+        view = body(self.form, 'private func readBack() async {')
+        self.assertIn('await loadBoundPhone()', view)
+        self.assertEqual(self.form.count('Task { await readBack() }'), 2)
+
+
 if __name__ == '__main__':
     unittest.main()

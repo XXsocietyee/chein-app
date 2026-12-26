@@ -130,6 +130,19 @@ final class ParticipantCoordinatorTests: XCTestCase {
             XCTAssertEqual(writer.mutations, [mutation, mutation]); XCTAssertEqual(reader.listCalls, 0)
         }
     }
+    /// Only the write that the read settled counts as shown: not another one, and not an answered one.
+    func testAReadShowsOnlyTheWriteItSettled() async throws {
+        let (coordinator, writer, reader) = fixture()
+        writer.operation = { _ in throw ParticipantWriteError.outcomeUnknown(.transport) }
+        _ = await coordinator.confirm(try coordinator.prepare(.delete(id: 7), expectedIdentity: writer.identity!))
+        XCTAssertFalse(coordinator.readShows(.delete(id: 7)))
+        _ = await coordinator.readBackUncertainOutcome()
+        XCTAssertTrue(coordinator.readShows(.delete(id: 7))); XCTAssertFalse(coordinator.readShows(.delete(id: 8)))
+        writer.operation = { _ in }
+        _ = await coordinator.confirm(try coordinator.prepare(.delete(id: 8), expectedIdentity: writer.identity!))
+        XCTAssertEqual(coordinator.state, .succeeded); XCTAssertFalse(coordinator.readShows(.delete(id: 8)))
+        XCTAssertEqual(reader.listCalls, 1); XCTAssertEqual(writer.mutations, [.delete(id: 7), .delete(id: 8)])
+    }
     func testDeletedMeanwhileReleasesTheLockAndAnotherFailureDoesNot() async throws {
         for (error, released) in [(ProfileReadFailure(code: 404), true), (ProfileReadFailure(code: 500), false)] {
             let (coordinator, writer, reader) = fixture()

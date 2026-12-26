@@ -198,6 +198,8 @@ final class ParticipantFormModel: ObservableObject {
         guard generation == stamp, loadedIdentity == identity,
               reader.identity == identity, coordinator.identity == identity else { return }
         sync()
+        // A form opened while the lock was on is still empty: it loads now that the lock is gone.
+        if !loaded, !showsOwnedUnknown { await load(); return }
         issue = ParticipantScreenIssue.feedback(for: result)
     }
     func disappear() {
@@ -321,6 +323,16 @@ struct ParticipantFormView: View {
         return value
     }
 
+    /// The form that the lock kept empty starts here, as after its first load.
+    private func readBack() async {
+        let wasLoaded = model.loaded
+        await model.readBack()
+        guard !wasLoaded, model.loaded else { return }
+        baseline = model.draft; reportDirty()
+        let filled = await loadBoundPhone()
+        baseline = Self.baselineAfterBoundPhone(baseline, boundPhone: filled); reportDirty()
+    }
+
     /// r9 A6-02: the alert stays only for a non-save (delete) confirmation.
     private var deleteConfirmationShown: Binding<Bool> {
         Binding(get: { model.showConfirmation && !model.pendingIsSave },
@@ -425,7 +437,7 @@ struct ParticipantFormView: View {
                 )
                 ParticipantOperationSections(state: model.operation, readback: model.readback, canReadAgain: model.canReadBack, actionIssue: model.issue,
                                              saveRetry: saveRetryAction, hidesSubmittingProgress: true) {
-                    Task { await model.readBack() }
+                    Task { await readBack() }
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
@@ -485,7 +497,7 @@ struct ParticipantFormView: View {
                             onSaved(); dismiss()
                         }
                         ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) {
-                            Task { await model.readBack() }
+                            Task { await readBack() }
                         }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)

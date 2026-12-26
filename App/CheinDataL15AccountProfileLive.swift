@@ -645,6 +645,9 @@ import SwiftUI
     private func sendParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
         if id == nil, let open = openCreate, open.name == name, open.phone == phone,
            coordinator.canRetryOriginalCreate(open.original) {
             // 重试保存 after an unknown answer: the same request with its own id, so the server never adds two.
@@ -658,26 +661,48 @@ import SwiftUI
                 let detail: ProfileParticipant = try await session.participantReader.profileParticipant(id: value)
                 draft = ParticipantFormDraft(detail: detail)
             } catch {
+                if case .outcomeUnknown = coordinator.state { return .unknown }
                 return .notSent
             }
+            guard coordinator.identity == owner else { return .signedOut }
         } else {
             draft = ParticipantFormDraft()
         }
         draft.fullName = name
         draft.mobilePhone = phone
         if draft.validation != nil { return .rejected(message: nil) }
-        return await participantWrite(.save(draft))
+        return await participantWrite(.save(draft), settled: settled)
     }
 
     func deleteParticipant(id: String) async -> L15AWriteResult {
         guard session != nil, accountID != nil else { return .signedOut }
         guard let value = Int(id), value > 0 else { return .notSent }
-        return await toTheEnd { await self.participantWrite(.delete(id: value)) }
+        return await toTheEnd { await self.sendDelete(id: value) }
     }
 
-    private func participantWrite(_ mutation: ParticipantMutation) async -> L15AWriteResult {
+    private func sendDelete(id: Int) async -> L15AWriteResult {
         guard let session else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
+        return await participantWrite(.delete(id: id), settled: settled)
+    }
+
+    /// An earlier participant write without an answer locks the account until the server's state was read. True when
+    /// this read settled it. If the lock stays, Core still lets only the same content go out again, under its first id.
+    private func settleLostWrite(_ coordinator: ParticipantMutationCoordinator) async -> Bool {
+        guard case .outcomeUnknown = coordinator.state else { return false }
+        _ = await coordinator.readBackUncertainOutcome()
+        if case .outcomeUnknown = coordinator.state { return false }
+        return true
+    }
+
+    private func participantWrite(_ mutation: ParticipantMutation, settled: Bool) async -> L15AWriteResult {
+        guard let session else { return .signedOut }
+        let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        // 重试 of a write that did arrive: the read just showed it, so nothing goes out again.
+        if settled, coordinator.readShows(mutation) { return .done }
         guard let identity = coordinator.identity else { return .signedOut }
         let confirmation: ParticipantConfirmation
         do {
