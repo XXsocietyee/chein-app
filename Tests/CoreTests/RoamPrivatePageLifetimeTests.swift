@@ -32,6 +32,24 @@ import FoundationNetworking
         XCTAssertEqual(model.rows.count, 2); XCTAssertNil(model.detail)
         XCTAssertTrue(tools.fixture.dispatchedWrites.isEmpty)
     }
+    /// allin2-01: a cancelled transfer (URLSession answers -999) or task ends the request; the next one is sent.
+    func testCancelledGoalRequestsNeverStayLoading() async throws {
+        let cancellations: [Error] = [CancellationError(), URLError(.cancelled)]
+        for error in cancellations {
+            let tools = PrivateLifetimeTools(), model = RoamGoalsCoordinator(tools: tools)
+            tools.failNext = error
+            await model.load()
+            XCTAssertEqual(model.phase, .idle); XCTAssertFalse(model.isBusy); XCTAssertNil(model.issue)
+            await model.load(); XCTAssertEqual(model.rows.count, 2)
+            tools.failNext = error
+            await model.open("22")
+            XCTAssertEqual(model.phase, .ready); XCTAssertNil(model.detail); XCTAssertEqual(model.rows.count, 2)
+            let draft = RoamGoalDraft(metric: .distinctRoutes, target: 5, startDate: "2026-10-19", endDateExclusive: "2026-11-01")
+            tools.pendingGoal = draft; tools.failNext = error
+            await model.verifyPending()
+            XCTAssertFalse(model.isBusy); XCTAssertEqual(model.issue, .outcomeUnknown); XCTAssertEqual(tools.pendingGoal, draft)
+        }
+    }
     func testSuspendRetiresUnsubmittedReviewButNeverTouchesExistingPendingPayload() async throws {
         let tools = PrivateLifetimeTools(), capsule = RoamCapsuleCoordinator(tools: tools), goal = RoamGoalsCoordinator(tools: tools)
         capsule.prepareCreate(body: "private", unlockDate: "2030-01-01")
@@ -173,6 +191,8 @@ private actor PrivateLifetimeWire: HTTPTransport {
     var confirmedCancelledGoals: Set<String> = []
     var calls: [String] = [], hold: String?
     var continuation: CheckedContinuation<Void, Never>?
+    var failNext: Error?
+    private func failIfAsked() throws { if let error = failNext { failNext = nil; throw error } }
     init(scenario: RoamPrivateToolsFixture.Scenario = .content) { fixture = .init(scenario: scenario); identity = fixture.identity }
     func enter(_ name: String) async { calls.append(name); if hold == name { await withCheckedContinuation { continuation = $0 } } }
     func release() { hold = nil; let held = continuation; continuation = nil; held?.resume() }
@@ -181,9 +201,9 @@ private actor PrivateLifetimeWire: HTTPTransport {
     func capsuleReceipt(requestID: String) async throws -> RoamCapsule { await enter("capsuleReceipt"); return try await fixture.capsuleReceipt(requestID: requestID) }
     func createCapsule(_ draft: RoamCapsuleDraft) async throws -> RoamCapsule { await enter("createCapsule"); return try await fixture.createCapsule(draft) }
     func deleteCapsule(id: String) async throws -> RoamCapsule { await enter("deleteCapsule"); return try await fixture.deleteCapsule(id: id) }
-    func goals(beforeID: String?) async throws -> RoamGoalPage { await enter("goals"); return try await fixture.goals(beforeID: beforeID) }
-    func goal(id: String) async throws -> RoamExplorationGoal { await enter("goal"); return try await fixture.goal(id: id) }
-    func goalReceipt(requestID: String) async throws -> RoamExplorationGoal { await enter("goalReceipt"); return try await fixture.goalReceipt(requestID: requestID) }
+    func goals(beforeID: String?) async throws -> RoamGoalPage { await enter("goals"); try failIfAsked(); return try await fixture.goals(beforeID: beforeID) }
+    func goal(id: String) async throws -> RoamExplorationGoal { await enter("goal"); try failIfAsked(); return try await fixture.goal(id: id) }
+    func goalReceipt(requestID: String) async throws -> RoamExplorationGoal { await enter("goalReceipt"); try failIfAsked(); return try await fixture.goalReceipt(requestID: requestID) }
     func createGoal(_ draft: RoamGoalDraft) async throws -> RoamExplorationGoal { await enter("createGoal"); return try await fixture.createGoal(draft) }
     func cancelGoal(id: String) async throws -> RoamExplorationGoal { await enter("cancelGoal"); return try await fixture.cancelGoal(id: id) }
     func prepareExport(_ request: RoamExportRequest) async throws -> RoamExportCheckpoint { throw APIError.notConfigured }

@@ -17,6 +17,10 @@ import L04Passport
 
     private var goalsCoordinator: RoamGoalsCoordinator?
     private var goalsOwner: RoamExperienceIdentity?
+    /// The last goals request; the next one waits for it (`goalsTurn`).
+    private var goalsLast: Task<Void, Never>?
+    /// Pages of goals read in one go (20 a page). `tools-goals` has no 读取更多, so the list must come whole.
+    private static let goalPages = 25
     private var exportCoordinator: RoamExportCoordinator?
     private var exportOwner: RoamExperienceIdentity?
     /// QA-155: a file built from the passport history (the list 漫游记录 shows) when the server export counts fewer walks.
@@ -250,18 +254,42 @@ import L04Passport
         return coordinator.pending != nil || coordinator.pendingRequestID != nil
     }
 
+    /// nil when another account signed in while the request waited its turn: nothing is read or written for that one.
+    private func goals(for account: Int?) -> RoamGoalsCoordinator? {
+        guard let account, session?.account?.id == account else { return nil }
+        return goals()
+    }
+
+    /// Goal requests run one after the other and to their end: the coordinator refuses a second one while it is busy,
+    /// which read as "no goals" or as a failed write, and a page that is left must not cut a write off.
+    private func goalsTurn<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {
+        let before = goalsLast
+        let task = Task { @MainActor () -> Value in
+            await before?.value
+            return await work()
+        }
+        goalsLast = Task { @MainActor in _ = await task.value }
+        return await task.value
+    }
+
     func l04Goals() async -> CheinLoad<[L04LiveGoal]> {
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
-        guard let coordinator = goals() else { return .failed(message: Self.signInText) }
-        await coordinator.load()
-        if let issue = coordinator.issue, coordinator.phase == .failed || coordinator.rows.isEmpty {
-            if case .readFailed = issue { return .failed(message: Self.describe(issue)) }
-            if issue == .signInRequired || issue == .notConfigured || issue == .changedContext {
-                return .failed(message: Self.describe(issue))
+        let account = session.account?.id
+        return await goalsTurn { [weak self] () -> CheinLoad<[L04LiveGoal]> in
+            guard let coordinator = self?.goals(for: account) else { return .failed(message: Self.describe(RoamPrivateToolIssue.changedContext)) }
+            await coordinator.load()
+            var pages = 1
+            while coordinator.phase == .ready, coordinator.hasMore, pages < Self.goalPages {
+                await coordinator.load(more: true)
+                pages += 1
             }
+            // Only a list read to its end is shown: a later page that failed is a failed read, not a shorter list.
+            guard coordinator.phase == .ready else {
+                return .failed(message: Self.describe(coordinator.issue ?? .readFailed(nil)))
+            }
+            let rows: [L04LiveGoal] = coordinator.rows.map { Self.goal($0) }
+            return rows.isEmpty ? .empty : .loaded(rows)
         }
-        let rows: [L04LiveGoal] = coordinator.rows.map { Self.goal($0) }
-        return rows.isEmpty ? .empty : .loaded(rows)
     }
 
     func l04GoalPeriods() -> [L04LiveRange] {
@@ -270,39 +298,48 @@ import L04Passport
 
     func l04CreateGoal(routes: Bool, target: Int, start: String, endExclusive: String) async -> L04LiveWrite {
         guard let session, session.account != nil else { return .signedOut }
-        guard let coordinator = goals() else { return .signedOut }
-        coordinator.prepareCreate(metric: routes ? .distinctRoutes : .explorationDays, target: target,
-                                  startDate: start, endDateExclusive: endExclusive)
-        guard coordinator.review != nil else { return Self.write(coordinator.issue) }
-        if await coordinator.confirmCreate() { return .done }
-        return Self.write(coordinator.issue)
+        let account = session.account?.id
+        return await goalsTurn { [weak self] () -> L04LiveWrite in
+            guard let coordinator = self?.goals(for: account) else { return .failed(message: Self.describe(RoamPrivateToolIssue.changedContext)) }
+            coordinator.prepareCreate(metric: routes ? .distinctRoutes : .explorationDays, target: target,
+                                      startDate: start, endDateExclusive: endExclusive)
+            guard coordinator.review != nil else { return Self.write(coordinator.issue) }
+            if await coordinator.confirmCreate() { return .done }
+            return Self.write(coordinator.issue)
+        }
     }
 
     func l04RetryGoal() async -> L04LiveWrite {
         guard let session, session.account != nil else { return .signedOut }
-        guard let coordinator = goals() else { return .signedOut }
-        if coordinator.pending != nil {
-            if await coordinator.retryPending() { return .done }
-            return Self.write(coordinator.issue)
+        let account = session.account?.id
+        return await goalsTurn { [weak self] () -> L04LiveWrite in
+            guard let coordinator = self?.goals(for: account) else { return .failed(message: Self.describe(RoamPrivateToolIssue.changedContext)) }
+            if coordinator.pending != nil {
+                if await coordinator.retryPending() { return .done }
+                return Self.write(coordinator.issue)
+            }
+            if coordinator.pendingRequestID != nil {
+                await coordinator.verifyPending()
+                if coordinator.pendingRequestID == nil && coordinator.pending == nil { return .done }
+                return Self.write(coordinator.issue ?? .outcomeUnknown)
+            }
+            return .done
         }
-        if coordinator.pendingRequestID != nil {
-            await coordinator.verifyPending()
-            if coordinator.pendingRequestID == nil && coordinator.pending == nil { return .done }
-            return Self.write(coordinator.issue ?? .outcomeUnknown)
-        }
-        return .done
     }
 
     func l04CancelGoal(id: String) async -> L04LiveWrite {
         guard let session, session.account != nil else { return .signedOut }
-        guard let coordinator = goals() else { return .signedOut }
-        await coordinator.open(id)
-        guard coordinator.detail?.id == id else { return Self.write(coordinator.issue) }
-        coordinator.prepareCancel()
-        guard coordinator.cancelReview == id else { return Self.write(coordinator.issue ?? .writesDisabled) }
-        await coordinator.confirmCancel()
-        if coordinator.detail?.state == .cancelled { return .done }
-        return Self.write(coordinator.issue)
+        let account = session.account?.id
+        return await goalsTurn { [weak self] () -> L04LiveWrite in
+            guard let coordinator = self?.goals(for: account) else { return .failed(message: Self.describe(RoamPrivateToolIssue.changedContext)) }
+            await coordinator.open(id)
+            guard coordinator.detail?.id == id else { return Self.write(coordinator.issue) }
+            coordinator.prepareCancel()
+            guard coordinator.cancelReview == id else { return Self.write(coordinator.issue ?? .writesDisabled) }
+            await coordinator.confirmCancel()
+            if coordinator.detail?.state == .cancelled { return .done }
+            return Self.write(coordinator.issue)
+        }
     }
 
     // MARK: 导出探索记录
