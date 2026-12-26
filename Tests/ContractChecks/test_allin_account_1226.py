@@ -66,7 +66,7 @@ class WritesRunToTheirEnd(unittest.TestCase):
         self.assertIn("guard uploadingPhotoID == nil else { return }", func_body(live, "func discardStagedPhotos()"))
         crop = read(L15 / "CropScreen.swift")
         self.assertIn('private var sendingLive: Bool { L15ALive.data != nil && phase == "submitting" }', crop)
-        bar = crop[crop.index("private var bar: some View"):crop.index("private var rightTitle")]
+        bar = crop[crop.index("private func bar(safeBottom: CGFloat) -> some View"):crop.index("private var rightTitle")]
         self.assertLess(bar.index("dropLivePhoto()"), bar.index(".disabled(sendingLive)"))
         self.assertLess(bar.index(".disabled(sendingLive)"), bar.index('C("还原", "Restore")'))
 
