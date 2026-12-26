@@ -65,6 +65,13 @@ class RouteMapTests(unittest.TestCase):
         self.assertEqual(page[:i].rstrip().splitlines()[-2].strip(), '#if DEBUG')
         self.assertLess(page.index('Text(verbatim: shownActionRow.actionID)'), page.index('#endif', i))
 
+    def test_a_players_build_sends_no_action_read(self):
+        lines = [line.strip() for line in read('App/PlayRouteMapView.swift').splitlines()]
+        calls = [i for i, line in enumerate(lines) if line == 'await readThisAction()']
+        self.assertEqual(len(calls), 2)
+        for i in calls:
+            self.assertEqual((lines[i - 1], lines[i + 1]), ('#if DEBUG', '#endif'))
+
     def test_finished_run_says_so_and_back_is_the_system_back(self):
         page = read('App/PlayRouteMapView.swift')
         self.assertLess(page.index('} else if snapshot.availability == .completed {'), page.index('Text("playRoute.noCurrent")'))
@@ -106,6 +113,18 @@ class RecoveryTests(unittest.TestCase):
         helper = between(read('App/PlayRuntimeGapViews.swift'), 'enum PlayServerReason {', '\n}\n')
         self.assertIn('PlayerSafeMessage.display(message) : nil', helper)
 
+    def test_a_closed_stop_keeps_a_reason_on_an_english_page(self):
+        helper = between(read('App/PlayRecoveryViews.swift'), 'static func lockReason(', '\n    }\n')
+        self.assertLess(helper.index('shown(sent, locale: locale) { return text }'), helper.index('Complete prerequisite stop to unlock'))
+        self.assertIn('Waiting for weather condition', helper)
+
+    def test_an_authors_answer_text_stays_and_a_refusal_is_filtered(self):
+        self.assertIn('refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: locale)', read('App/PlayRecoveryViews.swift'))
+        self.assertIn('refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: copy.locale)', read('App/PlayTaskSummaryView.swift'))
+
+    def test_run_header_is_grey_not_orange(self):
+        self.assertNotIn('.orange', read('App/PlayRetentionLayer.swift'))
+
     def test_download_page_shows_no_key_and_no_empty_delete(self):
         view = between(read('App/PlayRecoveryViews.swift'), 'struct PlayOfflinePackView', 'struct PlayOfflinePackHost')
         self.assertNotRegex(view, r'Text\(verbatim: [^)]*asset(Key|\.mime)')
@@ -130,6 +149,8 @@ class ReadOnlyPageTests(unittest.TestCase):
         self.assertIn('if let ext = node.externalGame, externalGameSession != nil {', page)
         self.assertNotIn('ext.gameName ?? ext.gameID', page)
         self.assertNotIn('Text(verbatim: mode)', page)
+        read_only = between(page, '} else if !model.reader.supportsAnswerSubmission, availability', 'Text("play.answer.readOnly")')
+        self.assertIn('availability != .missingQuestion', read_only)
 
 
 class LargestTextTests(unittest.TestCase):

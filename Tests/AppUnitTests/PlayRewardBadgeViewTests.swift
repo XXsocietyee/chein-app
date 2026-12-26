@@ -65,6 +65,39 @@ final class CityOrientationPlaceFactsTests: XCTestCase {
         XCTAssertEqual(CityOrientationServerLine.rejection(other, locale: en),
                        BackendErrorCatalog.sentence(code: "SOMETHING_NEW", language: .en))
     }
+    /// A lock reason follows the same rule: a code, a technical text or a long one leaves the line to the page.
+    func testLockReasonIsASentenceForPeopleOrNothing() throws {
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
+        func shown(_ reason: String, _ locale: Locale) throws -> String? {
+            let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"nodes":[{"nodeId":9,"locked":true,"lockReason":"\#(reason)"}]}"#.utf8))
+            return CityOrientationServerLine.lockReason(result.nodes[0], in: try PlaySnapshot(scope: .topic(71), result: result), locale: locale)
+        }
+        XCTAssertEqual(try shown("先完成城门", zh), "先完成城门")
+        XCTAssertNil(try shown("先完成城门", en))
+        XCTAssertNil(try shown("ROUTE_LOCKED", zh))
+        XCTAssertNil(try shown(String(repeating: "长", count: 81), zh))
+        XCTAssertNotNil(try shown(String(repeating: "长", count: 80), zh))
+    }
+    /// "Location off" only when it is; with permission and no reading yet the page waits.
+    @MainActor func testWaitingLineSaysOffOnlyWhenLocationIsOff() {
+        func key(_ access: CityOrientationLocationObserver.Access, held: Bool = false, revoked: Bool = false, lost: Bool = false, scans: Bool = false) -> String {
+            CityOrientationPunchSheet.waitingKey(access: access, held: held, revoked: revoked, signalLost: lost, scans: scans)
+        }
+        XCTAssertEqual(key(.granted), "nativeR2.city.lock.noFix")
+        XCTAssertEqual(key(.granted, held: true), "nativeR2.city.lock.noFix")
+        XCTAssertEqual(key(.granted, held: true, lost: true), "nativeR2.city.lock.noSignal")
+        XCTAssertEqual(key(.granted, revoked: true), "nativeR2.city.lock.locationOffNoCode")
+        XCTAssertEqual(key(.notDetermined), "nativeR2.city.lock.locationOffNoCode")
+        XCTAssertEqual(key(.notDetermined, scans: true), "nativeR2.city.lock.locationOff")
+        XCTAssertEqual(key(.denied, held: true, scans: true), "nativeR2.city.lock.locationOff")
+    }
+    /// A refused read of the player's own team is an answer; a lost connection is not.
+    @MainActor func testARefusedTeamReadIsNotAFailedOne() {
+        XCTAssertTrue(CityOrientationMyTeamList.wasRefused(failure: .data, refused: true))
+        XCTAssertTrue(CityOrientationMyTeamList.wasRefused(failure: .forbidden, refused: false))
+        XCTAssertFalse(CityOrientationMyTeamList.wasRefused(failure: .network, refused: false))
+        XCTAssertFalse(CityOrientationMyTeamList.wasRefused(failure: .data, refused: false))
+    }
     /// The stop sheet offers 扫码到达 only where a scan is taken and there is a code to scan.
     @MainActor func testScanIsOfferedOnlyWhereTheStopTakesACode() throws {
         func offers(_ task: PlayNodeTask, _ json: String = #"{"nodeId":9}"#, codes: Bool) throws -> Bool {

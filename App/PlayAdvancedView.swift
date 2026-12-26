@@ -514,9 +514,14 @@ struct PlayBusinessRefusalView: View {
     let refusal: PlayBusinessRefusal
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    /// The server's reason in Chinese; our own line in English.
+    /// The server's reason in Chinese when it is a sentence for people; our own line otherwise and in English.
     static func line(_ refusal: PlayBusinessRefusal, chinese: Bool) -> String {
-        if chinese { return refusal.tip }
+        if chinese {
+            // Our own Chinese line is the tip the same refusal has without a server text.
+            let code = refusal.next == .missing ? PlayBusinessRefusal.sessionEnded : PlayBusinessRefusal.passRequired
+            let own = PlayBusinessRefusal.state(errorCode: code, message: nil, selfPlay: refusal.next == .needPass)
+            return PlayerSafeMessage.display(refusal.tip) ?? own?.tip ?? ""
+        }
         switch refusal.next {
         case .missing: return "This run has ended"
         case .needPass: return "Your self-play pass is no longer valid"

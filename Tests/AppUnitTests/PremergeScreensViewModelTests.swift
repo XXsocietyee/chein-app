@@ -274,6 +274,16 @@ final class PremergeScreensViewModelTests: XCTestCase {
         XCTAssertNil(PlayServerText.shown("队长还没放行", locale: en))
         XCTAssertEqual(PlayServerText.shown("Wait for the leader", locale: en), "Wait for the leader")
         XCTAssertNil(PlayServerText.shown("  ", locale: zh))
+        func lock(_ stop: String, _ locale: Locale) throws -> String? {
+            let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"nodes":[\#(stop)]}"#.utf8))
+            let snapshot = try PlaySnapshot(scope: .topic(71), result: result)
+            return PlayServerText.lockReason(result.nodes[0], in: snapshot, locale: locale)
+        }
+        let closed = #"{"nodeId":2,"locked":true,"lockReason":"队长还没放行"}"#
+        XCTAssertEqual(try lock(closed, zh), "队长还没放行")
+        XCTAssertEqual(try lock(closed, en), "Complete prerequisite stop to unlock")
+        XCTAssertEqual(try lock(#"{"nodeId":2,"locked":true,"weatherLocked":true,"lockReason":"仅在降雨天气解锁"}"#, en), "Waiting for weather condition")
+        XCTAssertNil(try lock(#"{"nodeId":2,"locked":true}"#, en))
         let wire = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"code":400,"msg":"队长还没放行","intentTerminal":true}"#.utf8))
         let refusal = try XCTUnwrap(PlayCommandRefusal(envelope: wire))
         guard case .retryableFailure(_, let detail, _, _) = PlayTaskStatusCardMapper.recoveryState(

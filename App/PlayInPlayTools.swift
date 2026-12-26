@@ -732,6 +732,8 @@ struct PlayFaceDownRitualTarget: Identifiable {
         if !hasBackpack, phase == .idle { return .failed(nil) }
         return .settled
     }
+    /// With the clues of the last read still on screen it is the refresh that failed, not the page.
+    static func failureTitle(hasBackpack: Bool) -> LocalizedStringKey { hasBackpack ? "play.refreshFailed" : "mp.common.loadFailed" }
     private var readState: ReadState {
         Self.readState(phase: backpack?.phase, hasBackpack: backpack?.displayedBackpack != nil, answered: answered)
     }
@@ -749,7 +751,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
                         .accessibilityIdentifier("play.clues.loading")
                 case .failed(let message):
                     CYSectionFailure(detail: ChannelCopy.isChinese(locale) ? PlayerSafeMessage.display(message).map { Text(verbatim: $0) } : nil) {
-                        Text("mp.common.loadFailed")
+                        Text(Self.failureTitle(hasBackpack: backpack?.displayedBackpack != nil))
                     } actions: {
                         Button("action.retry") { Task { await read() } }
                             .accessibilityIdentifier("play.clues.retry")
@@ -802,19 +804,22 @@ struct PlayFaceDownRitualTarget: Identifiable {
             .navigationTitle(Text("play.clues.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // A sheet closes on the left. A pushed drawer has the system back there and no second way out.
+                if !pushed {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.close") { dismiss() }
+                            .accessibilityIdentifier("play.clues.done")
+                    }
+                }
                 if let openBackpack {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("playx.backpack.title", action: openBackpack)
                             .accessibilityIdentifier("play.clues.backpack")
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("action.done") { dismiss() }
-                        .accessibilityIdentifier("play.clues.done")
-                }
             }
         }
-        .task { await backpack?.refresh() }
+        .task { await read() }
         .accessibilityIdentifier("play.clues.sheet")
     }
 
