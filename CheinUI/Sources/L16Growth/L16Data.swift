@@ -39,6 +39,11 @@ struct L16Report: Identifiable {
     let desc: CheinCopy?
     /// The list's short form (`report-list`: date only, 12月12日 前出结论); nil leaves the part away.
     var due: CheinCopy? = nil
+
+    /// 帖文举报 · 骚扰或人身攻击; the target alone when the server's reason has no words here.
+    func heading(_ lang: CheinLang) -> String {
+        [target.text(lang), reason.text(lang)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 struct L16AppealItem: Identifiable {
