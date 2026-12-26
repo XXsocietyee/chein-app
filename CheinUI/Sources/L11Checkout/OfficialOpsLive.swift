@@ -1,4 +1,5 @@
 import CheinRoute
+import CheinDesign
 import SwiftUI
 
 // MARK: - Live data of official-inbox (官方活动邀约) and official-mine (我发布的)
@@ -126,6 +127,118 @@ public protocol L11OfficialOpsData: AnyObject {
     func published() async -> L11OpsRead<L11OpsPublished>
     /// `GET api/official/broadcast/{id}/stats`: the notice's reach line (`站内触达 N 人 · 点击 M 人` or the delivery counts).
     func noticeReach(id: Int) async -> L11OpsRead<L11LiveCopy>
+    /// official-detail 榜单 · 奖励 · 全城点亮 from `GET api/official/events/{id}`; nil: nothing to draw, or no answer.
+    func standings(eventID: String) async -> L11OfficialStandings?
+}
+
+extension L11OfficialOpsData {
+    public func standings(eventID: String) async -> L11OfficialStandings? { nil }
+}
+
+/// official-detail 榜单 · 奖励 · 全城点亮 (MP official-detail wxml:143-180, index.js:364-390), in a type of its own so the
+/// event's live model stays as it is. Only what the server sent: a part it did not send is nil and draws nothing.
+public struct L11OfficialStandings: Sendable, Equatable {
+    public struct Rank: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let rank: Int
+        /// nil: the server sent no name; the page says 城瘾玩家 / Chein player.
+        public let name: String?
+        /// `done / total`, with ` · h:mm:ss` when the server sent the time.
+        public let score: String
+        public init(id: String, rank: Int, name: String?, score: String) {
+            self.id = id
+            self.rank = rank
+            self.name = name
+            self.score = score
+        }
+    }
+
+    /// `leaderboard` with `enabled === true`.
+    public struct Board: Sendable, Equatable {
+        public let rows: [Rank]
+        public let myRank: Int?
+        public let isFinal: Bool
+        public init(rows: [Rank], myRank: Int?, isFinal: Bool) {
+            self.rows = rows
+            self.myRank = myRank
+            self.isFinal = isFinal
+        }
+    }
+
+    /// The rewards `rewardJson` really configures (MP `_rewards`), in its order.
+    public enum Reward: Sendable, Equatable {
+        case badge
+        case coupon
+        case experience(String)
+        /// The group coupon; `goalOn`: the organizer opened the city goal (enabled and a threshold above 0).
+        case collective(goalOn: Bool)
+    }
+
+    /// `collective` with `enabled === true`.
+    public struct Collective: Sendable, Equatable {
+        public let percent: Int?
+        public let current: Int?
+        public let threshold: Int?
+        /// A valid group coupon is configured: only then the page promises it.
+        public let hasReward: Bool
+        public init(percent: Int?, current: Int?, threshold: Int?, hasReward: Bool) {
+            self.percent = percent
+            self.current = current
+            self.threshold = threshold
+            self.hasReward = hasReward
+        }
+    }
+
+    public let board: Board?
+    public let rewards: [Reward]
+    public let collective: Collective?
+
+    public init(board: Board?, rewards: [Reward], collective: Collective?) {
+        self.board = board
+        self.rewards = rewards
+        self.collective = collective
+    }
+
+    public var isEmpty: Bool { board == nil && rewards.isEmpty && collective == nil }
+}
+
+/// The words of `L11OfficialStandingsSection`, apart from the view so they can be tested.
+public enum L11OfficialStandingsCopy {
+    /// MP `_board.chip`: 第 N 名 once final, 暂列第 N 名 before; nothing without a rank.
+    public static func chip(_ board: L11OfficialStandings.Board) -> CheinCopy? {
+        guard let rank = board.myRank, rank > 0 else { return nil }
+        if board.isFinal { return CheinCopy(zh: "第 \(rank) 名", en: "Rank \(rank)") }
+        return CheinCopy(zh: "暂列第 \(rank) 名", en: "Rank \(rank) so far")
+    }
+
+    /// MP `_rewards` words without the emoji.
+    public static func title(_ reward: L11OfficialStandings.Reward) -> CheinCopy {
+        switch reward {
+        case .badge: return CheinCopy(zh: "结算限定徽章", en: "Results badge")
+        case .coupon: return CheinCopy(zh: "结算专属券", en: "Results coupon")
+        case .experience(let amount): return CheinCopy(zh: "\(amount) 成长值", en: "\(amount) growth points")
+        case .collective: return CheinCopy(zh: "集体达标券", en: "Group goal coupon")
+        }
+    }
+
+    /// MP `_collectiveRewardText`: the group coupon says both conditions.
+    public static func subtitle(_ reward: L11OfficialStandings.Reward) -> CheinCopy? {
+        guard case .collective(let goalOn) = reward else { return nil }
+        if goalOn {
+            return CheinCopy(zh: "全城达标且本人完成全部任务后发放", en: "Given when the city goal is met and you finish every task")
+        }
+        return CheinCopy(zh: "主办方未开启全城达标，开启后达标且本人完成全部任务才发放",
+                         en: "The city goal isn't on. Once on, it's given when the goal is met and you finish every task")
+    }
+
+    public static func symbol(_ reward: L11OfficialStandings.Reward) -> String {
+        switch reward {
+        case .badge: return "medal.fill"
+        case .coupon: return "ticket"
+        case .experience: return "sparkles"
+        case .collective: return "person.3"
+        }
+    }
 }
 
 private struct L11OfficialOpsKey: EnvironmentKey {
