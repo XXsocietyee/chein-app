@@ -208,5 +208,14 @@ class ConfirmCard(unittest.TestCase):
         self.assertIn("CheinLargeText.line(typeSize, spacing: 10)", card)
 
 
+class Toasts(unittest.TestCase):
+    def test_voiceover_reads_and_closes_a_toast(self):
+        stack = part("CheinDesign/CheinToastStack.swift", "public struct CheinToastStack")
+        self.assertIn("AccessibilityNotification.Announcement(", stack)
+        self.assertIn(".accessibilityAction(named: ", stack)
+        card = part("CheinDesign/CheinToastStack.swift", "private struct CheinToastCard")
+        self.assertLess(card.index(".accessibilityHidden(true)"), card.index("Text(toast.title)"))
+
+
 if __name__ == "__main__":
     unittest.main()
