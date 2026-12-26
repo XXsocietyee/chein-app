@@ -1,4 +1,5 @@
 import CheinDesign
+import Foundation
 import Testing
 @testable import L01Frame
 
@@ -24,4 +25,16 @@ import Testing
     let card = L01LiveHomeCard(id: "1", isActivity: true, title: "夜行", time: "2020-12-20 19:30:00", place: "外滩")
     #expect(L01A1.feedParts(card, .en) == ["Dec 20, 2020, 19:30", "外滩"])
     #expect(L01A1.meta(card, .zh) == "外滩 · 2020年12月20日 19:30")
+}
+
+/// MP 即将上线: whole days, then whole hours, then 已开始.
+@Test func anUpcomingEventSaysHowLongUntilItStarts() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func opens(_ seconds: TimeInterval) -> CheinCopy { L01A1.opens(now.addingTimeInterval(seconds), now: now) }
+    #expect(opens(3.5 * 86_400).zh == "3 天后开始")
+    #expect(opens(3.5 * 86_400).en == "Starts in 3 days")
+    #expect(opens(86_400).en == "Starts in 1 day")
+    #expect(opens(5.9 * 3_600).zh == "5 小时后开始")
+    #expect(opens(60).en == "Starts in 1 hour")
+    #expect(opens(0).zh == "已开始")
 }

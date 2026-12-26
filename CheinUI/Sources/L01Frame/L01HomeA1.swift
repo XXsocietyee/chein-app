@@ -1202,9 +1202,20 @@ enum L01A1 {
         }
     }
 
-    /// The start time in the language on screen: 12月20日 19:30 / Dec 20, 19:30.
+    /// The start time in the language on screen: 12月20日 19:30 / Dec 20, 19:30; an upcoming event says how long until it.
     static func time(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
-        L01Live.startCopy(card.time).text(lang)
+        if let opensAt = card.opensAt { return opens(opensAt).text(lang) }
+        return L01Live.startCopy(card.time).text(lang)
+    }
+
+    /// MP `fmtRemain` (whole days, under a day whole hours and at least one, then 已开始) in the words of the approved page.
+    static func opens(_ start: Date, now: Date = Date()) -> CheinCopy {
+        let left = start.timeIntervalSince(now)
+        guard left > 0 else { return CheinCopy(zh: "已开始", en: "Started") }
+        let days = Int(left / 86_400)
+        if days >= 1 { return CheinCopy(zh: "\(days) 天后开始", en: days == 1 ? "Starts in 1 day" : "Starts in \(days) days") }
+        let hours = max(1, Int(left / 3_600))
+        return CheinCopy(zh: "\(hours) 小时后开始", en: hours == 1 ? "Starts in 1 hour" : "Starts in \(hours) hours")
     }
 
     /// `.a1-tcard .m`: 城市 · N 个据点.

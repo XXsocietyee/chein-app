@@ -436,10 +436,13 @@ public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
     public let productType: Int?
     /// Stop count (`locationCount`), nil when not sent.
     public let stops: Int?
+    /// An upcoming event of 附近: the moment it starts, for 3 天后开始 in place of the date (MP 即将上线). Nil elsewhere.
+    public let opensAt: Date?
 
     public init(id: String, isActivity: Bool, title: String, eyebrow: String = "", price: Int? = nil, time: String = "",
                 place: String = "", coverURL: String? = nil, distance: String? = nil, beta: Bool = false,
-                productType: Int? = nil, stops: Int? = nil) {
+                productType: Int? = nil, stops: Int? = nil, opensAt: Date? = nil) {
+        self.opensAt = opensAt
         self.id = id
         self.isActivity = isActivity
         self.title = title

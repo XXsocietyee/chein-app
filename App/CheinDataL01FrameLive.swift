@@ -615,7 +615,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         do {
             let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
-            let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
+            let rows = items.filter { seen.insert($0.id).inserted }.map { L01FrameLive.homeCard($0, upcoming: section == .upcoming) }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
             return Self.homeLoadIsCancelled(error) ? .loading : .failed(message: "")
@@ -665,7 +665,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         guard page > 0 else { return .empty }
         do {
             let result = try await reader.page(query: HomeFeedQuery(kind: activities ? .activities : .topics), number: page)
-            let rows = result.items.map(L01FrameLive.homeCard)
+            let rows = result.items.map { L01FrameLive.homeCard($0) }
             if rows.isEmpty && page == 1 { return .empty }
             return .loaded(L01LiveHomePage(cards: rows, hasMore: result.hasMore && !rows.isEmpty))
         } catch {
@@ -708,7 +708,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return placeText(item.startDate, activity.placeTime)
     }
 
-    private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
+    private static func homeCard(_ item: HomeFeedItem, upcoming: Bool = false) -> L01LiveHomeCard {
         let isActivity: Bool
         let id: String
         switch item.id {
@@ -734,6 +734,10 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         }
         var stops: Int?
         if case .topic(let topic) = item { stops = topic.locationCount }
+        var opensAt: Date?
+        if upcoming, case .activity(let activity) = item {
+            opensAt = CheinPlaceTime.moment(utc: activity.placeTime.startAtUtc, chinaText: item.startDate)
+        }
         return L01LiveHomeCard(
             id: id,
             isActivity: isActivity,
@@ -746,7 +750,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             distance: distance,
             beta: item.isBeta,
             productType: item.productType,
-            stops: stops
+            stops: stops,
+            opensAt: opensAt
         )
     }
 

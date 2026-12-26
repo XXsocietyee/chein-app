@@ -26,6 +26,10 @@ class Home(unittest.TestCase):
         self.assertNotIn('"Always open").text(lang) : card.time', home)
         self.assertNotIn("Locale.current", live())
 
+    def test_an_upcoming_event_says_how_long_until_it_starts(self):
+        self.assertIn("L01FrameLive.homeCard($0, upcoming: section == .upcoming)", live())
+        self.assertIn("if let opensAt = card.opensAt { return opens(opensAt).text(lang) }", frame("L01HomeA1.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()
