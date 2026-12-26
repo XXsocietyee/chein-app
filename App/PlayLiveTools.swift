@@ -31,7 +31,8 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), treeBookTool(snapshot), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), treeBookTool(snapshot), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run),
+                         xmasCardTool(snapshot)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -47,6 +48,7 @@ import QuestifyCore
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
+        case .xmasCard: page = xmasCardPage(runtime)
         }
         return page.map { hosted($0, session: session, run: run) }
     }
@@ -98,6 +100,19 @@ import QuestifyCore
 
     private func treeBookPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
         AnyView(PlayLiveTreeBookPage(model: runtime))
+    }
+
+    // MARK: 圣诞卡 (PlayLiveXmasTools.swift)
+
+    /// Only a finished hunt. The live page then shows the finish page, which draws `xmasCardPage` itself.
+    private func xmasCardTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+        return L19LiveTool(id: .xmasCard, title: PlayLiveXmasWords.card, subtitle: PlayLiveXmasWords.cardDetail, symbol: "gift")
+    }
+
+    private func xmasCardPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
+        guard let snapshot = runtime.snapshot, PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+        return AnyView(PlayLiveXmasCardRow(model: runtime))
     }
 
     // MARK: 本局线索 (线索册: collected clues and evidence cards)

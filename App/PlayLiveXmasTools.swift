@@ -56,6 +56,9 @@ enum PlayLiveXmasHunt {
     static let allLit = CheinCopy(zh: "这条路线的树都点亮了", en: "Every tree on this route is lit")
     static let waiting = CheinCopy(zh: "完成当前站点后，下一棵树才会解锁", en: "Finish the current stop to unlock the next tree")
 
+    static let card = CheinCopy(zh: "圣诞卡", en: "Christmas card")
+    static let cardDetail = CheinCopy(zh: "把这一路的树拼成一张卡", en: "The trees of this route on one card")
+
     static func count(_ trees: [PlayLiveTree]) -> CheinCopy {
         let lit = trees.filter(\.lit).count
         return CheinCopy(zh: "\(lit) / \(trees.count) 棵已点亮", en: "\(lit) of \(trees.count) \(trees.count == 1 ? "tree" : "trees") lit")
@@ -178,5 +181,52 @@ enum PlayLiveXmasHunt {
             .foregroundStyle(color)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension PlayLiveXmasHunt {
+    /// The finale of a completed hunt run, as `PlayExperienceView.xmasFinale` makes it, from the stops the player saw.
+    /// The key and the stored number are the older page's own, so a run keeps one card on both pages.
+    static func finale(_ snapshot: PlaySnapshot) -> PlayLiveXmasFinale? {
+        guard isOn(snapshot), snapshot.availability == .completed else { return nil }
+        let result = snapshot.result
+        let runKey = "\(result.topicID ?? 0):\(snapshot.route?.sessionID.map { "\($0)" } ?? "")"
+        return PlayLiveXmasFinale(id: runKey, finale: PlayXmasFinale.make(
+            topicID: result.topicID, topicName: result.topicName, nodes: snapshot.visibleNodes, stored: NR2XmasCardMemory.card(runKey: runKey)))
+    }
+}
+
+struct PlayLiveXmasFinale: Identifiable {
+    /// The run's key in `NR2XmasCardMemory`.
+    let id: String
+    let finale: PlayXmasFinale
+}
+
+/// 圣诞卡 on the finish page: one row that opens the existing finale (`NR2XmasFinaleView`: garland, then the card).
+/// The finale's own replay button stays off here: it starts a new run without the live page reading it, and 再玩一次
+/// belongs to the finish page.
+@MainActor struct PlayLiveXmasCardRow: View {
+    let model: PlayExperienceCoordinator
+    @Environment(\.cheinLang) private var lang
+    @State private var shown: PlayLiveXmasFinale?
+
+    var body: some View {
+        CheinRow(PlayLiveXmasWords.card.text(lang), subtitle: PlayLiveXmasWords.cardDetail.text(lang), action: open)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .accessibilityIdentifier("play.finish.xmasCard")
+            .cyFullScreenCover(item: $shown) { run in
+                NR2XmasFinaleView(finale: run.finale, elapsedText: elapsed, onClose: { shown = nil })
+            }
+    }
+
+    /// Made once per tap and kept before it shows, so the number and the claim code never change under the player.
+    private func open() {
+        guard let run = model.snapshot.flatMap(PlayLiveXmasHunt.finale) else { return }
+        NR2XmasCardMemory.save(runKey: run.id, finale: run.finale)
+        shown = run
+    }
+
+    private var elapsed: String? {
+        model.clock.elapsedSeconds > 0 ? PlayRunElapsedText.format(model.clock.elapsedSeconds) : nil
     }
 }

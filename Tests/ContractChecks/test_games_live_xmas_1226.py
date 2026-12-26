@@ -38,6 +38,19 @@ class GamesLiveXmas1226(unittest.TestCase):
         self.assertIn('@Environment(\\.l19OpenStop) private var openStop', self.xmas)
         self.assertIn('{ openStop(next.id) }', self.xmas)
 
+    def test_the_finished_hunt_shows_the_existing_card(self):
+        self.assertIn('guard isOn(snapshot), snapshot.availability == .completed else { return nil }', func(self.xmas, 'finale'))
+        self.assertIn('NR2XmasFinaleView(finale: run.finale,', self.xmas)
+        self.assertIn('struct NR2XmasFinaleView: View', read('App/NativeR2/Story/NR2XmasFinaleView.swift'))
+        opened = self.xmas.split('private func open() {', 1)[1]
+        self.assertLess(opened.index('NR2XmasCardMemory.save('), opened.index('shown = run'))
+        finish = read(PACKAGE + 'L19FinishRecord.swift')
+        self.assertEqual(finish.count('let card = L19LiveTools.page(scope, .xmasCard) { card }'), 1)
+        # The card keeps the number of the older page: one key for both.
+        key = '\\(snapshot.route?.sessionID.map { "\\($0)" } ?? "")'
+        self.assertIn(key, self.xmas)
+        self.assertIn(key, read('App/PlayExperienceView.swift'))
+
     def test_no_forbidden_word(self):
         self.assertNotIn('阿姨', self.xmas)
 
