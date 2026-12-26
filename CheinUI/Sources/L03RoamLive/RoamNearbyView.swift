@@ -203,6 +203,9 @@ struct RoamNearbyPage: View {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if isLive && shown == "no-permission" {
+                        // Live: nothing was read yet, so no dock with an empty list; the banner above has the one action.
+                        EmptyView()
                     } else if usesStatusCard {
                         // QA-194: a status box (重试 / 登录 / 返回) is sized to its content, so its pill is never cut off
                         // by the 40 % dock once the failure reason adds a line; it scrolls only if it can't fit at all.
@@ -474,6 +477,8 @@ struct RoamNearbyPage: View {
         .padding(2)
         .background(CheinColor.ground.opacity(0.92), in: Capsule())
         .frame(minHeight: CheinHit.minimum)
+        // Live: without an answer there is nothing to show as a list or on the map.
+        .disabled(isLive && !L03NearbyRule.answered(mode: mode))
     }
 
     private func modeButton(symbol: String, label: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
@@ -543,7 +548,8 @@ struct RoamNearbyPage: View {
     }
 
     private var stripHeader: String {
-        if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
+        // Live: a failed read has no count (`附近 · 0 个节点` said the area was empty).
+        if shown == "loading" || (isLive && !L03NearbyRule.answered(mode: mode)) { return L03NearbyCopy.nearby.text(lang) }
         let count = stripTeams.count
         if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
         return lang == .en ? "Nearby · \(count) \(count == 1 ? "team" : "teams")" : "附近 · \(count) 支队伍"
@@ -1296,6 +1302,12 @@ fileprivate struct L03NearbyCard: ViewModifier {
 
 /// What the live page does in its states, apart from the view so a test can pin it.
 enum L03NearbyRule {
+    /// The read has answered (with teams or none): only then may the page say how many there are.
+    static func answered(mode: String?) -> Bool {
+        guard let mode else { return false }
+        return !["loading", "error", "signed-out", "no-permission", "denied"].contains(mode)
+    }
+
     /// Coming back on screen: a read that was cut off never answers, and after 登录 the sign-in box is out of date.
     static func readsOnReturn(mode: String?, signedIn: Bool) -> Bool {
         switch mode {

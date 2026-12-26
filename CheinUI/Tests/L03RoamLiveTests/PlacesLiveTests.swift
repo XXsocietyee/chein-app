@@ -21,3 +21,14 @@ import CheinRoute
     #expect(!L03NearbyRule.readsOnReturn(mode: "error", signedIn: true))
     #expect(!L03NearbyRule.readsOnReturn(mode: nil, signedIn: true))
 }
+
+/// A count, the list and the map view exist only once the read has answered.
+@Test func nearbyCountsOnlyAnAnswer() {
+    for mode in ["loading", "error", "signed-out", "no-permission"] {
+        #expect(!L03NearbyRule.answered(mode: mode))
+    }
+    #expect(!L03NearbyRule.answered(mode: nil))
+    for mode in ["normal", "empty", "list"] {
+        #expect(L03NearbyRule.answered(mode: mode))
+    }
+}

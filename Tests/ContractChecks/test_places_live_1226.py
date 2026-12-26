@@ -104,6 +104,12 @@ class RoamNearby(unittest.TestCase):
         self.assertIn("if located || data.locationAllowed { await loadLive() }", page)
         self.assertIn('guard phase == .active, isLive, mode == "no-permission"', page)
 
+    def test_a_failed_read_is_never_shown_as_empty(self):
+        page = read(self.PAGE)
+        self.assertIn(".disabled(isLive && !L03NearbyRule.answered(mode: mode))", part(page, "private var modeSwitch", "private func modeButton("))
+        self.assertIn('if shown == "loading" || (isLive && !L03NearbyRule.answered(mode: mode))', part(page, "private var stripHeader", "private var strip:"))
+        self.assertIn('} else if isLive && shown == "no-permission" {', page)
+
 
 if __name__ == "__main__":
     unittest.main()
