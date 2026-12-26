@@ -164,6 +164,8 @@ import L02Discover
         do {
             let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)
             let result: CityNodeSearchResults
+            /// u3-allin5-1226: no shop can match, so the activities are the whole map.
+            var activitiesOnly = false
             switch try await Self.shopCategory(query, reader: reader) {
             case .any:
                 result = try await reader.citySearch(city)
@@ -175,8 +177,10 @@ import L02Discover
             case .missing:
                 // No 品类 of that name on the server: no shop can be in it; the activities stay.
                 result = try await Self.withActivities(of: city, nodes: nil, reader: reader)
+                activitiesOnly = true
             }
-            if result.activityFailure != nil && result.nodeFailure != nil { return .failed(message: "unavailable") }
+            // A map whose every read failed is an error with 重试, never an empty map (an unknown 品类 has no shop read).
+            if result.activityFailure != nil && (result.nodeFailure != nil || activitiesOnly) { return .failed(message: "unavailable") }
             var points = Self.points(result.activities)
             for node in result.nodes {
                 guard let coordinate = node.coordinate else { continue }

@@ -1,4 +1,5 @@
 import XCTest
+import L02Discover
 @testable import Questify
 
 @MainActor final class ProfileFavoriteRemovalAppTests: XCTestCase {
@@ -89,4 +90,17 @@ import XCTest
         XCTAssertEqual(count, 0)
     }
 
+    /// u3-allin5-1226 my-likes 据点: only `favorited: false` is a removal; still saved and no answer are read again,
+    /// a 4xx keeps the server's sentence, a 401 asks for sign-in.
+    func testSavedNodeUnsaveMapsOnlyTheServerAnswer() {
+        func reply(_ body: String, _ status: Int = 200) -> PlayerGapReply {
+            PlayerGapReply.classify(data: Data(body.utf8), status: status)
+        }
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply(#"{"code":200,"data":{"favorited":false}}"#)), L02LiveWrite.done)
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply(#"{"code":200,"data":{"favorited":true}}"#)), L02LiveWrite.unknown)
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply(#"{"code":200,"data":{}}"#)), L02LiveWrite.unknown)
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply(#"{"code":400,"msg":"据点不存在"}"#)), L02LiveWrite.failed(message: "据点不存在"))
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply(#"{"code":401}"#)), L02LiveWrite.signInRequired)
+        XCTAssertEqual(L02DiscoverSocialLive.nodeUnsave(reply("", 502)), L02LiveWrite.unknown)
+    }
 }
