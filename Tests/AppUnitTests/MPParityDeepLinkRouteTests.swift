@@ -1057,6 +1057,19 @@ import XCTest
         XCTAssertTrue(tap("pages/square/detail/index?id=41") == ("post-detail", ["id": "41"]))
     }
 
+    /// links-1226c: an agreement link opens the document it names (MP utils/agreement-docs.js), any other the service one.
+    func testAnAgreementLinkOpensItsDocument() {
+        let path = "pages/agreement/index"
+        for type in ["cancellation_notice", "deregister"] {
+            XCTAssertTrue(link("\(path)?type=\(type)").map { $0 == ("legal", ["type": "deregister"]) } ?? false, type)
+            XCTAssertTrue(tap("\(path)?type=\(type)") == ("legal", ["type": "deregister"]), type)
+        }
+        for type in ["", "user_agreement", "service", "x"] {
+            XCTAssertTrue(link("\(path)?type=\(type)").map { $0 == ("legal", [:]) } ?? false, type)
+            XCTAssertTrue(tap("\(path)?type=\(type)") == ("legal", [:]), type)
+        }
+    }
+
     func testFreeTextNeverBecomesAParam() {
         for path in ["pages/search2/index?keyword=%E5%A4%96%E6%BB%A9", "pages/searchmap/index?params=x",
                      "subpackageRoam/citystamp/index?kind=a&place=b", "pages/agreement/index?type=user",

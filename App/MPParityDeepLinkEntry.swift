@@ -401,7 +401,9 @@ enum NotificationTapPage {
         // are free text, a closed set the page does not read, or not an id are not passed on.
         "pages/activity/list/index": Row(page: "activity-list"),
         "pages/address/address": Row(page: "address-list"),
-        "pages/agreement/index": Row(page: "legal"),
+        // The two documents of MP utils/agreement-docs.js: the notice about deleting an account by its two names, and the
+        // service agreement for every other word (L15 legal reads `type`).
+        "pages/agreement/index": Row(page: "legal", words: ["type": ["cancellation_notice": "deregister", "deregister": "deregister"]]),
         "pages/club/apply/index": Row(page: "club-apply"),
         "pages/club/create/index": Row(page: "club-create"),
         // The old management page: the club itself, whose role decides what it shows. A ban, appeal or report about one
