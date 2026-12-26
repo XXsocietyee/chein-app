@@ -215,6 +215,10 @@ struct L17TopicDetail: View {
     /// Counts route reads: the offer belongs to the last one.
     @State private var routeReads = 0
     @StateObject private var runs = L17RunStore()
+    // Live 评价 and stop places (TopicReviews.swift, TopicStopMap.swift).
+    @StateObject private var liveReviews = L17ReviewStore()
+    @State private var reviewSheet: L17ReviewComposeRequest?
+    @State private var stopPlace: L17LiveStopPlace?
     @Environment(\.cheinMe) private var me
 
     @State private var topicID: String
@@ -348,6 +352,10 @@ struct L17TopicDetail: View {
         #endif
         .onChange(of: state) { _, next in prep.seed(for: next, mode: prepMode) }
         .sheet(item: $selfPlay, onDismiss: { rereadAfterSignUp() }) { $0.page }
+        .modifier(L17TopicReviewSheets(request: $reviewSheet, account: L17Live.provider?.l17AccountKey,
+                                       onPosted: { session.report(L17Copy("评价已发布", "Review posted"), haptic: .success); rereadReviews() },
+                                       onUnconfirmed: { rereadReviews() }, onSignIn: { reviewSheet = nil; session.go(CheinLink.to("login")) }))
+        .sheet(item: $stopPlace) { L17StopMapSheet(place: $0).environment(\.cheinLang, lang) }
         .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
             Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
         }
@@ -365,6 +373,11 @@ struct L17TopicDetail: View {
         .l17Chrome($session)
         .environment(\.l17Runs, liveMode ? runs : nil)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
+    }
+
+    private func rereadReviews() {
+        guard let id = L17Live.serverID(topicID), let data = L17ReviewRules.provider else { return }
+        Task { await liveReviews.read(topicID: id, account: L17Live.provider?.l17AccountKey, from: data) }
     }
 
     // MARK: start (US)
@@ -536,8 +549,7 @@ struct L17TopicDetail: View {
             if liveMode { return reportTopic(Self.reportReasons[pick ?? ""] ?? "其他") }
             session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
         case "tdt-review-spam", "tdt-review-false", "tdt-review-abuse", "tdt-review-other":
-            // A live topic draws no reviews (they are samples), so no live review report can come here.
-            if liveMode { return }
+            if liveMode { return reportLiveReview(pick ?? "") }
             if pick == "tdt-review-other" { return session.go(CheinLink.to("report")) }
             session.report(L17Copy("已提交举报", "Report submitted"))
         case "tdt-report-other":
@@ -552,6 +564,16 @@ struct L17TopicDetail: View {
         "tdt-report-illegal": "涉及违法违规",
         "tdt-report-rights": "侵犯他人权益"
     ]
+
+    /// 举报评价 on a live review (`CheinSafety` `.review`); one at a time, our own words for the answer.
+    private func reportLiveReview(_ pick: String) {
+        guard let reason = L17ReviewRules.reportReason(pick) else { return }
+        Task { @MainActor in
+            guard let result = await liveReviews.report(reason: reason) else { return }
+            if result == .signedOut { return session.go(CheinLink.to("login")) }
+            session.report(L17ReviewRules.reportLine(result))
+        }
+    }
 
     /// 举报 is drawn only where it sends: a sample, or a live topic with the app's report writer.
     private var reportOpen: Bool { !liveMode || (L17Live.serverID(topicID) != nil && CheinSafety.data != nil) }
@@ -1498,6 +1520,12 @@ struct L17TopicDetail: View {
                 }
                 reviews
             }
+            if liveMode, let id = L17Live.serverID(topicID), let data = L17ReviewRules.provider, data.l17ReviewsOpen {
+                L17TopicReviewsSection(store: liveReviews, topicID: id, data: data, account: L17Live.provider?.l17AccountKey, signedOut: signedOut,
+                                       onWrite: { reviewSheet = L17ReviewComposeRequest(topicID: id, account: L17Live.provider?.l17AccountKey) },
+                                       onSignIn: { session.go(CheinLink.to("login")) },
+                                       onReport: { review in liveReviews.reportingID = review.commentID; session.present(.menu(L17ReviewRules.reportMenu(review))) })
+            }
             buyNote
             if reportOpen {
                 Button(action: { session.present(.menu(reportMenu(page: true))) }) {
@@ -2058,7 +2086,8 @@ struct L17TopicDetail: View {
                 ? copy.en.replacingOccurrences(of: "About ", with: "").replacingOccurrences(of: " in a straight line", with: "")
                 : copy.zh.replacingOccurrences(of: "直线约 ", with: "")
         }
-        return L17TdStopLink(opens: !liveMode, style: CheinPaperRowPress(), action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+        let place: L17LiveStopPlace? = liveMode ? L17StopMapRules.place(topicID: L17Live.serverID(topicID), nodeID: node.serverNodeID) : nil
+        return L17TdStopLink(opens: !liveMode || place != nil, style: CheinPaperRowPress(), action: { if let place { stopPlace = place } else { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) } }) {
             HStack(spacing: 14) {
                 ZStack {
                     if done {
