@@ -489,6 +489,17 @@ extension L18PublishLive {
         return out
     }
 
+    /// Files the check only warns about: no source on record.
+    static func l18SourceNotes(_ report: TopicPublishCheckReport) -> Int {
+        Set(report.advisory.filter { $0.code == "ASSET_LICENSE_MISSING" }.map(\.message)).count
+    }
+
+    func l18SourceNotes(topicID: Int) async -> Int {
+        guard let session = l18Session, let target = await l18Target(session, topicID: topicID), target.supportsPublishCheck,
+              let report = try? await target.readPublishCheck(topicID: topicID) else { return 0 }
+        return Self.l18SourceNotes(report)
+    }
+
     private func l18Check(_ target: ProjectEditCoordinator, topicID: Int, pass: Bool) async throws -> [L18TopicProblem] {
         Self.l18Problems(try await target.readPublishCheck(topicID: topicID), pass: pass)
     }

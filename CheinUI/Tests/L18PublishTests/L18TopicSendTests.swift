@@ -390,6 +390,49 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18Reason.words("Internal Server Error", else: CheinCopy(zh: "失败", en: "Failed")).en == "Failed")
 }
 
+/// QA-592: a picture without a source is named by its place on the page, never by its key.
+@Test func aPictureWithoutASourceIsNamedByItsPlace() {
+    var form = TopicEditorScreen.Draft.step2()
+    form.coverV = "media-asset:10"
+    form.coversH = ["https://a.example/b.jpg", "media-asset:11"]
+    var stop = TopicEditorScreen.Stop(id: "s1", name: "钟楼", addr: "", game: "", desc: "", visit: 30, radius: 300, photos: 1)
+    stop.photoURL = "media-asset:12"
+    form.chapters[0].nodes = [stop]
+    var block = TopicEditorScreen.Block(id: "b1", type: "image", text: "", node: "", playing: false, img: 0)
+    block.url = "media-asset:13"
+    form.chapters[0].blocks.append(block)
+    func spot(_ key: String) -> L18TopicSend.PictureSpot {
+        L18TopicSend.pictureSpot(L18TopicProblem(code: "ASSET_LICENSE_MISSING", message: "请补充素材来源和授权声明后再公开：\(key)"), in: form)
+    }
+    #expect(spot("media-asset:10") == .cover)
+    #expect(spot("media-asset:11") == .wideCover)
+    #expect(spot("media-asset:12") == .stop(chapter: 0, index: 0, name: "钟楼"))
+    #expect(spot("media-asset:13") == .story(chapter: 0, title: "第一章"))
+    // Another picture whose number only starts the same is not taken for it.
+    #expect(spot("media-asset:101") == .unknown)
+    #expect(L18TopicSend.pictureWords(spot("media-asset:12")).zh == "节点「钟楼」的图片缺少来源说明")
+    #expect(L18TopicSend.pictureWords(.unknown).en == "A picture has no source on record")
+}
+
+/// A stored cover that is not a web link must not read as removed when the theme is saved.
+@Test func aStoredCoverStaysOnSave() {
+    #expect(L18TopicSend.isStoredPicture("https://a.example/b.jpg"))
+    #expect(L18TopicSend.isStoredPicture("/profile/upload/b.jpg"))
+    #expect(L18TopicSend.isStoredPicture("media-asset:12"))
+    #expect(!L18TopicSend.isStoredPicture("topic-template/covers/game-relay.jpg"))
+    #expect(!L18TopicSend.isStoredPicture(""))
+}
+
+@Test func aServerKeyIsNeverShownAsAReason() {
+    let general = CheinCopy(zh: "失败", en: "Failed")
+    #expect(L18Reason.words("请补充素材来源：media-asset:990106", else: general) == general)
+    #expect(L18Reason.words("SALE_DATES_MISSING：请补充", else: general) == general)
+    #expect(L18Reason.words("ASSET_LICENSE_MISSING：请补充素材来源", else: general).zh == "有一张图片缺少来源说明")
+    #expect(L18TopicSend.sourceNote(0) == nil)
+    #expect(L18TopicSend.sourceNote(2)?.zh == "2 个素材的来源待确认")
+    #expect(L18Reason.words("封面尺寸不符合要求", else: general).zh == "封面尺寸不符合要求")
+}
+
 @Test func resultWordsFollowTheNextStep() {
     #expect(L18TopicSend.outcomeWords(.pricingNeeded).title.zh == "待定价")
     #expect(L18TopicSend.outcomeWords(.pricingNeeded).title.en == "Pricing needed")

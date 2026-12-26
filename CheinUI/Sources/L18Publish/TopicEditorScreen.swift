@@ -30,6 +30,10 @@ struct TopicEditorScreen: View {
     @State private var mediaUploading = false
     /// Live reason under 这次还没有保存.
     @State private var liveFail: CheinCopy?
+    /// The publish-check line the page can lead to (去修改 on the failed card).
+    @State private var liveProblem: L18TopicProblem?
+    /// Files the server took with a warning (no source on record), shown on the result card.
+    @State private var liveSourceNotes = 0
     @State private var soldLocked: Bool
     @State private var seq = 40
     @State private var storyIndex = 0
@@ -1235,6 +1239,9 @@ struct TopicEditorScreen: View {
                 L18TopicEdResult(tone: .bad, title: !editsSentTheme ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("请检查网络后重试", "Check your connection and try again."))) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
+                    if let problem = liveProblem {
+                        L18TopicEdPill(title: c("去修改", "Edit"), kind: .secondary, small: true) { liveOpenProblem(problem) }
+                    }
                 }
                 Button {
                     withAnimation(CheinMotion.pop) { failWhy.toggle() }
@@ -1286,7 +1293,7 @@ struct TopicEditorScreen: View {
             L18TopicEdResult(
                 tone: liveOutcome == .published ? .ok : .wait,
                 title: liveOutcome.map { L18TopicSend.outcomeWords($0).title } ?? c("已提交审核", "Submitted for review"),
-                message: liveOutcome.map { L18TopicSend.outcomeWords($0).line } ?? c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups.")
+                message: liveOutcome.map { liveOutcomeLine($0) } ?? c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on nodes or find clubs to lead groups.")
             ) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary, small: true) {
                     openPage("my-projects")
@@ -2338,7 +2345,7 @@ struct TopicEditorScreen: View {
     private func liveTopicDraft() -> L18TopicDraft {
         let catIDs: [Int] = form.cats.compactMap { Int($0) }
         let cover: String = form.coverV
-        let coverURL: String? = cover.hasPrefix("http") ? cover : nil
+        let coverURL: String? = L18TopicSend.isStoredPicture(cover) ? cover : nil
         // Stops, story blocks and tickets: L18TopicStoryWire.swift (the page lists what can't be sent before this runs).
         let free: Bool = form.playMode == 2
         let ids: [String] = form.chapters.map { $0.id }
@@ -2357,7 +2364,7 @@ struct TopicEditorScreen: View {
             recruitDeadline: pass ? "" : form.recruitDate,
             chapters: chapters,
             tickets: tickets,
-            galleryURLs: form.coversH.filter { $0.hasPrefix("http") }
+            galleryURLs: form.coversH.filter { L18TopicSend.isStoredPicture($0) }
         )
         draft.pass = pass
         return draft
@@ -4718,6 +4725,7 @@ struct TopicEditorScreen: View {
 
     private func go(_ next: String) {
         guard next != live else { return }
+        if next == "submitting" { liveProblem = nil }
         withAnimation(CheinMotion.push) { live = next }
     }
 
@@ -6794,6 +6802,31 @@ extension TopicEditorScreen {
         return c("未选择", "Not chosen")
     }
 
+    private func liveLeadsSomewhere(_ problem: L18TopicProblem) -> Bool {
+        if L18TopicSend.namesPicture(problem) { return L18TopicSend.pictureSpot(problem, in: form) != .unknown }
+        return L18TopicSend.problemPlace(problem) != .nothing
+    }
+
+    /// Opens the page part that holds the picture, to replace it there.
+    private func liveOpenPicture(_ spot: L18TopicSend.PictureSpot) {
+        switch spot {
+        case .cover, .wideCover:
+            goIssue("detail")
+        case .stop(let chapter, let index, _):
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 340_000_000)
+                beginNodeEdit(chapter, index)
+            }
+        case .story(let chapter, _):
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 340_000_000)
+                beginChapterEdit(chapter)
+            }
+        case .unknown:
+            break
+        }
+    }
+
     /// A publish-check line opens where it points: the club row, a stop's place, or the stop.
     private func liveOpenProblem(_ problem: L18TopicProblem) {
         func find(_ stopID: String?) -> (Int, Int)? {
@@ -6801,6 +6834,10 @@ extension TopicEditorScreen {
                 if let index = row.nodes.firstIndex(where: { stopID != nil ? $0.id == stopID : $0.countryCode == nil }) { return (chapter, index) }
             }
             return nil
+        }
+        if L18TopicSend.namesPicture(problem) {
+            liveOpenPicture(L18TopicSend.pictureSpot(problem, in: form))
+            return
         }
         switch L18TopicSend.problemPlace(problem) {
         case .club:
@@ -6932,15 +6969,30 @@ extension TopicEditorScreen {
         liveApplySend(await sender.send(draft, form: form))
     }
 
+    private func liveOutcomeLine(_ outcome: L18TopicOutcome) -> CheinCopy {
+        let line = L18TopicSend.outcomeWords(outcome).line
+        guard let note = L18TopicSend.sourceNote(liveSourceNotes) else { return line }
+        return c("\(line.zh)，\(note.zh)", "\(line.en). \(note.en).")
+    }
+
     private func liveApplySend(_ result: L18TopicSendResult) {
         liveUnconfirmed = nil
+        liveSourceNotes = 0
+        liveProblem = nil
         if let sender = liveSend {
             livePlace = sender.place
             liveCloudDraft = sender.cloudDraft
         }
         switch result {
-        case .sent(let outcome, _):
+        case .sent(let outcome, let topicID):
             liveOutcome = outcome
+            // Read after the send: a warning never holds it back.
+            if let topicID, let data = CheinData.resolve(L18PublishData.self) {
+                Task { @MainActor in
+                    let notes = await data.l18SourceNotes(topicID: topicID)
+                    if live == "review", liveOutcome == outcome { liveSourceNotes = notes }
+                }
+            }
             liveRefusal = nil
             form.saved = "saved"
             baseline = form
@@ -6957,7 +7009,10 @@ extension TopicEditorScreen {
             live = "rejected"
             return
         case .problems(let problems, _):
-            let words: [CheinCopy] = problems.map { L18TopicSend.problemWords($0) }
+            let words: [CheinCopy] = problems.map { (problem: L18TopicProblem) -> CheinCopy in
+                L18TopicSend.namesPicture(problem) ? L18TopicSend.pictureWords(L18TopicSend.pictureSpot(problem, in: form)) : L18TopicSend.problemWords(problem)
+            }
+            liveProblem = problems.first.flatMap { liveLeadsSomewhere($0) ? $0 : nil }
             liveFail = words.isEmpty ? c("未成功，请重试", "Didn't go through. Try again.")
                 : c(words.map(\.zh).joined(separator: "、"), words.map(\.en).joined(separator: "; "))
             if let first = problems.first { liveOpenProblem(first) }
