@@ -263,3 +263,35 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
     #expect(store.dialog == nil)
     #expect(store.activityState == "cancelled")
 }
+
+// MARK: ui-3 all-in 5 officialplayer
+
+/// official-detail: each task says what its tap does, as the approved page words it.
+@Test func allIn5OfficialTaskWords() {
+    func word(_ kind: L11LiveMission.Kind, done: Bool? = nil) -> String? {
+        L11LiveOfficialBody.taskWord(L11LiveMission(id: "m", title: "任务", detail: nil, done: done, kind: kind))?.zh
+    }
+    #expect(word(.arrival(code: "m1")) == "去验证")
+    #expect(word(.theme(topicID: "7")) == "自动同步")
+    #expect(word(.automatic) == "自动同步")
+    #expect(word(.unsupported) == "暂不支持")
+    #expect(word(.plain) == nil)
+    #expect(word(.arrival(code: "m1"), done: true) == "已验证")
+}
+
+/// official-detail: the dock words of a signed-up player's next step.
+@Test func allIn5OfficialNextTitles() {
+    #expect(L11LiveDetailPage.nextTitle(.roam(light: false)).zh == "去漫游 · 验证到达")
+    #expect(L11LiveDetailPage.nextTitle(.roam(light: true)).zh == "去点亮 · 点亮城市")
+    #expect(L11LiveDetailPage.nextTitle(.theme(topicID: "7")).zh == "完成绑定主题后自动同步")
+    #expect(L11LiveDetailPage.nextTitle(.complete).zh == "去探索 · 完成任务")
+}
+
+/// A provider without the official services sends nothing and claims nothing: no attendance, writes not confirmed.
+@MainActor @Test func allIn5ProviderWithoutOfficialServicesClaimsNothing() async {
+    let data = AllIn1226Data()
+    #expect(await data.officialAttendance(eventID: "81") == .absent)
+    #expect(await data.claimCheckInCode(eventID: "81") == .unconfirmed)
+    #expect(await data.rotateCheckInCode(eventID: "81") == .unconfirmed)
+    #expect(await data.completeOfficialEvent(eventID: "81") == .unconfirmed)
+}

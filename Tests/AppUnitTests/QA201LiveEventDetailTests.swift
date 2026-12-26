@@ -682,4 +682,83 @@ import L11Checkout
                                                signedIn: false, merchant: false, now: now, locale: zh)
         XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: nil))
     }
+    // MARK: ui-3 all-in 5 officialplayer
+
+    private func v2Event(_ fields: String) throws -> OfficialEvent {
+        try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":81,"title":"城市寻灯","contractVersion":2\#(fields)}"#.utf8))
+    }
+
+    /// A task tap follows MP onMissionTap: arrival → roam with its code, a bound theme → that theme, an unknown type is
+    /// unsupported, a verified task and every task of an old event do nothing.
+    func testOfficialTasksCarryWhatTheirTapOpens() throws {
+        let event = try v2Event(#","status":3,"signed":true,"missions":[
+          {"missionCode":"m1","title":"到达集合点","missionType":"EVENT_POINT_ARRIVAL","canVerifyArrival":true},
+          {"missionCode":"m2","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":"5021"}},
+          {"missionCode":"m3","title":"完成另一主题","missionType":"THEME_VERIFIED_FINISH"},
+          {"missionCode":"m4","title":"覆盖区域","missionType":"ROAM_SESSION_AREA"},
+          {"missionCode":"m5","title":"已到达","missionType":"EVENT_POINT_ARRIVAL","complete":true}]"#)
+        let live = L11CheckoutLive.official(event, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        XCTAssertEqual(live.missions.map(\.kind), [.arrival(code: "m1"), .theme(topicID: "5021"), .automatic, .unsupported, .plain])
+        XCTAssertEqual(live.next, .roam(light: false))
+        XCTAssertTrue(live.hasAttendance)
+        // A guest gets no next step; the dock keeps its own sign-in button.
+        XCTAssertNil(L11CheckoutLive.official(event, signedIn: false, merchant: false, canSignUp: true, locale: zh).next)
+
+        let theme = try v2Event(#","status":3,"signed":true,"missions":[
+          {"missionCode":"t1","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":77}}]"#)
+        XCTAssertEqual(L11CheckoutLive.official(theme, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .theme(topicID: "77"))
+
+        let old = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"missions":[{"missionCode":"a","title":"任务"}]}"#.utf8))
+        let oldLive = L11CheckoutLive.official(old, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        XCTAssertEqual(oldLive.next, .complete)
+        XCTAssertFalse(oldLive.hasAttendance)
+        XCTAssertTrue(oldLive.missions.allSatisfy { $0.kind == .plain })
+        let oldRoam = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"roamEnabled":true}"#.utf8))
+        XCTAssertEqual(L11CheckoutLive.official(oldRoam, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .roam(light: true))
+        let paused = try v2Event(#","status":3,"signed":true,"paused":true"#)
+        XCTAssertNil(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: zh).next)
+    }
+
+    /// 去探索 · 完成任务: the server's refusal keeps its sentence; 401 is signed out; no answer is not confirmed.
+    func testOldEventCompleteKeepsTheFourResults() {
+        func result(_ body: String, _ status: Int) -> L11LiveWriteResult { L11CheckoutLive.completeResult(data: Data(body.utf8), status: status) }
+        XCTAssertEqual(result(#"{"code":200,"msg":"操作成功"}"#, 200), .done)
+        // OfficialEventServiceImpl.completeTask → AjaxResult.error: code 500 inside HTTP 200, the server's sentence.
+        XCTAssertEqual(result(#"{"code":500,"msg":"请完成对应任务后自动验证；旧版活动请联系主办方处理"}"#, 200),
+                       .refused("请完成对应任务后自动验证；旧版活动请联系主办方处理"))
+        XCTAssertEqual(result(#"{"code":500}"#, 200), .refused(nil))
+        XCTAssertEqual(result(#"{"code":401,"msg":"请先登录"}"#, 200), .signedOut)
+        XCTAssertEqual(result("", 401), .signedOut)
+        XCTAssertEqual(result("<html>", 502), .unconfirmed)
+        XCTAssertEqual(result("not json", 200), .unconfirmed)
+    }
+
+    /// 集合与联系 / 到场签到 from the attendance read; a command without a receipt is not confirmed.
+    func testAttendanceMapsMeetingCallAndCheckIn() {
+        let open = OfficialAttendanceSnapshot(raw: [
+            "activeParticipation": true, "serverNow": 1_797_760_000_000.0,
+            "config": ["meetingName": "外滩源", "meetingAddress": "中山东一路33号", "latitude": 31.24, "longitude": 121.49,
+                       "meetingAt": 1_797_766_800_000.0, "checkinOpenAt": 1_797_750_000_000.0, "checkinCloseAt": 1_797_780_000_000.0],
+            "mine": ["bib": 12, "credential": String(repeating: "a", count: 64), "qrImage": "https://cdn.example.com/qr.png"]])
+        let value = L11CheckoutLive.attendance(open, contact: OfficialPlayContact(name: "城瘾主办", phone: "021-6000 1234"), now: Date())
+        XCTAssertEqual(value.meetName, "外滩源")
+        XCTAssertEqual(value.address, "中山东一路33号")
+        XCTAssertNotNil(value.point)
+        XCTAssertEqual(value.hostName, "城瘾主办")
+        XCTAssertEqual(value.dial?.absoluteString, "tel:02160001234")
+        XCTAssertEqual(value.checkIn, .open)
+        XCTAssertEqual(value.bib, "12")
+        XCTAssertTrue(value.hasCode)
+        XCTAssertEqual(value.codePicture, "https://cdn.example.com/qr.png")
+
+        let noPhone = L11CheckoutLive.attendance(OfficialAttendanceSnapshot(meetingName: "外滩源"), contact: nil, now: Date())
+        XCTAssertNil(noPhone.dial)
+        XCTAssertNil(noPhone.checkIn)
+        XCTAssertFalse(noPhone.hasCode)
+
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(nil), .unconfirmed)
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(OfficialOrganizerReceipt(requestId: "r1", state: .applied, message: "")), .done)
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(OfficialOrganizerReceipt(requestId: "r2", state: .rejected, message: "签到已截止")),
+                       .refused("签到已截止"))
+    }
 }
