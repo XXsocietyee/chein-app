@@ -228,6 +228,7 @@ struct JourneyReportPage: View {
 
     private var provider: JourneyReportData? { CheinData.resolve(JourneyReportData.self) }
     private var isLive: Bool { provider != nil }
+    private var accountEpoch: Int { provider?.journeyReportAccountEpoch ?? 0 }
     /// The live report, only while it belongs to the signed-in account.
     private var report: JourneyReportLive? {
         guard let report = live.report, report.account == provider?.journeyReportAccount else { return nil }
@@ -354,7 +355,7 @@ struct JourneyReportPage: View {
         .task(id: walkingKey) { await loadWalking() }
         .task(id: live.loadKey(JourneyReportAsk.from(params))) { await loadLive() }
         .onAppear { dropForeignAccount() }
-        .onChange(of: provider?.journeyReportAccountEpoch ?? 0) { _, _ in dropForeignAccount() }
+        .onChange(of: accountEpoch) { _, _ in dropForeignAccount() }
     }
 
     // MARK: Live data
