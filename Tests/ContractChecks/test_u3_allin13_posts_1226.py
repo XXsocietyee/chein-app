@@ -43,5 +43,23 @@ class ViewerZoomTests(unittest.TestCase):
         self.assertLess(double, single)
 
 
+class LiveTopicTests(unittest.TestCase):
+    """A live post without a club or theme names none: no invented 城市漫游 row or caption."""
+
+    def setUp(self):
+        self.src = read("CheinUI/Sources/L06Messages/PostViews.swift")
+
+    def test_fallback_only_for_the_sample_post(self):
+        shown = body(self.src, "private var shownTopic: CheinCopy? {")
+        self.assertIn("if !post.topic.zh.isEmpty { return post.topic }", shown)
+        self.assertIn('return livePost == nil ? CheinCopy(zh: "城市漫游", en: "City Roam") : nil', shown)
+
+    def test_row_and_caption_follow_the_shown_topic(self):
+        self.assertIn("if let topic = shownTopic { topicRow(topic) }", self.src)
+        self.assertIn("private func topicRow(_ topic: CheinCopy) -> some View {", self.src)
+        self.assertNotIn('item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游"', self.src)
+        self.assertNotIn('post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游"', self.src)
+
+
 if __name__ == "__main__":
     unittest.main()
