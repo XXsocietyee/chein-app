@@ -20,7 +20,12 @@ struct L14Counterpart: Equatable, Sendable {
 }
 
 extension L14Fixture {
-    static let counterpart = L14Counterpart(name: "阿柚", role: .organiser, org: "城瘾Hub", weChatID: "chein_ayou")
+    #if DEBUG
+    static let counterpart: L14Counterpart? = L14Counterpart(name: "阿柚", role: .organiser, org: "城瘾Hub", weChatID: "chein_ayou")
+    #else
+    /// Release names no sample contact: without a live provider there is nobody to contact.
+    static let counterpart: L14Counterpart? = nil
+    #endif
 }
 
 enum L14CounterpartCopy {
