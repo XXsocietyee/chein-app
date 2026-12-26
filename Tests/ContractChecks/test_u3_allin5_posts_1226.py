@@ -149,5 +149,18 @@ class SavedOldSquarePost(unittest.TestCase):
         self.assertIn("if comment.generation == .legacySquare { return false }", offer)
 
 
+class CommentLikeWithoutAnswer(unittest.TestCase):
+    """(5) A comment like without an answer reads the post again, as a comment without one does."""
+
+    def test_unconfirmed_like_rereads(self):
+        views = read("CheinUI/Sources/L06Messages/PostViews.swift")
+        like = body(views, "    private func likeLiveComment(_ reply: ThreadReply) {")
+        self.assertIn("if result == .unconfirmed { await loadLive(postID, keepShown: true) }", like)
+        self.assertLess(like.index("session.toast(text.zh, text.en, haptic: .warning)"),
+                        like.index("if result == .unconfirmed { await loadLive(postID, keepShown: true) }"))
+        comment = body(views, "    private func commentLive(_ id: Int, text: String) {")
+        self.assertIn("if result == .unconfirmed { await loadLive(id, keepShown: true) }", comment)
+
+
 if __name__ == "__main__":
     unittest.main()

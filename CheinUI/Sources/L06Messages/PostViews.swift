@@ -1723,6 +1723,9 @@ struct PostDetailView: View {
             guard !Task.isCancelled, liveID == postID, let result = answer, result != .done else { return }
             let text = CheinSafety.failureText(result)
             session.toast(text.zh, text.en, haptic: .warning)
+            // No answer: the like may be in. The post is read again, as after a comment without one, so the heart
+            // shows the server's state instead of the state from before the tap.
+            if result == .unconfirmed { await loadLive(postID, keepShown: true) }
         }
     }
 
