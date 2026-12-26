@@ -627,12 +627,8 @@ struct RoamPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: L01RoamMetric.cardWidth, alignment: .leading)
                     .frame(minHeight: L01RoamMetric.cardHeight, alignment: .bottom)
-                    .background {
-                        ZStack {
-                            L01LivePicture(cover, sample: picture)
-                            shade
-                        }
-                    }
+                    .background { shade }
+                    .background { L01LivePicture(cover, sample: picture) }
             } else {
                 ZStack(alignment: .bottomLeading) {
                     L01LivePicture(cover, sample: picture)
