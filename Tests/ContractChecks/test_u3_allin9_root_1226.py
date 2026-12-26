@@ -74,5 +74,61 @@ class SignOutNotificationClear(unittest.TestCase):
             self.assertIn('func ' + name + '()', tests)
 
 
+class OfflineWriteReplay(unittest.TestCase):
+    """(3) Writes captured offline go out on reconnect, once, for their own account; no second banner."""
+
+    def setUp(self):
+        self.support = code_only(read('App/SessionOfflineRetrySupport.swift'))
+        self.replay = body_of(self.support, 'struct SessionOfflineWriteReplay: ViewModifier')
+
+    def test_the_native_services_bind_and_replay_beside_the_native_offline_banner(self):
+        services = code_only(read('App/NativeSessionServices.swift'))
+        body = body_of(services, 'func body(content: Content) -> some View')
+        self.assertEqual(body.count('.modifier(SessionOfflineWriteReplay(reachability: reachability, session: session))'), 1)
+        self.assertEqual(body.count('.offlineCapsule(reachability)'), 1)
+        # the old drawing stays retired: one offline banner, the native one
+        for path in ('App/NativeSessionServices.swift', 'App/QuestifyApp.swift'):
+            self.assertNotIn('sessionOfflineBanner(', code_only(read(path)))
+            self.assertNotIn('SessionOfflineBannerModifier(', code_only(read(path)))
+
+    def test_the_replay_draws_nothing(self):
+        for drawing in ('safeAreaInset', 'overlay', 'CYStatusOfflineBanner', 'fullScreenCover', 'CYGlobalToast', 'sheet('):
+            self.assertNotIn(drawing, self.replay)
+
+    def test_bind_on_appear_and_on_a_new_session(self):
+        self.assertIn('.environment(\\.offlineWriteSession, WeakAppSessionBox(session))', self.replay)
+        self.assertIn('.onAppear { SessionOfflineSyncModel.shared.bind(session: session) }', self.replay)
+        self.assertRegex(self.replay, r'\.onChange\(of: session\.sessionRevision\)[^}]*bind\(session: session\)')
+
+    def test_flush_only_on_the_way_back_online(self):
+        self.assertIn('.onChange(of: reachability.isOffline) { wasOffline, nowOffline in', self.replay)
+        self.assertIn('guard wasOffline, !nowOffline else { return }', self.replay)
+        self.assertEqual(self.replay.count('flushIfOnline('), 1)
+
+    def test_flush_drops_entries_older_than_a_day_and_keeps_its_guards(self):
+        self.assertIn('static let replayWindow: TimeInterval = 24 * 60 * 60', self.support)
+        flush = body_of(self.support, 'func flushIfOnline(')
+        self.assertLess(flush.index('dropStaleQueued()'), flush.index('let queued = queue.queuedItems(for: scope)'))
+        self.assertIn('guard !isSyncing, isOnline(),', flush)
+        self.assertIn('currentScope: { [weak session] in session?.currentOfflineWriteScope }', flush)
+        stale = body_of(self.support, 'func dropStaleQueued()')
+        self.assertIn('queue.queuedItems(for: scope)', stale)
+        self.assertIn('$0.createdAt < oldest', stale)
+
+    def test_the_queue_still_refuses_money_and_replays_only_its_scope(self):
+        queue = code_only(read('Core/OfflineIdempotentWriteQueue.swift'))
+        flush = body_of(queue, 'public func flushPending(')
+        self.assertIn('isMoneyOrCashSensitiveWrite(item.path)', flush)
+        self.assertIn('$0.scopeKey == scope.storageKey && $0.status == .queuedOffline', flush)
+        self.assertIn('guard currentScope() == scope, isOnline() else { break }', flush)
+        self.assertIn('remove(id: item.id)', flush)
+        self.assertIn('.waitingExplicitConfirmation', flush)
+
+    def test_unit_test_covers_once_own_account_and_one_day(self):
+        tests = read('Tests/AppUnitTests/OfflineBannerPackage63Tests.swift')
+        self.assertIn('func testQueuedWriteReplaysOnceForItsOwnAccountWithinOneDay()', tests)
+        self.assertIn('SessionOfflineSyncModel(directory: dir, now: { clock.now })', tests)
+
+
 if __name__ == '__main__':
     unittest.main()

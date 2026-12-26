@@ -15,6 +15,8 @@ import SwiftUI
     func body(content: Content) -> some View {
         chain4(chain3(chain2(chain1(content))))
             .offlineCapsule(reachability)
+            // allin9 root (3): offline writes go out on reconnect, for the account that made them; no second banner.
+            .modifier(SessionOfflineWriteReplay(reachability: reachability, session: session))
             .onAppear {
                 reachability.start()
                 #if DEBUG

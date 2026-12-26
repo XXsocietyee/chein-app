@@ -56,9 +56,15 @@ final class SessionOfflineSyncModel {
     private var boundScope: OfflineWriteQueueScope?
     private weak var boundSession: AppSession?
     private var customDirectory: URL?
+    private let now: () -> Date
 
-    init(directory: URL? = nil) {
+    /// A write queued offline is replayed only within this window; older entries are dropped unsent (review 12-26:
+    /// a phone may hold writes queued days before).
+    static let replayWindow: TimeInterval = 24 * 60 * 60
+
+    init(directory: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.customDirectory = directory
+        self.now = now
     }
 
     func bind(session: AppSession) {
@@ -74,7 +80,8 @@ final class SessionOfflineSyncModel {
             blockedMoneyWarningVisible = false
             recentlySyncedPaths.removeAll()
             rejectedMoneyPaths.removeAll()
-            queue = nextScope.flatMap { Self.openQueue(for: $0, directory: customDirectory) }
+            let clock: () -> Date = now
+            queue = nextScope.flatMap { Self.openQueue(for: $0, directory: customDirectory, now: clock) }
         }
         refreshCounts()
     }
@@ -241,6 +248,7 @@ final class SessionOfflineSyncModel {
         transport: (any HTTPTransport)? = nil
     ) async {
         bind(session: session)
+        dropStaleQueued()
         guard !isSyncing, isOnline(),
               let queue, let scope = boundScope,
               let api = session.regionalConfiguration?.apiConfiguration,
@@ -275,6 +283,16 @@ final class SessionOfflineSyncModel {
         }
     }
 
+    /// Drops queued writes of the bound account older than `replayWindow`. Locked and refused entries stay as they are.
+    func dropStaleQueued() {
+        guard !isSyncing, let queue, let scope = boundScope else { return }
+        let oldest: Date = now().addingTimeInterval(-Self.replayWindow)
+        let stale: [OfflineQueuedWriteItem] = queue.queuedItems(for: scope).filter { $0.createdAt < oldest }
+        guard !stale.isEmpty else { return }
+        for item in stale { try? queue.discardItem(id: item.id, scope: scope) }
+        refreshCounts()
+    }
+
     func refreshCounts() {
         guard let queue, let scope = boundScope else {
             queuedCount = 0
@@ -286,7 +304,8 @@ final class SessionOfflineSyncModel {
         lockedUnknownCount = scoped.filter { $0.status == .waitingExplicitConfirmation }.count
     }
 
-    private static func openQueue(for scope: OfflineWriteQueueScope, directory: URL? = nil) -> OfflineIdempotentWriteQueue? {
+    private static func openQueue(for scope: OfflineWriteQueueScope, directory: URL? = nil,
+                                  now: @escaping () -> Date = Date.init) -> OfflineIdempotentWriteQueue? {
         let baseFolder: URL
         if let directory {
             baseFolder = directory
@@ -299,7 +318,7 @@ final class SessionOfflineSyncModel {
         let queueURL = baseFolder.appendingPathComponent("queue-\(safeScope).json")
         let opURL = baseFolder.appendingPathComponent("opids-\(safeScope).json")
         let opStore = try? FileClientOperationIDStore(fileURL: opURL)
-        return try? OfflineIdempotentWriteQueue(fileURL: queueURL, operationIDStore: opStore)
+        return try? OfflineIdempotentWriteQueue(fileURL: queueURL, operationIDStore: opStore, now: now)
     }
 }
 
@@ -601,6 +620,31 @@ struct SessionOfflineBannerModifier: ViewModifier {
         .accessibilityValue(Text(verbatim: "\(syncModel.queuedCount)"))
         .accessibilityHint(Text(LocalizedStringKey(reachability.isOffline ? "cy.state.offline.banner.title" : (syncModel.isSyncing ? "cy.state.offline.queue.syncing" : "cy.state.offline.queue.syncNow"))))
         .accessibilityIdentifier("cy.offlineQueue.banner")
+    }
+}
+
+/// allin9 root (3): the function of `SessionOfflineBannerModifier` without its drawing. The native root already says
+/// that the phone is offline (`offlineCapsule`), so no second banner. It binds the queue to the signed-in account and,
+/// when the connection comes back, sends that account's queued non-money writes once (`flushIfOnline`).
+@MainActor struct SessionOfflineWriteReplay: ViewModifier {
+    let reachability: NetworkReachability
+    @ObservedObject var session: AppSession
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.offlineWriteSession, WeakAppSessionBox(session))
+            .onAppear { SessionOfflineSyncModel.shared.bind(session: session) }
+            .onChange(of: session.sessionRevision) { _, _ in
+                SessionOfflineSyncModel.shared.bind(session: session)
+            }
+            .onChange(of: reachability.isOffline) { wasOffline, nowOffline in
+                guard wasOffline, !nowOffline else { return }
+                let owner: AppSession = session
+                let link: NetworkReachability = reachability
+                Task { @MainActor in
+                    await SessionOfflineSyncModel.shared.flushIfOnline(session: owner, isOnline: { !link.isOffline })
+                }
+            }
     }
 }
 
