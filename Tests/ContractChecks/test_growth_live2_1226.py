@@ -136,6 +136,11 @@ class ReportAppeal(unittest.TestCase):
     def test_an_open_appeal_never_offers_the_form(self) -> None:
         self.assertIn("covers = [sending ? .busy : (unconfirmed ? .unknown : .form)]", self.detail)
 
+    def test_an_accepted_appeal_stays_accepted(self) -> None:
+        body = block(self.detail, "private func sendLive(")
+        reread = body.index("await loadLive(refreshing: true, quiet: true)")
+        self.assertGreater(body.index('if case .done = result, phase == "normal" { phase = "appealing" }'), reread)
+
     def test_no_made_up_case_number(self) -> None:
         self.assertEqual(self.page.count("AP-0931"), 2)
         self.assertRegex(block(self.page, "static func accepted(live: Bool)"), r"live \? CheinCopy\(zh: \"平台会重新调查")

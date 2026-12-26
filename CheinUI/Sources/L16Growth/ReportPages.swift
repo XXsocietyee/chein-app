@@ -1905,6 +1905,8 @@ struct ReportDetailPage: View {
             }
             // What the server holds now: the stage 申诉中, or a decision that still stands.
             await loadLive(refreshing: true, quiet: true)
+            // The server accepted it: a read that still names the old stage does not offer the appeal again.
+            if case .done = result, phase == "normal" { phase = "appealing" }
             // The answer was lost, but the server has the appeal: say so instead of offering it again.
             if case .pending = result, phase == "appealing", covers.last == .unknown {
                 draft = ""
