@@ -88,7 +88,7 @@ class ParityTests(unittest.TestCase):
 
     def test_recap_reaches_every_month_and_counts_weeks_over_pages(self):
         months = body(code('App/CheinDataL04PassportLive.swift'), 'func l04RecapMonths() -> [String] {')
-        self.assertIn('through: 2000 * 12, by: -1', months)
+        self.assertIn('to: newest - 36, by: -1', months)
         data = code(L04 + 'L04PassportData.swift')
         self.assertIn('merged.nextBeforeID == nil, merged.weeks.isEmpty', data)
 
