@@ -15,13 +15,13 @@ public struct L01LiveClub: Sendable, Equatable, Identifiable {
     public let name: String
     public let city: String
     public let members: Int
-    /// Upcoming groups (club home events) for this club.
-    public let groups: Int
+    /// Upcoming groups (club home events) for this club. Nil: the server said nothing about this club's events.
+    public let groups: Int?
     /// False when joining needs the owner's approval.
     public let free: Bool
     public let coverURL: String?
 
-    public init(id: String, name: String, city: String, members: Int, groups: Int, free: Bool, coverURL: String?) {
+    public init(id: String, name: String, city: String, members: Int, groups: Int?, free: Bool, coverURL: String?) {
         self.id = id
         self.name = name
         self.city = city
@@ -37,8 +37,11 @@ public struct L01LiveClubs: Sendable, Equatable {
     public let recommended: [L01LiveClub]
     public let joined: [L01LiveClub]
     public let nearby: [L01LiveClub]
+    /// False when 推荐 could not be read: the player's own clubs still show, and 推荐 offers 重试.
+    public let recommendedRead: Bool
 
-    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub]) {
+    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub], recommendedRead: Bool = true) {
+        self.recommendedRead = recommendedRead
         self.recommended = recommended
         self.joined = joined
         self.nearby = nearby
@@ -55,6 +58,44 @@ public struct L01LiveOwnPosts: Sendable, Equatable {
     public init(rows: [L01LivePost], hasMore: Bool) {
         self.rows = rows
         self.hasMore = hasMore
+    }
+}
+
+/// Where the next page of 帖文 starts. `id`/`score`: the community lane, after this post (`nextCursor`,
+/// `nextCursorScore`); `club`: the club lane, before this row (`beforeId`; nil: from its newest row). A lane that ended,
+/// or that this viewer does not read (the club lane of a guest), is not read again.
+public struct L01PostsCursor: Sendable, Hashable {
+    public let id: Int
+    public let score: Int?
+    public let club: Int?
+    public let communityEnded: Bool
+    public let clubEnded: Bool
+
+    public init(id: Int, score: Int? = nil, club: Int? = nil, communityEnded: Bool = false, clubEnded: Bool = true) {
+        self.id = id
+        self.score = score
+        self.club = club
+        self.communityEnded = communityEnded
+        self.clubEnded = clubEnded
+    }
+}
+
+/// One page of 帖文. `next` nil: the feed ends here. `feedRows` carry what a card needs beyond the post (its lane, theme,
+/// follow and repost state); `rows` are their posts.
+public struct L01LivePostsPage: Sendable, Equatable {
+    public let feedRows: [L01FeedRow]
+    public let next: L01PostsCursor?
+
+    public var rows: [L01LivePost] { feedRows.map(\.post) }
+
+    public init(rows: [L01LivePost], next: L01PostsCursor?) {
+        self.feedRows = rows.map { L01FeedRow(post: $0) }
+        self.next = next
+    }
+
+    public init(feedRows: [L01FeedRow], next: L01PostsCursor?) {
+        self.feedRows = feedRows
+        self.next = next
     }
 }
 
@@ -150,8 +191,11 @@ public struct L01LiveTemplates: Sendable, Equatable {
     public let games: [L01LiveTemplate]
     /// Category chips after 全部; empty hides nothing (全部 stays).
     public let chips: [L01LiveChip]
+    /// False when the play templates could not be read: 玩法 offers 重试, never "no templates".
+    public let gamesRead: Bool
 
-    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip]) {
+    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip], gamesRead: Bool = true) {
+        self.gamesRead = gamesRead
         self.themes = themes
         self.games = games
         self.chips = chips
@@ -263,6 +307,8 @@ public protocol L01FrameData: AnyObject {
     /// 帖文: the latest square feed, first page. Guests read it too; `.failed(L01LiveFail.signedOut)` when the server
     /// refuses a guest.
     func l01Posts() async -> CheinLoad<[L01LivePost]>
+    /// 帖文, page by page: `after` nil reads the first page (as `l01Posts`), else the page the server's cursor names.
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage>
     /// 模板: topic templates (主题) and play templates (玩法).
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
@@ -274,8 +320,9 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
-    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections).
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]>
+    /// 首页 推荐主题 rail, 附近 list and its upcoming events (home-feed reader sections). `city`: the 首页 city in
+    /// Chinese without 市 ("上海"), nil while none is chosen or located.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]>
     /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
     /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
@@ -294,6 +341,11 @@ public protocol L01FrameData: AnyObject {
     /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts). `more: false` reads the
     /// first page again; `more: true` adds the next page to the rows already read. `rows` are every row read so far.
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts>
+    /// 主页 › 关于 › 邀请好友: true only where the server's player code may be asked for; otherwise the row is hidden.
+    var l01PlayerCodeOpen: Bool { get }
+    /// 我的玩家码: the code picture of the signed-in player and their invitation link. The server may make the code on the
+    /// first ask, so only the open sheet asks.
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode>
     /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
     func l01HelpEntryOpen(_ route: String) -> Bool
     /// club-links-1224: false where a club can neither be created nor applied for (创建俱乐部 / 成为主理人), as in the
@@ -303,9 +355,18 @@ public protocol L01FrameData: AnyObject {
 
 public extension L01FrameData {
     var l01HoldsExpiredPages: Bool { false }
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
+        guard cursor == nil else { return .empty }
+        switch await l01Posts() {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows): return .loaded(L01LivePostsPage(rows: rows, next: nil))
+        }
+    }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
     var l01HomeReady: Bool { true }
@@ -313,8 +374,22 @@ public extension L01FrameData {
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> { .failed(message: "") }
+    var l01PlayerCodeOpen: Bool { false }
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> { .failed(message: "") }
     func l01HelpEntryOpen(_ route: String) -> Bool { false }
     var l01ClubHostingOpen: Bool { true }
+}
+
+/// 我的玩家码 as the server issues it: a picture, no code to type.
+public struct L01LivePlayerCode: Sendable, Equatable {
+    public let pictureURL: String
+    /// Nil without a public share address: 发给好友 is hidden then.
+    public let inviteLink: String?
+
+    public init(pictureURL: String, inviteLink: String?) {
+        self.pictureURL = pictureURL
+        self.inviteLink = inviteLink
+    }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.
@@ -333,8 +408,10 @@ public struct L01LiveStampSeals: Sendable, Equatable {
 public enum L01HomeSection: String, Sendable, Equatable {
     /// 推荐主题 rail.
     case recommended
-    /// 附近 list.
+    /// 附近 list: themes of the 首页 city (themes of every city when it has none); none without a city.
     case nearby
+    /// Events that open soon: the last rows of the 附近 list (`hs.upcoming` in the approved page). Not tied to a city.
+    case upcoming
 }
 
 /// One 推荐主题 stamp, 附近 row or 发现 card on 首页, already in display text.
@@ -491,12 +568,19 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let stampBook: L01LiveStampBook?
     /// 印章: the account's stamp total (`L01FrameData.l01StampTotal`); nil when the album could not be read.
     public let stamps: Int?
+    /// The leaderboard answered: only then does a nil `pointsRank` mean 未上榜.
+    public let rankRead: Bool
+    /// The public profile answered: only then does an empty `intro` mean that none was written.
+    public let aboutRead: Bool
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil,
+                rankRead: Bool = true, aboutRead: Bool = true) {
         self.stampBook = stampBook
         self.stamps = stamps
+        self.rankRead = rankRead
+        self.aboutRead = aboutRead
         self.level = level
         self.city = city
         self.following = following

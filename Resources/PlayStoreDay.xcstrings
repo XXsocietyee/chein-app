@@ -49,6 +49,22 @@
         }
       }
     },
+    "playStoreDay.consent.declinedNext": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can still record your visit. Agree whenever you want to show the code."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍可记录到店；需要出示核销码时再同意即可"
+          }
+        }
+      }
+    },
     "playStoreDay.consent.defaultStore": {
       "localizations": {
         "en": {
@@ -1742,6 +1758,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "此连接暂不能读取门店现场记录"
+          }
+        }
+      }
+    },
+    "playStoreDay.station.open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More at this stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一站的其他内容"
           }
         }
       }

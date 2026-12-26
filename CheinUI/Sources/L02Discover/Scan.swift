@@ -107,6 +107,13 @@ struct L02ScanEntry: View {
             okTick += 1
             liveLanding = L02SCLanding(view: view)
         case .invalid:
+            // A ticket pass or roam code is a 城瘾 code the scan router leaves out: open the page its tap opens.
+            if let link = L02SCPlayerLink(raw) {
+                mode = "normal"
+                okTick += 1
+                session.open(CheinLink.to(link.page), params: link.params)
+                return
+            }
             withAnimation(CheinMotion.glass) { mode = "invalid" }
         }
     }
@@ -753,6 +760,41 @@ fileprivate struct L02SCDialog: View {
 
     var body: some View {
         CheinAlertHost(title, actions: [CheinPopupAction(ok, action: onOK)], cancel: cancel, onClose: onCancel)
+    }
+}
+
+/// `chein://ticket/<id>` (the check-in pass of the event countdown) and `chein://roam/go`, also as `chengyin://`:
+/// the two player links the scan router does not take. A scan opens the page the tapped link opens
+/// (`NativeSessionLinkPage`): ticket-detail with its id, or roam. Same grammar as `CheinDeepLink`: no query, no
+/// fragment, no user or port, a positive decimal id, at most 512 bytes.
+struct L02SCPlayerLink: Equatable {
+    let page: String
+    let params: [String: String]
+
+    init(page: String, params: [String: String]) {
+        self.page = page
+        self.params = params
+    }
+
+    init?(_ raw: String) {
+        let text: String = raw.trimmingCharacters(in: .whitespaces)
+        guard text.utf8.count <= 512,
+              let parts = URLComponents(string: text),
+              let scheme = parts.scheme?.lowercased(), scheme == "chein" || scheme == "chengyin",
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              parts.query == nil, parts.fragment == nil,
+              let host = parts.host?.lowercased() else { return nil }
+        let path: String = parts.percentEncodedPath
+        if host == "roam" && path == "/go" {
+            page = "roam"
+            params = [:]
+            return
+        }
+        guard host == "ticket", path.hasPrefix("/") else { return nil }
+        let id: String = String(path.dropFirst())
+        guard let number = Int(id), number > 0, String(number) == id else { return nil }
+        page = "ticket-detail"
+        params = ["id": id]
     }
 }
 

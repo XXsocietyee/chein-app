@@ -37,6 +37,24 @@ public struct ProfileParticipantPhone: Equatable, Sendable {
     }
 }
 
+/// The server signs a kept picture again on every read: the same picture comes back with another `Expires` and
+/// `Signature`. Comparisons therefore leave out the query of a signed address, and nothing else. For comparing only,
+/// never for showing or sending.
+public enum ProfileStoredMedia {
+    public static func stable(_ value: String) -> String {
+        value.split(separator: ";", omittingEmptySubsequences: false).map { address(String($0)) }.joined(separator: ";")
+    }
+    public static func same(_ lhs: String, _ rhs: String) -> Bool { stable(lhs).utf8.elementsEqual(stable(rhs).utf8) }
+    private static func address(_ raw: String) -> String {
+        // The upload answer is kept as https; a read of the same picture may still say http.
+        let value = RetainedImageOrigin.secured(raw)
+        guard let mark = value.firstIndex(of: "?") else { return value }
+        let names = value[value.index(after: mark)...].split(separator: "&").map { $0.prefix { $0 != "=" }.lowercased() }
+        guard names.contains("signature") || names.contains("x-oss-signature") else { return value }
+        return String(value[..<mark])
+    }
+}
+
 /// Text edits are staged together. The remaining replacement fields retain their
 /// wire values, including whitespace and delimiter order; do not round-trip image URLs.
 public struct ProfileEditSnapshot: Decodable, Equatable {
@@ -88,6 +106,14 @@ public struct ProfileEditSnapshot: Decodable, Equatable {
         }
     }
     public var draft: ProfileEditDraft { .init(name: nickname, introduction: introduction) }
+    /// The same profile: a picture that was only signed again is not a change.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.nickname == rhs.nickname && lhs.introduction == rhs.introduction
+            && ProfileStoredMedia.stable(lhs.avatar) == ProfileStoredMedia.stable(rhs.avatar)
+            && ProfileStoredMedia.stable(lhs.wechat) == ProfileStoredMedia.stable(rhs.wechat)
+            && ProfileStoredMedia.stable(lhs.casePics) == ProfileStoredMedia.stable(rhs.casePics) && lhs.caseIntroduction == rhs.caseIntroduction
+            && lhs.tagIds == rhs.tagIds && lhs.preferenceNames == rhs.preferenceNames && lhs.phoneDisplay == rhs.phoneDisplay
+    }
 }
 public struct ProfileEditDraft: Equatable {
     public var name: String
@@ -225,15 +251,14 @@ public struct ProfileEditPayload: Encodable, Equatable {
         tagIds = draft.routePreferenceIDs.map { $0.map(String.init).joined(separator: ",") } ?? snapshot.tagIds
     }
     public func matches(_ snapshot: ProfileEditSnapshot) -> Bool {
-        if changesCasePictures && !casePics.utf8.elementsEqual(snapshot.casePics.utf8) { return false }
+        if changesCasePictures && !ProfileStoredMedia.same(casePics, snapshot.casePics) { return false }
         if let caseIntroduction, !ProfileCasePortfolio.sameText(caseIntroduction, snapshot.caseIntroduction) { return false }
         if carriesUpload {
-            guard zip([name, introduction, avatar, wechat, casePics, tagIds],
-                      [snapshot.nickname, snapshot.introduction, snapshot.avatar, snapshot.wechat, snapshot.casePics, snapshot.tagIds])
+            guard zip([name, introduction, tagIds], [snapshot.nickname, snapshot.introduction, snapshot.tagIds])
                 .allSatisfy({ $0.0.utf8.elementsEqual($0.1.utf8) }) else { return false }
         }
-        return name == snapshot.nickname && introduction == snapshot.introduction && avatar == snapshot.avatar
-        && wechat == snapshot.wechat && casePics == snapshot.casePics && tagIds == snapshot.tagIds
+        return name == snapshot.nickname && introduction == snapshot.introduction && ProfileStoredMedia.same(avatar, snapshot.avatar)
+        && ProfileStoredMedia.same(wechat, snapshot.wechat) && ProfileStoredMedia.same(casePics, snapshot.casePics) && tagIds == snapshot.tagIds
     }
 }
 public struct ProfileEditSession: Equatable {

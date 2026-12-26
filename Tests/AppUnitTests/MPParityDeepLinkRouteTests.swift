@@ -61,10 +61,10 @@ import XCTest
         XCTAssertEqual(request("subpackageRoam/poi-detail/index", ["poiId": "42"])?.page, "poi-detail")
         XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.page, "poi-challenge")
         XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.params, ["poiId": "42"])
-        XCTAssertNil(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"]))
-        XCTAssertNil(request("pages/play/poi-challenge/index"))
-        let session = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 42))
-        XCTAssertNil(NativeSessionLinkPage.request(session))
+        // links-1226: with a photo the place opens; without a place the nearby map.
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"])?.page, "poi-detail")
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"])?.params, ["id": "42"])
+        XCTAssertEqual(request("pages/play/poi-challenge/index")?.page, "roam-nearby")
         XCTAssertNil(NativeSessionLinkPage.canonicalID("07"))
         XCTAssertEqual(NativeSessionLinkPage.canonicalID("7"), 7)
     }
@@ -282,6 +282,38 @@ import XCTest
         XCTAssertEqual(MPNotificationTapRouter.notificationSettingsPage, "notify-settings")
     }
 
+    /// waysin-1226: the 带票分享 theme card opens the native topic-detail and keeps its club source for the sign-up.
+    func testClubTicketTopicOpensNativeTopicAndKeepsTheSource() {
+        XCTAssertTrue(path("pages/topic/index/index?id=905&sourceClubId=42&clubCode=EAST") == ("topic-detail", ["id": "905"]))
+        let kept = TopicTicketSourceHandoff.shared.source(topicID: 905, accountID: 7)
+        XCTAssertEqual(kept, TopicClubShareLink(topicID: 905, sourceClubId: 42, clubCode: "EAST"))
+        // Bound to the first account that signs up with it.
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 905, accountID: 8))
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 906, accountID: 7))
+    }
+
+    func testClubTicketTopicRefusesBrokenSources() {
+        // A code over 64 characters drops the whole source (MP ticket-source.js rule 2): no native page from it.
+        let long = String(repeating: "A", count: 65)
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "42", "clubCode": long]))
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "042"]))
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "42", "via": "session"]))
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 907, accountID: 7))
+    }
+
+    func testTwoClubsForOneTopicKeepNoSource() {
+        let handoff = TopicTicketSourceHandoff()
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 1, clubCode: nil))
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 2, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 11, accountID: 7))
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 1, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 11, accountID: 7))
+        // A guest is never given a source; the account that signs up later claims it.
+        handoff.keep(TopicClubShareLink(topicID: 12, sourceClubId: 3, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 12, accountID: nil))
+        XCTAssertNotNil(handoff.source(topicID: 12, accountID: 9))
+    }
+
     func testTabRootsSwitchTabs() {
         let expected = ["pages/index/index": "home", "pages/roam/index": "roam", "pages/template/index": "template",
                         "pages/talent/list/index": "clubs", "pages/member/index/index": "me"]
@@ -344,18 +376,115 @@ import XCTest
 
     func testTheInboxKeepsATapUntilTheShellTakesItAndGivesItOnce() {
         let inbox = QuestAppIntentInbox()
-        let request = NotificationTapPage.request(pagePath: "subpackageMember/order/order")
-        inbox.post(request)
-        XCTAssertEqual(inbox.pending, request)
-        XCTAssertEqual(inbox.take(), request)
+        let page = NotificationTapPage.asked(pagePath: "subpackageMember/order/order")
+        inbox.post(page)
+        XCTAssertEqual(inbox.pending, page)
+        XCTAssertEqual(inbox.take(), page)
         XCTAssertNil(inbox.take())
         XCTAssertNil(inbox.pending)
+    }
+
+    /// taps-1226: a tap waits for the saved sign-in exactly as a link to the same page does. Made-up numbers.
+    func testATapWaitsForTheAccountLikeALink() {
+        typealias Step = NativeSessionLinkWait.Step
+        func step(_ path: String, restored: Bool, signedIn: Bool = false) -> Step {
+            NativeSessionLinkWait.step(NotificationTapPage.asked(pagePath: path), restored: restored, signedIn: signedIn)
+        }
+        for path in ["subpackageMember/order/order", "/subpackageB/pages/im/chat/index?conversationId=55",
+                     "subpackageMember/signup/index?focusId=41", "pages/play/index?topicId=7", "pages/shezhi/shezhi"] {
+            XCTAssertEqual(step(path, restored: false), .restore, path)
+            XCTAssertEqual(step(path, restored: true), .open, path)
+            XCTAssertEqual(step(path, restored: false, signedIn: true), .open, path)
+        }
+        // A page behind a switch that only answers for a member: a guest signs in first.
+        for path in NativeSessionLinkWait.signInFirst where path != "subpackageMember/report-detail/index" {
+            let asked = path + "?poiId=41"
+            XCTAssertEqual(step(asked, restored: false), .restore, path)
+            XCTAssertEqual(step(asked, restored: true), .signIn, path)
+            XCTAssertEqual(step(asked, restored: true, signedIn: true), .open, path)
+        }
+        // Everybody reads these, and 首页 takes what nothing else does.
+        for path in ["pages/roam/index", "pages/activity/detail/index?id=5", "pages/not/a/page/index", "https://example.com", ""] {
+            XCTAssertEqual(step(path, restored: false), .open, path)
+        }
+    }
+
+    /// taps-1226: a tap with a trade number and no order id is looked up for its owner, as a link is. Made-up numbers.
+    func testATapWithATradeNumberIsLookedUp() {
+        let path = "subpackageMember/orderinfo/orderinfo"
+        let tap = NotificationTapPage.asked(pagePath: path + "?outTradeNo=QA900001")
+        XCTAssertEqual(tap.tradeNumber, "QA900001")
+        XCTAssertEqual(tap.request.page, "order-list")
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: false, signedIn: false), .restore)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: false), .signIn)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: true), .open)
+        for other in [path, path + "?id=41", path + "?id=41&outTradeNo=QA900001", path + "?outTradeNo=x",
+                      "subpackageMember/order/order?outTradeNo=QA900001"] {
+            XCTAssertNil(NotificationTapPage.asked(pagePath: other).tradeNumber, other)
+        }
+    }
+
+    func testPushKindsWaitByThePageTheyOpen() {
+        func asked(_ info: [AnyHashable: Any], action: String? = nil) -> (String, NativeSessionLinkWait.Step) {
+            let page = NotificationTapPage.asked(userInfo: info, action: action)
+            let request = NotificationTapPage.request(userInfo: info, action: action)
+            XCTAssertEqual(page.request.page, request.page)
+            XCTAssertEqual(page.request.params, request.params)
+            return (page.request.page, NativeSessionLinkWait.step(page, restored: false, signedIn: false))
+        }
+        let start: [AnyHashable: Any] = ["aps": ["category": "event.start"], "activityId": "5", "ticketId": "9"]
+        XCTAssertTrue(asked(["aps": ["category": "im.message.reply"], "conversationId": "55"]) == ("im-chat", .restore))
+        XCTAssertTrue(asked(start) == ("activity-detail", .open))
+        XCTAssertTrue(asked(start, action: "event.start.ticket") == ("ticket-detail", .restore))
+        XCTAssertTrue(asked(["page": "subpackageMember/order/order"]) == ("order-list", .restore))
+        XCTAssertTrue(asked(["territoryId": "t-1", "page": "pages/roam/index"]) == ("roam", .open))
+        XCTAssertTrue(asked([:]) == ("home", .open))
+    }
+
+    func testSiriAndControlPagesWaitToo() {
+        let inbox = QuestAppIntentInbox()
+        let pages: [(QuestAppIntentPage, NativeSessionLinkWait.Step)] = [
+            (.roam, .open), (.stories, .restore), (.passport, .restore), (.tickets, .restore), (.teams, .restore)
+        ]
+        for (page, step) in pages {
+            inbox.post(page)
+            let asked = inbox.take()
+            XCTAssertEqual(asked?.request.page, page.pageID)
+            XCTAssertEqual(asked.map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, step, page.pageID)
+        }
+        // A code the running app scanned opens at once.
+        inbox.post(CheinOpenRequest(page: "activity-detail", params: ["id": "5"]))
+        XCTAssertEqual(inbox.take().map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, NativeSessionLinkWait.Step.open)
     }
 }
 
 /// links-native-1224: links, share links, scanned codes and taps ask one table (`NotificationTapPage.page`). A reviewed
 /// link opens the native page with only digits ids; a path with no native page keeps the reviewed sheet (nil).
 @MainActor final class LinkPageTableTests: XCTestCase {
+    /// QA-554: a shop code opens its member's native page; one with only the shop's number stays in the sheet, which says so.
+    func testAShopCodeOpensTheMemberPage() throws {
+        let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
+        let request = NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.ownerMemberID(owner)))
+        XCTAssertEqual(request?.page, "member-profile")
+        XCTAssertEqual(request?.params, ["id": "41"])
+        let row = try XCTUnwrap(PublicMerchantRowID(7))
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.legacyMerchantRowID(row))))
+    }
+
+    /// QA-553: a venue door code opens the native pages; the door sheet stays only without a destination.
+    func testAVenueDoorOpensTheNativePages() {
+        let event = NativeSessionLinkPage.request(DoorDestination.activityPlay(activityID: 3, topicID: 2))
+        XCTAssertEqual(event?.page, "play-session")
+        XCTAssertEqual(event?.params, ["activityId": "3"])
+        let play = NativeSessionLinkPage.request(DoorDestination.topicSelfPlay(topicID: 2))
+        XCTAssertEqual(play?.page, "play-session")
+        XCTAssertEqual(play?.params, ["topicId": "2"])
+        let theme = NativeSessionLinkPage.request(DoorDestination.topicDetail(topicID: 2))
+        XCTAssertEqual(theme?.page, "topic-detail")
+        XCTAssertEqual(theme?.params, ["id": "2"])
+        XCTAssertNil(NativeSessionLinkPage.request(DoorDestination.home))
+    }
+
     /// What a `chein://mp/<path>` link opens through `NativeSessionLinkPage`; nil keeps the reviewed sheet.
     private func link(_ path: String) -> (String, [String: String])? {
         guard let url = URL(string: "chein://mp/" + path), let parsed = MiniProgramPageLink(cheinURL: url),
@@ -394,7 +523,7 @@ import XCTest
         "subpackageMember/signup/index": "ticket-wallet", "subpackageMember/tixianjilu/tixianjilu": "withdraw-history",
         "subpackageP3/pages/badge-wall/index/index": "p3-badge-wall", "subpackageP3/pages/growthcenter/index/index": "growth",
         "subpackageP3/pages/growthcenter/leaderboard/index": "leaderboard", "subpackageP3/pages/object-cards/index/index": "p3-object-cards",
-        "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album", "subpackageP3/pages/stamp-camera/index/index": "p3-stamp-camera",
+        "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album",
         "subpackageRoam/history/index": "roam-history", "subpackageRoam/my-teams/index": "my-teams",
         "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
         "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
@@ -457,6 +586,7 @@ import XCTest
         let cases: [(String, (String, [String: String]), (String, [String: String]))] = [
             ("subpackageRoam/citystamp/index", ("roam", [:]), ("city-stamp", [:])),
             ("subpackageRoam/citystamp/index?kind=a&place=b", ("roam", [:]), ("city-stamp", [:])),
+            ("subpackageP3/pages/stamp-camera/index/index", ("roam", [:]), ("p3-stamp-camera", [:])),
             ("subpackageRoam/citynode-code/index?poiId=41", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
             ("subpackageRoam/citynode-code/index?poiId=41&name=x", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
             ("subpackageRoam/citynode-code/index", ("roam", [:]), ("roam", [:])),
@@ -489,6 +619,7 @@ import XCTest
         var stampOnly = open
         stampOnly.cityStamp = false
         XCTAssertTrue(tap("subpackageRoam/citystamp/index", stampOnly) == ("roam", [:]))
+        XCTAssertTrue(tap("subpackageP3/pages/stamp-camera/index/index", stampOnly) == ("roam", [:]))
         XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=41", stampOnly) == ("citynode-code", ["poiId": "41"]))
         var codeOnly = open
         codeOnly.cityCode = false
@@ -502,7 +633,7 @@ import XCTest
         }
         XCTAssertFalse(NotificationTapPage.Gates.current.passShop)
         // Every closed page has a parent, and that parent is not itself closed.
-        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "market-membership", "pass-reveal", "video-bounty", "play-circle",
+        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "p3-stamp-camera", "citynode-code", "market-pass", "market-membership", "pass-reveal", "video-bounty", "play-circle",
                                                                      "club-settlement", "club-payout"])
         for (page, closed) in NotificationTapPage.closedInV1 {
             XCTAssertFalse(closed.parent.isEmpty, page)
@@ -522,7 +653,7 @@ import XCTest
             ("pages/club/enroll/index", "clubId", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
-            ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
+            ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("roam-nearby", [:])),
             // links-next-1224: rows that opened an old screen (profile, order, participation) for a live player.
             ("pages/userinfo/userinfo", "userId", ("member-profile", ["id": "41"]), ("home", [:])),
             ("pages/userinfo/userinfo", "id", ("member-profile", ["id": "41"]), ("home", [:])),
@@ -620,14 +751,138 @@ import XCTest
             XCTAssertTrue(link(path).map { $0 == ("club-mine", [:]) } ?? false, path)
             XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
         }
-        // 扫码核销 keeps the reviewed page; a bare detail link has nothing to open.
-        XCTAssertNil(link("pages/club/detail/index?id=41&scan=1"))
+        // 扫码核销 opens the club too (QA-524); a bare detail link has nothing to open.
+        XCTAssertTrue(link("pages/club/detail/index?id=41&scan=1").map { $0 == ("club-detail", ["id": "41"]) } ?? false)
         XCTAssertNil(link("pages/club/detail/index"))
         XCTAssertTrue(tap("pages/club/detail/index") == ("home", [:]))
         for bad in Self.badIDs {
             XCTAssertNil(NotificationTapPage.clubDetail(["id": bad, "owner": "1"]), bad)
             XCTAssertTrue(tap("pages/club/detail/index?id=\(bad)&owner=1") == ("home", [:]), bad)
         }
+    }
+
+    /// links-1226: before the saved sign-in is read a member page waits; a guest signs in first only for a page whose
+    /// switch needs an account; public pages and a friend's shared footprint never wait.
+    func testLinksWaitForTheAccount() throws {
+        func step(_ path: String, _ query: [String: String] = [:], restored: Bool, signedIn: Bool = false) throws -> NativeSessionLinkWait.Step {
+            let link = try XCTUnwrap(MiniProgramPageLink(path: path, query: query), path)
+            return NativeSessionLinkWait.step(.miniProgramPage(link), restored: restored, signedIn: signedIn)
+        }
+        let member: [(String, [String: String])] = [
+            ("subpackageRoam/session/index", ["id": "41"]), ("subpackageRoam/poi-detail/index", ["poiId": "41"]),
+            ("pages/play/poi-challenge/index", ["poiId": "41"]), ("subpackageRoam/nearby/index", [:]),
+            ("subpackageMember/order/order", [:]), ("subpackageMember/orderinfo/orderinfo", ["id": "41"])
+        ]
+        for (path, query) in member {
+            XCTAssertEqual(try step(path, query, restored: false), .restore, path)
+            XCTAssertEqual(try step(path, query, restored: true), .open, path)
+            XCTAssertEqual(try step(path, query, restored: false, signedIn: true), .open, path)
+        }
+        for path in NativeSessionLinkWait.signInFirst {
+            let query = path == "subpackageMember/report-detail/index" ? ["reportId": "41"] : [:]
+            XCTAssertEqual(try step(path, query, restored: false), .restore, path)
+            XCTAssertEqual(try step(path, query, restored: true), .signIn, path)
+            XCTAssertEqual(try step(path, query, restored: true, signedIn: true), .open, path)
+        }
+        XCTAssertTrue(NativeSessionLinkWait.publicPages.isDisjoint(with: NativeSessionLinkWait.signInFirst))
+        XCTAssertEqual(try step("subpackageRoam/session/index", ["shareToken": String(repeating: "a", count: 32)], restored: false), .open)
+        XCTAssertEqual(try step("pages/activity/list/index", restored: false), .open)
+        XCTAssertEqual(try step("pages/topic/index/index", ["id": "41", "ref": "abc"], restored: false), .open)
+        let walk = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 41))
+        XCTAssertEqual(NativeSessionLinkWait.step(.content(walk), restored: false, signedIn: false), .restore)
+        let topic = try XCTUnwrap(NativeContentTarget(kind: .topic, id: 41))
+        XCTAssertEqual(NativeSessionLinkWait.step(.content(topic), restored: false, signedIn: false), .open)
+    }
+
+    /// links-1226: an order link by trade number opens the order the server names, else 我的订单. Made-up numbers.
+    func testTradeNumberLinksOpenTheOrderOrTheList() throws {
+        let path = "subpackageMember/orderinfo/orderinfo"
+        func intent(_ query: [String: String]) throws -> NativeEntryIntent {
+            .miniProgramPage(try XCTUnwrap(MiniProgramPageLink(path: path, query: query)))
+        }
+        XCTAssertEqual(OrderTradeNumberLink.number(try intent(["outTradeNo": "QA900001"])), "QA900001")
+        XCTAssertNil(OrderTradeNumberLink.number(try intent(["id": "41", "outTradeNo": "QA900001"])))
+        XCTAssertNil(OrderTradeNumberLink.number(try intent(["outTradeNo": "x"])))
+        XCTAssertNil(OrderTradeNumberLink.number(try intent([:])))
+        let order = OrderTradeNumberLink.request(kind: .registration, id: "41")
+        XCTAssertEqual(order.page, "order-detail")
+        XCTAssertEqual(order.params, ["id": "41"])
+        let others: [(OrderCenterSummary.Kind, String)] = [(.clm, "41"), (.commerce, "41"), (.dep, "41"), (.registration, "07")]
+        for (kind, id) in others {
+            XCTAssertEqual(OrderTradeNumberLink.request(kind: kind, id: id).page, "order-list")
+        }
+        XCTAssertEqual(OrderTradeNumberLink.request(kind: nil, id: "").page, "order-list")
+        let link = try intent(["outTradeNo": "QA900001"])
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: true, signedIn: false), .signIn)
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: false, signedIn: false), .restore)
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: true, signedIn: true), .open)
+    }
+
+    /// links-1226: a challenge link with a photo opens the place, one without a place the nearby map; the photo itself
+    /// never becomes a param.
+    func testChallengeLinksNeverOpenTheOldPlacePage() {
+        let path = "pages/play/poi-challenge/index"
+        for photo in ["p1", "https%3A%2F%2Fimg.example%2Fa.jpg"] {
+            XCTAssertTrue(link("\(path)?poiId=41&photo=\(photo)").map { $0 == ("poi-detail", ["id": "41"]) } ?? false, photo)
+            XCTAssertTrue(tap("\(path)?poiId=41&photo=\(photo)") == ("poi-detail", ["id": "41"]), photo)
+            XCTAssertTrue(link("\(path)?photo=\(photo)").map { $0 == ("roam-nearby", [:]) } ?? false, photo)
+        }
+        XCTAssertTrue(link("\(path)?poiId=41&photo=").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
+    }
+
+    /// links-1226: a finished walk opens the native record, named as its page reads it; a broken number opens 漫游记录.
+    /// A friend's shared footprint has no native page and keeps the reviewed screen. Made-up numbers.
+    func testWalkLinksOpenTheNativeRecord() throws {
+        let path = "subpackageRoam/session/index"
+        for (query, record) in [("id=41", "server:41"), ("sessionId=41", "server:41"), ("sessionId=41&id=7", "server:41"),
+                                ("ts=1797732720000", "1797732720000")] {
+            XCTAssertTrue(link("\(path)?\(query)").map { $0 == ("roam-record", ["ts": record]) } ?? false, query)
+            XCTAssertTrue(tap("\(path)?\(query)") == ("roam-record", ["ts": record]), query)
+        }
+        XCTAssertTrue(link(path).map { $0 == ("roam-history", [:]) } ?? false)
+        for bad in Self.badIDs {
+            for key in ["id", "sessionId", "ts"] {
+                XCTAssertTrue(tap("\(path)?\(key)=\(bad)") == ("roam-history", [:]), "\(key)=\(bad)")
+            }
+        }
+        let target = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 41))
+        let request = try XCTUnwrap(NativeSessionLinkPage.request(target))
+        XCTAssertEqual(request.page, "roam-record")
+        XCTAssertEqual(request.params, ["ts": "server:41"])
+        let shared = try XCTUnwrap(MiniProgramPageLink(path: path, query: ["shareToken": String(repeating: "a", count: 32)]))
+        XCTAssertNil(NativeSessionLinkPage.request(shared))
+    }
+
+    /// QA-1226: these links still opened old club and publishing screens. The native page takes each of them now.
+    func testOldClubAndPublishingLinksOpenTheNativePages() {
+        let cases: [(String, String, [String: String])] = [
+            ("pages/club/governance/index?clubId=41", "club-detail", ["id": "41"]),
+            ("pages/club/governance/index", "club-mine", [:]),
+            ("pages/publish/fabu/index", "publish-topic", [:]),
+            ("pages/publish/fabu/index?mode=1", "publish-topic", [:]),
+            ("pages/publish/fabu/index?id=41", "my-projects", [:]),
+            // A member template's number is not a library template's.
+            ("pages/templatedetail/templatedetail?id=41&scope=my", "my-projects", [:]),
+            // QA-527: the old theme page's director board never loaded.
+            ("pages/club/topic-detail/index?topicId=3&clubId=7", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?id=3", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?clubId=7", "club-detail", ["id": "7"]),
+            ("pages/club/topic-detail/index", "club-mine", [:]),
+            // QA-528: the old template page was blank.
+            ("pages/publish/temp/index", "template-editor", [:]),
+            ("pages/publish/temp/index?from=fabu", "template-editor", [:]),
+            ("pages/publish/temp/index?scope=my", "template-editor", [:]),
+            ("pages/publish/temp/index?id=41", "my-projects", [:]),
+            ("pages/publish/temp/index?id=41&scope=my", "my-projects", [:]),
+        ]
+        for (path, page, params) in cases {
+            XCTAssertTrue(link(path).map { $0 == (page, params) } ?? false, path)
+            XCTAssertTrue(tap(path) == (page, params), path)
+        }
+        // About one member, or the merchant side: the reviewed screen stays.
+        XCTAssertNil(link("pages/club/governance/index?clubId=41&targetId=7"))
+        XCTAssertNil(link("pages/publish/fabu/index?scope=MERCHANT"))
+        XCTAssertNil(link("pages/publish/temp/index?scope=MERCHANT"))
     }
 
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
@@ -646,7 +901,7 @@ import XCTest
     func testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap() {
         for path in ["subpackageMember/market/gift/index?token=abcdef", "pages/publish/activity/index?scope=MERCHANT",
                      "pages/userinfo/userinfo?userId=41&scope=MERCHANT", "pages/userinfo/userinfo?userId=41&preview=1",
-                     "pages/publish/template-intro/index?scope=MERCHANT", "pages/play/poi-challenge/index?poiId=41&photo=p1"] {
+                     "pages/publish/template-intro/index?scope=MERCHANT"] {
             XCTAssertNil(link(path), path)
             XCTAssertTrue(tap(path) == ("home", [:]), path)
         }
@@ -681,14 +936,14 @@ import XCTest
             ("pages/play/index?activityId=8", ("play-session", ["activityId": "8"])),
             ("pages/play/index?topicId=7", ("play-session", ["topicId": "7"])),
             ("pages/play/index?activityId=8&topicId=7", ("play-session", ["activityId": "8"])),
-            ("pages/play/index?topicId=7&inviteCode=AB12cd", ("play-session", ["topicId": "7"])),
+            ("pages/play/index?topicId=7&inviteCode=AB12cd", ("play-session", ["topicId": "7", "inviteCode": "AB12cd"])),
             ("pages/play/index?topicId=7&topicName=%E5%A4%96%E6%BB%A9", ("play-session", ["topicId": "7"])),
             ("pages/play/index?registrationId=9", ("participation-detail", ["id": "9"])),
             ("pages/play/index?regId=9", ("participation-detail", ["id": "9"])),
             ("pages/play/index?inviteCode=AB12cd", ("home", [:])),
             ("pages/play/index", ("home", [:])),
             ("pages/play/circle/index?topicId=7", ("play-session", ["topicId": "7"])),
-            ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7"])),
+            ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7", "inviteCode": "AB12cd"])),
             // links-next-1224: without a topic the circle page is closed; its parent is 漫游.
             ("pages/play/circle/index?topicId=abc", ("roam", [:])),
         ]
@@ -703,10 +958,10 @@ import XCTest
         }
     }
 
-    /// links-next-1224: the 同行 invitation is prepared only: with its topic and in the form of Core's
-    /// `PlayCircleLegacyLink`; play-session does not read it yet, so no link hands it over. Made-up codes.
-    func testPlayInviteIsPreparedButNotPassedUntilThePlayReadsIt() {
-        XCTAssertFalse(NotificationTapPage.playSessionReadsInvite)
+    /// games-1226: the 同行 invitation goes along only with its topic and in the form of Core's `PlayCircleLegacyLink`;
+    /// play-session reads it. Made-up codes.
+    func testPlayInviteGoesAlongOnlyWithItsTopic() {
+        XCTAssertTrue(NotificationTapPage.playSessionReadsInvite)
         XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": "AB12-cd_9"]), "AB12-cd_9")
         XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": String(repeating: "a", count: 64)]),
                        String(repeating: "a", count: 64))
@@ -718,20 +973,75 @@ import XCTest
         for bad in ["", "a b", "x/y", "a.b", String(repeating: "a", count: 65), "邀请"] {
             XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": bad]), bad)
         }
-        // Not handed over today: the play opens by its topic (and by its activity, which never takes the code).
+        // Handed over with the topic; an activity never takes the code, and a broken one is left out.
         for path in ["pages/play/index?topicId=7&inviteCode=AB12cd", "pages/play/circle/index?topicId=7&inviteCode=AB12cd"] {
-            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7"]) } ?? false, path)
-            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7"]), path)
+            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7", "inviteCode": "AB12cd"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7", "inviteCode": "AB12cd"]), path)
         }
+        XCTAssertTrue(tap("pages/play/index?topicId=7&inviteCode=a.b") == ("play-session", ["topicId": "7"]))
         XCTAssertTrue(tap("pages/play/index?activityId=8&topicId=7&inviteCode=AB12cd") == ("play-session", ["activityId": "8"]))
     }
 
-    func testSpecialRulesStayAndContentLinksKeepTheirRef() {
+    func testSpecialRulesStayAndASharersRefNeverKeepsTheOldPage() {
         XCTAssertTrue(link("pages/play/poi-challenge/index?poiId=41").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
         XCTAssertTrue(link("subpackageMember/report-mine/index").map { $0 == ("report-list", [:]) } ?? false)
-        // Not in the table: the reviewed sheet (club notices; a detail link whose `ref` the reviewed screen records).
-        XCTAssertNil(link("pages/club/notify/index?clubId=7006"))
-        XCTAssertNil(link("pages/activity/detail/index?id=12&ref=abc"))
+        // links-1226: `ref` is recorded when the link arrives (`IncomingShareCaptureStore`), never by a screen.
+        XCTAssertTrue(link("pages/activity/detail/index?id=12&ref=abc").map { $0 == ("activity-detail", ["id": "12"]) } ?? false)
+    }
+
+    /// links-1226: links that still opened an old screen although a native page shows the same. Made-up ids.
+    func testLinksWithANativePageNeverOpenTheOldScreen() {
+        let cases: [(String, (String, [String: String]))] = [
+            ("pages/activity/detail/index?id=41", ("activity-detail", ["id": "41"])),
+            ("pages/topic/index/index?id=41", ("topic-detail", ["id": "41"])),
+            ("pages/topic/index/index?id=41&ref=abc&via=session", ("topic-detail", ["id": "41"])),
+            ("pages/topic/catalog/index?id=41", ("topic-detail", ["id": "41"])),
+            ("pages/topic/catalog/index", ("home", [:])),
+            ("pages/square/detail/index?id=41", ("post-detail", ["id": "41"])),
+            ("pages/templatedetail/templatedetail?id=41&readonly=1&tab=x", ("template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-detail/index?id=41", ("topic-template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-preview/index?id=41&readonly=1", ("topic-template-detail", ["id": "41"])),
+            ("pages/templatedetail/topic-preview/index", ("template", [:])),
+            ("pages/templatedetail2/templatedetail2", ("template", [:])),
+            ("pages/search2/result/index?keyword=x&categoryId=3", ("search", [:])),
+            ("pages/talent/search/index", ("search", [:])),
+            ("pages/team/detail/index", ("my-teams", [:])),
+            ("pages/addressinfo/addressinfo?id=41", ("address-edit", ["id": "41"])),
+            ("pages/addressinfo/addressinfo", ("address-edit", [:])),
+            ("pages/club/roles/index?clubId=41", ("club-roles", ["clubId": "41"])),
+            ("pages/club/notify/index?clubId=41&activityId=52", ("club-notify", ["clubId": "41", "activityId": "52"])),
+            ("pages/club/notify/index?clubId=41&silent=1", ("club-notify", ["clubId": "41"])),
+            ("pages/club/join-requests/index?clubId=41", ("club-join-requests", ["clubId": "41"])),
+            ("subpackageMember/coupon-qr/index?historyId=41", ("coupon-wallet", [:])),
+            ("subpackageMember/invoice-apply/index", ("invoice-apply", [:])),
+            ("subpackageMember/invoice-detail/index?id=41", ("invoice-detail", ["id": "41"])),
+            ("subpackageMember/invoice-detail/index", ("invoice-list", [:])),
+            ("subpackageMember/invoice/index?id=41", ("invoice-detail", ["id": "41"])),
+            ("subpackageMember/invoice-title-edit/index", ("invoice-title-edit", [:])),
+            ("subpackageMember/report-detail/index?reportId=41", ("report-detail", ["param": "41"])),
+            ("subpackageMember/character/index?topicId=41", ("character", ["param": "41"])),
+            ("subpackageMember/tixian/tixian", ("withdraw-apply", [:])),
+            ("subpackageP3/pages/badge-3d/index", ("p3-badge-wall", [:])),
+            ("subpackageRoam/official-route/index?id=41", ("official-route", ["id": "41"])),
+            ("subpackageRoam/official-route/index", ("official-routes", [:])),
+            ("pages/playkit/index/index", ("home", [:])), ("pages/publishkit/index/index", ("home", [:])),
+            ("pages/crop/index", ("profile-edit", [:])),
+        ]
+        for (path, expected) in cases {
+            XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
+            XCTAssertTrue(tap(path) == expected, path)
+        }
+        // The settle card a player shares opens the event or the theme for everybody, never the own run.
+        let settle = "subpackageJourney/pages/settle/index"
+        XCTAssertTrue(link("\(settle)?activityId=8&topicId=7&pub=1&ref=abc").map { $0 == ("activity-detail", ["id": "8"]) } ?? false)
+        XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
+        XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
+        // What the native page cannot take keeps the reviewed screen: a club's ticket card, the roles of one session,
+        // one team.
+        for path in ["pages/topic/index/index?id=41&sourceClubId=7", "pages/club/roles/index?clubId=41&activityId=52",
+                     "pages/team/detail/index?teamId=41"] {
+            XCTAssertNil(link(path), path)
+        }
     }
 
     func testScanAsksTheTableFirst() throws {
@@ -745,5 +1055,20 @@ import XCTest
         let request = try XCTUnwrap(NativeSessionLinkPage.request(NativeEntryIntent.content(place)))
         XCTAssertEqual(request.page, "poi-detail")
         XCTAssertEqual(request.params, ["id": "41"])
+    }
+
+    /// A page opened from outside closes the sheets above the shell (or above the top full-screen play), so it is never
+    /// hidden by one. A sheet that must not be swiped away and an alert stay, and the page waits under them.
+    func testAnOutsidePageClosesOnlySheetsThatMayClose() {
+        typealias Layer = NativeSessionLinkSheets.Layer
+        let sheet = Layer(cover: false, locked: false), busy = Layer(cover: false, locked: true)
+        let play = Layer(cover: true, locked: false)
+        XCTAssertFalse(NativeSessionLinkSheets.closes([]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([sheet]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([sheet, sheet]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([sheet, busy]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([busy, sheet]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([play]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([busy, play, sheet]))
     }
 }

@@ -46,6 +46,8 @@ struct TopicPurchaseFlowHost: View {
     @State private var options: [TopicPurchaseTicketOption] = []
     @State private var selectionID: String?
     @State private var catalogLoading = true
+    @State private var catalogFailed = false
+    @State private var catalogAttempt = 0
     @State private var checkingOut = false
     @State private var phase: TopicPurchaseQuotePhase = .missing
     @State private var promoDraft = ""
@@ -61,6 +63,7 @@ struct TopicPurchaseFlowHost: View {
     @State private var recheckPromo = false
     @Environment(\.locale) private var locale
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var selected: TopicPurchaseTicketOption? { options.first { $0.id == selectionID } }
 
@@ -85,8 +88,8 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var payIsFree: Bool {
-        guard let quotedPay else { return false }
-        return quotedPay == .zero
+        // QA-522: without a quote (still reading, or refused) the ticket's own price says it.
+        (quotedPay ?? selected?.listedPrice) == .zero
     }
 
     private var canPay: Bool {
@@ -103,12 +106,17 @@ struct TopicPurchaseFlowHost: View {
                 ticketScreen
             }
         }
-        .task { await loadCatalog() }
+        .task(id: catalogAttempt) { await loadCatalog() }
     }
 
     private var ticketScreen: some View {
-        L11LiveCheckoutPage(title: PlayCloseCopy.text("选择票种", "Choose a ticket", locale), showsDock: !options.isEmpty) {
-            if catalogLoading && options.isEmpty {
+        L11LiveCheckoutPage(title: PlayCloseCopy.text("选择票种", "Choose a ticket", locale), showsDock: !options.isEmpty && !catalogFailed) {
+            if catalogFailed {
+                L11LiveStatus(symbol: "wifi.slash", title: PlayCloseCopy.text("票种加载失败", "Couldn't load tickets", locale),
+                              actionTitle: PlayCloseCopy.text("重试", "Retry", locale),
+                              action: retryCatalog)
+                    .accessibilityIdentifier("topicPurchase.catalogError")
+            } else if catalogLoading && options.isEmpty {
                 L11LiveSkeleton()
             } else if options.isEmpty {
                 L11LiveStatus(symbol: "ticket", title: text("topicPurchase.unavailable"))
@@ -142,32 +150,39 @@ struct TopicPurchaseFlowHost: View {
 
     private func ticketRow(_ option: TopicPurchaseTicketOption) -> some View {
         let on = option.id == selectionID
+        // Largest text: the price goes under the name instead of squeezing it.
+        let stacked: Bool = typeSize.isAccessibilitySize
+        let parts: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
         return Button {
             selectionID = option.id
         } label: {
             HStack(spacing: 12) {
                 CheinPaperRadio(isOn: on).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: option.shortName)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text("topicPurchase.people \(option.people)")
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(verbatim: money(option.listedPrice))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
-                    if option.people > 1, let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
-                        Text("topicPurchase.perPerson \(text)")
+                parts {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: option.shortName)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text("topicPurchase.people \(option.people)")
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: stacked ? .leading : .trailing, spacing: 3) {
+                        Text(verbatim: money(option.listedPrice))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinPaper.ink)
+                        if option.people > 1, let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
+                            Text("topicPurchase.perPerson \(text)")
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinPaper.ink2)
+                        }
+                    }
+                    .monospacedDigit()
                 }
-                .monospacedDigit()
             }
             .contentShape(Rectangle())
         }
@@ -219,7 +234,8 @@ struct TopicPurchaseFlowHost: View {
             Button(PlayCloseCopy.cancel(locale), role: .cancel) {}
         }
         .task {
-            await refreshQuote(promo: promoApplied && phoneLink?.offered == true ? promoDraft : nil)
+            // `index.js` `_loadCheckoutFacts`: an accepted code is quoted again, never dropped behind 优惠已生效.
+            await refreshQuote(promo: promoApplied ? promoDraft : nil)
             guard recheckPromo, !Task.isCancelled else { return }
             recheckPromo = false
             await applyPromo()
@@ -265,12 +281,17 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var nameField: some View {
-        HStack(spacing: 12) {
+        // Largest text: the field takes the full width under its title.
+        let stacked: Bool = typeSize.isAccessibilitySize
+        let parts: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return parts {
             Text("topicPurchase.name")
                 .font(.chein(.body, weight: .semibold))
                 .accessibilityHidden(true)
             TextField(text("topicPurchase.namePlaceholder"), text: $name)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .textContentType(.name)
                 .submitLabel(.done)
                 .accessibilityLabel(Text("topicPurchase.name"))
@@ -488,6 +509,12 @@ struct TopicPurchaseFlowHost: View {
         return text(String.LocalizationValue(statusKey))
     }
 
+    private func retryCatalog() {
+        catalogFailed = false
+        catalogLoading = true
+        catalogAttempt += 1
+    }
+
     private func openCheckout() {
         guard selected != nil else { return }
         phase = .missing
@@ -495,8 +522,20 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private func loadCatalog() async {
-        let products = (try? await loadProducts?()) ?? []
-        options = TopicPurchaseCheckout.ticketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
+        var products: [TopicPurchaseCatalogProduct] = []
+        // A failed product list is an error with 重试, never a silently shorter list.
+        if TopicPurchaseCheckout.seatProductsOpen, let loadProducts {
+            do {
+                products = try await loadProducts()
+            } catch {
+                if Task.isCancelled { return }
+                catalogFailed = true
+                catalogLoading = false
+                return
+            }
+        }
+        catalogFailed = false
+        options = TopicPurchaseCheckout.listedTicketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
         if selectionID == nil { selectionID = options.first?.id }
         catalogLoading = false
         // The link form or 投诉建议 was pushed meanwhile; this runs again when the person is back.
@@ -545,6 +584,10 @@ struct TopicPurchaseFlowHost: View {
             let quote = try await loadQuote(promo)
             phase = quote.payAmount == nil ? .missing : .ready(quote)
             promoApplied = quote.promoCodeApplied
+            if !promoApplied {
+                // A sent code the server no longer applies says why; without a code no old note stays.
+                promoNote = promo == nil ? nil : promoRefusal(quote.promoErrorMessage)
+            }
         } catch let failure as TopicPurchaseQuoteFailure {
             switch failure {
             case .refused(let message): phase = .refused(message)
@@ -569,13 +612,23 @@ struct TopicPurchaseFlowHost: View {
             let quote = try await loadQuote(code)
             if quote.payAmount != nil { phase = .ready(quote) } else { phase = previous }
             promoApplied = quote.promoCodeApplied && quote.payAmount != nil
-            promoNote = promoApplied
-                ? appLocalized("topicPurchase.promoApplied", locale: locale)
-                : (TopicPurchaseCheckout.playerRefusal(quote.promoErrorMessage) ?? appLocalized("topicPurchase.promoInvalid", locale: locale))
-        } catch {
+            promoNote = promoApplied ? appLocalized("topicPurchase.promoApplied", locale: locale) : promoRefusal(quote.promoErrorMessage)
+        } catch TopicPurchaseQuoteFailure.refused(let message) {
+            // `index.js` `promoText(res.msg)`: the server's own sentence; the old price stays.
             phase = previous
-            promoNote = appLocalized("topicPurchase.promoInvalid", locale: locale)
+            promoNote = promoRefusal(message)
+        } catch {
+            // No answer says nothing about the code (`index.js` fail: 网络异常，请重试). The code stays to try again.
+            phase = previous
+            promoNote = PlayCloseCopy.text("网络异常，请重试", "No connection. Try again", locale)
         }
+    }
+
+    /// A refused code: the server's sentence on a Chinese page, our own line otherwise.
+    private func promoRefusal(_ message: String?) -> String {
+        let own = appLocalized("topicPurchase.promoInvalid", locale: locale)
+        guard let reason = TopicPurchaseCheckout.playerRefusal(message) else { return own }
+        return PlayCloseCopy.text(reason, own, locale)
     }
 
     private func clearPromo() async {

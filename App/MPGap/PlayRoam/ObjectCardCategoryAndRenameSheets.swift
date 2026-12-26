@@ -102,6 +102,7 @@ public struct ObjectCardRenameSheetView: View {
                     TextField("", text: $name, prompt: Text("objectCards.rename.placeholder", tableName: "ObjectCards"))
                         .accessibilityLabel(Text("objectCards.rename.label", tableName: "ObjectCards"))
                         .submitLabel(.done)
+                        .disabled(isSaving)
                         .onSubmit { if canSave { onSave(trimmed) } }
                         .onChange(of: name) { _, newValue in
                             let clamped = ObjectCardRenameValidator.clamped(newValue)
@@ -132,10 +133,11 @@ public struct ObjectCardRenameSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(action: onClose) { Label("action.close", systemImage: "xmark") }.labelStyle(.iconOnly)
+                        .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSaving {
-                        ProgressView()
+                        ProgressView().accessibilityLabel(Text("common.save"))
                     } else {
                         Button("common.save") { onSave(trimmed) }
                             .disabled(!canSave)
@@ -144,7 +146,8 @@ public struct ObjectCardRenameSheetView: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        // The largest text sizes and the keyboard need the full height.
+        .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(isSaving)
     }
 

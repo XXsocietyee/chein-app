@@ -152,3 +152,169 @@ private final class JournalUploadTransport: HTTPTransport {
         XCTAssertThrowsError(try storage.journal().entry(for: target))
     }
 }
+
+@MainActor private final class StampSaverExecutor: RoamMediaMutationExecuting {
+    enum Reply { case created(Int), lost, refused, code(Int), sentence(String?) }
+    let enabled = true
+    var scope: RetainedImageScope?
+    var replies: [Reply] = []
+    private(set) var mutations: [RoamExperienceMutation] = []
+    func execute(_ mutation: RoamExperienceMutation) async throws -> Data {
+        mutations.append(mutation)
+        let reply: Reply = replies.isEmpty ? .created(29) : replies.removeFirst()
+        switch reply {
+        case .created(let id): return Data("{\"code\":200,\"data\":{\"id\":\(id)}}".utf8)
+        case .lost: throw URLError(.networkConnectionLost)
+        case .refused: throw RetainedImageFailure.rejected(400, nil)
+        case .code(let code): throw RetainedImageFailure.rejected(code, nil)
+        case .sentence(let text): throw RetainedImageFailure.rejected(500, text)
+        }
+    }
+}
+/// allin2-01 (12-26): a stamp save without an answer never blocks the next one and never makes a second stamp.
+@MainActor final class RoamStampSaverTests: XCTestCase {
+    private lazy var storage = ImageJournalTestStorage()
+    private lazy var transport = JournalUploadTransport()
+    private lazy var executor = StampSaverExecutor()
+    private let photoA = Data([1, 2, 3]), photoB = Data([4, 5, 6])
+    private func scope(epoch: UUID = UUID()) throws -> RetainedImageScope {
+        try .init(accountID: 3, epoch: epoch, realm: "https://api.example.com", destination: .stamp, namespace: "stamp-saver")
+    }
+    private var pendingStore: StoredRoamStampPending {
+        let storage = self.storage
+        return StoredRoamStampPending(read: { storage.values[$0] }, write: { data, key in
+            if storage.failWrite { throw ImageUploadJournalFailure.unavailable }
+            storage.values[key] = data
+        })
+    }
+    /// A new coordinator over the same storage, as the app makes one per save and after a restart.
+    private func coordinator(_ scope: RetainedImageScope) throws -> RoamStampCaptureCoordinator {
+        executor.scope = scope
+        let uploader = try RetainedImageHTTPUploader(configuration: .init(baseURL: URL(string: scope.realm)!), transport: transport,
+            enabled: true, approvedOrigins: ["https://media.example.com"], currentScope: { scope }, token: { "fixture-token" })
+        return RoamStampCaptureCoordinator(scope: scope, uploads: .init(uploader: uploader, journal: storage.journal()),
+                                           executor: executor, storage: pendingStore)
+    }
+    private func save(_ saver: RoamStampSaver, _ photo: Data, caption: String = "") async throws -> RoamStampSaver.Outcome {
+        let current = try scope()
+        return await saver.save(photo: photo, caption: caption, make: { try? self.coordinator(current) },
+                                render: { _ in try? RetainedSelectedImage(jpeg: Data([255, 216, 255]), width: 4, height: 5) })
+    }
+    func testAnUploadWithoutAnAnswerDoesNotBlockTheNextStamp() async throws {
+        let saver = RoamStampSaver()
+        transport.failAfterSend = true
+        let lost = try await save(saver, photoA)
+        XCTAssertEqual(lost, .noAnswer); XCTAssertTrue(executor.mutations.isEmpty)
+        transport.failAfterSend = false
+        let next = try await save(saver, photoA)
+        XCTAssertEqual(next, .saved(id: 29)); XCTAssertEqual(executor.mutations.count, 1)
+    }
+    func testAnUploadLockLeftByAnEarlierRunIsClosed() async throws {
+        let target = try ImageUploadTarget(scope: scope())
+        for acknowledged in [false, true] {
+            storage.values = [:]
+            let attempt = UUID()
+            try storage.journal().begin(target: target, attemptID: attempt)
+            if acknowledged { try storage.journal().record(target: target, attemptID: attempt, phase: .acknowledged) }
+            let answer = try await save(RoamStampSaver(), photoA)
+            XCTAssertEqual(answer, .saved(id: 29))
+        }
+    }
+    func testTheSamePhotoFinishesItsOwnCreateAndIsNoSecondStamp() async throws {
+        let saver = RoamStampSaver()
+        executor.replies = [.lost, .created(41)]
+        let lost = try await save(saver, photoA, caption: "first")
+        XCTAssertEqual(lost, .unconfirmed)
+        let again = try await save(saver, photoA, caption: "changed")
+        XCTAssertEqual(again, .saved(id: 41))
+        XCTAssertEqual(executor.mutations.count, 2); XCTAssertEqual(executor.mutations.first, executor.mutations.last)
+        XCTAssertEqual(transport.count, 1)
+        let third = try await save(saver, photoA)
+        XCTAssertEqual(third, .saved(id: 41)); XCTAssertEqual(executor.mutations.count, 2)
+    }
+    func testAfterARestartTheKeptCreateIsFinishedBeforeANewPhoto() async throws {
+        executor.replies = [.lost, .created(41), .created(42)]
+        let lost = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(lost, .unconfirmed)
+        let next = try await save(RoamStampSaver(), photoB)
+        XCTAssertEqual(next, .saved(id: 42))
+        XCTAssertEqual(executor.mutations.count, 3)
+        XCTAssertEqual(executor.mutations[0], executor.mutations[1]); XCTAssertNotEqual(executor.mutations[1], executor.mutations[2])
+        XCTAssertEqual(transport.count, 2)
+    }
+    func testANewPhotoWaitsWhileTheKeptCreateHasNoAnswer() async throws {
+        let saver = RoamStampSaver()
+        executor.replies = [.lost, .lost, .created(41), .created(42)]
+        _ = try await save(saver, photoA)
+        let blocked = try await save(saver, photoB)
+        XCTAssertEqual(blocked, .unconfirmed); XCTAssertEqual(transport.count, 1)
+        let next = try await save(saver, photoB)
+        XCTAssertEqual(next, .saved(id: 42)); XCTAssertEqual(transport.count, 2)
+        // The first photo is a stamp by now: its page gets that one.
+        let first = try await save(saver, photoA)
+        XCTAssertEqual(first, .saved(id: 41)); XCTAssertEqual(executor.mutations.count, 4)
+    }
+    func testARefusedKeptCreateLetsTheNewPhotoThrough() async throws {
+        executor.replies = [.lost, .refused, .created(42)]
+        _ = try await save(RoamStampSaver(), photoA)
+        let next = try await save(RoamStampSaver(), photoB)
+        XCTAssertEqual(next, .saved(id: 42))
+    }
+    /// allin3-02: a refusal that says nothing about the first send keeps the key, so the photo never gets a second create.
+    func testARefusalThatProvesNothingKeepsTheKeyOfAnUnansweredCreate() async throws {
+        for code in [401, 403, 404, 408, 409, 429, 500, 503] {
+            storage.values = [:]
+            let restarted = RoamStampSaver(), sentSoFar = executor.mutations.count, uploads = transport.count
+            executor.replies = [.lost, .code(code), .created(41)]
+            let lost = try await save(restarted, photoA)
+            XCTAssertEqual(lost, .unconfirmed)
+            let refused = try await save(restarted, photoA)
+            XCTAssertEqual(refused, .unconfirmed, "\(code)")
+            let after = try await save(restarted, photoA)
+            XCTAssertEqual(after, .saved(id: 41), "\(code)")
+            let sent = Array(executor.mutations.dropFirst(sentSoFar))
+            XCTAssertEqual(sent.count, 3); XCTAssertEqual(sent.first, sent[1]); XCTAssertEqual(sent.first, sent.last)
+            XCTAssertEqual(transport.count, uploads + 1)
+        }
+    }
+    func testAFirstCreateTheServerRefusedLocksNothing() async throws {
+        executor.replies = [.code(500), .created(42)]
+        let refused = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(refused, .refused(message: nil))
+        let next = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(next, .saved(id: 42))
+    }
+    /// allin3-02: the server's sentence for a refused create reaches the page; text no player can read does not.
+    func testARefusedCreateKeepsTheServersSentence() async throws {
+        for (sent, shown) in [(" 今天已经存过了 ", "今天已经存过了"), ("NullPointerException", nil), (nil, nil)] as [(String?, String?)] {
+            storage.values = [:]
+            executor.replies = [.sentence(sent)]
+            let refusal = RoamStampRefusal(), current = try scope()
+            let answer = await RoamStampSaver().save(photo: photoA, caption: "", make: { refusal.keep(try? self.coordinator(current)) },
+                                                     render: { _ in try? RetainedSelectedImage(jpeg: Data([255, 216, 255]), width: 4, height: 5) })
+            XCTAssertEqual(answer, .refused(message: nil)); XCTAssertEqual(refusal.sentence, shown)
+        }
+    }
+    func testTwoSavesAtOnceAreSentOneAfterTheOther() async throws {
+        let saver = RoamStampSaver()
+        let first = Task { try await self.save(saver, self.photoA) }
+        let second = Task { try await self.save(saver, self.photoA) }
+        let a = try await first.value, b = try await second.value
+        XCTAssertEqual(a, .saved(id: 29)); XCTAssertEqual(b, .saved(id: 29))
+        XCTAssertEqual(executor.mutations.count, 1); XCTAssertEqual(transport.count, 1)
+    }
+    func testUnwritableStorageSendsNothing() async throws {
+        storage.failWrite = true
+        let answer = try await save(RoamStampSaver(), photoA)
+        XCTAssertEqual(answer, .notStored); XCTAssertEqual(transport.count, 0); XCTAssertTrue(executor.mutations.isEmpty)
+    }
+    func testOnlyStampsCloseAnUnansweredUpload() async throws {
+        let merchant = try RetainedImageScope(accountID: 8, epoch: UUID(), realm: "https://api.example.com",
+                                              destination: .merchant(merchantRowID: 73, field: .imgUrl), namespace: "stamp-saver")
+        try storage.journal().begin(target: ImageUploadTarget(scope: merchant), attemptID: UUID())
+        let uploader = try RetainedImageHTTPUploader(configuration: .init(baseURL: URL(string: merchant.realm)!), transport: transport,
+            enabled: true, approvedOrigins: ["https://media.example.com"], currentScope: { merchant }, token: { "fixture-token" })
+        let owner = RetainedImageUploadCoordinator(uploader: uploader, journal: storage.journal())
+        XCTAssertFalse(owner.closeUnansweredStamp()); XCTAssertEqual(owner.state, .unknown)
+    }
+}

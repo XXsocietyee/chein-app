@@ -68,7 +68,7 @@ enum L08DetailSheet: Identifiable {
 
     var isMenu: Bool {
         switch self {
-        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .photoMore:
+        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .photoMore, .directorPick:
             return true
         default:
             return false
@@ -158,10 +158,12 @@ struct ClubDetailPage: View {
         go(route.page, params: route.params)
     }
 
-    /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
-    /// live row opens the theme page. Samples keep the console.
+    /// A manager's 项目 row: the project console (`club-topic-detail`) with the club id; L10 draws the live console where
+    /// its reader is available and the theme page otherwise. Samples keep the sample console.
     private func openProject(_ id: String) {
-        let route = L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
+        // A live manager gets the theme console (L10 opens it where its reader is live, else this same theme page).
+        let route = live != nil && role.manage ? L08ManageLive.consoleRoute(id: id, clubID: club.id)
+            : L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
         go(route.page, params: route.params)
     }
 
@@ -297,6 +299,10 @@ struct ClubDetailPage: View {
     @State private var editBuffer = ""
     @State private var commentDraft = ""
     @State private var openComments: Set<String> = []
+    /// Live comments and the live club post composer (L08PostTalk.swift).
+    @StateObject private var talk = L08PostTalkModel()
+    @State private var composing = false
+    private var talkClub: String { live?.clubID ?? club.id }
     @State private var folds: Set<String> = []
     @State private var merchantQuery = ""
     @State private var publicClub = true
@@ -319,6 +325,8 @@ struct ClubDetailPage: View {
     #endif
     @State private var joinPhase = 0
     @State private var reposted: Set<String> = []
+    /// Live like / repost / follow in flight and follows confirmed this visit (L08PostActions).
+    @State private var postActs = L08PostActsState()
     @State private var highlight: String?
     @State private var flashing: String?
     @State private var burst: String?
@@ -354,6 +362,8 @@ struct ClubDetailPage: View {
     /// The theme of the project card whose 场次工具 is open.
     @State private var toolsTopic = ""
     @State private var gameTopics: Set<String>?
+    /// Live 成员与活动概况 numbers: each pull to refresh reads them again (`L08ClubNumbers.swift`).
+    @State private var numbersPull = 0
 
     private let club: L08Club
     /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
@@ -511,6 +521,7 @@ struct ClubDetailPage: View {
         }, isDirty: { holdsDraft($0) }) { AnyView(sheetBody($0)) })
         .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
         .l08ReportReason($reportingTarget, title: \.title, lang: lang) { ask, reason in liveReport(ask.target, note: reason) }
+        .l08PostComposer(isPresented: $composing, clubID: talkClub, session: session, reload: { retryPosts() })
     }
 
     private var signInCard: some View {
@@ -621,7 +632,7 @@ struct ClubDetailPage: View {
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
-        .l08Refreshable(onRefresh)
+        .l08Refreshable(L08ClubNumbersHook.refresh(onRefresh) { numbersPull &+= 1 })
         .onChange(of: tab) { _, next in onTab?(next) }
         .coordinateSpace(name: "club-detail")
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -1068,12 +1079,15 @@ struct ClubDetailPage: View {
         }
     }
 
-    /// Live: the post composer has no club-post write (it ignores `clubId`), so a post would not reach this club (E).
-    private var composerShown: Bool { role.canPost && live == nil }
+    /// Live: the club post composer (L08PostTalk) only where club posts can be written on this build.
+    private var composerShown: Bool {
+        L08PostTalkRules.composerShown(canPost: role.canPost, live: live != nil, clubID: talkClub,
+                                       data: CheinData.resolve(L08PostTalkData.self))
+    }
 
     private var composerRow: some View {
         Button {
-            go("post-compose", params: clubParams)
+            if live != nil { composing = true } else { go("post-compose", params: clubParams) }
         } label: {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 // Live: this lane has no current-account read, so no sample name or memoji stands in for the viewer.
@@ -1135,7 +1149,10 @@ struct ClubDetailPage: View {
     }
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        let open: L08PostActionsOpen = postActsOpen
+        let liveFollow: Bool = live != nil
+            && L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed)
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 4) {
                 Button {
                     guard !holdLock else { return }
@@ -1147,7 +1164,7 @@ struct ClubDetailPage: View {
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(post.author.text(lang)))
                 .overlay(alignment: .bottomTrailing) {
-                    // Follow only flips local state (no follow write in L08ClubsData): sample clubs only.
+                    // Samples flip a local toggle; a live post follows through L08PostActions (server answer first).
                     if L08PostAuthor.showsFollowBadge(post, live: live != nil) {
                         Button {
                             guard !holdLock else { return }
@@ -1175,11 +1192,17 @@ struct ClubDetailPage: View {
                         .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(post.author.zh)", en: "Follow \(post.author.en)").text(lang)))
                         .accessibilityAddTraits(followed.contains(post.id) ? .isSelected : [])
+                    } else if liveFollow, let member = post.acts?.followMemberID {
+                        L08PostFollowBadge(author: post.author, following: post.acts?.followsAuthor == true,
+                                           busy: postActs.busy(.follow(member), postID: post.id)) {
+                            guard !holdLock else { return }
+                            livePostAct(.follow(member), post)
+                        }
                     }
                 }
                 // The badge sits on the avatar's edge and its 44 pt target reaches past the avatar by the same offset:
                 // the post text starts beside it, not under it.
-                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) ? CheinRadius.xs : 0)
+                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) || liveFollow ? CheinRadius.xs : 0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
@@ -1255,33 +1278,43 @@ struct ClubDetailPage: View {
                             .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { burstLike(post) }
                     }
                     HStack(spacing: CheinSpace.side) {
-                        // Like / reply / repost only change the local list (no club-post write yet): sample clubs only.
-                        if live == nil {
+                        // Like and repost: local toggles for samples, the server's answer with live data (L08PostActions).
+                        if L08PostActRules.likeShown(live: live != nil, open: open) {
                         postAction(
                             symbol: post.liked ? "heart.fill" : "heart",
                             count: post.likes,
                             tint: post.liked ? CheinColor.textPrimary : CheinPaper.ink2,
-                            label: CheinCopy(zh: "赞", en: "Like")
+                            label: CheinCopy(zh: "赞", en: "Like"),
+                            busy: postActs.busy(.like(!post.liked), postID: post.id)
                         ) {
-                            toggleLike(post)
+                            if live != nil { livePostAct(.like(!post.liked), post) } else { toggleLike(post) }
                         }
+                        }
+                        // Reply: sample clubs, and live clubs where comments can be read (L08PostTalk).
+                        if L08PostTalkRules.replyShown(live: live != nil, data: CheinData.resolve(L08PostTalkData.self)) {
                         postAction(
                             symbol: "bubble.left",
-                            count: post.comments.count,
+                            count: live == nil ? post.comments.count : talk.count(post.id),
                             tint: openComments.contains(post.id) ? CheinPaper.ink : CheinPaper.ink2,
-                            label: CheinCopy(zh: "回复", en: "Reply")
+                            label: CheinCopy(zh: "回复", en: "Reply"),
+                            counted: live == nil || talk.counted(post.id)
                         ) {
                             withAnimation(CheinMotion.push) {
                                 if openComments.contains(post.id) { openComments.remove(post.id) } else { openComments.insert(post.id) }
                             }
                         }
+                        }
+                        if L08PostActRules.repostShown(live: live != nil, open: open) {
                         postAction(
                             symbol: "arrow.2.squarepath",
-                            count: post.reposts + (reposted.contains(post.id) ? 1 : 0),
-                            tint: reposted.contains(post.id) ? CheinColor.success : CheinPaper.ink2,
-                            label: CheinCopy(zh: "转发", en: "Repost")
+                            count: L08PostActRules.repostCount(post, sample: reposted),
+                            tint: L08PostActRules.reposted(post, sample: reposted) ? CheinColor.textPrimary : CheinPaper.ink2,
+                            label: CheinCopy(zh: "转发", en: "Repost"),
+                            busy: postActs.busy(.repost(!L08PostActRules.reposted(post, sample: reposted)), postID: post.id)
                         ) {
-                            if reposted.contains(post.id) {
+                            if live != nil {
+                                if L08PostActRules.reposted(post, sample: reposted) { livePostAct(.repost(false), post) } else { sheet = .repost(post.id) }
+                            } else if reposted.contains(post.id) {
                                 reposted.remove(post.id)
                                 session.say(CheinCopy(zh: "已取消转发", en: "Repost canceled"))
                             } else {
@@ -1324,9 +1357,10 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
     }
 
-    private func postAction(symbol: String, count: Int, tint: Color, label: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func postAction(symbol: String, count: Int, tint: Color, label: CheinCopy, busy: Bool = false, counted: Bool = true,
+                            action: @escaping () -> Void) -> some View {
         Button {
-            guard !holdLock else { return }
+            guard !holdLock, !busy else { return }
             action()
         } label: {
             HStack(spacing: CheinRadius.xs / 2) {
@@ -1340,15 +1374,27 @@ struct ClubDetailPage: View {
             }
             .font(.chein(.subhead))
             .foregroundStyle(tint)
+            .opacity(busy ? 0.5 : 1)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
-        .accessibilityValue(Text("\(count)"))
+        .accessibilityValue(Text(counted ? "\(count)" : ""))
+        .accessibilityAddTraits(busy ? .updatesFrequently : [])
     }
 
-    private func comments(for post: L08Post) -> some View {
+    @ViewBuilder private func comments(for post: L08Post) -> some View {
+        if live != nil {
+            L08PostTalkComments(
+                model: talk, clubID: talkClub, postID: post.id, joined: role.joined, manage: role.manage,
+                say: { (copy: CheinCopy) in session.say(copy) },
+                signIn: { session.open(CheinLink.to("login")) },
+                askDelete: { (comment: L08TalkComment) in confirmDeleteLiveComment(postID: post.id, comment: comment) },
+                report: { (comment: L08TalkComment) in askReport(title: CheinCopy(zh: "举报评论", en: "Report comment"),
+                                                                  target: Int(comment.id).map { CheinReportTarget.clubPostComment(id: $0) }) }
+            )
+        } else {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if post.comments.isEmpty {
                 L08Text(copy: CheinCopy(zh: "还没有评论，来抢沙发", en: "No comments yet. Be the first"), style: .footnote, color: CheinPaper.ink2)
@@ -1419,6 +1465,21 @@ struct ClubDetailPage: View {
                 L08Text(copy: CheinCopy(zh: "加入俱乐部后可评论", en: "Join the club to comment"), style: .footnote, color: CheinPaper.ink3)
             }
         }
+        }
+    }
+
+    private func confirmDeleteLiveComment(postID: String, comment: L08TalkComment) {
+        session.ask(L08Dialog(
+            title: CheinCopy(zh: "删除这条评论？", en: "Delete this comment?"),
+            message: CheinCopy(zh: "删除后无法恢复", en: "Can't be recovered after deletion"),
+            confirmTitle: CheinCopy(zh: "删除", en: "Delete"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: {
+                talk.delete(clubID: talkClub, postID: postID, commentID: comment.id,
+                            say: { (copy: CheinCopy) in session.say(copy) }, signIn: { session.open(CheinLink.to("login")) })
+            }
+        ))
     }
 
     @ViewBuilder private var eventsPane: some View {
@@ -2240,6 +2301,9 @@ struct ClubDetailPage: View {
                 HStack(spacing: CheinRadius.xs) {
                     if live != nil {
                         stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: "\(eventRows.count) projects, open club management")) { go("club-workbench", params: clubParams) }
+                        if let numbers = L08ClubNumbersHook.source(owner: role.owner, clubID: live?.clubID) {
+                            L08ClubNumbersCells(clubID: numbers.clubID, pull: numbersPull, data: numbers.data)
+                        }
                     } else {
                         stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
                     }
@@ -2763,7 +2827,11 @@ struct ClubDetailPage: View {
             } else if let liveData, let live {
                 withAnimation(CheinMotion.press) { joinPhase = 1 }
                 Task { @MainActor in
-                    let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    // As 退出: a join without a readable answer is checked by a club read, so a landed join is not
+                    // offered again as 加入 (a second tap would be answered as a refusal).
+                    if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                       L08WriteCheck.landed(.join, fresh: fresh) { result = .done }
                     guard result == .done else {
                         withAnimation(CheinMotion.push) { joinPhase = 0 }
                         sayWrite(result)
@@ -2847,8 +2915,8 @@ struct ClubDetailPage: View {
                             }
                         },
                         busy: directorBusy != nil,
-                        roster: picksRoster,
-                        partlyFailed: picksRoster && rosterPartlyFailed
+                        partlyFailed: picksRoster && rosterPartlyFailed,
+                        onClose: { sheet = nil }
                     ) { activityID, next in
                         if picksRoster, let session = Int(activityID) {
                             openRosterSession(session)
@@ -2984,7 +3052,7 @@ struct ClubDetailPage: View {
                         }
                     }
                     if full || p.members || p.roles {
-                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people").text(lang)) {
+                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))").text(lang)) {
                             goAfterSheet("club-members", state: "manage", params: ["id": club.id])
                         }
                     }
@@ -3188,7 +3256,7 @@ struct ClubDetailPage: View {
         ]
         if fullManager || p.members || p.roles {
             rows.append(L08ChannelAdminRow(id: "members", title: CheinCopy(zh: "成员管理", en: "Member management"),
-                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people"), symbol: "person.2") {
+                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))"), symbol: "person.2") {
                 go("club-members", state: "manage", params: ["id": club.id])
             })
         }
@@ -3621,7 +3689,7 @@ struct ClubDetailPage: View {
             }
             L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
             L08Text(
-                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(memberCount) members"),
+                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(cheinCount(memberCount, "member", "members"))"),
                 style: .subhead,
                 color: ink
             )
@@ -3971,17 +4039,25 @@ struct ClubDetailPage: View {
 
     /// P.thread repost: the count is marked at once; the menu offers 转发 or 引用.
     private func repostSheet(_ id: String) -> some View {
-        L08DtMenuList(
-            title: nil,
-            items: afterClosing([
-                L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
-                    if !id.isEmpty { reposted.insert(id) }
-                    session.say(CheinCopy(zh: "已转发", en: "Reposted"))
-                },
-                L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
-                    go("post-compose", params: ["quote": id])
+        var items: [L08DtMenuItem] = [
+            L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
+                // Live: the server's answer decides (L08PostActions); samples keep the local toggle.
+                if live != nil {
+                    if let post = posts.first(where: { (row: L08Post) -> Bool in row.id == id }) { livePostAct(.repost(true), post) }
+                    return
                 }
-            ]),
+                if !id.isEmpty { reposted.insert(id) }
+                session.say(CheinCopy(zh: "已转发", en: "Reposted"))
+            }
+        ]
+        if L08PostActRules.quoteShown(live: live != nil) {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
+                go("post-compose", params: ["quote": id])
+            })
+        }
+        return L08DtMenuList(
+            title: nil,
+            items: afterClosing(items),
             close: { sheet = nil }
         )
     }
@@ -4021,7 +4097,10 @@ struct ClubDetailPage: View {
             guard busyKey == nil else { return }
             busyKey = "apply"
             Task { @MainActor in
-                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                // As 退出: an application without a readable answer is checked by a club read (pending = it landed).
+                if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                   L08WriteCheck.landed(.apply, fresh: fresh) { result = .done }
                 busyKey = nil
                 if result == .done { finishApply() } else { sayWrite(result) }
             }
@@ -4083,6 +4162,53 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// Live post actions (L08PostActions) for this club: hidden when the build or account may not send them.
+    private var postActsOpen: L08PostActionsOpen {
+        guard let liveData, let live else { return .closed }
+        return liveData.postActions(clubID: live.clubID)
+    }
+
+    /// One live like / repost / follow: a guest is offered sign-in; a second tap waits; the rows change only after
+    /// the server's answer; a lost answer reads the posts again; an answer for another account is dropped.
+    private func livePostAct(_ act: L08PostAct, _ post: L08Post, burstAfter: Bool = false) {
+        guard let liveData, let live else { return }
+        guard liveData.isSignedIn else {
+            session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            return
+        }
+        guard postActs.begin(act, postID: post.id) else { return }
+        let clubID: String = live.clubID
+        let scope = L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID)
+        Task { @MainActor in
+            let result: L08WriteResult = await L08PostActRun.send(act, postID: post.id, clubID: clubID, data: liveData)
+            postActs.end(act, postID: post.id, result: result)
+            guard scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+            withAnimation(CheinMotion.pop) {
+                posts = L08PostActRules.applying(result, act, postID: post.id, to: posts)
+                if burstAfter, case .done = result { burst = post.id }
+            }
+            switch L08PostActRules.notice(result, act) {
+            case .none:
+                break
+            case .say(let copy):
+                session.say(copy)
+            case .signIn:
+                session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            case .unconfirmed(let copy):
+                session.say(copy)
+                let fresh: [L08Post]? = await L08PostActRun.reread(clubID: clubID, data: liveData)
+                guard let fresh, scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+                withAnimation(CheinMotion.push) { posts = fresh }
+            }
+            if burstAfter, case .done = result {
+                try? await Task.sleep(for: .milliseconds(800))
+                withAnimation(CheinMotion.glass) {
+                    if burst == post.id { burst = nil }
+                }
+            }
+        }
+    }
+
     private func toggleLike(_ post: L08Post) {
         guard let index = posts.firstIndex(where: { $0.id == post.id }) else { return }
         withAnimation(CheinMotion.pop) {
@@ -4093,7 +4219,12 @@ struct ClubDetailPage: View {
 
     /// Double-tap on a post photo only ever likes (never unlikes) and shows a heart burst, as P.thread does.
     private func burstLike(_ post: L08Post) {
-        guard !holdLock, live == nil else { return }
+        guard !holdLock else { return }
+        if live != nil {
+            // Live: like (never unlike) through the server; the heart bursts only after its answer.
+            if !post.liked && postActsOpen.like { livePostAct(.like(true), post, burstAfter: true) }
+            return
+        }
         if let index = posts.firstIndex(where: { $0.id == post.id }), !posts[index].liked {
             withAnimation(CheinMotion.pop) {
                 posts[index].liked = true

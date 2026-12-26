@@ -50,8 +50,8 @@ class MyLikesLiveTests(unittest.TestCase):
 
     def test_stronghold_tab_only_with_samples(self):
         body = my_likes()
-        self.assertIn('if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }', body)
-        self.assertIn('let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes', body)
+        self.assertIn('if isLive && !nodesOffered { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }', body)
+        self.assertIn('let nodes: [L02Fav] = isLive ? (liveNodes ?? []) : L02Favs.nodes', body)
         self.assertIn('tab = min(max(index, 0), tabs.count - 1)', body)
 
     def test_all_loaded_only_when_true(self):

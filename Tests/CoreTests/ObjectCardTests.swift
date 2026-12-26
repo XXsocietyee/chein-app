@@ -274,6 +274,73 @@ final class ObjectCardTests: XCTestCase {
     }
 }
 
+/// allin3-02: cards after the newest 40 are reached, page after page.
+@MainActor private final class ObjectCardPagedReader: ObjectCardReading {
+    var scope = UUID()
+    let isConfigured = true, isAuthenticated = true
+    /// The cards the server holds, newest first; `total` as it sends it.
+    var held: [Int]
+    var total: Int?
+    var failingPage: Int?
+    var onPage: ((Int) -> Void)?
+    private(set) var pages: [Int] = []
+    init(count: Int, total: Int?) { held = Array(0..<count); self.total = total }
+    func list(category: ObjectCardCategory) async throws -> ObjectCardCollection { try await list(category: category, page: 1) }
+    func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection {
+        pages.append(page); onPage?(page)
+        if page == failingPage { throw APIError.httpStatus(503) }
+        let rows = held.dropFirst((page - 1) * ObjectCardService.pageSize).prefix(ObjectCardService.pageSize)
+        let json = "[" + rows.map { "{\"id\":\($0),\"title\":\"t\"}" }.joined(separator: ",") + "]"
+        let cards = try JSONDecoder().decode([ObjectCard].self, from: Data(json.utf8))
+        guard let total else { throw ObjectCardTotalUnknown(cards: cards) }
+        return try ObjectCardCollection(cards: cards, total: total)
+    }
+}
+@MainActor final class ObjectCardPagesTests: XCTestCase {
+    func testEveryPageIsReadUntilTheServersTotal() async throws {
+        let long = ObjectCardPagedReader(count: 95, total: 95)
+        let cards = try await long.everyCard(category: .all)
+        XCTAssertEqual(cards.map(\.id), (0..<95).map(String.init)); XCTAssertEqual(long.pages, [1, 2, 3])
+        let short = ObjectCardPagedReader(count: 40, total: 40)
+        let one = try await short.everyCard(category: .food)
+        XCTAssertEqual(one.count, 40); XCTAssertEqual(short.pages, [1])
+        let none = ObjectCardPagedReader(count: 0, total: 0)
+        let empty = try await none.everyCard(category: .food)
+        XCTAssertTrue(empty.isEmpty); XCTAssertEqual(none.pages, [1])
+    }
+    func testAWithheldTotalReadsOnWhileAPageIsFull() async throws {
+        let reader = ObjectCardPagedReader(count: 50, total: nil)
+        let cards = try await reader.everyCard(category: .all)
+        XCTAssertEqual(cards.count, 50); XCTAssertEqual(reader.pages, [1, 2])
+    }
+    func testACardThatMovedToTheNextPageIsListedOnce() async throws {
+        let reader = ObjectCardPagedReader(count: 60, total: 60)
+        reader.onPage = { if $0 == 2 { reader.held.insert(999, at: 0); reader.onPage = nil } }
+        let cards = try await reader.everyCard(category: .all)
+        XCTAssertEqual(Set(cards.map(\.id)).count, cards.count); XCTAssertEqual(cards.count, 60)
+    }
+    func testAPageThatBringsNothingNewEndsTheRead() async throws {
+        // The total also counts cards the server does not send.
+        let reader = ObjectCardPagedReader(count: 40, total: 52)
+        let cards = try await reader.everyCard(category: .all)
+        XCTAssertEqual(cards.count, 40); XCTAssertEqual(reader.pages, [1, 2])
+    }
+    func testALaterPageThatFailsIsAFailedReadAndAnotherAccountEndsIt() async throws {
+        let reader = ObjectCardPagedReader(count: 95, total: 95)
+        reader.failingPage = 2
+        do { _ = try await reader.everyCard(category: .all); XCTFail("a shorter list") } catch { XCTAssertEqual(error as? APIError, .httpStatus(503)) }
+        let switched = ObjectCardPagedReader(count: 95, total: 95)
+        switched.onPage = { if $0 == 2 { switched.scope = UUID() } }
+        do { _ = try await switched.everyCard(category: .all); XCTFail("two accounts") } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(switched.pages, [1, 2])
+    }
+    func testALongListStopsAtItsLimit() async throws {
+        let reader = ObjectCardPagedReader(count: 500, total: 500)
+        let cards = try await reader.everyCard(category: .all)
+        XCTAssertEqual(cards.count, 200); XCTAssertEqual(reader.pages, [1, 2, 3, 4, 5])
+    }
+}
+
 @MainActor private final class ObjectCardScriptedReader: ObjectCardReading {
     var scope = UUID()
     var isConfigured = true

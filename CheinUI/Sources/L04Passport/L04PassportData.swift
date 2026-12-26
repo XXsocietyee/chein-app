@@ -10,11 +10,17 @@ import CheinRoute
     /// False for guests: pages show their prototype `signed-out` state and the deferred sign-in.
     var l04SignedIn: Bool { get }
 
+    /// Counts the changes of the signed-in account; read in a page's body (Observation). A page opened before the
+    /// saved sign-in is back, or by the account before, reads again when it changes.
+    var l04AccountEpoch: Int { get }
+
     /// 漫游护照 totals (server summary: trips, shops, active days, distance).
     func l04Summary() async -> CheinLoad<L04LiveSummary>
 
     /// 漫游记录: this account's server roam history plus settled walks on this device it does not list yet, newest first.
     func l04History() async -> CheinLoad<L04LiveHistory>
+    /// 加载更多: the server walks older than `before` (`L04LiveHistory.nextBefore`).
+    func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory>
 
     /// 月度回顾: up to three Shanghai months, newest first ("yyyy-MM"), the current month first.
     func l04RecapMonths() -> [String]
@@ -50,6 +56,13 @@ import CheinRoute
     func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange
     /// 保存到相册: the received ticket picture, add-only Photos permission, only on an explicit tap.
     func l04CityStampSavePhoto(picture: String) async -> L04LiveWrite
+}
+
+extension L04PassportData {
+    /// A provider whose account never changes while a page is open (samples, fixtures, tests).
+    public var l04AccountEpoch: Int { 0 }
+    /// A provider that lists every walk at once never sends a `nextBefore`, so it is never asked for more.
+    public func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> { .empty }
 }
 
 public enum L04LiveStampCreate: Sendable, Equatable {
@@ -143,10 +156,20 @@ public struct L04LiveHistory: Sendable, Equatable {
     public var runs: [L04LiveRun]
     /// A walk on this device is unfinished or its finish is still pending.
     public var walkInProgress: Bool
+    /// The server's cursor when older walks are left unread; nil once the last page was read.
+    public var nextBefore: String?
+    /// The server walks were read, this phone's own records were not: the page says so (`local`).
+    public var localUnread: Bool
 
-    public init(runs: [L04LiveRun], walkInProgress: Bool) {
+    public init(runs: [L04LiveRun], walkInProgress: Bool, nextBefore: String? = nil, localUnread: Bool = false) {
         self.runs = runs
         self.walkInProgress = walkInProgress
+        self.nextBefore = nextBefore
+        self.localUnread = localUnread
+    }
+
+    /// The page state of a read that lists walks.
+    var listState: String { localUnread ? "local" : "normal"
     }
 }
 

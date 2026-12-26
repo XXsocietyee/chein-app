@@ -59,22 +59,65 @@ import SwiftUI
 
     func rememberContractCode(_ code: String) { contractSMSCode = code }
 
+    /// deletion-1226: the delete page's own sender. `AccountPublishContractLane` has no installer since 12-16, and the
+    /// coordinator's own calls know only the first method the server names, never WeChat: an account without a phone
+    /// that has WeChat could not be deleted. An SMS account keeps the coordinator's calls.
+    struct ContractSender {
+        let baseURL: () -> URL?
+        let token: () -> String?
+        let send: (URLRequest) async throws -> (Data, Int)
+    }
+    var contractSender: ContractSender?
+    /// The agreed precheck chose WeChat or Apple through `contractSender`: apply goes the same way.
+    private var ownSenderProof = false
+    private static let installedLane = ContractSender(
+        baseURL: { AccountPublishContractLane.baseURL }, token: { AccountPublishContractLane.token },
+        send: { try await AccountPublishContractLane.send($0) })
+    private var readLane: ContractSender? {
+        if AccountPublishContractLane.isInstalled { return Self.installedLane }
+        return coordinator.deregistrationOriginalRevision == nil ? contractSender : nil
+    }
+    private var applyLane: ContractSender? {
+        if AccountPublishContractLane.isInstalled { return Self.installedLane }
+        return ownSenderProof ? contractSender : nil
+    }
+
+    /// True when this phone proves the account with WeChat or Apple and the page moved on. False: nothing changed, the
+    /// coordinator's precheck runs as before (SMS, a blocked account, no answer).
+    private func precheckOtherProof(documentRead: Bool, explicitAgreement: Bool, intent: AccountDeregistrationIntent) async -> Bool {
+        ownSenderProof = false
+        contractApplyMethod = nil
+        guard let lane = readLane, let baseURL = lane.baseURL(), coordinator.beginContractWrite(intent: intent) else { return false }
+        defer { coordinator.endContractWrite() }
+        guard let request = try? AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: lane.token()),
+              let (data, _) = try? await lane.send(request),
+              let precheck = AccountPublishMPContract.deregisterPrecheck(from: data, phoneCan: proofMethods),
+              precheck.verificationMethod == AccountDeleteProofMethod.wechatApp.rawValue
+                || precheck.verificationMethod == AccountDeleteProofMethod.apple.rawValue else { return false }
+        coordinator.adoptContractPrecheck(precheck, documentRead: documentRead, explicitAgreement: explicitAgreement, intent: intent)
+        guard coordinator.state.step == .verify else { return false }
+        contractApplyMethod = precheck.sendsMethod ? precheck.verificationMethod : nil
+        ownSenderProof = true
+        return true
+    }
+
     /// r8 B-DR-04b (MP utils/deregister-flow.js:137-176): the notice step runs the read-only precheck on entry, so
     /// blockers show before 我已阅读并理解注销后果. Nothing is recorded; the agreed precheck still runs on 下一步.
     @Published private(set) var entryPrecheck: AccountPublishMPContract.DeregisterPrecheck?
     @Published private(set) var entryPrecheckLoading = false
     func entryPrecheckOnContract() async {
-        guard AccountPublishContractLane.isInstalled, let baseURL = AccountPublishContractLane.baseURL, !entryPrecheckLoading else { return }
+        guard let lane = readLane, let baseURL = lane.baseURL(), !entryPrecheckLoading else { return }
         entryPrecheckLoading = true
         defer { entryPrecheckLoading = false }
-        guard let request = try? AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: AccountPublishContractLane.token),
-              let (data, _) = try? await AccountPublishContractLane.send(request) else { return }
+        guard let request = try? AccountPublishMPContract.deregisterPrecheckRequest(baseURL: baseURL, token: lane.token()),
+              let (data, _) = try? await lane.send(request) else { return }
         entryPrecheck = AccountPublishMPContract.deregisterPrecheck(from: data, phoneCan: proofMethods)
     }
     var entryBlockers: [String] { entryPrecheck?.blockers.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? [] }
 
     func precheckOnContract(documentRead: Bool, explicitAgreement: Bool, expectedConsentVersion: String?, intent: AccountDeregistrationIntent) async {
         guard AccountPublishContractLane.isInstalled else {
+            if await precheckOtherProof(documentRead: documentRead, explicitAgreement: explicitAgreement, intent: intent) { return }
             await coordinator.precheckAndAgree(documentRead: documentRead, explicitAgreement: explicitAgreement, expectedConsentVersion: expectedConsentVersion, recordConsent: false, intent: intent)
             return
         }
@@ -115,7 +158,7 @@ import SwiftUI
     /// st-wechat-reconfirm: `stillOpen` is checked before anything is sent with a WeChat code (consent and apply).
     func applyOnContract(recordNoticeConsent: Bool, expectedConsentVersion: String?, intent: AccountDeregistrationIntent,
                          stillOpen: () -> Bool = { true }) async {
-        guard AccountPublishContractLane.isInstalled else {
+        guard let lane = applyLane else {
             await coordinator.apply(explicitlyConfirmed: true, recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
             return
         }
@@ -132,8 +175,10 @@ import SwiftUI
             await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
             return
         }
+        let credential = lane.token()
         let consented = await coordinator.prepareContractApplyConsent(recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
-        guard consented, let baseURL = AccountPublishContractLane.baseURL else { return }
+        // Another account signed in while the agreement was recorded: nothing is sent.
+        guard consented, let baseURL = lane.baseURL(), credential != nil, lane.token() == credential else { return }
         if wxCode != nil, !stillOpen() {
             contractApplyRequestID = UUID().uuidString.lowercased()
             await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
@@ -141,8 +186,8 @@ import SwiftUI
         }
         do {
             let request = try AccountPublishMPContract.deregisterApplyRequest(baseURL: baseURL, requestID: contractApplyRequestID, smsCode: smsCode,
-                wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: AccountPublishContractLane.token)
-            let (data, _) = try await AccountPublishContractLane.send(request)
+                wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: credential)
+            let (data, _) = try await lane.send(request)
             let outcome = AccountPublishMPContract.deregisterApply(from: data)
             // st-account-delete: a DEREGISTER_APPLE_* / WECHAT_APP refusal also renews requestId (below); the next
             // submit fetches a new nonce and opens a new Apple request because the proof is cleared on adopt.

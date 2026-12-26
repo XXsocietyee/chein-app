@@ -1,5 +1,6 @@
 import CheinRoute
 import Foundation
+import L09ClubOffice
 import XCTest
 @testable import Questify
 
@@ -132,6 +133,79 @@ private final class CooperationWire: HTTPTransport {
         let second = page(h)
         await h.session.logout()
         XCTAssertNotEqual(page(h), second)
+    }
+
+    /// An expiry keeps what this phone holds for the member (unsent head counts, seen photos) until somebody else signs in,
+    /// also when the app was closed in between.
+    func testAnotherPersonAfterAnExpiryFindsNoCopiesOfTheFirst() async throws {
+        let counts = LeadGroupOutboxStore.prefix + "7.expired"
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: counts) }
+        for restarts in [false, true] {
+            let h = try await harness()
+            UserDefaults.standard.set(Data("{}".utf8), forKey: counts)
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+            XCTAssertNil(h.session.account)
+            await signIn(h, id: 7)
+            XCTAssertNotNil(UserDefaults.standard.object(forKey: counts), "the same person keeps the unsent work")
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+            var next = h
+            if restarts {
+                next = Harness(root: h.root, session: h.root.makeSession(), vault: h.vault, wire: h.wire)
+                await next.session.bootstrap()
+                XCTAssertNil(next.session.account)
+            }
+            await signIn(next, id: 8)
+            XCTAssertNil(UserDefaults.standard.object(forKey: counts), "restarts: \(restarts)")
+            await next.session.logout()
+            XCTAssertNil(next.session.lastMemberID)
+        }
+    }
+
+    private enum Change: CaseIterable { case signOutThenOther, expiryThenOther, expiryThenSame }
+
+    private func run(_ change: Change, _ h: Harness) async {
+        if change == .signOutThenOther {
+            await h.session.logout()
+        } else {
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+        }
+        XCTAssertNil(h.session.account)
+    }
+
+    /// What one member answered or chose is asked again of the next one; the same person after an expiry keeps it.
+    func testAnswersOfOneMemberNeverCountForTheNext() async throws {
+        let defaults = UserDefaults.standard, keys = DeletedAccountLocalData.memberAnswerKeys
+        XCTAssertEqual(Set(keys), ["roamLivePurposeAcceptedV1", "hiddenStampIDsV1", "l01.userBg"])
+        addTeardownBlock { for key in keys { UserDefaults.standard.removeObject(forKey: key) } }
+        for change in Change.allCases {
+            let h = try await harness()
+            for key in keys { defaults.set("answered", forKey: key) }
+            await run(change, h)
+            let same = change == .expiryThenSame
+            await signIn(h, id: same ? 7 : 8)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, same, "\(change) \(key)") }
+            await h.session.logout()
+        }
+    }
+
+    /// QA1226-D-06: region and dial code go at a sign-out and for another person. An expiry alone keeps them.
+    func testTheMarketHintsGoWithTheMember() async throws {
+        let defaults = UserDefaults.standard
+        let keys = [UserMarketMemory.accountRegionKey, UserMarketMemory.signInDialCodeKey]
+        addTeardownBlock { for key in keys { UserDefaults.standard.removeObject(forKey: key) } }
+        for change in Change.allCases {
+            let h = try await harness()
+            defaults.set("US", forKey: keys[0]); defaults.set("+1", forKey: keys[1])
+            await run(change, h)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, change != .signOutThenOther, "\(change) \(key)") }
+            let same = change == .expiryThenSame
+            await signIn(h, id: same ? 7 : 8)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, same, "\(change) \(key)") }
+            await h.session.logout()
+        }
     }
 
     func testDecliningGoesOnAsAGuestWithoutAnotherPrompt() async throws {

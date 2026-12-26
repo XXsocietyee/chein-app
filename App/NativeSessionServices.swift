@@ -15,6 +15,12 @@ import SwiftUI
     func body(content: Content) -> some View {
         chain4(chain3(chain2(chain1(content))))
             .offlineCapsule(reachability)
+            .modifier(SessionOfflineQueueDrop(session: session)) // allin10 offline: queued writes dropped unsent, no banner
+            // allin9 root (8): the session's photo picker presents from here, as from the old root (b5040145e). Without it
+            // 换头像 on profile-edit and the chat's photo picker fail before the system picker opens.
+            .background {
+                if session.account != nil { RetainedImagePresenterHost(host: session.retainedImagePickerHost).frame(width: 0, height: 0) }
+            }
             .onAppear {
                 reachability.start()
                 #if DEBUG

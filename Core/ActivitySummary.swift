@@ -27,6 +27,8 @@ public struct ActivitySummary: Decodable, Equatable, Identifiable {
     public let likeState: ActivityLikeState
     /// MP index.js:1077 `distance` (metres) on the 附近活动 list; nil when the payload omits it or it is not positive.
     public let distanceMeters: Double?
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     enum CodingKeys: String, CodingKey {
         case id, name, description, imgUrl, addressName, address, minAmout
         case startDate, endDate, latitude, longitude, productType, topicId, isLiked, sysCategoryList
@@ -35,6 +37,7 @@ public struct ActivitySummary: Decodable, Equatable, Identifiable {
     public init(from decoder: Decoder) throws {
         let c=try decoder.container(keyedBy:CodingKeys.self)
         id=try c.decode(Int.self,forKey:.id)
+        placeTime = PlaceTimeFields(lenient: decoder)
         guard id > 0 else { throw APIError.malformedResponse }
         // K2: cms_activity.name is nullable (`DEFAULT NULL`); one unnamed row must not fail the whole list.
         name=try c.decodeIfPresent(String.self,forKey:.name) ?? ""

@@ -383,6 +383,7 @@
         "PersonalLocationShareCoreLocationSourceTests",
         "PersonalLocationShareNormalEntryTests",
         "PhotoLibraryAndCameraPermissionSectionViewTests",
+        "PlaceTimeLiveTests",
         "PlayBranchHistoryAppTests",
         "PlayBranchHistoryFixtureHandshakeTests",
         "PlayExperiencePresentationMountTests",

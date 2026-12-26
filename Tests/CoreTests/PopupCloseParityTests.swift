@@ -147,6 +147,52 @@ final class PopupCloseParityTests: XCTestCase {
         XCTAssertEqual(transport.requests.last?.url?.path, "/api/official/signup-command")
     }
 
+    /// allin7 organizer (4): ApiOfficialEventController.command answers `AjaxResult.success(receipt)`, so `data` is the
+    /// receipt. A clear refusal keeps the server's `msg`; an infrastructure answer stays unknown.
+    @MainActor
+    func testAttendanceCommandReadsTheServersReceiptAndKeepsARefusalSentence() async throws {
+        let rid = "0123456789abcdef0123456789abcdef"
+        var answer = #"{"code":200,"msg":"操作成功","data":{"requestId":"0123456789abcdef0123456789abcdef","state":"APPLIED","message":"原请求已执行"}}"#
+        let transport = StubHTTPTransport { _ in (Data(answer.utf8), 200) }
+        let service = OfficialAttendanceService(configuration: baseConfig, transport: transport)
+        let code = String(repeating: "a1", count: 32)
+
+        let applied = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credentialCode": code],
+                                                    token: "Bearer token-xyz", requestId: rid)
+        XCTAssertEqual(applied, OfficialOrganizerReceipt(requestId: rid, state: .applied, message: "原请求已执行"))
+
+        answer = #"{"code":200,"data":{"requestId":"0123456789abcdef0123456789abcdef","state":"REJECTED","message":"签到码无效"}}"#
+        let rejected = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credentialCode": code],
+                                                     token: "Bearer token-xyz", requestId: rid)
+        XCTAssertEqual(rejected?.state, .rejected)
+        XCTAssertEqual(rejected?.message, "签到码无效")
+
+        // Another request's receipt is no receipt of this one.
+        answer = #"{"code":200,"data":{"requestId":"ffffffffffffffffffffffffffffffff","state":"APPLIED"}}"#
+        let foreign = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credentialCode": code],
+                                                    token: "Bearer token-xyz", requestId: rid)
+        XCTAssertNil(foreign)
+
+        answer = #"{"code":500,"msg":"无官方发布权限"}"#
+        do {
+            _ = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credentialCode": code],
+                                              token: "Bearer token-xyz", requestId: rid)
+            XCTFail("a refusal throws")
+        } catch let refusal as OfficialAttendanceCommandRefusal {
+            XCTAssertEqual(refusal.message, "无官方发布权限")
+        }
+
+        for unknown in [#"{"code":500,"msg":"系统繁忙","errorCode":"UPSTREAM_UNAVAILABLE","retryable":true}"#,
+                        #"{"code":500,"msg":"系统繁忙","errorCode":"INTERNAL_ERROR"}"#,
+                        #"{"code":500,"msg":"稍后再试","retryable":true}"#] {
+            answer = unknown
+            let result = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credentialCode": code],
+                                                       token: "Bearer token-xyz", requestId: rid)
+            XCTAssertNil(result, unknown)
+        }
+        XCTAssertEqual(transport.requests.count, 7)
+    }
+
     func testChinaReviewedRouteGrantsForPopupCloseRoutesAndMoneySwitchClosure() {
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/beta/graduate"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/transfer-to-club"))

@@ -19,6 +19,25 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     return .ready(content)
 }
 
+// MARK: The server's sentence
+
+/// The Chinese page keeps the server's sentence, the English page shows its own line for a Chinese one.
+@MainActor @Test func englishPagesNeverShowTheServersChinese() {
+    let own = CheinCopy(zh: "转赠失败", en: "Couldn't transfer")
+    let chinese = L05ServerLine.copy(" 该席位已被转赠 ", or: own)
+    #expect(chinese.zh == "该席位已被转赠")
+    #expect(chinese.en == "Couldn't transfer")
+    let english = L05ServerLine.copy("Seat taken", or: own)
+    #expect(english.zh == "Seat taken")
+    #expect(english.en == "Seat taken")
+    for empty in [nil, "", "  "] {
+        #expect(L05ServerLine.copy(empty, or: own).zh == "转赠失败")
+        #expect(L05ServerLine.copy(empty, or: own).en == "Couldn't transfer")
+    }
+    #expect(JourneySeatsLivePage.refusal("席位已满").zh == "席位已满")
+    #expect(JourneySeatsLivePage.refusal("席位已满").en == "Not accepted")
+}
+
 // MARK: Params
 
 @MainActor @Test func seatsReadOnlyAPlainRegistrationID() {
@@ -41,6 +60,9 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(JourneySeatsLivePage.htmlState(.signedOut) == "signed-out")
     #expect(JourneySeatsLivePage.htmlState(.denied(nil)) == "no-permission")
     #expect(JourneySeatsLivePage.htmlState(.failed) == "error")
+    #expect(JourneySeatsLivePage.htmlState(.unavailable) == "error")
+    #expect(JourneySeatsLivePage.closesInvite(.unavailable))
+    #expect(!JourneySeatsLivePage.keepsContent(.unavailable))
     #expect(JourneySeatsLivePage.htmlState(lobby()) == "normal")
     #expect(JourneySeatsLivePage.htmlState(lobby { $0.showsParty = false }) == "solo")
     #expect(JourneySeatsLivePage.htmlState(lobby { $0.unconfirmed = true }) == "invite-unknown")
@@ -69,6 +91,35 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     guard case .ready(let content) = lobby({ $0.actionError = "席位已满" }) else { return }
     #expect(JourneySeatsLivePage.note(content)?.zh == "席位已满")
     #expect(JourneySeatsLivePage.note(L05SeatsContent()) == nil)
+}
+
+@MainActor @Test func aRefusalDoesNotStopTheNextInvitation() {
+    func asks(_ edit: (inout L05SeatsContent) -> Void) -> Bool {
+        guard case .ready(let content) = lobby(edit) else { return false }
+        return JourneySeatsLivePage.asksForLink(content)
+    }
+    #expect(asks { _ in })
+    // 撤销失败 or 邀请失败 on the page: + asks again.
+    #expect(asks { $0.actionError = "撤销失败" })
+    // A held link is shared, an unclear invitation only looked up (查询结果).
+    #expect(!asks { $0.hasInviteLink = true })
+    #expect(!asks { $0.unconfirmed = true })
+}
+
+@MainActor @Test func theInviteSheetNeverWaitsForNothing() {
+    typealias Page = JourneySeatsLivePage
+    // The friend took the seat: the link is used and no new one was asked for.
+    #expect(Page.closesInvite(lobby()))
+    #expect(Page.closesInvite(.signedOut))
+    #expect(Page.closesInvite(.denied(nil)))
+    #expect(Page.closesInvite(.missing))
+    // A link on its way or held, a line to read, a read that failed: the sheet stays.
+    #expect(!Page.closesInvite(lobby { $0.writing = true }))
+    #expect(!Page.closesInvite(lobby { $0.hasInviteLink = true }))
+    #expect(!Page.closesInvite(lobby { $0.unconfirmed = true }))
+    #expect(!Page.closesInvite(lobby { $0.actionError = "邀请失败" }))
+    #expect(!Page.closesInvite(.failed))
+    #expect(!Page.closesInvite(.loading))
 }
 
 @MainActor @Test func aFailedRefreshKeepsTheLobby() {
@@ -143,6 +194,9 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(L05SeatTransferForm.phone("13800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("+86 138-0000-1111") == "13800001111")
     #expect(L05SeatTransferForm.phone("0086 13800001111") == "13800001111")
+    // What the field leaves of a pasted number: digits only, up to 0086 and eleven more.
+    #expect(L05SeatTransferForm.phone("8613800001111") == "13800001111")
+    #expect(L05SeatTransferForm.phone("008613800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("12800001111") == nil)
     #expect(L05SeatTransferForm.phone("1380000111") == nil)
     #expect(L05SeatTransferForm.nameOK("小北"))

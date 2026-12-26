@@ -9,6 +9,7 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
@@ -17,11 +18,19 @@ struct JourneyXmasPage: View {
     @State private var liveCities: [String: L05JourneyXmasCity]?
     /// The live routes did not read (暂时无法查看圣诞路线).
     @State private var unavailable = false
+    /// This build has no route list to ask (no 重试 could help).
+    @State private var closed = false
+
+    /// Live, before the first answer: nobody knows yet whether a hunt topic is published, so no city can be opened.
+    private var reading: Bool { L05JourneyLive.data != nil && liveCities == nil }
 
     /// Hero block: `position:absolute; height:320px` from the top of the screen.
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + CheinRadius.xs / 4 }
     /// `.nav.clear` turns `hero-past` once the page scrolls 200 pt.
     private var past: Bool { offset < -L05XmsGap.heroPast }
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -37,13 +46,18 @@ struct JourneyXmasPage: View {
                             .frame(height: geo.size.height + top)
                             .frame(maxWidth: .infinity)
                         Group {
-                            if unavailable {
+                            if closed {
+                                L05Unavailable()
+                                    .frame(maxWidth: .infinity)
+                            } else if unavailable {
                                 unavailableBox
+                            } else if reading {
+                                L05InvSkeleton(kind: .list)
                             } else {
                                 content
                             }
                         }
-                        .padding(.top, top + CheinSpace.hit)
+                        .padding(.top, top + ownBar)
                     }
                     .background(
                         GeometryReader { proxy in
@@ -69,15 +83,21 @@ struct JourneyXmasPage: View {
     /// Live: the routes are published (the first route's topic reads), with per-city counts and cards on this device.
     private func load() async {
         guard let data = L05JourneyLive.data else { return }
-        switch await data.l05Xmas() {
+        let answer = await data.l05Xmas()
+        // Left the page while reading (a city was opened): a stopped read is no failure. It reads again on the way back.
+        guard !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             var byID: [String: L05JourneyXmasCity] = [:]
             for city in value.cities { byID[city.id] = city }
             liveCities = byID
             unavailable = false
+            closed = false
         case .empty:
             // The server publishes no hunt topic: the season is over. An old link opens 首页, not a dead page.
             L05XmasSeason.leave(rootTab: rootTab, l05: l05)
+        case .failed(let message) where message == L05JourneyLive.unavailable:
+            closed = liveCities == nil
         case .failed:
             // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试. A failed pull to refresh keeps the
             // grid on screen and says so once.
@@ -92,9 +112,10 @@ struct JourneyXmasPage: View {
             symbol: "map",
             title: CheinCopy(zh: "暂时无法查看圣诞路线", en: "Christmas routes unavailable"),
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-            boxed: true,
-            busy: true
+            boxed: true
         ) {
+            // Back to loading while the retry reads; the button is gone until the answer.
+            unavailable = false
             Task { await load() }
         }
         .frame(maxWidth: .infinity)
@@ -253,6 +274,7 @@ private var l05XmasSampleLit: Int { CheinData.samplesAllowed ? 2 : 0 }
 struct JourneyXmasCityPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -269,14 +291,34 @@ struct JourneyXmasCityPage: View {
     /// Live: the trees lit in this city, from the same read as the city grid (nil until it answers).
     @State private var liveLit: Int?
 
-    private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
-    /// The hunt opens on this city (`xmas-hunt` reads `city`; without it the hunt fell back to 上海).
-    /// Outside samples `xmas-hunt` hands back to journey-xmas (`L19Games/Catalog.swift` ~78), so the page offers no way
-    /// into it there: no 选择这条路线, no flip card, no resume row. The routes stay as information.
-    private var huntOpen: Bool { CheinData.samplesAllowed }
-    private var huntLink: String { CheinLink.to("xmas-hunt") + "?city=\(city.id)" }
+    /// Live: the city as the catalogue has it, with the published topic of each route (nil until it answers).
+    @State private var liveCity: L05City?
+    /// Live: the city did not read (暂时无法查看圣诞路线 with 重试).
+    @State private var cityFailed = false
+    /// Live: the route topic whose run the player paused.
+    @State private var unfinished: String?
+
+    private var hunt: (any L05XmasHuntData)? { CheinData.resolve(L05XmasHuntData.self) }
+    /// Live, before the city answers: the sample routes are other routes than the catalogue's, so none is drawn.
+    private var reading: Bool { hunt != nil && liveCity == nil }
+    private var city: L05City { liveCity ?? L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
+    /// 选择这条路线 and the flip card. Live: only for a route whose topic is published; it opens that topic's page.
+    /// Outside samples `xmas-hunt` hands back to journey-xmas (`L19Games/Catalog.swift` ~78), so it is never opened there.
+    private var huntOpen: Bool { hunt == nil ? CheinData.samplesAllowed : L05XmasWays.topic(route) != nil }
+    /// Samples: the hunt opens on this city (`xmas-hunt` reads `city`; without it the hunt fell back to 上海).
+    private var huntLink: String { L05XmasWays.topic(route) ?? CheinLink.to("xmas-hunt") + "?city=\(city.id)" }
+    /// The route of the paused run, only while this city has it.
+    private var unfinishedRoute: L05Route? {
+        guard let unfinished else { return nil }
+        return city.routes.first { $0.topicID == unfinished }
+    }
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(max(routeIndex, 0), max(city.routes.count - 1, 0))] }
+
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
 
     private var navCopy: CheinCopy {
         CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
@@ -312,19 +354,23 @@ struct JourneyXmasCityPage: View {
         }
         .overlay {
             if book {
-                L05DragSheet(
-                    full: true,
-                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection"),
-                    onDismiss: { book = false }
-                ) {
-                    L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                L05SheetHost(full: true, token: "book", onDismiss: { book = false }) {
+                    L05AlbTallSheet(title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection")) {
+                        L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                    }
                 }
             }
         }
         .l05PopAsk($ask)
         .l05Toast($toast)
         .onChange(of: state) { _, _ in paneTick += 1 }
-        .task { await checkSeason() }
+        // The paused run belongs to the account that was read for.
+        .onChange(of: accountEpoch) { _, _ in unfinished = nil }
+        // Again for another account, and on the way back from a topic or a play.
+        .task(id: accountEpoch) {
+            await checkSeason()
+            await loadCity()
+        }
     }
 
     /// Live: the city page opens only while the hunt is published; season over → 首页. The routes themselves are the
@@ -339,6 +385,31 @@ struct JourneyXmasCityPage: View {
         case .failed, .loading:
             break
         }
+    }
+
+    /// Live: the catalogue's city, then the paused run. A read again that fails keeps what is shown.
+    private func loadCity() async {
+        guard let hunt, !Task.isCancelled else { return }
+        let answer = await hunt.l05XmasCity(id: l05.cityID)
+        guard !Task.isCancelled else { return }
+        let topics: [String]
+        switch answer {
+        case .loaded(let value) where !value.routes.isEmpty:
+            liveCity = value
+            cityFailed = false
+            topics = value.routes.compactMap(\.topicID)
+        case .loaded, .empty:
+            state = "notfound"
+            return
+        case .failed:
+            cityFailed = liveCity == nil
+            return
+        case .loading:
+            return
+        }
+        let paused = await hunt.l05XmasUnfinished(topicIDs: topics)
+        guard !Task.isCancelled else { return }
+        unfinished = paused
     }
 
     /// The lit count the 图鉴 may show: samples in previews, the live count once read, else none (no number drawn).
@@ -362,10 +433,10 @@ struct JourneyXmasCityPage: View {
             let screen = geo.size.height + top + geo.safeAreaInsets.bottom
             ZStack(alignment: .top) {
                 L05XmsMap(
-                    routeCount: min(city.routes.count, 4),
+                    routeCount: reading ? 0 : min(city.routes.count, 4),
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
-                    topInset: top + CheinSpace.hit,
+                    topInset: top + ownBar,
                     // The pane now runs to the screen's bottom edge and its measured height holds the home-indicator inset.
                     bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2,
                     pick: pick
@@ -437,7 +508,31 @@ struct JourneyXmasCityPage: View {
 
     @ViewBuilder
     private var overview: some View {
-        if state == "resume" && huntOpen {
+        if reading {
+            if cityFailed {
+                L05Status(
+                    symbol: "map",
+                    title: CheinCopy(zh: "暂时无法查看圣诞路线", en: "Christmas routes unavailable"),
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                ) {
+                    cityFailed = false
+                    Task { await loadCity() }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                L05InvSkeleton(kind: .list)
+            }
+        } else {
+            routeList
+        }
+    }
+
+    @ViewBuilder
+    private var routeList: some View {
+        if let paused = unfinishedRoute {
+            liveResumeRow(paused)
+                .padding(.bottom, CheinRadius.s)
+        } else if state == "resume" && hunt == nil && huntOpen {
             resumeRow
                 .padding(.bottom, CheinRadius.s)
         }
@@ -477,11 +572,11 @@ struct JourneyXmasCityPage: View {
     private var resumeRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: CheinRadius.xs) {
-                resumeText
+                resumeText(resumeCopy)
                 resumeButtons
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                resumeText
+                resumeText(resumeCopy)
                 resumeButtons
             }
         }
@@ -490,10 +585,33 @@ struct JourneyXmasCityPage: View {
         .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
     }
 
-    private var resumeText: some View {
+    /// Live: the route of the paused run and 继续. The server names no tree, and 重新开始 belongs to the play itself.
+    private func liveResumeRow(_ route: L05Route) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                resumeText(route.name)
+                liveResumeButton(route)
+            }
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                resumeText(route.name)
+                liveResumeButton(route)
+            }
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.vertical, L05XmsGap.ten - L05XmsGap.tiny)
+        .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func liveResumeButton(_ route: L05Route) -> some View {
+        L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
+            if let play = L05XmasWays.play(route) { l05.open(play) }
+        }
+    }
+
+    private func resumeText(_ copy: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: L05XmsGap.hair) {
             L05Text(copy: CheinCopy(zh: "上次走到", en: "Last reached"), style: .caption, color: CheinColor.textTertiary)
-            L05Text(copy: resumeCopy, style: .footnote, weight: .bold)
+            L05Text(copy: copy, style: .footnote, weight: .bold)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -503,12 +621,12 @@ struct JourneyXmasCityPage: View {
             L05XmsSmallButton(title: CheinCopy(zh: "重新开始", en: "Start over")) {
                 ask = L05Ask(
                     title: CheinCopy(zh: "重新开始？", en: "Start over?"),
-                    message: CheinCopy(zh: "上次的进度会清空", en: "Your progress will be cleared"),
+                    message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
                     confirm: CheinCopy(zh: "重新开始", en: "Start over"),
                     destructive: true
                 ) { state = "normal" }
             }
-            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
+            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
                 l05.open(huntLink)
             }
         }
@@ -599,7 +717,7 @@ struct JourneyXmasCityPage: View {
             Group {
                 if huntOpen {
                     L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
-                        CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                        CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                             state = "normal"
                         }
                         CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) {
@@ -607,7 +725,7 @@ struct JourneyXmasCityPage: View {
                         }
                     }
                 } else {
-                    CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                         state = "normal"
                     }
                 }
@@ -618,16 +736,17 @@ struct JourneyXmasCityPage: View {
     }
 
     private var facts: [(CheinCopy, Bool)] {
-        var list: [(CheinCopy, Bool)] = [
-            (CheinCopy(
-                zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day."
-            ), false)
-        ]
+        var list: [(CheinCopy, Bool)] = []
+        if route.story > 0 {
+            list.append((CheinCopy(
+                zh: "故事约 \(L05Format.hours(route.story, .zh)) · 可中途暂停",
+                en: "Story about \(L05Format.hours(route.story, .en)) · pause any time"
+            ), false))
+        }
         if route.rests > 0 {
             list.append((CheinCopy(
-                zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                en: "\(route.rests) \(route.rests == 1 ? "place" : "places") where you can rest, use the restroom, and warm up"
+                zh: "\(route.rests) 处可歇脚",
+                en: "\(route.rests) \(route.rests == 1 ? "rest stop" : "rest stops")"
             ), false))
         }
         list.append((CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), false))
@@ -693,7 +812,7 @@ struct JourneyXmasCityPage: View {
 
     /// `.§flip`: 40 % black scrim (instant) + unfolding sweater card; any tap pushes xmas-hunt.
     private var flip: some View {
-        L05XmsTap(scale: 1, haptic: .medium) { l05.open(huntLink) } label: {
+        L05XmsTap(scale: 1, haptic: .medium) { depart() } label: {
             ZStack {
                 CheinColor.primaryText.opacity(0.4)
                 L05XmsFlipCard(
@@ -713,7 +832,15 @@ struct JourneyXmasCityPage: View {
 
     // MARK: actions
 
+    /// 出发. Live, the card is gone when the player comes back from the topic: the picked route stays.
+    private func depart() {
+        let link = huntLink
+        if hunt != nil { state = "picked" }
+        l05.open(link)
+    }
+
     private func pick(_ index: Int) {
+        guard !reading else { return }
         routeIndex = index
         if state == "picked" {
             paneTick += 1
@@ -743,6 +870,7 @@ fileprivate struct L05XmsBookSheet: View {
     var say: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -758,7 +886,8 @@ fileprivate struct L05XmsBookSheet: View {
                     .padding(.bottom, CheinRadius.s)
                 }
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3),
+                    // One tree a row at the accessibility sizes: a third of the width breaks the names inside words.
+                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3),
                     spacing: CheinRadius.xs
                 ) {
                     ForEach(Array(city.trees.enumerated()), id: \.offset) { index, tree in
@@ -766,13 +895,13 @@ fileprivate struct L05XmsBookSheet: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
-                    .padding(.horizontal, L05XmsGap.eighteen)
-                    .padding(.top, L05XmsGap.fourteen)
-                    .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
         }
         .scrollIndicators(.hidden)
+        .l05AlbSheetFoot {
+            CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
+        }
     }
 
     @ViewBuilder private func cell(_ tree: L05Tree, index: Int) -> some View {
@@ -803,7 +932,7 @@ fileprivate struct L05XmsBookSheet: View {
     private func card(_ tree: L05Tree, index: Int, lit: Bool, status: CheinCopy?) -> some View {
         VStack(spacing: 0) {
             Color.clear
-                .aspectRatio(1, contentMode: .fit)
+                .aspectRatio(typeSize.isAccessibilitySize ? 2 : 1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     ZStack {

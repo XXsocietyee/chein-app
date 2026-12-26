@@ -1,5 +1,7 @@
 #if DEBUG
+import CheinDesign
 import CheinRoute
+import Foundation
 import Testing
 @testable import L13Orders
 
@@ -77,5 +79,129 @@ import Testing
     order.goTickets()
     #expect(order.path.map(\.id) == ["order-detail", "ticket-detail", "ticket-wallet"])
     #expect(order.codeBlockReason(for: "gone") == L13Copy.focusMissing)
+}
+
+// MARK: QA-573 · the kept 票夹 list
+
+/// A wallet whose own read answers with `own` (the app's `walletOwn`); seats none.
+@MainActor private final class KeptWalletData: L13OrdersData {
+    var own: L13WalletOwn
+    init(own: L13WalletOwn) { self.own = own }
+    var access: L13Access { .allowed }
+    func orders() async -> CheinLoad<[L13Order]> { .empty }
+    func order(id: String) async -> CheinLoad<L13Order> { .empty }
+    func tickets() async -> CheinLoad<[L13Ticket]> { .empty }
+    func walletOwn() async -> L13WalletOwn { own }
+    func coupons() async -> CheinLoad<[L13Coupon]> { .empty }
+    func coupon(id: String) async -> CheinLoad<L13Coupon> { .empty }
+    func cancelOrder(id: String) async -> L13WriteResult { .needsSignIn }
+    func refundOrder(id: String) async -> L13WriteResult { .needsSignIn }
+    func entryCode(ticketID: String) async -> L13EntryCode { .unreachable }
+}
+
+private func keptTicket(_ id: String, title: String = "外滩夜行") -> L13Ticket {
+    L13Ticket(id: id, title: CheinCopy(zh: title, en: title), subtitle: CheinCopy(zh: "城市定向 · 外滩", en: "City Orienteering · 外滩"),
+              tag: nil, expiry: CheinCopy(zh: "03.26 10:48 前有效", en: "Valid until Mar 26, 10:48"), tone: .warn,
+              team: nil, orderID: id, locked: false, completed: false, noGame: false,
+              play: ["topicId": "31", "registrationId": id], eventID: nil, topicID: "31")
+}
+
+private func keptStore() -> (L13KeptWalletStore, URL) {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kept-wallet-" + UUID().uuidString, isDirectory: true)
+    return (L13KeptWalletStore(directory: folder), folder)
+}
+
+@Test func keptWalletBelongsToItsAccountAndServerOnly() {
+    let (store, folder) = keptStore()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    store.save([keptTicket("41")], accountID: 7, market: "cn")
+    #expect(store.load(accountID: 7, market: "cn")?.map(\.id) == ["41"])
+    #expect(store.load(accountID: 8, market: "cn") == nil)
+    #expect(store.load(accountID: 7, market: "global") == nil)
+    // A guest has no account: nothing is written or read.
+    store.save([keptTicket("42")], accountID: 0, market: "cn")
+    #expect(store.load(accountID: 0, market: "cn") == nil)
+    // Bytes of another account under this account's name are refused.
+    let other = L13KeptWallet.encode([keptTicket("43")], accountID: 8, market: "cn")
+    #expect(other.flatMap { L13KeptWallet.decode($0, accountID: 7, market: "cn") } == nil)
+}
+
+@Test func keptWalletGoesAtSignOut() {
+    let (store, folder) = keptStore()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    store.save([keptTicket("41")], accountID: 7, market: "cn")
+    store.save([keptTicket("51")], accountID: 9, market: "cn")
+    store.removeAll()
+    #expect(store.load(accountID: 7, market: "cn") == nil)
+    #expect(store.load(accountID: 9, market: "cn") == nil)
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+}
+
+@Test func anEmptyAnswerReplacesTheKeptList() {
+    let (store, folder) = keptStore()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    store.save([keptTicket("41")], accountID: 7, market: "cn")
+    store.save([], accountID: 7, market: "cn")
+    #expect(store.load(accountID: 7, market: "cn")?.isEmpty == true)
+}
+
+@Test func keptWalletStoresNoCodeTokenPlayOrSeat() throws {
+    let seat = L13Ticket(id: "seat-9005", title: CheinCopy(zh: "城市相机漫步", en: "城市相机漫步"), subtitle: CheinCopy(zh: "同伴席位", en: "Companion seat"),
+                         tag: nil, expiry: nil, tone: .ok, team: nil, orderID: "", locked: false, completed: false,
+                         noGame: false, seat: true)
+    let bytes = try #require(L13KeptWallet.encode([keptTicket("41"), seat], accountID: 7, market: "cn"))
+    let text = String(decoding: bytes, as: UTF8.self)
+    for word in ["code", "token", "qr", "phone", "registrationId", "play", "seat-9005"] {
+        #expect(!text.lowercased().contains(word.lowercased()), "kept file holds \(word)")
+    }
+    let back = try #require(L13KeptWallet.decode(bytes, accountID: 7, market: "cn"))
+    #expect(back.map(\.id) == ["41"])
+    #expect(back.first?.play.isEmpty == true)
+    #expect(back.first?.team == nil)
+    #expect(back.first?.title.zh == "外滩夜行")
+    #expect(back.first?.expiry?.en == "Valid until Mar 26, 10:48")
+}
+
+@Test func onlyAMissingConnectionCountsAsOffline() {
+    #expect(L13KeptWallet.isConnectionLoss(URLError(.notConnectedToInternet)))
+    #expect(L13KeptWallet.isConnectionLoss(URLError(.timedOut)))
+    #expect(!L13KeptWallet.isConnectionLoss(URLError(.cancelled)))
+    struct Refused: Error {}
+    #expect(!L13KeptWallet.isConnectionLoss(Refused()))
+}
+
+@MainActor @Test func offlineShowsTheKeptListReadOnly() async {
+    let data = KeptWalletData(own: L13WalletOwn(usable: [], upcoming: [], failure: "x", kept: [keptTicket("41")]))
+    let session = L13Session(data: data)
+    #expect(await session.l13LoadTickets(data) == "offline")
+    #expect(session.liveTickets?.map(\.id) == ["41"])
+    // A kept ticket from the store opens no play.
+    let (store, folder) = keptStore()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    store.save([keptTicket("41")], accountID: 7, market: "cn")
+    let read = store.load(accountID: 7, market: "cn") ?? []
+    #expect(read.allSatisfy { !session.opensRecord($0) })
+}
+
+@MainActor @Test func aServerRefusalNeverShowsTheKeptList() async {
+    // The app passes `kept` only for a missing connection; a refusal comes without it.
+    let refused = KeptWalletData(own: L13WalletOwn(usable: [], upcoming: [], failure: "登录已失效"))
+    let session = L13Session(data: refused)
+    #expect(await session.l13LoadTickets(refused) == "error")
+    #expect(session.liveTickets == nil)
+    // A read that came back never carries a kept list.
+    #expect(L13WalletOwn(usable: [], upcoming: [], failure: nil, kept: [keptTicket("41")]).kept == nil)
+    // An empty kept list has nothing for the gate: the error block with 重试.
+    let empty = KeptWalletData(own: L13WalletOwn(usable: [], upcoming: [], failure: "x", kept: []))
+    #expect(await L13Session(data: empty).l13LoadTickets(empty) == "error")
+}
+
+@MainActor @Test func aSuccessfulReadReplacesTheKeptDeck() async {
+    let data = KeptWalletData(own: L13WalletOwn(usable: [], upcoming: [], failure: "x", kept: [keptTicket("41")]))
+    let session = L13Session(data: data)
+    #expect(await session.l13LoadTickets(data) == "offline")
+    data.own = L13WalletOwn(usable: [], upcoming: [])
+    #expect(await session.l13LoadTickets(data) == "empty")
+    #expect(session.liveTickets?.isEmpty == true)
 }
 #endif

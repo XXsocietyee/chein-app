@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 
 // MARK: - club-director live: what the page shows for a desk (no SwiftUI, unit-tested)
@@ -90,7 +91,7 @@ public enum L09DirLivePlan {
     static func toolValue(_ tool: Tool, _ desk: L09DirDesk) -> CheinCopy? {
         switch tool {
         case .liveBoard:
-            return CheinCopy(zh: "\(desk.teams.count) 队", en: "\(desk.teams.count) teams")
+            return CheinCopy(zh: "\(desk.teams.count) 队", en: "\(cheinCount(desk.teams.count, "team", "teams"))")
         case .teams:
             let done = desk.teams.filter { $0.state == .completed }.count
             return CheinCopy(zh: "\(done) / \(desk.teams.count) 完成", en: "\(done) / \(desk.teams.count) done")
@@ -149,7 +150,7 @@ public enum L09DirLivePlan {
         let unsynced = desk.members.filter { $0.roleCode != nil && !$0.confirmed }.count
         var lines: [L09DirLine] = [
             L09DirLine(id: 0, title: CheinCopy(zh: "已组队", en: "Teams formed"),
-                       value: CheinCopy(zh: "\(desk.teams.count) 队 / \(people) 人", en: "\(desk.teams.count) teams / \(people)"))
+                       value: CheinCopy(zh: "\(desk.teams.count) 队 / \(people) 人", en: "\(cheinCount(desk.teams.count, "team", "teams")) / \(people)"))
         ]
         if !desk.members.isEmpty {
             lines.append(L09DirLine(id: 1, title: CheinCopy(zh: "角色已分配", en: "Roles assigned"), value: CheinCopy(zh: "\(assigned) 人", en: "\(assigned)")))
@@ -337,8 +338,8 @@ public enum L09DirLivePlan {
 
     static func preview(_ receivers: (people: Int, teams: Int?)?) -> CheinCopy {
         guard let receivers else { return CheinCopy(zh: "未选择", en: "None") }
-        guard let teams = receivers.teams else { return CheinCopy(zh: "\(receivers.people) 人", en: "\(receivers.people) people") }
-        return CheinCopy(zh: "\(receivers.people) 人 · \(teams) 队", en: "\(receivers.people) people · \(teams) teams")
+        guard let teams = receivers.teams else { return CheinCopy(zh: "\(receivers.people) 人", en: "\(cheinCount(receivers.people, "person", "people"))") }
+        return CheinCopy(zh: "\(receivers.people) 人 · \(teams) 队", en: "\(cheinCount(receivers.people, "person", "people")) · \(cheinCount(teams, "team", "teams"))")
     }
 
     // MARK: D9 活动复盘
@@ -360,7 +361,7 @@ public enum L09DirLivePlan {
                        value: CheinCopy(zh: "\(recap.normalCompleters) 人", en: "\(recap.normalCompleters)"), tone: .ok),
             L09DirLine(id: 2, title: CheinCopy(zh: "兜底完成", en: "Finished by fallback"),
                        value: CheinCopy(zh: "\(recap.fallbackCompleters) 人", en: "\(recap.fallbackCompleters)"), tone: .warn),
-            L09DirLine(id: 3, title: CheinCopy(zh: "未完成", en: "Not finished"), value: CheinCopy(zh: "\(open) 队", en: "\(open) teams"))
+            L09DirLine(id: 3, title: CheinCopy(zh: "未完成", en: "Not finished"), value: CheinCopy(zh: "\(open) 队", en: "\(cheinCount(open, "team", "teams"))"))
         ]
     }
 
@@ -403,7 +404,7 @@ public enum L09DirLivePlan {
         case .takeover: return CheinCopy(zh: "已接管", en: "Taken over")
         case .broadcast(let audience, _):
             guard let desk, let count = receivers(desk, audience: audience)?.people else { return CheinCopy(zh: "已发送", en: "Sent") }
-            return CheinCopy(zh: "已发送给 \(count) 人", en: "Sent to \(count) people")
+            return CheinCopy(zh: "已发送给 \(count) 人", en: "Sent to \(cheinCount(count, "person", "people"))")
         case .pauseStation(_, _, let plan):
             return plan ? CheinCopy(zh: "已按「兜底完成」处理", en: "Handled: Complete by fallback")
                 : CheinCopy(zh: "已按「暂停本站」处理", en: "Handled: Pause stop")
@@ -434,6 +435,13 @@ public enum L09DirLivePlan {
     /// One 15 s tick: read while the event runs and no write is open (a write or an unknown answer keeps its state).
     static func readsOnTick(_ desk: L09DirDesk?, write: L09DirWrite) -> Bool {
         polls(desk) && !locked(write)
+    }
+
+    /// A pull reads only when no write is on its way: while one is, the coordinator skips the read and answers at once,
+    /// and that answer would take the newer ticket and drop the write's own (the console would stay locked on 发送中).
+    /// The write's answer already carries the read that follows it.
+    static func pullReads(_ write: L09DirWrite) -> Bool {
+        write != .sending
     }
 
     /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the

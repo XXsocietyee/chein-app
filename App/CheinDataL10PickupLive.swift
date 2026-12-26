@@ -81,5 +81,123 @@ import L10Teams
 enum L10PickupLiveRegistration {
     static func register(_ session: AppSession, flags: ClubLoopFlags) {
         CheinData.register(L10PickupData.self, L10PickupLive(session: session, flags: flags))
+        // 项目 console for a club's owner and leaders (`L10ThemeConsoleData`, below).
+        CheinData.register(L10ThemeConsoleData.self, L10ThemeConsoleLive(session: session))
+    }
+}
+
+// MARK: - 项目 console (L10 `L10ThemeConsoleData`)
+
+/// The live 项目 console over the same governance reads the old console (`ClubGovernanceReadView`, topic overview)
+/// used: the club access check, the theme with its sessions, the manage stats and the sign-up trend by day.
+/// Reads only; prices, settlement, payout, pin and settings stay out.
+@MainActor final class L10ThemeConsoleLive: L10ThemeConsoleData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    /// The China host only (a US build has none), with a configured governance reader.
+    var themeConsoleAvailable: Bool {
+        guard let session else { return false }
+        return RegionalLaunchConfiguration.storefrontMarket == .china && session.clubGovernanceAccess.isConfigured
+    }
+
+    var themeConsoleAccount: String? {
+        guard let identity: ClubReadIdentity = session?.clubGovernanceAccess.identity,
+              let accountID: Int = identity.accountID, accountID > 0 else { return nil }
+        return "\(accountID)|\(identity.epoch)"
+    }
+
+    func themeConsole(clubID: Int, topicID: Int) async -> L10ThemeConsoleResult {
+        guard let session, clubID > 0, topicID > 0 else { return .failed(offline: false) }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
+        do {
+            let overview: ClubGovernanceSnapshot = try await access.read(.topicOverview, scope: scope, options: [:])
+            // Leaders only: the club's activity managers, or a session role on this theme (the old console's audience).
+            guard let permissions: ClubGovernancePermissions = overview.permissions,
+                  Self.leads(permissions, scope: scope) else { return .refused }
+            let stats: ClubGovernanceSnapshot = try await access.read(.topicStats, scope: scope, options: [:])
+            guard access.identity == identity else { return .failed(offline: false) }
+            return .loaded(Self.console(topicID: topicID, overview: overview.value, stats: stats.value))
+        } catch {
+            return Self.consoleFailure(error)
+        }
+    }
+
+    func themeSignupTrend(clubID: Int, topicID: Int) async -> L10ThemeTrendResult {
+        guard let session, topicID > 0 else { return .unavailable }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused }
+        do {
+            let trend: ClubParticipationTrend = try await access.readParticipationTrend(topicID: topicID, check: {})
+            guard access.identity == identity, trend.topicID == topicID else { return .failed(offline: false) }
+            return .loaded(trend.rows.map { (row: ClubParticipationTrend.Row) -> L10TrendDay in
+                L10TrendDay(date: row.date, count: row.count)
+            })
+        } catch {
+            if error is ClubParticipationTrendDenied { return .refused }
+            if let failure = error as? ClubGovernanceFailure {
+                switch failure {
+                case .notConfigured: return .unavailable
+                case .forbidden, .signedOut: return .refused
+                default: return .failed(offline: false)
+                }
+            }
+            return .failed(offline: error is URLError)
+        }
+    }
+
+    // MARK: mapping
+
+    private static func leads(_ permissions: ClubGovernancePermissions, scope: ClubGovernanceScope) -> Bool {
+        if permissions.allows("club:activity:read", scope: scope) { return true }
+        return permissions.eventAccesses.contains { (access: ClubGovernanceValue) -> Bool in
+            access["topicId"].int == scope.topicID
+        }
+    }
+
+    private static func console(topicID: Int, overview: ClubGovernanceValue, stats: ClubGovernanceValue) -> L10ThemeConsole {
+        let rawName: String = overview["name"].string ?? overview["title"].string ?? ""
+        let timezone: String? = overview["timezone"].string
+        let rows: [ClubGovernanceValue] = overview["activityList"].array ?? []
+        let sessions: [L10ThemeSession] = rows.compactMap { (row: ClubGovernanceValue) -> L10ThemeSession? in
+            guard let id: Int = row["id"].int, id > 0 else { return nil }
+            // The start at the session's place, as the old 接下来 list showed it.
+            let start: (date: String?, time: String?) = ClubTopicPlaceTime.start(
+                date: row["startDate"].string, time: row["startTime"].string, timezone: timezone)
+            let split: (date: String?, time: String?) = Self.split(start)
+            return L10ThemeSession(id: id, name: row["name"].string ?? "", date: split.date, time: split.time,
+                                   place: row["addressName"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        }
+        let numbers: L10ThemeNumbers = L10ThemeNumbers(
+            stops: Self.count(stats["nodeCount"]),
+            waitingCheckin: Self.count(stats["pendingVerifyCount"]),
+            checkedByMe: Self.count(stats["verifiedByMeCount"]))
+        return L10ThemeConsole(topicID: topicID, name: rawName.trimmingCharacters(in: .whitespacesAndNewlines),
+                               numbers: numbers, sessions: sessions)
+    }
+
+    /// `ClubTopicPlaceTime.start` gives either the two parts or one `yyyy-MM-dd HH:mm` text: always two parts here.
+    private static func split(_ start: (date: String?, time: String?)) -> (date: String?, time: String?) {
+        guard start.time == nil, let text: String = start.date, text.count >= 16 else { return start }
+        return (String(text.prefix(10)), String(text.dropFirst(11).prefix(5)))
+    }
+
+    /// A whole count of zero or more, or nil (never a guessed 0).
+    private static func count(_ value: ClubGovernanceValue) -> Int? {
+        guard let number: Double = value.number, number.isFinite, number >= 0,
+              number <= 9_007_199_254_740_991, let whole = Int(exactly: number) else { return nil }
+        return whole
+    }
+
+    private static func consoleFailure(_ error: Error) -> L10ThemeConsoleResult {
+        if error is URLError { return .failed(offline: true) }
+        if let failure = error as? ClubGovernanceFailure, failure == .forbidden || failure == .signedOut { return .refused }
+        if let api = error as? APIError, api == .unauthorized { return .refused }
+        return .failed(offline: false)
     }
 }

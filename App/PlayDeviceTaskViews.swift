@@ -50,6 +50,7 @@ import SwiftUI
                         }
                         if PlayArrivalAccuracy.isLow(accuracyMeters) { Text("playx.device.lowAccuracy").cyText(.meta).accessibilityIdentifier("playx.device.lowAccuracy") }
                         Button("playx.review") { onEvidence(.location(longitude: longitude, latitude: latitude, coordinateSystem: coordinateSystem, accuracyMeters: accuracyMeters, measuredAt: measuredAt), outputContext) }
+                            .frame(minHeight: CYSpacing.minTouchTarget)
                             .disabled(!model.canReviewOutput || coordinateSystem != "GCJ02").accessibilityIdentifier("playx.device.review")
                     case .photo(let bytes, _):
                         Text("playx.device.photoCaptured")
@@ -59,6 +60,7 @@ import SwiftUI
                             .disabled(!model.canUpload).accessibilityIdentifier("playhost.photo.upload")
                         if model.uploadedPhoto != nil {
                             Button("playx.review") { if let evidence = model.reviewedPhoto(expectedOutputID: outputID) { onEvidence(evidence, outputContext) } }
+                                .frame(minHeight: CYSpacing.minTouchTarget)
                                 .disabled(!model.canReviewOutput).accessibilityIdentifier("playhost.photo.review")
                         }
                     case .sample: Text("playx.device.motionCaptured")
@@ -73,6 +75,7 @@ import SwiftUI
                 // Games lead 12-24: 取消 only while a capture runs or a captured result waits.
                 if PlayDeviceTaskSection.hasSomethingToCancel(busy: model.busy, hasOutput: model.output != nil) {
                     Button("playx.cancel", role: .cancel) { model.cancel() }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
                 }
             } else {
                 // Merchant verification and task types this app cannot run: no 暂不可用 / 暂不支持 dead end.

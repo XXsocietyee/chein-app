@@ -30,6 +30,9 @@ struct L17TopicPreview: View {
     @State private var handedID = L17TplHandoff.themeID
     /// Live read (`L17TopicsData.l17Theme`) of the handed-off theme.
     @State private var livePhase = "loading"
+    /// 用这个模板 is on its way to the server; the page is on screen (an answer after leaving opens nothing).
+    @State private var copying = false
+    @State private var onScreen = false
 
     private var liveMode: Bool {
         L17Live.isLive && handedID != nil && L17Live.themeServerID(theme.id) != nil && session.pageState == "normal"
@@ -110,8 +113,35 @@ struct L17TopicPreview: View {
         }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)
-        .onAppear { L17LiveCache.chaptersKey = liveMode ? theme.id : nil }
+        .onAppear {
+            onScreen = true
+            L17LiveCache.chaptersKey = liveMode ? theme.id : nil
+        }
+        .onDisappear { onScreen = false }
         .task { await loadLive() }
+    }
+
+    /// 用这个模板: live, the server's copy first, then the editor on that draft (`L17ThemeUse`).
+    private func useTemplate() {
+        useTaps += 1
+        L17TplHandoff.themeID = theme.id
+        guard liveMode, let id = L17Live.themeServerID(theme.id), let provider = L17Live.provider else {
+            session.go("publish-topic", params: ["fromTemplate": theme.id])
+            return
+        }
+        guard !copying else { return }
+        copying = true
+        Task { @MainActor in
+            let result: L17ThemeUseResult = await provider.l17UseTheme(id: id)
+            copying = false
+            guard onScreen else { return }
+            switch L17ThemeUse.step(result) {
+            case .open(let params): session.go("publish-topic", params: params)
+            case .signIn: session.go(CheinLink.to("login"))
+            case .say(let line): session.report(line)
+            case .wait: break
+            }
+        }
     }
 
     /// proto zzz-r2-1219f-a.js topic-preview: the fanned deck of chapter stamps with the seal, the centred kicker and
@@ -159,15 +189,14 @@ struct L17TopicPreview: View {
                     Text(L17Copy("详情", "Details").text(lang))
                 }
                 .buttonStyle(L17TplGlassCapsuleStyle())
-                Button(action: {
-                    useTaps += 1
-                    L17TplHandoff.themeID = theme.id
-                    session.go("publish-topic", params: ["fromTemplate": theme.id])
-                }) {
-                    Text(L17Copy("用这个模板", "Use this template").text(lang))
+                if L17ThemeUse.shows(live: liveMode) {
+                    Button(action: useTemplate) {
+                        Text(L17Copy("用这个模板", "Use this template").text(lang))
+                    }
+                    .buttonStyle(CheinDockButtonStyle(.primary))
+                    .disabled(copying)
+                    .cheinHaptic(.medium, trigger: useTaps)
                 }
-                .buttonStyle(CheinDockButtonStyle(.primary))
-                .cheinHaptic(.medium, trigger: useTaps)
             }
             .padding(.horizontal, L17Metric.inset)
             .padding(.top, 10)

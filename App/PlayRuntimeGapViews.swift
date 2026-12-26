@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// The reason a play request gives back. Chinese shows the server's sentence; English, a code, a technical text and an
+/// empty reply show our own line.
+enum PlayServerReason {
+    static func line(_ message: String?, own: String, chinese: Bool) -> String {
+        chinese ? (PlayerSafeMessage.display(message) ?? own) : own
+    }
+    static func line(_ message: String?, own: String, locale: Locale) -> String {
+        line(message, own: own, chinese: AppLanguage.interfaceIsChinese(locale))
+    }
+    /// Nil when there is no sentence to show beside the page's own failure title.
+    static func sentence(_ message: String?, locale: Locale) -> String? {
+        AppLanguage.interfaceIsChinese(locale) ? PlayerSafeMessage.display(message) : nil
+    }
+}
+
+/// A text and its button side by side; one under the other at the accessibility text sizes.
+@MainActor struct PlayItemRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+        layout { content() }
+    }
+}
+
 /// games-1223 #2: the check's loader. Inside a List a view that draws no row never runs its `.task`, so the stop
 /// page (`PlayExperienceNodeView`) runs this from its stable list host and hands the result to the section.
 /// The id carries the binding: `playRuntimeGap` is nil until the topic is known, and without a route session the
@@ -10,16 +37,72 @@ import SwiftUI
     static func id(nodeID: Int, routeSessionID: Int?, arrived: Bool = false, binding: PlayRuntimeGapProduction?) -> ID {
         .init(nodeID: nodeID, routeSessionID: routeSessionID, arrived: arrived, binding: binding.map(ObjectIdentifier.init))
     }
+    /// Waits before a question that got no answer is asked again. Reads only; leaving the page or a new id ends it.
+    nonisolated static let pauses: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]
+
     /// Nil when there is no binding yet, the stop is done or the server offers no check. Nothing rolls locally.
-    static func load<Runtime>(nodeDone: Bool, encounter: (@MainActor () async -> JourneyCheckProblem?)?,
+    /// No answer (no network, a server fault) is not "no check": it is asked again, and what the page had stays.
+    /// `keeps`: a check that is not settled stays although the server no longer offers a new one.
+    static func load<Runtime>(nodeDone: Bool, shown: Runtime? = nil, keeps: @MainActor (Runtime) -> Bool = { _ in false },
+                              pauses: [Duration] = PlayCheckRuntimeLoader.pauses, ask: (@MainActor () async -> PlayCheckAnswer)?,
                               make: @MainActor (JourneyCheckProblem) -> Runtime?) async -> Runtime? {
-        guard let encounter, !nodeDone, let problem = await encounter(), !Task.isCancelled else { return nil }
-        return make(problem)
+        guard let ask, !nodeDone else { return nil }
+        var waits = pauses[...]
+        while true {
+            let answer = await ask()
+            guard !Task.isCancelled else { return nil }
+            switch answer {
+            case .check(let problem): return make(problem)
+            case .noCheck: return shown.flatMap { keeps($0) ? $0 : nil }
+            case .unread:
+                guard let wait = waits.popFirst() else { return shown }
+                do { try await Task.sleep(for: wait) } catch { return nil }
+            }
+        }
     }
     static func load(binding: PlayRuntimeGapProduction?, nodeID: Int, routeSessionID: Int?, nodeDone: Bool) async -> PlayCheckRuntime? {
         guard let binding else { return nil }
-        return await load(nodeDone: nodeDone, encounter: { await binding.encounterCheck(nodeID: nodeID) },
-                          make: { binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: $0) })
+        let key = Shown(binding: ObjectIdentifier(binding), owner: binding.ownerID, routeSessionID: routeSessionID, nodeID: nodeID)
+        let loaded = await load(nodeDone: nodeDone, shown: shown[key]?.runtime, keeps: isOpen, ask: { await binding.checkAnswer(nodeID: nodeID) },
+                                make: { binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: $0) })
+        if let loaded, binding.ownerID == key.owner { shown[key] = Kept(runtime: loaded) }
+        return loaded
+    }
+
+    /// Rolled but not settled, or its result not confirmed yet.
+    static func isOpen(_ runtime: PlayCheckRuntime) -> Bool {
+        runtime.unknown || runtime.loading || runtime.receipt?.settled == false
+    }
+
+    /// The last check of a stop, for one account and one run. The binding owns the runtime.
+    private struct Shown: Hashable { let binding: ObjectIdentifier; let owner: Int?; let routeSessionID: Int?; let nodeID: Int }
+    private struct Kept { weak var runtime: PlayCheckRuntime? }
+    private static var shown: [Shown: Kept] = [:]
+}
+
+/// What the server said about a stop's check. `unread`: no answer arrived, which says nothing about the check.
+enum PlayCheckAnswer: Equatable {
+    case check(JourneyCheckProblem), noCheck, unread
+
+    init(_ response: PlayRuntimeEnvelope) {
+        if response.ok { self = JourneyCheckProblem(encounter: response.data).map(PlayCheckAnswer.check) ?? .noCheck }
+        else { self = response.status >= 500 || (response.code ?? 500) >= 500 ? .unread : .noCheck }
+    }
+}
+
+extension PlayRuntimeGapProduction {
+    /// The read of `encounterCheck`, with a lost answer kept apart from "no check".
+    func checkAnswer(nodeID: Int) async -> PlayCheckAnswer {
+        guard nodeID > 0, let client = client() else { return .noCheck }
+        var query = ["topicId": String(topicID), "nodeId": String(nodeID)]
+        if let activityID { query["activityId"] = String(activityID) }
+        do {
+            return PlayCheckAnswer(try await client.get("api/play/encounter", query: query))
+        } catch PlayRuntimeError.unauthorized {
+            return .noCheck
+        } catch {
+            return .unread
+        }
     }
 }
 
@@ -41,6 +124,21 @@ import SwiftUI
     }
 
     private func c(_ en: String, _ zh: String) -> String { CYKitCopy(locale: locale)(en, zh) }
+
+    /// The distance to the line in the reader's language; `PlayCheckRuntime.marginText` is Chinese only.
+    static func marginText(_ receipt: JourneyCheckReceipt?, hidden: Bool, chinese: Bool) -> String {
+        if chinese { return PlayCheckRuntime.marginText(receipt, hidden: hidden) }
+        guard let receipt, !hidden, let total = receipt.total, let dc = receipt.dc else { return "" }
+        let diff = total - dc
+        return diff > 0 ? "Over by \(diff)" : diff == 0 ? "Exactly on the line" : "Short by \(-diff)"
+    }
+
+    /// Our own notes on an unconfirmed check start with 原检定 and speak of records; the player reads one short line.
+    static func reasonText(_ reason: String, unknown: Bool, chinese: Bool) -> String {
+        let own = unknown ? (chinese ? "结果未确认，请再次查询" : "Result not confirmed. Check again.")
+            : (chinese ? "本次检定未完成，请重试" : "The check didn’t go through. Try again.")
+        return PlayServerReason.line(reason.hasPrefix("原检定") ? nil : reason, own: own, chinese: chinese)
+    }
 
     @ViewBuilder private func card(_ model: PlayCheckRuntime) -> some View {
         let receipt = model.receipt
@@ -70,17 +168,16 @@ import SwiftUI
                             .foregroundStyle(success ? CYColor.successText : CYColor.warningText)
                             .accessibilityIdentifier("play.check.verdict")
                     }
-                    let margin = PlayCheckRuntime.marginText(receipt, hidden: model.detailsHidden)
+                    let margin = Self.marginText(receipt, hidden: model.detailsHidden, chinese: AppLanguage.interfaceIsChinese(locale))
                     if !margin.isEmpty { Text(verbatim: margin).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                    let nat = PlayCheckRuntime.natTag(receipt)
-                    if !nat.isEmpty, !model.detailsHidden { Text(verbatim: nat).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    if !model.detailsHidden, let nat = JourneyCheckNatTag.key(receipt.nat) { Text(nat).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                     if receipt.settled {
                         if !receipt.text.isEmpty { Text(verbatim: receipt.text).cyText(.body).foregroundStyle(CYColor.textSecondary) }
                         if !receipt.failCostLabel.isEmpty { Text(verbatim: receipt.failCostLabel).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                     }
                 }
                 if !model.disabledReason.isEmpty {
-                    Text(verbatim: model.disabledReason).cyText(.meta)
+                    Text(verbatim: Self.reasonText(model.disabledReason, unknown: model.unknown, chinese: AppLanguage.interfaceIsChinese(locale))).cyText(.meta)
                         .foregroundStyle(model.unknown ? CYColor.warningText : CYColor.dangerText)
                         .accessibilityIdentifier("play.check.reason")
                 }
@@ -245,11 +342,11 @@ import SwiftUI
                 safetyLine = nil
             case .refused(let line):
                 safetyRefused = true
-                safetyLine = localizedSafety("orient.safety.refused", fallback: line)
+                safetyLine = safetyText(refused: true, line)
                 checkingSafety = false
                 return
             case .retry(let line):
-                safetyLine = localizedSafety("orient.safety.retry", fallback: line)
+                safetyLine = safetyText(refused: false, line)
                 checkingSafety = false
                 return
             }
@@ -261,9 +358,11 @@ import SwiftUI
         onStart()
     }
 
-    private func localizedSafety(_ key: String, fallback: String) -> String {
-        let localized = appLocalized(String.LocalizationValue(key), locale: locale)
-        return localized == key ? fallback : localized
+    /// The reason is the server's in Chinese; English has its own line.
+    private func safetyText(refused: Bool, _ line: String) -> String {
+        let copy = CYKitCopy(locale: locale)
+        let own = refused ? copy("You can’t start this topic right now.", "现在不能开始这个主题") : copy("Couldn’t check. Try again.", "网络异常，请重试")
+        return PlayServerReason.line(line, own: own, locale: locale)
     }
 }
 
@@ -284,7 +383,8 @@ import SwiftUI
 
     func start(operation: String, contentID: String, costOption: Int?, choiceKey: String?, view: PlayWireValue,
                client: PlayRuntimeClient?, applied: @escaping @MainActor (PlayWireValue) async -> Void) async {
-        guard !busy, let client else { return }
+        guard !busy else { return }
+        guard let client else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
         if let pendingCommand { await send(pendingCommand, client: client, applied: applied); return }
         var selections: [String: PlayWireValue] = [:]
         if let costOption { selections["costOption"] = .integer(Int64(costOption)) }
@@ -294,7 +394,7 @@ import SwiftUI
             let read = await PlayThemeGameplayExchange.preview(client: client, view: view, operation: operation,
                 contentID: contentID, choices: selections)
             busy = false
-            guard let pack = read.pack else { error = read.error; return }
+            guard let pack = read.pack else { error = Self.previewError(read.error); return }
             preview = Preview(operation: operation, contentID: contentID, selections: selections, pack: pack)
             previewStale = false
             return
@@ -307,7 +407,9 @@ import SwiftUI
     /// `changeThemeRewardDiscard`: the player gives up part of this action's own new rewards, and the preview
     /// is read again with `discardRewards`. Until that read succeeds the old pack cannot be confirmed.
     func setDiscard(itemID: String, quantity: Int, view: PlayWireValue, client: PlayRuntimeClient?) async {
-        guard !busy, let client, let preview, let owner = preview.pack.owners.first(where: \.own),
+        guard !busy else { return }
+        guard let client else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
+        guard let preview, let owner = preview.pack.owners.first(where: \.own),
               let row = owner.rewards.first(where: { $0.itemId == itemID }) else { return }
         guard quantity >= 0, quantity <= row.quantity else {
             error = W8Text.t("放弃数量须为 0 到本次奖励数量之间的整数", "Give up a whole number from 0 to this reward’s quantity"); return
@@ -326,7 +428,8 @@ import SwiftUI
 
     /// 重新读取: after a failed read the discard choice is cleared and every reward is read again.
     func rereadPreview(view: PlayWireValue, client: PlayRuntimeClient?) async {
-        guard !busy, let client, let preview else { return }
+        guard !busy, let preview else { return }
+        guard let client else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
         var selections = preview.selections
         if previewStale { selections["discardRewards"] = nil }
         await reread(preview: preview, selections: selections, view: view, client: client)
@@ -337,13 +440,14 @@ import SwiftUI
         let read = await PlayThemeGameplayExchange.preview(client: client, view: view, operation: preview.operation,
             contentID: preview.contentID, choices: selections)
         busy = false
-        guard let pack = read.pack else { previewStale = true; error = read.error; return }
+        guard let pack = read.pack else { previewStale = true; error = Self.previewError(read.error); return }
         previewStale = false
         self.preview = Preview(operation: preview.operation, contentID: preview.contentID, selections: selections, pack: pack)
     }
 
     func confirmPreview(view: PlayWireValue, client: PlayRuntimeClient?, applied: @escaping @MainActor (PlayWireValue) async -> Void) async {
-        guard !busy, let client, let preview, !preview.pack.overflow, !previewStale else { return }
+        guard !busy, let preview, !preview.pack.overflow, !previewStale else { return }
+        guard let client else { error = appLocalized("i18nR3.actionFailed", locale: .current); return }
         var selections = preview.selections
         selections["previewVersion"] = .string(preview.pack.previewVersion)
         self.preview = nil
@@ -355,8 +459,13 @@ import SwiftUI
     func cancelPreview() { if !busy { preview = nil; previewStale = false } }
 
     func retry(client: PlayRuntimeClient?, applied: @escaping @MainActor (PlayWireValue) async -> Void) async {
-        guard !busy, let client, let pendingCommand else { return }
+        guard !busy, let pendingCommand else { return }
+        guard let client else { error = appLocalized("i18nR3.actionUnknownRetry", locale: .current); return }
         await send(pendingCommand, client: client, applied: applied)
+    }
+
+    private static func previewError(_ message: String) -> String {
+        PlayServerReason.line(message, own: W8Text.t("奖励预览加载失败，请重试", "The reward preview didn’t load. Try again."), chinese: W8Text.isChinese)
     }
 
     private func send(_ command: [String: PlayWireValue], client: PlayRuntimeClient,
@@ -369,9 +478,11 @@ import SwiftUI
             pendingCommand = nil; unknown = false
             await applied(receipt)
         case .rejected(let message):
-            pendingCommand = nil; unknown = false; error = message
+            pendingCommand = nil; unknown = false
+            error = PlayServerReason.line(message, own: appLocalized("i18nR3.actionFailed", locale: .current), chinese: W8Text.isChinese)
         case .notedUnknown(let message):
-            unknown = true; error = message
+            unknown = true
+            error = PlayServerReason.line(message, own: appLocalized("i18nR3.actionUnknownRetry", locale: .current), chinese: W8Text.isChinese)
         case .unknown:
             unknown = true; error = appLocalized("i18nR3.actionUnknownRetry", locale: .current)
         }

@@ -261,8 +261,8 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let sourceID: String
     public let isTopic: Bool
     public let name: String
-    /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, pendingPayment, cancelled, expired, refunding, refunded,
-    /// manualRefund, nonRefundable, unknown. The lane words it in both languages.
+    /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, passEnded, pendingPayment,
+    /// playStarted (a pass started with one tap), cancelled, activityCancelled, expired, refunding, refundReview, refunded, manualRefund, nonRefundable, unknown. The lane words it in both languages.
     public let state: String
     /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
     public let kind: String
@@ -296,8 +296,8 @@ public struct L12LiveRecord: Sendable, Hashable {
     public var tab: Int {
         switch state {
         case "notStarted", "passReady": return 1
-        case "inProgress": return 2
-        case "completed": return 3
+        case "inProgress", "playStarted": return 2
+        case "completed", "passEnded": return 3
         default: return 0
         }
     }
@@ -325,6 +325,10 @@ public protocol L12PassesData: AnyObject {
     /// Signed out reads `.failed` after asking for sign-in; pages show their signed-out state from `isSignedIn`.
     func participations() async -> CheinLoad<[L12LiveRecord]>
     func participation(id: String) async -> CheinLoad<L12LiveRecord>
+    /// 我的角色卡 (MP participation-detail `_probeCharacter`): the theme id (digits) of this registration when the
+    /// viewer's own role card for it exists (`GET api/play/character?topicId=`, created or with attributes); nil when
+    /// the record has no theme, the card does not exist or the read failed. One call is one probe.
+    func characterCardTopic(recordID: String) async -> String?
 
     /// The pass sold through Apple; nil where the app has none (fixtures).
     var passShop: L12PassShop? { get }
@@ -332,6 +336,7 @@ public protocol L12PassesData: AnyObject {
 
 public extension L12PassesData {
     var passShop: L12PassShop? { nil }
+    func characterCardTopic(recordID: String) async -> String? { nil }
 }
 
 // MARK: - Mapping into the lane's display types
@@ -350,6 +355,23 @@ enum L12Live {
     static let passesSoldOnIOS = false
 
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
+
+    /// A server refusal on a page: the Chinese page keeps the server's sentence only when it has Chinese characters,
+    /// at most 80 of them, and names no "exception" or "error"; the English page always reads the lane's own line.
+    static func reason(_ text: String?, fallback: CheinCopy) -> CheinCopy {
+        let trimmed: String = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isChineseSentence(trimmed) else { return fallback }
+        return CheinCopy(zh: trimmed, en: fallback.en)
+    }
+
+    static func isChineseSentence(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 80 else { return false }
+        let lower: String = text.lowercased()
+        if lower.contains("exception") || lower.contains("error") { return false }
+        return text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
+        }
+    }
 
     static func product(_ value: L12LiveProduct) -> L12Product {
         let priceText = value.price ?? (value.points.map { "\($0) 积分" } ?? "")
@@ -392,20 +414,25 @@ enum L12Live {
         )
     }
 
+    /// The same word as order-list and order-detail for the same order (`L13OrderStatus.text`, `L13LiveMap.statusTag`):
+    /// MP mycanyu and the order pages share one read model (`summarizeOrderState`). An unknown code is never a done word.
     static func recordState(_ code: String) -> CheinCopy {
         switch code {
         case "notStarted": return L12Copy.notStarted
         case "passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
-        case "inProgress": return L12Copy.inProgress
+        case "inProgress", "playStarted": return L12Copy.inProgress
         case "completed": return L12Copy.completed
+        case "passEnded": return CheinCopy(zh: "已结束", en: "Ended")
         case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")
         case "cancelled": return CheinCopy(zh: "已取消", en: "Canceled")
+        case "activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")
         case "expired": return CheinCopy(zh: "已过期", en: "Expired")
         case "refunding": return CheinCopy(zh: "退款中", en: "Refunding")
-        case "refunded": return CheinCopy(zh: "已退款", en: "Refunded")
-        case "manualRefund": return CheinCopy(zh: "退款处理中", en: "Refund in progress")
-        case "nonRefundable": return CheinCopy(zh: "已报名", en: "Signed up")
-        default: return CheinCopy(zh: "状态确认中", en: "Checking status")
+        case "refundReview": return CheinCopy(zh: "退款审核中", en: "Under review")
+        case "refunded": return CheinCopy(zh: "退款成功", en: "Refund successful")
+        case "manualRefund": return CheinCopy(zh: "人工售后", en: "Human after-sales support")
+        case "nonRefundable": return CheinCopy(zh: "不可退款", en: "Non-refundable")
+        default: return CheinCopy(zh: "状态待确认", en: "Status pending")
         }
     }
 

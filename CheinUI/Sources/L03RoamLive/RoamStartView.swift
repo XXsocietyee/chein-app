@@ -9,6 +9,7 @@ struct RoamStartPage: View {
     var topicID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var picked = 0
     @State private var record = true
@@ -19,8 +20,14 @@ struct RoamStartPage: View {
     /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveChoices: [L03StartChoice]?
     @State private var liveStarted = false
+    /// The page shows 登录: the read runs once the account is there, also when sign-in was presented over the page.
+    @State private var signInResume: String?
+    /// The route read failed: only 自由漫游 is left, and the page says so with 重试.
+    @State private var routesFailed = false
     /// QA-154: the open walk's saved distance (live); the banner never shows the sample 1.4 km.
     @State private var liveWalkMeters: Double?
+    /// Live: the lines of the official routes picked so far, for the map card.
+    @State private var lines: [String: L03WalkRoute] = [:]
 
     private var isLive: Bool { L03Wire.data != nil }
     /// Live never falls back to the sample routes: until the read answers there are none, and the page shows loading.
@@ -58,23 +65,38 @@ struct RoamStartPage: View {
                 chrome.preferredPick = nil
             }
         }
-        .task {
-            guard isLive, !liveStarted else { return }
-            liveStarted = true
-            await loadLive()
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings: the permission may have changed there, and this page has not appeared again.
+            guard phase == .active, liveChoices != nil, mode != "loading", let data = L03Wire.data, data.isSignedIn else { return }
+            showWalk(data)
         }
+        .task { await readOnce() }
+        .task(id: pickedRouteID) { await loadLine(pickedRouteID) }
+        // Neither `.task` nor `.onAppear` runs again after a sign-in presented over the page (QA-546).
+        .cheinResumesAfterSignIn($signInResume) { _ in Task { await readOnce() } }
+    }
+
+    /// Whoever comes first, the page's return or the new account, starts the read; the other finds it started.
+    private func readOnce() async {
+        guard isLive, !liveStarted else { return }
+        liveStarted = true
+        await loadLive()
     }
 
     /// Sign-in, the open local walk, location permission, then the official routes as choices.
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
         guard data.isSignedIn else {
+            // Read again when this page is back from 登录, or the account arrives while it shows.
+            liveStarted = false
+            signInResume = "read"
             mode = "signed-out"
             return
         }
         // O1-1224: a warm list (prefetched at launch) opens straight on the form, no skeleton.
         if L03StartPrefetch.warm == nil { mode = "loading" }
         let result: CheinLoad<[L03LiveRoute]> = await L03StartPrefetch.routes()
+        routesFailed = L03StartLive.routesFailed(result)
         var rows: [L03StartChoice] = [L03StartLive.free]
         // The walk follows a picked official route on this phone (`L03RoamWalkData.start(presence:route:)`): its line
         // and stops on the walk map, its name as the walk's title.
@@ -112,10 +134,15 @@ struct RoamStartPage: View {
                     L03Banner(text: L03StartCopy.offline.text(lang), symbol: "wifi.slash", tone: .warning)
                         .padding(.top, CheinSpace.side)
                 }
+                if routesFailed {
+                    L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
+                              actionTitle: L03Text.retry.text(lang), action: { Task { await loadLive() } })
+                        .padding(.top, CheinSpace.side)
+                }
                 if shown == "in-progress" {
                     // Prototype: the info banner itself is the way back into the open walk.
                     Button { chrome.go(CheinLink.to("roam-session")) } label: {
-                        L03Banner(text: (isLive ? L03StartLive.unfinished(meters: liveWalkMeters) : L03StartCopy.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
+                        L03Banner(text: (isLive ? L03StartLive.unfinished(meters: liveWalkMeters) : L03StartCopy.unfinished).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info, opens: true)
                     }
                     .buttonStyle(L03PressStyle())
                     .padding(.top, CheinSpace.side)
@@ -169,7 +196,9 @@ struct RoamStartPage: View {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03StartCopy.allowWhy, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
-                                        if await data.requestLocation() { mode = "normal" }
+                                        // Allowed, even when the first position did not come in time.
+                                        let located = await data.requestLocation()
+                                        if located || data.locationAllowed { mode = "normal" }
                                     }
                                 } else {
                                     mode = "normal"
@@ -223,7 +252,37 @@ struct RoamStartPage: View {
     }
 
     /// `RJ.map({ route: 'live', walked: 0, pins: p1–p4, lit: litBy(['c']), viewBox: '40 230 320 470' })`.
-    private var map: some View {
+    /// Live: the app's real map with the picked route's line and stops, never the drawing of the sample city.
+    @ViewBuilder private var map: some View {
+        if isLive, let surface = L03WalkWire.map {
+            surface.walkMap(L03WalkMapScene(track: [], fix: nil, places: [], route: pickedLine, free: .card, fitsRoute: true)) { _ in }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel((pickedLine.map { CheinCopy(zh: "路线地图 · " + $0.name, en: "Route map · " + $0.name) } ?? L03StartCopy.map).text(lang))
+        } else {
+            drawnMap
+        }
+    }
+
+    /// The picked route's line, once its read answered; none for 自由漫游.
+    private var pickedLine: L03WalkRoute? {
+        guard choices.indices.contains(picked) else { return nil }
+        return lines[choices[picked].id]
+    }
+
+    private var pickedRouteID: String {
+        guard isLive, choices.indices.contains(picked), choices[picked].id != L03StartLive.free.id else { return "" }
+        return choices[picked].id
+    }
+
+    /// The picked route's stops for the map; a failed read leaves the map without a line (the walk page says it).
+    private func loadLine(_ id: String) async {
+        guard !id.isEmpty, lines[id] == nil, let data = L03Wire.data else { return }
+        let result: CheinLoad<L03LiveRouteDetail> = await data.officialRoute(id: id)
+        guard !Task.isCancelled, case .loaded(let detail) = result else { return }
+        lines[id] = L03WalkRoute(detail: detail)
+    }
+
+    private var drawnMap: some View {
         L03Map(
             lit: isLive ? [] : L03Data.litStart,
             showRoute: !isLive,
@@ -341,6 +400,14 @@ enum L03StartLive {
         live ?? (isLive ? [] : L03Data.choices)
     }
 
+    /// No answer about the routes (a failed or dropped read) is not the same as no routes.
+    static func routesFailed(_ result: CheinLoad<[L03LiveRoute]>) -> Bool {
+        switch result {
+        case .failed, .loading: return true
+        case .loaded, .empty: return false
+        }
+    }
+
     /// The first frame of a live page before its read: loading (never the sample form).
     static func firstState(_ state: String, isLive: Bool, loaded: Bool) -> String {
         isLive && !loaded ? "loading" : state
@@ -362,10 +429,10 @@ enum L03StartLive {
     /// The open walk's banner with its saved distance; without a positive distance it claims none.
     static func unfinished(meters: Double?) -> CheinCopy {
         guard let meters, meters.isFinite, meters >= 50 else {
-            return CheinCopy(zh: "有一次漫游还没结束", en: "A roam hasn't ended yet")
+            return L03StartCopy.unfinishedLive
         }
         let km = String(format: "%.1f", meters / 1000)
-        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A roam hasn't ended yet (\(km) km walked)")
+        return CheinCopy(zh: "上一次漫游还没结束 · 已走 \(km) km", en: "Last roam not finished · \(km) km walked")
     }
 
     static let free = L03StartChoice(
@@ -405,6 +472,7 @@ enum L03StartLive {
 enum L03StartCopy {
     static let today = CheinCopy(zh: "上海 · 12月11日 · 多云 9°", en: "Shanghai · Dec 11 · cloudy 9°")
     static let route = CheinCopy(zh: "路线", en: "Route")
+    static let map = CheinCopy(zh: "地图", en: "Map")
     static let settings = CheinCopy(zh: "设置", en: "Settings")
     static let before = CheinCopy(zh: "出发前", en: "Before you go")
     static let location = CheinCopy(zh: "定位", en: "Location")

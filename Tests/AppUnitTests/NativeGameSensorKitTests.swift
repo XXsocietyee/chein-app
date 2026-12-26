@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import XCTest
 @testable import Questify
@@ -31,6 +32,38 @@ import XCTest
             let button = try XCTUnwrap(published.last, kind.rawValue)
             XCTAssertEqual(button?.identifier, kind == .reaction ? nil : "playkit.challenge.start", kind.rawValue)
         }
+    }
+    /// The container is the whole game screen: it is built again only when the kit's own body runs, never for a sample.
+    func testACompassSampleDoesNotRedrawTheWholeScreen() async throws {
+        var published: [NativeGameSubmit?] = [], draws = 0
+        let sensors = TurningCompass()
+        let kit = NativeGameSensorKit(kind: .compass, segment: .object(["bearing": .int(180)]), enabled: true, active: true, onDirty: {},
+                                      requestReview: { _, _, _ in }, makeSensorProvider: { sensors },
+                                      publish: { published.append($0) }, container: { rows in draws += 1; return AnyView(List { rows }) })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = UIHostingController(rootView: kit)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        try XCTUnwrap(published.last ?? nil).action()
+        try await Task.sleep(for: .milliseconds(200))
+        let sentBefore = sensors.sent, drawsBefore = draws
+        try await Task.sleep(for: .milliseconds(600))
+        let sent = sensors.sent - sentBefore, drawn = draws - drawsBefore
+        window.isHidden = true
+        window.rootViewController = nil
+        XCTAssertGreaterThan(sent, 10)
+        XCTAssertLessThan(drawn, 3, "\(sent) samples drew the whole screen \(drawn) times")
+    }
+    func testTheRunningClockTellsItsReadersOnlyAboutANewReading() {
+        let clock = NativeTimedClock()
+        let changes = ChangeCount()
+        withObservationTracking { _ = clock.elapsed } onChange: { changes.value += 1 }
+        clock.show(0)
+        XCTAssertEqual(changes.value, 0)
+        clock.show(20)
+        XCTAssertEqual(changes.value, 1)
+        XCTAssertEqual(clock.elapsed, 20)
     }
     private func show(_ view: some View) async throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
@@ -76,4 +109,26 @@ import XCTest
     let supported = Set(PlayKitSensorKind.allCases)
     func samples(_ kind: PlayKitSensorKind) -> AsyncThrowingStream<PlayKitSensorSample, Error> { AsyncThrowingStream { _ in } }
     func cancel() {}
+}
+
+private final class ChangeCount: @unchecked Sendable { var value = 0 }
+
+/// A phone that keeps turning, about fifty readings a second.
+@MainActor private final class TurningCompass: PlayKitSensorProviding {
+    let supported = Set(PlayKitSensorKind.allCases)
+    private(set) var sent = 0
+    private var feed: Task<Void, Never>?
+    func samples(_ kind: PlayKitSensorKind) -> AsyncThrowingStream<PlayKitSensorSample, Error> {
+        AsyncThrowingStream { continuation in
+            feed = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    self.sent += 1
+                    continuation.yield(.heading(Double(self.sent % 60), accuracy: 5, timestamp: ProcessInfo.processInfo.systemUptime))
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+        }
+    }
+    func cancel() { feed?.cancel(); feed = nil }
 }

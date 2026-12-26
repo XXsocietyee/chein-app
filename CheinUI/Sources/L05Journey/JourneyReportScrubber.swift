@@ -160,8 +160,9 @@ struct JourneyReportHero: View {
     @ObservedObject var ruler: JourneyReportRulerModel
     @Environment(\.cheinLang) private var lang
 
-    /// `.rp .mp.hero` 418 px (not text: the map keeps its height at every text size).
-    static let mapHeight: CGFloat = 418
+    /// `.jr1-map`: 418 px below the bar and the 100 px (`--jr1-up`) behind the clock and the bar. Not text: the map
+    /// keeps its height at every text size.
+    static let mapHeight: CGFloat = 418 + 100
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -171,9 +172,9 @@ struct JourneyReportHero: View {
                     .frame(maxWidth: .infinity)
                 LinearGradient(
                     stops: [
-                        .init(color: JourneyReportPalette.fadeTop, location: 0),
-                        .init(color: JourneyReportPalette.fadeClear, location: 0.26),
-                        .init(color: JourneyReportPalette.fadeClear, location: 0.62),
+                        // `.jr1-fd` stays clear to 259 px below the bar; its dark top is the page's own fade.
+                        .init(color: JourneyReportPalette.fadeClear, location: 0),
+                        .init(color: JourneyReportPalette.fadeClear, location: 0.69),
                         .init(color: JourneyReportPalette.ground, location: 1)
                     ],
                     startPoint: .top,
@@ -531,6 +532,10 @@ struct JourneyReportNumbers: View {
                     Text(item.value)
                         .font(.chein(.title2, weight: .bold))
                         .monospacedDigit()
+                        // A long time or a very large score stays one whole number in its third of the card.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, CheinRadius.xs / 2)
                         .foregroundStyle(JourneyReportPalette.ink)
                     Text(item.label.text(lang))
                         .font(.chein(.caption))
@@ -571,7 +576,7 @@ struct JourneyReportHairline: ViewModifier {
     }
 }
 
-/// `.gl .r`: title, value (bold white when `strong`), chevron when it opens something.
+/// `.gl .r` (15 px): title, value (bold white when `strong`), chevron when it opens something.
 struct JourneyReportRow: View {
     let title: CheinCopy
     var value: CheinCopy? = nil
@@ -602,12 +607,12 @@ struct JourneyReportRow: View {
         return HStack(spacing: CheinRadius.s - 1) {
             pair {
                 Text(title.text(lang))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(JourneyReportPalette.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let value {
                     Text(value.text(lang))
-                        .font(.chein(.body, weight: strong ? .semibold : .regular))
+                        .font(.chein(.subhead, weight: strong ? .semibold : .regular))
                         .monospacedDigit()
                         .foregroundStyle(strong ? JourneyReportPalette.ink : JourneyReportPalette.ink2)
                         .multilineTextAlignment(stacked ? .leading : .trailing)
@@ -659,7 +664,7 @@ struct JourneyReportNodeRow: View {
             JourneyReportThumb(photo: photo, number: number, size: tile, radius: 9)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name.text(lang))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(JourneyReportPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let kind, !kind.text(lang).isEmpty {
@@ -671,7 +676,7 @@ struct JourneyReportNodeRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let score {
                 Text("\(score)")
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .monospacedDigit()
                     .foregroundStyle(JourneyReportPalette.ink2)
             }

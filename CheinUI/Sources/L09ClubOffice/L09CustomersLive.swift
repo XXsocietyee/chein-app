@@ -158,6 +158,11 @@ enum L09CustomersLive {
         CheinCopy(zh: text, en: text)
     }
 
+    /// 备注 on a list row: the note just saved on this customer's detail page (the row was read before), else the list's.
+    static func remark(_ row: ClubCustomer, saved: CheinCopy?) -> CheinCopy {
+        saved ?? row.remark
+    }
+
     /// A live row in the page's row shape (no sample avatar: the live row shows its initial).
     static func customer(_ row: L09LiveCustomer) -> ClubCustomer {
         let name: String = row.displayName ?? ""
