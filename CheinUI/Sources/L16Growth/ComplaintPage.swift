@@ -54,6 +54,8 @@ struct ComplaintPage: View {
     @State private var signInResume: String?
     /// Refusal or pending text from a live submit, shown in the failed banner.
     @State private var liveFailure: CheinCopy?
+    /// The sent complaint may have arrived: the banner offers no 重试, which would send it a second time.
+    @State private var livePending = false
     private var topics: [CheinCopy] {
         guard let liveTopics else { return L16Live.data != nil ? [] : sampleTopics }
         return liveTopics.map { item in L16LiveMap.same(item.name) }
@@ -116,6 +118,7 @@ struct ComplaintPage: View {
     private func submitLive(_ data: any L16GrowthData, topics live: [L16LiveComplaintTopic]) async -> Bool {
         guard live.indices.contains(topic) else { return false }
         let kind: String? = Self.kindKeys.indices.contains(type) ? Self.kindKeys[type] : nil
+        livePending = false
         let result = await data.submitComplaint(topicID: live[topic].id, kind: kind, reason: reason, contact: contact)
         switch result {
         case .done:
@@ -126,6 +129,9 @@ struct ComplaintPage: View {
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "投诉没有提交", en: "Complaint not submitted"))
         case .pending(let message):
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "提交结果待确认，请稍后在进展里查看", en: "Result pending; check progress below later"))
+            livePending = true
+            // 处理进展 below shows whether it arrived.
+            await refreshLiveHistory(data)
         case .signedOut:
             signInResume = "normal"
             phase = "signed-out"
@@ -294,18 +300,21 @@ struct ComplaintPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinRadius.xs)
-            L16HitButton(haptic: .medium) {
-                didFinish = false
-                phase = "submitting"
-            } label: {
-                Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+            if !livePending {
+                L16HitButton(haptic: .medium) {
+                    didFinish = false
+                    phase = "submitting"
+                } label: {
+                    Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
             }
         }
+        .frame(minHeight: CheinHit.minimum)
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, CheinRadius.xs)
         .padding(.vertical, CheinRadius.xs)

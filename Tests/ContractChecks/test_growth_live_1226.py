@@ -51,6 +51,12 @@ class Complaint(unittest.TestCase):
         self.assertRegex(menu, r"if canFile \{\s*actions\.append\(CheinPopupAction\(CheinCopy\(zh: \"对处理结果不满意，继续投诉\"")
         self.assertIn("let opens = canFile || Self.hasNote(item)", self.page)
 
+    def test_an_unknown_result_is_not_sent_again_from_the_banner(self) -> None:
+        pending = self.page[self.page.index("case .pending(let message):"):self.page.index("case .signedOut:")]
+        self.assertIn("livePending = true", pending)
+        self.assertIn("await refreshLiveHistory(data)", pending)
+        self.assertRegex(block(self.page, "private var failedBanner: some View"), r"if !livePending \{\s*L16HitButton")
+
 
 if __name__ == "__main__":
     unittest.main()
