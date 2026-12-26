@@ -102,5 +102,11 @@ class DeletionRefusals(unittest.TestCase):
     def test_a_blocked_check_of_a_closed_account_has_its_english(self):
         self.assertRegex(body(self.page, "enum DeregisterReason"), '"账号不存在或已注销": "[A-Z]')
 
+class DeletionCodeNotSent(unittest.TestCase):
+    def test_a_code_that_was_not_sent_is_not_an_action_without_an_answer(self):
+        send = body(read(ROOT / "App" / "CheinDataL15SettingsLive.swift"), "func deregisterSendCode() async")
+        self.assertIn('coordinator.state.error == "compliance.failed" ? nil : coordinator.state.error', send)
+        self.assertIn('text(reason ?? "fixr3.deregister.smsFailed")', send)
+
 if __name__ == "__main__":
     unittest.main()

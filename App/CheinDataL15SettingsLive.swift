@@ -559,7 +559,9 @@ import UIKit
         await model.sendBoundSMSOnContract(intent: intent)
         if coordinator.state.error == DeregistrationBoundPhone.missingMessage { return .noPhone }
         if coordinator.state.smsSent { return .sent(hint: coordinator.state.smsNotice) }
-        return .failed(message: coordinator.state.error.map { text($0) } ?? text("fixr3.deregister.smsFailed"))
+        // The general line speaks of an action whose status to check; here only a code was asked for.
+        let reason: String? = coordinator.state.error == "compliance.failed" ? nil : coordinator.state.error
+        return .failed(message: text(reason ?? "fixr3.deregister.smsFailed"))
     }
 
     /// 确认申请注销 (after the page's confirm dialog): the code (or Apple reauth) moves to review, then apply
