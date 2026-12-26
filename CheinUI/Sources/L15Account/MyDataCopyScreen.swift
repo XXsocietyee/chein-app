@@ -597,7 +597,7 @@ struct MyDataCopyVerifySheet: View {
                 case .wechatApp?: wechatBody
                 case .apple?: appleBody
                 default:
-                    Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini program.")))
+                    Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini-program.")))
                         .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 26)

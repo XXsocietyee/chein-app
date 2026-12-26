@@ -127,6 +127,10 @@ class OneWordPerTerm(unittest.TestCase):
         self.assertNotIn("Wrong or expired code", text)
 
 
+    def test_mini_program(self) -> None:
+        self.assertNotIn("mini program", self.pages())
+
+
 
 if __name__ == "__main__":
     unittest.main()
