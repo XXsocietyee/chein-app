@@ -759,6 +759,17 @@ struct L17TopicDetail: View {
         }
     }
 
+    /// A live topic whose 收藏 reaches the server; nil hides the heart.
+    private var liveFavID: Int? {
+        guard liveMode, let id = L17Live.serverID(topicID), L17TopicActions.provider?.l17FavoriteOffered(topicID: id) == true else { return nil }
+        return id
+    }
+    /// A live topic whose open teams can be read; nil hides 组队.
+    private var liveTeamsID: Int? {
+        guard liveMode, let id = L17Live.serverID(topicID), L17TopicActions.provider?.l17TeamsOffered(topicID: id) == true else { return nil }
+        return id
+    }
+
     /// A live server topic is not for sale (v1 takes no payment). Previews keep the prototype price.
     private var sells: Bool { !liveMode || topic.price == 0 }
 
@@ -1270,8 +1281,11 @@ struct L17TopicDetail: View {
                 }
                 .buttonStyle(CheinDockButtonStyle(.glass))
                 .accessibilityLabel(Text(L17Copy("票夹", "Ticket wallet").text(lang)))
+            } else if state != "ended", let favID = liveFavID {
+                // Live: the server's 收藏 state and write (TopicPlayerActions.swift).
+                L17TopicFavHeart(topicID: favID, session: $session)
             } else if state != "ended" && !liveMode {
-                // Live has no topic favourite write, so the local-only heart is hidden there.
+                // Without a live 收藏 write the local-only heart stays on samples only.
                 // `.r2-btn.glass` heart: one liked look in the whole app, the filled glyph in the text colour once saved
                 // (U10); before that the same glyph in the secondary text colour.
                 Button(action: toggleFav) {
@@ -1449,6 +1463,7 @@ struct L17TopicDetail: View {
                     }
                 }
             }
+            if let teamsID = liveTeamsID { L17TopicTeamsSection(topicID: teamsID, session: $session) }
             // Teams, partners and reviews are fixtures: live shows only what the server sent.
             if !liveMode {
                 CheinPaperSection(L17Copy("组队", "Team up").text(lang)) {
@@ -2402,8 +2417,13 @@ struct L17SessionSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Live sessions open their tickets and the sign-up page (TopicPlayerActions.swift); nil keeps the list below.
+    private var pickerID: Int? { liveTopic && L17TopicActions.provider != nil ? L17Live.serverID(session.cart.topic.id) : nil }
+
     var body: some View {
-        if liveTopic {
+        if let pickerID {
+            L17TopicSessionPicker(topicID: pickerID, session: $session)
+        } else if liveTopic {
             VStack(alignment: .leading, spacing: 0) {
                 L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
                 if liveTickets.isEmpty {

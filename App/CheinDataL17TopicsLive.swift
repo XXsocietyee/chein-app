@@ -884,3 +884,198 @@ enum L17TopicsLiveFormat {
             .filter { !$0.isEmpty }
     }
 }
+
+// MARK: - topic-detail player actions (CheinUI L17Topics/TopicPlayerActions.swift)
+
+/// What the actions below read last, by account: a later account never sees an earlier one's session or team.
+@MainActor private enum L17TopicActionsLiveStore {
+    static var favorite: (account: Int, host: TopicFavoriteHost)?
+    static var sessions: [Int: (account: Int?, detail: ActivityDetail)] = [:]
+    static var teams: [Int: (account: Int?, rows: [NearbyTeam])] = [:]
+}
+
+/// 收藏 as `TopicDetailView` (`api/topic/like`, readback through `api/topic/like_list`), 场次 → 票种 → 报名 as
+/// `TopicSessionSelectionView` (`api/activity/info`, then `SessionRegistrationSheet` with the ticket chosen, as the L11
+/// live registration mounts it), 组队 as `TopicTeamsCard` (`api/team/nearby`, then the team lobby). No new endpoint.
+extension L17TopicsLive: L17TopicActionsData {
+    /// The China host with reviewed routes; the US build has none, so every action stays hidden there.
+    private var chinaReviewed: Bool {
+        guard let session else { return false }
+        return session.regionalConfiguration?.market == .china && session.composition.reviewed?.productionGatesEnabled == true
+    }
+
+    private func favoriteHost() -> TopicFavoriteHost? {
+        guard let session, let account = session.account?.id else { return nil }
+        if let kept = L17TopicActionsLiveStore.favorite, kept.account == account { return kept.host }
+        guard let made = session.makeTopicFavoriteHost() else { return nil }
+        L17TopicActionsLiveStore.favorite = (account, made)
+        return made
+    }
+
+    func l17FavoriteOffered(topicID: Int) -> Bool {
+        guard chinaReviewed, ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/like"),
+              ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/like_list") else { return false }
+        // A guest gets the heart and is sent to sign in; a signed-in player needs the reviewed lease.
+        guard session?.account != nil else { return true }
+        return favoriteHost() != nil
+    }
+
+    func l17FavoriteRead(topicID: Int) async -> L17FavRead {
+        guard session?.account != nil else { return .signedOut }
+        guard let host = favoriteHost() else { return .failed }
+        if let liked = host.controller.confirmedLiked(topicID: topicID) { return .liked(liked) }
+        // MP wave2: the detail payload's flag first; without one, the like list.
+        if let flag = details[topicID]?.likedFlag { return .liked(flag) }
+        return await rereadFavorite(host, topicID: topicID).map { L17FavRead.liked($0) } ?? .failed
+    }
+
+    func l17FavoriteWrite(topicID: Int, liked: Bool) async -> L17FavWrite {
+        guard session?.account != nil else { return .signedOut }
+        guard let host = favoriteHost() else { return .refused }
+        let direction: TopicLikeDirection = TopicLikeDirection(liked: liked)
+        let state: TopicLikeLedger.State?
+        do {
+            state = try await host.controller.setLikeDirection(topicID: topicID, direction: direction, readback: host.readLiked)
+        } catch {
+            state = host.controller.state(for: topicID)
+        }
+        guard session?.account != nil else { return .signedOut }
+        switch state {
+        case .confirmed(let now)?: return .saved(now)
+        case .mismatch(_, let now)?: return .saved(now)
+        // Accepted by the server; only the readback did not answer.
+        case .awaitingReadback(let sent)?: return .saved(sent.liked)
+        case .rejected?: return .refused
+        case .sending?, .unknown?, nil:
+            // An uncertain write is resolved by reading back, never by sending again.
+            return .unconfirmed(await rereadFavorite(host, topicID: topicID))
+        }
+    }
+
+    private func rereadFavorite(_ host: TopicFavoriteHost, topicID: Int) async -> Bool? {
+        _ = try? await host.controller.performReadback(topicID: topicID, using: host.readLiked)
+        return host.controller.confirmedLiked(topicID: topicID)
+    }
+
+    func l17Sessions(topicID: Int) async -> CheinLoad<[L17LiveSession]> {
+        if details[topicID] == nil {
+            let read: CheinLoad<L17LiveTopic> = await l17Topic(id: topicID)
+            if case .failed(let message) = read { return .failed(message: message) }
+        }
+        guard let detail = details[topicID], let activities = detail.activities, !activities.isEmpty else { return .empty }
+        let rows: [L17LiveSession] = activities.map { activity in
+            let fields: PlaceTimeFields = PlaceTimeLive.fields(.empty, parent: detail.placeTime)
+            let time: String = PlaceTimeLive.ticketTime(fields, start: activity.startDate, end: activity.endDate)
+                ?? L17TopicsLiveFormat.ticketTime(start: activity.startDate, end: activity.endDate)
+            let ended: Bool = L17TopicsLiveFormat.ended(activity.endDate ?? activity.startDate)
+            return L17LiveSession(id: activity.id, name: L17TopicsLiveFormat.trimmed(activity.name), time: time,
+                                  place: L17TopicsLiveFormat.trimmed(activity.addressName), block: ended ? .ended : nil)
+        }
+        return .loaded(rows)
+    }
+
+    func l17SessionTickets(topicID: Int, sessionID: Int) async -> L17SessionTicketsRead {
+        guard let session else { return .failed }
+        let account: Int? = session.account?.id
+        let access: ActivityDetailAccess
+        do { access = try await session.activityDetail(id: sessionID) } catch { return .failed }
+        guard session.account?.id == account else { return .failed }
+        switch access {
+        case .clubRequired: return .clubOnly
+        case .cancelled: return .failed
+        case .allowed(let detail):
+            guard !detail.isCancelled else { return .failed }
+            L17TopicActionsLiveStore.sessions[sessionID] = (account, detail)
+            return .tickets(Self.sessionTickets(detail, now: Date(), paymentOpen: ReleaseMoneyWriteSwitch.paymentEnabled))
+        }
+    }
+
+    /// A ticket is closed after its window (`registrationClosed`), sold out at a confirmed zero, and, while the app
+    /// takes no payment, open only when it is free (as `TopicSessionSelectionView.isPaidLocked`).
+    static func sessionTickets(_ detail: ActivityDetail, now: Date, paymentOpen: Bool) -> [L17LiveSessionTicket] {
+        detail.tickets.map { ticket in
+            let block: L17PickBlock?
+            if ticket.registrationClosed(at: now) { block = .ended }
+            else if ticket.isSoldOut { block = .soldOut }
+            else if !paymentOpen && ticket.price != Decimal.zero { block = .paidClosed }
+            else { block = nil }
+            let fields: PlaceTimeFields = PlaceTimeLive.fields(ticket.placeTime, parent: detail.summary.placeTime)
+            let time: String = PlaceTimeLive.ticketTime(fields, start: ticket.startTime, end: ticket.endTime)
+                ?? L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime)
+            let price: Int? = ticket.price.map { L17TopicsLiveFormat.yuan($0) }
+            return L17LiveSessionTicket(id: ticket.id, name: L17TopicsLiveFormat.trimmed(ticket.name), price: price, time: time,
+                                        remaining: ticket.remainingInventory, block: block)
+        }
+    }
+
+    func l17SignUpPage(sessionID: Int, ticketID: Int) -> AnyView? {
+        guard let session, let account = session.account?.id, let kept = L17TopicActionsLiveStore.sessions[sessionID],
+              kept.account == account, kept.detail.tickets.contains(where: { $0.id == ticketID }) else { return nil }
+        // The sign-up page L11 opens for an activity (`CheinDataL11CheckoutLive.registration`), the ticket preselected.
+        return AnyView(SessionRegistrationSheet(activity: kept.detail)
+            .environment(\.registrationPreselectedTicketID, ticketID)
+            .environmentObject(session)
+            .cyPushedChrome(domain: .player))
+    }
+
+    /// `TopicTeamsCard`: the teams are searched around the first stop with coordinates.
+    private static func teamPoint(_ detail: TopicDetail) -> (latitude: Double, longitude: Double)? {
+        for chapter in detail.chapters {
+            for node in chapter.nodes {
+                guard let lat = node.latitude, let lng = node.longitude, lat.isFinite, lng.isFinite, lat != 0 || lng != 0 else { continue }
+                return (lat, lng)
+            }
+        }
+        return nil
+    }
+
+    func l17TeamsOffered(topicID: Int) -> Bool {
+        guard chinaReviewed, ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/nearby"),
+              let detail = details[topicID] else { return false }
+        return Self.teamPoint(detail) != nil
+    }
+
+    func l17Teams(topicID: Int) async -> L17TeamsRead {
+        guard let session, let detail = details[topicID], let point = Self.teamPoint(detail) else { return .failed }
+        guard let account = session.account?.id else { return .signedOut }
+        let read: [NearbyTeam]? = await session.topicNearbyTeams(latitude: point.latitude, longitude: point.longitude)
+        guard session.account?.id == account else { return .failed }
+        guard let read else { return .failed }
+        let mine: [NearbyTeam] = read.filter { $0.topicID == topicID }
+        L17TopicActionsLiveStore.teams[topicID] = (account, mine)
+        let rows: [L17LiveTeam] = mine.map { team in
+            let title: String = team.title.isEmpty ? team.activityName : team.title
+            let line: String = [Self.teamStart(team, topic: detail), team.addressName].filter { !$0.isEmpty }.joined(separator: " · ")
+            return L17LiveTeam(id: team.teamID.rawValue, title: title, line: line, joined: team.joinedCount, size: team.maxMembers)
+        }
+        return .teams(rows, opens: Self.opensTeams(detail))
+    }
+
+    /// `TopicTeamsCard.canOpen`: a signed-up city-orienteering player.
+    private static func opensTeams(_ detail: TopicDetail) -> Bool { detail.isSignUp && detail.productType == 1 }
+
+    /// `TopicTeamsCard.startText`: the server's China time, shown at the route's place.
+    private static func teamStart(_ team: NearbyTeam, topic: TopicDetail) -> String {
+        let china: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        guard let date = team.startDate?.date(timeZone: china) else { return "" }
+        let zone: TimeZone = PlaceTimeLive.teamZone(topic) ?? CheinZone.fixed(CheinZone.place(nil))
+        let style: Date.FormatStyle = Date.FormatStyle(locale: .current, timeZone: zone).month(.defaultDigits).day().hour().minute()
+        return date.formatted(style) + PlaceTimeLive.teamSuffix(topic, at: date)
+    }
+
+    func l17TeamPage(topicID: Int, teamID: Int) -> AnyView? {
+        guard let session, let account = session.account?.id, let detail = details[topicID], Self.opensTeams(detail),
+              let kept = L17TopicActionsLiveStore.teams[topicID], kept.account == account,
+              let team = kept.rows.first(where: { $0.teamID.rawValue == teamID }) else { return nil }
+        // MP `openTeamLobby`: by the team's activity when it has one, else by the topic.
+        let start: String = Self.teamStart(team, topic: detail)
+        let scope: String = start.isEmpty ? detail.name : "\(detail.name) · \(start)"
+        let ownerType: Int
+        let ownerID: Int
+        if let activity = team.activityID, activity > 0 { ownerType = 2; ownerID = activity } else { ownerType = 1; ownerID = topicID }
+        if NativeR2Flags.cityOrientation {
+            return AnyView(CityOrientationTeamLobbyView(ownerType: ownerType, ownerID: ownerID, scopeTitle: scope).environmentObject(session))
+        }
+        return AnyView(OrientLobbyTeamsView(ownerType: ownerType, ownerID: ownerID, scopeTitle: scope).environmentObject(session))
+    }
+}
