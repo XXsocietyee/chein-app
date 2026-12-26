@@ -67,6 +67,12 @@ class SignIn(unittest.TestCase):
         self.assertNotIn("User Agreement", frame("L01Login.swift"))
         self.assertIn("[Terms of Service](chein-legal://terms)", frame("L01Login.swift"))
 
+    def test_a_phone_number_has_one_name(self):
+        for name in ("L01Login.swift", "L01PhoneRegion.swift", "L01PhoneLink.swift"):
+            self.assertNotIn("mobile number", frame(name), name)
+        # The kit's own words for this rule say "mobile number": the form gives its own.
+        self.assertIn("rule: CheinFieldRule(pattern: .mobile, message: elevenDigits),", frame("L01PhoneRegion.swift"))
+
 
 class Terms(unittest.TestCase):
     def test_one_english_word_per_term(self):
