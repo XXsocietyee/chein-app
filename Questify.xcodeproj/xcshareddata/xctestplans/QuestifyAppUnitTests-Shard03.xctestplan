@@ -379,6 +379,7 @@
         "PayoutReceiverAppTests",
         "PersonalLocationShareNormalEntryTests",
         "PhotoLibraryAndCameraPermissionSectionViewTests",
+        "PlaceTimeLiveTests",
         "PlayAnswerReviewTests",
         "PlayBranchHistoryAppTests",
         "PlayDirectorIncidentSheetTests",

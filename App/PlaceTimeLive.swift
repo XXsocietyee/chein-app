@@ -198,6 +198,23 @@ enum PlaceTimeLive {
         return line + zoneSuffix(place, at: first, phone: phone)
     }
 
+    /// The old session picker's ticket window (`LocaleDisplay.civil` of each end, ` – ` between) from the texts at
+    /// the place, the zone name once at the end (after each end when the two names differ).
+    static func civilWindow(_ fields: PlaceTimeFields, start: String?, end: String?, locale: Locale,
+                            phone: TimeZone = CheinZone.player) -> String? {
+        guard let place = zone(fields) else { return nil }
+        var parts: [(text: String, name: String)] = []
+        for (raw, utc) in [(start, fields.startAtUtc), (end, fields.endAtUtc)] {
+            guard let raw else { continue }
+            guard let written = CheinPlaceTime.wallText(utc: utc, chinaText: raw, timezone: fields.timezone),
+                  let instant = CheinPlaceTime.moment(utc: utc, chinaText: raw) else { return nil }
+            parts.append((LocaleDisplay.civil(written, locale: locale), zoneSuffix(place, at: instant, phone: phone)))
+        }
+        guard !parts.isEmpty else { return nil }
+        if Set(parts.map(\.name)).count == 1 { return parts.map(\.text).joined(separator: " – ") + parts[0].name }
+        return parts.map { $0.text + $0.name }.joined(separator: " – ")
+    }
+
     /// Team row start on the route page (`TopicTeamsCard`): the zone the route is at, nil without one.
     static func teamZone(_ topic: TopicDetail) -> TimeZone? {
         zone(topic.placeTime).map(CheinZone.fixed)
