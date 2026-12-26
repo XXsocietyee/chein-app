@@ -65,8 +65,11 @@ final class LocaleDisplayR2Tests: XCTestCase {
         XCTAssertFalse(pair.contains("CN"), pair)
     }
 
-    func testDistanceArgumentKeepsChineseTextAndUsesMilesInTheUS() {
+    func testDistanceArgumentKeepsChineseTextAndUsesMilesInTheUS() throws {
         XCTAssertEqual(LocaleDisplay.distanceArgument(meters: 1200, zhText: "1.2 公里", locale: zh), "1.2 公里")
+        #if os(Linux)
+        throw XCTSkip("Measurement.FormatStyle is not in swift-corelibs-foundation; LocaleDisplay.distance stops (preconditionFailure) on Linux")
+        #endif
         let english = LocaleDisplay.distanceArgument(meters: 1200, zhText: "1.2 公里", locale: us)
         XCTAssertTrue(english.contains("mi"), english)
         XCTAssertFalse(english.contains("公里"), english)
