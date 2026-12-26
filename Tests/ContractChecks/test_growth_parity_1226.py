@@ -89,5 +89,16 @@ class ReportAppealReason(unittest.TestCase):
         self.assertNotIn("10 个字", page)
 
 
+class CharacterLevel(unittest.TestCase):
+    """character/index.wxml `levelLabel` and `范围`."""
+
+    def test_the_level_word_reaches_the_row(self) -> None:
+        self.assertIn("row.levelLabel(levels: card.attributeLevels[row.stateKey] ?? [])", read(LIVE))
+        page = read("CharacterPage.swift")
+        self.assertIn("level: item.level.map(L16LiveMap.same)", page)
+        self.assertIn("rest: [level])", block(page, "private func meter("))
+        self.assertIn('zh: "范围"', block(page, "private func attrSheet("))
+
+
 if __name__ == "__main__":
     unittest.main()

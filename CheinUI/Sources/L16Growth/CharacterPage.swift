@@ -40,7 +40,7 @@ extension L16CharAttr {
             value: item.value, min: item.min, max: item.max, kind: stars ? "stars" : "bar",
             scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across runs of the same theme")
                 : CheinCopy(zh: "每局重置", en: "Resets each run"),
-            about: L16LiveMap.same(""), level: nil, live: true
+            about: L16LiveMap.same(""), level: item.level.map(L16LiveMap.same), live: true
         )
     }
 }
@@ -324,6 +324,7 @@ struct CharacterPage: View {
         let shown = attr.shown(template: template)
         let span = max(attr.max - attr.min, 1)
         let fraction = Double(shown - attr.min) / Double(span)
+        let level = attr.level?.text(lang) ?? ""
         return VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(attr.label.text(lang))
@@ -341,13 +342,14 @@ struct CharacterPage: View {
             } else {
                 L16Bar(fraction: fraction)
             }
-            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone)
+            // character/index.wxml: the scope, and the word of the level the value has reached.
+            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone, rest: [level])
         }
         .padding(.horizontal, L16Metric.rowInset)
         .padding(.vertical, CheinSpace.side)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max)"))
+        .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max) \(level)"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -480,6 +482,10 @@ struct CharacterPage: View {
     /// `attr`: the value as a figure, then 保留范围 and 作用 in one card (no 作用 when the server sends no words for it).
     private func attrSheet(_ attr: L16CharAttr) -> some View {
         var rows: [(name: String, value: String)] = [(name: CheinCopy(zh: "保留范围", en: "Kept").text(lang), value: attr.scope.text(lang))]
+        // `范围 min–max`: `/ max` above says it when the scale starts at 0.
+        if attr.min != 0 {
+            rows.append((name: CheinCopy(zh: "范围", en: "Range").text(lang), value: "\(attr.min)–\(attr.max)"))
+        }
         if !attr.about.zh.isEmpty {
             rows.append((name: CheinCopy(zh: "作用", en: "Effect").text(lang), value: attr.about.text(lang)))
         }

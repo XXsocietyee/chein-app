@@ -265,9 +265,11 @@ import L16Growth
         let aspects = (sheet?.aspects ?? []).map { L16LiveCharacterTrait(label: $0.label, about: GrowthCenterFormatting.nonempty($0.desc), run: true) }
         return L16LiveCharacter(
             topicName: topicName, created: card.created, running: card.running,
-            attributes: card.attributes.map { row in
-                L16LiveCharacterAttribute(key: row.stateKey, label: row.label, value: row.value, min: row.min, max: row.max,
-                                          kind: row.displayType, kept: row.persistScope == "topic")
+            attributes: card.attributes.map { row -> L16LiveCharacterAttribute in
+                let level = row.levelLabel(levels: card.attributeLevels[row.stateKey] ?? [])
+                return L16LiveCharacterAttribute(key: row.stateKey, label: row.label, value: row.value, min: row.min, max: row.max,
+                                                 kind: row.displayType, kept: row.persistScope == "topic",
+                                                 level: GrowthCenterFormatting.nonempty(level))
             },
             momentum: sheet?.momentum.map { L16LiveCharacterMeter(label: nil, value: $0.value, total: $0.max) },
             clocks: (sheet?.clocks ?? []).map { L16LiveCharacterMeter(label: $0.label, value: $0.value, total: $0.segments) },

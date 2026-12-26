@@ -139,9 +139,11 @@ public struct L16LiveCharacterAttribute: Sendable, Equatable {
     public let kind: String
     /// Kept across the runs of its theme; else it starts again with every run.
     public let kept: Bool
-    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool) {
+    /// The word of the level the value has reached (the theme's own); nil when the theme names none.
+    public let level: String?
+    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool, level: String? = nil) {
         self.key = key; self.label = label; self.value = value; self.min = min; self.max = max
-        self.kind = kind; self.kept = kept
+        self.kind = kind; self.kept = kept; self.level = level
     }
 }
 
