@@ -109,6 +109,17 @@ class LargestText(unittest.TestCase):
         self.assertIn("AccountRowLayout.line(typeSize, spacing: CheinSpace.side)", names)
 
 
+class OneWordPerTerm(unittest.TestCase):
+    """One English word for one Chinese term on the account pages."""
+
+    @staticmethod
+    def pages() -> str:
+        return "\n".join(read(path) for path in sorted(L15.glob("*.swift")))
+
+    def test_retry(self) -> None:
+        self.assertNotIn('C("重试", "Try again")', self.pages())
+
+
 
 if __name__ == "__main__":
     unittest.main()
