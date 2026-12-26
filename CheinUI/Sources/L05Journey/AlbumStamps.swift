@@ -62,12 +62,13 @@ struct StampAlbumPage: View {
             return
         }
         if !refreshing { state = "loading" }
-        switch await data.l05Stamps(page: 1, pageSize: Self.pageSize) {
+        let first = await L05AlbStampPages.read(from: 1) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+        switch first.answer {
         case .loaded(let value):
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
             liveStamps = stamps
             liveIDs = Set(value.stamps.map { $0.id })
-            livePage = 1
+            livePage = first.page
             liveHasMore = value.hasMore
             state = stamps.isEmpty ? "empty" : "normal"
         case .empty:
@@ -93,7 +94,8 @@ struct StampAlbumPage: View {
         let next = livePage + 1
         state = "next-page"
         Task { @MainActor in
-            switch await data.l05Stamps(page: next, pageSize: Self.pageSize) {
+            let read = await L05AlbStampPages.read(from: next) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+            switch read.answer {
             case .loaded(let value):
                 var seen: Set<String> = liveIDs
                 var merged: [L05Stamp] = current
@@ -103,7 +105,7 @@ struct StampAlbumPage: View {
                 }
                 liveStamps = merged
                 liveIDs = seen
-                livePage = next
+                livePage = read.page
                 liveHasMore = value.hasMore
                 state = "normal"
             case .empty:
@@ -266,6 +268,29 @@ struct StampAlbumPage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 300_000_000)
             openStamp = nil
+        }
+    }
+}
+
+/// The pages of the live album.
+enum L05AlbStampPages {
+    /// The most pages one read may skip, should a server answer the same page again and again.
+    static let most = 20
+
+    /// Reads `first`; a page whose stamps are all hidden is skipped while the server has more, so an album is never
+    /// called empty (or ended) before its last page. `page` is the last page read.
+    @MainActor static func read(
+        from first: Int,
+        _ load: @MainActor (Int) async -> CheinLoad<L05JourneyStampPageLive>
+    ) async -> (page: Int, answer: CheinLoad<L05JourneyStampPageLive>) {
+        var page = first
+        while true {
+            let answer = await load(page)
+            guard case .loaded(let value) = answer, value.stamps.isEmpty, value.hasMore,
+                  page - first < most, !Task.isCancelled else {
+                return (page, answer)
+            }
+            page += 1
         }
     }
 }
