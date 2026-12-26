@@ -970,6 +970,20 @@ struct L13OrderDetailPage: View {
                     entryButton
                 }
             }
+        case .pendingPayment:
+            // MP order-detail `cancelOrder` (wxml:343, `api/registration/cancel`): live only, never while the
+            // payment result is being confirmed; one request per tap (处理中 while it runs).
+            if canCancelUnpaid {
+                bar {
+                    if isCancelling {
+                        L13Pill(title: L13Copy.processingShort.text(lang), role: .secondary, dimmed: true, fills: false) {}
+                            .disabled(true)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    } else {
+                        L13Pill(title: L13Copy.cancelOrder.text(lang), role: .secondary, fills: false) { cancelUnpaid() }
+                    }
+                }
+            }
         case .inProgress, .nonRefundable:
             bar { entryButton }
         case .completed:
@@ -991,6 +1005,7 @@ struct L13OrderDetailPage: View {
         switch status {
         case .notStarted, .inProgress, .nonRefundable, .manualRefund: true
         case .completed: recordParams != nil
+        case .pendingPayment: canCancelUnpaid
         default: false
         }
     }
@@ -1128,6 +1143,33 @@ struct L13OrderDetailPage: View {
             dot: dot,
             action: action
         )
+    }
+
+    /// Live only: the samples draw no 取消订单 (the approved pictures have none on this state).
+    private var canCancelUnpaid: Bool {
+        session.data != nil && status == .pendingPayment && !isPaying
+    }
+
+    /// 取消订单 of an unpaid order: the confirm dialog of the approved `orders.js` (`cancelDialog`), then one
+    /// `cancelOrder`; done re-reads the order, a refusal keeps the server's sentence, no answer is 结果未知.
+    private func cancelUnpaid() {
+        guard let data = session.data, !isCancelling else { return }
+        session.ask(L13Dialog(
+            title: L13Copy.cancelOrderTitle,
+            message: L13Copy.cancelOrderMessage,
+            confirm: L13Copy.cancelOrder,
+            cancel: L13Copy.notNow,
+            destructive: true,
+            onConfirm: {
+                guard !cancelling else { return }
+                let id = order.id
+                cancelling = true
+                Task {
+                    _ = await session.l13Finish(await data.cancelOrder(id: id), orderID: id, success: L13Copy.cancelledToast, data: data)
+                    cancelling = false
+                }
+            }
+        ))
     }
 
     private func cancelFree() {

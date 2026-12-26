@@ -63,5 +63,39 @@ class ExploreCompletionOnOrderDetailTests(unittest.TestCase):
         self.assertIn('typeSize.isAccessibilitySize ? 1 : 3', blocks)
 
 
+class CancelUnpaidOrderTests(unittest.TestCase):
+    """(3) FN row 146: 取消订单 of an unpaid order, on order-detail and order-list, sends `cancelOrder` once."""
+
+    def test_detail_footer_offers_cancel_for_an_unpaid_order(self):
+        detail = read(DETAIL)
+        footer = body(detail, 'private var footer: some View {', '\n    }\n')
+        unpaid = footer[footer.index('case .pendingPayment:'):footer.index('case .inProgress, .nonRefundable:')]
+        self.assertIn('if canCancelUnpaid {', unpaid)
+        self.assertIn('cancelUnpaid()', unpaid)
+        self.assertIn('L13Copy.processingShort', unpaid)
+        self.assertIn('case .pendingPayment: canCancelUnpaid', detail)
+        rule = body(detail, 'private var canCancelUnpaid: Bool {', '\n    }\n')
+        self.assertIn('session.data != nil', rule)
+        self.assertIn('!isPaying', rule)
+
+    def test_detail_cancel_asks_first_and_sends_one_request(self):
+        fn = body(read(DETAIL), 'private func cancelUnpaid() {', '\n    }\n')
+        self.assertIn('L13Copy.cancelOrderTitle', fn)
+        self.assertIn('guard !cancelling else { return }', fn)
+        self.assertEqual(fn.count('data.cancelOrder(id: id)'), 1)
+        self.assertIn('session.l13Finish(', fn)
+        self.assertNotIn('refundOrder', fn)
+
+    def test_list_menu_offers_cancel_once_per_order(self):
+        source = read('CheinUI/Sources/L13Orders/OrderListView.swift')
+        self.assertIn('if canCancelUnpaid(order) {', source)
+        fn = body(source, 'private func cancelUnpaid(_ order: L13Order) {', '\n    }\n')
+        self.assertIn('guard !cancelling.contains(id) else { return }', fn)
+        self.assertIn('cancelling.insert(id)', fn)
+        self.assertEqual(fn.count('data.cancelOrder(id: id)'), 1)
+        rule = body(source, 'private func canCancelUnpaid(_ order: L13Order) -> Bool {', '\n    }\n')
+        self.assertIn('order.status == .pendingPayment', rule)
+
+
 if __name__ == '__main__':
     unittest.main()
