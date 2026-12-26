@@ -68,3 +68,47 @@ private func liveInvite(_ id: Int, status: L11OpsInvite.Status, actions: [L11Ops
     // 未命名官方活动 and 全国 when the server sends no title or city (MP official-inbox `fetch`).
     #expect(unknown.title.zh == "未命名官方活动" && unknown.city.zh == "全国")
 }
+
+// MARK: - allin7 organizer: the live console's rules (MP official-organizer, event-attendance)
+
+@Test func l11OrganizerVerifiesOnlyAFullCode() {
+    #expect(L11OrganizerRule.isFullCode(String(repeating: "a1", count: 32)))
+    #expect(!L11OrganizerRule.isFullCode("A-128"))
+    #expect(!L11OrganizerRule.isFullCode(String(repeating: "A1", count: 32)))
+    #expect(!L11OrganizerRule.isFullCode(String(repeating: "a", count: 63)))
+}
+
+@Test func l11OrganizerPauseNeedsAllFourFields() {
+    let picks = ["reason": "天气或安全原因", "impactScope": "全部已报名玩家", "alternativePlan": "恢复后按原计划继续"]
+    #expect(!L11OrganizerRule.pauseComplete(picks: picks, extras: [:]))
+    #expect(!L11OrganizerRule.pauseComplete(picks: picks, extras: ["notificationPlan": "   "]))
+    #expect(L11OrganizerRule.pauseComplete(picks: picks, extras: ["notificationPlan": "主办方另行通知"]))
+}
+
+@Test func l11OrganizerAttendanceFormSaysTheFirstProblem() {
+    var fields: [String: String] = [:]
+    for field in L11OrganizerRule.attendanceFields { fields[field.key] = "x" }
+    #expect(L11OrganizerRule.attendanceProblem(fields, publicConfirmed: true)?.zh == "时段请填写完整北京时间")
+    for key in L11OrganizerRule.timeKeys { fields[key] = "2026-12-20T18:00" }
+    #expect(L11OrganizerRule.attendanceProblem(fields, publicConfirmed: true)?.zh == "坐标无效")
+    fields["latitude"] = ""
+    #expect(L11OrganizerRule.attendanceProblem(fields, publicConfirmed: true)?.zh == "请填写集合点坐标")
+    fields["latitude"] = "31.23"; fields["longitude"] = "121.47"
+    #expect(L11OrganizerRule.attendanceProblem(fields, publicConfirmed: false)?.zh == "请确认联系方式可公开")
+    #expect(L11OrganizerRule.attendanceProblem(fields, publicConfirmed: true) == nil)
+    #expect(L11OrganizerRule.beijingMS("2026-12-20T18:00") == 1_797_760_800_000)
+    #expect(L11OrganizerRule.beijing(1_797_760_800_000) == "2026-12-20T18:00")
+}
+
+@Test func l11OrganizerHintsFollowTheServerState() {
+    func console(status: Int?, paused: Bool?, allowed: Set<L11OrganizerAction>, known: Bool = true) -> L11OrganizerConsole {
+        L11OrganizerConsole(title: "", status: status, paused: paused, pausedReason: "", resumeNote: "", checkKnown: known,
+                            blockers: [], risks: [], allowed: allowed, missing: false)
+    }
+    #expect(L11OrganizerCopy.hint(.schedule, console(status: 0, paused: false, allowed: [.schedule])) == nil)
+    #expect(L11OrganizerCopy.hint(.schedule, console(status: 2, paused: false, allowed: [.pause]))?.zh == "活动已发布，只有草稿需要发布")
+    #expect(L11OrganizerCopy.hint(.pause, console(status: 0, paused: false, allowed: [.schedule]))?.zh == "发布后才能暂停")
+    #expect(L11OrganizerCopy.hint(.pause, console(status: 5, paused: false, allowed: []))?.zh == "活动已结束，不能暂停")
+    #expect(L11OrganizerCopy.hint(.pause, console(status: nil, paused: nil, allowed: []))?.zh == "活动状态加载失败，请刷新后再操作")
+    #expect(L11OrganizerCopy.hint(.resume, console(status: 2, paused: true, allowed: [.resume])) == nil)
+}

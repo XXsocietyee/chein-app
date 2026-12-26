@@ -1898,7 +1898,7 @@ struct OfficialOrganizerLiveView: View {
             let field = L11OrganizerRule.attendanceFields[index]
             CheinTextField(lang == .en ? field.en : field.zh,
                            text: Binding(get: { form[field.key] ?? "" }, set: { form[field.key] = $0; notice = nil }),
-                           keyboard: field.key.hasSuffix("hone") ? .phone : (field.key == "latitude" || field.key == "longitude") ? .decimal : .text)
+                           keyboard: Self.keyboard(field.key))
                 .disabled(attendBusy || configOpen)
         }
         Toggle(isOn: $publicConfirmed) {
@@ -1909,6 +1909,12 @@ struct OfficialOrganizerLiveView: View {
         .disabled(attendBusy || configOpen)
         CheinButton((configOpen ? CheinCopy(zh: "按原输入重新保存", en: "Save again with the same input") : CheinCopy(zh: "保存联系与签到配置", en: "Save contacts and check-in")).text(lang),
                     kind: .secondary, enabled: !attendBusy, haptic: .light) { askSave() }
+    }
+
+    private static func keyboard(_ key: String) -> CheinFieldKeyboard {
+        if key == "phone" || key == "backupPhone" { return .phone }
+        if key == "latitude" || key == "longitude" { return .decimal }
+        return .text
     }
 
     // MARK: Actions
@@ -2048,9 +2054,12 @@ struct OfficialOrganizerLiveView: View {
         let version = attendance?.configVersion
         let typed = code
         Task { @MainActor in
-            let result: L11OrganizerResult = save
-                ? await data.saveAttendance(eventID: eventID, fields: fields, publicConfirmed: confirmed, configVersion: version)
-                : await data.verify(eventID: eventID, code: typed)
+            let result: L11OrganizerResult
+            if save {
+                result = await data.saveAttendance(eventID: eventID, fields: fields, publicConfirmed: confirmed, configVersion: version)
+            } else {
+                result = await data.verify(eventID: eventID, code: typed)
+            }
             attendBusy = false
             switch result {
             case .applied:

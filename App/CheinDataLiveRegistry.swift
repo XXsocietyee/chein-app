@@ -405,7 +405,8 @@ final class L11OrganizerLive: L11OrganizerData {
         guard let session, session.account != nil else { return .signedOut }
         guard eventID > 0, let service = attendanceService else { return .failed(nil) }
         do {
-            return .loaded(Self.attendance(try await service.fetchAttendance(eventID: eventID, organizer: true, token: session.token)))
+            let snapshot = try await service.fetchAttendance(eventID: eventID, organizer: true, token: session.token)
+            return .loaded(Self.attendance(snapshot))
         } catch OfficialOrganizerFailure.unauthorized {
             return session.account == nil ? .signedOut : .noAccess
         } catch {

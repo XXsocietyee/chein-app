@@ -137,6 +137,13 @@ struct L11LiveDetailPage: View {
         return value.id
     }
 
+    /// 主办控制台 of this event, only after its publish-check said yes.
+    private func organizeAction(_ eventID: String) -> (() -> Void)? {
+        guard organizes == eventID else { return nil }
+        let open = go
+        return { open(L11Dest("official-organizer", params: ["id": eventID])) }
+    }
+
     /// One publish-check per event and account; anything but a yes leaves the row out.
     @MainActor private func probeOrganizer() async {
         guard let eventID = organizerProbe else { organizes = nil; return }
@@ -391,8 +398,7 @@ struct L11LiveDetailPage: View {
                                                                    signIn: { go(L11Dest("login")) })
                                         : nil,
                                     openTask: { openTask($0, in: value) },
-                                    organize: organizes == value.id
-                                        ? { go(L11Dest("official-organizer", params: ["id": value.id])) } : nil)
+                                    organize: organizeAction(value.id))
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                 if cancelOpen, value.action == .hostCancel {
