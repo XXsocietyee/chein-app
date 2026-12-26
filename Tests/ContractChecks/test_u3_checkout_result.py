@@ -28,7 +28,8 @@ class ResultPageTests(unittest.TestCase):
         sheet = read(SHEET)
         result = sheet.split("case .responseReceived(_, let result):")[1].split("switch flow.readbackState")[0]
         self.assertLess(result.index("if display.confirmed {"), result.index("L11LiveTicketCard("))
-        self.assertIn("if let orderReader, flow.resultOrderDestination == nil {", result)
+        # allin11 signuplinks: the row only sets the page's state; the reader is used where the order is pushed.
+        self.assertIn("if orderReader != nil, flow.resultOrderDestination == nil {", result)
 
     def test_payment_pending_row_only_while_the_payment_is_unknown(self):
         sheet = read(SHEET)

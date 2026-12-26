@@ -310,7 +310,8 @@ struct RegistrationSheetView: View {
         }
         // 查看我的报名, 账号隐私, 查看订单: native pages pushed over the form, which 返回 finds unchanged.
         .navigationDestination(item: $ownPage) { page in ownPageView(page) }
-        .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil; ownPage = nil }
+        .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }
+        .onChange(of: flow.identity) { _, _ in ownPage = nil }
         .onChange(of: flow.hasRetainedIntent) { _, retained in if !retained { uncertainOrderID = nil } }
         .overlay { systemDialogs }
         .background {

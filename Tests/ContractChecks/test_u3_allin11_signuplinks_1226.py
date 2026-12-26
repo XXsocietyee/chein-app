@@ -63,7 +63,7 @@ class ThePushCoversTheSheet(unittest.TestCase):
         self.assertIn("if flow.quoteState.quoteValue == nil { await flow.requestQuote() }", kept)
 
     def test_another_account_drops_the_push(self):
-        self.assertIn(".onChange(of: flow.identity) { _, _ in uncertainOrderID = nil; ownPage = nil }", read(SHEET))
+        self.assertIn(".onChange(of: flow.identity) { _, _ in ownPage = nil }", read(SHEET))
 
 
 class EachRowOpensItsNativePage(unittest.TestCase):
