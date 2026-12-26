@@ -38,7 +38,8 @@ struct JourneySeatsLivePage: View {
 
     private var live: L05SeatsLive {
         if let lobby { return lobby.l05Live }
-        return opened ? .missing : .loading
+        guard opened else { return .loading }
+        return registrationID == nil ? .missing : .unavailable
     }
 
     /// What the page draws: the lobby, or the one shown before a refresh that did not come through.
@@ -224,7 +225,7 @@ struct JourneySeatsLivePage: View {
     static func closesInvite(_ now: L05SeatsLive) -> Bool {
         switch now {
         case .loading, .failed: return false
-        case .missing, .signedOut, .denied: return true
+        case .missing, .signedOut, .denied, .unavailable: return true
         case .ready(let content):
             return !content.writing && !content.hasInviteLink && !content.unconfirmed && content.actionError == nil
         }
@@ -254,7 +255,7 @@ struct JourneySeatsLivePage: View {
         case .missing: return "missing-param"
         case .signedOut: return "signed-out"
         case .denied: return "no-permission"
-        case .failed: return "error"
+        case .failed, .unavailable: return "error"
         case .ready(let content):
             if content.unconfirmed { return "invite-unknown" }
             if content.actionError != nil { return "invite-fail" }
@@ -338,6 +339,8 @@ struct JourneySeatsLivePage: View {
                     l05.open(CheinLink.to("order-list"))
                 }
             }
+        case .unavailable:
+            L05Unavailable()
         case .denied:
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case .signedOut:

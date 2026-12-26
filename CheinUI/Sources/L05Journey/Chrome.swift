@@ -337,6 +337,15 @@ struct L05Symbol: View {
     }
 }
 
+/// A page this build cannot read at all (outside the China market): said once, without a retry that could not help.
+struct L05Unavailable: View {
+    static let title = CheinCopy(zh: "此页面暂不可用", en: "This page isn't available")
+
+    var body: some View {
+        L05Status(symbol: "lock", title: Self.title, boxed: true)
+    }
+}
+
 struct L05Status: View {
     let symbol: String
     let title: CheinCopy

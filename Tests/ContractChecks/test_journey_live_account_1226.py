@@ -60,6 +60,25 @@ class JourneyLiveAccountTests(unittest.TestCase):
         self.assertIn('private var reading: Bool { L05JourneyLive.data != nil && liveCities == nil }', xmas)
         self.assertRegex(xmas, r'\} else if reading \{\s+L05InvSkeleton\(kind: \.list\)\s+\} else \{\s+content')
 
+    def test_a_christmas_route_opens_its_own_published_topic(self):
+        page = code(LANE + 'JourneyXmas.swift')
+        # Live, no sample route is drawn, picked or opened before the catalogue's city is there.
+        self.assertIn('private var reading: Bool { hunt != nil && liveCity == nil }', page)
+        self.assertIn('guard !reading else { return }', page.split('private func pick(', 1)[1].split('\n    }', 1)[0])
+        self.assertIn('hunt == nil ? CheinData.samplesAllowed : L05XmasWays.topic(route) != nil', page)
+        # When the pages show is decided as before, and first.
+        task = page.split('.task(id: accountEpoch) {', 1)[1].split('\n        }', 1)[0]
+        self.assertLess(task.index('checkSeason()'), task.index('loadCity()'))
+        # The topic ids are the catalogue's, and only the published ones.
+        adapter = code(INVITE)
+        self.assertIn('published.contains($0) ? String($0) : nil', adapter)
+        self.assertIn('$0.kind == .topic ? Int($0.id) : nil', adapter)
+        # 继续 opens the play of the paused run, read with the grant the play already has.
+        ways = code(LANE + 'L05JourneyXmasHuntData.swift')
+        self.assertIn('"play-session?topicId="', ways)
+        self.assertIn('service.readPaused(scope: .topic(topic), token: token)', code(MODEL))
+        self.assertIn('"api/play/run-session",', (ROOT / 'App/ReviewedPlayerWriteLeases.swift').read_text(encoding='utf-8'))
+
     def test_promo_rows_have_their_own_ids(self):
         live = code(LIVE)
         self.assertIn('id: "\\(index).\\(campaign.id)"', live)
