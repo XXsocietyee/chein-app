@@ -612,7 +612,9 @@ struct L01ShellBody: View {
                 case .share: shareSheet
                 case .impactCard: ImpactCardSheet()
                 case .account: EmptyView()
-                case .playerCode: playerCodeSheet
+                case .playerCode:
+                    // The drawn code below is a sample: a live app shows the server's or nothing.
+                    if L01Live.provider != nil || !CheinData.samplesAllowed { L01MePlayerCode() } else { playerCodeSheet }
                 case .shareProfile: shareProfileSheet
                 case .server: ServerInfoSheet()
                 case .invite: InviteSheet()

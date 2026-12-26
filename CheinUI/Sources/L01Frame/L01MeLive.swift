@@ -98,8 +98,6 @@ struct L01MeLive: View {
             guard session.meTab == 2, previewProfile == nil else { return }
             guard L01MePostsRead.needsRead(ownPosts, owner: ownPostsOwner, account: account.id, revision: postsRevision,
                                           readAt: ownPostsRevision) else { return }
-            ownPostsOwner = account.id
-            ownPostsRevision = postsRevision
             await loadPosts()
         }
         .onChange(of: session.composePresented) { _, open in if !open { composes += 1 } }
@@ -142,26 +140,33 @@ struct L01MeLive: View {
         guard L01MeReload.replaces(result) else { return false }
         live = result
         if session.meTab == 2 {
+            let revision = postsRevision
             let posts = await provider.l01OwnPosts(more: false)
             guard !Task.isCancelled else { return true }
             // A last post deleted elsewhere answers `.empty`: the list follows it.
             switch posts {
             case .loaded, .empty:
                 ownPosts = posts
+                ownPostsOwner = account.id
+                ownPostsRevision = revision
                 morePostsFailed = false
-            case .loading, .failed: break
+            case .failed: return false
+            case .loading: break
             }
         }
         return true
     }
 
     /// The first page again. A read that was cancelled (tab left, page opened) leaves nothing behind, so the next
-    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`).
+    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`). After the composer closed the shown posts
+    /// stay when the read fails, with the short line; the revision counts as read only when an answer came, so the next
+    /// visit of the tab asks again.
     private func loadPosts() async {
         guard let provider = L01Live.provider else {
             ownPosts = .failed(message: "")
             return
         }
+        let revision = postsRevision
         morePostsFailed = false
         if case .loaded? = ownPosts {} else { ownPosts = .loading }
         let result = await provider.l01OwnPosts(more: false)
@@ -169,7 +174,14 @@ struct L01MeLive: View {
             if case .loading? = ownPosts { ownPosts = nil }
             return
         }
+        if L01PullKeep.keepsShown(ownPosts, after: result) {
+            session.toast(L01PullKeep.refreshFailed)
+            return
+        }
         ownPosts = result
+        guard !L01PullKeep.isFailed(result) else { return }
+        ownPostsOwner = account.id
+        ownPostsRevision = revision
     }
 
     /// The next page, when the last card appears. A failed or cancelled page keeps the rows already shown.
@@ -414,16 +426,26 @@ struct L01MeLive: View {
     private var about: some View {
         // Not read yet, or not readable: no claim that the player wrote none.
         let intro = L01MeFormat.intro(profile)?.text(lang) ?? number(nil)
-        return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-            CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
-                          action: { session.open("profile-edit") })
-            // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
-            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
-                Text(verbatim: profile?.city ?? "—")
+        return VStack(alignment: .leading, spacing: 12) {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
+                              action: { session.open("profile-edit") })
+                // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
+                CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
+                    Text(verbatim: profile?.city ?? "—")
+                }
+                if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
+                    CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
+                                  action: nil, value: { Text(verbatim: joined) })
+                }
             }
-            if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
-                CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
-                              action: nil, value: { Text(verbatim: joined) })
+            if L01Live.provider?.l01PlayerCodeOpen == true {
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
+                                  sub: t("分享你的玩家码", "Share your player code"),
+                                  action: { session.presentSheet(.playerCode) })
+                }
+                .accessibilityIdentifier("me.playerCode")
             }
         }
         .padding(.top, 24)

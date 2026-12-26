@@ -93,7 +93,7 @@ struct HomePage: View {
         // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
         .task {
             guard !isSample else { return }
-            await model.appear(city: cityName, lang: lang, owner: source.account?.id)
+            await model.appear(city: cityKey, lang: lang, owner: source.account?.id)
         }
         .task {
             guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
@@ -102,13 +102,13 @@ struct HomePage: View {
         }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
-            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang, owner: source.account?.id) }
+            Task { await model.load(city: key, lang: lang, owner: source.account?.id) }
         }
         // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
         // signs in, read them again instead of keeping the previous account's numbers.
         .onChange(of: source.account?.id) { _, owner in
             guard !isSample else { return }
-            Task { await model.load(city: cityName, lang: lang, owner: owner) }
+            Task { await model.load(city: cityKey, lang: lang, owner: owner) }
         }
     }
 
@@ -350,23 +350,57 @@ struct HomePage: View {
 
     @ViewBuilder
     private var recoSection: some View {
-        // No heading over nothing: an empty live list leaves the whole section out.
-        if !content.reco.isEmpty || phase == "loading" {
+        // No heading over nothing: an empty live list leaves the whole section out. One that was not read says so.
+        let unread = content.reco.isEmpty && failed([.recommended])
+        if !content.reco.isEmpty || phase == "loading" || unread {
             L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
                       more: CheinCopy(zh: "全部", en: "All").text(lang), identifier: "home.menu.topic-list") { session.open("topic-list") }
                 .padding(.top, L01A1.section)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
-                        stampCard(card)
+            if unread {
+                sectionLine([.recommended])
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
+                            stampCard(card)
+                        }
                     }
+                    .padding(.horizontal, L01A1.side)
+                    .padding(.vertical, 4)
                 }
-                .padding(.horizontal, L01A1.side)
-                .padding(.vertical, 4)
+                .padding(.horizontal, -L01A1.side)
+                .padding(.top, 12)
             }
-            .padding(.horizontal, -L01A1.side)
-            .padding(.top, 12)
         }
+    }
+
+    private func failed(_ sections: [L01HomeSection]) -> Bool {
+        !isSample && sections.contains { model.sectionFailed.contains($0) }
+    }
+
+    /// In the place of a section that was not read: the feed's short line, a tap reads that section again.
+    @ViewBuilder
+    private func sectionLine(_ sections: [L01HomeSection]) -> some View {
+        Group {
+            if sections.contains(where: { model.sectionReading.contains($0) }) {
+                HStack(spacing: 8) {
+                    ProgressView().tint(CheinPaper.ink2)
+                    Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang))
+                }
+            } else {
+                Button { Task { await model.retrySections(sections) } } label: {
+                    Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry").text(lang))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 53)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01HomeFadeStyle())
+            }
+        }
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
+        .frame(maxWidth: .infinity, minHeight: 53)
+        .padding(.top, 12)
     }
 
     private func stampCard(_ card: L01LiveHomeCard) -> some View {
@@ -402,12 +436,15 @@ struct HomePage: View {
 
     @ViewBuilder
     private var nearbySection: some View {
-        if !content.nearby.isEmpty {
+        let unread = failed([.nearby, .upcoming])
+        if !content.nearbyRows.isEmpty || unread {
             L01A1Head(title: CheinCopy(zh: "附近", en: "Nearby").text(lang),
                       more: CheinCopy(zh: "官方活动", en: "Official events").text(lang), identifier: "home.menu.activity-list") { session.open("activity-list") }
                 .padding(.top, L01A1.section)
+        }
+        if !content.nearbyRows.isEmpty {
             L01A1Group {
-                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.listID) { index, card in
+                ForEach(Array(content.nearbyRows.enumerated()), id: \.element.listID) { index, card in
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
@@ -444,6 +481,7 @@ struct HomePage: View {
             }
             .padding(.top, 12)
         }
+        if unread { sectionLine([.nearby, .upcoming]) }
     }
 
     // MARK: 季节限定 (`.a1-season` + `.a1-cities`) — Debug / review host only (owner #52)
@@ -617,7 +655,7 @@ struct HomePage: View {
         guard !isSample else { return }
         model.shownTab = feedTab
         // nil (cancelled or overtaken) says nothing.
-        if await model.refresh(city: cityName, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
+        if await model.refresh(city: cityKey, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
     }
 
     private func retry() {
@@ -625,7 +663,7 @@ struct HomePage: View {
         if isSample {
             session.setState("home", "normal")
         } else {
-            Task { await model.load(city: cityName, lang: lang, owner: source.account?.id) }
+            Task { await model.load(city: cityKey, lang: lang, owner: source.account?.id) }
         }
     }
 }
@@ -646,6 +684,10 @@ final class L01HomeModel {
     var feedFailed: [Bool] = [false, false]
     /// A tab whose first page has answered. Until then an empty list is still loading, never 暂时没有内容.
     private(set) var feedRead: [Bool] = [false, false]
+    /// Sections without rows whose read did not come back: the page says so in their place, with a retry.
+    private(set) var sectionFailed: Set<L01HomeSection> = []
+    /// Sections that such a retry reads right now.
+    private(set) var sectionReading: Set<L01HomeSection> = []
     private var nextPage = [1, 1]
     private var busy = [false, false]
     /// The feed tab on screen (`HomePage.feedTab`); a pull reads the tab shown when its feed part starts.
@@ -694,6 +736,7 @@ final class L01HomeModel {
     /// the feed of the tab shown when the feed part starts is replaced only by a page that came back.
     /// `keepFeed`: the feeds are not read. `owner`: the signed-in account (nil for a guest); the counts and stamps of
     /// another one leave the page at once.
+    /// `city`: the key of the 首页 city (上海市); the sections are read for it, the card names it in `lang`.
     /// true: it came back; false: it failed; nil: cancelled or overtaken by a newer read.
     @discardableResult
     func load(city: String?, lang: CheinLang, owner: Int?, keepShown: Bool = false, keepFeed: Bool = false) async -> Bool? {
@@ -719,41 +762,67 @@ final class L01HomeModel {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         if Task.isCancelled { return nil }
-        async let reco = data.l01HomeSection(.recommended)
-        async let near = data.l01HomeSection(.nearby)
+        let keyword = city.map { L01HomeCity.short($0, .zh) }
+        async let reco = data.l01HomeSection(.recommended, city: keyword)
+        async let near = data.l01HomeSection(.nearby, city: keyword)
+        async let soon = data.l01HomeSection(.upcoming, city: keyword)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
         async let seals = data.l01StampSeals(limit: 12)
-        let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
+        let (recoLoad, nearLoad, soonLoad, monthLoad, countValue) = await (reco, near, soon, month, counts)
         let sealsLoad = await seals
         if Task.isCancelled || mine != generation { return nil }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
+        if case .loaded(let rows) = soonLoad { next.upcoming = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
-        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad, city: city, lang: lang)
+        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad,
+                                        city: city.map { L01HomeCity.short($0, lang) }, lang: lang)
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
-        let failed: Bool = {
-            if case .failed = recoLoad, case .failed = nearLoad { return true }
-            return false
-        }()
+        // Without a city the themes of 附近 were not asked.
+        let failed = L01PullKeep.isFailed(recoLoad) && L01PullKeep.isFailed(soonLoad) && (city == nil || L01PullKeep.isFailed(nearLoad))
+        // Not read is not empty. `.loading` here is a read that a session change cut off: nothing reads on.
+        let answers: [(L01HomeSection, CheinLoad<[L01LiveHomeCard]>)] = [(.recommended, recoLoad), (.nearby, nearLoad), (.upcoming, soonLoad)]
+        let missed = answers.filter { !L01HomeContent.cameBack($0.1) }.map(\.0)
         if keepShown {
             if failed { return false }
             shownCity = city
             var sealsFailed = false
             if case .failed = sealsLoad { sealsFailed = true }
-            content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
-            if !keepFeed { await refreshFeed(data: data, generation: mine) }
-            return true
+            content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, upcoming: soonLoad,
+                                               passFailed: sealsFailed)
+            // Rows from before stay; the pull says that they are not new.
+            sectionFailed = Set(missed.filter { content.rows($0).isEmpty })
+            if !keepFeed { await refreshFeed(data: data) }
+            return !answers.contains { L01PullKeep.isFailed($0.1) }
         }
         content = next
+        sectionFailed = Set(missed)
         shownCity = city
         phase = failed ? "error" : "normal"
         startFeedsOver()
         // The tab on screen reads (活动 stays selected over a reload); the other one when it is next shown.
         await loadFeed(shownTab, more: false)
         return !failed
+    }
+
+    /// 加载失败，轻点重试 in the place of a section: only the ones that failed are read again.
+    func retrySections(_ sections: [L01HomeSection]) async {
+        guard let data = source() else { return }
+        let mine = generation
+        let keyword = shownCity.map { L01HomeCity.short($0, .zh) }
+        for section in sections where sectionFailed.contains(section) && !sectionReading.contains(section) {
+            sectionReading.insert(section)
+            let result = await data.l01HomeSection(section, city: keyword)
+            sectionReading.remove(section)
+            // The page was read again meanwhile (another city, a pull): that answer counts.
+            guard mine == generation else { return }
+            guard L01HomeContent.cameBack(result) else { continue }
+            if case .loaded(let rows) = result { content.set(rows, for: section) }
+            sectionFailed.remove(section)
+        }
     }
 
     private func startFeedsOver() {
@@ -770,7 +839,7 @@ final class L01HomeModel {
     /// The first page of the feed shown when this part starts; a page that did not come back keeps the cards on
     /// screen. The other tab keeps its cards and is only marked stale: it reads again when it is next shown, or at
     /// once when the player switched to it while this page read.
-    private func refreshFeed(data: any L01FrameData, generation mine: Int) async {
+    private func refreshFeed(data: any L01FrameData) async {
         let tab = shownTab
         guard feeds.indices.contains(tab), !busy[tab] else { return }
         busy[tab] = true
@@ -778,7 +847,8 @@ final class L01HomeModel {
         let result = await data.l01HomeFeed(activities: tab == 1, page: 1)
         guard epoch == feedEpoch else { return }
         busy[tab] = false
-        if Task.isCancelled || mine != generation { return }
+        // A newer `load` that keeps the feeds (back from an event) asked for no page of its own while this one read, so
+        // the answer counts for it too. One that starts the feeds over moved `feedEpoch`.
         switch result {
         case .loaded(let page):
             feeds[tab] = page.cards
@@ -794,6 +864,8 @@ final class L01HomeModel {
             feedRead[tab] = true
             stale[tab] = false
         case .failed, .loading:
+            // Nothing was ever read here: 重试, not a spinner without a read.
+            if !feedRead[tab] { feedFailed[tab] = true }
             return
         }
         let other = 1 - tab
@@ -838,8 +910,9 @@ final class L01HomeModel {
             case .failed:
                 feedFailed[tab] = true
             case .loading:
-                // Cancelled by a session change, not by leaving the page: 重试 instead of a spinner without a read.
-                if !Task.isCancelled { feedFailed[tab] = true }
+                // Cancelled by a session change, or a pull that ended early: 重试 instead of a spinner without a read.
+                // Leaving the page does the same; `appear` reads an unread tab again.
+                if !Task.isCancelled || !feedRead[tab] { feedFailed[tab] = true }
             }
             break
         }
@@ -873,22 +946,45 @@ struct L01HomeContent: Equatable {
     var tickets: Int?
     var reco: [L01LiveHomeCard]
     var nearby: [L01LiveHomeCard]
+    /// Events that open soon, shown as the last rows of 附近.
+    var upcoming: [L01LiveHomeCard] = []
+
+    /// 附近 as the approved page lists it: the themes, then the upcoming events; at most four of each.
+    var nearbyRows: [L01LiveHomeCard] { Array(nearby.prefix(4)) + Array(upcoming.prefix(4)) }
+
+    func rows(_ section: L01HomeSection) -> [L01LiveHomeCard] {
+        switch section {
+        case .recommended: reco
+        case .nearby: nearby
+        case .upcoming: upcoming
+        }
+    }
+
+    mutating func set(_ rows: [L01LiveHomeCard], for section: L01HomeSection) {
+        switch section {
+        case .recommended: reco = rows
+        case .nearby: nearby = rows
+        case .upcoming: upcoming = rows
+        }
+    }
 
     /// Native behaviour 7: the content after a pull to refresh. A section that did not come back (failed or still
     /// loading) keeps its shown rows; a count the server did not send keeps the shown one; a pass whose stamps failed
     /// to read keeps the shown pass.
     static func refreshed(_ shown: L01HomeContent, with next: L01HomeContent, reco: CheinLoad<[L01LiveHomeCard]>,
-                          nearby: CheinLoad<[L01LiveHomeCard]>, passFailed: Bool) -> L01HomeContent {
+                          nearby: CheinLoad<[L01LiveHomeCard]>, upcoming: CheinLoad<[L01LiveHomeCard]> = .empty,
+                          passFailed: Bool) -> L01HomeContent {
         var result = next
         if !Self.cameBack(reco) { result.reco = shown.reco }
         if !Self.cameBack(nearby) { result.nearby = shown.nearby }
+        if !Self.cameBack(upcoming) { result.upcoming = shown.upcoming }
         result.unread = next.unread ?? shown.unread
         result.tickets = next.tickets ?? shown.tickets
         if passFailed { result.pass = shown.pass }
         return result
     }
 
-    private static func cameBack(_ load: CheinLoad<[L01LiveHomeCard]>) -> Bool {
+    static func cameBack(_ load: CheinLoad<[L01LiveHomeCard]>) -> Bool {
         switch load {
         case .loaded, .empty: return true
         case .loading, .failed: return false
