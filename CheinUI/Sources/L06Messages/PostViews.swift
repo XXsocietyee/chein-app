@@ -1789,11 +1789,45 @@ struct PostDetailView: View {
         }
     }
 
-    /// `T.playCard` header for the theme a live post names: the theme's cover, 主题 and its title; a tap opens the theme
-    /// (MP square/detail opens topic detail). The card's 看看模板 and 改编 have no live target for a theme id: not drawn.
+    /// `T.playCard` for the theme a live post names: the header (the theme's cover, 主题 and its title) opens the theme
+    /// (MP square/detail `goSportTopic`), and the action row below it. 试玩 (MP `goPlay`) opens the same theme page: the
+    /// app starts a play only there, where the sign-in, ticket and start rules of that theme are read. 看看模板 has no
+    /// live target for a theme id: not drawn.
     private func livePlayCard(topicID: Int) -> some View {
         let title: CheinCopy = liveExtras?.topicTitle.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "查看主题", en: "View theme")
-        return Button {
+        return VStack(spacing: 0) {
+            livePlayHeader(topicID: topicID, title: title)
+            Rectangle()
+                .fill(CheinPaper.line)
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                livePlayAction(CheinCopy(zh: "试玩", en: "Try it"), primary: false) {
+                    session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .background(CheinColor.textPrimary.opacity(0.05))
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinPaper.line, lineWidth: 0.5) }
+        .padding(.top, CheinRadius.s - 2)
+    }
+
+    /// One button of the play card's action row (`.th2-play-acts`); the primary one is bold, as 改编 in the approved page.
+    private func livePlayAction(_ title: CheinCopy, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            L06Label(title, style: .footnote, weight: primary ? .bold : .semibold, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.xs / 2)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+    }
+
+    private func livePlayHeader(topicID: Int, title: CheinCopy) -> some View {
+        Button {
             session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s - 2) {
@@ -1813,10 +1847,6 @@ struct PostDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
-        .background(CheinColor.textPrimary.opacity(0.05))
-        .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .overlay { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinPaper.line, lineWidth: 0.5) }
-        .padding(.top, CheinRadius.s - 2)
         .accessibilityLabel(Text(CheinCopy(zh: "主题：\(title.zh)", en: "Theme: \(title.en)").text(lang)))
         .accessibilityAddTraits(.isLink)
     }
