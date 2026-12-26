@@ -70,7 +70,7 @@ enum L18TopicForm {
                                                     desc: stop.about, visit: 0, radius: 300, photos: 0,
                                                     latitude: stop.latitude, longitude: stop.longitude, countryCode: stop.countryCode,
                                                     templateID: stop.templateID, templateMinutes: stop.templateID == nil ? nil : stop.minutes,
-                                                    photoURL: stop.photoURL))
+                                                    photoURL: stop.photoURL, timeZone: stop.timeZone))
             }
             let flow: [TopicEditorScreen.Block] = Self.blocks(row, chapterID: id, stops: stops, chapterIDs: chapterIDs)
             // A stored story flow comes back whole as blocks (its 开场白 is the first paragraph); a plain story is one paragraph.
