@@ -28,10 +28,13 @@ struct DeregisterScreen: View {
     @State private var liveBlockers: [String]?
     @State private var liveExecuteAfter: String?
     @State private var liveError: String?
+    /// Live: the form was drawn from an answer of the server, so coming back from 注销须知 can keep it.
+    @State private var formRead = false
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        // Live: checking from the first frame, not a form nobody has checked.
+        _phase = State(initialValue: L15SettingsSource.data == nil ? state : "loading")
     }
 
     private var wechat: Bool { phase == "wechat" }
@@ -157,6 +160,8 @@ struct DeregisterScreen: View {
             rechecking = false
         }
         .task {
+            // Back from 注销须知: the code, the agreement and what was typed stay.
+            if formRead, phase == "normal" || phase == "wechat", L15SettingsSource.data?.deregisterResumed() == true { return }
             await loadLive()
         }
         .task(id: sending) {
@@ -167,7 +172,8 @@ struct DeregisterScreen: View {
                 switch result {
                 case .sent(let hint):
                     sent = true
-                    smsHint = hint.map { C($0, $0) } ?? C("验证码已发送至绑定的手机号", "Verification code sent to your linked phone")
+                    // The hint is Chinese only.
+                    smsHint = C(hint ?? "验证码已发送至绑定的手机号", "Verification code sent to your linked phone")
                     cooldown = 60
                     hub.pulse(.success)
                 case .noPhone:
@@ -208,6 +214,13 @@ struct DeregisterScreen: View {
                     // The form stays; the server's reason sits under the button.
                     withAnimation(CheinMotion.pop) { phase = formPhase }
                     formNote = message
+                    dropCode()
+                    hub.pulse(.warning)
+                case .form:
+                    // The server holds no application: nothing was submitted.
+                    apply(stage)
+                    formNote = hub.text(C("注销申请没有提交", "Deletion request not submitted"))
+                    dropCode()
                     hub.pulse(.warning)
                 default:
                     apply(stage)
@@ -688,6 +701,12 @@ struct DeregisterScreen: View {
         }
     }
 
+    /// Every try needs its own code, so a used one and its 已发送 line go; the button says 重新获取.
+    private func dropCode() {
+        code = ""
+        smsHint = nil
+    }
+
     private var codeButton: String {
         if cooldown > 0 { return "\(cooldown)s" }
         return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get verification code"))
@@ -715,6 +734,9 @@ extension DeregisterScreen {
         }
         if !["blocked", "pending", "cooling-ended"].contains(phase) { phase = "loading" }
         let stage: L15SettingsDeregisterStage = await data.deregisterStatus()
+        // Left while it was read: the next appearance reads again.
+        guard !Task.isCancelled else { return }
+        dropCode()
         apply(stage)
     }
 
@@ -744,18 +766,21 @@ extension DeregisterScreen {
     fileprivate func apply(_ stage: L15SettingsDeregisterStage) {
         var next = phase
         liveError = nil
+        if L15SettingsSource.data != nil { formRead = false }
         switch stage {
         case .form(let viaApple):
             liveApple = viaApple
             liveBlockers = nil
             liveExecuteAfter = nil
             next = viaApple ? "wechat" : "normal"
+            formRead = true
         case .formViaWeChat:
             // st-wechat-reconfirm: the page's existing WeChat form (微信确认并申请注销).
             liveApple = false
             liveBlockers = nil
             liveExecuteAfter = nil
             next = "wechat"
+            formRead = true
         case .blocked(let reasons):
             liveBlockers = reasons
             next = "blocked"

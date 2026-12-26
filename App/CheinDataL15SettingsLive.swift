@@ -524,6 +524,8 @@ import UIKit
             return .failed(message: text("compliance.unavailable"))
         }
         var stillOpen: () -> Bool = { true }
+        // An earlier application whose answer was lost: ask the server where it stands instead of refusing for good.
+        if coordinator.state.step == .unknown { return await deregisterStatus() }
         if coordinator.state.step == .notice {
             guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
             await model.precheckOnContract(documentRead: true, explicitAgreement: true,
@@ -575,6 +577,8 @@ import UIKit
         await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent,
                                     stillOpen: stillOpen)
         let step = coordinator.state.step
+        // No answer to the application: the server's status says whether it arrived.
+        if step == .unknown { return await deregisterStatus() }
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
         }
@@ -586,6 +590,14 @@ import UIKit
         deregisterPageOpen = false
         deregisterPage = UUID()
         session.accountDeleteWeChatReconfirm.cancel()
+    }
+
+    func deregisterResumed() -> Bool {
+        guard session.isSignedIn, let coordinator = session.accountComplianceCoordinator, let model = deregisterModel,
+              model.cancellationIntent() != nil, !coordinator.state.busy, coordinator.state.status != nil,
+              coordinator.state.step == .notice || coordinator.state.step == .verify else { return false }
+        deregisterPage = UUID(); deregisterPageOpen = true
+        return true
     }
 
     /// One WeChat confirmation. While it runs, coming back to the app without a reply ends it as cancelled after
@@ -639,7 +651,7 @@ import UIKit
             return .blocked(reasons: state.status?.blockers ?? [])
         case .pending:
             let raw = state.status?.executeAfter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return .pending(executeAfter: raw.isEmpty ? "—" : raw, ended: coordinator.coolingOffHasPassed(now: Date()))
+            return .pending(executeAfter: Self.executeAfterText(raw), ended: coordinator.coolingOffHasPassed(now: Date()))
         case .completed:
             return .completed
         case .freshLogin:
@@ -651,6 +663,19 @@ import UIKit
         case .idle, .unknown:
             return .failed(message: state.error.map { text($0) } ?? text("compliance.status.unconfirmed"))
         }
+    }
+}
+
+extension L15SettingsLive {
+    /// 预计执行时间 as the page writes it, in China time (a day the server keeps); — when the server sent nothing readable.
+    static func executeAfterText(_ raw: String) -> String {
+        guard let at = DeregistrationStatusRules.timestamp(raw) else { return "—" }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "en_US_POSIX")
+        out.calendar = Calendar(identifier: .gregorian)
+        out.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        out.dateFormat = "yyyy-MM-dd HH:mm"
+        return out.string(from: at)
     }
 }
 

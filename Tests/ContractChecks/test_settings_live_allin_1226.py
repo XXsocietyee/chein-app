@@ -154,5 +154,27 @@ class AboutAndLegalPages(unittest.TestCase):
         self.assertIn('case nil: return L15SettingsSource.data == nil ? state : "loading"', read(L15 / "LegalScreen.swift"))
 
 
+class DeregisterPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "DeregisterScreen.swift")
+        self.live = read(ROOT / "App/CheinDataL15SettingsLive.swift")
+
+    def test_reading_the_notice_keeps_the_form(self):
+        self.assertIn("L15SettingsSource.data?.deregisterResumed() == true { return }", self.page)
+        resumed = func_body(self.live, "func deregisterResumed() -> Bool")
+        self.assertLess(resumed.index("coordinator.state.step == .verify"), resumed.index("deregisterPageOpen = true"))
+
+    def test_a_refused_try_drops_its_code(self):
+        self.assertRegex(self.page, r"formNote = message\s*dropCode\(\)")
+
+    def test_a_lost_answer_is_looked_up(self):
+        submit = func_body(self.live, "func deregisterSubmit(code: String)")
+        self.assertEqual(submit.count("== .unknown { return await deregisterStatus() }"), 2)
+
+    def test_the_execution_time_is_no_raw_server_text(self):
+        self.assertIn("executeAfter: Self.executeAfterText(raw)", self.live)
+        self.assertIn('TimeZone(identifier: "Asia/Shanghai")', func_body(self.live, "static func executeAfterText("))
+
+
 if __name__ == "__main__":
     unittest.main()
