@@ -1458,8 +1458,8 @@ struct ClubEnrollPage: View {
 
     private var subtitle: CheinCopy {
         let name = clubName
-        if name.zh.isEmpty { return CheinCopy(zh: "\(teams.count) 个团", en: "\(teams.count) groups") }
-        return CheinCopy(zh: "\(name.zh) · \(teams.count) 个团", en: "\(name.en) · \(teams.count) groups")
+        if name.zh.isEmpty { return CheinCopy(zh: "\(teams.count) 个团", en: cheinCount(teams.count, "group", "groups")) }
+        return CheinCopy(zh: "\(name.zh) · \(teams.count) 个团", en: "\(name.en) · " + cheinCount(teams.count, "group", "groups"))
     }
 
     private var showsList: Bool {

@@ -3659,7 +3659,7 @@ struct ClubEditPage: View {
             ? CheinCopy(zh: "审批加入", en: "Approval to join")
             : CheinCopy(zh: "公开加入", en: "Open to join")
         return CheinCopy(zh: "当前：\(join.zh) · 成员保留 \(profile.quota) 个名额",
-                         en: "Current: \(join.en) · \(profile.quota) spots reserved for members")
+                         en: "Current: \(join.en) · " + cheinCount(profile.quota, "spot", "spots") + " reserved for members")
     }
 
     /// `.banner.info` (blue-tinted note with the info glyph) and the two small grey pills under it.
@@ -3784,6 +3784,7 @@ struct ClubEditPage: View {
                 .font(.chein(.body, weight: .medium))
                 .frame(width: CheinHit.minimum, height: 32)
                 .opacity(enabled ? 1 : 0.35)
+                .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L08ClubFormsPressStyle())

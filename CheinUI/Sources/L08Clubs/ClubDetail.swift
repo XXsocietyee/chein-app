@@ -2313,7 +2313,7 @@ struct ClubDetailPage: View {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinPaper.ink2)
                 HStack(spacing: CheinRadius.xs) {
                     if live != nil {
-                        stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: "\(eventRows.count) projects, open club management")) { go("club-workbench", params: clubParams) }
+                        stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: cheinCount(eventRows.count, "project", "projects") + ", open club management")) { go("club-workbench", params: clubParams) }
                         if let numbers = L08ClubNumbersHook.source(owner: role.owner, clubID: live?.clubID) {
                             L08ClubNumbersCells(clubID: numbers.clubID, pull: numbersPull, data: numbers.data)
                         }
@@ -2743,7 +2743,7 @@ struct ClubDetailPage: View {
                     .l08GlassIn()
                 L08Text(copy: title, style: .caption)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                     .minimumScaleFactor(0.85)
             }
             .foregroundStyle(CheinPaper.ink)
