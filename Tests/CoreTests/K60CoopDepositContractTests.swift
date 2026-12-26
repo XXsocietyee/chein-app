@@ -104,4 +104,29 @@ final class K60CoopDepositContractTests: XCTestCase {
         XCTAssertFalse(sent)
         XCTAssertTrue(recorder.requests.isEmpty)
     }
+
+    /// The mini-program's seven `refundState` values; anything else is no state, never a success.
+    func testDepositRefundReceiptReadsTheServerState() async throws {
+        let recorder = K60CoopDepositRecorder()
+        let client = MerchantGapOperationsClient(configuration: try configuration(), transport: recorder)
+        for state in CoopDepositRefundState.allCases {
+            recorder.reply = #"{"code":200,"msg":"ok","data":{"depositStatus":2,"refundState":"\#(state.rawValue)","channelConfirmed":false}}"#
+            let receipt = try await client.requestDepositRefund(inviteID: 42, token: depositToken, allowsMoneyWrite: true)
+            XCTAssertEqual(receipt?.state, state)
+        }
+        XCTAssertEqual(CoopDepositRefundState.allCases.count, 7)
+        let request = try XCTUnwrap(recorder.requests.first)
+        assertPost(request, path: "api/coop/deposit/refund/retry", contentTypePrefix: "application/json")
+        XCTAssertEqual(try bodyText(request), #"{"inviteId":42}"#)
+        for data in ["{}", #"{"refundState":"NEW_ONE"}"#, #"{"refundState":7}"#] {
+            recorder.reply = #"{"code":200,"msg":"操作成功","data":\#(data)}"#
+            let receipt = try await client.requestDepositRefund(inviteID: 42, token: depositToken, allowsMoneyWrite: true)
+            XCTAssertNotNil(receipt)
+            XCTAssertNil(receipt?.state)
+        }
+        let sent = recorder.requests.count
+        let withheld = try await client.requestDepositRefund(inviteID: 42, token: depositToken, allowsMoneyWrite: false)
+        XCTAssertNil(withheld)
+        XCTAssertEqual(recorder.requests.count, sent)
+    }
 }

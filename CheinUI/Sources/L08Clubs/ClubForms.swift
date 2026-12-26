@@ -1,7 +1,11 @@
 import SwiftUI
+import PhotosUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension L08Session {
     func leaveForm(to page: String? = nil, state: String = "normal") {
@@ -86,6 +90,9 @@ struct L08Cert: Identifiable, Equatable {
     let id = UUID()
     var uploading: Bool
     var failed: Bool
+    /// Live: the address the server returned, and the picked photo kept for 重试.
+    var url: String? = nil
+    var bytes: Data? = nil
 }
 
 struct L08ReadyButton: View {
@@ -1155,8 +1162,14 @@ struct ClubApplyPage: View {
     @State private var submitNoResult = false
     /// Live: the application is out; stepping back keeps waiting for its answer instead of dropping it.
     @State private var writing = false
+    /// Live 资质 / 案例图: the system picker's selection, and the `certImages` the last application carried (for 查看结果).
+    @State private var certPicks: [PhotosPickerItem] = []
+    @State private var sentCertImages: String?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var admin: L08ClubAdminData? { CheinData.resolve(L08ClubAdminData.self) }
+    /// Live: credential photos upload on this account and build (hidden otherwise).
+    private var livePhotos: Bool { data != nil && admin?.offersHostCertPhotos == true }
     private var shown: String { live ?? state }
 
     #if DEBUG
@@ -1385,7 +1398,12 @@ struct ClubApplyPage: View {
                                         guard !submitChecking, let data else { return }
                                         submitChecking = true
                                         Task { @MainActor in
-                                            let settled: Bool = await data.checkHostApply(hostApplication)
+                                            let settled: Bool
+                                            if let photos = sentCertImages, let admin {
+                                                settled = await admin.checkHostApply(hostApplication, certImages: photos)
+                                            } else {
+                                                settled = await data.checkHostApply(hostApplication)
+                                            }
                                             submitChecking = false
                                             guard settled else {
                                                 withAnimation(CheinMotion.pop) { submitNoResult = true }
@@ -1548,14 +1566,14 @@ struct ClubApplyPage: View {
         } else {
             certToggle
                 .l08FmRise(1)
-            if data == nil {
+            if data == nil || livePhotos {
                 certGrid
             }
         }
     }
 
-    /// Credential photos. Live mode hides it: the native page has no photo picker / OSS upload yet,
-    /// so the application is sent with `certImages` empty (as the old screen does with no photos).
+    /// Credential / case photos (up to 9). Live: the system photo picker, each photo uploaded and sent as `certImages`;
+    /// where this account cannot upload the grid stays hidden and the application goes without photos.
     @ViewBuilder private var certGrid: some View {
         Group {
             L08Text(copy: CheinCopy(zh: "资质 / 案例图", en: "Credentials / case photos"), style: .footnote, weight: .medium, color: CheinPaper.ink2)
@@ -1567,26 +1585,72 @@ struct ClubApplyPage: View {
                     certCell(cert, index: index)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
-                if certs.count < 9 {
-                    Button(action: addCert) {
-                        CheinPaper.card
-                            .aspectRatio(1, contentMode: .fit)
-                            .clipShape(CheinRadius.continuous(CheinRadius.s))
-                            .overlay {
-                                Image(systemName: "plus")
-                                    .font(.chein(.title2, weight: .medium))
-                                    .foregroundStyle(CheinPaper.ink3)
-                            }
+                if certs.count < L08CertRules.maximum {
+                    if data != nil {
+                        PhotosPicker(selection: $certPicks, maxSelectionCount: L08CertRules.remaining(certs.count), matching: .images) {
+                            certAddTile
+                        }
+                        .buttonStyle(L08ClubFormsPressStyle())
+                        .disabled(submitting)
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
+                    } else {
+                        Button(action: addCert) {
+                            certAddTile
+                        }
+                        .buttonStyle(L08ClubFormsPressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
                     }
-                    .buttonStyle(L08ClubFormsPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
                 }
+            }
+            .onChange(of: certPicks) { _, items in
+                guard !items.isEmpty else { return }
+                let picked: [PhotosPickerItem] = items
+                certPicks = []
+                Task { @MainActor in await addLiveCerts(picked) }
             }
             .animation(CheinMotion.pop, value: certs)
             .padding(.horizontal, CheinSpace.side)
             .l08FmRise(3)
             .cheinHaptic(.light, trigger: certAdds)
         }
+    }
+
+    private var certAddTile: some View {
+        CheinPaper.card
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.chein(.title2, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+    }
+
+    /// The tile's picture: the sample art, or (live) the uploaded photo / the picked one while it uploads.
+    @ViewBuilder private func certPicture(_ cert: L08Cert) -> some View {
+        if data == nil {
+            L08FmArt(index: certArt[cert.id] ?? 0, pool: L08FmArt.certPool)
+        } else if let url = cert.url.flatMap({ (text: String) -> URL? in URL(string: text) }) {
+            CheinRemotePicture(url: url, mode: .fill) { (state: CheinPictureState) in
+                CheinPicturePlaceholder(state, fill: CheinPaper.card, ink: CheinPaper.ink3)
+            }
+        } else {
+            certLocal(cert)
+        }
+    }
+
+    @ViewBuilder private func certLocal(_ cert: L08Cert) -> some View {
+        #if canImport(UIKit)
+        if let bytes = cert.bytes, let image = UIImage(data: bytes) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            CheinPaper.card
+        }
+        #else
+        CheinPaper.card
+        #endif
     }
 
     private var certToggle: some View {
@@ -1607,8 +1671,10 @@ struct ClubApplyPage: View {
     }
 
     private func certCell(_ cert: L08Cert, index: Int) -> some View {
-        L08FmArt(index: certArt[cert.id] ?? 0, pool: L08FmArt.certPool)
+        Color.clear
             .aspectRatio(1, contentMode: .fit)
+            .overlay { certPicture(cert) }
+            .clipped()
             .overlay {
                 if cert.uploading {
                     ZStack {
@@ -1763,6 +1829,11 @@ struct ClubApplyPage: View {
             say(CheinCopy(zh: "图片还在上传", en: "Image is still uploading"))
             return
         }
+        if data != nil, certs.contains(where: \.failed) {
+            failTicks += 1
+            say(CheinCopy(zh: "有图片没有上传，请重试或删除", en: "A photo didn't upload. Retry or delete it"))
+            return
+        }
         submitting = true
         withAnimation(CheinMotion.pop) { submitError = nil }
         finishSubmit()
@@ -1787,9 +1858,17 @@ struct ClubApplyPage: View {
         let ticket = token
         if let data {
             let application = hostApplication
+            let photos: String = livePhotos ? L08CertRules.joined(certs.map(\.url)) : ""
+            let photoSender: L08ClubAdminData? = photos.isEmpty ? nil : admin
+            sentCertImages = photoSender == nil ? nil : photos
             writing = true
             Task { @MainActor in
-                let result = await data.applyHost(application)
+                let result: L08HostApplyResult
+                if let photoSender {
+                    result = await photoSender.applyHost(application, certImages: photos)
+                } else {
+                    result = await data.applyHost(application)
+                }
                 writing = false
                 guard ticket == token else { return }
                 submitting = false
@@ -1903,7 +1982,72 @@ struct ClubApplyPage: View {
         }
     }
 
+    /// Live: each picked photo gets a tile at once and uploads in order; a failed one offers 重试.
+    private func addLiveCerts(_ items: [PhotosPickerItem]) async {
+        let ticket = token
+        let room: Int = L08CertRules.remaining(certs.count)
+        var added: [L08Cert] = []
+        for _ in items.prefix(room) {
+            added.append(L08Cert(uploading: true, failed: false))
+        }
+        guard !added.isEmpty else { return }
+        certAdds += 1
+        withAnimation(CheinMotion.pop) { certs.append(contentsOf: added) }
+        for (item, cert) in zip(items.prefix(room), added) {
+            let bytes: Data? = try? await item.loadTransferable(type: Data.self)
+            guard ticket == token else { return }
+            guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == cert.id }) else { continue }
+            certs[index].bytes = bytes
+            await uploadCert(cert.id, bytes: bytes, ticket: ticket)
+        }
+    }
+
+    private func uploadCert(_ id: UUID, bytes: Data?, ticket: UUID) async {
+        guard let admin else { return }
+        guard let bytes, !bytes.isEmpty else {
+            markCert(id, url: nil)
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            return
+        }
+        let result: L08CertUploadResult = await admin.uploadHostCert(image: bytes)
+        guard ticket == token else { return }
+        switch result {
+        case .uploaded(let url):
+            markCert(id, url: url)
+        case .signedOut:
+            markCert(id, url: nil)
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .rejected(let message):
+            markCert(id, url: nil)
+            if let message, !message.isEmpty {
+                say(L08LiveMap.server(message, english: "This photo can't be used. Try another one"))
+            } else {
+                say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
+            }
+        case .failed:
+            markCert(id, url: nil)
+        }
+    }
+
+    /// The answer for one tile: its address, or 上传失败 · 重试.
+    private func markCert(_ id: UUID, url: String?) {
+        guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == id }) else { return }
+        certs[index].uploading = false
+        certs[index].url = url
+        certs[index].failed = url == nil
+        if url == nil { failTicks += 1 }
+    }
+
     private func retry(_ cert: L08Cert) {
+        if data != nil {
+            guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == cert.id }), !certs[index].uploading else { return }
+            certs[index].failed = false
+            certs[index].uploading = true
+            let ticket = token
+            let bytes: Data? = certs[index].bytes
+            Task { @MainActor in await uploadCert(cert.id, bytes: bytes, ticket: ticket) }
+            return
+        }
         guard let index = certs.firstIndex(where: { $0.id == cert.id }) else { return }
         certs[index].failed = false
         certs[index].uploading = true
@@ -1977,8 +2121,12 @@ struct ClubCreatePage: View {
     @State private var createUnknown = false
     /// Live: the create is out; stepping back keeps waiting for its answer instead of dropping it (and a second club).
     @State private var writing = false
+    /// Live: the cover / logo this account may upload while creating (nil: the tiles stay hidden), and the upload out.
+    @State private var pictures: L08CreatePictures?
+    @State private var uploading: String?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var admin: L08ClubAdminData? { CheinData.resolve(L08ClubAdminData.self) }
     private var shown: String { live ?? state }
 
     init(state: String) {
@@ -2149,6 +2297,9 @@ struct ClubCreatePage: View {
             token = UUID()
             submitting = false
             checking = false
+            uploading = nil
+            // A create that is out keeps its pictures until its answer.
+            if !writing { admin?.discardCreateImages() }
         }
         .l08Pop($pop)
         .animation(CheinMotion.push, value: mode)
@@ -2348,12 +2499,22 @@ struct ClubCreatePage: View {
                 .padding(.top, -4)
                 .accessibilityLabel(Text(CheinCopy(zh: "已选 \(prefs.count) / 3", en: "Selected \(prefs.count) of 3").text(lang)))
         } else if step == 3 {
-            // Live mode hides the cover / logo pickers: their pictures are prototype art and the native page has no
-            // reviewed media upload yet (`ClubCreatePageModel.mediaUploadVisible == false`); set them later in 编辑资料.
+            // Live: the tiles show only where this account may upload (the reviewed club-edit upload, create scope);
+            // otherwise they stay hidden and the pictures are set later in 编辑资料.
             if data == nil {
                 HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
                     L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }
                     L08FmMediaTile(title: CheinCopy(zh: "Logo · 1:1", en: "Logo · 1:1"), path: logo, label: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo")) { openSheet("logo") }
+                }
+                .l08FmRise(1)
+            } else if let pictures, pictures.cover || pictures.logo {
+                HStack(alignment: .top, spacing: CheinFormMetrics.fieldGap) {
+                    if pictures.cover {
+                        L08FmMediaTile(title: CheinCopy(zh: "封面 · 16:9", en: "Cover · 16:9"), path: cover, label: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover")) { openSheet("cover") }
+                    }
+                    if pictures.logo {
+                        L08FmMediaTile(title: CheinCopy(zh: "Logo · 1:1", en: "Logo · 1:1"), path: logo, label: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo")) { openSheet("logo") }
+                    }
                 }
                 .l08FmRise(1)
             }
@@ -2426,7 +2587,78 @@ struct ClubCreatePage: View {
 
     /// `A.openSheet` 选择封面 / 选择 Logo: a centered 17 pt title, the photo strip (cover tiles 150 wide, logo 90),
     /// and a grey 拍摄 pill with the camera glyph (it hands back home-bg.jpg, as the prototype does).
-    private func imageSheet(_ kind: String) -> some View {
+    @ViewBuilder private func imageSheet(_ kind: String) -> some View {
+        if data != nil {
+            liveImageSheet(kind)
+        } else {
+            sampleImageSheet(kind)
+        }
+    }
+
+    /// Live: the owner's own photo, cropped to 16:9 / 1:1 and uploaded; it is attached when the club is created.
+    private func liveImageSheet(_ kind: String) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose logo"), style: .body, weight: .semibold)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinRadius.xs / 2)
+            L08AdminPhotoPick(title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"), busy: uploading == kind) { (bytes: Data?) in
+                Task { @MainActor in await upload(kind: kind, bytes: bytes) }
+            }
+            .disabled(uploading != nil && uploading != kind)
+            .padding(.horizontal, CheinSpace.side)
+            L08Text(copy: kind == "cover"
+                        ? CheinCopy(zh: "封面会裁成 16:9", en: "The cover is cropped to 16:9")
+                        : CheinCopy(zh: "Logo 会裁成正方形", en: "The logo is cropped square"),
+                    style: .footnote, color: CheinPaper.ink3)
+                .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.vertical, CheinSpace.side)
+    }
+
+    /// A picked photo → cropped upload; the tile shows it once the server took it.
+    private func upload(kind: String, bytes: Data?) async {
+        guard let admin, uploading == nil else { return }
+        guard let bytes, !bytes.isEmpty else {
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            return
+        }
+        let ticket = token
+        uploading = kind
+        let field: L08ImageField = kind == "cover" ? .cover : .logo
+        let result: L08ImageUploadResult = await admin.uploadCreateImage(field: field, image: bytes)
+        guard ticket == token else { return }
+        uploading = nil
+        switch result {
+        case .staged(let url):
+            withAnimation(CheinMotion.pop) {
+                if kind == "cover" { cover = url } else { logo = url }
+            }
+            sheet = nil
+            say(CheinCopy(zh: "已上传", en: "Uploaded"))
+        case .underReview:
+            sheet = nil
+            say(CheinCopy(zh: "图片审核中，通过后才能使用", en: "The image is under review and can be used once approved"))
+        case .signedOut:
+            failTicks += 1
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .unreadable:
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
+        case .rejected:
+            failTicks += 1
+            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one"))
+        case .notSent:
+            failTicks += 1
+            say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))
+        case .unknown:
+            failTicks += 1
+            sheet = nil
+            say(CheinCopy(zh: "上传结果未确认，请稍后再选这张图", en: "Upload not confirmed — pick this picture again later"))
+        }
+    }
+
+    private func sampleImageSheet(_ kind: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose logo"), style: .body, weight: .semibold)
                 .frame(maxWidth: .infinity)
@@ -2623,8 +2855,17 @@ struct ClubCreatePage: View {
                                      keywords: keywords.trimmingCharacters(in: .whitespacesAndNewlines),
                                      style: style.trimmingCharacters(in: .whitespacesAndNewlines))
             writing = true
+            let pictured: L08ClubAdminData? = (cover.isEmpty && logo.isEmpty) ? nil : admin
             Task { @MainActor in
-                let result = await data.createClub(draft)
+                // With an uploaded cover / logo the create carries them; otherwise the usual create.
+                var sent: L08CreateResult?
+                if let pictured { sent = await pictured.createClubWithPictures(draft) }
+                let result: L08CreateResult
+                if let sent {
+                    result = sent
+                } else {
+                    result = await data.createClub(draft)
+                }
                 writing = false
                 guard ticket == token else { return }
                 submitting = false
@@ -2666,6 +2907,10 @@ struct ClubCreatePage: View {
         case .loaded(let eligibility):
             switch eligibility {
             case .allowed:
+                let ticket = token
+                let offered: L08CreatePictures? = await admin?.createPictures()
+                guard ticket == token else { return }
+                pictures = offered
                 withAnimation(CheinMotion.push) {
                     live = "normal"
                     if mode != "form" { mode = "intro" }
@@ -2798,12 +3043,29 @@ struct ClubEditPage: View {
     @State private var blockersFailed = false
     /// forms-1219g f-empty: the media tiles show their empty ＋ instead of the default club art.
     @State private var blankMedia = false
+    /// Live 开放设置 / 入会欢迎语 as last read or confirmed by the server.
+    @State private var openSettings: L08OpenSettings
+    /// The switch being saved and the value it shows until the answer (it goes back on a failed save).
+    @State private var settingBusy: L08OpenSetting?
+    @State private var settingDraft: [L08OpenSetting: Bool] = [:]
+    /// An unclear answer is being read again / that read failed (the switches wait for 重新读取).
+    @State private var settingsReading = false
+    @State private var settingsStale = false
+    @State private var noteEditing = false
+    @State private var noteDraft = ""
+    @State private var noteSaving = false
+    @State private var noteClearAsk = false
+    @State private var noteError: CheinCopy?
+    /// 重试退款: the blocker asked about, and the one whose request is out.
+    @State private var refundAsk: L08DissolveBlocker?
+    @State private var refunding: String?
     @FocusState private var nameFocused: Bool
 
     init(state: String, live: L08EditLive? = nil, onReload: (() -> Void)? = nil) {
         self.state = state
         self.live = live
         self.onReload = onReload
+        _openSettings = State(initialValue: live?.profile.openSettings ?? L08OpenSettings())
         let club = L08Data.bund
         if let profile = live?.profile {
             _name = State(initialValue: profile.name)
@@ -3017,6 +3279,11 @@ struct ClubEditPage: View {
             saving = false
             dissolving = false
             checking = false
+            settingBusy = nil
+            settingDraft = [:]
+            settingsReading = false
+            noteSaving = false
+            refunding = nil
         }
         .l08Pop($pop)
         // Invalidate the pending save before the discard dialog animates out.
@@ -3138,6 +3405,9 @@ struct ClubEditPage: View {
                 ? "\(currentOperations.text(lang)) · \(CheinCopy(zh: "仅主理人可设置", en: "Only the host can set this").text(lang))"
                 : currentOperations.text(lang))
         }
+        if live != nil {
+            openSettingsSection
+        }
         // Live: dissolve is owner-only and needs the governance context (ClubEditDissolveAccess).
         if live == nil || live?.profile.canDissolve == true {
             CheinCapsuleButton(CheinCopy(zh: "解散俱乐部", en: "Disband club").text(lang), kind: .destructive, haptic: .light, action: askDissolve)
@@ -3153,6 +3423,210 @@ struct ClubEditPage: View {
             .padding(.horizontal, -CheinSpace.side)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .l08FmRise()
+        }
+    }
+
+    // MARK: 开放设置 / 入会欢迎语 (live, owner)
+
+    /// The switches the server sent and the welcome note; left out where the owner cannot change them.
+    @ViewBuilder private var openSettingsSection: some View {
+        let shown: [L08OpenSetting] = openSettings.shownSwitches
+        if !shown.isEmpty || openSettings.showsNote {
+            CheinFormGroupTitle(CheinCopy(zh: "开放设置", en: "Open settings").text(lang))
+            ForEach(shown, id: \.rawValue) { (setting: L08OpenSetting) in
+                CheinToggleField(settingTitle(setting).text(lang),
+                                 subtitle: settingBusy == setting ? CheinCopy(zh: "保存中…", en: "Saving…").text(lang) : nil,
+                                 isOn: settingBinding(setting))
+                    .disabled(settingBusy != nil || saving || settingsReading || settingsStale)
+            }
+            if openSettings.showsNote {
+                CheinPickerField(CheinCopy(zh: "入会欢迎语", en: "Welcome note").text(lang), value: noteLabel.text(lang),
+                                 helper: openSettings.notePending ? CheinCopy(zh: "保存结果未确认", en: "Save not confirmed").text(lang) : nil) {
+                    openNote()
+                }
+                .disabled(!openSettings.noteWritable || noteSaving || settingsReading || settingsStale)
+                .sheet(isPresented: $noteEditing) { noteSheet }
+            }
+            if settingsStale {
+                L08FmInlineErr(
+                    title: CheinCopy(zh: "开放设置未读取", en: "Open settings not loaded"),
+                    detail: nil,
+                    action: L08Strings.reload,
+                    busy: settingsReading,
+                    onAction: { if let live { Task { @MainActor in await rereadSettings(live) } } }
+                )
+                .padding(.horizontal, -CheinSpace.side)
+            }
+        }
+    }
+
+    private func settingTitle(_ setting: L08OpenSetting) -> CheinCopy {
+        switch setting {
+        case .publicVisible: return CheinCopy(zh: "俱乐部公开可见", en: "Club visible to everyone")
+        case .memberPost: return CheinCopy(zh: "允许成员发帖", en: "Members can post")
+        }
+    }
+
+    private var noteLabel: CheinCopy {
+        if let note = openSettings.shownNote { return CheinCopy(zh: note, en: note) }
+        return CheinCopy(zh: "未设置", en: "Not set")
+    }
+
+    private func settingBinding(_ setting: L08OpenSetting) -> Binding<Bool> {
+        Binding<Bool>(
+            get: { () -> Bool in settingDraft[setting] ?? openSettings.value(setting) ?? false },
+            set: { (next: Bool) in changeSetting(setting, to: next) }
+        )
+    }
+
+    /// One request per tap; the switch shows the new value while saving and goes back unless the server confirmed it.
+    private func changeSetting(_ setting: L08OpenSetting, to next: Bool) {
+        guard let live, settingBusy == nil, !saving, !settingsReading, !settingsStale,
+              let previous = openSettings.value(setting), next != previous else { return }
+        settingBusy = setting
+        settingDraft[setting] = next
+        let ticket = token
+        Task { @MainActor in
+            let result: L08WriteResult = await live.data.saveOpenSetting(clubID: live.profile.clubID, setting: setting, on: next, previous: previous)
+            guard ticket == token else { return }
+            settingBusy = nil
+            if case .done = result {
+                openSettings = openSettings.setting(setting, to: next)
+                settingDraft[setting] = nil
+                savedTicks += 1
+                say(CheinCopy(zh: "已保存", en: "Saved"))
+                return
+            }
+            withAnimation(CheinMotion.pop) { settingDraft[setting] = nil }
+            failTicks += 1
+            switch result {
+            case .done:
+                break
+            case .signedOut:
+                say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+            case .rejected(let message):
+                if let message, !message.isEmpty, message != L08LiveFail.forbidden {
+                    say(L08LiveMap.server(message, english: "The switch wasn't saved"))
+                } else {
+                    say(CheinCopy(zh: "开关没有保存成功", en: "The switch wasn't saved"))
+                }
+            case .notSent:
+                say(CheinCopy(zh: "开关没有保存成功，请重试", en: "The switch wasn't saved. Please retry"))
+            case .unknown:
+                say(CheinCopy(zh: "保存结果未确认，正在重新读取", en: "Save not confirmed — reloading"))
+                await rereadSettings(live)
+            }
+        }
+    }
+
+    /// Reads the switches and the note again (after an unclear answer); a failed read keeps them waiting for 重新读取.
+    private func rereadSettings(_ live: L08EditLive) async {
+        guard !settingsReading else { return }
+        let ticket = token
+        settingsReading = true
+        let load: CheinLoad<L08OpenSettings> = await live.data.openSettings(clubID: live.profile.clubID)
+        guard ticket == token else { return }
+        settingsReading = false
+        if case .loaded(let fresh) = load {
+            withAnimation(CheinMotion.pop) {
+                openSettings = fresh
+                settingsStale = false
+            }
+        } else {
+            withAnimation(CheinMotion.pop) { settingsStale = true }
+        }
+    }
+
+    private func openNote() {
+        guard openSettings.noteWritable, !noteSaving else { return }
+        noteDraft = openSettings.welcomeNote ?? ""
+        noteError = nil
+        noteEditing = true
+    }
+
+    /// 入会欢迎语: the system sheet with the text and 保存; clearing a note asks first.
+    private var noteSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                CheinFormHeader(CheinCopy(zh: "入会欢迎语", en: "Welcome note").text(lang), subtitle: clubName.text(lang))
+                CheinTextField(
+                    CheinCopy(zh: "欢迎语", en: "Note").text(lang),
+                    text: $noteDraft,
+                    limit: L08OpenSettings.noteLimit,
+                    error: noteError?.text(lang),
+                    multiline: true,
+                    submitLabel: .done
+                )
+                .disabled(noteSaving)
+                .onChange(of: noteDraft) { _, _ in
+                    if noteError != nil { withAnimation(CheinMotion.pop) { noteError = nil } }
+                }
+                L08ReadyButton(title: CheinCopy(zh: "保存", en: "Save"),
+                               ready: openSettings.noteChanged(noteDraft) && L08OpenSettings.noteFits(noteDraft),
+                               busy: noteSaving) { askNoteSave() }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CheinPaper.ground)
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(noteSaving)
+        .confirmationDialog(CheinCopy(zh: "清空入会欢迎语？", en: "Clear the welcome note?").text(lang), isPresented: $noteClearAsk, titleVisibility: .visible) {
+            Button(CheinCopy(zh: "清空", en: "Clear").text(lang), role: .destructive) { saveNote() }
+            Button(L08Strings.cancel.text(lang), role: .cancel) {}
+        }
+    }
+
+    private func askNoteSave() {
+        guard !noteSaving else { return }
+        guard openSettings.noteChanged(noteDraft) else {
+            say(CheinCopy(zh: "还没有修改", en: "No changes yet"))
+            return
+        }
+        guard L08OpenSettings.noteFits(noteDraft) else {
+            withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "最多 200 字", en: "At most 200 characters") }
+            failTicks += 1
+            return
+        }
+        if openSettings.clears(noteDraft) {
+            noteClearAsk = true
+            return
+        }
+        saveNote()
+    }
+
+    private func saveNote() {
+        guard let live, !noteSaving, openSettings.noteWritable else { return }
+        let text: String = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previous: String? = openSettings.welcomeNote
+        noteSaving = true
+        let ticket = token
+        Task { @MainActor in
+            let result: L08NoteResult = await live.data.saveWelcomeNote(clubID: live.profile.clubID, note: text, previous: previous)
+            guard ticket == token else { return }
+            noteSaving = false
+            switch result {
+            case .saved(let saved):
+                openSettings = openSettings.note(saved)
+                noteEditing = false
+                savedTicks += 1
+                say(CheinCopy(zh: "已保存", en: "Saved"))
+            case .signedOut:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again") }
+            case .rejected:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "欢迎语没有更新", en: "The welcome note wasn't updated") }
+            case .notSent:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "没有保存成功，请重试", en: "Not saved. Please retry") }
+            case .unknown:
+                failTicks += 1
+                noteEditing = false
+                say(CheinCopy(zh: "保存结果未确认，正在重新读取", en: "Save not confirmed — reloading"))
+                await rereadSettings(live)
+            }
         }
     }
 
@@ -3375,7 +3849,7 @@ struct ClubEditPage: View {
     }
 
     private func save() {
-        if saving { return }
+        if saving || settingBusy != nil || noteSaving { return }
         if !dirty {
             say(CheinCopy(zh: "还没有修改", en: "No changes yet"))
             return
@@ -3516,9 +3990,11 @@ struct ClubEditPage: View {
 
     /// 解散前待处理: the server's open deposits and settlements.
     private func liveLoadBlockers(_ live: L08EditLive) async {
+        let ticket = token
         blockersLoading = true
         blockersFailed = false
         let load: CheinLoad<[L08DissolveBlocker]> = await live.data.dissolveBlockers(clubID: live.profile.clubID)
+        guard ticket == token else { return }
         blockersLoading = false
         switch load {
         case .loaded(let rows): liveBlockers = rows
@@ -3534,13 +4010,48 @@ struct ClubEditPage: View {
     private func liveHandle(_ row: L08DissolveBlocker) {
         guard let live else { return }
         sheet = nil
-        // Payouts are off in 1.0 (no club-settlement entry): a settlement blocker is handled from the workbench too.
-        let page: String = "club-workbench"
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             guard ticket == token else { return }
-            session.open(CheinLink.to(page), clubID: live.profile.clubID)
+            session.open(CheinLink.to(L08DissolveBlocker.handlePage), clubID: live.profile.clubID)
+        }
+    }
+
+    /// 重试退款 after the system confirmation: one request; the blockers are read again whatever the answer.
+    private func retryRefund(_ row: L08DissolveBlocker) {
+        guard let live, refunding == nil, let invite = row.refundInviteID else { return }
+        refunding = row.id
+        let ticket = token
+        Task { @MainActor in
+            let result: L08RefundRetryResult = await live.data.retryDepositRefund(clubID: live.profile.clubID, inviteID: invite)
+            guard ticket == token else { return }
+            refunding = nil
+            switch result {
+            case .answered(let state):
+                // Never 已退款 of our own: what the server says it did, then the rows are read again.
+                if state.isProgress { handledTicks += 1 } else { failTicks += 1 }
+                say(state.words)
+            case .signedOut:
+                failTicks += 1
+                say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+                return
+            case .rejected(let message):
+                failTicks += 1
+                if let message, !message.isEmpty {
+                    say(L08LiveMap.server(message, english: "The refund couldn't be retried"))
+                } else {
+                    say(CheinCopy(zh: "暂时不能重试退款", en: "The refund couldn't be retried"))
+                }
+            case .notSent:
+                failTicks += 1
+                say(CheinCopy(zh: "没有发出，请重试", en: "Not sent. Please retry"))
+                return
+            case .unknown:
+                failTicks += 1
+                say(CheinCopy(zh: "退款结果未确认，正在重新读取", en: "Refund not confirmed — reloading"))
+            }
+            await liveLoadBlockers(live)
         }
     }
 
@@ -3641,6 +4152,18 @@ struct ClubEditPage: View {
                 dissolveSheet
                     .padding(.bottom, CheinSpace.cta)
             }
+            .confirmationDialog(
+                (refundAsk?.checksRefund == true ? CheinCopy(zh: "核对退款结果？", en: "Check the refund?")
+                                                 : CheinCopy(zh: "重试退款？", en: "Retry the refund?")).text(lang),
+                isPresented: Binding<Bool>(get: { () -> Bool in refundAsk != nil }, set: { (shown: Bool) in if !shown { refundAsk = nil } }),
+                titleVisibility: .visible,
+                presenting: refundAsk
+            ) { (row: L08DissolveBlocker) in
+                Button(row.refundTitle.text(lang)) { retryRefund(row) }
+                Button(L08Strings.cancel.text(lang), role: .cancel) {}
+            } message: { (row: L08DissolveBlocker) in
+                Text(row.title.text(lang))
+            }
         }
     }
 
@@ -3697,8 +4220,8 @@ struct ClubEditPage: View {
         let liveRows: [L08DissolveBlocker] = liveBlockers ?? []
         let items: [(CheinCopy, CheinCopy, CheinCopy)] = live == nil ? fixtureItems : liveRows.map { (row: L08DissolveBlocker) -> (CheinCopy, CheinCopy, CheinCopy) in
             (
-                CheinCopy(zh: row.title, en: row.title),
-                CheinCopy(zh: row.detail, en: row.detail),
+                row.title,
+                row.detail,
                 row.settlement ? CheinCopy(zh: "去处理", en: "Handle") : CheinCopy(zh: "去退款", en: "Request refund")
             )
         }
@@ -3743,8 +4266,13 @@ struct ClubEditPage: View {
                             .background(CheinColor.success.opacity(0.16), in: Capsule())
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                         } else {
-                            handleButton(index: index, title: item.2, row: item.0)
-                                .transition(.opacity)
+                            HStack(spacing: CheinRadius.xs) {
+                                if live != nil, index < liveRows.count, liveRows[index].refundInviteID != nil {
+                                    refundButton(liveRows[index])
+                                }
+                                handleButton(index: index, title: item.2, row: item.0)
+                            }
+                            .transition(.opacity)
                         }
                     }
                     .padding(.horizontal, 19)
@@ -3835,6 +4363,34 @@ struct ClubEditPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, 19)
         .accessibilityElement(children: .combine)
+    }
+
+    /// 重试退款 on a deposit blocker: a grey pill that asks first (a money request).
+    private func refundButton(_ row: L08DissolveBlocker) -> some View {
+        Button {
+            guard refunding == nil else { return }
+            refundAsk = row
+        } label: {
+            ZStack {
+                Text(row.refundTitle.text(lang))
+                    .font(.chein(.caption, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .opacity(refunding == row.id ? 0 : 1)
+                if refunding == row.id {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 11.5)
+            .frame(minWidth: CheinHit.minimum, minHeight: 30)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08ClubFormsPressStyle())
+        .disabled(refunding != nil || blockersLoading)
+        .accessibilityLabel(Text(CheinCopy(zh: "\(row.refundTitle.zh)：\(row.title.zh)", en: "\(row.refundTitle.en): \(row.title.en)").text(lang)))
     }
 
     private func handleButton(index: Int, title: CheinCopy, row: CheinCopy) -> some View {

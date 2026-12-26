@@ -122,6 +122,10 @@ enum ReviewedOrientOfficialRoute {
             guard keys == ["teamId", "reason"], positiveInt(object["teamId"]) != nil, let reason = object["reason"] as? String else { return false }
             return !reason.isEmpty && reason == TeamReportRules.trimmedReason(reason) && reason.count <= TeamReportRules.reasonLimit
         }
+        // 解散前待处理 · 重试退款 (`MerchantGapOperationsClient.requestDepositRefund`): one invite id, while refunds are open.
+        if exact(CoopFlowFinancialContract.refundRetryPath) {
+            return keys == ["inviteId"] && positiveInt(object["inviteId"]) != nil && ReleaseMoneyWriteSwitch.isEnabled(.refund)
+        }
         func hex32(_ any: Any?) -> Bool {
             guard let text = any as? String, text.count == 32 else { return false }
             return text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
