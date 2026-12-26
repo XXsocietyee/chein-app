@@ -162,7 +162,7 @@ enum PlayTaskStatusCardMapper {
                 ? copy.t("答案还没咬合，再看看四周……", "That answer doesn't fit yet. Look around again…")
                 : copy.t("这次提交没有生效，可以重新提交。", "This submission didn't go through. You can submit again.")
             // A text the author wrote for a wrong answer stays as written; another refusal has our own line outside Chinese.
-            let sent = refusal.answerWrong ? refusal.message : PlayServerText.shown(refusal.message, locale: copy.locale)
+            let sent = refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: copy.locale)
             return .retryableFailure(requestId: nil, detail: sent ?? fallback, onQueryOriginalReceipt: nil, onRetry: onOpen)
         case .conflict:
             return .retryableFailure(

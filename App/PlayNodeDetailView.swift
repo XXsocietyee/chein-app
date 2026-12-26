@@ -222,7 +222,7 @@ struct PlayNodeDetailView: View {
                     Text(verbatim: reviewLocalized("expired")).accessibilityIdentifier("play.answer.review.issue")
                 }
                 if let issue = model.actionIssue {
-                    if let message = PlayServerText.shown(issue.message, locale: locale) { Text(verbatim: message) }
+                    if let message = PlayServerReason.sentence(issue.message, locale: locale) { Text(verbatim: message) }
                     else { Text("play.answer.failed") }
                 }
                 if model.isSubmitting {

@@ -213,10 +213,10 @@ import SwiftUI
     @ViewBuilder private func problemText(_ problem: PlayHelpRow.Problem) -> some View {
         switch problem {
         case .pending: Text("playHelp.pending")
-        case .pendingNote(let message): PlayServerText.shown(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
+        case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
         case .insufficient: Text("playHelp.insufficient")
         case .refused(let message):
-            if let message = PlayServerText.shown(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
+            if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
         }
     }
 
@@ -225,9 +225,9 @@ import SwiftUI
         case .storageUnavailable: Text("playHelp.storageUnavailable")
         case .saveFailed: Text("playHelp.saveFailed")
         case .pending: Text("playHelp.pending")
-        case .pendingNote(let message): PlayServerText.shown(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
+        case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
         case .refused(let message):
-            if let message = PlayServerText.shown(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
+            if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
         }
     }
 

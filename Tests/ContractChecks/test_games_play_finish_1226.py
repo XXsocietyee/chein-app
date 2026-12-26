@@ -93,9 +93,18 @@ class RecoveryTests(unittest.TestCase):
     def test_server_reason_in_chinese_own_line_otherwise(self):
         helper = between(read('App/PlayRecoveryViews.swift'), 'enum PlayServerText {', '\n}\n')
         self.assertLess(helper.index('LocaleDisplay.isChinese(locale) { return text }'), helper.index('\\\\p{Han}'))
-        for path in ('App/PlayRecoveryViews.swift', 'App/PlayTaskSummaryView.swift', 'App/PlayNodeDetailView.swift', 'App/PlaySessionView.swift',
-                     'App/PlayRetentionLayer.swift', 'App/PlayHelpLadderPanel.swift', 'App/NativeR2/Games/NativeGameHintSheet.swift'):
+        for path in ('App/PlayTaskSummaryView.swift', 'App/PlayNodeDetailView.swift', 'App/PlaySessionView.swift',
+                     'App/PlayHelpLadderPanel.swift', 'App/NativeR2/Games/NativeGameHintSheet.swift'):
             self.assertIn('PlayServerText.', read(path), path)
+
+    def test_a_refusal_never_shows_a_code_or_a_technical_text(self):
+        for path in ('App/PlayRecoveryViews.swift', 'App/PlayTaskSummaryView.swift', 'App/PlayNodeDetailView.swift',
+                     'App/PlayRetentionLayer.swift', 'App/PlayHelpLadderPanel.swift', 'App/NativeR2/Games/NativeGameHintSheet.swift'):
+            view = read(path)
+            self.assertIn('PlayServerReason.sentence(', view, path)
+            self.assertNotRegex(view, r'PlayServerText\.shown\([^,]*[mM]essage', path)
+        helper = between(read('App/PlayRuntimeGapViews.swift'), 'enum PlayServerReason {', '\n}\n')
+        self.assertIn('PlayerSafeMessage.display(message) : nil', helper)
 
     def test_download_page_shows_no_key_and_no_empty_delete(self):
         view = between(read('App/PlayRecoveryViews.swift'), 'struct PlayOfflinePackView', 'struct PlayOfflinePackHost')

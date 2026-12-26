@@ -3,8 +3,9 @@ import UIKit
 
 private let table = "PlayRecovery"
 
-/// A sentence the server wrote. A Chinese page shows it as sent; any other page keeps a text without Chinese and
-/// otherwise gets nil, so the caller shows our own line.
+/// A text the route's author wrote, such as a hint tag or a lock text. A Chinese page shows it as sent; any other page
+/// keeps a text without Chinese and otherwise gets nil, so the caller shows our own line. A refusal or a notice from the
+/// server goes through `PlayServerReason`, which never shows a code or a technical text.
 enum PlayServerText {
     static func shown(_ message: String?, locale: Locale) -> String? {
         guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
@@ -129,7 +130,7 @@ enum PlayServerText {
                 CYStatusChip("submit.failed.chip", tone: .danger, systemImage: "xmark.circle", tableName: table)
                 Text("submit.failed.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let message = refusal.answerWrong ? refusal.message : PlayServerText.shown(refusal.message, locale: locale) {
+                if let message = refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: locale) {
                     Text(verbatim: message).cyText(.caption).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 }
             case .conflict:

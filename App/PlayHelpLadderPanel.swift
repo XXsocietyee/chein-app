@@ -296,10 +296,10 @@ import CoreMotion
         Group {
             switch problem {
             case .pending: Text("playHelp.pending")
-            case .pendingNote(let message): PlayServerText.shown(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
+            case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
             case .insufficient: Text("playHelp.insufficient")
             case .refused(let message):
-                if let message = PlayServerText.shown(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
+                if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
             }
         }
         // Waiting for the server is not an error.
@@ -398,9 +398,9 @@ import CoreMotion
             case .storageUnavailable: Text("playHelp.storageUnavailable")
             case .saveFailed: Text("playHelp.saveFailed")
             case .pending: Text("playHelp.pending")
-            case .pendingNote(let message): PlayServerText.shown(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
+            case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
             case .refused(let message):
-                if let message = PlayServerText.shown(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
+                if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
             }
         }
         .cyText(.meta).foregroundStyle(Self.isWaiting(notice) ? CYDS.Tone.text2 : CYDS.Tone.danger)

@@ -277,7 +277,7 @@ struct PlayReportIssueContext: Equatable {
         } catch is CancellationError {
             phase = .editing
         } catch {
-            phase = .failed(PlayServerText.shown((error as? CityRetentionFailure)?.serverMessage, locale: locale))
+            phase = .failed(PlayServerReason.sentence((error as? CityRetentionFailure)?.serverMessage, locale: locale))
         }
     }
 }
