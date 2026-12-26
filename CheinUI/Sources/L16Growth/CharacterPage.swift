@@ -326,11 +326,12 @@ struct CharacterPage: View {
         let fraction = Double(shown - attr.min) / Double(span)
         let level = attr.level?.text(lang) ?? ""
         return VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
-            HStack(alignment: .firstTextBaseline) {
+            L16StackRow(alignment: .firstTextBaseline) {
                 Text(attr.label.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(shown) / \(attr.max)")
                     .font(.chein(.body))
                     .monospacedDigit()
@@ -410,11 +411,12 @@ struct CharacterPage: View {
 
     private func tickRow(_ title: CheinCopy, lit: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
-            HStack(alignment: .firstTextBaseline) {
+            L16StackRow(alignment: .firstTextBaseline) {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(lit) / \(total)")
                     .font(.chein(.body))
                     .monospacedDigit()
@@ -448,6 +450,7 @@ struct CharacterPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
         .accessibilityElement(children: .combine)
@@ -475,6 +478,7 @@ struct CharacterPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .accessibilityElement(children: .combine)
     }

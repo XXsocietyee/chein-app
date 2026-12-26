@@ -238,6 +238,19 @@ class LargestText(unittest.TestCase):
     def test_a_word_under_four_figures_shrinks_instead_of_breaking(self) -> None:
         self.assertIn(".minimumScaleFactor(stats.count >= 4 ? 0.7 : 1)", block(read("L16G6Kit.swift"), "struct L16StatGrid: View"))
 
+    def test_rows_and_button_pairs_stack(self) -> None:
+        for name, header in (("ComplaintPage.swift", "private func pickerRow("), ("ComplaintPage.swift", "private var failedBanner: some View"),
+                             ("CharacterPage.swift", "private func meter("), ("CharacterPage.swift", "private func tickRow("),
+                             ("ReportPages.swift", "private func appealCover(")):
+            with self.subTest(f"{name} {header}"):
+                self.assertIn("L16StackRow(", block(read(name), header))
+        self.assertRegex(read("BadgesPage.swift"), r'L16StackRow\(spacing: CheinRadius\.s\) \{\s*CheinButton\(CheinCopy\(zh: "翻面"')
+
+    def test_the_label_of_the_text_field_does_not_lie_on_the_text(self) -> None:
+        area = block(read("ReportPages.swift"), "fileprivate struct L16RepTextArea: View")
+        self.assertIn("@ScaledMetric(relativeTo: .caption) private var labelRoom", area)
+        self.assertIn("max(labelRoom, CheinSpace.titleToContent)", area)
+
 
 if __name__ == "__main__":
     unittest.main()

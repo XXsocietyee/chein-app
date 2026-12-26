@@ -211,6 +211,7 @@ struct AppealPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
         .contentShape(Rectangle())

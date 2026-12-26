@@ -312,7 +312,7 @@ struct ComplaintPage: View {
 
     /// `.banner.err`: a raised strip, 13 pt, with an inline 重试 that resubmits.
     private var failedBanner: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        L16StackRow(spacing: CheinRadius.s) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -321,7 +321,7 @@ struct ComplaintPage: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if !livePending {
                 L16HitButton(haptic: .medium) {
                     didFinish = false
@@ -336,6 +336,7 @@ struct ComplaintPage: View {
                 }
             }
         }
+        .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
         .frame(minHeight: CheinHit.minimum)
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, CheinRadius.xs)
@@ -478,23 +479,28 @@ struct ComplaintPage: View {
     private func pickerRow(_ label: CheinCopy, value: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: CheinRadius.s) {
+                // At the accessibility sizes the value stands under the label.
+                L16StackRow(spacing: CheinSpace.side + CheinRadius.s) {
                 Text(label.text(lang))
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize()
-                Spacer(minLength: CheinSpace.side)
                 // One line as drawn (`.r5-is`); at the accessibility sizes the whole value wraps.
                 Text(value)
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
+            .padding(.vertical, CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, L16Metric.rowInset)
             .contentShape(Rectangle())

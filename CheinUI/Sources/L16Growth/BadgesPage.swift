@@ -489,7 +489,7 @@ struct Badge3DPage: View {
             } else {
                 stage
                 info
-                HStack(spacing: CheinRadius.s) {
+                L16StackRow(spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
                     L16ShareButton(title: CheinCopy(zh: "分享", en: "Share"), subject: shareSubject)
                 }

@@ -593,6 +593,8 @@ fileprivate struct L16RepTextArea: View {
     /// QA-256: false drops the required ` *` (a live report's note is optional).
     var required: Bool = true
     @FocusState private var focused: Bool
+    /// The label's line above the text; it grows with the label.
+    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = CheinSpace.titleToContent
 
     init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true) {
         self.required = required
@@ -606,7 +608,8 @@ fileprivate struct L16RepTextArea: View {
     }
 
     var body: some View {
-        let top: CGFloat = label == nil ? CheinRadius.xs : CheinSpace.titleToContent
+        let top: CGFloat = label == nil ? CheinRadius.xs : max(labelRoom, CheinSpace.titleToContent)
+        let height: CGFloat = label == nil ? minHeight : minHeight + top - CheinSpace.titleToContent
         return ZStack(alignment: .topLeading) {
             if let label {
                 (Text(label.text(lang)).foregroundStyle(CheinColor.textTertiary)
@@ -634,10 +637,10 @@ fileprivate struct L16RepTextArea: View {
                 .padding(.top, top)
                 .padding(.bottom, CheinRadius.xs)
                 .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: minHeight)
+                .frame(minHeight: height)
                 .accessibilityLabel(Text(label?.text(lang) ?? placeholder))
         }
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         .background(focused ? CheinColor.textPrimary.opacity(0.11) : fill, in: CheinRadius.continuous(radius))
         .animation(CheinMotion.glass, value: focused)
         .onChange(of: text) { _, newValue in
@@ -1911,7 +1914,7 @@ struct ReportDetailPage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: CheinRadius.s) {
+                L16StackRow(spacing: CheinRadius.s) {
                     L16RepPill(CheinCopy(zh: "稍后再看", en: "Later").text(lang), kind: .secondary, haptic: .selection, action: closeTop)
                     L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang), action: retryAppeal)
                 }
@@ -2196,6 +2199,7 @@ struct ReportDetailPage: View {
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, L16Metric.rowInset)
+                    .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: L16Metric.rowHeight)
                     .contentShape(Rectangle())
                 }

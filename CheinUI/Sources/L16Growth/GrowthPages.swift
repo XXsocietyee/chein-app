@@ -323,6 +323,7 @@ struct GrowthCenterPage: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)
                 }
+                .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
                 .padding(.horizontal, L16Metric.rowInset)
                 .contentShape(Rectangle())
