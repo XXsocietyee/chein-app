@@ -80,3 +80,30 @@ import XCTest
         XCTAssertEqual(base.reads, 1)
     }
 }
+
+/// allin11 signuplinks: the rows the sign-up pushes itself name the native page that owns them.
+final class RegistrationOwnPageTests: XCTestCase {
+    func testMySignupsOpensTheNativeParticipationList() {
+        let page: RegistrationOwnPage = .mySignups
+        XCTAssertEqual(page.pageID, "participation-list")
+        XCTAssertEqual(page.params, [:])
+    }
+
+    func testAccountPrivacyOpensTheNativePrivacyPage() {
+        let page: RegistrationOwnPage = .accountPrivacy
+        XCTAssertEqual(page.pageID, "privacy")
+        XCTAssertEqual(page.params, [:])
+    }
+
+    func testViewOrderOpensTheNativeOrderDetailOfThatOrder() {
+        let page: RegistrationOwnPage = .order(41)
+        XCTAssertEqual(page.pageID, "order-detail")
+        XCTAssertEqual(page.params, ["id": "41"])
+    }
+
+    func testEachOrderIsItsOwnPush() {
+        XCTAssertNotEqual(RegistrationOwnPage.order(41), RegistrationOwnPage.order(42))
+        XCTAssertEqual(RegistrationOwnPage.order(41), RegistrationOwnPage.order(41))
+        XCTAssertNotEqual(RegistrationOwnPage.mySignups, RegistrationOwnPage.accountPrivacy)
+    }
+}

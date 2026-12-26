@@ -30,7 +30,8 @@ class PicturesLeaveWithoutMetadata(unittest.TestCase):
     def test_the_old_paths_use_the_same_cleaner(self) -> None:
         self.assertNotIn("upload(bytes: selected.bytes", read("App/SquareWorkspaceView.swift"))
         evidence = read("App/MerchantEvidenceSelectionView.swift")
-        self.assertEqual(evidence.count(".importing(Self.clean(bytes))"), 2)
+        self.assertEqual(evidence.count("let clean: Data = try await Self.clean(bytes)"), 2)
+        self.assertEqual(evidence.count(".importing(clean)"), 2)
         self.assertNotIn(".importing(bytes)", evidence)
         self.assertNotIn("return (data: raw, png: true)", read("App/MPGap/AccountPublish/TemplateScanARViews.swift"))
 
