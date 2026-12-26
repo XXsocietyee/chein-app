@@ -18,6 +18,7 @@ struct StampAlbumPage: View {
     @State private var liveIDs: Set<String> = []
     private static let pageSize = 50
 
+    private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveStamps != nil) }
     private var collageStates: Bool { state == "normal" || state == "next-page" || state == "page-failed" }
     /// The collage (and its FAB) draws only live stamps. The approved p3.js `normal` is the 还没有邮票 fill and
     /// `next-page` / `page-failed` are their caption alone, so the review host shows exactly that.
@@ -35,11 +36,11 @@ struct StampAlbumPage: View {
                     stateBody
                         // The collage is one view while the next page is read: a new identity per state threw the
                         // player back to the first stamp.
-                        .id(showsCollage ? "collage" : state)
+                        .id(showsCollage ? "collage" : shown)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduce ? nil : CheinMotion.glass, value: state)
+                .animation(reduce ? nil : CheinMotion.glass, value: shown)
             }
             .overlay(alignment: .bottomTrailing) {
                 if showsCollage && CheinCityStampGate.isOpen { fab }
@@ -138,7 +139,7 @@ struct StampAlbumPage: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch state {
+        switch shown {
         case "signed-out":
             ScrollView {
                 L05AlbFill(title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in")) {

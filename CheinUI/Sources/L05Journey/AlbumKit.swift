@@ -78,6 +78,14 @@ struct AlbumChips<Tools: View>: View {
     }
 }
 
+enum L05AlbRead {
+    /// The state an album page draws. Before the first live answer `normal` has nothing to draw yet: that is loading,
+    /// never an empty wall or 还没有邮票.
+    static func shown(_ state: String, live: Bool, read: Bool) -> String {
+        live && !read && state == "normal" ? "loading" : state
+    }
+}
+
 /// The album's three segments: a 34 pt track (2 pt inset, 10 pt corners), a 30 pt thumb in `CheinColor.strong`,
 /// subhead semibold titles. Each segment still takes 44 pt of touch height (5 pt above and below the track).
 struct L05AlbSegments: View {

@@ -17,6 +17,8 @@ struct ObjectCardsPage: View {
     @State private var liveObjects: [L05Object]?
     @State private var liveFilter = "all"
 
+    private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveObjects != nil) }
+
     private var filterKey: String {
         if liveObjects != nil || L05JourneyLive.data != nil { return liveFilter }
         if state == "filtered" { return "food" }
@@ -39,11 +41,11 @@ struct ObjectCardsPage: View {
                 AlbumChips(active: "object") { tools }
                 ZStack(alignment: .top) {
                     stateBody
-                        .id(state)
+                        .id(shown)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduce ? nil : CheinMotion.glass, value: state)
+                .animation(reduce ? nil : CheinMotion.glass, value: shown)
             }
         }
         .accessibilityHidden(sheet != nil)
@@ -151,7 +153,7 @@ struct ObjectCardsPage: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(CheinCopy(zh: "分类：\(filterName.zh)", en: "Category: \(filterName.en)").text(lang)))
-            if state == "normal" || state == "gathered" {
+            if shown == "normal" || shown == "gathered" {
                 L05AlbTap(scale: 0.96) {
                     state = state == "gathered" ? "normal" : "gathered"
                 } label: {
@@ -172,7 +174,7 @@ struct ObjectCardsPage: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch state {
+        switch shown {
         case "signed-out":
             ScrollView {
                 L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in"), boxed: true) {

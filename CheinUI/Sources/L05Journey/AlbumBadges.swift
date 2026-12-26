@@ -13,7 +13,8 @@ struct BadgeWallPage: View {
     @State private var live: [L05Badge]?
 
     /// `loading`, `signed-out` and `empty` draw no album head (no 收集册 title, no segments) in p3.js.
-    private var showsHead: Bool { !["loading", "signed-out", "empty"].contains(state) }
+    private var showsHead: Bool { !["loading", "signed-out", "empty"].contains(shown) }
+    private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: live != nil) }
 
     var body: some View {
         L05Screen(title: showsHead ? CheinCopy(zh: "收集册", en: "Collection") : CheinCopy(zh: "", en: ""), showsLargeTitle: showsHead) {
@@ -23,11 +24,11 @@ struct BadgeWallPage: View {
                 }
                 ZStack(alignment: .top) {
                     stateBody
-                        .id(state)
+                        .id(shown)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduce ? nil : CheinMotion.glass, value: state)
+                .animation(reduce ? nil : CheinMotion.glass, value: shown)
             }
         }
         .overlay {
@@ -85,7 +86,7 @@ struct BadgeWallPage: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch state {
+        switch shown {
         case "loading":
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
