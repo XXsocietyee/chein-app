@@ -27,6 +27,8 @@ struct L02MyLikes: View {
     @State private var successTaps = 0
     /// Live 我的收藏 (nil = prototype sample data).
     @State private var livePosts: [L02PostCard]?
+    /// Unsaves the server did not answer; the next read of the list decides whether they come back.
+    @State private var unconfirmed: Set<String> = []
     @State private var liveTopics: [L02Fav]?
     /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
     @State private var liveFaces: [String: String] = [:]
@@ -649,10 +651,16 @@ struct L02MyLikes: View {
                 _ = session.hiddenFavs.remove(key)
                 if dropped { loadMore(kind) }
             case .unknown:
+                // u3-allin-1226: no answer is not a removal. The row stays out until the next read of the list, which
+                // is the server's word: refreshing shows it again if it is still saved (`loadLive` clears these).
+                unconfirmed.insert(key)
                 session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
-            case .signInRequired, .failed:
+            case .signInRequired:
                 withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
-                session.say(CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave"), lang)
+                session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
+            case .failed(let message):
+                withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
+                session.say(L02Reason.copy(message, else: CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave")), lang)
             }
         }
     }
@@ -776,6 +784,14 @@ struct L02MyLikes: View {
         let hadData = livePosts != nil
         if first { phase = "loading" }
         let result: CheinLoad<L02LiveSaved> = await data.saved()
+        switch result {
+        case .loaded, .empty:
+            // The list as the server has it now: an unconfirmed unsave shows again if the row is still saved.
+            for key in unconfirmed { session.hiddenFavs.remove(key) }
+            unconfirmed.removeAll()
+        case .failed, .loading:
+            break
+        }
         switch result {
         case .loaded(let value):
             livePosts = value.posts.map { item in
@@ -1218,7 +1234,10 @@ struct L02Notifications: View {
             return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
             return CheinCopy(zh: "请先登录", en: "Sign in first")
-        case .done, .failed:
+        case .failed(let message):
+            // u3-allin-1226: the server's reason (hide is refused with one) on the Chinese page when it is a short sentence.
+            return L02Reason.copy(message, else: CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
+        case .done:
             return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
     }
@@ -1508,6 +1527,8 @@ struct L02NotifySettings: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    /// u3-allin-1226: coming back from iOS Settings re-reads the permission, so 去设置 → allow → back clears the banner.
+    @Environment(\.scenePhase) private var scenePhase
     @State private var flags: [String: Bool] = [:]
     @State private var phase = ""
     @State private var quietSheet = false
@@ -1569,6 +1590,10 @@ struct L02NotifySettings: View {
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)
         .task { await readLivePush() }
+        .onChange(of: scenePhase) { _, next in
+            guard next == .active else { return }
+            Task { @MainActor in await readLivePush() }
+        }
     }
 
     /// State gap (create area): the toggles are saved to the account, so guests sign in first and the read can

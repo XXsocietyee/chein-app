@@ -1770,7 +1770,14 @@ struct L02FilterSheet: View {
     }
 
     private func commitDate(_ key: String) {
-        let value = String(format: "%04d-%02d-%02d", year, month, day)
+        // u3-allin-1226: the 日 wheel runs to 31; a day the month does not have (2月31日) becomes its last day instead
+        // of a date the query drops without a word.
+        var parts = DateComponents()
+        parts.year = year
+        parts.month = month
+        let calendar = Calendar(identifier: .gregorian)
+        let last: Int = calendar.date(from: parts).flatMap { calendar.range(of: .day, in: .month, for: $0)?.count } ?? 31
+        let value = String(format: "%04d-%02d-%02d", year, month, min(max(day, 1), last))
         if key == "start" { draft.start = value } else { draft.end = value }
     }
 

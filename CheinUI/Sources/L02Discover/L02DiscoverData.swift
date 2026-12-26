@@ -500,6 +500,12 @@ enum L02Live {
         case "3":
             start = formatter.date(from: filter.start) == nil ? nil : filter.start
             end = formatter.date(from: filter.end) == nil ? nil : filter.end
+            // u3-allin-1226: a start after the end is refused by Core's validate() before any request, which the page
+            // showed as a network error that 重试 never cleared. The two days are sent in order instead.
+            if let first = start, let last = end, first > last {
+                start = last
+                end = first
+            }
         default:
             break
         }
