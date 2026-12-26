@@ -126502,7 +126502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The case book didn't load"
+            "value": "The casebook didn't load"
           }
         },
         "zh-Hans": {
@@ -280068,7 +280068,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No stations yet"
+            "value": "No stops yet"
           }
         },
         "zh-Hans": {
@@ -283008,7 +283008,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading the companions board…"
+            "value": "Loading the board…"
           }
         },
         "zh-Hans": {
@@ -289860,7 +289860,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revoke this tag"
+            "value": "Withdraw this tag"
           }
         },
         "zh-Hans": {
@@ -289876,7 +289876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revoked"
+            "value": "Withdrawn"
           }
         },
         "zh-Hans": {
@@ -289924,7 +289924,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New-life summary"
+            "value": "Lifestyle summary"
           }
         },
         "zh-Hans": {
@@ -290823,7 +290823,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run clues"
+            "value": "Clues"
           }
         },
         "zh-Hans": {
@@ -290985,13 +290985,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Player session"
+            "value": "Clues"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩家会话"
+            "value": "本局线索"
           }
         }
       }
@@ -408384,13 +408384,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service returned a code that could not be safely displayed."
+            "value": "The code can't be shown right now. Get a new one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务返回的二维码暂时无法安全展示。"
+            "value": "二维码暂时无法显示，请重新获取。"
           }
         }
       }
@@ -408496,7 +408496,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This pass or voucher is unavailable. Check the latest record."
+            "value": "This ticket or voucher isn't available. Check the latest record."
           }
         },
         "zh-Hans": {
@@ -408642,7 +408642,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entry pass"
+            "value": "Entry code"
           }
         },
         "zh-Hans": {
@@ -445482,7 +445482,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clues this round"
+            "value": "Clues"
           }
         },
         "zh-Hans": {
