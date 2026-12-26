@@ -39,3 +39,8 @@ import Testing
     #expect(sample.nick == 16)
     #expect(sample.bio == 60)
 }
+
+@Test func aReasonAgainstTheDeletionIsNeverLeftOut() {
+    #expect(DeregisterReason.copy("账户余额未处理") == CheinCopy(zh: "账户余额未处理", en: "Your account still has a balance"))
+    #expect(DeregisterReason.copy("新的原因").en == "新的原因")
+}

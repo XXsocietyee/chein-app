@@ -168,6 +168,14 @@ class OwnClubPosts(unittest.TestCase):
         self.assertIn('CheinShareLink.link("pages/club/detail/index?id=\\(clubID)&postId=\\(post.id)")', card)
 
 
+    def test_the_reasons_against_a_deletion_have_english(self) -> None:
+        page = read(L15 / "DeregisterScreen.swift")
+        self.assertIn("title: DeregisterReason.copy(liveBlockers[index])", page)
+        # AccountDeregistrationServiceImpl.collectBlockers sends these ten sentences, in Chinese only.
+        words = body(page, "enum DeregisterReason")
+        self.assertEqual(len(re.findall(r'"[^"]*[\u4e00-\u9fff][^"]*": "[A-Z][^"\u4e00-\u9fff]+"', words)), 10)
+
+
 
 if __name__ == "__main__":
     unittest.main()
