@@ -122,6 +122,10 @@ public enum ReleaseReviewedRouteAdmission {
         // only the signed-in member's own row (`getAppUserId`). No money. Bodies: `privacyAnalyticsBodyFits`.
         "POST /api/privacy/analytics/state",
         "POST /api/privacy/analytics/set",
+        // 12-26 requests (wish 4 of #1429): the official notice click (ApiOfficialEventController @RequestMapping("/api/official")
+        // @PostMapping("/broadcast/{id}/click")). It only counts a click of the signed-in member (`markClicked`); no money.
+        // Body: exactly `IMBroadcastClick.body` (`exactJSONBodies`).
+        "POST /api/official/broadcast/{}/click",
     ]
 
     /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
@@ -153,6 +157,14 @@ public enum ReleaseReviewedRouteAdmission {
             CFGetTypeID(number) != CFBooleanGetTypeID() && number.int64Value > 0 && number.stringValue == String(number.int64Value)
         }
     }
+
+    /// 12-26 requests: routes whose JSON body has one fixed form, byte for byte as the app writes it. JSON content type,
+    /// no query, no stream.
+    static let exactJSONBodies: [String: Data] = Dictionary(uniqueKeysWithValues: [
+        ("POST /api/official/broadcast/{}/click", IMBroadcastClick.body),
+    ].compactMap { (entry: (String, Data)) -> (String, Data)? in
+        ReleaseReviewedRouteAdmission.key(entry.0).map { ($0, entry.1) }
+    })
 
     /// 使用数据, as `PlayerGapService.privacyAnalyticsState` / `privacyAnalyticsSet` send them (JSON, no query).
     static let privacyAnalyticsState = "POST /api/privacy/analytics/state"
@@ -232,6 +244,7 @@ public enum ReleaseReviewedRouteAdmission {
         if communityReads.contains(entry) || bodylessReads.contains(entry) { return body?.isEmpty ?? true }
         if blacklistWriteReasons[entry] != nil { return isBlacklistCommand(body) }
         if let fits = privacyAnalyticsBodyFits(entry, body) { return fits }
+        if let exact = exactJSONBodies[entry] { return body == exact }
         return true
     }
 
@@ -268,6 +281,10 @@ public enum ReleaseReviewedRouteAdmission {
         if privacyAnalyticsBodyFits(entry, nil) != nil,
            request.httpBodyStream != nil || url.query != nil
             || (!(request.httpBody?.isEmpty ?? true) && request.value(forHTTPHeaderField: "Content-Type") != "application/json") { return false }
+        // 12-26 requests: a fixed JSON body, JSON content type, no query, no stream.
+        if exactJSONBodies[entry] != nil,
+           request.httpBodyStream != nil || url.query != nil
+            || request.value(forHTTPHeaderField: "Content-Type") != "application/json" { return false }
         return admitsSignedInRoute(relative: relative, method: request.httpMethod ?? "GET", body: request.httpBody)
     }
 }

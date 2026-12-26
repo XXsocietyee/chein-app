@@ -341,12 +341,14 @@ public struct MessagingCard: Equatable {
 /// Best-effort official notice click from an in-app card (`bcId`). The mini-program posts
 /// `{channel:"inapp"}` and ignores failure. The host adds the session token; this does not pick a host.
 public enum IMBroadcastClick {
+    /// The one body the click sends; `ReleaseReviewedRouteAdmission.exactJSONBodies` admits exactly these bytes.
+    public static let body = Data(#"{"channel":"inapp"}"#.utf8)
     public static func request(baseURL: URL, id: Int) -> URLRequest? {
         guard id > 0 else { return nil }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/official/broadcast/\(id)/click"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(#"{"channel":"inapp"}"#.utf8)
+        request.httpBody = body
         return request
     }
 }
