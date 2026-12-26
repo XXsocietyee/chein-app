@@ -193,6 +193,30 @@ import XCTest
             XCTAssertFalse(NativeGameSensorKit.offersHand(after: issue), issue.rawValue)
         }
     }
+    /// CoreMotion in portrait: right edge down reads +x, bottom edge down reads −y. The ball goes where the phone is low.
+    func testTheBallRollsToTheLowSide() async throws {
+        for (tiltX, tiltY) in [(5.0, 0.0), (-5, 0), (0, -5), (0, 5)] {
+            let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+            let stage = PlayKitSensorStageModel(kind: .ballShake, segment: .object(["goal": .integer(30)]), provider: sensor)
+            defer { stage.interrupt(.interrupted) }
+            func hold(_ x: Double, _ y: Double, until done: () -> Bool) async throws {
+                for _ in 0..<150 {
+                    if done() { return }
+                    sensor.streams.last?.yield(.acceleration(x: x, y: y, z: -7, timestamp: ProcessInfo.processInfo.systemUptime))
+                    try await Task.sleep(nanoseconds: 20_000_000)
+                }
+                XCTFail("the ball run did not go on"); throw WaitFailure.timedOut
+            }
+            stage.begin(active: true); try await waitUntil { sensor.streams.count == 1 }
+            try await hold(0, -6) { stage.phase == .ready }
+            XCTAssertTrue(stage.startAfterAcknowledgement(attempt: stage.attempt, revisionIdentity: ""))
+            try await waitUntil { sensor.streams.count == 2 }
+            let from = stage.ball
+            func moved() -> (x: Double, y: Double) { (stage.ball.x - from.x, stage.ball.y - from.y) }
+            try await hold(tiltX, -6 + tiltY) { abs(moved().x) + abs(moved().y) > 5 }
+            if tiltX != 0 { XCTAssertGreaterThan(moved().x * tiltX, 0) } else { XCTAssertLessThan(moved().y * tiltY, 0) }
+        }
+    }
     /// A sample that leaves the phase as it is does not write it.
     func testASampleDoesNotWriteAnUnchangedPhase() async throws {
         let sensor = StageLifecycleSensor(); defer { sensor.finish() }

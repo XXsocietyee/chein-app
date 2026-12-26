@@ -257,6 +257,7 @@ import SwiftUI
             Label("playkit.ball.challengeDone", systemImage: "checkmark.seal.fill").foregroundStyle(skinOK)
         }
         NativeBallField(stage: stage)
+        NativeBallPushes(stage: stage, enabled: enabled && active)
         if NativeR2Flags.motion2 { NativeBallGlobe(stage: stage) }
     }
 
@@ -877,6 +878,30 @@ private enum NativeQuietBand: Int {
                 .gaugeStyle(.linearCapacity)
             }
         }
+    }
+}
+
+/// MP `bl__btns` ◀ ▲ ▼ ▶ under the field, while the ball runs.
+@MainActor private struct NativeBallPushes: View {
+    let stage: PlayKitSensorStageModel
+    let enabled: Bool
+    var body: some View {
+        if stage.phase == .running {
+            HStack(spacing: CYDS.Space.x2) {
+                push("arrow.left", "playkit.ball.push.left", x: -1, y: 0)
+                push("arrow.up", "playkit.ball.push.up", x: 0, y: -1)
+                push("arrow.down", "playkit.ball.push.down", x: 0, y: 1)
+                push("arrow.right", "playkit.ball.push.right", x: 1, y: 0)
+            }
+            .disabled(!enabled)
+            // Four signs in one row: past xxxLarge they would push each other off the screen (each one is spoken).
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+    }
+    private func push(_ symbol: String, _ label: LocalizedStringKey, x: Double, y: Double) -> some View {
+        Button { stage.pushBall(x: x, y: y) } label: { Image(systemName: symbol) }
+            .buttonStyle(.cy(.secondary))
+            .accessibilityLabel(Text(label))
     }
 }
 

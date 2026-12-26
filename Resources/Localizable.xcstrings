@@ -261692,6 +261692,74 @@
         }
       }
     },
+    "playkit.ball.push.down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向下推"
+          }
+        }
+      }
+    },
+    "playkit.ball.push.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向左推"
+          }
+        }
+      }
+    },
+    "playkit.ball.push.right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push right"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向右推"
+          }
+        }
+      }
+    },
+    "playkit.ball.push.up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向上推"
+          }
+        }
+      }
+    },
     "playkit.ball.retryFree": {
       "extractionState": "manual",
       "localizations": {
@@ -271077,6 +271145,23 @@
         }
       }
     },
+    "playkit.scan.noCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No code found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没读到码"
+          }
+        }
+      }
+    },
     "playkit.scan.overlayGate": {
       "extractionState": "manual",
       "localizations": {
@@ -272503,13 +272588,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The numbers hide after 1 second"
+            "value": "The numbers hide after 3 seconds"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 秒后数字会藏起来"
+            "value": "3 秒后数字会藏起来"
           }
         }
       }
