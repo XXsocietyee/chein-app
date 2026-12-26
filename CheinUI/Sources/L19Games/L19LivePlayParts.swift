@@ -48,6 +48,18 @@ extension L19LiveCopy {
     static let assisted = CheinCopy(zh: "提示完成", en: "With a hint")
     static let medal = CheinCopy(zh: "勋章", en: "Badge")
 
+    /// Reached, at a stop whose next step is not an answer (a photo, a scan, a special game).
+    static let reached = CheinCopy(zh: "已到达", en: "You're here")
+
+    static func arrivedLine(_ station: L19PlayStation) -> CheinCopy {
+        station.task == .answer && !station.kit ? arrived : reached
+    }
+
+    /// The server's own sentence on a Chinese page; our line on an English one, and where the server sent none.
+    static func serverLine(_ sent: String, own: CheinCopy, lang: CheinLang) -> String {
+        lang == .en || sent.isEmpty ? own.text(lang) : sent
+    }
+
     static func chapterStops(_ count: Int, lang: CheinLang) -> String {
         lang == .en ? (count == 1 ? "1 stop in this chapter" : "\(count) stops in this chapter") : "本章 \(count) 站"
     }
@@ -71,6 +83,11 @@ extension L19LiveCopy {
     static func explore(_ xp: Int, lang: CheinLang) -> String {
         lang == .en ? "Explore +\(xp)" : "探索值 +\(xp)"
     }
+}
+
+extension L19PlayStation {
+    /// Open and not reached yet: the stop sheet offers the way there.
+    var awaitsWalk: Bool { !done && !locked && !closed && !arrived }
 }
 
 extension L19PlayRead {

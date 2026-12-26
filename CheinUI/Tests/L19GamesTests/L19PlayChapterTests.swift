@@ -47,6 +47,12 @@ import Testing
         #expect(chapter(1, title: nil, text: nil, picture: nil, audio: "https://example.com/1.m4a").hasContent)
     }
 
+    // games-w5: the author's mark of a handwritten note is never shown; a line with only the mark is dropped.
+    @Test func theNoteMarkIsNotShown() {
+        #expect(L19PlayChapter.paragraphs("一\n[手写]\n[手写] 信\n[手写]\u{3000}笺") == ["一", "信", "笺"])
+        #expect(L19PlayChapter.paragraphs("信里的[手写]") == ["信里的[手写]"])
+    }
+
     // Owner review on #769, point 4.
     @Test func unlockWaitsWhileThePageIsBusy() {
         var unlocks = L19ChapterUnlocks()

@@ -2049,7 +2049,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if let help {
                     PlayHelpLadderPanel(model: help, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                          onPoolTrimmed: { Task { await advanced?.refreshAuthoritative() } },
-                                         openDirections: directionsAction,
+                                         openDirections: directionsAction, showsClose: true,
                                          close: { showHelpPanel = false })
                         .onAppear { help.clearPulse() }
                 }

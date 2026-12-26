@@ -700,7 +700,10 @@ struct PlayJournalListView: View {
     }
 
     private func rowLabel(_ row: PlayJournalRow) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // At the accessibility sizes the stop's number goes above its name.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
             Self.keyText(row.key)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(row.key == .now ? CYColor.brand : Color.secondary)
