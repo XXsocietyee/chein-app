@@ -684,10 +684,7 @@ struct StampCameraPage: View {
 
     /// #111 on the black stage: the finder keeps its shape when there is no picture in it.
     private var faultGround: some View {
-        ZStack {
-            CheinCityStamp.ground
-            CheinCityStamp.paper.opacity(0.067)
-        }
+        CheinCityStamp.ground.overlay { CheinCityStamp.paper.opacity(0.067) }
     }
 
     @ViewBuilder
