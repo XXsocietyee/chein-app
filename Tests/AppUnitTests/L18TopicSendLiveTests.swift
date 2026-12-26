@@ -1536,3 +1536,58 @@ private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: ""
     #expect(other.lookUps.isEmpty)
     #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
 }
+
+// MARK: theme settings the page sets (L18TopicTheme.swift): a stored value the page did not change goes out as stored
+
+private func topicThemePage(_ theme: String?) -> Data {
+    let form: String = theme.map { "{\"theme\":\($0)}" } ?? "{}"
+    return Data("{\"version\":1,\"form\":\(form)}".utf8)
+}
+
+@MainActor private func topicThemeStored(_ rule: String) -> ProjectEditDraft {
+    var draft = topicSendStoredRoute()
+    draft.preserved["completeRuleJson"] = .string(rule)
+    return draft
+}
+
+@MainActor @Test func aPageThatSetNoThemeValueLeavesTheStoredClearRuleUntouched() {
+    let stored: String = #"{"bingo":{"enabled":true,"cells":[{"label":"a","couponId":3},{},{},{},{},{},{},{},{}]},"nodeCompletion":{"mode":"AT_LEAST","requiredCount":2},"later":1}"#
+    var wire = topicThemeStored(stored)
+    #expect(L18PublishLive.l18StoredTheme(wire).clearRule == L18TopicClearRule(all: false, count: 2))
+    for page in [topicThemePage(nil), topicThemePage("{}"), Data(), topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#)] {
+        L18PublishLive.l18ApplyTheme(&wire, page: page)
+        #expect(wire.completionRules == nil)
+        #expect(wire.preserved["completeRuleJson"] == .string(stored))
+    }
+}
+
+@MainActor @Test func aChangedClearRuleKeepsTheStoredGridAndUnknownKeys() throws {
+    let stored: String = #"{"bingo":{"enabled":true,"cells":[{"label":"a","couponId":3},{},{},{},{},{},{},{},{}]},"nodeCompletion":{"mode":"AT_LEAST","requiredCount":2},"later":1}"#
+    var wire = topicThemeStored(stored)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#))
+    let rules = try #require(wire.completionRules)
+    let sent = try #require(try rules.serialized(matching: wire.preserved["completeRuleJson"])?.text)
+    let object = try #require(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(sent.utf8)).object)
+    #expect(object["nodeCompletion"] == .object(["mode": .string("ALL")]))
+    #expect(object["later"] == .number(1))
+    #expect(object["bingo"]?.object?["cells"]?.array?.first?.object?["couponId"] == .number(3))
+
+    var most = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
+    L18PublishLive.l18ApplyTheme(&most, page: topicThemePage(#"{"clearRule":{"all":false,"count":4}}"#))
+    #expect(most.completionRules?.mode == "AT_LEAST")
+    #expect(most.completionRules?.requiredCount == "4")
+}
+
+@MainActor @Test func aStoredClearRuleThePageCannotShowIsNeverReplaced() {
+    let odd: String = #"{"nodeCompletion":{"mode":"SOME","requiredCount":2}}"#
+    var wire = topicThemeStored(odd)
+    #expect(L18PublishLive.l18StoredTheme(wire).clearRule == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#))
+    #expect(wire.completionRules == nil)
+    #expect(wire.preserved["completeRuleJson"] == .string(odd))
+    // Free explore is always 完成全部: a page value is not applied there.
+    var free = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
+    free.product = .freeExplore
+    L18PublishLive.l18ApplyTheme(&free, page: topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#))
+    #expect(free.completionRules == nil)
+}

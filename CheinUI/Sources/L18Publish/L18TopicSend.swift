@@ -21,12 +21,15 @@ public struct L18TopicSavedDraft: Sendable, Equatable {
     public var place: L18TopicDraftPlace
     /// The cloud draft's topic id (nil for a draft kept on this device only).
     public var topicID: Int?
+    /// The theme values the page can show of the stored route.
+    public var stored: L18TopicStoredTheme
 
-    public init(page: Data?, draft: L18TopicDraft, place: L18TopicDraftPlace, topicID: Int?) {
+    public init(page: Data?, draft: L18TopicDraft, place: L18TopicDraftPlace, topicID: Int?, stored: L18TopicStoredTheme = .newRoute) {
         self.page = page
         self.draft = draft
         self.place = place
         self.topicID = topicID
+        self.stored = stored
     }
 }
 
@@ -168,8 +171,12 @@ public struct L18TopicEditSeed: Sendable, Equatable {
     public var page: Data?
     /// `page` is what the last cloud save sent: nothing in it is unsaved.
     public var pageSaved: Bool
+    /// The theme values the page can show of the stored route (a nil value: its control is hidden).
+    public var stored: L18TopicStoredTheme
 
-    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, limited: Bool = false, page: Data? = nil, pageSaved: Bool = false) {
+    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, limited: Bool = false, page: Data? = nil, pageSaved: Bool = false,
+                stored: L18TopicStoredTheme = .unknown) {
+        self.stored = stored
         self.topicID = topicID
         self.draft = draft
         self.isCloudDraft = isCloudDraft

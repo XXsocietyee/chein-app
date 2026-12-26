@@ -130,7 +130,8 @@ extension L18PublishLive {
             if editor.isLocked, editor.canCheckOutcome { await editor.checkOutcome() }
             if let topicID = Self.l18CloudDraftID(editor), let target = await l18Target(session, topicID: topicID),
                let baseline = target.snapshot, baseline.isServerDraft == true {
-                var saved = L18TopicSavedDraft(page: nil, draft: Self.l18Draft(from: baseline.draft), place: .cloud, topicID: topicID)
+                var saved = L18TopicSavedDraft(page: nil, draft: Self.l18Draft(from: baseline.draft), place: .cloud, topicID: topicID,
+                                               stored: Self.l18StoredTheme(baseline.draft))
                 var when = Date.distantPast
                 if case .ready(let envelope) = target.restore {
                     l18RecallRows(envelope.draft, topicID: topicID, session: session)
@@ -141,7 +142,7 @@ extension L18PublishLive {
             } else if editor.pending == nil, case .ready(let envelope) = editor.restore, !Self.l18IsBlank(envelope.draft) {
                 // Only a draft nothing was sent for: an acknowledged create's envelope belongs to that topic.
                 found.append((envelope.savedAt, L18TopicSavedDraft(page: Self.l18Page(envelope.draft), draft: Self.l18Draft(from: envelope.draft),
-                                                                  place: .device, topicID: nil)))
+                                                                  place: .device, topicID: nil, stored: Self.l18StoredTheme(envelope.draft))))
             }
         }
         return found.max(by: { $0.0 < $1.0 })?.1
@@ -158,6 +159,7 @@ extension L18PublishLive {
             await l18ContinueIfAcknowledged(target)
             guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
+            Self.l18ApplyTheme(&wire, page: page)
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             l18KeepRows(&wire, topicID: topicID, session: session)
@@ -186,6 +188,7 @@ extension L18PublishLive {
         if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
         guard let baseline = editor.snapshot else { return .failed }
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else { return .failed }
+        Self.l18ApplyTheme(&wire, page: page)
         Self.l18UseV2(&wire)
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
@@ -255,6 +258,7 @@ extension L18PublishLive {
             guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else {
                 return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
             }
+            Self.l18ApplyTheme(&wire, page: page)
             Self.l18UseV2(&wire)
             Self.l18Dates(&wire)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
@@ -352,6 +356,7 @@ extension L18PublishLive {
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else {
                 return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
             }
+            Self.l18ApplyTheme(&wire, page: page)
             Self.l18Dates(&wire, keepRecruitDeadline: !isDraft)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             l18KeepRows(&wire, topicID: topicID, session: session)
@@ -721,7 +726,7 @@ extension L18PublishLive {
         let readOnly: Bool = target.isReadOnly || baseline.draft.owner != .personal || !Self.l18Representable(baseline.draft)
         var seed = L18TopicEditSeed(topicID: topicID, draft: Self.l18Draft(from: baseline.draft),
                                     isCloudDraft: baseline.isServerDraft == true, readOnly: readOnly,
-                                    limited: baseline.scope == .whitelist)
+                                    limited: baseline.scope == .whitelist, stored: Self.l18StoredTheme(baseline.draft))
         if !readOnly, case .ready(let envelope) = target.restore {
             l18RecallRows(envelope.draft, topicID: topicID, session: session)
             seed.page = Self.l18Page(envelope.draft)
@@ -934,6 +939,7 @@ extension L18PublishLive {
     func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, written: Bool, session: AppSession) async {
         guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
+        Self.l18ApplyTheme(&wire, page: page)
         l18Remember(draft, sent: wire, topicID: topicID, stored: baseline.draft, session: session, written: written)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         wire.preserved[Self.l18PageSavedKey] = .string("1")
@@ -1271,6 +1277,36 @@ extension L18PublishLive {
             return L18TopicStoryBlock(kind: .divider)
         case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery:
             return nil
+        }
+    }
+
+    // MARK: 主题设置
+
+    /// The theme values the page can show of a stored route (a value it can't show is nil: the page hides its control).
+    static func l18StoredTheme(_ wire: ProjectEditDraft) -> L18TopicStoredTheme {
+        L18TopicStoredTheme(clearRule: l18ClearRule(wire))
+    }
+
+    /// 通关条件 as stored: nil when the stored rule is one the editor keeps unread (`readOnly`) or a free-explore route.
+    static func l18ClearRule(_ wire: ProjectEditDraft) -> L18TopicClearRule? {
+        guard wire.product == .city else { return nil }
+        let rules: ProjectEditCompletionRules = wire.completionRules ?? ProjectEditCompletionRules(raw: wire.preserved["completeRuleJson"])
+        guard !rules.readOnly else { return nil }
+        if rules.mode == "ALL" { return .everyStop }
+        guard rules.mode == "AT_LEAST", let count = Int(rules.requiredCount), count > 0 else { return nil }
+        return L18TopicClearRule(all: false, count: count)
+    }
+
+    /// The theme values the author set on the page, onto `wire` (built on the stored route). A value the page did not
+    /// set, one equal to the stored value, or a stored value the page can't show is left exactly as stored; everything
+    /// else in the stored rule (its 宾果 grid, unknown keys) goes out unchanged.
+    static func l18ApplyTheme(_ wire: inout ProjectEditDraft, page: Data) {
+        let edits: L18TopicThemeEdits = L18TopicPage.themeEdits(page)
+        if let rule = edits.clearRule, let was = l18ClearRule(wire), rule != was {
+            var rules: ProjectEditCompletionRules = wire.completionRules ?? ProjectEditCompletionRules(raw: wire.preserved["completeRuleJson"])
+            rules.mode = rule.all ? "ALL" : "AT_LEAST"
+            if !rule.all { rules.requiredCount = String(rule.count) }
+            wire.completionRules = rules
         }
     }
 

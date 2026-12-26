@@ -121,6 +121,8 @@ struct TopicEditorScreen: View {
     /// of it. `editTopicID` is the route opened with `topicId` (nil for a new route).
     private let editTopicID: Int?
     @State private var liveSend: L18TopicLive?
+    /// The theme values the page can show of the route it loaded or restored (nil until one is).
+    @State private var liveStoredRead: L18TopicStoredTheme?
     @State private var livePlace: L18TopicDraftPlace?
     @State private var liveOutcome: L18TopicOutcome?
     @State private var liveUnconfirmed: L18TopicStep?
@@ -2196,8 +2198,7 @@ struct TopicEditorScreen: View {
                 }
                 .padding(.bottom, CheinSpace.titleToContent - 2)
                 }
-                // 剧情详情 and 通关条件 have no field the page sends (no plain-text theme story; 完成大部分节点 has no count
-                // for completeRuleJson): not offered in a live build.
+                // 剧情详情 has no field the page sends (no plain-text theme story): not offered in a live build.
                 if !livePublish {
                 labeled(c("剧情详情", "Story details")) {
                     areaField(c("写下这个主题的故事…", "Write the story of this theme…"), text: plotBinding)
@@ -2208,6 +2209,9 @@ struct TopicEditorScreen: View {
                         markDirty()
                     }
                 }
+                } else if let rule = liveClearRule {
+                    // Live 通关条件 (completeRuleJson): city routes, and only when the stored rule is one the page can show.
+                    liveClearSection(rule)
                 }
                 group {
                     if !livePublish {
@@ -3996,7 +4000,7 @@ struct TopicEditorScreen: View {
                         navRow(
                             icon: "medal",
                             title: c("\(form.name.isEmpty ? "未命名主题" : form.name) · 通关", "\(Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name)) · Cleared"),
-                            sub: livePublish ? nil : (form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear"))
+                            sub: livePublish ? liveClearLine : (form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear"))
                         ) { openSheet(.detail) }
                     }
                     .l18TopicRise(7)
@@ -4569,6 +4573,57 @@ struct TopicEditorScreen: View {
         case "branch": c("分支任务", "Branch quest")
         case "dialogue", "line": c("对白", "Dialogue")
         default: c("玩法节点", "Game stop")
+        }
+    }
+
+    // MARK: live theme settings (L18TopicTheme.swift)
+
+    /// What the page can show of the stored route's theme values: read with the route, or a new route's defaults.
+    private var liveStored: L18TopicStoredTheme { liveStoredRead ?? (editTopicID == nil ? .newRoute : .unknown) }
+
+    private var liveStopCount: Int { form.chapters.reduce(0) { (sum: Int, chapter: Chapter) -> Int in sum + chapter.nodes.count } }
+
+    /// 通关条件 to show: nil hides it (a free-explore route, or a stored rule the page can't show).
+    private var liveClearRule: L18TopicClearRule? {
+        guard liveSend != nil, form.playMode == 1 else { return nil }
+        return L18TopicThemeRules.clearRule(form.theme, stored: liveStored)
+    }
+
+    private var liveClearLine: CheinCopy? {
+        guard let rule = liveClearRule else { return nil }
+        if rule.all { return c("完成全部节点即通关", "Complete all nodes to clear") }
+        return c("完成 \(rule.count) 个节点即通关", "Complete \(cheinCount(rule.count, "stop", "stops")) to clear")
+    }
+
+    private func liveSetClear(_ rule: L18TopicClearRule) {
+        var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+        edits.clearRule = rule
+        withAnimation(CheinMotion.pop) { form.theme = edits }
+        markDirty()
+    }
+
+    private func liveClearSection(_ rule: L18TopicClearRule) -> some View {
+        let range: ClosedRange<Int> = L18TopicThemeRules.countRange(totalStops: liveStopCount)
+        let count: Int = min(rule.count, range.upperBound)
+        return labeled(c("通关条件", "Clear conditions")) {
+            segment([c("完成全部节点", "Complete all nodes"), c("完成大部分节点", "Complete most nodes")], selected: rule.all ? 0 : 1) { pick in
+                lockOr {
+                    let next: L18TopicClearRule = pick == 0 ? .everyStop
+                        : L18TopicClearRule(all: false, count: L18TopicThemeRules.firstCount(totalStops: liveStopCount))
+                    liveSetClear(next)
+                }
+            }
+            if !rule.all {
+                HStack {
+                    L18Label(copy: c("至少完成的节点数", "Stops to complete"), style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: CheinSpace.side)
+                    stepper(count, text: c("\(count) 个节点", cheinCount(count, "stop", "stops")), range: range) { value in
+                        lockOr { liveSetClear(L18TopicClearRule(all: false, count: value)) }
+                    }
+                }
+                .padding(.top, CheinRadius.xs + 2)
+                .transition(.l18TopicInsert)
+            }
         }
     }
 
@@ -5649,6 +5704,8 @@ extension TopicEditorScreen {
         /// Live: the id of a new route's form, made when it starts and kept in the saved page (optional, so older
         /// saved pages still open). A lost create is continued only by the page with the same id.
         var routeID: String? = nil
+        /// Live: theme values the author set (nil or empty = none; stored values the page did not change stay as they are).
+        var theme: L18TopicThemeEdits? = nil
         var name = ""
         var color = ""
         var desc = ""
@@ -6675,6 +6732,7 @@ extension TopicEditorScreen {
                 form = seeded
                 // The page's own wire shape of the loaded route: fields still equal to it keep the stored values.
                 sender.adopt(seed, echo: liveDraftWithIDs())
+                liveStoredRead = seed.stored
                 baseline = seeded
                 liveRestoredCopy = false
                 liveCopySaved = false
@@ -6871,6 +6929,7 @@ extension TopicEditorScreen {
         withAnimation(CheinMotion.push) { form = restored }
         baseline = restored
         sender.adopt(saved)
+        liveStoredRead = saved.stored
         livePlace = saved.place
         liveCloudDraft = saved.place == .cloud
         liveApplyClubRule()
@@ -7073,6 +7132,7 @@ extension TopicEditorScreen {
         }
         sender.forgetDraft()
         livePlace = nil
+        if editTopicID == nil { liveStoredRead = nil }
         liveCloudDraft = sender.cloudDraft
         var fresh = Draft()
         fresh.idents = []
