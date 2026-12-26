@@ -133,6 +133,12 @@ struct JourneySeatsLivePage: View {
         shown = true
         opened = true
         account = provider.l05SeatsAccount
+        openLobby()
+    }
+
+    /// A new lobby for the account that is signed in now: an older one keeps its seats until its next answer, and an
+    /// answer still on its way would bring them back.
+    private func openLobby() {
         lobby = registrationID.flatMap { provider.l05Lobby(registrationID: $0) }
         lobby?.l05Load()
     }
@@ -146,8 +152,9 @@ struct JourneySeatsLivePage: View {
         ask = nil
         kept = nil
         withdrawing = nil
+        withdrawWrote = false
         gate = L05SeatWriteGate()
-        lobby?.l05Load()
+        openLobby()
     }
 
     /// Pull to refresh: reads again, keeps the lobby while reading; a failed read keeps it too.

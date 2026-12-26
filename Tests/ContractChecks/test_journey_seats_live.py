@@ -90,6 +90,14 @@ class JourneySeatsLiveTests(unittest.TestCase):
         self.assertEqual(transfer.count('unclearSeat = nil'), 2)
         self.assertEqual(transfer.count('unclearSeat = seat'), 1)
 
+    def test_another_account_gets_a_new_lobby(self):
+        page = code(PAGE)
+        changed = page.split('private func accountChanged(', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(changed.index('kept = nil'), changed.index('openLobby()'))
+        self.assertNotIn('l05Load()', changed)
+        opened = page.split('private func openLobby() {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(opened.index('provider.l05Lobby(registrationID: $0)'), opened.index('lobby?.l05Load()'))
+
     def test_registration_id_is_plain_digits(self):
         data = code(DATA)
         self.assertIn('public static let paramKeys = ["registrationId"]', data)
