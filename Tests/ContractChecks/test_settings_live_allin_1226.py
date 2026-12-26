@@ -82,5 +82,27 @@ class PrivacyPage(unittest.TestCase):
             self.assertLess(body.index(f"await settleLocationWrite({subject})"), body.index(write))
 
 
+class LoginPasswordPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "LoginPassword.swift")
+
+    def test_code_sent_is_said_only_after_a_confirmed_send(self):
+        body = func_body(self.page, "public var body: some View")
+        self.assertLess(body.index("guard was, !now, codeSent, codeError == nil else { return }"),
+                        body.index("hub.say(LoginPasswordCopy.codeSent)"))
+
+    def test_a_send_error_stands_under_the_code_field(self):
+        model = read(ROOT / "App/LoginPasswordPage.swift")
+        for issue in ("network", "refused"):
+            self.assertIn(f"case .{issue}? where sentCodeLast:", func_body(model, "var codeError: CheinCopy?"))
+            self.assertIn(f"case .{issue}? where !sentCodeLast:", func_body(model, "var passwordError: CheinCopy?"))
+
+    def test_nothing_is_pinned_over_the_field_at_the_largest_text(self):
+        body = func_body(self.page, "public var body: some View")
+        self.assertRegex(body, r"if typeSize\.isAccessibilitySize \{\s*page\s*\} else \{\s*page\.cheinFormDock \{ dock \}")
+        page = func_body(self.page, "private var page: some View")
+        self.assertRegex(page, r"if typeSize\.isAccessibilitySize \{\s*VStack\(spacing: CheinFormMetrics\.buttonGap\) \{ dock \}")
+
+
 if __name__ == "__main__":
     unittest.main()
