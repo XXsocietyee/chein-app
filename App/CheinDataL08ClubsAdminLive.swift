@@ -85,6 +85,10 @@ extension L08ClubsLive {
         } catch {
             return .failed(message: Self.governanceFailure(error))
         }
+        // A role change whose answer was lost keeps its member locked: ask for its receipt when the page opens.
+        let coordinator = session.clubGovernanceCoordinator
+        await coordinator.roleAssignment?.settleUnconfirmed(scope: scope, identity: access.identity)
+        await coordinator.roleRevocation?.settleUnconfirmed(scope: scope, identity: access.identity)
         // A failed member read only loses names and the picker (ClubOpsRoleMemberNames).
         var members: ClubGovernanceSnapshot?
         if let read = try? await access.read(.members, scope: scope, options: [:]), read.operation == .members, read.scope == scope {

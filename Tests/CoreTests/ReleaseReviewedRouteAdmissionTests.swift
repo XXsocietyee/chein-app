@@ -53,7 +53,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 55)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 57)  // the two club role receipts (12-26) + 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -328,6 +328,30 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         stream.httpBody = nil
         stream.httpBodyStream = InputStream(data: Self.usageDataSet)
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(stream, baseURL: base))
+    }
+
+    /// The receipt reads after a club role change: open in Release on the production host for the member's own token, with
+    /// POST only. The role list and the two writes stay on the wired route table.
+    func testTheClubRoleReceiptsAreAdmittedInRelease() throws {
+        let bodies = [
+            "/api/club/roles/assign-receipt": #"{"clubId":81,"expiresAtEpochMs":null,"requestId":"r","roleCode":"CLUB_OPERATOR","targetMemberId":704}"#,
+            "/api/club/roles/revoke-receipt": #"{"assignmentId":181,"clubId":81,"reasonSHA256":"h","requestId":"r","roleCode":"CLUB_OPERATOR","targetMemberId":704,"version":2}"#,
+        ]
+        for (path, body) in bodies {
+            let sent = try request("POST " + path, body: Data(body.utf8))
+            XCTAssertEqual(sent.url?.host, base.host)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), path)
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), path)
+            for role in ["player", "club"] {
+                XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsViewer(role: role, request: sent, baseURL: base), path)
+            }
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request("POST " + path, token: nil)), path)
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request("GET " + path)), path)
+        }
+        for path in ["/api/club/roles/assign", "/api/club/roles/revoke", "/api/club/roles/list"] {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.signedInRawRoutes.contains("POST " + path), path)
+        }
     }
 
     /// Wrong `.missing` rows corrected: chengyin master serves these.
