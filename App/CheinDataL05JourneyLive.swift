@@ -9,8 +9,10 @@ import L05Journey
 /// `PlayerJourneyPromoModel` (affiliate summary), `PlayerChristmasRoutes` / `XmasHuntHomeView`,
 /// `ProfileBadgesView`, `RoamStampAlbumView` / `RoamAlbumMetadataDestination`, `SessionRoamStampCameraView`
 /// and `SessionObjectCardsView` / `ObjectCardDetail` rename. No new endpoints; writes only through Core services.
-@MainActor final class L05JourneyLive: L05JourneyData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L05JourneyLive: L05JourneyData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
+    private(set) var l05AccountEpoch = 0
 
     init(session: AppSession) {
         self.session = session
@@ -21,6 +23,11 @@ import L05Journey
         return session.account != nil && session.token != nil
     }
 
+    /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(L05JourneyData.self) as? L05JourneyLive)?.l05AccountEpoch += 1
+    }
+
     // MARK: journey-promo
 
     func l05Promo() async -> CheinLoad<L05JourneyPromoLive> {
@@ -29,14 +36,19 @@ import L05Journey
             return .failed(message: L05JourneySignedOut)
         }
         guard let source = session.composition.playerJourneySource() else { return .failed(message: "unavailable") }
+        let account = session.account?.id
         let envelope: JourneyEnvelope
         do {
             envelope = try await source.affiliate(token: token)
         } catch {
             return .failed(message: "network")
         }
+        // The answer belongs to the account that asked; a switch during the read drops it.
+        guard session.account?.id == account else { return .failed(message: L05JourneySignedOut) }
         switch PlayerJourneyPromoProjection.phase(envelope) {
         case .auth:
+            // The server ended this sign-in: it expires here as elsewhere, so 登录 can sign in again.
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: token)
             return .failed(message: L05JourneySignedOut)
         case .failed, .loading:
             return .failed(message: "error")
