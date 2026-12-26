@@ -26,7 +26,7 @@ class U3AllIn4Refund1226Locks(unittest.TestCase):
 
     def test_old_lock_needs_a_fresh_read_and_age_and_never_frees_a_payment(self):
         s = read('Core/OrderLifecycleProduction.swift')
-        body = between(s, 'public func releaseUntouched(orderID: Int, refused: Bool) async -> Bool {', 'private func readbackScope')
+        body = between(s, 'public func releaseUntouched(orderID: Int, refused: Bool, reviewed: OrderLifecycleDetail? = nil) async -> Bool {', 'private func readbackScope')
         self.assertIn('action != .payment', body)
         self.assertIn('Self.oldLockAge', body)
         self.assertIn('try? await readOrder(orderID)', body)
@@ -43,7 +43,7 @@ class U3AllIn4Refund1226Locks(unittest.TestCase):
         body = between(c, 'private func releaseUntouchedLock(orderID: Int) async {', '/// Reviews are local only.')
         self.assertIn('records[key] == nil || refused', body)
         confirm = between(c, 'public func confirm(reviewID: UUID) async {', '#if DEBUG')
-        self.assertIn('if refused { refusedKeys.insert(key) }', confirm)
+        self.assertIn('if refused { refusedReviews[key] = review.detail }', confirm)
 
     def test_core_tests_name_the_cases(self):
         t = read('Tests/CoreTests/OrderLifecycleProductionTests.swift')
