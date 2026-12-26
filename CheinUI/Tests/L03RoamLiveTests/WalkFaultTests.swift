@@ -30,3 +30,11 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)
     #expect(L03WalkSnapshot(phase: .paused, endRequested: true).endRequested)
 }
+
+/// 开始漫游 and 漫游地图: a route read without an answer is a failure with 重试, not an empty list.
+@Test func aRouteReadWithoutAnAnswerIsNotAnEmptyList() {
+    #expect(L03StartLive.routesFailed(.failed(message: "")))
+    #expect(L03StartLive.routesFailed(.loading))
+    #expect(!L03StartLive.routesFailed(.empty))
+    #expect(!L03StartLive.routesFailed(.loaded([])))
+}
