@@ -96,10 +96,20 @@ struct FollowListScreen: View {
             return
         }
         if showLoading || liveRows == nil { phase = "loading" }
-        if liveSelf == nil, case .loaded(let me) = await data.selfProfile() { liveSelf = me }
-        let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: false)
-        guard !Task.isCancelled else { return }
+        // Pull to refresh is not cancelled by a tap on the other tab: an answer counts only for the tab that asked.
+        let asked = tab
+        let firstRead = liveSelf == nil
+        if firstRead { await readCounts(data) }
+        guard !Task.isCancelled, asked == tab else { return }
+        let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: asked == 1, more: false)
+        guard !Task.isCancelled, asked == tab else { return }
         applyLive(result)
+        if !firstRead { await readCounts(data) }
+    }
+
+    /// The name and the numbers on the tabs.
+    @MainActor private func readCounts(_ data: any L15AccountProfileData) async {
+        if case .loaded(let me) = await data.selfProfile() { liveSelf = me }
     }
 
     @MainActor private func applyLive(_ result: CheinLoad<L15AFollowPage>) {
@@ -109,6 +119,8 @@ struct FollowListScreen: View {
         case .loaded(let page):
             liveRows = page.rows
             liveHasMore = page.hasMore
+            // The server's word replaces what was tapped before: the person may have been followed or not elsewhere since.
+            for row in page.rows where row.id != busyID { hub.following[row.id] = nil }
             phase = page.rows.isEmpty ? "empty" : "normal"
         case .empty:
             liveRows = []
@@ -130,9 +142,11 @@ struct FollowListScreen: View {
             guard !liveLoadingMore, let data = L15ALive.data else { return }
             liveLoadingMore = true
             hub.pulse(.light)
+            let asked = tab
             Task { @MainActor in
-                let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: true)
+                let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: asked == 1, more: true)
                 liveLoadingMore = false
+                guard asked == tab else { return }
                 if case .loaded(let page) = result {
                     withAnimation(CheinMotion.glass) {
                         liveRows = page.rows
@@ -346,6 +360,7 @@ struct FollowListScreen: View {
 
     /// proto followRow: M.busy(500), then the pill flips and the outcome toasts.
     private func flip(_ person: AccountPerson, to next: Bool) {
+        guard busyID == nil else { return }
         busyID = person.id
         hub.pulse(.light)
         if let data = L15ALive.data {
@@ -355,6 +370,7 @@ struct FollowListScreen: View {
                 if result == .done {
                     hub.following[person.id] = next
                     hub.say(next ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+                    await readCounts(data)
                 } else {
                     hub.say(L15ALive.copy(result), haptic: .warning)
                 }

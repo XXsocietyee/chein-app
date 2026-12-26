@@ -210,5 +210,26 @@ class CropMatchesTheUpload(unittest.TestCase):
         self.assertEqual(crop.count("settle()"), 3)
 
 
+class FollowListAnswers(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = read(L15 / "FollowListScreen.swift")
+
+    def test_an_answer_counts_only_for_its_tab(self) -> None:
+        load = func_body(self.text, "@MainActor private func liveLoad(")
+        self.assertEqual(load.count("guard !Task.isCancelled, asked == tab else { return }"), 2)
+        more = self.text[self.text.index("private var moreButton"):self.text.index("private var search")]
+        self.assertIn("followers: asked == 1, more: true", more)
+        self.assertIn("guard asked == tab else { return }", more)
+
+    def test_a_fresh_read_replaces_earlier_taps(self) -> None:
+        self.assertIn("for row in page.rows where row.id != busyID { hub.following[row.id] = nil }",
+                      func_body(self.text, "@MainActor private func applyLive("))
+
+    def test_the_numbers_follow_a_confirmed_change(self) -> None:
+        flip = func_body(self.text, "private func flip(")
+        self.assertIn("guard busyID == nil else { return }", flip)
+        self.assertLess(flip.index("if result == .done {"), flip.index("await readCounts(data)"))
+
+
 if __name__ == "__main__":
     unittest.main()
