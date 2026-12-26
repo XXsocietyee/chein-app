@@ -2086,6 +2086,8 @@ struct ClubJoinRequestsPage: View {
         .l08Pop($pop)
         .sheet(item: $rejecting, onDismiss: { rejectNote = "" }) { row in
             rejectSheet(row)
+                // A typed reason: Close and swipe-down ask before it is lost.
+                .cheinDirtyGuard(Binding<Bool>(get: { !rejectNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }, set: { _ in }))
                 .cheinPresentation(.medium)
         }
     }

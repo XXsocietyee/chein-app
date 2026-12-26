@@ -706,6 +706,8 @@ struct L08RsOffline: View {
 /// and Close in `.cancellationAction`, leading. Drag-to-dismiss stays the system sheet's.
 struct L08RsSheetFrame<Content: View>: View {
     @Environment(\.cheinLang) private var lang
+    /// Set by `cheinDirtyGuard` on the sheet: Close asks 放弃修改 / 继续编辑 first, as the swipe-down does.
+    @Environment(\.cheinRequestDismiss) private var requestDismiss
     let title: CheinCopy
     /// False: inline bar title (a medium sheet whose question sits in the content).
     var large: Bool = true
@@ -739,9 +741,9 @@ struct L08RsSheetFrame<Content: View>: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if #available(iOS 26.0, macOS 26.0, *) {
-                        Button(role: .close) { onClose() }
+                        Button(role: .close) { close() }
                     } else {
-                        Button { onClose() } label: {
+                        Button { close() } label: {
                             Image(systemName: "xmark")
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinPaper.ink)
@@ -750,6 +752,10 @@ struct L08RsSheetFrame<Content: View>: View {
                     }
                 }
             }
+    }
+
+    private func close() {
+        if let requestDismiss { requestDismiss() } else { onClose() }
     }
 }
 
