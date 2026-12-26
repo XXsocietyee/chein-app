@@ -403,10 +403,14 @@ extension L14Session {
     func liveDeleteTitle(_ id: String) {
         guard let live else { return }
         closeDialog()
+        let key: String = "delete:" + id
+        guard !writesInFlight.contains(key) else { return }
+        writesInFlight.insert(key)
         let onEdit = route.pageID == "invoice-title-edit"
         let token = route.token
         Task { @MainActor in
             let result = await live.l14DeleteTitle(id: id)
+            self.writesInFlight.remove(key)
             switch result {
             case .done:
                 withAnimation(CheinMotion.push) {
@@ -432,9 +436,13 @@ extension L14Session {
     func liveCancel(_ id: String) {
         guard let live else { return }
         closeDialog()
+        let key: String = "cancel:" + id
+        guard !writesInFlight.contains(key) else { return }
+        writesInFlight.insert(key)
         let token = route.token
         Task { @MainActor in
             let result = await live.l14CancelInvoice(id: id)
+            self.writesInFlight.remove(key)
             guard self.route.token == token else { return }
             switch result {
             case .done:

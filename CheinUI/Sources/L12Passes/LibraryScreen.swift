@@ -15,6 +15,8 @@ struct MarketLibraryScreen: View {
     @State private var filterTaps = 0
     /// Live themes for the current tab; nil keeps the sample themes (previews, CheinHost, tests).
     @State private var feed: [L12Theme]?
+    /// The server's refusal sentence of the last failed read (`L12Live.reason` decides whether it is shown).
+    @State private var failure: String?
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -68,12 +70,17 @@ struct MarketLibraryScreen: View {
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)
+            failure = nil
             live = values.isEmpty ? "empty" : "normal"
         case .empty:
             feed = []
+            failure = nil
             live = "empty"
-        case .failed:
-            if !(quiet && feed != nil) { live = "error" }
+        case .failed(let message):
+            if !(quiet && feed != nil) {
+                failure = message
+                live = "error"
+            }
             return false
         case .loading:
             break
@@ -97,14 +104,14 @@ struct MarketLibraryScreen: View {
             L12RetryStatus(
                 symbol: "wifi.slash",
                 title: L12Copy.r2LibraryFailed.text(lang),
-                detail: L12Copy.r2CheckNetwork.text(lang),
+                detail: L12Live.reason(failure, fallback: L12Copy.r2CheckNetwork).text(lang),
                 retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
-                    Task { @MainActor in await loadLive() }
-                } else {
-                    live = "normal"
+                    return await loadLive()
                 }
+                live = "normal"
+                return true
             }
         } else if live == "empty" || themes.isEmpty {
             L12Unavailable(symbol: "flag.fill", title: L12Copy.r2EmptyKind.text(lang))
@@ -216,22 +223,23 @@ struct L12RetryStatus: View {
     let title: String
     let detail: String
     let retryTitle: String
-    let retry: () -> Void
+    /// Runs the real read and answers whether it succeeded. No haptic or timer of its own decides the outcome.
+    let retry: @MainActor () async -> Bool
     @State private var busy = false
-    @State private var finished = 0
+    @State private var failedAgain = 0
 
     var body: some View {
         L12Unavailable(symbol: symbol, title: title, detail: detail, actionTitle: retryTitle, busy: busy, action: run)
-            .cheinHaptic(.success, trigger: finished)
+            .cheinHaptic(.error, trigger: failedAgain)
     }
 
     private func run() {
+        guard !busy else { return }
         busy = true
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            let read: Bool = await retry()
             busy = false
-            finished += 1
-            retry()
+            if !read { failedAgain += 1 }
         }
     }
 }

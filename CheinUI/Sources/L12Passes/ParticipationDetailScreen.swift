@@ -136,10 +136,10 @@ struct ParticipationDetailScreen: View {
                                 retryTitle: L12Copy.r2TryAgain.text(lang)
                             ) {
                                 if L12Live.data != nil {
-                                    Task { @MainActor in await loadLive() }
-                                } else {
-                                    live = "normal"
+                                    return await loadLive()
                                 }
+                                live = "normal"
+                                return true
                             }
                         }
                     }

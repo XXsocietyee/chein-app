@@ -277,6 +277,9 @@ final class L14Session: ObservableObject {
     @Published var didOpenCS = false
     /// Prototype `data-busy` waits 900ms, then applies the outcome.
     @Published var busyKey: String?
+    /// Live writes still waiting for their answer, as "cancel:<id>" / "delete:<id>". The same write for the same
+    /// id is never sent a second time while one runs (a second 撤回 or 删除 confirm sends nothing).
+    var writesInFlight: Set<String> = []
     /// True for the copy drawn under an edge swipe. It never starts timers or opens layers.
     var isPeek = false
 
