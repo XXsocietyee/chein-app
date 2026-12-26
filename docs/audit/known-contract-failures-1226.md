@@ -3,7 +3,7 @@
 Base: `origin/ui/u3-base7-1226` at 8b2835a2a. Suite run the way `tools/ci/contract_ratchet.py` runs it (unittest discover of `Tests/ContractChecks`, cwd = repo root): ran 7718, failures 241, errors 62, skipped 56: **303 failing**, equal to the ratchet (303).
 Read-only audit: no Swift file and no test was changed.
 
-Status: **in progress**, 214 of 303 classified.
+Status: **in progress**, 240 of 303 classified.
 
 ## 1. Real faults
 
@@ -59,10 +59,19 @@ Pending.
 | 43 | `test_cooperation_structure.test_native_accessibility_controls_and_no_custom_motion_or_fake_actions` | Only motion hit is two .animation calls through CYMotion.token(.smooth, reduceMotion:), the shared reduce-motion-aware design token added in a later motion pass. | `App/CooperationBrowserView.swift:114` |
 | 46 | `test_creator_content_contracts.test_authoring_inventory` | Counts XCTest methods exactly (27); the suite now has 28, i.e. one test was added. Inventory pin, no app behaviour. | `Tests/CoreTests/CreatorContentTests.swift:1` |
 | 47 | `test_design_system_component_contracts.test_app_outside_design_system_has_no_unratcheted_raw_color_hex_or_corner_radius` | Style-lint ratchet: raw Color()/purple hex came in with deliberate MP visual-fidelity passes (generated CYMPTokens from the mini-program, MP chrome). Not a functional fault. | `App/DesignSystem/CYMPTokens.generated.swift:1` |
-| 48 | `test_e2e_20261113_r12_r13.test_post_review_unavailable_note_follows_the_write_grant` | Offline note (permitsInjectedWrites != true) still precedes Confirm; Confirm is now CYSubmitButton("club.community.confirm", ...) instead of Button { Text(...) }. | `App/ClubCommunityViews.swift:1` |
+| 48 | `test_e2e_20261113_r12_r13.test_post_review_unavailable_note_follows_the_write_grant` | Offline note (permitsInjectedWrites != true) still precedes Confirm; Confirm is now CYSubmitButton("club.community.confirm", ...) instead of Button { Text(...) }. | `App/ClubCommunityViews.swift:1494` |
 | 49 | `test_entity_card_reference.test_club_and_topic_use_shared_entity_component` | Old App home cards were replaced on purpose by a unified tall progressive-blur card (69ed82a7c); home-feed is a native CheinUI page when live (nativeWhenLive). | `CheinUI/Sources/L02Discover/HomeFeed.swift:1` |
 | 50 | `test_entity_card_reference.test_full_bleed_gradient_has_no_outline_or_reference_asset` | White text became the token CYDS.Tone.onMedia in the light-mode tokenise pass (3a765ccd8); same on-artwork contrast. | `App/QuestifyImageEntityCard.swift:69` |
 | 51 | `test_g2_pages_player.test_member_order_invoice_points_routes` | Zero-point rows are still hidden, now via the signed delta (guard let delta = pointsDelta(row), delta != 0), rewritten in PR #96 (64dc60f08). points-history is native when live. | `App/WalletCommerceViews.swift:720` |
+| 52 | `test_g4_known_gaps.test_kg09_ticket_rows_explain_cancelled_expired_unknown` | Route re-marked .missing on purpose (a1fc77109): production has no anonymous leaderboard controller; the leaderboard uses POST api/growth/leaderboard (RePoint04). Ticket notices pass. | `Core/ChinaReviewedRouteCapability.swift:1411` |
+| 53 | `test_g8_pages_activity.test_official_list_rules` | List rows now use OfficialEventPhotoCard (f20cadc18 MP full-bleed); it still shows status only when status != 0 and never shows paused; retriesForbidden kept at :57. | `App/OfficialEventsBrowserView.swift:295` |
+| 54 | `test_g8_pages_club.test_detail_header_and_overview_follow_mp` | Page-end leave panel (with onReportClub: nil) was removed on purpose (6dab96035: one 退出 entry in header). Report stays in 治理与安全 (:691); sort is now a Picker (:850). | `App/ClubDetailView.swift:691` |
+| 55 | `test_g8_pages_messages_square.test_chat_times_states_and_send_blocked_copy` | Chat moved to CYTelegramMessageComposer/new bubbles; send-blocked reason still passed (:337) and shown (MessagingComponents.swift:1050); dividers, empty state, link-expired copy kept. | `App/MessagingComponents.swift:1050` |
+| 56 | `test_g8_pages_messages_square.test_square_detail_time_and_head` | Square detail rebuilt as Threads-style timeline (1a9c03817); post and comment times still use SquareXcxRelativeTime(detailFormat: true) (:500, :959). | `App/SquareDetailView.swift:500` |
+| 57 | `test_g8_pages_wallet_orders.test_order_detail_sections_follow_mp` | Old order detail sections were restyled to CYGroupedSectionCard (same keys, total at :759); order-detail is native L13Orders/OrderDetailView when live (nativeWhenLive). | `App/ProfileOrdersView.swift:715` |
+| 58 | `test_global_chrome_domain_contract.test_creator_studio_and_topic_editor_use_topic_editor_domain` | ProjectEditView dropped the topicEditor palette on purpose (r11 N-32: system tint/semantic colours, comment at :309); project-edit is a native page when live (nativeWhenLive). | `App/ProjectEditView.swift:309` |
+| 59 | `test_global_chrome_domain_contract.test_merchant_and_coop_screens_use_merchant_light_domain_not_player_dark` | PublicMerchantHomeView is a player-facing page and was switched to .cyDomainScreen(.player) on purpose (ccf8dda97, player dark theme fix); not a merchant-side screen. | `App/PublicMerchantHomeView.swift:92` |
+| 60 | `test_global_chrome_domain_contract.test_pinned_footer_bars_use_cy_footer_bar` | Pinned footers moved to the Liquid Dark .cyBottomCTA (std-refs sec.5), still gated by showsFooter; CYFooterBar retired on these pages. | `App/ActivityDetailView.swift:603` |
 | 62 | `test_growth_normal_entry.test_existing_score_semantics_are_preserved_and_hold_is_separate` | Hold view still shown for notConfigured, line reworded into scoreCardDetails; signed-in growth is native CheinUI (growth in nativeWhenLive). | `App/GrowthCenterView.swift:225-233` |
 | 63 | `test_growth_source_contract.test_route_allowlist_matches_audited_flutter_reads` | Anonymous leaderboard has no backend controller; deliberately marked .missing (a1fc77109); production uses legacy api/growth/leaderboard. | `Core/ChinaReviewedRouteCapability.swift:1411; Core/RePoint04GrowthLeaderboard.swift:9` |
 | 64 | `test_home_city_location_consent.test_row_17_wires_the_existing_card_without_a_second_search_or_a_new_order` | Search field removed on purpose from old home (PR #179 be3b3ed6c); consent card still wired; signed-in home is native (home-feed in nativeWhenLive). | `App/SessionHomeFeedView.swift:76` |
@@ -172,6 +181,22 @@ Pending.
 | 220 | `test_roam_private_tools.test_reviewed_source_contracts_all_pass` | 29 of 31 checker contracts pass; the 2 misses are hub layout: PR #213 hub menu has a direct goals link, capsule moved to RoamHomeTabsView. Private links still reachable. | `App/RoamExperienceHubView.swift:69` |
 | 221 | `test_roam_route_replay.test_detail_read_masks_and_task_key_have_mutation_controls (guard='share_current')` | Share sheet still shows only currentRecord; the one-line marker was split by a comment and RoamSessionShareSheet (MP parity). Same guard. | `App/RoamHistoryViews.swift:601` |
 | 222 | `test_roam_route_replay.test_raw_shipping_sources_satisfy_forward_contracts` | Only missing contract is share_current, the same reformatted .cySheet(isPresented: $showShare) { ... if let record = currentRecord ... } block. | `App/RoamHistoryViews.swift:604` |
+| 223 | `test_roam_share_photo_save.test_source_rechecks_exact_owner_and_complete_record` | Detail share now presents RoamSessionShareSheet -> PlayerShareCardSheet for currentRecord only (owner/readKey gated, closed on readKey change); RoamHistoryShareView no longer mounted there. | `App/RoamHistoryViews.swift:604` |
+| 224 | `test_run129_host_diagnostics.test_creator_actions_assertions_wait_helpers_and_all_other_methods_are_unchanged` | Pins sha256 of Swift unit-test files; those tests were edited on purpose for copy changes (50ccc1f22, 49134868b). No app code involved. | `Tests/AppUnitTests/WorkshopCreatorPendingNormalFlowTests.swift:1` |
+| 225 | `test_run130_creator_scene.test_three_host_changes_restore_every_original_assertion_action_wait_and_probe` | Same stale sha256 pin of the workshop creator unit-test sources, which were updated on purpose (50ccc1f22 new reference number label). No app code. | `Tests/AppUnitTests/WorkshopCreatorConsentNormalFlowTests.swift:1` |
+| 226 | `test_run130_topic_media_source_adapter.test_chapter_feature_mutation_cannot_hide_behind_historical_reversal` | Re-pinned sha of ProjectChapterRemovalPresentation is stale: 13a862c21 only swapped Form for DiscoverLiquidForm (styling); confirm/disable/retire guards still present. | `App/ProjectChapterRemovalPresentation.swift:1` |
+| 227 | `test_run130_topic_media_source_adapter.test_club_lead_feature_cannot_hide_behind_historical_reversal` | Topic media host is still mounted once right after basicFields on the same model, now inside topicDetailSheet (deeper indent); club lead fields mounted once. | `App/ProjectEditView.swift:2041` |
+| 228 | `test_run130_topic_media_source_adapter.test_exact_current_feature_contract_precedes_reversal` | Same: ProjectTopicMediaHost(editor: model) follows basicFields once in topicDetailSheet; only the indentation the byte check expects changed. | `App/ProjectEditView.swift:2041` |
+| 229 | `test_run130_topic_media_source_adapter.test_new_host_hunk_change_removal_duplication_or_relocation_is_rejected` | Mutation test needs the exact 16-space line; host line now has 20 spaces in topicDetailSheet, so mutations are no-ops. Mount is still single and after basicFields. | `App/ProjectEditView.swift:2041` |
+| 230 | `test_search_map_contracts.test_distinct_home_global_entry_and_fixture` | PR #179 (be3b3ed6c) removed home blocks the live MP home lacks, incl. this global-search entry; signed-in home-feed/search are native CheinUI (nativeWhenLive) with their own search. | `CheinUI/Sources/CheinRoute/CheinRoute.swift:173` |
+| 231 | `test_search_map_contracts.test_no_location_permission_or_provider_actions` | Only hit: GlobalSearchView map explorer opens Apple Maps via maps://?ll= on tap (887a4ecfc), the same allowed pattern as MapSearchPlayerViews; no location permission. | `App/GlobalSearchView.swift:581` |
+| 232 | `test_search_map_contracts.test_standalone_structural_checks` | Checker fails only on literal-key rule: searchMap.searchField is an identifier: argument, searchMap.unified.failed is bilingual in Localizable.xcstrings. No missing copy. | `App/GlobalSearchView.swift:333` |
+| 234 | `test_social_account_contracts.test_bilingual_keys_fixture_isolation_and_real_guide_tab_mapping` | 4 more social.* keys since the 130 pin, all bilingual and non-empty. The guide-tab mapping it also checks lived in the old Questify root, retired in b5040145e. | `Resources/Localizable.xcstrings:1` |
+| 247 | `test_template_authoring_contracts.test_bilingual_catalog_and_literal_ui_keys` | Unlisted keys (templateAuthor.bingoSettings, participation, emptyModules, addModule, barter.addItem) are accessibilityIdentifier ids, not UI strings; test's id allowlist is stale. | `App/TemplateAuthoringView.swift:1589` |
+| 248 | `test_template_authoring_contracts.test_production_factory_stays_disabled_and_scoped` | Second --ui-template-authoring switch was the old Questify root branch, retired on purpose in 2e431d2a3; one DEBUG fixture check remains. Other factory asserts pass. | `App/QuestifyApp.swift:128` |
+| 249 | `test_template_authoring_repair.test_all_new_labels_are_bilingual` | 'templateAuthor.validation.advanced' is a hasPrefix filter over issue keys, not a displayed label; no label lacks a translation. | `Core/TemplateExternalGameImport.swift:103` |
+| 250 | `test_template_configured_rehearsal_preview.test_normal_legacy_question_route_reuses_complete_attempt_page` | Legacy question button now uses a label closure (Button(action:){Text("templateLegacyQuiz.title")}); same action and title. | `App/TemplateConfiguredRehearsalPreview.swift:273` |
+| 251 | `test_template_configured_rehearsal_preview.test_stable_sheet_owner_and_observed_lazy_buttons` | A .background(...) was added before .onAppear { controller.viewAppeared }; the appear hook is still applied to the shell. | `App/TemplateConfiguredRehearsalPreview.swift:194` |
 
 ## 4. Closed in 1.0
 
@@ -234,6 +259,7 @@ Pending.
 | 205 | `test_recovered_module_integration.test_fixture_flags_also_bypass_restore` | DEBUG-only fixture flags; still bypass session in AppSessionContainer under #if DEBUG; second mention (old root mount) removed in 2e431d2a3 when the old root was retired. | `App/QuestifyApp.swift:124` |
 | 210 | `test_remaining_native_clients.test_fixture_roots_skip_production_session` | DEBUG-only fixture flags; container still sets session=nil for them under #if DEBUG; the root-side mount was removed in 2e431d2a3 (old Questify root retired). | `App/QuestifyApp.swift:124` |
 | 217 | `test_roam_experience_contracts.test_fixture_excludes_production_session_and_has_no_remote_assets` | DEBUG-only roam fixture; RoamExperienceFixtureHostView.selected still skips session under #if DEBUG; root mount removed in 2e431d2a3 (old root retired). | `App/QuestifyApp.swift:136` |
+| 233 | `test_second_registration_w10.test_fixture_is_debug_only_and_marked_test` | Checks a DEBUG fixture inside App/SecondRegistrationStatsView.swift, deleted with the old Questify screens (b5040145e, owner-approved 12-16); nothing references it now. | `App/QuestifyApp.swift:39` |
 | 236 | `test_square_journey_chat_integration.test_new_debug_fixtures_bypass_production_session` | DEBUG-only square/shop fixtures; still bypass session under #if DEBUG; second (root mount) mention removed in 2e431d2a3 (old Questify root retired). | `App/QuestifyApp.swift:124` |
 
 ## 5. Environment only
@@ -253,27 +279,6 @@ Pending.
 
 | # | test |
 |---|---|
-| 52 | `test_g4_known_gaps.test_kg09_ticket_rows_explain_cancelled_expired_unknown` |
-| 53 | `test_g8_pages_activity.test_official_list_rules` |
-| 54 | `test_g8_pages_club.test_detail_header_and_overview_follow_mp` |
-| 55 | `test_g8_pages_messages_square.test_chat_times_states_and_send_blocked_copy` |
-| 56 | `test_g8_pages_messages_square.test_square_detail_time_and_head` |
-| 57 | `test_g8_pages_wallet_orders.test_order_detail_sections_follow_mp` |
-| 58 | `test_global_chrome_domain_contract.test_creator_studio_and_topic_editor_use_topic_editor_domain` |
-| 59 | `test_global_chrome_domain_contract.test_merchant_and_coop_screens_use_merchant_light_domain_not_player_dark` |
-| 60 | `test_global_chrome_domain_contract.test_pinned_footer_bars_use_cy_footer_bar` |
-| 223 | `test_roam_share_photo_save.test_source_rechecks_exact_owner_and_complete_record` |
-| 224 | `test_run129_host_diagnostics.test_creator_actions_assertions_wait_helpers_and_all_other_methods_are_unchanged` |
-| 225 | `test_run130_creator_scene.test_three_host_changes_restore_every_original_assertion_action_wait_and_probe` |
-| 226 | `test_run130_topic_media_source_adapter.test_chapter_feature_mutation_cannot_hide_behind_historical_reversal` |
-| 227 | `test_run130_topic_media_source_adapter.test_club_lead_feature_cannot_hide_behind_historical_reversal` |
-| 228 | `test_run130_topic_media_source_adapter.test_exact_current_feature_contract_precedes_reversal` |
-| 229 | `test_run130_topic_media_source_adapter.test_new_host_hunk_change_removal_duplication_or_relocation_is_rejected` |
-| 230 | `test_search_map_contracts.test_distinct_home_global_entry_and_fixture` |
-| 231 | `test_search_map_contracts.test_no_location_permission_or_provider_actions` |
-| 232 | `test_search_map_contracts.test_standalone_structural_checks` |
-| 233 | `test_second_registration_w10.test_fixture_is_debug_only_and_marked_test` |
-| 234 | `test_social_account_contracts.test_bilingual_keys_fixture_isolation_and_real_guide_tab_mapping` |
 | 235 | `test_square_detail_page_ready.test_note_lists_missing_keys_and_leaves_the_view_alone` |
 | 237 | `test_square_journey_chat_integration.test_normal_square_route_observes_session` |
 | 238 | `test_square_journey_chat_integration.test_real_bilingual_catalog_contains_all_packet_entries` |
@@ -285,11 +290,6 @@ Pending.
 | 244 | `test_team_create_size_refresh.test_review_remains_locked_for_unmatched_draft_capacity` |
 | 245 | `test_team_invitation_expiry_label.test_only_expiry_semantics_in_wallet_team_detail` |
 | 246 | `test_team_owned_read_provenance.test_home_list_and_nearby_entry_use_current_identity_projection` |
-| 247 | `test_template_authoring_contracts.test_bilingual_catalog_and_literal_ui_keys` |
-| 248 | `test_template_authoring_contracts.test_production_factory_stays_disabled_and_scoped` |
-| 249 | `test_template_authoring_repair.test_all_new_labels_are_bilingual` |
-| 250 | `test_template_configured_rehearsal_preview.test_normal_legacy_question_route_reuses_complete_attempt_page` |
-| 251 | `test_template_configured_rehearsal_preview.test_stable_sheet_owner_and_observed_lazy_buttons` |
 | 252 | `test_template_hotspot_placement.test_localization_and_registration_fragments` |
 | 253 | `test_template_hotspot_placement.test_top_level_entry_and_supported_only_field_delegation` |
 | 254 | `test_template_image_crop.test_bounded_local_host_has_no_upload_or_target_mutation` |
@@ -348,11 +348,11 @@ Pending.
 | class | tests |
 |---|---|
 | Real fault | 2 |
-| Outdated | 152 |
-| Closed | 58 |
+| Outdated | 177 |
+| Closed | 59 |
 | Environment | 2 |
 | Unsure | 0 |
-| Not yet classified | 89 |
+| Not yet classified | 63 |
 | **Total** | **303** (failing: 303) |
 
 Real faults by grade: P1 1, P2 0, P3 1.
