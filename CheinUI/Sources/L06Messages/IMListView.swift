@@ -30,6 +30,8 @@ struct IMListView: View {
     @State private var spotlight = false
     @State private var inviteOpen = false
     @State private var alertsOn = false
+    /// Why the last live read failed; nil = no answer (the network line).
+    @State private var loadRefusal: L06IMListRefusal?
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
@@ -111,6 +113,7 @@ struct IMListView: View {
         case .loading:
             return false
         case .empty:
+            loadRefusal = nil
             withAnimation(CheinMotion.push) {
                 items = []
                 gone = []
@@ -119,13 +122,23 @@ struct IMListView: View {
             return true
         case .loaded(let list):
             let next: [L06IMListItem] = list.map { Self.liveItem($0) }
+            loadRefusal = nil
             withAnimation(CheinMotion.push) {
                 items = next
                 gone = []
                 phase = "normal"
             }
             return true
-        case .failed:
+        case .failed(let message):
+            // A read refused for a lost sign-in is the signed-out page, never a network failure.
+            guard data.isSignedIn else {
+                withAnimation(CheinMotion.push) {
+                    items = []
+                    phase = "signed-out"
+                }
+                return false
+            }
+            loadRefusal = L06IMListLoadFailure.refusal(in: message)
             withAnimation(CheinMotion.push) {
                 phase = items.isEmpty ? "error" : "refresh-error"
             }
@@ -195,7 +208,7 @@ struct IMListView: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: Self.errorLine(loadRefusal), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                         reload()
                     }
                 }
@@ -698,6 +711,14 @@ struct IMListView: View {
     /// Mark read, mute and delete change only the local rows: the sample list has them, a live inbox does not.
     static func offersLocalEdits(live: Bool) -> Bool { !live }
 
+    /// The line under 消息加载失败: the server's own sentence on the Chinese page when it refused, our line otherwise.
+    static func errorLine(_ refusal: L06IMListRefusal?) -> CheinCopy {
+        guard let refusal else { return L06StateCopy.network }
+        let own = CheinCopy(zh: "暂时无法查看消息", en: "Messages can't be shown right now.")
+        guard let sentence = CheinSafety.serverSentence(refusal.message) else { return own }
+        return CheinCopy(zh: sentence, en: own.en)
+    }
+
     private func pullRefresh() async {
         if live {
             if await loadLive() { session.toast("已是最新", "Up to date") }
@@ -890,5 +911,32 @@ private extension L06IMListItem {
         case .symbol(_, let tint): return tint.opacity(0.45)
         case .person: return CheinColor.surface
         }
+    }
+}
+
+// MARK: - live list read
+
+/// A list read the server refused, with its own words when it sent any.
+public struct L06IMListRefusal: Sendable, Equatable {
+    public let message: String?
+
+    public init(message: String?) {
+        self.message = message
+    }
+}
+
+/// `conversations()` answers `.failed(message:)`: "" when no answer came back (the network line), otherwise
+/// `refusalTag` and the server's sentence, so the page can tell a refusal from a lost connection.
+public enum L06IMListLoadFailure {
+    public static let refusalTag = "refused:"
+
+    public static func message(refusal sentence: String?) -> String {
+        refusalTag + (sentence ?? "")
+    }
+
+    public static func refusal(in message: String) -> L06IMListRefusal? {
+        guard message.hasPrefix(refusalTag) else { return nil }
+        let rest = String(message.dropFirst(refusalTag.count))
+        return L06IMListRefusal(message: rest.isEmpty ? nil : rest)
     }
 }

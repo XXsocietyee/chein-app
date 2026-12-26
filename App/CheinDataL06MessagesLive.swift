@@ -58,8 +58,22 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
             let mapped: [L06LiveConversation] = rows.map { Self.conversation($0, viewer: viewer) }
             return .loaded(mapped)
         } catch {
-            return .failed(message: "")
+            return .failed(message: Self.listFailure(error))
         }
+    }
+
+    /// A list read the server refused (its own envelope with another code, or HTTP 4xx) keeps the server's words for
+    /// the page; no answer (timeout, lost connection, HTTP 5xx, unreadable body) stays "" and reads as the network.
+    /// A lost sign-in is the reader's `APIError.unauthorized`: the page shows its signed-out state.
+    static func listFailure(_ error: Error) -> String {
+        guard let failure = error as? MessagingReadFailure, !failure.isUnauthorized else { return "" }
+        let refused: Bool
+        if let status = failure.httpStatus {
+            refused = (400..<500).contains(status) && status != 408
+        } else {
+            refused = failure.isServerAnswer
+        }
+        return refused ? L06IMListLoadFailure.message(refusal: failure.message) : ""
     }
 
     private static func conversation(_ row: MessagingConversation, viewer: Int?) -> L06LiveConversation {
