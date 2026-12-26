@@ -1187,8 +1187,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .generic:
             // Rows 6 and 10: a review result or organizer notice opens the post, theme or event its `result` names.
             let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
+            // Row 7: what to do next and the task number the follow-up sentence asks for.
+            let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
-                                  target: open.flatMap { target($0) })
+                                  target: open.flatMap { target($0) }, followUp: card.result?.followUp, taskNumber: task)
         }
     }
 
