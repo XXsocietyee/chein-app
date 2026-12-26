@@ -4335,7 +4335,9 @@ struct L17TopicOwnerSection: View {
     }
 
     var body: some View {
-        Group {
+        // Always one view, also with no row to show: `.task` below reads the clubs, and an empty Group never runs it.
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: 0).accessibilityHidden(true)
             if facts.graduates || showsTransfer {
                 VStack(alignment: .leading, spacing: 0) {
                     CheinPaperSection(L17Copy("作者管理", "Your theme").text(lang))
