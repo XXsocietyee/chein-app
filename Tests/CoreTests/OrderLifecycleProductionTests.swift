@@ -439,6 +439,30 @@ import FoundationNetworking
         await coordinator.load(id: 77); coordinator.prepare(.cancel, orderID: 77)
         XCTAssertNil(coordinator.review); XCTAssertEqual(coordinator.issue, .alreadyAttempted)
     }
+    // Sent: one refund. Came back: a refusal with and without a sentence, then no answer at all. The lock stays each
+    // time; only the answered ones count as refused.
+    func testRefusedRefundSaysTheServerAnsweredAndTimeoutDoesNot() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        for (body, sentence, answered) in [(#"{"code":500,"msg":"已超过退款时间"}"#, "已超过退款时间" as String?, true),
+                                           (#"{"code":500}"#, nil, true), (nil, nil, false)] as [(String?, String?, Bool)] {
+            let captured = try context()
+            let harness = ReplayHarness(context: captured, configuration: try replayConfiguration(captured, actions: [.refund]),
+                                        detail: try order(paid: true), data: orderData(paid: true), date: date)
+            defer { harness.cleanup() }
+            if let body { harness.http.response = body } else { harness.http.failMutation = true }
+            let coordinator = harness.coordinator
+            await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+            let review = try XCTUnwrap(coordinator.review)
+            await coordinator.confirm(reviewID: review.id)
+            XCTAssertEqual(harness.http.mutations, 1)
+            XCTAssertEqual(coordinator.wasRefusedByServer, answered)
+            XCTAssertEqual(coordinator.serverMessage, sentence)
+            XCTAssertEqual(coordinator.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+            coordinator.prepare(.refund, orderID: 77)
+            XCTAssertFalse(coordinator.wasRefusedByServer)
+        }
+    }
     // Sent: one cancel. Came back: code 500, but the order now reads differently. Nothing proves the cancel did not
     // happen, so the lock stays and no second cancel can be sent.
     func testRefusedCancelWithChangedOrderKeepsLock() async throws {

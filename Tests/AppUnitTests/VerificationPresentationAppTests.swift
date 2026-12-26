@@ -94,6 +94,21 @@ import L13Orders
         // Nothing recorded (a preflight failure removed the reservation): the refusal stays a refusal.
         XCTAssertFalse(L13OrdersLive.unanswered(nil))
     }
+    // Review of #1315: a refused refund keeps its lock (attempt unknown), but the player reads the refusal.
+    func testRefusedRefundIsRefusedAndTimeoutIsUnknown() {
+        let locked = OrderLifecycleAttemptState.outcomeUnknown(localAttemptID: UUID())
+        guard case .refused(let said) = L13OrdersLive.outcome(.failure, refused: true, attempt: locked, server: "已超过退款时间") else {
+            return XCTFail("expected .refused with a sentence")
+        }
+        XCTAssertEqual(said, L13LiveText.chinese ? "已超过退款时间" : L13LiveText.refused)
+        guard case .refused(let own) = L13OrdersLive.outcome(.failure, refused: true, attempt: locked, server: nil) else {
+            return XCTFail("expected .refused without a sentence")
+        }
+        XCTAssertEqual(own, L13LiveText.refused)
+        guard case .unknown = L13OrdersLive.outcome(.network, refused: false, attempt: locked, server: nil) else {
+            return XCTFail("expected .unknown after a timeout")
+        }
+    }
     // u3 all-in orders 12-26: a refusal keeps the server's sentence only on a Chinese page and only as a sentence.
     func testOrderRefusalKeepsOnlyAChineseSentence() {
         XCTAssertEqual(L13LiveText.reason("活动已开始，无法退款", chinese: true), "活动已开始，无法退款")
