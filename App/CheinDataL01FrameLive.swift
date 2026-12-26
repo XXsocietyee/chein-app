@@ -519,7 +519,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         let nearby: [L01LiveActivity]? = await activitiesRead
         guard topics != nil || nearby != nil else { return .failed(message: "") }
         let tickets: [L01LiveTemplate] = (topics ?? []).prefix(3).map(L01FrameLive.theme)
-        let activities: [L01LiveActivity] = nearby ?? []
+        var activities: [L01LiveActivity] = nearby ?? []
+        // MP `_loadEntryFallback`: with no event near, the band shows public themes. A failed read is still a failure.
+        if nearby?.isEmpty == true { activities = await publicThemes(session) }
         let value = L01LiveRoam(tickets: tickets, activities: activities)
         return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
     }
@@ -527,6 +529,33 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
         guard session.isConfigured else { return nil }
         return try? await session.discoveryTopicTemplates()
+    }
+
+    /// The first public themes (`api/topic/list`, as 发现 › 主题), eight as the mini-program; without a distance.
+    private func publicThemes(_ session: AppSession) async -> [L01LiveActivity] {
+        let reader = session.homeFeedReader
+        guard session.restorationFinished, reader.isConfigured else { return [] }
+        let query = HomeFeedQuery(kind: .topics, pageSize: 8)
+        guard let page = try? await reader.page(query: query, number: 1) else { return [] }
+        return Self.themeCards(page.items)
+    }
+
+    static func themeCards(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
+        var rows: [L01LiveActivity] = []
+        for item in items {
+            guard case .topic(let id) = item.id else { continue }
+            rows.append(L01LiveActivity(
+                id: String(id),
+                title: item.name,
+                startDate: "",
+                place: L01FrameLive.nonempty(item.place) ?? "",
+                distanceMeters: nil,
+                coverURL: L01FrameLive.nonempty(item.imageURL),
+                productType: item.productType,
+                isTopic: true
+            ))
+        }
+        return rows
     }
 
     /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it

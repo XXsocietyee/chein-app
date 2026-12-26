@@ -22,6 +22,9 @@ enum L01Fixtures {
         /// `.xcx-ac .tag`: 城市定向 (blue) / 自由探索 (green `.free`); nil hides the chip.
         var tag: CheinCopy? = nil
         var tagFree = false
+        /// A live theme in the band (`L01LiveActivity.isTopic`).
+        var isTopic = false
+        var page: String { isTopic ? "topic-detail" : "activity-detail" }
     }
 
     struct Club: Identifiable {

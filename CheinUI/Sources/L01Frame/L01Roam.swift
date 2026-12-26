@@ -81,6 +81,7 @@ struct RoamPage: View {
                 place: CheinCopy(zh: place, en: place)
             )
             activity.cover = .live(url: item.coverURL)
+            activity.isTopic = item.isTopic
             switch item.productType {
             case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City Orienteering")
             case 2:
@@ -593,7 +594,7 @@ struct RoamPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             bandRow {
                 ForEach(Array(activityCards.enumerated()), id: \.element.id) { index, activity in
-                    L01Hold(make: { session.cardHoldMenu(page: "activity-detail", params: ["id": activity.id]) }) {
+                    L01Hold(make: { session.cardHoldMenu(page: activity.page, params: ["id": activity.id]) }) {
                         Button {
                             session.consumeTap {
                                 taps += 1
@@ -601,7 +602,7 @@ struct RoamPage: View {
                                     // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
                                     session.setState("roam", "entry-activity")
                                 } else {
-                                    session.open("activity-detail", params: ["id": activity.id])
+                                    session.open(activity.page, params: ["id": activity.id])
                                 }
                             }
                         } label: {

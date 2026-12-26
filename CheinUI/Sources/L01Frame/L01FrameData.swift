@@ -216,9 +216,12 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     public let coverURL: String?
     /// `productType` as sent: 1 城市定向, 2 自由探索 (the `.xcx-ac .tag` chip); nil when omitted.
     public let productType: Int?
+    /// A theme, shown while no event is near: it opens `topic-detail`.
+    public let isTopic: Bool
 
     public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?,
-                productType: Int? = nil) {
+                productType: Int? = nil, isTopic: Bool = false) {
+        self.isTopic = isTopic
         self.productType = productType
         self.id = id
         self.title = title

@@ -37,6 +37,12 @@ class Roam(unittest.TestCase):
         self.assertIn("when: L01Live.startCopy(item.startDate),", roam)
         self.assertNotIn("if !activity.place.zh.isEmpty { return activity.place }", roam)
 
+    def test_themes_stand_in_the_band_when_no_event_is_near(self):
+        self.assertIn("if nearby?.isEmpty == true { activities = await publicThemes(session) }", live())
+        roam = frame("L01Roam.swift")
+        self.assertIn('session.open(activity.page, params: ["id": activity.id])', roam)
+        self.assertNotIn('"activity-detail"', roam)
+
 
 if __name__ == "__main__":
     unittest.main()
