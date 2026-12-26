@@ -27,19 +27,19 @@ Paste one block per language into App Store Connect, without the heading. Each b
 ## en
 
 ```text
-This build is mostly fixes and finished pages. Please try with your own account:
+Mostly fixes and finished pages. Try with your own account:
 
-1. Sign-in: Apple or phone number. The message clears when you change the number; sending a code offline makes you wait no longer. Signing out or switching account clears the old account's notifications and badge.
-2. Home "Nearby": themes follow the chosen city, upcoming events below. The bell count matches the Notifications list. Search keeps its filters; results have "Load more".
-3. Scanning: a pass or roam code opens its page. Links to tickets, orders, finished walks, clubs and themes open in the app.
-4. Theme page: favourite, pick a session and ticket, see open teams, write a review, view the stop map.
-5. Roam: pause or end a walk while GPS is still loading; it keeps recording with the phone locked; start a second walk after one ends. If location is refused, the page says why and offers Settings. Tap a place or pin to open its card.
-6. Play: the start buttons always show; during a run open the tools (notes, entry code, cast, clues, backpack, records). No background music starts by itself.
-7. City games (this test build only): open them while signed in. A phone call pauses the game.
-8. Clubs: post with text, pictures and a linked theme; comment; repost. Team leaders can approve join requests.
-9. Messages: accept or decline message requests in the chat bar; in the inbox mark read, mute, delete. Uploaded photos and videos carry no location, time or device data.
-10. Me: the nickname is checked as you type, with suggestions; the ticket wallet shows the last list offline; Settings, Privacy and signed-in devices are redrawn.
-11. Large text, VoiceOver and English: please switch them on and look.
+1. Sign in with Apple or a phone number. Signing out or switching account clears the old account's notifications and badge.
+2. Home "Nearby": themes follow the chosen city. The bell count matches Notifications. Search keeps its filters and has "Load more".
+3. Scan a pass or roam code: its page opens. Ticket, order, walk, club and theme links open in the app.
+4. Theme page: favourite, pick a session, see teams, review, stop map.
+5. Roam: pause or end a walk while GPS loads; it keeps recording when locked; a second walk can start. Refused location shows why, with a Settings button.
+6. Play: open the tools during a run (notes, entry code, cast, clues, backpack). No background music.
+7. City games (test build only): open them signed in.
+8. Clubs: post with text and pictures, comment, repost. Team leaders approve join requests.
+9. Messages: accept or decline requests; mark read, mute, delete. Uploads carry no location or device data.
+10. Me: nickname check with suggestions; ticket wallet works offline; Settings and Privacy redrawn.
+11. Try large text, VoiceOver and English.
 
-Nothing can be paid for or bought in this build. Send a screenshot with the page and what you were doing.
+Nothing can be bought in this build. Send a screenshot, the page and what you did.
 ```
