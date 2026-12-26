@@ -27,6 +27,19 @@
       z[k] = hi - lo > JUMP ? (v - lo < hi - v ? lo : hi) : v;
     }
 
+    // the 8-bit map has steps; average them out without crossing an edge
+    for (let pass = 0; pass < 2; pass++) {
+      const old = z.slice();
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+        const k = j * ROW + i; let n = 0, t = 0;
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+          const jj = j + b, ii = i + a; if (jj < 0 || ii < 0 || jj > NY || ii > NX) continue;
+          const q = old[jj * ROW + ii]; if (Math.abs(q - old[k]) < .035) { n++; t += q; }
+        }
+        z[k] = t / n;
+      }
+    }
+
     const vert = [], idx = [], loose = [], contour = [];
     const slope = (i, j) => {
       const at = (a, b) => z[Math.max(0, Math.min(NY, b)) * ROW + Math.max(0, Math.min(NX, a))], c = at(i, j);
@@ -65,13 +78,20 @@
     const im = sc.getImageData(0, 0, ROW, NY + 1), p = im.data;
     const fz = new Float32Array(COUNT), known = new Uint8Array(COUNT); let open = [];
     for (let k = 0; k < COUNT; k++) if (z[k] - low[k] > JUMP) open.push(k); else { known[k] = 1; fz[k] = z[k]; }
+    // far pixels touching an edge carry some of the near colour: repaint them too
+    const rimmed = new Uint8Array(COUNT);
+    for (let j = 2; j <= NY - 2; j++) for (let i = 2; i <= NX - 2; i++) {
+      const k = j * ROW + i; if (!known[k]) continue;
+      for (let b = -2; b <= 2 && !rimmed[k]; b++) for (let a = -2; a <= 2; a++) if (z[k + b * ROW + a] - z[k] > JUMP) { rimmed[k] = 1; break; }
+    }
+    for (let k = 0; k < COUNT; k++) if (rimmed[k]) { known[k] = 0; open.push(k); }
     for (let pass = 0; pass < 90 && open.length; pass++) {
       const done = [], rest = [];
       for (const k of open) {
         const i = k % ROW, j = (k / ROW) | 0; let n = 0, r = 0, gg = 0, b = 0, d = 0;
         for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
           const ii = i + x, jj = j + y; if (ii < 0 || jj < 0 || ii > NX || jj > NY) continue;
-          const q = jj * ROW + ii; if (!known[q] || fz[q] > z[k] - JUMP * .7) continue;
+          const q = jj * ROW + ii; if (!known[q] || fz[q] > z[k] + JUMP * (rimmed[k] ? .5 : -.7)) continue;
           n++; r += p[q * 4]; gg += p[q * 4 + 1]; b += p[q * 4 + 2]; d += fz[q];
         }
         if (n) done.push([k, r / n, gg / n, b / n, d / n]); else rest.push(k);
@@ -250,7 +270,7 @@
       plane(pose, d) {
         const e = .05, f = e * .75, c = [[-e, -f], [-e, 1 + f], [1 + e, 1 + f], [1 + e, -f]], at = i => [...c[i], d, 0];
         gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
-        quick(pose, [0, 1, 2, 0, 2, 3].flatMap(at), gl.TRIANGLES, [1, 1, 1, .1]);
+        quick(pose, [0, 1, 2, 0, 2, 3].flatMap(at), gl.TRIANGLES, [1, 1, 1, .15]);
         [-.5, 0, .5].forEach(dx => quick(pose, [0, 1, 2, 3].flatMap(at), gl.LINE_LOOP, [1, 1, 1, .7], { dx }));
         gl.depthMask(true);
       },

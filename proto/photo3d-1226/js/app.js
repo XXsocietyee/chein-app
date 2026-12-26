@@ -9,8 +9,8 @@
   /* ---------- state ---------- */
   const sample = {
     facade: [
-      { u: .74, v: .173, d: .63, q: '招牌的第一个字', a: '永', limit: 'none' },
-      { u: .927, v: .75, d: .31, q: '门牌号', a: '12', limit: 'angle', yaw: -18, pitch: 4 }],
+      { u: .74, v: .238, d: .66, q: '招牌的第一个字', a: '永', limit: 'none' },
+      { u: .927, v: .69, d: .215, q: '门牌号', a: '12', limit: 'angle', yaw: -18, pitch: 4 }],
     door: [{ u: .5, v: .79, d: .9, q: '门环的数量', a: '1', limit: 'none' }]
   };
   const fresh = id => ({ scene: id, depth: 60, pins: (sample[id] || []).map(p => ({ ...p })) });
@@ -34,7 +34,7 @@
   }
 
   /* ---------- view ---------- */
-  let W = 393, H = 852, screen = '', last = 0;
+  let W = 393, H = 852, screen = '', last = 0, drawn = '';
   const view = { yaw: 0, pitch: 0, zoom: 1, ty: 0, tp: 0, tz: 1 };
   const tilt = { on: false, base: null, y: 0, p: 0 };
   const layout = {
@@ -102,7 +102,7 @@
     b.onclick = async () => {
       if (tilt.on) return setTilt(false);
       const D = window.DeviceOrientationEvent; let ok = true;
-      if (D.requestPermission) try { ok = await D.requestPermission() === 'granted'; } catch (e) { ok = false; }
+      if (D.requestPermission) try { ok = await D.requestPermission() !== 'denied'; } catch (e) { ok = false; }
       setTilt(ok);
     };
   });
@@ -114,6 +114,7 @@
     pinLayer.appendChild(b); return b;
   }
   function resetMarks() {
+    drawn = '';
     pinLayer.textContent = ''; marks = [];
     if (screen === 'pins' || screen === 'save' || screen === 'artifact') work.pins.forEach((p, i) => {
       const el = mark(i + 1, '线索 ' + (i + 1), () => screen === 'pins' ? openEdit(i) : screen === 'artifact' && ask(p.q, p.a, () => { p.ok = true; el.classList.add('ok'); }));
@@ -272,21 +273,27 @@
   }
 
   /* ---------- frame ---------- */
-  function measure() { const r = stage.getBoundingClientRect(); W = r.width; H = r.height; if (gfx) gfx.size(W, H, Math.min(3, devicePixelRatio || 1)); if (screen === 'ghost') resetGhost(); }
+  function measure() { const r = stage.getBoundingClientRect(); W = r.width; H = r.height; if (gfx) gfx.size(W, H, Math.min(3, devicePixelRatio || 1)); drawn = ''; if (screen === 'ghost') resetGhost(); }
   addEventListener('resize', measure);
+  const fresher = list => { const k = list.map(v => typeof v === 'number' ? v.toFixed(2) : v).join(); if (k === drawn) return false; drawn = k; return true; };
+  canvas.addEventListener('webglcontextrestored', () => { drawn = ''; });
   function frame(t) {
     const dt = Math.min(60, t - last); last = t; requestAnimationFrame(frame);
     if (!gfx) return;
     const e = 1 - Math.exp(-dt / 70);
     view.yaw = lerp(view.yaw, view.ty, e); view.pitch = lerp(view.pitch, view.tp, e); view.zoom = lerp(view.zoom, view.tz, e);
     if (screen === 'ghost') {
-      stepGhost(dt); const m = mesh('facade'); gfx.begin(); gfx.relief(m, goal, { rim: [.3, .27, .24, 1] }); gfx.ghost(m, ghost, ghost.in || ghost.done); return;
+      stepGhost(dt); const m = mesh('facade');
+      if (!fresher([screen, W, H, ghost.cx, ghost.cy, ghost.k, ghost.yaw, ghost.pitch, ghost.in || ghost.done])) return;
+      gfx.begin(); gfx.relief(m, goal, { rim: [.3, .27, .24, 1] }); gfx.ghost(m, ghost, ghost.in || ghost.done); return;
     }
     if (!layout[screen]) return;
     const q = pose(), m = mesh(layout[screen].scene()), o = {};
     if (scrub.on && !sc.hidden) { o.slice = scrub.v; o.band = screen === 'slice' ? SL.half : bandHalf; }
+    if (screen === 'peek') stepPeek(q);
+    if (!fresher([screen, W, H, work.scene, q.cx, q.cy, q.k, q.s * 100, q.yaw, q.pitch, o.slice === undefined ? -1 : o.slice * 1000, peek.blend * 10])) return;
     gfx.begin(); gfx.relief(m, q, o);
-    if (screen === 'peek') { stepPeek(q); gfx.card(q, peek.rect, plate[0], plate[1], peek.blend, .5 + .45 * peek.blend); }
+    if (screen === 'peek') { gfx.card(q, peek.rect, plate[0], plate[1], peek.blend, .5 + .45 * peek.blend); }
     if (o.slice !== undefined) gfx.plane(q, scrub.v);
     placeMarks(m, q);
   }
@@ -297,7 +304,7 @@
     if (work.scene === 'import' && !imported) work = fresh('facade');
     if (busy()) close();
     if (gfx) gfx.begin();
-    screen = id; pts.clear(); $('done').hidden = true;
+    drawn = ''; screen = id; pts.clear(); $('done').hidden = true;
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + id));
     const el = $('s-' + id); stage.className = (el.classList.contains('dark') ? 'dark ' : '') + 'is-' + id + (gfx ? '' : ' no-gl');
     view.yaw = view.pitch = 0; view.zoom = 1; setView(0, 0, 1); tilt.base = null;
