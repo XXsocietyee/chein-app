@@ -252,7 +252,8 @@ struct TeamCreateLiveView: View {
     }
 
     private func create() async {
-        guard let picked, readFor == picked.id, case .ready(let sizes) = phase else { return }
+        guard let picked, case .ready(let sizes) = phase else { return }
+        guard readFor == picked.id else { return }
         phase = .submitting(sizes: sizes)
         message = nil
         let result: L10TeamCreateResult = await live.createTeam(picked, size: size, inviteOnly: inviteOnly)
