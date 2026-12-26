@@ -161,7 +161,7 @@ struct JourneyLandingLivePage: View {
                 .padding(.vertical, CheinRadius.xs)
             }
             if !content.facts.isEmpty {
-                L05Group {
+                L05Group(inset: 6) {
                     ForEach(Array(content.facts.enumerated()), id: \.offset) { _, fact in
                         L05Cell(title: Self.factTitle(fact), value: Self.factValue(fact), strong: true)
                     }
@@ -244,7 +244,7 @@ struct JourneyLandingLivePage: View {
         case .view: CheinCopy(zh: "去看看", en: "Take a look")
         case .claimGift: CheinCopy(zh: "领取礼物", en: "Claim gift")
         case .claimSeat: CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
-        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check claim status")
+        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check the claim result")
         case .buyOwn: CheinCopy(zh: "自己购买", en: "Buy it yourself")
         case .enterRun: CheinCopy(zh: "进入本局", en: "Enter the run")
         }
@@ -305,6 +305,7 @@ enum L05LandingIDs {
 struct L05LiveInviteCard: View {
     let content: L05LandingContent
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var gift: Bool { content.kind == .gift }
     private var name: String? {
@@ -396,7 +397,7 @@ struct L05LiveInviteCard: View {
             }
         }
         .frame(width: L05InvSize.avatar, height: L05InvSize.avatar)
-        .animation(CheinMotion.pop, value: content.claimed)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: content.claimed)
     }
 }
 
@@ -501,7 +502,7 @@ struct L05LiveModeLabel: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
                 .accessibilityHidden(true)
-            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .bold)
+            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .semibold)
             if let detail = L05LiveModePicker.detail(mode) {
                 L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
             }
