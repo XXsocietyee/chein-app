@@ -31,7 +31,7 @@ class PlayItemsTests(unittest.TestCase):
 
     def test_backpack_draws_no_button_that_does_nothing(self):
         self.assertNotIn('gameplay.openChallengeNode(', BAG)
-        self.assertLess(BAG.index('if Self.runsHere(row) {'), BAG.index('gameplay.tapGameplayAction(index: idx)'))
+        self.assertLess(BAG.index('if Self.runsHere(row, opensStops: openStop != nil) {'), BAG.index('{ tapTask(row, index: idx, gameplay: gameplay) }'))
         sync = BAG.split('private func syncZeroHP() async {', 1)[1].split('let outcome =', 1)[0]
         self.assertEqual(sync.count('zeroSyncNotSent(); return'), 3)
 
