@@ -224,6 +224,17 @@ extension EnvironmentValues {
     private var state: PlayThemeReplayState { hosted ?? own }
 
     var body: some View {
+        if hosted != nil { content } else {
+            // On its own page the first row is always there: `.task` never runs on a view that draws nothing (F33).
+            VStack(spacing: 0) {
+                Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                content
+            }
+            .task(id: sessionID) { await own.load(sessionID: sessionID, binding: binding) }
+        }
+    }
+
+    private var content: some View {
         Group {
             if state.allowed {
                 Button {
@@ -241,7 +252,6 @@ extension EnvironmentValues {
             case .failed: line("mpd.replay.failed", CYColor.dangerText)
             }
         }
-        .task(id: sessionID) { if hosted == nil { await own.load(sessionID: sessionID, binding: binding) } }
     }
 
     private func line(_ key: LocalizedStringKey, _ color: Color) -> some View {
