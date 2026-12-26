@@ -41,5 +41,20 @@ class Home(unittest.TestCase):
         self.assertEqual(footer.count("model.retryFeed(feedTab)"), 2)
 
 
+class CitySheet(unittest.TestCase):
+    def test_it_is_the_kits_sheet_as_tall_as_its_content(self):
+        sheet = part("L01Home.swift", "struct L01HomeCitySheet", "// MARK: - shared pieces")
+        body, bar = sheet.index(".cheinSheetBody()"), sheet.index(".cheinSheetBar(")
+        self.assertLess(body, bar)
+        self.assertNotIn("CheinRoundButton(", sheet)
+        self.assertIn("isPresented: $citySheet, kind: .medium)", (FRAME / "L01HomeA1.swift").read_text(encoding="utf-8"))
+
+    def test_the_names_stay_whole_and_the_targets_44(self):
+        sheet = part("L01Home.swift", "struct L01HomeCitySheet", "// MARK: - shared pieces")
+        self.assertIn("typeSize.isAccessibilitySize ? 1 : (typeSize >= .xLarge ? 2 : 3)", sheet)
+        self.assertIn(".frame(minHeight: CheinHit.minimum)", sheet)
+        self.assertEqual(sheet.count("? .isSelected : []"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

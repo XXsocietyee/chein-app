@@ -73,7 +73,7 @@ struct HomePage: View {
         .refreshable { await pullRefresh() }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .background(CheinPaper.ground.ignoresSafeArea())
-        .cheinSheet(isPresented: $citySheet, kind: .tall) {
+        .cheinSheet(isPresented: $citySheet, kind: .medium) {
             L01HomeCitySheet(isPresented: $citySheet, located: locatedCity)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
