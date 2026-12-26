@@ -1070,6 +1070,7 @@ public struct CheinHelpButton: View {
 public struct CheinToggleField: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let subtitle: String?
     @Binding private var isOn: Bool
@@ -1094,7 +1095,7 @@ public struct CheinToggleField: View {
         .padding(.trailing, 12)
         .padding(.vertical, 8)
         .frame(minHeight: CheinFormMetrics.fieldHeight)
-        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+        .background(palette.fieldRest(inSheet: depth > 0), in: CheinLargeText.fieldShape(typeSize))
         .cheinHaptic(.selection, trigger: isOn)
     }
 }

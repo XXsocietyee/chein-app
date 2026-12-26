@@ -101,5 +101,12 @@ class ResendRow(unittest.TestCase):
         self.assertIn("if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }", row)
 
 
+class ToggleField(unittest.TestCase):
+    def test_a_grown_row_has_no_round_ends(self):
+        field = part("CheinDesign/CheinFormKit.swift", "public struct CheinToggleField")
+        self.assertIn("in: CheinLargeText.fieldShape(typeSize)", field)
+        self.assertNotIn("Capsule(", field)
+
+
 if __name__ == "__main__":
     unittest.main()
