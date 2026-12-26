@@ -15,13 +15,13 @@ public struct L01LiveClub: Sendable, Equatable, Identifiable {
     public let name: String
     public let city: String
     public let members: Int
-    /// Upcoming groups (club home events) for this club.
-    public let groups: Int
+    /// Upcoming groups (club home events) for this club. Nil: the server said nothing about this club's events.
+    public let groups: Int?
     /// False when joining needs the owner's approval.
     public let free: Bool
     public let coverURL: String?
 
-    public init(id: String, name: String, city: String, members: Int, groups: Int, free: Bool, coverURL: String?) {
+    public init(id: String, name: String, city: String, members: Int, groups: Int?, free: Bool, coverURL: String?) {
         self.id = id
         self.name = name
         self.city = city

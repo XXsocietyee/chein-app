@@ -30,6 +30,7 @@ final class L01FrameLive: L01FrameData {
         guard session.isSignedIn else {
             do {
                 let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
+                // The directory carries no events: nothing is said about them.
                 let value = L01LiveClubs(recommended: listed.map { L01FrameLive.club($0, groups: [:]) }, joined: [], nearby: [])
                 return value.isEmpty ? .empty : .loaded(value)
             } catch {
@@ -54,6 +55,8 @@ final class L01FrameLive: L01FrameData {
         for record in home.owned + home.joined where !seen.contains(record.id) {
             seen.insert(record.id)
             mine.append(record)
+            // The club home answers for the player's own clubs: no event there means 暂无活动.
+            if groups[record.id] == nil { groups[record.id] = 0 }
         }
         let value = L01LiveClubs(
             recommended: directory.map { L01FrameLive.club($0, groups: groups) },
@@ -69,7 +72,7 @@ final class L01FrameLive: L01FrameData {
             name: record.name,
             city: nonempty(record.city) ?? "",
             members: max(record.memberCount, 0),
-            groups: groups[record.id] ?? 0,
+            groups: groups[record.id],
             free: !record.needsApproval,
             coverURL: nonempty(record.cover) ?? nonempty(record.logo)
         )

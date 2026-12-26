@@ -44,7 +44,8 @@ struct ClubsPage: View {
             name: CheinCopy(zh: club.name, en: club.name),
             city: CheinCopy(zh: club.city, en: club.city),
             members: club.members,
-            groups: club.groups,
+            // Unknown is -1, as the counts of a feed card.
+            groups: club.groups ?? -1,
             free: club.free
         )
         card.cover = .live(url: club.coverURL, none: L01Pictures.clubCoverDefault)
@@ -233,6 +234,23 @@ struct ClubsPage: View {
         CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
     }
 
+    /// 我加入的: 会员, and its events only when the server said something about them.
+    static func memberLine(groups: Int) -> CheinCopy {
+        if groups < 0 { return CheinCopy(zh: "会员", en: "Member") }
+        return CheinCopy(
+            zh: groups > 0 ? "会员 · \(groups) 个近期活动" : "会员 · 暂无活动",
+            en: groups > 0 ? "Member · \(groups) upcoming" : "Member · no events yet"
+        )
+    }
+
+    /// The events part of a club card; nil when the server said nothing about them.
+    static func eventsLine(groups: Int) -> CheinCopy? {
+        if groups < 0 { return nil }
+        return groups > 0
+            ? CheinCopy(zh: "\(groups) 个近期活动", en: "\(groups) upcoming \(groups == 1 ? "event" : "events")")
+            : CheinCopy(zh: "暂无活动", en: "No events yet")
+    }
+
     private func termsCopy(_ club: L01Fixtures.Club) -> CheinCopy {
         club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join")
     }
@@ -310,10 +328,7 @@ struct ClubsPage: View {
             return out
         }
         var out: [CheinSealRowModel] = items.map { club in
-            clubRow(club, sub: CheinCopy(
-                zh: club.groups > 0 ? "会员 · \(club.groups) 个近期活动" : "会员 · 暂无活动",
-                en: club.groups > 0 ? "Member · \(club.groups) upcoming" : "Member · no events yet"
-            ))
+            clubRow(club, sub: ClubsPage.memberLine(groups: club.groups))
         }
         out.append(CheinSealRowModel(
             id: "club-mine",
@@ -428,11 +443,7 @@ private struct L01ClubsCard: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
-    private var eventsCopy: CheinCopy {
-        club.groups > 0
-            ? CheinCopy(zh: "\(club.groups) 个近期活动", en: "\(club.groups) upcoming \(club.groups == 1 ? "event" : "events")")
-            : CheinCopy(zh: "暂无活动", en: "No events yet")
-    }
+
 
     private var membersCopy: CheinCopy {
         CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
@@ -488,9 +499,11 @@ private struct L01ClubsCard: View {
         L01Text(membersCopy)
             .font(.chein(.subhead))
             .foregroundStyle(CheinSealTone.ink2)
-        L01Text(eventsCopy)
-            .font(.chein(.subhead))
-            .foregroundStyle(CheinSealTone.ink2)
+        if let events = ClubsPage.eventsLine(groups: club.groups) {
+            L01Text(events)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinSealTone.ink2)
+        }
         CheinSealDot(
             (club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join")).text(lang),
             tone: club.free ? CheinSealTone.jade : CheinSealTone.warn
