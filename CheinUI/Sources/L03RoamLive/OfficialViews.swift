@@ -29,20 +29,22 @@ struct OfficialRoutesPage: View {
             if shown == "loading" {
                 L03Skeleton(rows: 3, kind: .routeCards)
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
-                    mode = "loading"
-                    Task {
-                        if L03Wire.data != nil {
-                            await loadLive()
-                        } else {
-                            try? await Task.sleep(for: .milliseconds(700))
-                            mode = "normal"
+                L03StatePage {
+                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
+                        mode = "loading"
+                        Task {
+                            if L03Wire.data != nil {
+                                await loadLive()
+                            } else {
+                                try? await Task.sleep(for: .milliseconds(700))
+                                mode = "normal"
+                            }
                         }
                     }
                 }
             } else if shown == "empty" {
-                // roam.js 395 `xcxArt`: the empty drawing and one line.
-                CheinEmptyArt(L03Text.noRoutes.text(lang))
+                // roam.js 395 `xcxArt`: the empty drawing and one line; a pull reads the list again.
+                L03StatePage { CheinEmptyArt(L03Text.noRoutes.text(lang)) }
             } else {
                 list
             }
@@ -134,7 +136,7 @@ struct OfficialRoutesPage: View {
                                 L03R4Row(
                                     lead: .image(route.cover),
                                     title: route.name.text(lang),
-                                    subtitle: route.city.text(lang) + L03OfficialFixture.topicSuffix.text(lang),
+                                    subtitle: L03OfficialFixture.topicLine(route.city.text(lang), lang),
                                     tall: true,
                                     divider: index > 0
                                 )
@@ -286,23 +288,27 @@ struct OfficialRoutePage: View {
                     L03Skeleton(rows: 2, kind: .routeCards)
                 }
             } else if shown == "error" {
-                VStack(spacing: 0) {
-                    head
-                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
-                        mode = "loading"
-                        Task {
-                            if L03Wire.data != nil {
-                                await loadLive()
-                            } else {
-                                try? await Task.sleep(for: .milliseconds(700))
-                                mode = "normal"
+                L03StatePage {
+                    VStack(spacing: 0) {
+                        head
+                        L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
+                            mode = "loading"
+                            Task {
+                                if L03Wire.data != nil {
+                                    await loadLive()
+                                } else {
+                                    try? await Task.sleep(for: .milliseconds(700))
+                                    mode = "normal"
+                                }
                             }
                         }
                     }
                 }
             } else if shown == "notfound" {
-                // roam.js 418 `xcxArt`: the empty drawing and one line, no action (the system back leaves).
-                CheinEmptyArt(L03Text.gone.text(lang))
+                // roam.js 418 `xcxArt` with the R4 page's way on: 看看其他线路.
+                L03StatePage {
+                    CheinEmptyArt(L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) { others() }
+                }
             } else {
                 detail
             }
@@ -381,6 +387,11 @@ struct OfficialRoutePage: View {
         }
     }
 
+    /// 看看其他线路: back to the list this page came from; opened by a link, the list itself.
+    private func others() {
+        if isRoot { chrome.go(CheinLink.to("official-routes")) } else { chrome.pop() }
+    }
+
     private var alongButton: some View {
         L03R4Dock {
             // The HTML's 沿这条线路漫游 whenever the walk can draw this route (its line from the stops' coordinates); a live
@@ -397,7 +408,7 @@ struct OfficialRoutePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    L03R4Kick(text: L03OfficialFixture.kicker.text(lang) + route.city.text(lang))
+                    L03R4Kick(text: L03OfficialFixture.kickerLine(route.city.text(lang), lang))
                     // `.r4-moment`: the 32 pt serif at 900, as roam-record's title (`CheinPlayMoment`), pictures 27.
                     Text(route.name.text(lang))
                         .font(.cheinSerif(32, relativeTo: .largeTitle))
@@ -408,12 +419,12 @@ struct OfficialRoutePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 6)
-                // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
+                // `.r4-map.sm`: 180 high, 20 corner; route drawn but not walked.
                 // Live: the street map with this route's own stops; without two located ones the drawing stays plain (the
                 // sample lit districts and the sample line are not this route's).
                 routeMap
                     .frame(height: 180)
-                    .clipShape(CheinRadius.continuous(22))
+                    .clipShape(CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 18)
                 L03R4Stats(items: stats)
@@ -461,7 +472,8 @@ struct OfficialRoutePage: View {
         if route.mins > 0 {
             items.append(L03R4Stat(value: "\(route.mins / 60):" + String(format: "%02d", route.mins % 60), label: L03OfficialFixture.duration.text(lang)))
         }
-        if !nodes.isEmpty { items.append(L03R4Stat(value: "\(nodes.count)", label: L03OfficialFixture.stops.text(lang))) }
+        // `nodes.length || '—'`: the column stays, so the figures keep their thirds.
+        items.append(L03R4Stat(value: nodes.isEmpty ? "—" : "\(nodes.count)", label: L03OfficialFixture.stops.text(lang)))
         return items
     }
 
@@ -469,7 +481,7 @@ struct OfficialRoutePage: View {
         let row = L03R4Row(
             lead: .seal(String(stop.name.zh.prefix(1)), .todo),
             title: stop.name.text(lang),
-            subtitle: stop.address.text(lang),
+            subtitle: stop.address.text(lang).isEmpty ? nil : stop.address.text(lang),
             value: stop.stay > 0 ? L03Data.stay(stop.stay, lang) : nil,
             chevron: stop.located,
             divider: divider
@@ -550,14 +562,21 @@ enum L03OfficialAlong {
 enum L03OfficialFixture {
     static let cityRoutes = CheinCopy(zh: "城市线路", en: "City routes")
     static let moreTopics = CheinCopy(zh: "更多主题", en: "More themes")
-    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Theme")
+    static let topicWord = CheinCopy(zh: "主题", en: "Theme")
+    /// 上海 · 主题; a topic without a city is only 主题.
+    static func topicLine(_ city: String, _ lang: CheinLang) -> String {
+        city.isEmpty ? topicWord.text(lang) : city + " · " + topicWord.text(lang)
+    }
     static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
     /// F10: live has no city/tree counts for the xmas hunt, so the stamp names the event instead.
     static let xmasLiveLine = CheinCopy(zh: "节日活动", en: "Holiday event")
     static let stops = CheinCopy(zh: "站点", en: "Stops")
     static let otherRoutes = CheinCopy(zh: "看看其他线路", en: "See other routes")
     static let noStops = CheinCopy(zh: "这条线路还没有站点", en: "This route has no stops yet")
-    static let kicker = CheinCopy(zh: "官方线路 · ", en: "Official route · ")
+    static let kicker = CheinCopy(zh: "官方线路", en: "Official route")
+    static func kickerLine(_ city: String, _ lang: CheinLang) -> String {
+        city.isEmpty ? kicker.text(lang) : kicker.text(lang) + " · " + city
+    }
     static let distance = CheinCopy(zh: "距离", en: "Distance")
     static let duration = CheinCopy(zh: "时长", en: "Duration")
     static let navigateTo = CheinCopy(zh: "导航到", en: "Directions to ")
@@ -582,9 +601,11 @@ enum L03OfficialFixture {
 
 /// Prototype `.§orl:active` / `.§node.loc:active`: scale .97 on the spring press curve.
 fileprivate struct L03OfficialPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }

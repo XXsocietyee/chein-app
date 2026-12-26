@@ -45,6 +45,9 @@ public struct PlaceCardSheet: View {
     @State private var cameraTick = 0
     /// Sample only: the size of the drawn map, which the marks over it are laid out in.
     @State private var mapSize = CGSize.zero
+    /// Bar and content, measured: the sheet is as tall as they are (`sheetOpts: { fit: true }`), 0 before the first layout.
+    @State private var barHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -67,7 +70,7 @@ public struct PlaceCardSheet: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if typeSize.isAccessibilitySize { header }
+                if namedInContent { header }
                 PlaceCardVisitorsRow(roamID: place.roamID, fixture: fixture?.visitors)
                 buttons
                 facts
@@ -75,8 +78,10 @@ public struct PlaceCardSheet: View {
                 rows
             }
             .padding(.bottom, PlaceCardMetric.side)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { barHeight = $0 }
         .background(PlaceCardInk.sheet.ignoresSafeArea())
         .foregroundStyle(PlaceCardInk.ink)
         .navigationTitle(place.name)
@@ -86,7 +91,7 @@ public struct PlaceCardSheet: View {
         #endif
         .toolbar { toolbar }
         .environment(\.colorScheme, .dark)
-        .presentationDetents([.fraction(PlaceCardMetric.detent), .large])
+        .presentationDetents([opening, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(PlaceCardInk.sheet)
         .cheinHaptic(.success, trigger: favouriteHaptic)
@@ -96,7 +101,15 @@ public struct PlaceCardSheet: View {
         .onChange(of: route.phase) { _, phase in frame(phase) }
     }
 
-    // MARK: Header (toolbar; at accessibility sizes the name moves into the content so it can wrap)
+    private var opening: PresentationDetent {
+        contentHeight > 0 ? .height(barHeight + contentHeight) : .fraction(PlaceCardMetric.detent)
+    }
+
+    // MARK: Header (toolbar; at accessibility sizes, and for a long name, it moves into the content so it can wrap)
+
+    private var namedInContent: Bool {
+        typeSize.isAccessibilitySize || PlaceCardTitle.wraps(place.name, place.subtitle)
+    }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(iOS)
@@ -109,7 +122,7 @@ public struct PlaceCardSheet: View {
             .accessibilityLabel(PlaceCardText.close.text(lang))
         }
         ToolbarItem(placement: .principal) {
-            if !typeSize.isAccessibilitySize { titleBlock }
+            if !namedInContent { titleBlock }
         }
         ToolbarItem(placement: .topBarTrailing) {
             if let url = place.shareURL {
@@ -301,10 +314,13 @@ public struct PlaceCardSheet: View {
 
     // MARK: Map
 
-    private var showsYou: Bool {
+    private var showsLine: Bool {
         if case .route = route.phase { return true }
         return false
     }
+
+    /// `me: !pinOnly`: you are on the map while the way is still worked out, too.
+    private var showsYou: Bool { showsLine || route.phase == .loading }
 
     /// The live card keeps MapKit's own `MapPolyline` and `Annotation`: they move with the map, and nothing shows that
     /// they are missing on a phone (the 12-22 picture run loaded no tile at all). Only the sample (`fixture != nil`)
@@ -313,7 +329,7 @@ public struct PlaceCardSheet: View {
         MapReader { proxy in
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
                 if fixture == nil {
-                    if let line = route.polyline, showsYou {
+                    if let line = route.polyline, showsLine {
                         MapPolyline(line)
                             .stroke(PlaceCardInk.ink, style: StrokeStyle(lineWidth: PlaceCardMetric.lineWidth, lineCap: .round, lineJoin: .round, dash: PlaceCardMetric.lineDash))
                     }
@@ -346,13 +362,13 @@ public struct PlaceCardSheet: View {
         .padding(.horizontal, PlaceCardMetric.side)
         .padding(.top, PlaceCardMetric.mapTop)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((showsYou ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
     }
 
     /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at
     /// their map positions (`PlaceCardMarks.layout`).
     private func marks(_ proxy: MapProxy) -> some View {
-        let projected = showsYou ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
+        let projected = showsLine ? route.lineCoordinates.map { proxy.convert($0, to: .local) } : []
         let layout = PlaceCardMarks.layout(pin: proxy.convert(place.coordinate, to: .local), line: projected, cameraTick: cameraTick, size: mapSize)
         return ZStack(alignment: .topLeading) {
             if layout.line.count > 1 {
@@ -437,6 +453,19 @@ public struct PlaceCardSheet: View {
 
 /// The saved flag could not be read, so nothing was written.
 private struct PlaceCardFavouriteUnread: Error {}
+
+/// The bar holds one line of about twelve Chinese characters between its two buttons; a longer name (or a line under it
+/// of more than twenty) would be cut there.
+enum PlaceCardTitle {
+    static func wraps(_ name: String, _ sub: String?) -> Bool {
+        width(name) > 12 || width(sub ?? "") > 20
+    }
+
+    /// In Chinese characters: a Latin letter counts for a little more than half.
+    private static func width(_ text: String) -> Double {
+        text.unicodeScalars.reduce(0) { $0 + ($1.value < 0x2E80 ? 0.55 : 1) }
+    }
+}
 
 // MARK: - Pieces
 

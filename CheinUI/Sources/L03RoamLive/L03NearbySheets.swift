@@ -126,7 +126,8 @@ struct L03NearbyTeamSheet: View {
 
     private var noteFill: Color {
         switch join.tone {
-        case .plain: CheinColor.secondaryFill
+        // `.xcxn-note.plain`: a shade darker than the sheet, not a grey plate.
+        case .plain: CheinColor.ground.opacity(0.35)
         // Solid enough to hold on the glass sheet (reference roam-nearby@team-ticket: a dark-green filled banner).
         case .ok: CheinColor.success.opacity(0.22)
         case .wait: CheinColor.warning.opacity(0.22)
@@ -269,7 +270,7 @@ struct L03NearbyPlaceCard: View {
         }
         if !place.desc.zh.isEmpty {
             Text(place.desc.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
         }
