@@ -16,6 +16,13 @@ enum NearbySheet: Identifiable {
         case .fail(let id): "fail-\(id)"
         }
     }
+    /// The team a team or apply sheet draws from the read.
+    var teamID: String? {
+        switch self {
+        case .team(let id), .apply(let id): id
+        case .range, .style, .pin, .fail: nil
+        }
+    }
 }
 
 struct RoamNearbyPage: View {
@@ -335,6 +342,8 @@ struct RoamNearbyPage: View {
         case .loaded(let value):
             live = value
             mode = value.teams.isEmpty ? "empty" : "normal"
+            // The team of the open sheet is no longer in the answer: an empty sheet would stay behind.
+            if let id = sheet?.teamID, liveTeam(id) == nil { sheet = nil }
             if let hint = value.locationHint, !hint.isEmpty { chrome.say(hint) }
         case .empty:
             live = nil

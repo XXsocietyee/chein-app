@@ -49,3 +49,11 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     #expect(silent.capacity == nil)
     #expect(liveTeam(faces: [], joined: 0, seats: 0).joined == nil)
 }
+
+/// Only the sheets drawn from the read close when their team is gone.
+@Test func onlyTeamSheetsNeedTheirTeam() {
+    #expect(NearbySheet.team("41").teamID == "41")
+    #expect(NearbySheet.apply("41").teamID == "41")
+    #expect(NearbySheet.fail("41").teamID == nil)
+    #expect(NearbySheet.range.teamID == nil)
+}

@@ -129,6 +129,9 @@ class RoamNearby(unittest.TestCase):
         self.assertNotIn(".failed(message: coordinator.serverMessage)", app)
         self.assertIn('"nearby.unknown": {', read("Resources/Localizable.xcstrings"))
 
+    def test_a_team_sheet_closes_when_its_team_is_gone(self):
+        self.assertIn("if let id = sheet?.teamID, liveTeam(id) == nil { sheet = nil }", read(self.PAGE))
+
 
 if __name__ == "__main__":
     unittest.main()
