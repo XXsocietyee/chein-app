@@ -143,6 +143,45 @@ Covered by real tests:
 - The Core client for `retryDepositRefund` (K60CoopDepositContractTests).
 - UI gates: L08PostTalkTests, CheckinScanTests, DirectorRunPlanTests, ThemeConsoleTests.
 
+### Area 5: messages and posts
+
+None of the new App live adapters here is run by a test: `App/CheinDataL06MessagesLive.swift` (L06MessagesLive, U3ChatLiveAdapter, U3SendToChatLive), the post-talk side of `App/CheinDataL08ClubAdminLive.swift`, and the CheinCommunityLive delete and comment paging. The CheinUI tests use fakes. The ContractChecks that name these adapters are string checks.
+
+- **M1. One comment delete with no answer blocks every later delete in the session.** CERTAIN, P2.
+  - Where: `App/CheinDataCommunityLive.swift:96`, with `Core/SquareDeletionFlow.swift:116`.
+  - Case: on a comment delete with no answer, `deleteComment` returns `.unconfirmed` and leaves the shared `SquarePlayerDeletionHost` coordinator in `.unknown(comment)`. `prepare` refuses any other target while one is unknown (line 116). So every later delete of another comment or of the player's own post ends in `default: .failed(nil)`, with no message, while the 删除 (Delete) buttons still show. If the comment really is gone, the reload hides it, so it can never be retried and the lock lasts until the account changes.
+  - New in build 34: post deletes gained a read-back (`settleUnknownDelete`, :118). Comment deletes did not.
+  - Tap path: 首页 (Home) → 帖文 (Posts) feed → a post → post-detail → own comment → 删除, with the connection lost; then delete anything else.
+  - Smallest repair: after `.unknown`, read the comment back with `findComment` and call `deletion.resolveUnknown(stillPresent:)`.
+- **M2. A post delete whose read-back also fails keeps the same lock.** LIKELY, P3.
+  - Where: `App/CheinDataCommunityLive.swift:126-138`, `settleUnknownDelete`.
+  - Case: when the read-back fails, the post stays `.unknown`, which is the same lock as M1.
+- **M3. Repost and follow answers can land on the next account.** LIKELY, P3.
+  - Where: `CheinUI/Sources/L01Frame/L01PostFeed.swift:299-333`, `repost()` and `follow()`.
+  - Case: a late answer is written into `repostStates` / `followedAuthors` with no account check, so after an account switch the new account sees the old account's 转发 (Repost) state or a hidden 「+」 (Follow).
+  - Repair: capture the account id before the Task and drop the answer if it changed.
+- **M4. An account change during a post photo upload leaves the slot uploading for good.** LIKELY, P3.
+  - Where: `CheinUI/Sources/L08Clubs/L08PostTalk.swift:652`, `pump()`.
+  - Case: when the scope changes, the slot stays `.uploading` for good, so 发布 (Publish) keeps waiting for uploads.
+- **M5. Publishing while signed out never offers sign-in.** CERTAIN, P3.
+  - Where: `CheinUI/Sources/L08Clubs/L08PostTalk.swift:701`, `publish()`.
+  - Case: `.signedOut` shows the line but never calls `signIn()`. The comment send path does call it (:340).
+- **M6. A cancelled upload is shown as a network failure.** CERTAIN, P3.
+  - Where: `App/CheinDataL06MessagesLive.swift:508`, `preparePost`.
+  - Case: `CancellationError` returns `.failed(message: "")`, which the editor shows as the network line.
+
+No double send was found: every new write has a busy guard on the UI side.
+
+Covered by real tests:
+- L08PostTalkModel and L08PostComposeModel.publish (L08PostTalkTests).
+- U3 chat store decideRequest and review (U3ChatLiveTests).
+- L06CommentWrites (PostRepliesTests, AllIn1226Tests).
+- L01FeedLanes and L01FeedPages (FeedPagesTests).
+- `CheinCommunityLive.result` (CheinCommunityLiveResultTests).
+- UGCBlockFailureTests, MessagingContractTests, IMConversationSafetyTests.
+- SquareReportCoordinator (SquareReportOriginalRequestRecoveryTests).
+- UGCContentSafetyService (UGCContentSafetyServiceTests).
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
