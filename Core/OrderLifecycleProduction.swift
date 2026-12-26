@@ -59,17 +59,20 @@ public struct OrderLifecycleProductionConfiguration {
     }
 }
 
-/// Only non-secret lock identifiers are durable. No reset/clear API is offered: neither
-/// errors, SDK callbacks, dismissal nor a new login unlocks another attempt. Only server
-/// paid readback admits a separately approved refund while retaining the payment history.
+/// Only non-secret lock identifiers are durable. Neither errors, SDK callbacks, dismissal nor a new login unlocks
+/// another attempt. Only server paid readback admits a separately approved refund while retaining the payment
+/// history, and only a fresh server read of an untouched order frees a cancel or refund lock (`releaseRefused`).
 public struct OrderLifecycleReservation: Codable, Equatable {
     public let owner: String
     public let orderID: Int
     public let attemptID: UUID
     public let action: String
     public var paymentObservedPaid: Bool?
-    public init(owner: String, orderID: Int, attemptID: UUID, action: OrderLifecycleAction) {
+    /// When the lock was written. Nil for locks written before this field existed: they count as old.
+    public var reservedAt: Date?
+    public init(owner: String, orderID: Int, attemptID: UUID, action: OrderLifecycleAction, reservedAt: Date? = nil) {
         self.owner = owner; self.orderID = orderID; self.attemptID = attemptID; self.action = action.rawValue; paymentObservedPaid = false
+        self.reservedAt = reservedAt
     }
 }
 @MainActor public protocol OrderLifecycleJournaling: AnyObject {
@@ -77,8 +80,9 @@ public struct OrderLifecycleReservation: Codable, Equatable {
     /// Must atomically reject an existing order lock. Callers fence every awaited reserve.
     func reserve(_ record: OrderLifecycleReservation) async throws
     func observePaid(_ record: OrderLifecycleReservation, detail: OrderLifecycleDetail) throws
-    /// Frees one unpaid-cancel lock after the server refused it (HTTP 200, another code) and a fresh
-    /// `api/registration/info` read shows the order unchanged. Never for a refund or a payment.
+    /// Frees one cancel or refund lock after a fresh `api/registration/info` read shows that nothing happened to the
+    /// order (QA-534): unchanged after a refusal, or still cancellable or refundable, with no refund application or
+    /// case, for an old lock. Never for a payment.
     func releaseRefused(_ record: OrderLifecycleReservation) throws
 }
 public extension OrderLifecycleJournaling {
@@ -128,7 +132,8 @@ public extension OrderLifecycleJournaling {
         guard try records()[index].paymentObservedPaid == true else { throw APIError.malformedResponse }
     }
     public func releaseRefused(_ record: OrderLifecycleReservation) throws {
-        guard record.action == OrderLifecycleAction.cancel.rawValue, record.paymentObservedPaid != true else { throw APIError.invalidRequest }
+        guard record.action == OrderLifecycleAction.cancel.rawValue || record.action == OrderLifecycleAction.refund.rawValue,
+              record.paymentObservedPaid != true else { throw APIError.invalidRequest }
         var rows = try records()
         guard let index = rows.firstIndex(of: record) else { throw APIError.invalidRequest }
         rows.remove(at: index)
@@ -376,7 +381,8 @@ public enum OrderLifecycleProductionResult {
         try await checkLegal(review, visible: visible)
         _ = try await fresh(review, visible: visible)
         try check(review, visible: visible)
-        let record = OrderLifecycleReservation(owner: owner, orderID: review.detail.id, attemptID: review.localAttemptID, action: review.action)
+        let record = OrderLifecycleReservation(owner: owner, orderID: review.detail.id, attemptID: review.localAttemptID,
+                                               action: review.action, reservedAt: now())
         try await journal.reserve(record)
         // Reservation is a suspension point. Never send after cancellation/account/role/
         // token/namespace/context/sheet changes, even when the journal ignored cancellation.
@@ -392,6 +398,7 @@ public enum OrderLifecycleProductionResult {
                 answer = try await send(request, review: review, visible: visible)
             } catch let failure as OrderLifecycleFailure {
                 if case .response = failure { await releaseRefusedCancel(record, review: review) }
+                if case .response = failure { await releaseRefusedRefund(record, review: review) }
                 throw failure
             }
             let response = try JSONDecoder().decode(OrderCancellationResponse.self, from: answer)
@@ -434,6 +441,34 @@ public enum OrderLifecycleProductionResult {
         guard let readback = await read.value else { return }
         guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) else { return }
         try? journal.releaseRefused(record)
+    }
+    /// QA-534: the server refused a cancel-refund (HTTP 200, another code). The same proof as for a cancel: a fresh
+    /// read shows the order unchanged and still refundable, with no refund application and no case. Then no money
+    /// moved and the lock goes. A failed read or any change keeps it.
+    private func releaseRefusedRefund(_ record: OrderLifecycleReservation, review: OrderLifecycleReview) async {
+        guard review.action == .refund, record.action == OrderLifecycleAction.refund.rawValue else { return }
+        let read = Task { @MainActor [weak self] () -> OrderLifecycleDetail? in try? await self?.readOrder(review.detail.id) }
+        guard let readback = await read.value else { return }
+        guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.refund, detail: readback) else { return }
+        try? journal.releaseRefused(record)
+    }
+    /// How old a lock without a server answer must be before a fresh read may free it: a request still on its way
+    /// never meets a second one.
+    public static let oldLockAge: TimeInterval = 15 * 60
+    /// QA-534: a cancel or refund lock this phone already holds (a refusal before this repair, or a request from an
+    /// earlier launch that got no answer). One fresh `api/registration/info` read of the order frees it only when the
+    /// order may still be cancelled or refunded and has no refund application or case, so nothing happened.
+    /// `refused`: the server answered this lock with a refusal, so its age does not matter. True when freed.
+    public func releaseUntouched(orderID: Int, refused: Bool) async -> Bool {
+        guard isCurrent, let record = try? journal.pending(owner: owner, orderID: orderID),
+              let action = OrderLifecycleAction(rawValue: record.action), action != .payment else { return false }
+        if !refused, let at = record.reservedAt, now().timeIntervalSince(at) < Self.oldLockAge { return false }
+        guard let readback = try? await readOrder(orderID), isCurrent, readback.id == orderID else { return false }
+        let untouched = OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback)
+            || OrderLifecycleCoordinator.isReviewable(.refund, detail: readback)
+        guard untouched, (try? journal.pending(owner: owner, orderID: orderID)) == record else { return false }
+        do { try journal.releaseRefused(record) } catch { return false }
+        return true
     }
     private func readbackScope() -> UUID { if current() != captured || currentReviewScope() != openedReviewScope { scope = UUID() }; return scope }
 }

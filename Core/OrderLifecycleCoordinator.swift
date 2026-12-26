@@ -130,6 +130,8 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     private var recordScopes: [AttemptKey: UUID] = [:]
     // An unreadable journal keeps one stable unknown marker per order, never a fresh identity.
     private var unreadableJournalIDs: [AttemptKey: UUID] = [:]
+    // Locks the server answered with a refusal whose read-back could not free them yet (QA-534).
+    private var refusedKeys: Set<AttemptKey> = []
     private var loading = false
     private var storedIssue: OrderLifecycleCoordinatorIssue?
     private var storedServerMessage: String?
@@ -223,11 +225,26 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
             guard stamp == generation, captured == reader.scope, !Task.isCancelled else { return }
             guard detail.id == id else { throw APIError.malformedResponse }
             storedDetail = detail; loadedAt = now()
+            await releaseUntouchedLock(orderID: id)
         } catch {
             guard stamp == generation, captured == reader.scope, !Task.isCancelled else { return }
             storedIssue = OrderLifecycleCoordinatorIssue(error)
             if let failure = error as? OrderLifecycleFailure, case .response(_, let message) = failure { storedServerMessage = message }
         }
+    }
+    /// QA-534: an order this phone keeps locked from a refusal or an earlier launch is read once more by the
+    /// dispatcher; it frees the lock only when that read shows nothing happened. A request of this launch that got
+    /// no answer keeps its lock, and so does any failed read.
+    private func releaseUntouchedLock(orderID: Int) async {
+        guard let accountID = reader.accountID, let dispatcher = currentProduction(), dispatcher.isCurrent else { return }
+        let key = AttemptKey(accountID: accountID, orderID: orderID, replayContext: reader.replayContext)
+        let refused = refusedKeys.contains(key)
+        guard records[key] == nil || refused else { return }
+        guard (try? dispatcher.pending(orderID: orderID)) != nil else { return }
+        let freed = await dispatcher.releaseUntouched(orderID: orderID, refused: refused)
+        guard freed else { return }
+        records.removeValue(forKey: key); recordScopes.removeValue(forKey: key)
+        unreadableJournalIDs.removeValue(forKey: key); refusedKeys.remove(key)
     }
     /// Reviews are local only. They are not a server cancellation/refund quote.
     public func prepare(_ action: OrderLifecycleAction, orderID: Int) {
@@ -311,10 +328,13 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
                 isWaitingForPaymentProvider = false
                 // Preflight failures can be reviewed again only if no durable reservation exists.
                 // After a reservation every failure is unknown and keeps the order locked.
+                var refused = false
+                if let failure = error as? OrderLifecycleFailure, case .response = failure { refused = true }
                 do {
                     if let pending = try dispatcher.capturedReservation(for: review) {
                         records[key] = .outcomeUnknown(localAttemptID: pending.attemptID)
-                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key) }
+                        if refused { refusedKeys.insert(key) }
+                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key); refusedKeys.remove(key) }
                 } catch { records[key] = .outcomeUnknown(localAttemptID: review.localAttemptID) }
                 if stamp == generation {
                     storedIssue = OrderLifecycleCoordinatorIssue(error)
