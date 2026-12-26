@@ -232,6 +232,28 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(transport.asked.filter { $0 == (try? JourneyPath.last(.choices)) }.count, 1)
     }
 
+    func testALinkThatWentOutDuringAFailedReadIsNotOfferedAgain() async throws {
+        let transport = ScriptedJourneyTransport()
+        let seatsPath = try JourneyPath.last(.seats)
+        let three = #"{"code":200,"data":{"registrationId":15,"topicId":12,"ownerType":1,"ownerId":12,"seatCount":3,"freeSeats":1,"buyerIsCaller":true,"readOnly":false,"seats":[{"seatNo":1,"state":"BUYER"},{"seatNo":2,"state":"INVITED","invitationId":44},{"seatNo":3,"state":"AVAILABLE"}]}}"#
+        transport.answers = [seatsPath: three,
+                             try JourneyPath.last(.seatInvite): #"{"code":200,"data":{"invitationId":44,"token":"share-token"}}"#]
+        let model = try seats(transport)
+        await model.refresh()
+        model.requestInvite()
+        for _ in 0..<200 where seatsContent(model)?.inviteShareURL == nil { try? await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertNotNil(seatsContent(model)?.inviteShareURL)
+        for _ in 0..<200 where model.reads < 2 { try? await Task.sleep(nanoseconds: 5_000_000) }
+        transport.answers[seatsPath] = #"{"code":503,"msg":"busy"}"#
+        await model.refresh()
+        XCTAssertEqual(model.phase, .failed)
+        model.inviteShared()
+        transport.answers[seatsPath] = three
+        await model.refresh()
+        XCTAssertNotNil(seatsContent(model))
+        XCTAssertNil(seatsContent(model)?.inviteShareURL)
+    }
+
     func testTheSeatsReadAnswers401And404AsThemselves() async throws {
         let transport = ScriptedJourneyTransport()
         let path = try JourneyPath.last(.seats)

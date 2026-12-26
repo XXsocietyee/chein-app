@@ -508,13 +508,20 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// that went out is spent. While free seats remain (`canInvite && openCount > 0`) it is dropped and the next seat's
     /// invitation is requested, so the next share carries a new token. With no free seat left the INVITED seat keeps it.
     func inviteShared() {
-        guard var content = phase.content, PlayerJourneyProjection.freeSeatsRemain(content) else { return }
+        guard var content = phase.content else {
+            // The last read failed: the link is spent all the same, and goes with the next lobby.
+            spentInvite = heldInvite
+            return
+        }
+        guard PlayerJourneyProjection.freeSeatsRemain(content) else { return }
         heldInvite = nil
         inviteURL = nil
         content.inviteShareURL = nil
         phase = .ready(content)
         requestInvite()
     }
+
+    @ObservationIgnored private var spentInvite: JourneyHeldSeatInvite?
 
     /// wave2 (MP seats `onShow`): seats may have been claimed meanwhile and the nickname edited; re-read both.
     func reloadOnShow() {
@@ -658,6 +665,10 @@ struct PlayerJourneySignInSheet: ViewModifier {
         content.headCoverURL = head?.coverURL
         content.tiles = tiles
         heldInvite = JourneyHeldSeatInviteRule.afterRead(hold: heldInvite, seats: PlayerJourneyProjection.inviteSeats(lastSeats))
+        if let spentInvite {
+            self.spentInvite = nil
+            if spentInvite == heldInvite, PlayerJourneyProjection.freeSeatsRemain(content) { heldInvite = nil }
+        }
         if heldInvite == nil { inviteURL = nil }
         content.inviteShareURL = inviteURL
         content.actionError = actionError
