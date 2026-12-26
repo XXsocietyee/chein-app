@@ -226,7 +226,11 @@ struct TopicMerchantApplyScreen: View {
         .onChange(of: rule) { _, next in
             if next.count > 500 { rule = String(next.prefix(500)) }
         }
-        .cheinResumesAfterSignIn($signInResume) { live = $0 }
+        .cheinResumesAfterSignIn($signInResume) { next in
+            live = next
+            // Another account may have signed in: its own target is read (back from login nothing is read again).
+            if liveData != nil, state == "normal" { Task { @MainActor in await loadLive() } }
+        }
         .task(id: live) {
             guard live == "submitting" else { return }
             if let data = liveData, let liveTarget {
@@ -243,8 +247,9 @@ struct TopicMerchantApplyScreen: View {
         .cheinHaptic(.selection, trigger: pickTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-apply")
         .task {
-            // Live: the page's own gate (L18MerchantGate), then the sign-up target.
-            guard state == "normal", liveData != nil else { return }
+            // Live: the page's own gate (L18MerchantGate), then the sign-up target. Back from a pushed page (承接进度,
+            // login) a loaded target is not read again: the form keeps what was typed, a sent sign-up stays sent.
+            guard Self.readsOnAppear(state: state, live: liveData != nil, loaded: liveTarget != nil) else { return }
             await loadLive()
         }
         .l18Push($pushed)
@@ -1200,6 +1205,11 @@ struct TopicMerchantApplyScreen: View {
             withAnimation(CheinMotion.pop) { live = "normal" }
             report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
         }
+    }
+
+    /// The page reads its gate and target when it first appears, and again only while none is loaded.
+    static func readsOnAppear(state: String, live: Bool, loaded: Bool) -> Bool {
+        state == "normal" && live && !loaded
     }
 
     private func goBack() {
