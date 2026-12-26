@@ -146,6 +146,28 @@ class OneWordPerTerm(unittest.TestCase):
                 self.assertEqual(len(set(re.findall(rf'C\("{zh}", "([^"]+)"\)', text))), 1)
 
 
+class OwnClubPosts(unittest.TestCase):
+    """MP cy/profile loadMyClubPosts: the own 帖文 end with the posts made in clubs; a tap opens the club."""
+
+    def test_they_are_read_and_shown(self) -> None:
+        live = body(read(ROOT / "App" / "CheinDataL15AccountProfileLive.swift"), "func selfClubPosts() async")
+        self.assertIn("AccountPublishMPContract.ownClubPostsRequest(", live)
+        self.assertIn("accountID == owner", live)
+        page = read(L15 / "UserProfileScreen.swift")
+        self.assertIn("await data.selfClubPosts()", body(page, "@MainActor private func liveLoad() async"))
+        self.assertIn("guard isSelf, !memberPostsHasMore", body(page, "private var shownClubPosts: [L15APost]"))
+        posts = body(page, "private var pagedPosts: some View")
+        self.assertIn("memberPosts.isEmpty, shownClubPosts.isEmpty", posts)
+        self.assertLess(posts.index("ForEach(Array(memberPosts.enumerated())"), posts.index("ForEach(shownClubPosts)"))
+
+    def test_a_club_post_never_opens_as_a_community_post(self) -> None:
+        card = body(read(L15 / "UserProfileScreen.swift"), "private struct PostCard: View")
+        opening = body(card, "private func openPost()")
+        self.assertLess(opening.index('hub.go("club-detail"'), opening.index('hub.go("post-detail"'))
+        self.assertEqual(card.count('hub.go("post-detail"'), 1)
+        self.assertIn('CheinShareLink.link("pages/club/detail/index?id=\\(clubID)&postId=\\(post.id)")', card)
+
+
 
 if __name__ == "__main__":
     unittest.main()
