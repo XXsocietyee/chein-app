@@ -23,7 +23,7 @@ public struct SocialActionService {
         guard !Task.isCancelled else { throw SocialActionWriteFailure.outcomeUnknown }
         guard (200..<300).contains(status), let envelope = try? JSONDecoder().decode(SocialValue.self, from: data),
               let code = envelope["code"].integer else { throw SocialActionWriteFailure.outcomeUnknown }
-        guard code == 200 else { throw SocialActionWriteFailure.rejected }
+        guard code == 200 else { throw SocialActionRefusal.failure(envelope["msg"].text) }
         // Source methods return void after code=200. Never synthesize the post/comment,
         // author, moderation outcome, report-case ID, or a new reaction count.
         if command == .toggleFollow {
