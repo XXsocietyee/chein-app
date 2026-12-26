@@ -232,10 +232,16 @@ struct HomePage: View {
                     Text(CheinCopy(zh: "印章册", en: "Stamp book").text(lang)).font(.chein(.footnote, weight: .semibold))
                 }
                 .foregroundStyle(CheinPaper.ink2)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // The figure is over 140 pt at the largest text: alone on its line there, and never broken between digits.
+                let figure = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                figure {
                     Text(pass.count.map { "\($0)" } ?? "—")
                         .font(.cheinDisplay(64, relativeTo: .largeTitle))
                         .monospacedDigit()
+                        .lineLimit(typeSize.isAccessibilitySize ? 1 : nil)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
                         .foregroundStyle(CheinPaper.ink)
                     Text(pass.total.map { "/ \($0) " + CheinCopy(zh: "枚", en: "stamps").text(lang) } ?? CheinCopy(zh: "枚", en: "stamps").text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -475,11 +481,10 @@ struct HomePage: View {
                                         .font(.chein(.subhead))
                                         .foregroundStyle(CheinPaper.ink2)
                                 }
+                                if typeSize.isAccessibilitySize { nearbyDistance(card) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            if let distance = card.distance {
-                                Text(distance).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
-                            }
+                            if !typeSize.isAccessibilitySize { nearbyDistance(card) }
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -494,6 +499,14 @@ struct HomePage: View {
             .padding(.top, 12)
         }
         if unread { sectionLine([.nearby, .upcoming]) }
+    }
+
+    /// Beside the title; under it at accessibility sizes, where the title needs the whole width.
+    @ViewBuilder
+    private func nearbyDistance(_ card: L01LiveHomeCard) -> some View {
+        if let distance = card.distance {
+            Text(distance).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+        }
     }
 
     // MARK: 季节限定 (`.a1-season` + `.a1-cities`) — Debug / review host only (owner #52)
@@ -1291,11 +1304,12 @@ struct L01A1CenteredLabel: LabelStyle {
 struct L01A1MetaLine: View {
     let price: String?
     let parts: [String]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         (priceText + Text(parts.joined(separator: " · ")).foregroundColor(CheinPaper.ink2))
             .font(.chein(.subhead))
-            .lineLimit(2)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
     }
 
     private var priceText: Text {
@@ -1323,12 +1337,33 @@ struct L01HomePrivacySheet: View {
     let done: () -> Void
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var agreed = 0
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Taller than half the screen, and than all of it at the largest text: the page scrolls.
+                ScrollView { page }
+                    .presentationDetents([.large])
+            } else {
+                page
+                    .presentationDetents([.medium])
+            }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.card)
+        .cheinHaptic(.success, trigger: agreed)
+    }
+
+    private var page: some View {
+        // The two links stand under each other at accessibility sizes, so their names stay whole.
+        let legal = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 4))
+        return VStack(alignment: .leading, spacing: 0) {
             Text(t("隐私保护", "Privacy"))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
@@ -1344,7 +1379,7 @@ struct L01HomePrivacySheet: View {
                                 dense: true, divider: true) { session.open("privacy") }
             }
             .padding(.horizontal, -CheinPaper.side)
-            HStack(spacing: 4) {
+            legal {
                 Text(t("继续即表示同意", "By continuing you agree to"))
                 Button(t("《用户服务协议》", "Terms")) { session.open("legal") }
                 Text(t("和", "and"))
@@ -1370,9 +1405,5 @@ struct L01HomePrivacySheet: View {
         }
         .padding(.horizontal, CheinPaper.side)
         .padding(.bottom, 20)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.card)
-        .cheinHaptic(.success, trigger: agreed)
     }
 }

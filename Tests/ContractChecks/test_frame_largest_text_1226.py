@@ -43,5 +43,25 @@ class MeSample(unittest.TestCase):
         self.assertLess(week.index(".cheinBarText()"), week.index("width: L01MeSize.day"))
 
 
+class Home(unittest.TestCase):
+    def test_the_stamp_count_does_not_break_between_digits(self):
+        card = part("L01HomeA1.swift", "private var passCard", "LazyVGrid(")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? 1 : nil)", card)
+        self.assertIn(".minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)", card)
+
+    def test_the_distance_leaves_the_title_its_width(self):
+        rows = part("L01HomeA1.swift", "private var nearbySection", "private func nearbyDistance")
+        self.assertIn("if typeSize.isAccessibilitySize { nearbyDistance(card) }", rows)
+        self.assertIn("if !typeSize.isAccessibilitySize { nearbyDistance(card) }", rows)
+
+    def test_the_line_of_a_feed_card_is_whole(self):
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 2)", part("L01HomeA1.swift", "struct L01A1MetaLine", "private var priceText"))
+
+    def test_the_privacy_sheet_scrolls(self):
+        sheet = part("L01HomeA1.swift", "struct L01HomePrivacySheet", "private var page")
+        self.assertIn("ScrollView { page }\n                    .presentationDetents([.large])", sheet)
+        self.assertIn("page\n                    .presentationDetents([.medium])", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()
