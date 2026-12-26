@@ -32,6 +32,15 @@ class WalkRecorder(unittest.TestCase):
         self.assertNotIn("owner.currentRouteTrack", self.walk)
         self.assertIn("record == nil ? (owner.finishedRouteTrack ?? []) : owner.track", self.walk)
 
+    def test_a_walk_whose_end_was_confirmed_offers_only_the_end(self):
+        # `resume` returns at once for such a record, so 继续漫游 was a button without an effect.
+        core = read("Core/RoamLiveSessionController.swift")
+        self.assertIn("guard phase == .paused, record?.finishRequested == false else { return }", core)
+        self.assertIn("endRequested: record?.finishRequested == true", self.walk)
+        page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
+        card = part(page, "private var pausedCard", "private func waitCard")
+        self.assertLess(card.index("if !snap.endRequested {"), card.index("L03Text.resume"))
+
 
 if __name__ == "__main__":
     unittest.main()

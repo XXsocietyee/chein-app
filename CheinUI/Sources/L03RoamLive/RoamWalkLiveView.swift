@@ -526,9 +526,12 @@ struct L03WalkLivePage: View {
                 CheinButton(L03WalkText.keepLocal.text(lang), kind: .secondary) { data.continueUnstarted() }
             }
             HStack(spacing: 10) {
-                CheinButton(L03Text.endRoam.text(lang), kind: .secondary, enabled: !snap.busy) { askEnd() }
-                CheinButton(L03Text.resume.text(lang), enabled: !snap.busy) {
-                    Task { await data.resume(presence: presenceWanted) }
+                // The recorder never continues a walk whose end was confirmed: only the end is offered then.
+                CheinButton(L03Text.endRoam.text(lang), kind: snap.endRequested ? .primary : .secondary, enabled: !snap.busy) { askEnd() }
+                if !snap.endRequested {
+                    CheinButton(L03Text.resume.text(lang), enabled: !snap.busy) {
+                        Task { await data.resume(presence: presenceWanted) }
+                    }
                 }
             }
         }

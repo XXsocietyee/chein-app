@@ -160,6 +160,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var busy: Bool
     /// 暂停 / 结束漫游 may be used: also while the recorder only waits for a GPS sample (QA-502).
     public var canStop: Bool
+    /// 结束漫游 was confirmed but the settlement did not go through (offline): the walk can only be ended, not continued.
+    public var endRequested: Bool
     /// The walk keeps recording after Home (session background hold).
     public var continuesInBackground: Bool
     public var result: L03WalkResult?
@@ -174,7 +176,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         presenceAvailable: Bool = false, presenceOn: Bool = false, presenceError: Bool = false,
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
-        canStop: Bool? = nil
+        canStop: Bool? = nil, endRequested: Bool = false
     ) {
         self.phase = phase
         self.issue = issue
@@ -194,6 +196,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.canContinueUnstarted = canContinueUnstarted
         self.busy = busy
         self.canStop = canStop ?? !busy
+        self.endRequested = endRequested
         self.continuesInBackground = continuesInBackground
         self.result = result
         self.route = route
