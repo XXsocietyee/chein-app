@@ -11,6 +11,11 @@ class LastTwelveMonths(unittest.TestCase):
         self.assertIn('c("近一年", "Last 12 months")', src)
         self.assertNotIn('"Last year"', src)
 
+    def test_english_title_of_the_file(self):
+        src = COPY.with_name("ToolsPages.swift").read_text(encoding="utf-8")
+        self.assertIn('c("探索记录 · 近一年", "Exploration log · Last 12 months")', src)
+        self.assertNotIn("Last year", src)
+
 
 if __name__ == "__main__":
     unittest.main()

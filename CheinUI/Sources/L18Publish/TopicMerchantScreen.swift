@@ -747,8 +747,8 @@ struct TopicMerchantInfoScreen: View {
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: CheinRadius.s) {
                     guideMeta("clock", CheinCopy(zh: "约 \(chapter.minutes) 分钟", en: "About \(chapter.minutes) min"))
-                    guideMeta("mappin", CheinCopy(zh: "\(chapter.stops.count) 个节点", en: "\(chapter.stops.count) nodes"))
-                    guideMeta("person.2", CheinCopy(zh: "\(chapter.stops.count) 个玩法", en: "\(chapter.stops.count) games"))
+                    guideMeta("mappin", CheinCopy(zh: "\(chapter.stops.count) 个节点", en: cheinCount(chapter.stops.count, "stop", "stops")))
+                    guideMeta("person.2", CheinCopy(zh: "\(chapter.stops.count) 个玩法", en: "\(cheinCount(chapter.stops.count, "game", "games"))"))
                 }
                 .padding(.bottom, CheinRadius.xs)
                 L18TpmLabel(copy: chapter.story, style: .footnote, color: CheinColor.textSecondary)

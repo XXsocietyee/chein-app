@@ -238,7 +238,7 @@ struct ClubArrivalInvitationView: View {
             if rsvp.queue > 0 { return CheinCopy(zh: "已满 · 候补 \(rsvp.queue) 人", en: "Full · \(rsvp.queue) on waitlist") }
             return CheinCopy(zh: "已满", en: "Full")
         }
-        if let free = rsvp.free(cap: invite.cap) { return CheinCopy(zh: "剩余 \(free) 位", en: "\(free) spots left") }
+        if let free = rsvp.free(cap: invite.cap) { return CheinCopy(zh: "剩余 \(free) 位", en: "\(cheinCount(free, "spot", "spots")) left") }
         return CheinCopy(zh: "", en: "")
     }
 

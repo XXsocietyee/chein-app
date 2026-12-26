@@ -131,6 +131,18 @@ enum L08LiveMap {
     }
 }
 
+/// A club write that came back without a readable answer (`.unknown`): whether a club read taken after it shows the
+/// write landed. A join is in, an application waits for review (`myJoinStatus` 0), a leave is out.
+enum L08WriteCheck {
+    static func landed(_ kind: L08ClubActionKind, fresh: L08LiveClub) -> Bool {
+        switch kind {
+        case .join: return fresh.joined
+        case .apply: return !fresh.joined && fresh.joinStatus == 0
+        case .leave: return !fresh.joined
+        }
+    }
+}
+
 /// Live context handed to `ClubDetailPage`: the real member strip and events instead of the fixtures.
 struct L08DetailLive {
     let clubID: String

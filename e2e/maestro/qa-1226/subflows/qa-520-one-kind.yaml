@@ -1,0 +1,80 @@
+appId: invalid.example.questify.ios
+---
+# One game kind of QA-520. Env from the caller:
+#   KIND      PlayKitScreenKind raw value (reaction, countdown, stopwatch, typeIn, ballShake, quietHold, compass, shout)
+#   NODE_ID   the stop (node) id that holds a game of this kind, in the run of ${ACTIVITY_ID}
+#   START_ID  the id of the start control for this kind (see the table in docs/qa/qa-1226-retest-scripts.md)
+#   AFTER_ID  an id that only shows once the run has started
+- launchApp:
+    clearState: false
+    stopApp: true
+    permissions:
+      all: allow
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "play-session?activityId=${ACTIVITY_ID}"
+- runFlow: ./consent-if-shown.yaml
+- extendedWaitUntil:
+    visible:
+      id: "playx.node.${NODE_ID}"
+    timeout: 40000
+- tapOn:
+    id: "playx.node.${NODE_ID}"
+# 特殊玩法 = playx.advanced (NavigationLink, no identifier of its own).
+- extendedWaitUntil:
+    visible: "特殊玩法"
+    timeout: 20000
+- tapOn: "特殊玩法"
+- extendedWaitUntil:
+    visible:
+      id: "playkit.open.${KIND}"
+    timeout: 20000
+- tapOn:
+    id: "playkit.open.${KIND}"
+- extendedWaitUntil:
+    visible:
+      id: "playkit.screen.${KIND}"
+    timeout: 20000
+# CHECK 1: the start control is there (before the repair it was missing for a stop without a kicker line).
+- extendedWaitUntil:
+    visible:
+      id: "${START_ID}"
+    timeout: 15000
+- takeScreenshot: qa520-${KIND}-01-start-shown
+# CHECK 2: one tap starts it. Sensor kits on a simulator have no sensor: the button is there but greyed,
+# so the tap is only made when it is enabled (record "greyed: sensor" in the results, not PASS or FAIL).
+- runFlow:
+    when:
+      visible:
+        id: "${START_ID}"
+        enabled: true
+    commands:
+      # >>> WRITE: START_CHALLENGE of this kind (quietHold / shout also send their result by themselves) <<<
+      - tapOn:
+          id: "${START_ID}"
+      # countdown: START_CHALLENGE goes through the review sheet (not a direct write kind), so confirm it.
+      - runFlow:
+          when:
+            visible:
+              id: "playkit.review.confirm"
+          commands:
+            - takeScreenshot: qa520-${KIND}-02a-review-sheet
+            - tapOn:
+                id: "playkit.review.confirm"
+      - extendedWaitUntil:
+          visible:
+            id: "${AFTER_ID}"
+          timeout: 20000
+      - takeScreenshot: qa520-${KIND}-02-started
+- runFlow:
+    when:
+      visible:
+        id: "${START_ID}"
+        enabled: false
+    commands:
+      - takeScreenshot: qa520-${KIND}-02-greyed
+- tapOn:
+    id: "playkit.close"

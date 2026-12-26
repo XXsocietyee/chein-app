@@ -20,6 +20,9 @@ enum DeletedAccountLocalData {
     /// - `hiddenStampIDsV1`: received stamps this member hid (`RoamHiddenStamps`); `l01.userBg`: the profile background.
     static let memberAnswerKeys = ["roamLivePurposeAcceptedV1", "hiddenStampIDsV1", "l01.userBg"]
 
+    /// The creator's yes to uploading scan pictures and models (`TemplateScanUploadConsent`): one member's own answer.
+    static let scanUploadConsentKey = "cy_scan_media_upload_consent"
+
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
         MyDataCopyCleanup.purge()
@@ -29,6 +32,7 @@ enum DeletedAccountLocalData {
         LeadGroupOutboxStore.clearAll(defaults: defaults)
         defaults.removeObject(forKey: sharedParticipantsKey)
         for key in memberAnswerKeys { defaults.removeObject(forKey: key) }
+        defaults.removeObject(forKey: scanUploadConsentKey) // QA1226-D-07: the next member is asked again
         NPCChatRecordsAsks.shared.reset(NPCChatRecordsAnswer(defaults: defaults))
         L13KeptWalletStore.shared.removeAll() // QA-573: the kept 票夹 list of every account on this phone
     }

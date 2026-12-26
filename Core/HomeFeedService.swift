@@ -40,17 +40,16 @@ public struct HomeFeedService {
     /// The 首页 city ("上海", without 市) for the `section` reads made inside `$homeCity.withValue`. Nil, as for every
     /// other screen that reads these sections: the platform list and the open activities.
     @TaskLocal public static var homeCity: String?
-    /// MP utils/index/home-city-lists.js: one pool of the city's themes; 推荐主题 are its five best rated, 附近 its first.
+    /// MP utils/index/home-city-lists.js: 推荐主题 are the five best of the city's first thirty themes, 附近 its first six.
     static let cityPoolSize = 30
     static let recommendedCount = 5
-    static let nearbyCount = 4
+    static let nearbyCount = 6
 
     public func section(_ section: HomeFeedSection, token: String?) async throws -> [HomeFeedItem] {
         if section != .upcoming, let city = Self.homeCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
-            let pool = try await cityTopics(city, token: token)
-            if section == .nearby { return pool.prefix(Self.nearbyCount).map(HomeFeedItem.topic) }
-            if !pool.isEmpty { return Self.topRated(pool).map(HomeFeedItem.topic) }
-            // A city without themes: the platform list below.
+            let size = section == .nearby ? Self.nearbyCount : Self.cityPoolSize
+            let rows = try await cityTopics(city, pageSize: size, token: token)
+            return (section == .nearby ? rows : Self.topRated(rows)).map(HomeFeedItem.topic)
         }
         switch section {
         case .recommended:
@@ -63,23 +62,26 @@ public struct HomeFeedService {
             return try await activities(fields: ["is_my": "2", "status": "2", "sort_type": "2", "pageNum": "1", "pageSize": "4"], token: token).map(HomeFeedItem.activity)
         }
     }
-    /// Best rating first; themes without a rating (nil or 0) last. Equal ratings keep the order of the server.
+    /// Best rating first, then the recommended themes, then the order of the server. A rating counts only when somebody
+    /// gave one (`ratingTotal` > 0).
     static func topRated(_ topics: [TopicSummary]) -> [TopicSummary] {
         func rating(_ topic: TopicSummary) -> Double {
-            guard let value = topic.feedFacts.averageRating, value.isFinite else { return 0 }
+            guard let total = topic.feedFacts.ratingTotal, total > 0,
+                  let value = topic.feedFacts.averageRating, value.isFinite else { return 0 }
             return max(0, value)
         }
+        func rank(_ row: (offset: Int, element: TopicSummary)) -> (Double, Int, Int) {
+            (rating(row.element), row.element.isRecommend, -row.offset)
+        }
         return topics.enumerated()
-            .sorted { (rating($0.element), -$0.offset) > (rating($1.element), -$1.offset) }
+            .sorted { rank($0) > rank($1) }
             .prefix(recommendedCount).map(\.element)
     }
-    /// Both city sections send this same read, so together they cost one request (`reads`).
-    private func cityTopics(_ city: String, token: String?) async throws -> [TopicSummary] {
-        let fields = ["is_my": "0", "city_keyword": city, "pageNum": "1", "pageSize": String(Self.cityPoolSize)]
-        let data = try await list("api/topic/list", fields: fields, token: token)
-        do { return try await PlayerFeedJSON.perform { try JSONDecoder().decode(HomeCityTopics.self, from: data) }.rows }
-        catch let error as APIError { throw error }
-        catch { throw APIError.malformedResponse }
+    /// The themes of the city; for a city without themes the same read once more without it. A read that failed throws.
+    private func cityTopics(_ city: String, pageSize: Int, token: String?) async throws -> [TopicSummary] {
+        let found = try await topics.list(query: TopicQuery(pageSize: pageSize, cityKeyword: city), token: token).rows
+        guard found.isEmpty else { return found }
+        return try await topics.list(query: TopicQuery(pageSize: pageSize), token: token).rows
     }
     private func activities(fields: [String: String], token: String?) async throws -> [ActivitySummary] {
         try await activityList(fields: fields, token: token).rows
@@ -101,20 +103,5 @@ public struct HomeFeedService {
         do { return try await PlayerFeedJSON.perform { try JSONDecoder().decode(ActivityListResponse.self, from: data) } }
         catch let error as APIError { throw error }
         catch { throw APIError.malformedResponse }
-    }
-}
-
-/// `api/topic/list` rows for one city: `data.rows`, then root `rows`, as `TopicService` reads the same answer.
-private struct HomeCityTopics: Decodable {
-    let rows: [TopicSummary]
-    private enum CodingKeys: String, CodingKey { case code, data, rows }
-    private struct Page: Decodable { let rows: [TopicSummary]? }
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        let code = try c.decode(Int.self, forKey: .code)
-        if code == 401 { throw APIError.unauthorized }
-        guard code == 200 else { throw APIError.businessCode(code) }
-        rows = try c.decodeIfPresent(Page.self, forKey: .data)?.rows
-            ?? c.decodeIfPresent([TopicSummary].self, forKey: .rows) ?? []
     }
 }

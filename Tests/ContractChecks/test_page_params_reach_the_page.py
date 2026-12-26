@@ -23,7 +23,7 @@ NOT_READ = {
     'search': {'scope': 'L02Discover: the screen takes no parameters'},
     'square': {'id': 'L02Discover: the screen takes no parameters; sample notifications only'},
     'poi-detail': {'name': 'L03RoamLive: a sample place name; a live place has its id'},
-    'roam-map': {'q': 'L03RoamLive: the map reads none (#1405, Open 2)', 'topic': 'L03RoamLive: the map reads none (#1405, Open 1)'},
+    'roam-map': {'topic': 'L03RoamLive: the map reads none (#1405, Open 1)'},
     'dc-channel-settings': {'channel': 'L07Discord: not in 1.0'},
     'dc-events': dict.fromkeys(('id', 'channel'), 'L07Discord: not in 1.0'),
     'dc-search': {'channel': 'L07Discord: not in 1.0'},
@@ -74,6 +74,8 @@ COMPUTED = {
     ('L17Topics/Projects.swift', 'topic-merchant-info'): {'topicId', 'nodeId'},
     ('L17Topics/ProjectsFidSheets.swift', 'topic-merchant-info'): {'topicId', 'nodeId'},
     ('L17Topics/Sheets.swift', 'topic-merchant-info'): {'topicId', 'nodeId'},
+    ('L17Topics/Templates.swift', 'publish-topic'): {'topicId'},  # `L17ThemeUse.step`: the copy the server made
+    ('L17Topics/TemplatesFidPreview.swift', 'publish-topic'): {'topicId'},
     ('L17Topics/Topics.swift', 'topic-merchant-info'): {'topicId', 'nodeId'},
     ('L17Topics/Topics.swift', 'play-session'): {'topicId'},
     ('L17Topics/Topics.swift', 'ticket-wallet'): {'focusId'},

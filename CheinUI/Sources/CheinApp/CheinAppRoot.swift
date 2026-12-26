@@ -279,7 +279,8 @@ enum L18RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: Set<String>
         switch id {
-        case "publish-topic": keys = ["name", "color", "desc"]
+        // `topicId`: the copy 用这个模板 made on the server opens for editing.
+        case "publish-topic": keys = ["name", "color", "desc", "topicId"]
         // 编辑 of one own event; a club page's `id` / `clubId` stay out.
         case "publish-activity": keys = ["activityId"]
         // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).

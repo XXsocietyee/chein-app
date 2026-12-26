@@ -9,7 +9,17 @@ public struct ClubBadgeManagementEntry: Codable, Equatable, Identifiable {
     public let memberID: Int?, badgeCode: String?
     public private(set) var outcome: String
     public private(set) var receipt: ClubBadgeOriginalReceipt?
-    init(context: RuntimeDependencyContext, clubID: Int, operation: String, fields: [String: Any]) throws {
+    /// When the request was written down, just before it was sent. Nil in entries of older versions: they count as old.
+    public let sentAtEpochMs: Int64?
+    /// A request without an answer blocks the next one for this long, well past the end of any request still under way.
+    static let lapseAfter: TimeInterval = 10 * 60
+    func lapsed(at now: Date) -> Bool {
+        guard outcome == "UNKNOWN" else { return false }
+        guard let sentAtEpochMs else { return true }
+        return now.timeIntervalSince1970 - Double(sentAtEpochMs) / 1000 >= Self.lapseAfter
+    }
+    init(context: RuntimeDependencyContext, clubID: Int, operation: String, fields: [String: Any], sentAt: Date = Date()) throws {
+        sentAtEpochMs = Int64(sentAt.timeIntervalSince1970 * 1000)
         formatVersion = 1; accountID = context.session.accountID; self.clubID = clubID
         realm = context.baseURL.absoluteString; namespace = context.session.namespace
         requestID = UUID().uuidString.lowercased(); self.operation = operation
@@ -25,7 +35,7 @@ public struct ClubBadgeManagementEntry: Codable, Equatable, Identifiable {
         guard formatVersion == 1, self.clubID == clubID, clubID > 0,
               accountID == context.session.accountID, realm == context.baseURL.absoluteString, namespace == context.session.namespace,
               ClubBadgeManagementRoute.requestID(requestID), ClubBadgeManagementRoute.hash(sourceSHA256),
-              ["CREATE", "GRANT"].contains(operation), ["UNKNOWN", "CONFIRMED", "REJECTED", "NOT_SENT"].contains(outcome) else { throw ClubBadgeManagementFailure.persistence }
+              ["CREATE", "GRANT"].contains(operation), ["UNKNOWN", "CONFIRMED", "REJECTED", "NOT_SENT", "LAPSED"].contains(outcome) else { throw ClubBadgeManagementFailure.persistence }
         if operation == "CREATE" {
             guard memberID == nil, badgeCode == nil else { throw ClubBadgeManagementFailure.persistence }
         } else {
@@ -38,7 +48,7 @@ public struct ClubBadgeManagementEntry: Codable, Equatable, Identifiable {
     }
     fileprivate mutating func settle(outcome: String, receipt: ClubBadgeOriginalReceipt?) throws {
         guard self.outcome == "UNKNOWN" || (self.outcome == outcome && self.receipt == receipt),
-              ["CONFIRMED", "REJECTED", "NOT_SENT"].contains(outcome) else { throw ClubBadgeManagementFailure.persistence }
+              ["CONFIRMED", "REJECTED", "NOT_SENT", "LAPSED"].contains(outcome) else { throw ClubBadgeManagementFailure.persistence }
         if outcome == "CONFIRMED" {
             guard let receipt, receipt.isTerminal else { throw ClubBadgeManagementFailure.persistence }
             try receipt.validate(self)

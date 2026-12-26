@@ -397,13 +397,15 @@ final class L08ClubAdminLive: L08ClubAdminData {
             let snapshot: ClubGovernanceSnapshot = try await access.read(.topicOverview, scope: scope, options: [:])
             guard snapshot.operation == .topicOverview else { return .failed(message: "club.gov.changed") }
             let rows: [ClubGovernanceValue] = snapshot.value["activityList"].array ?? []
+            let zone: String? = snapshot.value["timezone"].string
             var sessions: [L08CodeSession] = []
             for row in rows {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
                 sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
-                                               startDate: row["startDate"].string, startTime: row["startTime"].string))
+                                               startDate: row["startDate"].string, startTime: row["startTime"].string,
+                                               timezone: zone))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {

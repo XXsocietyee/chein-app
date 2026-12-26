@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
 import ImageIO
@@ -49,6 +50,12 @@ public enum CheinAssets {
             ?? Bundle.module.url(forResource: "assets/" + path, withExtension: nil)
     }
 
+    /// Pictures with words painted in them have an English twin; every other picture is the same in both languages.
+    public static func localized(_ path: String, _ lang: CheinLang) -> String {
+        guard lang == .en, path == "clubs-a/club_cover_default.jpg" else { return path }
+        return "clubs-a/club_cover_default_en.jpg"
+    }
+
     /// Whether the file is in the bundle. Unlike `exists` it does not read the picture, so a view can ask while drawing.
     public static func isBundled(_ path: String) -> Bool { fileURL(path) != nil }
 
@@ -67,8 +74,10 @@ public enum CheinAssets {
 /// in. The first time a picture is seen this session it is still drawn synchronously from the bundle (no placeholder
 /// flash), then swapped for the downsampled copy; a recycled row draws the cached copy straight away.
 public struct CheinPicture: View {
-    private let path: String
+    private let source: String
     private let mode: ContentMode
+    @Environment(\.cheinLang) private var lang
+    private var path: String { CheinAssets.localized(source, lang) }
 
     #if canImport(UIKit)
     @Environment(\.displayScale) private var displayScale
@@ -77,7 +86,7 @@ public struct CheinPicture: View {
     #endif
 
     public init(_ path: String, mode: ContentMode = .fill) {
-        self.path = path
+        self.source = path
         self.mode = mode
     }
 
@@ -86,6 +95,7 @@ public struct CheinPicture: View {
         picture
             .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
             .task(id: TaskKey(path: path, box: CheinImageBox(box, scale: displayScale))) {
+                let path = path
                 let key = CheinImageBox(box, scale: displayScale)
                 guard !key.isEmpty else { return }
                 if let image = await CheinImagePipeline.shared.image(.bundle(path), points: key.points, scale: key.scale),

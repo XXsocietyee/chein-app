@@ -229,7 +229,9 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         # The page reads the code only on the two code pages; nothing else crosses into L10.
         catalog = read('CheinUI/Sources/L10Teams/Catalog.swift')
         self.assertIn('static let codePages: Set<String> = ["team-join", "my-teams"]', catalog)
-        self.assertIn('let key: String? = L10Teams.topicPages.contains(pageID) ? "topicId" : L10Teams.codePages.contains(pageID) ? "code" : nil', catalog)
+        # Since #1443 a team link also carries its `teamId`, to the team page only.
+        self.assertIn('let key: String? = pageID == "team-detail" ? "teamId" : topicPages.contains(pageID) ? "topicId"\n'
+                      '            : codePages.contains(pageID) ? "code" : nil', catalog)
         # A code never goes into a log.
         for source in [body, intake, block(read(APP_ROOT), 'enum L10RootParams {', '\n}\n')]:
             for word in ['Logger', 'os_log', 'print(', 'NSLog', 'debugPrint']:

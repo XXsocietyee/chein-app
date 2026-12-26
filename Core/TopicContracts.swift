@@ -136,7 +136,8 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
             soloPlayable: solo == true, selfPlay: c.int("selfPlay"), minPeople: c.int("minPeople"),
             totalTimeSeconds: c.number("totalTime") ?? c.text("totalTime").flatMap(Double.init),
             mileage: c.number("mileage") ?? c.number("totalMileage"),
-            averageRating: c.number("averageRating") ?? c.number("avgRating") ?? c.number("rating"))
+            averageRating: c.number("averageRating") ?? c.number("avgRating") ?? c.number("rating"),
+            ratingTotal: c.int("ratingTotal"))
     }
     public var clubLabel: String? { clubName ?? merchantName ?? categoryNames.first }
     private static func present(_ raw: String?) -> String? {
@@ -152,6 +153,8 @@ public struct HomeTopicFeedFacts: Equatable, Sendable {
     public let soloPlayable: Bool
     public let selfPlay: Int?, minPeople: Int?
     public let totalTimeSeconds: Double?, mileage: Double?, averageRating: Double?
+    /// How many ratings `averageRating` stands on; nil when not sent.
+    public let ratingTotal: Int?
 
     /// `★轻松漫游` / `★★电影剧情` / `★★★深度推理` from difficulty | tier | difficultyLevel, else from the subtitle.
     public var tierLabel: String? {
