@@ -176,3 +176,35 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 ## Python checks naming the changed files (1608–1613, on head and on eb92ed707)
 - 1608 (13 files) and 1612 (25 files): same failures on head and base (1608: two in test_k40_ada_behaviour; 1612: six in links/roam tests), no new red.
 - 1610, 1611, 1613: the run stopped at its 280 s limit before printing; not finished, nothing to report. The PRs' own new checks were not run separately.
+
+## PR 1621
+- Head: 304d18597571240817613439fcda145e88651154 (ui/games-w6-score-1226). Base: e06a80c25 (stacked on 1603). Size: 1 commit, 11 files, +263 −33.
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN — the 本轮得分 row after the finish is never drawn. `PlayLiveScoreTool.page` (App/PlayLiveScoreTool.swift:41-50) returns `PlayLiveScoreRow` only for a completed run, and its only caller is the tools sheet (App/PlayLiveTools.swift:68); the finish page asks only for `.xmasCard` and `.lifeTags` (CheinUI/Sources/L19Games/L19FinishRecord.swift:267-268). Case: a scored orienteering run ends → no score row. Smallest repair: `if let scope = model.livePlay?.scope, let score = L19LiveTools.page(scope, .score) { score }` after L19FinishRecord.swift:268.
+- Question (LIKELY): `refusedByScoring` (Core/OrientScoreReviewWriter.swift:10-16) counts every `ORIENT_` code as a refusal, `ORIENT_IDEMPOTENCY_CONFLICT` included, and frees the key (the settlement writer also forgets it, Core/OrientScoreSettlementWriter.swift:138), while OrientSessionScoringTests.testConflictAndClosedWindowDoNotEraseOriginalScoreOperation keeps the operation for that code. A conflict after a write that may have landed then reads "not accepted" and a new key can be sent. Repair: leave that code out of the prefix rule.
+- Place to look: the bundled XmasHuntCatalog.json correction leaves several routes with no topicId; check how a route without a topic is drawn.
+- Tests to be green: XferWave2XmasEntryTests, PlayerJourneyProductionTests, OrientScoreReviewWriterTests, OrientSessionScoringTests. Python checks naming the changed files: no new red (reader's run).
+
+## PR 1622
+- Head: 33dc885af57d7fc0d7acd662d2e671f11e0790c8 (ui/games-w6-kits2-1226). Base: e06a80c25. Size: 3 commits, 10 files, +422 −82.
+- Proposal: QUESTION
+- What it does: countdown survives a locked phone; stopwatch figure hides after 3 s; exact typing hands itself in; ball pushes ◀▲▼▶ and rolls downhill; QR from a photo; an AR interruption is no failure. Names and string keys exist.
+- Question (LIKELY): the kit is keyed `.id(nativeKitIdentity)` = `"\(childReset)|\(raw.object != nil)"` (App/NativeR2/Games/NativeGameScreenHost.swift:119) and `.onChange(of: active)` still calls `interrupt()`; if the read after unlocking briefly has no segment, the countdown is rebuilt anyway.
+- Place to look: the ball's direction rests on a sign convention (App/PlayKitSensorChallengeView.swift:439); only a device confirms it. Two checks already red on the base pin the line rewritten at App/PlayKitScreen.swift:122 (test_reasoning_feedback_lifecycle, test_playkit_camera_presentation).
+- Tests to be green: NativeGameSensorKitTests (six new), PlayKitSensorStageLifecycleTests.testTheBallRollsToTheLowSide. Python: no new red (reader's run).
+
+## PR 1623
+- Head: fba49412ea5049ead1838429eb5be2b9d1b96b04 (ui/games-w6-tools-1226). Base: e06a80c25. Size: 2 commits, 10 files, +474 −28.
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN (run) — new red check: Tests/ContractChecks/test_games_play_items_1226.py `test_team_read_runs_on_the_list_not_on_an_empty_row` asserts no `.task` in `PlayTeamBackpackSections`; the new `static func tasks(in:stops:)` called as `Self.tasks(in:` (App/PlayTeamBackpackView.swift:246, :258) matches. No real `.task` modifier was added. Smallest repair: rename the function (for example `questRows`) or make the test look for `.task {` / `.task(id`.
+- Questions: the team 体力 sentence `zero.message` is shown verbatim on every page language (App/PlayTeamBackpackView.swift, `zeroSection`; same as the personal backpack App/PlayThemeBackpackView.swift:646) — rule: Chinese page only, ≤ 80; `releaseCue` wrapped as `CheinCopy(zh: cue, en: cue)` (App/PlayLiveTeamTools.swift:142).
+- Tests to be green: L19TeamNoticeTests, PlayLiveTeamNewsTests, test_games_w6_tools_1226, test_games_play_items_1226.
+
+## PR 1625
+- Head: 0ab8e607ecd6833928b8fab91f6eb460d0274cd2 (ui/games-w6-kits1-1226). Base: e06a80c25. Size: 2 commits, 5 files, +299 −46.
+- Proposal: QUESTION (rule)
+- Question (LIKELY rule fault): `PlayAdvancedTerminalPanel` adds 关闭 (`playkit.terminal.close`, App/PlayAdvancedView.swift:485) inside sheets that already have the chrome's close (`PlayAdvancedKitSheetChrome`, :299/:313/:350): two ways out of a failed or expired hangman, deduction or album sheet. Repair: drop the panel's close.
+- Places to look: `submitBlocked` (App/PlayKitQuestoViews.swift:746) is never set; a COMPLETED challenge with `canRetry` gets the "failed" title (:469), as the native shell does.
+- Tests to be green: PlayAdvancedPackRulesTests (7). Python: no new red (reader's run).
