@@ -6,6 +6,22 @@ import Foundation
 // `imgArr`, `audioUrl`. Whether a chapter is open is decided by the live side with the app's one rule
 // (`ChapterArrivalLock.opens`: a stop of that chapter reached and `chapterLocked != true`); this file never unlocks.
 
+/// One piece of a chapter's story in the author's order, as far as the run has reached (the app cuts it at the first
+/// unfinished stop, `ChapterStoryProjection`).
+public enum L19ChapterPiece: Sendable, Equatable {
+    /// `speaker`: the name over the paragraph, when the author gave one.
+    case text(String, speaker: String?)
+    /// `label`: the author's description, spoken by VoiceOver.
+    case picture(URL, label: String?)
+    case divider
+
+    /// https only; anything else is no picture.
+    public static func remotePicture(_ raw: String?, label: String?) -> L19ChapterPiece? {
+        guard let url = L19PlayChapter.https(raw) else { return nil }
+        return L19ChapterPiece.picture(url, label: L19PlayChapter.clean(label))
+    }
+}
+
 /// One chapter of the live run as the chapter page and the 章节 list need it.
 public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     public let id: Int
@@ -15,6 +31,8 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     public let title: String?
     /// The server's `description`, split into paragraphs. Always empty for a locked chapter.
     public let paragraphs: [String]
+    /// The authored story with its pictures. Empty when the read has none, and always for a locked chapter.
+    public let story: [L19ChapterPiece]
     /// The chapter's first picture (https only). Always nil for a locked chapter.
     public let pictureURL: URL?
     /// The chapter's recording. Always nil for a locked chapter.
@@ -23,18 +41,32 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
 
     /// A locked chapter keeps only its number and the title the server sent: no text, picture or recording.
     public init(id: Int, number: Int, title: String?, text: String?, pictureURL rawPicture: String?,
-                narration: L19ChapterNarration?, open: Bool) {
+                narration: L19ChapterNarration?, open: Bool, story: [L19ChapterPiece] = []) {
         self.id = id
         self.number = number
         self.title = Self.clean(title)
         self.open = open
         self.paragraphs = open ? Self.paragraphs(text) : []
+        self.story = open ? story : []
         self.pictureURL = open ? Self.https(rawPicture) : nil
         self.narration = open ? narration : nil
     }
 
     /// The chapter has something to read or hear besides its number.
-    public var hasContent: Bool { title != nil || !paragraphs.isEmpty || pictureURL != nil || narration != nil }
+    public var hasContent: Bool { title != nil || canBeRead }
+
+    /// There is a page to open: text, a picture or a recording, more than the name.
+    var canBeRead: Bool { !pieces.isEmpty || pictureURL != nil || narration != nil }
+
+    /// What the chapter page shows: the story, or the chapter's own text when the read has no story.
+    var pieces: [L19ChapterPiece] {
+        story.isEmpty ? paragraphs.map { L19ChapterPiece.text($0, speaker: nil) } : story
+    }
+
+    /// The story says more than the text already on the play page.
+    var hasMoreToRead: Bool {
+        !story.isEmpty && story != paragraphs.map { L19ChapterPiece.text($0, speaker: nil) }
+    }
 
     /// Rows of 章节: every locked chapter (it is still ahead on the road), and the open ones that have something to show.
     /// Server order.
@@ -181,6 +213,7 @@ enum L19ChapterCopy {
     static let locked = CheinCopy(zh: "未解锁", en: "Locked")
     static let narrated = CheinCopy(zh: "有旁白", en: "Narrated")
     static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let read = CheinCopy(zh: "阅读本章", en: "Read this chapter")
     static let recap = CheinCopy(zh: "本局回顾", en: "Run recap")
 
     /// 第一章 · 已完成 / Chapter 1 · Done

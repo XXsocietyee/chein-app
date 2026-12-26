@@ -173,6 +173,15 @@ import FoundationNetworking
         let empty = try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(#"{"exists":false}"#))
         XCTAssertFalse(empty.exists); XCTAssertFalse(empty.allArrived)
     }
+    /// A leader without a ticket is on the list but not in `arrived`: everybody listed there is enough, a cut list is not.
+    func testALeaderWithoutATicketDoesNotHoldTheNextChapter() throws {
+        func lead(_ total: Int, member: Bool) throws -> PlayLeadProgress {
+            try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(#"{"exists":true,"isLeader":true,"leaderMemberId":9001,"arrived":1,"total":\#(total),"meArrived":true,"members":[{"memberId":9001,"arrived":true},{"memberId":9002,"arrived":\#(member)}]}"#))
+        }
+        XCTAssertTrue(try lead(1, member: true).allArrived)
+        XCTAssertFalse(try lead(1, member: false).allArrived)
+        XCTAssertFalse(try lead(9, member: true).allArrived)
+    }
     func testLeadBarFollowsTheMPTopBannerRule() throws {
         func lead(_ text: String) throws -> PlayLeadProgress { try PlayLeadProgress(PlayExperienceSyntheticFixtures.wire(text)) }
         let going = try lead(#"{"exists":true,"status":2,"arrived":3,"total":12}"#)

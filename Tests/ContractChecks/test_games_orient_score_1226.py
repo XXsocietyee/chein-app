@@ -75,6 +75,27 @@ class OrientScorePage(unittest.TestCase):
         row = self.page.split('struct OrientScoreRow<', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('if dynamicTypeSize.isAccessibilitySize {\n            VStack', row)
 
+    def test_a_refusal_of_the_service_frees_the_round(self):
+        # HTTP 200, code 500 and an ORIENT_ errorCode: the mini-program's `rejected`, not a lost answer.
+        review = read('Core/OrientScoreReviewWriter.swift')
+        rule = review.split('var refusedByScoring: Bool {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('named.hasPrefix("ORIENT_")', rule)
+        for source in [review, read('Core/OrientScoreSettlementWriter.swift')]:
+            self.assertIn('catch let failure as OrientSessionFailure where failure.refusedByScoring {', source)
+            self.assertNotIn('confirmedClientError', source)
+
+    def test_back_in_the_app_the_answer_is_read(self):
+        self.assertIn('if old == .background, !settlement.busy { Task { await reread() } }', self.page)
+
+    def test_a_finished_run_gets_a_row_and_only_with_a_score(self):
+        tool = read('App/PlayLiveScoreTool.swift')
+        page = tool.split('static func page(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('runtime.snapshot?.availability == .completed else { return AnyView(screen) }', page)
+        self.assertLess(page.index('answer.look(round, session: session)'), page.index('answer.hasScore else'))
+        self.assertTrue(page.rstrip().endswith('return AnyView(PlayLiveScoreRow(screen: screen))'))
+        # The read starts outside a view: SwiftUI runs no `.task` on a view that draws nothing.
+        self.assertNotIn('.task', tool)
+
     def test_signed_out_offers_sign_in(self):
         self.assertIn('actionTitle: rootSignIn.isAvailable ? "orientScore.signIn.action"', self.page)
 
