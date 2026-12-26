@@ -3456,7 +3456,7 @@ final class AppSession: ObservableObject {
     lazy var loginPasswordFlow: LoginPasswordFlow = makeLoginPasswordFlow()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
-        try self.vault.write(result.token); if let old = account?.id ?? lastMemberID, old != result.account.id { forgetMember() }
+        try self.vault.write(result.token); if let old = account?.id ?? lastMemberID, old != result.account.id { if account == nil { UserMarketMemory.forget(signingIn: true) }; forgetMember() }
         self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
@@ -7515,7 +7515,7 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        forgetMember()
+        forgetMember(); UserMarketMemory.forget()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token

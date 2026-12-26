@@ -17,7 +17,7 @@ class SessionAndLinks(unittest.TestCase):
     def test_the_next_person_is_compared_with_the_last_member_not_only_the_current_one(self):
         source = read('App/AppSession.swift')
         commit = between(source, 'func commitNewSession(', 'return true')
-        self.assertIn('account?.id ?? lastMemberID, old != result.account.id { forgetMember() }', commit)
+        self.assertIn('account?.id ?? lastMemberID, old != result.account.id {', commit)
         self.assertLess(commit.index('forgetMember()'), commit.index('commitAuthenticatedSession('))
         self.assertIn('lastMemberID = account.id', between(source, 'private func commitAuthenticatedSession(', '\n    }\n'))
         self.assertIn('lastMemberID = nil', between(source, 'private func forgetMember()', '\n    }\n'))

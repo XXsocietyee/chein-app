@@ -32,6 +32,7 @@ enum DeletedAccountLocalData {
 
     @MainActor static func remove(_ accountID: Int, root: URL? = nil, defaults: UserDefaults = .standard) {
         clearCaches(defaults: defaults)
+        UserMarketMemory.forget(defaults: defaults)
         guard let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
         for name in studioFolders { try? FileManager.default.removeItem(at: folder(name, accountID, in: base)) }
     }

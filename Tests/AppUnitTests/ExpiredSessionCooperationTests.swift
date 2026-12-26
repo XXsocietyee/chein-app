@@ -191,6 +191,23 @@ private final class CooperationWire: HTTPTransport {
         }
     }
 
+    /// QA1226-D-06: region and dial code go at a sign-out and for another person. An expiry alone keeps them.
+    func testTheMarketHintsGoWithTheMember() async throws {
+        let defaults = UserDefaults.standard
+        let keys = [UserMarketMemory.accountRegionKey, UserMarketMemory.signInDialCodeKey]
+        addTeardownBlock { for key in keys { UserDefaults.standard.removeObject(forKey: key) } }
+        for change in Change.allCases {
+            let h = try await harness()
+            defaults.set("US", forKey: keys[0]); defaults.set("+1", forKey: keys[1])
+            await run(change, h)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, change != .signOutThenOther, "\(change) \(key)") }
+            let same = change == .expiryThenSame
+            await signIn(h, id: same ? 7 : 8)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, same, "\(change) \(key)") }
+            await h.session.logout()
+        }
+    }
+
     func testDecliningGoesOnAsAGuestWithoutAnotherPrompt() async throws {
         let h = try await harness()
         var state = SessionExpiryPresentationState()
