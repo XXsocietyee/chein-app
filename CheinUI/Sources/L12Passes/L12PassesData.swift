@@ -351,6 +351,23 @@ enum L12Live {
 
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 
+    /// A server refusal on a page: the Chinese page keeps the server's sentence only when it has Chinese characters,
+    /// at most 80 of them, and names no "exception" or "error"; the English page always reads the lane's own line.
+    static func reason(_ text: String?, fallback: CheinCopy) -> CheinCopy {
+        let trimmed: String = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isChineseSentence(trimmed) else { return fallback }
+        return CheinCopy(zh: trimmed, en: fallback.en)
+    }
+
+    static func isChineseSentence(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 80 else { return false }
+        let lower: String = text.lowercased()
+        if lower.contains("exception") || lower.contains("error") { return false }
+        return text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
+        }
+    }
+
     static func product(_ value: L12LiveProduct) -> L12Product {
         let priceText = value.price ?? (value.points.map { "\($0) 积分" } ?? "")
         let pointsCopy: CheinCopy? = value.points.map { CheinCopy(zh: "\($0) 积分", en: "\($0) points") }
