@@ -180,12 +180,15 @@ struct L03NearbyPlaceFacts: Equatable {
     }
 
     let title: String?
+    /// 4.8 分 · 12 条评价, as on the place page.
+    let score: CheinCopy?
     /// 拍照 · 观察题, only what the place asks for.
     let parts: [CheinCopy]
     let start: Start
 
     init(_ place: L03LivePlaceDetail, challengeOpen: Bool) {
         title = place.challengeTitle
+        score = L03PartsCopy.score(place.rating, count: place.ratingCount)
         parts = place.checkIn.challengeParts
         if place.pendingRedeem { start = .redeem }
         else if place.completed { start = .done }
@@ -194,6 +197,15 @@ struct L03NearbyPlaceFacts: Equatable {
     }
 
     var hasGame: Bool { start != .closed }
+
+    /// `.pb__rt` under the address: the rating, then 已完成挑战, or 到过 for a place found on a walk.
+    static func line(_ facts: L03NearbyPlaceFacts?, visited: Bool, lang: CheinLang) -> String {
+        var parts: [String] = []
+        if let score = facts?.score { parts.append(score.text(lang)) }
+        if facts?.start == .done { parts.append(L03Text.didChallenge.text(lang)) }
+        else if visited { parts.append(L03NearbyCopy.visited.text(lang)) }
+        return parts.joined(separator: " · ")
+    }
 
     /// The card's main button.
     var button: CheinCopy {

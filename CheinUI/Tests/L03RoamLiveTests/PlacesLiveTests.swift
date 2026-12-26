@@ -238,3 +238,12 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     let empty = L03NearbyPlaces.joined(.empty, .empty)
     if case .empty = empty.load {} else { Issue.record("two empty answers are an empty area") }
 }
+
+/// 4.8 分 · 12 条评价: only what the server sent.
+@Test func theRatingLineInventsNothing() {
+    #expect(L03PartsCopy.score(nil, count: 3) == nil)
+    #expect(L03PartsCopy.score("4.8", count: 12) == CheinCopy(zh: "4.8 分 · 12 条评价", en: "★ 4.8 · 12 reviews"))
+    #expect(L03PartsCopy.score("5.0", count: 1)?.en == "★ 5.0 · 1 review")
+    #expect(L03NearbyPlaceFacts.line(nil, visited: true, lang: .zh) == "到过")
+    #expect(L03NearbyPlaceFacts.line(nil, visited: false, lang: .zh).isEmpty)
+}

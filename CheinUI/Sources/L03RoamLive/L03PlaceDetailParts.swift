@@ -422,6 +422,14 @@ enum L03PartsCopy {
         CheinCopy(zh: "来源 \(index)", en: "Source \(index)")
     }
 
+    /// 4.8 分 · 12 条评价: nil without a rating, without the count only the rating.
+    static func score(_ rating: String?, count: Int?) -> CheinCopy? {
+        guard let rating else { return nil }
+        guard let count else { return CheinCopy(zh: "\(rating) 分", en: "★ \(rating)") }
+        let word: String = count == 1 ? "review" : "reviews"
+        return CheinCopy(zh: "\(rating) 分 · \(count) 条评价", en: "★ \(rating) · \(count) \(word)")
+    }
+
     static func stars(_ count: Int) -> CheinCopy {
         CheinCopy(zh: "\(count) 星", en: "\(count) \(count == 1 ? "star" : "stars")")
     }

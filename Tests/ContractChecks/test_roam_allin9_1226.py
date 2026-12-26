@@ -168,6 +168,15 @@ class NearbyParity(unittest.TestCase):
         self.assertIn("placesCut && !shownPlaces.isEmpty { placesNote }", page)
         self.assertIn("(placesCut && shownPlaces.isEmpty)", page)
 
+    def test_the_place_card_says_the_rating_and_the_visit(self):
+        face = part(read("L03NearbySheets.swift"), "@ViewBuilder private var back", "if !place.desc.zh.isEmpty")
+        self.assertIn("L03NearbyPlaceFacts.line(facts, visited: visited, lang: lang)", face)
+        self.assertIn("visited: picked?.found ?? false", read("RoamNearbyView.swift"))
+        reviews = part(read("POIDetailLiveParts.swift"), "private func reviews(", "private func reviewRow(")
+        self.assertIn("L03PartsCopy.score(place.rating, count: place.ratingCount)", reviews)
+        app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
+        self.assertIn("ratingCount: node.ratingCount", app)
+
 
 if __name__ == "__main__":
     unittest.main()

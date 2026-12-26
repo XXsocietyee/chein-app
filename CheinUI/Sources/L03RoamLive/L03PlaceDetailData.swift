@@ -23,6 +23,8 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
     public let favourited: Bool
     /// `4.8`, only when the server has a rating.
     public let rating: String?
+    /// How many reviews the rating counts; nil when the server sent none.
+    public let ratingCount: Int?
     /// GCJ-02 in mainland China, as the roam data uses (`PlaceCardPlace`).
     public let latitude: Double?
     public let longitude: Double?
@@ -37,7 +39,7 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         id: Int, name: String, merchantName: String?, address: String?, description: String?, tags: [String],
         challengeTitle: String?, completed: Bool, pendingRedeem: Bool, favourited: Bool, rating: String?,
         latitude: Double?, longitude: Double?, merchantID: Int? = nil, published: Bool = true,
-        checkIn: L03CheckInRule = .plain
+        checkIn: L03CheckInRule = .plain, ratingCount: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -50,6 +52,7 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         self.pendingRedeem = pendingRedeem
         self.favourited = favourited
         self.rating = Self.clean(rating)
+        self.ratingCount = ratingCount.flatMap { $0 > 0 ? $0 : nil }
         self.latitude = latitude
         self.longitude = longitude
         self.merchantID = merchantID.flatMap { $0 > 0 ? $0 : nil }

@@ -371,6 +371,7 @@ struct RoamNearbyPage: View {
         let list = expanded
         mode = "loading"
         livePlaces = nil
+        placesCut = false
         let radius = self.radius
         let result: CheinLoad<L03LiveNearby> = await data.nearbyTeams(radiusMeters: radius)
         guard seq == liveSeq else { return }
@@ -1378,6 +1379,7 @@ struct RoamNearbyPage: View {
             game: placeGame,
             hint: isLive && !(L03Wire.data?.locationAllowed ?? true),
             facts: placeFacts,
+            visited: picked?.found ?? false,
             onStage: { setPlace($0) },
             // Live: 去这里 is the way there; the HTML's card only closes.
             onGoHere: { if picked != nil { navigateToPlace() } else { placeStage = nil } },
@@ -1671,6 +1673,7 @@ enum L03NearbyCopy {
     static func rangeText(_ meters: Int) -> CheinCopy {
         CheinCopy(zh: "\(meters / 1000) 公里", en: "\(meters / 1000) km")
     }
+    static let visited = CheinCopy(zh: "到过", en: "Visited")
     static let theme = CheinCopy(zh: "主题", en: "Theme")
     static let event = CheinCopy(zh: "活动", en: "Event")
     static let freeExplore = CheinCopy(zh: "自由探索", en: "Free explore")

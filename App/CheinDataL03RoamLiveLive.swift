@@ -533,7 +533,8 @@ import QuestifyCore
             longitude: node.coordinate?.longitude,
             merchantID: node.merchantId,
             published: node.isPublished,
-            checkIn: checkInRule(node)
+            checkIn: checkInRule(node),
+            ratingCount: node.ratingCount
         )
     }
 

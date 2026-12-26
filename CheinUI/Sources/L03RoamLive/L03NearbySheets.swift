@@ -170,6 +170,8 @@ struct L03NearbyPlaceCard: View {
     var hint = false
     /// Live: what the place read said (nil for the sample and until the read answers).
     var facts: L03NearbyPlaceFacts?
+    /// Live: found on an earlier walk.
+    var visited = false
     var onStage: (String) -> Void
     var onGoHere: () -> Void
     var onStart: () -> Void
@@ -263,6 +265,13 @@ struct L03NearbyPlaceCard: View {
                 .accessibilityAddTraits(.isHeader)
             if !place.address.zh.isEmpty {
                 Text(place.address.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+            }
+            let line: String = L03NearbyPlaceFacts.line(facts, visited: visited, lang: lang)
+            if !line.isEmpty {
+                Text(line)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()

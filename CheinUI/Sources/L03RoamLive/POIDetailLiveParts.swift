@@ -485,6 +485,14 @@ struct L03LiveExtrasSection: View {
         let shown = snap.reviews.filter { !L03ReviewSafetyRule.hidden($0, blocked: blocked.ids) }
         if snap.reviews.isEmpty ? (snap.reviewsFailed || snap.reviewsLoaded) : !shown.isEmpty {
             L03R4Section(title: L03Text.reviews.text(lang))
+            if let score = L03PartsCopy.score(place.rating, count: place.ratingCount), place.ratingCount != nil {
+                Text(score.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
         }
         if snap.reviews.isEmpty {
             if snap.reviewsFailed {
