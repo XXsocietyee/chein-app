@@ -161,7 +161,7 @@ struct PlaySessionView: View {
                                     Text(LocalizedStringKey(snapshot.isDone(node) ? "play.node.completed" : snapshot.isLocked(node) ? "play.node.locked" : "play.node.open"))
                                         .cyText(.meta).foregroundStyle(.secondary)
                                     if !snapshot.isDone(node), snapshot.isLocked(node), node.weatherLocked == true {
-                                        Text(verbatim: snapshot.lockReason(node) ?? CoreLoopCopy(locale: locale).t("等待对应天气或时段触发", "Waiting for weather condition"))
+                                        Text(verbatim: PlayServerText.lockReason(node, in: snapshot, locale: locale) ?? CoreLoopCopy(locale: locale).t("等待对应天气或时段触发", "Waiting for weather condition"))
                                             .cyText(.meta)
                                             .foregroundStyle(CYColor.warningText)
                                             .accessibilityIdentifier("play.node.weatherLock.\(node.id)")

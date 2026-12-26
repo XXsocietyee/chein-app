@@ -40,12 +40,18 @@ struct PlayPlaceFacts: Equatable {
 /// MP `.sheet-dist`: up to three large numbers with their small labels, city orientation only.
 struct PlayPlaceFactsRow: View {
     let facts: PlayPlaceFacts
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Side by side; under each other at accessibility sizes.
+    private var factLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.xl))
+    }
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.xl) {
+        factLayout {
             if let distance = facts.distance { cell(Text(verbatim: distance), "playPlace.distance") }
             if let minutes = facts.walkMinutes { cell(Text(verbatim: String(minutes)), "playPlace.walk") }
             if let hours = facts.hours { cell(Text(verbatim: hours), "playPlace.hours") }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("playPlace.facts")

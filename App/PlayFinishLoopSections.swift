@@ -8,6 +8,12 @@ import UIKit
     let loop: PostGameFinishLoop
     var routeDestination: ((Int) -> AnyView)? = nil
     @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// 分享战绩 and 复制 sit side by side, stacked at accessibility sizes.
+    private var actionLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     var body: some View {
         if let next = loop.nextRoute { nextRouteSection(next) }
@@ -33,7 +39,7 @@ import UIKit
         let now = Date()
         let row = VStack(alignment: .leading, spacing: 4) {
             Text("playx.finishLoop.nextRoute").font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: next.title ?? "").font(.headline)
+            if let title = next.title { Text(verbatim: title).font(.headline) }
             if let meta = next.meta { Text(verbatim: meta).font(.caption).foregroundStyle(.secondary) }
             // iOS commerce gate: while purchases are off the next route shows no price and no limited-time offer.
             if MPCommerceGate.purchasesEnabled {
@@ -60,23 +66,27 @@ import UIKit
 
     private func gridSection(_ grid: PostGameFinishLoop.ShareGrid) -> some View {
         Section {
-            HStack(spacing: 6) {
+            // One square per stop: a long route wraps instead of running off the row.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 22, maximum: 22), spacing: 6)], alignment: .leading, spacing: 6) {
                 ForEach(Array(grid.cells.enumerated()), id: \.offset) { _, cell in
                     RoundedRectangle(cornerRadius: 4).fill(Self.color(cell)).frame(width: 22, height: 22)
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: grid.text))
-            HStack {
-                ShareLink(item: grid.text) { Label("playx.finishLoop.shareGrid", systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("playx.finishLoop.shareGrid")
-                Spacer()
+            actionLayout {
+                ShareLink(item: grid.text) {
+                    Label("playx.finishLoop.shareGrid", systemImage: "square.and.arrow.up").frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("playx.finishLoop.shareGrid")
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Button {
                     LocalPasteboard.copy(grid.text)
                     copied = true
                 } label: {
                     Label(copied ? LocalizedStringKey("playx.finishLoop.copied") : LocalizedStringKey("playx.finishLoop.copy"),
-                          systemImage: copied ? "checkmark" : "doc.on.doc")
+                          systemImage: copied ? "checkmark" : "doc.on.doc").frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("playx.finishLoop.copy")
@@ -97,6 +107,7 @@ import UIKit
                     } else {
                         Label { Text("playx.finishLoop.locked") } icon: { Image(systemName: "questionmark.diamond") }
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("playRoute.state.locked"))
                     }
                 }
             }

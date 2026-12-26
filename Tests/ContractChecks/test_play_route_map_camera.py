@@ -74,6 +74,7 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
             self.assertEqual(set(entry), {'en', 'zh-Hans'})
             self.assertTrue(all(v['stringUnit']['value'] for v in entry.values()))
         self.assertIn('current task stays the same', catalog['playRouteCamera.notice']['localizations']['en']['stringUnit']['value'])
-        self.assertIn('相机保持不变', catalog['playRouteCamera.issue.missingCoordinates']['localizations']['zh-Hans']['stringUnit']['value'])
+        # games-1226: the player reads what to do next, not what the camera did.
+        self.assertIn('下方列表', catalog['playRouteCamera.issue.missingCoordinates']['localizations']['zh-Hans']['stringUnit']['value'])
 
 if __name__ == '__main__': unittest.main()

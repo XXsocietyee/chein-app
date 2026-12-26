@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can appeal this check from the stop's guard record."
+            "value": "You can appeal this arrival."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以从这一站的核验记录发起申诉。"
+            "value": "可以对这次到达发起申诉。"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Locate again. This is not a cheating verdict."
+            "value": "Locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新定位。这不是作弊判定。"
+            "value": "请重新定位。"
           }
         }
       }
@@ -143,13 +143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Move into the open and locate again. A weak signal does not widen the stop's area."
+            "value": "Move into the open and locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请到开阔处重新定位。信号差不会放宽这一站的范围。"
+            "value": "请到开阔处重新定位。"
           }
         }
       }
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Locate again so the reading includes its accuracy. This is not a cheating verdict."
+            "value": "Locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新定位，让读数带上精度。这不是作弊判定。"
+            "value": "请重新定位。"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trying again will not help. The organizer needs to fix this stop."
+            "value": "Trying again won’t help. The organizer needs to fix this stop."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试不会成功，需要组织者修正这一站。"
+            "value": "重试没有用，需要组织者修正这一站。"
           }
         }
       }
@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending again would be refused the same way. Check this on the stop again on site."
+            "value": "Try again on site."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再次发送也会被同样拒绝，请在现场重新核验。"
+            "value": "请到现场再试一次。"
           }
         }
       }
@@ -228,13 +228,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending again would be refused the same way. Check this on the stop again on site."
+            "value": "Try again on site."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再次发送也会被同样拒绝，请在现场重新核验。"
+            "value": "请到现场再试一次。"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Locate again and send the new reading."
+            "value": "Locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新定位后再提交新的读数。"
+            "value": "请重新定位。"
           }
         }
       }
@@ -279,13 +279,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Locate again to send a fresh reading."
+            "value": "Locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新定位，提交新的读数。"
+            "value": "请重新定位。"
           }
         }
       }
@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It cannot be completed now. Stops you already finished stay in your history."
+            "value": "This stop can’t be completed now. Stops you finished are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现在无法完成。已完成的站点仍保留在记录中。"
+            "value": "现在无法完成这一站。已完成的站点会保留。"
           }
         }
       }
@@ -585,13 +585,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No location was received"
+            "value": "Your location wasn’t received"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器没有收到定位"
+            "value": "没有收到你的位置"
           }
         }
       }
@@ -670,13 +670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your arrival wasn't recorded"
+            "value": "Your arrival wasn’t recorded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器没有记录这次到达"
+            "value": "这次到达没有记录"
           }
         }
       }
@@ -755,13 +755,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The organizer approved going to this stop instead. You still need to arrive there."
+            "value": "The organizer approved this stop instead. You still need to arrive there."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "组织者已批准改去这一站，仍需真实到达那里。"
+            "value": "组织者同意改去这一站，仍需到达那里。"
           }
         }
       }
@@ -772,13 +772,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No replacement has been approved. This stop cannot be skipped and no reward is given for it."
+            "value": "There is no replacement yet. This stop can’t be skipped."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未批准替代站。这一站不能跳过，也不会发放奖励。"
+            "value": "还没有替代站，这一站不能跳过。"
           }
         }
       }
@@ -806,13 +806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved replacement"
+            "value": "Replacement stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已批准的替代站"
+            "value": "替代站"
           }
         }
       }
@@ -823,13 +823,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrival not verified by the platform"
+            "value": "Arrival not accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次到达未通过平台核验"
+            "value": "这次到达没有通过"
           }
         }
       }
@@ -874,13 +874,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This location reading could not be used and was not sent. Locate again."
+            "value": "Your location couldn’t be read. Locate again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这次定位读数不可用，未发送。请重新定位。"
+            "value": "位置读取失败，请重新定位。"
           }
         }
       }
@@ -959,30 +959,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No download link"
+            "value": "Can’t be downloaded right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有下载链接"
-          }
-        }
-      }
-    },
-    "pack.asset.notVerified": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not verified"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未校验"
+            "value": "暂时无法下载"
           }
         }
       }
@@ -1004,70 +987,19 @@
         }
       }
     },
-    "pack.asset.serverHash": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verified"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器校验值"
-          }
-        }
-      }
-    },
-    "pack.asset.sizeUnknown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Size not provided"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未提供大小"
-          }
-        }
-      }
-    },
     "pack.asset.stored": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloaded · not verified"
+            "value": "Downloaded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已下载 · 未校验"
-          }
-        }
-      }
-    },
-    "pack.asset.storedVerified": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downloaded · verified"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已下载 · 已校验"
+            "value": "已下载"
           }
         }
       }
@@ -1129,13 +1061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load the file list. Nothing was changed."
+            "value": "The content didn’t load"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未能读取内容清单，没有任何改动。"
+            "value": "内容没有加载出来"
           }
         }
       }
@@ -1153,6 +1085,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "内容"
+          }
+        }
+      }
+    },
+    "pack.kind.audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频"
+          }
+        }
+      }
+    },
+    "pack.kind.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
+          }
+        }
+      }
+    },
+    "pack.kind.image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片"
+          }
+        }
+      }
+    },
+    "pack.kind.video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频"
           }
         }
       }
@@ -1180,13 +1180,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some required files are not downloaded yet. Offline reading is not available."
+            "value": "Some required files aren’t downloaded yet, so offline reading isn’t available."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分必需文件尚未下载，不能离线阅读。"
+            "value": "必需文件还没有全部下载，不能离线阅读。"
           }
         }
       }
@@ -1197,13 +1197,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Files are downloaded but not verified yet, so they can't be read offline."
+            "value": "Files are downloaded, but they can’t be read offline yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件已下载，但服务器未校验，因此不声明可离线阅读。"
+            "value": "文件已下载，但还不能离线阅读。"
           }
         }
       }
@@ -1214,13 +1214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This content is read online only. Nothing is available offline."
+            "value": "This content can only be read online."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该内容只能在线读取，没有可离线的部分。"
+            "value": "这些内容只能联网阅读。"
           }
         }
       }
@@ -1231,13 +1231,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified story files can be read offline."
+            "value": "The story can be read offline."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已校验的故事文件可离线阅读。"
+            "value": "故事可以离线阅读。"
           }
         }
       }
@@ -1282,13 +1282,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your earlier complete download stays in use until this one is complete."
+            "value": "Your earlier download stays in use until this one is complete."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新下载完整前，继续使用之前完整的下载。"
+            "value": "新内容下载完之前，继续使用上次的下载。"
           }
         }
       }
@@ -1323,23 +1323,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "游玩必需"
-          }
-        }
-      }
-    },
-    "pack.revision": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修订"
           }
         }
       }
@@ -1396,13 +1379,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published version"
+            "value": "Published"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已发布修订"
+            "value": "已发布"
           }
         }
       }
@@ -1719,13 +1702,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your submission went through. It was counted once."
+            "value": "Your submission went through. It counts once."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原提交已成功，只计一次。"
+            "value": "提交成功，只计一次。"
           }
         }
       }
@@ -1753,13 +1736,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run changed since you started. Refresh before trying again."
+            "value": "The route just changed. Refresh first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局在你操作期间发生了变化，请先刷新再操作。"
+            "value": "路线刚刚有变化，请先刷新。"
           }
         }
       }
@@ -1770,13 +1753,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run changed"
+            "value": "Route changed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局已变化"
+            "value": "路线有变化"
           }
         }
       }
@@ -1787,13 +1770,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This try wasn't counted. Trying again counts as a new submission."
+            "value": "This submission didn’t go through. You can submit again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器记录这次尝试未完成。再次尝试是一次新的提交。"
+            "value": "这次没有提交成功，可以重新提交。"
           }
         }
       }
@@ -1804,13 +1787,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not recorded"
+            "value": "Not submitted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未记录"
+            "value": "没有提交成功"
           }
         }
       }
@@ -1821,13 +1804,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your submission isn't confirmed yet. That doesn't mean it failed, and it won't be sent twice."
+            "value": "Waiting for confirmation. It won’t be sent twice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器还没有确认这次提交。这不是失败，也不会重复提交。"
+            "value": "正在等待确认，不会重复提交。"
           }
         }
       }
@@ -1855,13 +1838,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get your location again, or scan the code on site. This isn't a cheating verdict."
+            "value": "Locate again, or scan the code on site."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新获取定位，或使用现场扫码。此结果不是作弊判定。"
+            "value": "请重新定位，或扫现场的码。"
           }
         }
       }
@@ -1872,13 +1855,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can check this run's appeal eligibility and submit a reason. No appeal has been submitted yet."
+            "value": "If you are on site, you can appeal."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可读取原局申诉资格并提交理由；当前尚未提交申诉。"
+            "value": "如果你就在现场，可以申诉。"
           }
         }
       }
@@ -1889,13 +1872,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify on site again as prompted. There is no online appeal for this result."
+            "value": "Try again on site. This result can’t be appealed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请按提示重新现场核验；此结果没有在线申诉入口。"
+            "value": "请到现场再试一次。这次结果不能申诉。"
           }
         }
       }

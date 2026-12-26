@@ -14,6 +14,11 @@ import SwiftUI
     @Binding var showReportIssue: Bool
     @Environment(\.cityRetention) private var retention
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The clocks in a row; under each other at accessibility sizes.
+    private var clockLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @State private var overlay: FestivalOverlay?
     @State private var festivalLine: String?
     @State private var clocks: [CharacterRpgClock] = []
@@ -64,13 +69,14 @@ import SwiftUI
                         .accessibilityIdentifier("play.offline.banner")
                 }
                 if headsUp.triggersPaused {
-                    Label("play.headsUp.paused", systemImage: "car.fill").font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                    Label { Text("play.headsUp.paused") } icon: { Image(systemName: "car.fill").foregroundStyle(.orange) }
+                        .font(.footnote.weight(.semibold))
                         .accessibilityIdentifier("play.headsUp.paused")
                 }
                 if !shown.isEmpty {
-                    HStack(spacing: 12) {
+                    clockLayout {
                         ForEach(shown) { PlayClockRing(clock: $0) }
-                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     }
                     .accessibilityIdentifier("play.clocks")
                 }
@@ -154,7 +160,7 @@ import SwiftUI
                     .rotationEffect(.degrees(-90))
             }
             .frame(width: 18, height: 18)
-            Text(verbatim: clock.label).font(.caption).lineLimit(1)
+            Text(verbatim: clock.label).font(.caption).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: clock.label))
@@ -187,6 +193,7 @@ struct PlayReportIssueContext: Equatable {
 
     private enum Phase: Equatable { case editing, sending, received, failed(String?) }
 
+    @Environment(\.locale) private var locale
     @State private var category: PostGameFeedbackCategory = .place
     @State private var text = ""
     @State private var phase: Phase = .editing
@@ -264,7 +271,7 @@ struct PlayReportIssueContext: Equatable {
         } catch is CancellationError {
             phase = .editing
         } catch {
-            phase = .failed((error as? CityRetentionFailure)?.serverMessage)
+            phase = .failed(PlayServerText.shown((error as? CityRetentionFailure)?.serverMessage, locale: locale))
         }
     }
 }
