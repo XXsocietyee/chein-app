@@ -501,7 +501,7 @@ struct DeregisterScreen: View {
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the host of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
                 }
             }
-            .padding(.horizontal, CheinSpace.side * 2)
+            // The rows start at the edge of the heading, as in the HTML; the card has the side margin.
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.s + 2)
             Button {
