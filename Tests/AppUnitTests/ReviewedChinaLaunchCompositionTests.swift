@@ -898,7 +898,7 @@ import XCTest
         // g-partials owner item: the player TEAM backpack command is a reviewed player write.
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/command"))
         XCTAssertTrue(try XCTUnwrap(composition.playerWriteGrant(player)).play.paths.contains("api/game/session/command"))
-        // Only a TEAM item command body passes (PlayTeamItemCommandBody); valid bodies are covered by the team-command test.
+        // Only an exact TEAM item, director or player command body passes; valid bodies are covered by their own tests.
         await assertClosed { try await transport.send(self.jsonRequest(player.baseURL.appendingPathComponent("api/game/session/command"), #"{"activityId":41,"type":"ITEM_USE"}"#, token: token)) }
         // R12: the player's own journey reads.
         for path in ["api/registration/my-joined", "api/play/my-completed"] {
@@ -1584,6 +1584,51 @@ import XCTest
         // The TEAM item command stays open; a director body never rides on it.
         await assertSent(h, jsonRequest(url, #"{"action":"ITEM_USE","activityId":41,"expectedRevision":3,"nodeId":null,"payload":{"contentId":"tea"},"requestId":"pg-theme-abc12345"}"#,
                                         token: h.player.session.token), "api/game/session/command", "ITEM_USE")
+    }
+
+    // MARK: the player's own commands of 本局线索
+
+    func testPlayerGateAdmitsTheFiveOwnCommandsExactly() async throws {
+        let h = try directorHarness()
+        let path = "api/game/session/command", token = h.player.session.token
+        let url = h.player.baseURL.appendingPathComponent(path)
+        let photo = h.player.baseURL.appendingPathComponent("synthetic.jpg").absoluteString
+        let samples: [(PlayPlayerCommand.Action, [String: PlayWireValue])] = [
+            (.confirmRole, [:]), (.choice, ["choiceId": .string("choice-a")]), (.hint, ["level": .integer(1)]), (.reveal, [:]),
+            (.submit, ["taskCode": .string("task-a"), "evidenceUrls": .array([.string(try PlayPlayerCommand.textEvidence("钟楼"))])]),
+            (.submit, ["taskCode": .string("task-a"), "evidenceUrls": .array([.string(photo)])])
+        ]
+        XCTAssertEqual(Set(samples.map { $0.0 }), Set(PlayPlayerCommand.Action.allCases))
+        for (action, payload) in samples {
+            let label = action.rawValue
+            let command = try PlayPlayerCommand(activityID: 41, nodeID: action == .confirmRole ? nil : 7, requestID: "player-gate-1",
+                                                expectedRevision: 3, action: action, payload: payload)
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+            let body = String(decoding: try encoder.encode(command.json), as: UTF8.self)
+            await assertSent(h, jsonRequest(url, body, token: token), path, label)
+            // The app's own client under the Release play capabilities sends the same request.
+            let before = h.recorder.paths.count
+            _ = try? await h.service.playerCommand(command, token: token)
+            XCTAssertEqual(h.recorder.paths.count, before + 1, label)
+            let changes: [(String, String)] = [
+                (#""activityId":41"#, #""activityId":"41""#), (#""activityId":41"#, #""activityId":41,"perspective":"PLAYER""#),
+                (#""activityId":41"#, #""activityId":41,"activityId":41"#), (#""action":"\#(action.rawValue)""#, #""action":"UNKNOWN_ACTION""#),
+                (#","requestId":"player-gate-1""#, ""), (#""requestId":"player-gate-1""#, #""requestId":"\#(String(repeating: "a", count: 9_000))""#)
+            ]
+            for (old, new) in changes {
+                let bad = body.replacingOccurrences(of: old, with: new)
+                XCTAssertNotEqual(bad, body, "\(label) \(old)")
+                await assertNotSent(h, jsonRequest(url, bad, token: token), "\(label) \(new.prefix(60))")
+            }
+            var plain = jsonRequest(url, body, token: token)
+            plain.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+            await assertNotSent(h, plain, "\(label) not JSON")
+            var query = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            query.queryItems = [URLQueryItem(name: "activityId", value: "41")]
+            await assertNotSent(h, jsonRequest(try XCTUnwrap(query.url), body, token: token), "\(label) query on the POST")
+        }
+        await assertNotSent(h, jsonRequest(url, #"{"action":"PLAYER_SUBMIT","activityId":41,"expectedRevision":3,"nodeId":7,"payload":{"evidenceUrls":["https:\/\/other.example.test\/a.jpg"],"taskCode":"task-a"},"requestId":"player-gate-1"}"#,
+                                           token: token), "photo address of another host")
     }
 
     private func assertClosed(_ body: () async throws -> some Any) async {
