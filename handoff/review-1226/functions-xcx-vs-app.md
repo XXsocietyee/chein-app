@@ -4,14 +4,35 @@ Review 1226, reading job. Mini-program: chengyin origin/master (folder chengyinh
 
 Status: THERE, PARTLY (what is missing), MISSING (searched terms given), CLOSED (switch named). Ordered by how often a normal user needs it (freq 1 = daily .. 5 = rare), MISSING before PARTLY at equal frequency.
 
-Sections done: G-merchant. Not yet done: A-main, B-play, C-activity-publish-topic, D-club, E1-member, E2-member-A, F-im-account-coop.
+Sections done: E1-member, G-merchant. Not yet done: A-main, B-play, C-activity-publish-topic, D-club, E2-member-A, F-im-account-coop.
 
 ## 1. PARTLY and MISSING
 
 | freq | function | who | mini-program file:line | server path | app page where it belongs / what exists | status | smallest thing to build | lead | conf | group |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 3 | View my role card for a theme (attributes, RPG stats), refresh; reached from participation detail/list "我的角色卡" (PD wxml:67) | player | character/index.js:47-69 | GET /api/play/character | character → live opens participation-list (L16Growth/L16Chrome.swift:105-111); CharacterPage.swift:100-101 "live app never shows this page"; list/detail rows preview-only (L12Passes/ParticipationListScreen.swift:233-235, ParticipationDetailScreen.swift:292-300) | MISSING | No live read in any CheinData adapter. Old App/CharacterCardReadbackView.swift + Core/CharacterCardReadback.swift:344 exist (used by old App/ActivityDetailView.swift:772); smallest: add `character(topicID)` to L16GrowthData backed by CharacterCardReadback and show the row in live participation detail. searched: api/play/character, 角色卡, character, CharacterCard in App/Core/CheinUI | ui-1 | CERTAIN | E1-member |
+| 4 | Share my invite link (inviter=my id) to bring friends | player | myinvite/myinvite.js:22-26 (share menu) | – (path pages/index/index?inviter=) | adapter builds it (App/CheinDataL16GrowthLive.swift:159) but no CheinUI page reads `inviteLink` (only L16GrowthData.swift:278); invite page has no share button (InvitePage.swift:120-121); 我 "邀请好友" sheet shows a fixture code (L01Frame/Shell.swift playerCodeSheet, L01Fixtures.playerCode) | MISSING | Add a share button on invite (or 我 → 邀请好友) that shares `inviteLink`. Old App/SocialInviteHistoryView.swift:18-36 had it. searched: inviter=, inviteLink, 邀请好友, Invite friends | ui-1 | LIKELY | E1-member |
 
 ## 2. Pages
+
+### E1-member
+
+- subpackageMember/free-explore/index — functions 7: THERE 0 / PARTLY 0 / MISSING 0 / CLOSED 7
+- subpackageMember/character/index — functions 1: THERE 0 / PARTLY 0 / MISSING 1 / CLOSED 0
+- subpackageMember/orient-score/index — functions 9: all left out (Orienteering game scoring, out of scope by decision; recorded in the appendix)
+- subpackageMember/invoice/index — functions 3: THERE 3 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/invoice-detail/index — functions 3: THERE 3 / PARTLY 0 / MISSING 0 / CLOSED 0 (withdraw from detail counted in row 19)
+- subpackageMember/invoice-apply/index — functions 4: THERE 4 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/invoice-titles/index — functions 3: THERE 3 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/invoice-title-edit/index — functions 2: THERE 2 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/complaint/index — functions 2: THERE 2 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/coupon-wallet/index — functions 2: THERE 2 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/coupon-qr/index — functions 1: THERE 1 / PARTLY 0 / MISSING 0 / CLOSED 0
+- subpackageMember/coupon/coupon — functions 4: THERE 0 / PARTLY 0 / MISSING 0 / CLOSED 4
+- subpackageMember/mycanyu/mycanyu — functions 9: THERE 6 / PARTLY 0 / MISSING 0 / CLOSED 3 (role-card, score and free-explore entries counted in rows 1, 8, 9)
+- subpackageMember/mycanyuinfo/mycanyuinfo — functions 1: THERE 1 / PARTLY 0 / MISSING 0 / CLOSED 0 (same detail component as mycanyu)
+- subpackageMember/myinvite/myinvite — functions 2: THERE 1 / PARTLY 0 / MISSING 1 / CLOSED 0
+- Total 53: THERE 28 / PARTLY 0 / MISSING 11 / CLOSED 14
 
 ## 3. Merchant tools (merchants may stay in the mini-program)
 
@@ -125,6 +146,12 @@ Abbreviations used below:
 
 ## 4. CLOSED
 
+### E1-member
+
+- Free-explore entitlement: view, reserve, cancel, swap merchant, merchant reviews, refund quote (rows 1-7) — `freeExploreBundleReadApproval` never issued (+ `bundleApprovals = .closed`) — App/AppCompositionRoot.swift:133,136; App/BundleComposition.swift:59; also CheinUnservedFeature.moneyExtras — CheinUI/Sources/CheinRoute/CheinUnservedFeature.swift:33, used App/BundleCommerceMount.swift:97; reservation write also Core/FreeExploreLaunchService.swift:40
+- Merchant published coupons: list, detail, stats, stop (rows 38-41) — PlayerLaunch.merchantCenterEnabled (false in Release) — Core/PlayerLaunch.swift:13; stop also ReviewedAreaSwitch.merchantWrites — App/ReviewedAreaSwitch.swift:39 (see App/ReviewedPlayerWriteLeases.swift:1007-1013)
+- Node-owner scan/verify and counts, edit merchant sign-up, open merchant template in participation detail (rows 48-50) — PlayerLaunch.merchantCenterEnabled — Core/PlayerLaunch.swift:13 (LIKELY: the CheinUI states exist only in previews)
+
 ### G-merchant
 
 - All merchant-center functions (rows 1-20, 23, 27-68) — `PlayerLaunch.merchantCenterEnabled` (false in Release) — Core/PlayerLaunch.swift:13. It is checked at App/MPReviewedPageScreen.swift:62 (MP links), App/MPParityKit.swift:170, App/QuestifyApp.swift:557 (`merchant-home` workbench), App/CheinDataL15SettingsLive.swift:79 (the settings row goes to `merchant-intro`) and Core/PlayerLaunch.swift:77-81 (deep links, push, scan, staff invitations).
@@ -138,9 +165,17 @@ Abbreviations used below:
 - B-play: not reviewed in this run.
 - C-activity-publish-topic: not reviewed in this run.
 - D-club: not reviewed in this run.
-- E1-member: not reviewed in this run.
 - E2-member-A: not reviewed in this run.
 - F-im-account-coop: not reviewed in this run.
+### E1-member
+
+- Left out as buying: free-explore catalog/purchase receipt (free-explore/index.js:145-157, /api/free-explore/bundle/catalog, /order/receipt).
+- Rows 20, 27, 30, 32 (result lookups) judged from the shared InvoiceLaunchPresentation "unknown" states; did not trace each to /api/invoice/request or /titles/request inside Core.
+- Rows 48-50: did not confirm in MP code that these show only for merchant/node-owner registrations; inferred from showOrderStats (info.status==1) and target pages.
+- Row 53: did not check whether 我 → 关于 (L01Me.swift:384) is shown for live accounts; its sheet uses fixture text either way.
+- Orient-score rows: City Orienteering HTML itself is behind CheinCityGames.previewBuild (CheinUI/Sources/CheinRoute/CheinCityGames.swift:16); rounds may still come from mini-program play. Did not check the old App OrientScoreView is reachable through any CheinUI bridge besides App/MPReviewedPageScreen.swift:1061 (mini-program deep links).
+- Did not run the app; reachability judged from code only.
+
 ### G-merchant
 
 - Field-by-field parity inside the DEBUG/TEST-only native merchant screens was not checked. Every function behind the gate is CLOSED, so it was not needed for status.
@@ -150,4 +185,64 @@ Abbreviations used below:
 
 
 ## Appendix: full rows per group (THERE rows included)
+
+### E1-member
+
+Paths: MP = chengyinhub-xcx/subpackageMember/ (master; this group has no promo-only taps in promo-only-taps.txt). PD = components/scene-member-participation-detail/index.* (shared by mycanyu and mycanyuinfo). App: CheinUI/Sources/..., live adapters in App/.
+
+| # | function | who | mini-program file:line | server path | app page id + file:line (live adapter file:line) | status | what is missing / smallest thing to build | lead | conf | freq |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | See my free-explore entitlement: units, validity, reservations, after-sales cases (also the "自由探索权益" entry in participation detail, PD wxml:64) | player | free-explore/index.js:124-128 | GET /api/free-explore/bundle/order | no CheinUI page (CheinLink "free-explore" only in previews, L12Passes/ParticipationDetailScreen.swift:301-303); old App entry App/ProfileOrdersView.swift:696-698 needs `freeExploreBundleReadApproval` | CLOSED | Built in App/Bundle*.swift but never switched on: approval defaults nil (App/AppCompositionRoot.swift:133), `bundleApprovals = .closed` (:136), bundles listed under CheinUnservedFeature.moneyExtras | | CERTAIN | 3 |
+| 2 | Reserve a unit: pick store, date, time, confirm | player | free-explore/index.js:341-372 | POST /api/free-explore/bundle/reservation | App/BundleReserveWindowView.swift (unmounted) | CLOSED | as row 1; also `permitsReservationDispatch` false (Core/FreeExploreLaunchService.swift:40) | | CERTAIN | 3 |
+| 3 | Cancel a reservation, normal or with the monthly free cancel (quote then cancel) | player | free-explore/index.js:256-280 | GET /api/free-explore/bundle/reservation/{id}/cancel-quote, POST .../cancel | App/BundleCancelView.swift, App/BundleCancelCanceler.swift (unmounted) | CLOSED | as row 1 | | CERTAIN | 4 |
+| 4 | Swap to another merchant when the merchant has left | player | free-explore/index.js:296-325 | GET /api/free-explore/bundle/exit-options, POST /api/free-explore/bundle/exit-decision | App/BundleExitSwapView.swift (unmounted) | CLOSED | as row 1 | | CERTAIN | 5 |
+| 5 | Read a used merchant's public reviews, load more | player | free-explore/index.js:165-195 | POST /api/merchant/public-home, POST /api/merchant/reviews/public | App/BundleCommerceMount.swift:51 (.review, unmounted) | CLOSED | as row 1 | | CERTAIN | 4 |
+| 6 | Write a review (1-5 stars, 2-1000 chars) of a merchant used through the bundle | player | free-explore/index.js:205-222 | POST /api/merchant/reviews/create | App/BundleCommerceMount.swift:854 (unmounted) | CLOSED | as row 1 | | CERTAIN | 4 |
+| 7 | See refundable amount of the bundle | player | free-explore/index.js:248-251 | GET /api/free-explore/bundle/order/refund-quote | App/BundleRefundQuoteView.swift (unmounted) | CLOSED | as row 1 | | CERTAIN | 5 |
+| 8 | View my role card for a theme (attributes, RPG stats), refresh; reached from participation detail/list "我的角色卡" (PD wxml:67) | player | character/index.js:47-69 | GET /api/play/character | character → live opens participation-list (L16Growth/L16Chrome.swift:105-111); CharacterPage.swift:100-101 "live app never shows this page"; list/detail rows preview-only (L12Passes/ParticipationListScreen.swift:233-235, ParticipationDetailScreen.swift:292-300) | MISSING | No live read in any CheinData adapter. Old App/CharacterCardReadbackView.swift + Core/CharacterCardReadback.swift:344 exist (used by old App/ActivityDetailView.swift:772); smallest: add `character(topicID)` to L16GrowthData backed by CharacterCardReadback and show the row in live participation detail. searched: api/play/character, 角色卡, character, CharacterCard in App/Core/CheinUI | ui-1 | CERTAIN | 3 |
+| 9 | Pick one of my current orienteering rounds to see its scoring | player | orient-score/index.js:60-85 | GET /api/play/orient/session/current | orient-score → participation-list (L16Chrome.swift:110-111); "定向成绩" row preview-only (ParticipationDetailScreen.swift:292-300) | OUT (Orienteering, left out by decision) | No CheinData adapter calls orient/scoring. Old App/OrientScoreView.swift (OrientScoreDeepLinkScreen :766) has it but is not reached from CheinUI. Smallest: live route orient-score → OrientScoreDeepLinkScreen from participation detail. searched: orient/scoring, orient/session/current, 定向成绩, OrientScore | games | CERTAIN | 3 |
+| 10 | View round score: entries, total, appeal states | player | orient-score/index.js:89-91 | GET /api/orient/scoring/session/{id} | as row 9 | OUT (Orienteering, left out by decision) | as row 9 (L19Games/L19Sheets.swift:158 links "orient-score" from the HTML-game menu only). searched: as row 9 | games | CERTAIN | 3 |
+| 11 | View this round's leaderboard | player | orient-score/index.js:103-117 | GET /api/orient/scoring/session/{id}/leaderboard | as row 9; old App/MPGap/PlayRoam/PlayCompanionBoardView.swift:11 not in CheinUI | OUT (Orienteering, left out by decision) | as row 9. searched: scoring/session leaderboard, 看本场榜单 | games | CERTAIN | 3 |
+| 12 | Sync passed tasks into the score | player | orient-score/index.js:254,294-313 | POST /api/orient/scoring/session/{id}/sync | as row 9 (lease exists App/ReviewedOrientScoreReviewLease.swift:17) | OUT (Orienteering, left out by decision) | as row 9. searched: scoring .../sync, 同步已通过任务 | games | CERTAIN | 4 |
+| 13 | Settle the round | player | orient-score/index.js:255,294-313 | POST /api/orient/scoring/session/{id}/settle | as row 9 | OUT (Orienteering, left out by decision) | as row 9. searched: scoring .../settle, 结算本局 | games | CERTAIN | 4 |
+| 14 | Appeal one score entry or a missed task (node id), reason 1-500 | player | orient-score/index.js:256,266-280 | POST /api/orient/scoring/appeal | as row 9 (old App/OrientScoreReviewSection.swift:110); my appeals list only is THERE in appeal page (App/CheinDataL16GrowthLive.swift:277) | OUT (Orienteering, left out by decision) | as row 9: no way to file a new score appeal. searched: scoring/appeal, 申诉这一条, 申诉漏记任务 | games | CERTAIN | 4 |
+| 15 | Raise a score dispute | player | orient-score/index.js:262,266-313 | POST /api/orient/scoring/dispute | as row 14 | OUT (Orienteering, left out by decision) | as row 9. searched: scoring/dispute, 提出成绩争议 | games | CERTAIN | 5 |
+| 16 | Ask for a manual check when a write result is unknown | player | orient-score/index.js:179-205 | POST /api/orient/scoring/session/{id}/recovery | as row 9 | OUT (Orienteering, left out by decision) | as row 9. searched: scoring .../recovery, 请人工核对 | games | CERTAIN | 5 |
+| 17 | Look up the result of an unconfirmed score write | player | orient-score/index.js:141-155 | GET /api/orient/scoring/receipt | as row 9 | OUT (Orienteering, left out by decision) | as row 9. searched: scoring/receipt, 查看结果 | games | LIKELY | 5 |
+| 18 | List my invoice applications, filter by status | player | invoice/index.js:42,56 | /api/invoice/list | invoice-list L14Wallet/L14Invoices.swift:52,66 (App/CheinDataL14WalletLive.swift:38) | THERE | | | CERTAIN | 4 |
+| 19 | Withdraw a submitted application (list and detail) | player | invoice/index.js:89; invoice-detail/index.js:23 | /api/invoice/cancel | L14Invoices.swift:117,500 (CheinDataL14WalletLive.swift:105) | THERE | | | CERTAIN | 5 |
+| 20 | Check result of an unconfirmed application | player | invoice/index.js:62 | /api/invoice/request | L14Invoices.swift:54 (InvoiceLaunchPresentation via CheinDataL14WalletLive.swift:38) | THERE | | | LIKELY | 5 |
+| 21 | View application detail (title, tax no, issuer, invoice no, reject reason, orders) | player | invoice-detail/index.wxml:19-48 | /api/invoice/detail | invoice-detail L14Invoices.swift:371-453 (CheinDataL14WalletLive.swift:51) | THERE | | | CERTAIN | 4 |
+| 22 | Re-apply after rejection | player | invoice-detail/index.js:32 | – | L14Invoices.swift:399 | THERE | | | CERTAIN | 5 |
+| 23 | Contact support about an invoice | player | invoice-detail/index.wxml:56 (WeChat contact) | – | L14Invoices.swift:505, L14Sheets.swift:88-98 (phone/e-mail/feedback) | THERE | | | CERTAIN | 5 |
+| 24 | Pick invoice title in apply (or add one when none) | player | invoice-apply/index.js:44,118,126 | /api/invoice/titles | invoice-apply L14Invoices.swift:199 | THERE | | | CERTAIN | 4 |
+| 25 | Pick eligible orders grouped by issuer, select all per issuer | player | invoice-apply/index.js:52,83,97 | /api/invoice/orders/eligible | L14Invoices.swift:292 | THERE | | | CERTAIN | 4 |
+| 26 | Submit invoice application (max 50 orders) | player | invoice-apply/index.js:127 | /api/invoice/apply | L14Invoices.swift:165-172 (CheinDataL14WalletLive.swift:70) | THERE | | | CERTAIN | 4 |
+| 27 | Check result of an unconfirmed apply from the apply page | player | invoice-apply/index.js:165 | /api/invoice/request | L14Invoices.swift:153,187 ("unknown") | THERE | | | LIKELY | 5 |
+| 28 | List invoice titles | player | invoice-titles/index.js:22 | /api/invoice/titles | invoice-titles L14Invoices.swift:554 | THERE | | | CERTAIN | 5 |
+| 29 | Delete an invoice title | player | invoice-titles/index.js:45 | /api/invoice/titles/delete | L14Invoices.swift:633 (CheinDataL14WalletLive.swift:97) | THERE | | | CERTAIN | 5 |
+| 30 | Check unconfirmed title save (titles list) | player | invoice-titles/index.js:28 | /api/invoice/titles/request | L14Invoices.swift:589 ("unknown") | THERE | | | LIKELY | 5 |
+| 31 | Add or edit a title: company/personal, name, tax no, set default | player | invoice-title-edit/index.js:67,72,73 | /api/invoice/titles/save | invoice-title-edit L14Invoices.swift:642-820 (CheinDataL14WalletLive.swift:81) | THERE | | | CERTAIN | 5 |
+| 32 | Check unconfirmed title save (edit page) | player | invoice-title-edit/index.js:105 | /api/invoice/titles/request, /titles/save-request | L14Invoices.swift:815 | THERE | | | LIKELY | 5 |
+| 33 | File a complaint: pick event and type, reason, contact | player | complaint/index.js:165,297-322 | /api/coop/complaint/topics, /api/coop/complaint/report | complaint L16Growth/ComplaintPage.swift:78,119 (App/CheinDataL16GrowthLive.swift:319,349; App/WP06ComplaintWrite.swift:12) | THERE | | | CERTAIN | 5 |
+| 34 | See my complaint progress and handling note, refresh | player | complaint/index.js:217-249 | /api/coop/complaint/mine | ComplaintPage.swift:80,102 (CheinDataL16GrowthLive.swift:336) | THERE | | | CERTAIN | 5 |
+| 35 | List my coupons with tabs all/unused/used/expired | player | components/cy/scene-game-coupon-wallet/index.js:144,165 | /api/coupon/myrecvlist | coupon-wallet L13Orders/CouponViews.swift:5-170 (App/CheinDataL13OrdersLive.swift:217) | THERE | | | CERTAIN | 3 |
+| 36 | Open map/navigation to a coupon's shop | player | scene-game-coupon-wallet/index.js:174 | – | CouponViews.swift:156-158 | THERE | | | CERTAIN | 4 |
+| 37 | Show live QR redemption code (token refresh, used-status polling) | player | coupon-qr/index.js:245,442 | /api/coupon/qr-token, /api/coupon/status | coupon-detail CouponViews.swift:174-260 (CheinDataL13OrdersLive.swift:243; App/ReviewedPlayerWriteLeases.swift:1788) | THERE | | | CERTAIN | 3 |
+| 38 | Merchant: list my published coupons | merchant | coupon/coupon.js:166 | /api/coupon/mypublishlist (scope MERCHANT) | published-coupons L13Orders/L13PublishedCoupons.swift:131-134 shows "unavailable" live | CLOSED | merchant center off in Release: PlayerLaunch.merchantCenterEnabled | | CERTAIN | 3 |
+| 39 | Merchant: open a published coupon's detail | merchant | coupon/coupon.wxml:16,45 | – | as row 38 | CLOSED | as row 38 | | CERTAIN | 4 |
+| 40 | Merchant: claim/redeem statistics | merchant | coupon/coupon.js:221 | /api/merchant/coupon-summary | as row 38 (old App/CouponPageSummary.swift fixture-only) | CLOSED | as row 38 | | CERTAIN | 4 |
+| 41 | Merchant: stop issuing a coupon | merchant | coupon/coupon.js:245-266 | /api/coupon/stop | as row 38 | CLOSED | PlayerLaunch.merchantCenterEnabled and ReviewedAreaSwitch.merchantWrites | | CERTAIN | 5 |
+| 42 | List my participations, filter all/not started/in progress/done | player | mycanyu/mycanyu.js:175,203 | /api/registration/my-joined | participation-list L12Passes/ParticipationListScreen.swift:62,95 (App/CheinDataL12PassesLive.swift:274) | THERE | | | CERTAIN | 2 |
+| 43 | Open participation detail | player | mycanyu/mycanyu.js:209; PD index.js:353 | /api/registration/info | participation-detail ParticipationDetailScreen.swift:67 (CheinDataL12PassesLive.swift:292) | THERE | | | CERTAIN | 2 |
+| 44 | View sign-up voucher | player | mycanyu/mycanyu.js:216 | – (opens signup) | ParticipationListScreen.swift:221-223 → ticket-detail | THERE | | | CERTAIN | 3 |
+| 45 | Start the game from a participation | player | PD index.js:231-244 | – (opens play) | ParticipationDetailScreen.swift:416-432 → play-session | THERE | | | CERTAIN | 2 |
+| 46 | Cancel participation (cancel, or cancel-refund for paid) | player | PD index.js:567-637 | /api/registration/cancel, /api/registration/cancel-refund | ParticipationDetailScreen.swift:381-395 → order-detail (App/CheinDataL13OrdersLive.swift:85-94; Core/OrderLifecycleCoordinator.swift:9-10) | THERE | | | CERTAIN | 4 |
+| 47 | Contact support from participation | player | PD index.wxml:141 (WeChat contact) | – | ParticipationDetailScreen.swift:378-379 | THERE | | | CERTAIN | 5 |
+| 48 | Node owner: pending/verified counts and scan to verify a player's code | merchant | PD index.wxml:74,122; index.js:272-293 | /api/verify/groupcode/redeem, /api/registration/scan_qr_code, /scan_dynamic_code, /api/coupon/verification | ParticipationDetailScreen.swift:323-325,418-423 ("host" state, never set live :73) | CLOSED | merchant center off: PlayerLaunch.merchantCenterEnabled | | LIKELY | 3 |
+| 49 | Merchant: edit own merchant sign-up (去修改) | merchant | PD index.js:671-673 | – (opens topic/merchantapply mode=1) | ParticipationDetailScreen.swift:425-428 ("modify" state, never set live) | CLOSED | PlayerLaunch.merchantCenterEnabled | | LIKELY | 5 |
+| 50 | Merchant: open the merchant template of this participation | merchant | PD index.js:266-268 | – (opens templatedetail scope=my) | none in live record (CheinDataL12PassesLive.swift:409-438 has no templateId) | CLOSED | PlayerLaunch.merchantCenterEnabled | | LIKELY | 5 |
+| 51 | Open one participation by link (mycanyuinfo?id=) | player | mycanyuinfo/mycanyuinfo.wxml:10 | /api/registration/info | App/MPParityDeepLinkEntry.swift:478-479 → participation-detail | THERE | | | CERTAIN | 4 |
+| 52 | View invite history with reward per invitee, load more | player | subpackageA/components/scene-member-invite-history/index.js:250,390; wxml:64 | /api/user/invite_list, /api/user/points/list | invite L16Growth/InvitePage.swift:67,94 (App/CheinDataL16GrowthLive.swift:169) | THERE | | | CERTAIN | 4 |
+| 53 | Share my invite link (inviter=my id) to bring friends | player | myinvite/myinvite.js:22-26 (share menu) | – (path pages/index/index?inviter=) | adapter builds it (App/CheinDataL16GrowthLive.swift:159) but no CheinUI page reads `inviteLink` (only L16GrowthData.swift:278); invite page has no share button (InvitePage.swift:120-121); 我 "邀请好友" sheet shows a fixture code (L01Frame/Shell.swift playerCodeSheet, L01Fixtures.playerCode) | MISSING | Add a share button on invite (or 我 → 邀请好友) that shares `inviteLink`. Old App/SocialInviteHistoryView.swift:18-36 had it. searched: inviter=, inviteLink, 邀请好友, Invite friends | ui-1 | LIKELY | 4 |
 
