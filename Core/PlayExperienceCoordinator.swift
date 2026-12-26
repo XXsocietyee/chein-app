@@ -650,7 +650,7 @@ public struct PlayCompletionReview: Equatable {
     public func reviewRefusal(nodeID: Int, evidence: PlayCompletionEvidence? = nil) -> PlayReviewRefusal? {
         guard service.enabled.contains(.classicCompletion) else { return .disabled }
         guard let snapshot, loadedSession != nil else { return unresolved ? .unresolved : .sessionUnavailable }
-        let arrivesFirst = snapshot.visibleNodes.first { $0.id == nodeID }.map { arrivesFirst($0, evidence: evidence) } ?? false
+        let arrivesFirst = snapshot.visibleNodes.first { $0.id == nodeID }.map { self.arrivesFirst($0, evidence: evidence) } ?? false
         if let refusal = PlayReviewRefusal.station(nodeID: nodeID, in: snapshot, mode: gameplayMode,
                                                   advancedReady: advancedReadyNodeIDs.contains(nodeID) || arrivesFirst) { return refusal }
         if unresolved { return .unresolved }
