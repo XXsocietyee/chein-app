@@ -78,6 +78,22 @@ class Growth(unittest.TestCase):
         self.assertIn('phase == "normal" && live != nil && live?.badgeCount == nil', self.page)
         self.assertIn('} else if phase == "error" || badgesUnread {', self.page)
 
+    def test_a_refusal_drops_the_earlier_account(self) -> None:
+        self.assertIn('guard data.isSignedIn else { live = nil; phase = "signed-out"; return }', self.page)
+        self.assertIn("if !L16Network.keepsPage(message) { live = nil }", self.page)
+        board = self.page[self.page.index("struct LeaderboardPage"):]
+        load = block(board, "private func loadLive(")
+        self.assertLess(load.index("guard data.isSignedIn"), load.index("liveBoards[liveKey] == nil"))
+        self.assertIn("if !L16Network.keepsPage(message) { liveBoards = [:] }", load)
+
+
+class Appeals(unittest.TestCase):
+    def test_reputation_is_named_only_after_the_server_said_it(self) -> None:
+        page = read(L16 / "AppealPage.swift")
+        self.assertIn("L16Live.data == nil || liveRestricted != nil", page)
+        self.assertRegex(page, r"if knowsReputation \{\s*L16DotStatus\(")
+        self.assertIn("current: knowsReputation && !restricted)", page)
+
 
 if __name__ == "__main__":
     unittest.main()
