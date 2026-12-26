@@ -136,7 +136,13 @@ class JourneySettleLiveTests(unittest.TestCase):
         page = code(PAGE)
         self.assertIn('L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() }', page)
         back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
-        self.assertIn('if live == .notFinished { reload() }', back)
+        self.assertIn('if live == .notFinished { Task { await refreshResult() } }', back)
+        # A read again that fails keeps the page and says so once; it never becomes the error page.
+        self.assertIn('return Self.shown(run.l05Live, unfinished: unfinished)', page)
+        again = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('刷新失败，请重试', again)
+        self.assertLess(again.index('!Task.isCancelled, unfinished'), again.index('刷新失败'))
+        self.assertIn('unfinished = false', page.split('private func open(epoch: Int) {', 1)[1].split('\n    }', 1)[0])
         # Never a second read beside one on its way.
         pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
         self.assertIn('if run.l05Live == .notFinished { run.l05Load() }', pull)

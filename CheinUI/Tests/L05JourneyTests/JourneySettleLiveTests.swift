@@ -224,6 +224,20 @@ struct JourneySettleLiveTests {
         #expect(!Page.waitsForResult(.signedOut))
     }
 
+    /// A pull whose read fails keeps 这一局还没结束; a first read that fails is still the error page.
+    @Test func aFailedPullKeepsTheUnfinishedPage() {
+        typealias Page = JourneySettleLivePage
+        #expect(Page.shown(.failed, unfinished: true) == .notFinished)
+        #expect(Page.shown(.loading, unfinished: true) == .notFinished)
+        #expect(Page.shown(.failed, unfinished: false) == .failed)
+        #expect(Page.shown(.loading, unfinished: false) == .loading)
+        // Every real answer replaces the page.
+        let ready = L05SettleLive.ready(L05SettleContent(title: "外滩夜行"))
+        for answer in [ready, .signedOut, .gone, .missing, .notFinished] {
+            #expect(Page.shown(answer, unfinished: true) == answer)
+        }
+    }
+
     @Test func noWayInToABoardThatCannotBeRead() {
         #expect(!JourneySettleLivePage.hasBoard(L05SettleRank()))
         #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.everyone], scope: .everyone)))
