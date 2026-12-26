@@ -23,6 +23,7 @@ struct RoamMapPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mode: String?
     @Namespace private var mapTabs
@@ -182,6 +183,11 @@ struct RoamMapPage: View {
             guard state == "team-invite-open", !inviteSeeded, !isLive else { return }
             inviteSeeded = true
             inviteOpen = true
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings: 开启定位后 goes away once the permission is on.
+            guard phase == .active, mode == "no-permission", let data = L03Wire.data, data.locationAllowed else { return }
+            mode = "normal"
         }
         .task {
             guard isLive, !liveStarted else { return }
@@ -367,7 +373,9 @@ struct RoamMapPage: View {
                     confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
                         if let data = L03Wire.data {
                             Task {
-                                if await data.requestLocation() { mode = "normal" }
+                                // Allowed, even when the first position did not come in time.
+                                let located = await data.requestLocation()
+                                if located || data.locationAllowed { mode = "normal" }
                             }
                         } else {
                             mode = "normal"

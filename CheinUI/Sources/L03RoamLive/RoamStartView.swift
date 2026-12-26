@@ -9,6 +9,7 @@ struct RoamStartPage: View {
     var topicID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var picked = 0
     @State private var record = true
@@ -57,6 +58,11 @@ struct RoamStartPage: View {
                 picked = pick
                 chrome.preferredPick = nil
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings: the permission may have changed there, and this page has not appeared again.
+            guard phase == .active, liveChoices != nil, let data = L03Wire.data, data.isSignedIn else { return }
+            showWalk(data)
         }
         .task {
             guard isLive, !liveStarted else { return }
@@ -169,7 +175,9 @@ struct RoamStartPage: View {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03StartCopy.allowWhy, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
-                                        if await data.requestLocation() { mode = "normal" }
+                                        // Allowed, even when the first position did not come in time.
+                                        let located = await data.requestLocation()
+                                        if located || data.locationAllowed { mode = "normal" }
                                     }
                                 } else {
                                     mode = "normal"
