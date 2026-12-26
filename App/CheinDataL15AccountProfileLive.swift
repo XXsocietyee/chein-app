@@ -22,6 +22,8 @@ import SwiftUI
     private var profileWork: Task<Void, Never>?
     /// The photo being sent. Closing its flow now would leave an open upload that refuses every later photo.
     private var uploadingPhotoID: String?
+    /// A new participant whose answer never came: 重试保存 sends exactly this request again.
+    private var openCreate: L15AOpenCreate?
 
     init(session: AppSession) {
         self.session = session
@@ -500,8 +502,25 @@ import SwiftUI
         }
     }
 
+    /// A participant write runs to its end also when the page is left: Core counts a cancelled one as unknown and
+    /// then takes no other participant change from this account.
+    private func toTheEnd(_ work: @escaping @MainActor () async -> L15AWriteResult) async -> L15AWriteResult {
+        let task = Task { @MainActor () async -> L15AWriteResult in await work() }
+        return await task.value
+    }
+
     func saveParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult {
+        await toTheEnd { await self.sendParticipant(id: id, name: name, phone: phone) }
+    }
+
+    private func sendParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
+        let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        if id == nil, let open = openCreate, open.name == name, open.phone == phone,
+           coordinator.canRetryOriginalCreate(open.original) {
+            // 重试保存 after an unknown answer: the same request with its own id, so the server never adds two.
+            return outcome(of: await coordinator.retryOriginalCreate(open.original), coordinator)
+        }
         var draft: ParticipantFormDraft
         if let id {
             guard let value = Int(id), value > 0 else { return .notSent }
@@ -524,7 +543,7 @@ import SwiftUI
     func deleteParticipant(id: String) async -> L15AWriteResult {
         guard session != nil, accountID != nil else { return .signedOut }
         guard let value = Int(id), value > 0 else { return .notSent }
-        return await participantWrite(.delete(id: value))
+        return await toTheEnd { await self.participantWrite(.delete(id: value)) }
     }
 
     private func participantWrite(_ mutation: ParticipantMutation) async -> L15AWriteResult {
@@ -544,8 +563,17 @@ import SwiftUI
         } catch {
             return .notSent
         }
-        let action: ParticipantCoordinatorAction = await coordinator.confirm(confirmation)
+        if case .save(let draft) = mutation, draft.id == nil {
+            openCreate = ParticipantOriginalCreateRetry(confirmation: confirmation)
+                .map { L15AOpenCreate(original: $0, name: draft.fullName, phone: draft.mobilePhone) }
+        }
+        return outcome(of: await coordinator.confirm(confirmation), coordinator)
+    }
+
+    private func outcome(of action: ParticipantCoordinatorAction,
+                         _ coordinator: ParticipantMutationCoordinator) -> L15AWriteResult {
         if case .blocked = action { return .notSent }
+        if case .outcomeUnknown = coordinator.state {} else { openCreate = nil }
         switch coordinator.state {
         case .succeeded: return .done
         case .notSent: return .notSent
@@ -574,6 +602,13 @@ import SwiftUI
     let image: RetainedSelectedImage
     let kind: ProfileMediaKind
     let box: L15AStagedBox
+}
+
+/// The request of a new participant, with the text it was made from.
+private struct L15AOpenCreate {
+    let original: ParticipantOriginalCreateRetry
+    let name: String
+    let phone: String
 }
 
 /// Receives the id of the replacement the flow staged into the editor draft.
