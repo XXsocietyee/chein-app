@@ -201,5 +201,25 @@ class ShopCategoryStaysOffTheActivityList(unittest.TestCase):
         self.assertNotIn("citySearch", live_branch)
 
 
+class NoSampleFaceOnLivePages(unittest.TestCase):
+    """(7) QA-550 outside L06: the sample face `avatar.jpg` only where samples are allowed (L02; L17 draws none live)."""
+
+    def test_square_face(self):
+        square = read("CheinUI/Sources/L02Discover/Square.swift")
+        face = between(square, "private struct L02SQAvatar: View {", "private struct L02SQGlassButton")
+        self.assertLess(face.index("if CheinData.samplesAllowed {"), face.index("CheinPicture(L02Pic.avatar)"))
+        self.assertIn("L02SNFace(name: name, url: nil, size: size)", face)
+
+    def test_other_l02_and_l17_hits_stay_sample_only(self):
+        saved = read("CheinUI/Sources/L02Discover/SavedNotify.swift")
+        card = between(saved, "private func postCard(_ post: L02PostCard) -> some View {", "Text(post.who.text(lang))")
+        self.assertLess(card.index("if isLive {"), card.index("CheinPicture(L02Pic.avatar)"))
+        topics = read("CheinUI/Sources/L17Topics/Topics.swift")
+        self.assertIn('L17Mark(symbol: "person.fill", picture: liveMode ? nil : L17Pic.avatar)', topics)
+        self.assertIn("if let clubMode, L17Data.showsSamples {", topics)
+        projects = read("CheinUI/Sources/L17Topics/Projects.swift")
+        self.assertIn('(liveMode || session.pageState == "empty" || status != "进行中") ? [] : L17Data.regs', projects)
+
+
 if __name__ == "__main__":
     unittest.main()
