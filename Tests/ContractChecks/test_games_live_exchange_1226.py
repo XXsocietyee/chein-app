@@ -43,6 +43,17 @@ class GamesLiveExchange1226(unittest.TestCase):
         self.assertIn('guard run.exchange.hasTrade else { return nil }', func(self.exchange, 'tradeTool'))
         self.assertIn('!trade.tradeTargets.isEmpty || !trade.tradeRows.isEmpty', self.exchange)
 
+    def test_plans_are_the_lifecycle_view_on_the_session_coordinator(self):
+        page = struct(self.exchange, 'PlayLiveSharedPlansPage')
+        self.assertIn('PlaySharedPlanLifecycleView(model: flow).id(visit)', page)
+        self.assertIn('struct PlaySharedPlanLifecycleView', read('App/PlaySharedPlanLifecycleView.swift'))
+        self.assertIn('session?.playSharedPlanLifecycle(activityID: activityID, presentationCurrent:', func(self.exchange, 'plansPage'))
+        self.assertIn('guard run.exchange.hasPlans else { return nil }', func(self.exchange, 'plansTool'))
+        self.assertIn('"WORLD_SHARED"', self.exchange)
+        # Leaving the page or the app ends the visit before the coordinator can answer to a hidden page.
+        self.assertIn('.onDisappear { end() }', page)
+        self.assertIn('flow?.suspend()', page)
+
 
 if __name__ == '__main__':
     unittest.main()

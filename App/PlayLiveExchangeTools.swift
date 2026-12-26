@@ -20,6 +20,23 @@ extension PlayLiveTools {
     func tradePage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
         AnyView(PlayLiveTradePage(page: run.exchange.team, imageReader: session.journeyNarrativeImageReader))
     }
+
+    // MARK: 共同方案
+
+    /// Only while the team's run shares its world with other teams and names a plan.
+    func plansTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard run.exchange.hasPlans else { return nil }
+        return L19LiveTool(id: .plans, title: Self.words("共同方案"), symbol: "checklist")
+    }
+
+    func plansPage(_ session: AppSession, _ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        guard case .activity(let activityID) = run.scope else { return nil }
+        return AnyView(PlayLiveSharedPlansPage { [weak session, weak runtime] shown in
+            session?.playSharedPlanLifecycle(activityID: activityID, presentationCurrent: {
+                shown() && runtime?.available == true && runtime?.hasCurrentMediaSnapshot == true
+            })
+        })
+    }
 }
 
 /// What these tools know about one run. `look` is called once per read of the play and asks again, because offers
@@ -27,7 +44,10 @@ extension PlayLiveTools {
 @MainActor @Observable final class PlayLiveExchangeRun {
     /// The team's state of the run (`GET api/game/session/view`), shared with the exchange page.
     let team = PlayTeamBackpackPage()
+    /// The session can open the plans of this run (its reads and its safe storage are there).
+    private(set) var plansOpen = false
     @ObservationIgnored private var tradeSeen = false
+    @ObservationIgnored private var plansSeen = false
 
     /// A failed read keeps the row, and the page says what failed.
     var hasTrade: Bool {
@@ -41,10 +61,31 @@ extension PlayLiveTools {
         return tradeSeen
     }
 
+    /// The plans of a shared world only: other runs have no such page.
+    var hasPlans: Bool {
+        switch team.read {
+        case .loaded(let snapshot):
+            plansSeen = Self.sharesPlans(snapshot)
+        case .hidden: plansSeen = false
+        case .failed: break
+        }
+        return plansSeen && plansOpen
+    }
+
+    private static func sharesPlans(_ snapshot: PlayTeamBackpackSnapshot) -> Bool {
+        snapshot.view["worldMode"].text == "WORLD_SHARED" && snapshot.view["world"]["plans"].array?.isEmpty == false
+    }
+
     /// Called while a view draws: nothing observed is written before the task runs.
     func look(session: AppSession, scope: PlaySessionScope, snapshot: PlaySnapshot) {
         let gap = PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: snapshot.result.topicID)
-        if case .activity = scope { Task { await team.reload(gap) } }
+        if case .activity(let activityID) = scope {
+            Task {
+                await team.reload(gap)
+                guard case .loaded(let snapshot) = team.read, Self.sharesPlans(snapshot) else { return }
+                plansOpen = session.playSharedPlanLifecycle(activityID: activityID, presentationCurrent: { true }) != nil
+            }
+        }
     }
 }
 
@@ -72,5 +113,48 @@ extension PlayLiveTools {
         .refreshable { await page.reload(runtimeGap) }
         .cyPageTitle("playTeam.trade")
         .accessibilityIdentifier("play.live.trade")
+    }
+}
+
+/// `PlaySharedPlanLifecycleView` on the session's own coordinator, with the visits of `PlaySharedPlanLifecycleEntry`: leaving
+/// the page or the app ends the visit, coming back reads again. That entry's page for a missing coordinator names
+/// technical conditions, so the page says here in plain words that the plans cannot be shown.
+/// The session opens these plans for reading only (`playSharedPlanLifecycle`, `canWrite`), so no task page is handed over.
+@MainActor private struct PlayLiveSharedPlansPage: View {
+    let make: (_ shown: @escaping () -> Bool) -> PlaySharedPlanLifecycle?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visit: UUID?
+    @State private var flow: PlaySharedPlanLifecycle?
+
+    var body: some View {
+        Group {
+            if let flow, let visit, flow.isCurrent {
+                PlaySharedPlanLifecycleView(model: flow).id(visit)
+            } else if visit != nil {
+                CYEmptyState(systemImage: "person.3", "共同方案暂不可用", messageIdentifier: "play.live.plans.unavailable",
+                             actionTitle: "playx.backpack.retry", actionIdentifier: "play.live.plans.retry", kind: .failure) { begin() }
+            } else {
+                CYSkeleton(variant: .row, label: "sharedPlan.loading").padding(.horizontal, CYSpacing.pageHorizontal)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CYColor.bgPage)
+        .cyPageTitle("共同方案")
+        .onAppear { if scenePhase == .active { begin() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { begin() } else { end() } }
+        .onDisappear { end() }
+    }
+
+    private func begin() {
+        end()
+        let issued = UUID()
+        visit = issued
+        flow = make { visit == issued }
+    }
+
+    private func end() {
+        visit = nil
+        flow?.suspend()
+        flow = nil
     }
 }
