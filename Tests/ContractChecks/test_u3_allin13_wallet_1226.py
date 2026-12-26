@@ -21,6 +21,15 @@ class WalletThirteenthGroupTests(unittest.TestCase):
         self.assertIn('text.hasPrefix("[")', core)
         self.assertIn('$0 == "," || $0 == ";"', core)
 
+    def test_participation_detail_has_no_dead_hero_or_code_row(self) -> None:
+        page = read(ROOT / "CheinUI" / "Sources" / "L12Passes" / "ParticipationDetailScreen.swift")
+        self.assertIn(".disabled(!canOpenSource)", page)
+        self.assertIn("if let feed { return !feed.sourceID.isEmpty }", page)
+        code = page.split("private var showsCode: Bool {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("L12ParticipationPlay.isActive(feed) && feed.voucher", code)
+        self.assertIn("if showsCode {", page)
+        self.assertIn("divider: showsCode,", page)
+
 
 if __name__ == "__main__":
     unittest.main()
