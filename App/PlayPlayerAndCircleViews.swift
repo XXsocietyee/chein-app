@@ -473,15 +473,20 @@ import SwiftUI
 
     /// MP `supplyReviewText`: the merchant's confirmation day and the days left in the 30-day review window.
     private func reviewText(_ value: String?) -> Text {
-        guard let value, value.count >= 10 else { return Text("playx.circle.review.pending") }
-        let day = String(value.prefix(10))
+        guard let review = Self.review(value) else { return Text("playx.circle.review.pending") }
+        let day = LocaleDisplay.day(review.day, locale: locale, timeZone: BeijingServerTime.beijing)
+        return Text("playx.circle.review.date \(day) \(review.remaining)")
+    }
+
+    /// The confirmation day is a server day, so it is read, counted and shown in Beijing time on every phone.
+    static func review(_ value: String?, now: Date = Date()) -> (day: Date, remaining: Int)? {
+        guard let value, value.count >= 10 else { return nil }
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withFullDate]
-        parser.timeZone = TimeZone.current
-        guard let date = parser.date(from: day) else { return Text("playx.circle.review.pending") }
-        let age = max(0, Int(Date().timeIntervalSince(date) / 86_400))
-        let remaining = max(0, 30 - age)
-        return Text("playx.circle.review.date \(LocaleDisplay.day(date, locale: locale)) \(remaining)")
+        parser.timeZone = BeijingServerTime.beijing
+        guard let day = parser.date(from: String(value.prefix(10))) else { return nil }
+        let age = max(0, Int(now.timeIntervalSince(day) / 86_400))
+        return (day, max(0, 30 - age))
     }
 
     private func actionLabel(_ offer: PlayWireValue) -> Text {

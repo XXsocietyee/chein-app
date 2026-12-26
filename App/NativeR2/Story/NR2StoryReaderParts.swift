@@ -217,6 +217,28 @@ import SwiftUI
     }
 }
 
+/// "Play story audio?" answered with yes, kept per member on this phone (QA1226 D-07). The member is the one the two
+/// sound switches use (`PlaySoundSettings`, synced when the reader opens). Without a member it is asked every time.
+enum NR2StoryAudioConsent {
+    /// The key alone was one answer for everybody on the phone. It is not read any more.
+    static let storageKey = "play.nr2.storyAudio.consented"
+
+    static func given(member: String?, defaults: UserDefaults = .standard) -> Bool {
+        memberKey(member).map { defaults.bool(forKey: $0) } ?? false
+    }
+
+    static func remember(member: String?, defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+        guard let key = memberKey(member) else { return }
+        defaults.set(true, forKey: key)
+    }
+
+    private static func memberKey(_ member: String?) -> String? {
+        let key = PlaySoundPreferences.key(storageKey, member: member)
+        return key == storageKey ? nil : key
+    }
+}
+
 /// Podcasts-style mini player pinned to the bottom of the reader.
 /// Uses the existing `PlatformAudioPlayback`; skip moves to the next clip of this chapter.
 /// P-083: keeps playing in the background (the reader keeps it mounted) and drives Now Playing / remote commands.
@@ -242,7 +264,6 @@ import SwiftUI
     @State private var review = false
     @State private var playAfterSelect = false
     @State private var showsPlayer = false
-    @AppStorage("play.nr2.storyAudio.consented") private var consented = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -345,7 +366,7 @@ import SwiftUI
             secondaryTitle: appLocalized("platform.cancel", locale: locale),
             onPrimary: {
                 review = false
-                consented = true; model?.approveSelectedMedia(); model?.toggle()
+                NR2StoryAudioConsent.remember(member: PlaySoundSettings.shared.member); model?.approveSelectedMedia(); model?.toggle()
             },
             onSecondary: { review = false }
         )
@@ -401,7 +422,7 @@ import SwiftUI
         guard let model else { return }
         if model.state == .playing || model.state == .paused { model.toggle(); return }
         guard model.state == .idle || model.state == .ended || model.state == .failed else { return }
-        if consented {
+        if NR2StoryAudioConsent.given(member: PlaySoundSettings.shared.member) {
             model.approveSelectedMedia(); model.toggle()
         } else {
             review = true

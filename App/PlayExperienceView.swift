@@ -1795,18 +1795,19 @@ struct PlayThemeMusicKey: Equatable {
                      onContinue: { finishFinaleDismissed = true })
     }
     /// `xmas-play.js _xmasFinale`: the 星尘 · 圣诞 look replaces the finish screen once every stop is done.
-    private var xmasFinale: (finale: PlayXmasFinale, runKey: String)? {
-        guard themeFacts?.lookTokens?.isXmas == true, let snapshot = model.snapshot, snapshot.result.allDone else { return nil }
-        let runKey = "\(snapshot.result.topicID ?? 0):\(snapshot.route?.sessionID.map { "\($0)" } ?? "")"
+    private var xmasFinale: (finale: PlayXmasFinale, run: NR2XmasCardRun)? {
+        guard themeFacts?.lookTokens?.isXmas == true, let snapshot = model.snapshot, snapshot.result.allDone,
+              let run = NR2XmasCardRun(member: model.soundMember, topicID: snapshot.result.topicID,
+                                       sessionID: snapshot.route?.sessionID) else { return nil }
         let finale = PlayXmasFinale.make(topicID: snapshot.result.topicID, topicName: snapshot.result.topicName,
-                                         nodes: snapshot.result.nodes, stored: NR2XmasCardMemory.card(runKey: runKey))
-        return (finale, runKey)
+                                         nodes: snapshot.result.nodes, stored: NR2XmasCardMemory.shared.card(run))
+        return (finale, run)
     }
-    @ViewBuilder private func xmasFinaleScreen(_ xmas: (finale: PlayXmasFinale, runKey: String)) -> some View {
+    @ViewBuilder private func xmasFinaleScreen(_ xmas: (finale: PlayXmasFinale, run: NR2XmasCardRun)) -> some View {
         NR2XmasFinaleView(finale: xmas.finale, elapsedText: Self.finishClockText(model.clock.elapsedSeconds),
                           replay: xmas.finale.carol ? model.snapshot?.route?.sessionID.map { AnyView(PlayThemeReplayButton(sessionID: $0)) } : nil,
                           onClose: { finishScreen = false })
-            .onAppear { NR2XmasCardMemory.save(runKey: xmas.runKey, finale: xmas.finale) }
+            .onAppear { NR2XmasCardMemory.shared.save(xmas.run, finale: xmas.finale) }
     }
     @ViewBuilder private var finishMedalScreen: some View {
         let snapshot = model.snapshot
