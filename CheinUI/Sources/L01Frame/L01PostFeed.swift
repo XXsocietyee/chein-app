@@ -715,17 +715,19 @@ struct L01ThreadCard: View {
 
     var body: some View {
         L01Hold(make: { card.liveID != nil ? liveMenu() : session.postHoldMenu() }) {
-            HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
-                avatarColumn
-                VStack(alignment: .leading, spacing: 0) {
-                    repostLine
-                    header
-                    postText
-                    media
-                    attachment
-                    actions
+            VStack(alignment: .leading, spacing: 0) {
+                repostLine
+                HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
+                    avatarColumn
+                    VStack(alignment: .leading, spacing: 0) {
+                        header
+                        postText
+                        media
+                        attachment
+                        actions
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinSpace.side)
@@ -739,7 +741,7 @@ struct L01ThreadCard: View {
         .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures, share: shareTarget, onReport: viewerReport))
     }
 
-    /// MP cy-post-card `repostBy`: who brought the post into the feed, in one line over the author's name.
+    /// MP cy-post-card `repostBy`: who brought the post into the feed, in one line over the avatar.
     @ViewBuilder
     private var repostLine: some View {
         if let line = Self.repostCopy(row) {
