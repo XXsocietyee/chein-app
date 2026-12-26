@@ -39,6 +39,9 @@ public struct L03MapFreeArea: Equatable, Sendable {
     static let roamMap = L03MapFreeArea(top: 158, bottom: 250, railWidth: 64, railTop: 260, railBottom: 480)
 
     /// The live walk (`L03WalkLivePage`), beyond the system safe area: back / places / layers row, the three figures
-    /// and the banners down to 164; the phase card at the bottom. No side column.
-    public static let walk = L03MapFreeArea(top: 164, bottom: 170)
+    /// and the list chip down to 164; the dock at the bottom; the side column from 138, four buttons.
+    public static let walk = L03MapFreeArea(top: 164, bottom: 170, railWidth: 64, railTop: 138, railBottom: 344)
+
+    /// A map card with nothing over it (roam-start 220 pt, the results 330 pt).
+    public static let card = L03MapFreeArea(top: 12, bottom: 12)
 }

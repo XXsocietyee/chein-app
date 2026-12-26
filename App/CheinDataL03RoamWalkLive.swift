@@ -500,8 +500,10 @@ extension L03RoamWalkLive: L03RoamMapSurface {
     func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView {
         let record: RoamLiveRecord? = controller?.record
         let fog: FogPresentation? = RoamLiveFogProjection.make(record: record, owner: record?.clientSessionKey).map { FogPresentation($0) }
-        return AnyView(L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
-                                      identity: session?.roamTileMemoryReader.identity, onPlace: onPlace))
+        let map = L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
+                                 identity: session?.roamTileMemoryReader.identity, onPlace: onPlace)
+        // roam-start and the city map show the earlier walks' ground too (the walk page starts the same read itself).
+        return AnyView(map.task { [weak self] in L03FogMemoryLive.shared.load(session: self?.session) })
     }
 }
 
@@ -554,6 +556,9 @@ private struct L03WalkRealMap: View {
                 .safeAreaPadding(scene.free.insets)
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
+                .onAppear { aim() }
+                .onChange(of: scene.route) { _, _ in aim() }
+                .onChange(of: scene.recenter) { _, _ in position = .userLocation(fallback: .automatic) }
                 .overlay {
                     L03FogMemoryOverlay(today: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision,
                                         memory: memory, identity: identity)
@@ -566,7 +571,14 @@ private struct L03WalkRealMap: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        .allowsHitTesting(!scene.fitsRoute)
         .accessibilityIdentifier("roam.session.map")
+    }
+
+    /// A map card frames what it draws; without a line it stays at the player.
+    private func aim() {
+        guard scene.fitsRoute else { return }
+        position = scene.hasContent ? .automatic : .userLocation(fallback: .automatic)
     }
 
     private static func coordinate(_ point: L03WalkPoint) -> CLLocationCoordinate2D {

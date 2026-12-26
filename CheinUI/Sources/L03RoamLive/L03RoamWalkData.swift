@@ -353,14 +353,24 @@ public struct L03WalkMapScene: Equatable, Sendable {
     public var route: L03WalkRoute?
     /// The controls over the map (`L03MapFreeArea`): the surface uses it as the map's safe-area padding.
     public var free: L03MapFreeArea
+    /// A still map card (roam-start, the results): no gestures, framed on the route, the track or the places it draws.
+    public var fitsRoute: Bool
+    /// Changes when 定位 was tapped: the map goes back to the player.
+    public var recenter: Int
 
-    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], route: L03WalkRoute? = nil, free: L03MapFreeArea = .walk) {
+    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], route: L03WalkRoute? = nil, free: L03MapFreeArea = .walk,
+                fitsRoute: Bool = false, recenter: Int = 0) {
         self.track = track
         self.fix = fix
         self.places = places
         self.route = route
         self.free = free
+        self.fitsRoute = fitsRoute
+        self.recenter = recenter
     }
+
+    /// Something to frame: a line of two points, or a place.
+    public var hasContent: Bool { track.count > 1 || route?.drawsLine == true || places.contains { $0.point != nil } }
 }
 
 /// The app's real map for `roam-session` (the 漫游 tab's dark flat MapKit map: route line, this walk's fog,
