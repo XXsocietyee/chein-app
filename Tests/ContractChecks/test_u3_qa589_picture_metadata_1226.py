@@ -34,6 +34,15 @@ class PicturesLeaveWithoutMetadata(unittest.TestCase):
         self.assertNotIn(".importing(bytes)", evidence)
         self.assertNotIn("return (data: raw, png: true)", read("App/MPGap/AccountPublish/TemplateScanARViews.swift"))
 
+    def test_videos_go_out_as_a_bare_copy(self) -> None:
+        picker = read("App/IMVideoPicker.swift")
+        self.assertIn("guard let copy = await L06VideoFile.withoutMetadata(url) else { throw IMVideoFailure.invalid }", picker)
+        self.assertIn("FileHandle(forReadingFrom: copy)", picker)
+        self.assertNotIn("FileHandle(forReadingFrom: url)", picker)
+        chapter = read("App/ProjectEditDetailForms.swift").split("private func uploadChapterVideo(file url: URL", 1)[1].split("\n    @ViewBuilder", 1)[0]
+        self.assertIn("await L06VideoFile.withoutMetadata(url)", chapter)
+        self.assertNotIn("Data(contentsOf: url)", chapter)
+
     def test_nothing_of_the_original_is_copied(self) -> None:
         source = read("CheinUI/Sources/L06Messages/L06PictureFile.swift")
         for name in ("CGImageDestinationAddImageFromSource", "CGImageDestinationCopyImageSource", "CGImageDestinationAddImageAndMetadata"):
