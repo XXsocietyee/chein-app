@@ -72,14 +72,16 @@ import SwiftUI
 /// Read from `GET api/game/session/view` (PLAYER perspective) through the G1 production binding.
 /// It offers the two non-command player calls the mini-program makes from this sheet: the shared help
 /// sheet on a QUEST row (`POST api/play/help/shared`) and the trade preview (`POST api/game/session/shared/preview`).
-/// Item use/discard/receive, quest actions and trade open/confirm/cancel are TEAM commands
-/// (`api/game/session/command`), which the player grant does not carry, so no button for them is drawn.
+/// Quest actions and trade open/confirm/cancel are TEAM commands (`api/game/session/command`). The player grant
+/// admits only the item commands there (`PlayTeamItemCommandBody.actions`), so no button for them is drawn.
 /// Draws rows only. The read and the two sheets live on `PlayTeamBackpackHost`: inside a List a view that draws no row
 /// never runs its `.task` (games-1223 #2), so a team run never got its team backpack from here.
 @MainActor struct PlayTeamBackpackSections: View {
     let page: PlayTeamBackpackPage
     /// The personal read failed too (the host already shows that one failure with its retry), or the run is not a team's.
     var hidesFailure = false
+    /// The play page's picture reader. Nil shows how many pictures a clue has.
+    var imageReader: (any RetainedPublicImageReading)? = nil
     @Environment(\.playRuntimeGap) private var runtimeGap
     @Environment(\.locale) private var locale
 
@@ -168,10 +170,7 @@ import SwiftUI
                         case .none: EmptyView()
                         }
                         if let content = clue.content { Text(verbatim: content).textSelection(.enabled) }
-                        ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
-                            if let source = block.source { Text(verbatim: source).cyText(.meta).foregroundStyle(.secondary) }
-                            if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
-                        }
+                        PlayClueBlocks(blocks: clue.blocks, reader: imageReader)
                     }
                 }
             }
@@ -194,7 +193,8 @@ import SwiftUI
                         Button("playTeam.trade.select") { page.tradeForm = PlayTeamTradePreview.form(target: target, snapshot: snapshot) }
                             .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
                             .disabled(!target.enabled)
-                            .accessibilityLabel(Text("playTeam.trade.with \(target.teamId)"))
+                            .accessibilityLabel(Text(verbatim: appJoinedPair(appLocalized("playTeam.trade.select", locale: locale),
+                                                                             appLocalized("playTeam.trade.team \(target.teamId)", locale: locale), locale: locale)))
                             .accessibilityIdentifier("playTeam.trade.select.\(target.teamId)")
                     }
                 }
@@ -360,8 +360,8 @@ import SwiftUI
     }
 }
 
-/// `themeTradeForm` sheet: quantities, then the server preview of stock and load. Opening the trade is a
-/// TEAM command the player grant does not carry, so the sheet ends at the preview.
+/// `themeTradeForm` sheet: quantities, then the server preview of stock and load. Opening the trade is a TEAM command
+/// the player grant does not admit (`PlayTeamItemCommandBody.actions`), so the sheet is a preview and says so.
 @MainActor struct PlayTeamTradePreviewSheet: View {
     @State var form: PlayThemeTradeForm
     let snapshot: PlayTeamBackpackSnapshot
@@ -384,6 +384,9 @@ import SwiftUI
             VStack(alignment: .leading, spacing: CYDS.Space.section) {
                 LiquidFormSection {
                     Text("playTeam.trade.with \(form.toTeamId)").cyText(.cardTitle)
+                    Text("playTeam.trade.previewOnly").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("playTeam.trade.previewOnly")
                 }
                 ForEach($form.items) { $item in
                     LiquidFormSection(item.name) {

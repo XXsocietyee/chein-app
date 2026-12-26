@@ -279535,19 +279535,36 @@
         }
       }
     },
+    "playTeam.trade.previewOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview only. No items move here. Arrange the exchange with the other team in person."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处仅可预览，不会转移物资。请与对方队伍当面商定交换。"
+          }
+        }
+      }
+    },
     "playTeam.trade.select": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose exchange"
+            "value": "Preview exchange"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择交换"
+            "value": "预览交换"
           }
         }
       }
@@ -279643,13 +279660,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Item exchange"
+            "value": "Exchange preview"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "物资交换"
+            "value": "交换预览"
           }
         }
       }
@@ -281745,6 +281762,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "随身物资"
+          }
+        }
+      }
+    },
+    "playx.backpack.choice.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task changed. Close and choose again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务状态已变化，请关闭后重新选择"
+          }
+        }
+      }
+    },
+    "playx.backpack.choice.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm choice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认选择"
+          }
+        }
+      }
+    },
+    "playx.backpack.choice.cost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a cost"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择费用"
+          }
+        }
+      }
+    },
+    "playx.backpack.choice.outcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an outcome"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择方案"
           }
         }
       }
