@@ -79,7 +79,7 @@ class Devices(unittest.TestCase):
         self.page = read("SignedInDevicesScreen.swift")
 
     def test_states_without_a_list_use_the_plain_block(self):
-        self.assertEqual(self.page.count("L15SettingsPlainStatus("), 3)
+        self.assertEqual(self.page.count("L15SettingsPlainStatus("), 4)
         self.assertEqual(read("MyDataCopyScreen.swift").count("L15SettingsPlainStatus("), 3)
         plain = read("L15SettingsPlainStatus.swift")
         self.assertIn("static let height: CGFloat = 420", plain)

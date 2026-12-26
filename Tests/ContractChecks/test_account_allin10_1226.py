@@ -120,5 +120,23 @@ class PhotoReviewReason(unittest.TestCase):
         self.assertIn('["媒体未通过内容安全检测": "It didn\'t pass the content safety check"]', page)
         self.assertIn("C($0, Self.reasonEnglish[$0] ?? $0)", page)
 
+class PictureOfAnotherAccount(unittest.TestCase):
+    """`ApiUmsMemberController.updateUserInfo`: own uploads and the stored value pass, another account's picture is 403."""
+
+    core = read(ROOT / "Core" / "ProfileEditContracts.swift")
+
+    def test_an_unchanged_avatar_goes_back_as_it_was_read(self):
+        self.assertIn("avatar = draft.avatarReplacement?.reference ?? snapshot.avatar", self.core)
+        self.assertIn("avatar = try preserved(.avatar)", self.core)
+        self.assertIn("removesCasePictures ? \"\" : (casePictureSubset?.wireValue ?? snapshot.casePics)", self.core)
+
+    def test_the_refusal_keeps_its_reason_and_signs_nobody_out(self):
+        self.assertIn("isUnauthorized: Bool { httpStatus == 401 || code == 401 }", read(ROOT / "Core" / "ParticipantService.swift"))
+        live = read(ROOT / "App" / "CheinDataL15AccountProfileLive.swift")
+        for name in ("private func sendProfile(", "private func saveWithPhotos("):
+            self.assertRegex(body(live, name), r'case "profile\.edit\.rejected":\s*return \.rejected\(message: remote\)')
+        copy = body(read(L15 / "L15AccountProfileData.swift"), "static func copy(_ result: L15AWriteResult)")
+        self.assertIn('serverCopy(message, or: C("没有通过，请检查后重试", "Not accepted. Check and try again"))', copy)
+
 if __name__ == "__main__":
     unittest.main()

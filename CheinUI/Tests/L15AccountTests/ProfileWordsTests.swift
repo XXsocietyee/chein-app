@@ -44,3 +44,14 @@ import Testing
     #expect(DeregisterReason.copy("账户余额未处理") == CheinCopy(zh: "账户余额未处理", en: "Your account still has a balance"))
     #expect(DeregisterReason.copy("新的原因").en == "新的原因")
 }
+
+@Test func aRefusedDeletionNamesItsReasonInBothLanguages() {
+    #expect(DeregisterRefusal.copy("验证码输入有误") == CheinCopy(zh: "验证码输入有误", en: "Incorrect or expired code"))
+    #expect(DeregisterRefusal.copy("新的原因") == nil)
+}
+
+/// `/api/user/update` answers another account's picture with this sentence (code 403).
+@Test func aPictureOfAnotherAccountIsRefusedWithItsReason() {
+    let line = L15ALive.copy(.rejected(message: "媒体不属于当前账号，请重新上传"))
+    #expect(line == CheinCopy(zh: "媒体不属于当前账号，请重新上传", en: "Not accepted. Check and try again"))
+}
