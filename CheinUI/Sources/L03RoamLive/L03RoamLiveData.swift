@@ -160,8 +160,11 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
     /// The activity the team plays (`activityId` of `/api/team/nearby`); nil when the server sends none or 0.
     /// 去买这场的票 / 去买票 open `activity-detail` with it and are left out without it.
     public let activityID: String?
+    /// Members and seats as the server counts them (`joinedCount`, `maxMembers`); nil when it sends none.
+    public let joined: Int?
+    public let seats: Int?
 
-    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil) {
+    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil, joined: Int? = nil, seats: Int? = nil) {
         self.id = id
         self.name = name
         self.sub = sub
@@ -174,6 +177,8 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty || trimmed == "0" ? nil : trimmed
         }
+        self.joined = joined.flatMap { $0 > 0 ? $0 : nil }
+        self.seats = seats.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

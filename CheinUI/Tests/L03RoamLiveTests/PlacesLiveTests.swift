@@ -32,3 +32,20 @@ import CheinRoute
         #expect(L03NearbyRule.answered(mode: mode))
     }
 }
+
+private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam {
+    L03LiveTeam(id: "41", name: "夜行小队", sub: CheinCopy(zh: "", en: ""), blurb: "", faces: faces, latitude: nil, longitude: nil,
+                status: .open, joined: joined, seats: seats)
+}
+
+/// The number on a marker and the seats badge are the server's counts, never the number of pictures.
+@Test func teamCountsComeFromTheServer() {
+    let area = L03LiveNearby(latitude: 31.23, longitude: 121.47, radiusMeters: 3000, teams: [])
+    let counted = L03NearbyLive.team(liveTeam(faces: ["a"], joined: 5, seats: 8), around: area)
+    #expect(counted.faces == 5)
+    #expect(counted.capacity == 8)
+    let silent = L03NearbyLive.team(liveTeam(faces: [], joined: nil, seats: 8), around: area)
+    #expect(silent.faces == 0)
+    #expect(silent.capacity == nil)
+    #expect(liveTeam(faces: [], joined: 0, seats: 0).joined == nil)
+}

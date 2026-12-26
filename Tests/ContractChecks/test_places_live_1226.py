@@ -110,6 +110,13 @@ class RoamNearby(unittest.TestCase):
         self.assertIn('if shown == "loading" || (isLive && !L03NearbyRule.answered(mode: mode))', part(page, "private var stripHeader", "private var strip:"))
         self.assertIn('} else if isLive && shown == "no-permission" {', page)
 
+    def test_live_teams_show_their_own_members_and_counts(self):
+        page = read(self.PAGE)
+        self.assertIn("faces: isLive ? (liveTeam(team.id)?.faces ?? []) :", page)
+        app = read("App/CheinDataL03RoamLiveLive.swift")
+        self.assertIn("joined: team.reportedJoinedCount,", app)
+        self.assertIn("seats: team.reportedMaxMembers", app)
+
 
 if __name__ == "__main__":
     unittest.main()

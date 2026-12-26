@@ -345,7 +345,9 @@ import QuestifyCore
             longitude: team.longitude,
             status: status(team),
             // 去买这场的票: the team's activity, as the L10 nearby rows pass it (0 or absent = none).
-            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil }
+            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil },
+            joined: team.reportedJoinedCount,
+            seats: team.reportedMaxMembers
         )
     }
 

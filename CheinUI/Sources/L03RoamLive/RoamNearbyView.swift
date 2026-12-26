@@ -939,7 +939,8 @@ struct RoamNearbyPage: View {
         let mode = joinMode(team)
         return L03NearbyTeamSheet(
             title: isLive ? team.name.text(lang) : (L03NearbyStateCopy.sampleNames[team.id] ?? team.name).text(lang),
-            faces: (0..<team.faces).map { facePath(team, $0) },
+            // Live: the members' own pictures only; the sample faces are for previews.
+            faces: isLive ? (liveTeam(team.id)?.faces ?? []) : (0..<team.faces).map { facePath($0) },
             members: isLive ? team.sub.text(lang) : (L03NearbyStateCopy.sampleMembers[team.id] ?? team.sub).text(lang),
             mode: mode,
             busy: joining || withdrawing,
@@ -1234,9 +1235,9 @@ struct RoamNearbyPage: View {
         }
     }
 
-    private func facePath(_ team: L03Team, _ index: Int) -> String {
-        if let faces = liveTeam(team.id)?.faces, index < faces.count { return faces[index] }
-        return L03Data.memoji[index % L03Data.memoji.count]
+    /// Sample teams only.
+    private func facePath(_ index: Int) -> String {
+        L03Data.memoji[index % L03Data.memoji.count]
     }
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
@@ -1349,11 +1350,12 @@ enum L03NearbyLive {
             id: team.id,
             name: CheinCopy(zh: team.name, en: team.name),
             sub: team.sub,
-            faces: max(1, min(3, team.faces.count)),
+            faces: team.joined ?? 0,
             x: point.0,
             y: point.1,
             blurb: CheinCopy(zh: team.blurb, en: team.blurb),
-            cover: team.faces.first ?? ""
+            cover: team.faces.first ?? "",
+            capacity: team.joined == nil ? nil : team.seats
         )
     }
 
@@ -1425,7 +1427,14 @@ struct L03NearbyMap: View, Equatable {
                             Circle()
                                 .fill(CheinColor.accent.opacity(0.25))
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            Text("\(team.faces)")
+                            Group {
+                                if team.faces > 0 {
+                                    Text("\(team.faces)")
+                                } else {
+                                    // The server named no count: the team mark, never a made-up number.
+                                    Image(systemName: "person.2.fill")
+                                }
+                            }
                                 .font(.chein(.footnote, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
                                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
