@@ -620,14 +620,34 @@ import XCTest
             XCTAssertTrue(link(path).map { $0 == ("club-mine", [:]) } ?? false, path)
             XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
         }
-        // 扫码核销 keeps the reviewed page; a bare detail link has nothing to open.
-        XCTAssertNil(link("pages/club/detail/index?id=41&scan=1"))
+        // 扫码核销 opens the club too (QA-524); a bare detail link has nothing to open.
+        XCTAssertTrue(link("pages/club/detail/index?id=41&scan=1").map { $0 == ("club-detail", ["id": "41"]) } ?? false)
         XCTAssertNil(link("pages/club/detail/index"))
         XCTAssertTrue(tap("pages/club/detail/index") == ("home", [:]))
         for bad in Self.badIDs {
             XCTAssertNil(NotificationTapPage.clubDetail(["id": bad, "owner": "1"]), bad)
             XCTAssertTrue(tap("pages/club/detail/index?id=\(bad)&owner=1") == ("home", [:]), bad)
         }
+    }
+
+    /// QA-1226: these links still opened old club and publishing screens. The native page takes each of them now.
+    func testOldClubAndPublishingLinksOpenTheNativePages() {
+        let cases: [(String, String, [String: String])] = [
+            ("pages/club/governance/index?clubId=41", "club-detail", ["id": "41"]),
+            ("pages/club/governance/index", "club-mine", [:]),
+            ("pages/publish/fabu/index", "publish-topic", [:]),
+            ("pages/publish/fabu/index?mode=1", "publish-topic", [:]),
+            ("pages/publish/fabu/index?id=41", "my-projects", [:]),
+            // A member template's number is not a library template's.
+            ("pages/templatedetail/templatedetail?id=41&scope=my", "my-projects", [:]),
+        ]
+        for (path, page, params) in cases {
+            XCTAssertTrue(link(path).map { $0 == (page, params) } ?? false, path)
+            XCTAssertTrue(tap(path) == (page, params), path)
+        }
+        // About one member, or the merchant side: the reviewed screen stays.
+        XCTAssertNil(link("pages/club/governance/index?clubId=41&targetId=7"))
+        XCTAssertNil(link("pages/publish/fabu/index?scope=MERCHANT"))
     }
 
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
