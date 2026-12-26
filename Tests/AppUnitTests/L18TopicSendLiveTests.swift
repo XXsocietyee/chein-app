@@ -525,7 +525,8 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     // Answered: the next save compares with the page again.
     #expect(visit.unsure == false)
     page.tickets[0].price = "60"
-    #expect(try visit.save(page).tickets[0].price == "60")
+    let last = try visit.save(page)
+    #expect(last.tickets[0].price == "60")
 }
 
 @MainActor @Test func aLostAnswerTwiceStillComparesWithTheServer() throws {
