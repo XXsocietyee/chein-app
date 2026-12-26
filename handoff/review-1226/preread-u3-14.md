@@ -122,3 +122,36 @@ Checked, no finding: `PlatformPassGiftClaimOutcome.claimed(registrationID:)` alr
 
 Tests that must be green: CheinUI L12PassesTests/AllIn1226Tests (scoreLinkNeedsBothIdsAndAScorePage, claimIdsArePlainDigitsOnly); AppUnitTests L12OwnedPassReadTests/testRedeemAnswerNamesATopicOnlyForOneTopic; Tests/ContractChecks/test_u3_allin14_records_1226.py.
 Overlap: none.
+
+## Contract checks run locally (python3 -m pytest, head vs base 69f322f0)
+
+I ran, for each PR, the checks under Tests/ContractChecks that mention one of its changed files (file name grep), plus the PR's own new checks. Each set was run on the head and on the base.
+
+| PR | checks | head | base | new red on head |
+|----|--------|------|------|-----------------|
+| 1594 | 18 files | 156 passed | 147 passed | none |
+| 1597 | 10 files | 96 passed | 88 passed | none |
+| 1598 | 170 files | 33 failed, 1520 passed | 33 failed, 1513 passed | none (same 33 fail on base) |
+| 1599 | 24 files | 266 passed | 261 passed | none |
+| 1600 | 32 files | 4 failed, 325 passed | 4 failed, 321 passed | none (test_global_chrome_domain_contract.py ×2 and test_template_authoring_contracts.py ×2 already fail on base) |
+| 1604 | 49 files | 3 failed, 428 passed | 3 failed, 420 passed | none (test_cb50_error_catalog.py and test_native_presentation_reuse.py ×2 already fail on base) |
+
+Swift was not built (no Swift toolchain here). The compile faults above come from reading the code. No PR adds a picture state, so host-states.txt and the pinned lists are not affected. None of the six PRs touches CheinDesign or the embedded HTML games, and none puts `.fixedSize()` on a full-width CheinButton.
+
+## Conflicts (git merge-tree --write-tree)
+
+- 1599 conflicts with 1592, 1596 and 1602 in `CheinUI/Sources/L01Frame/L01PostFeed.swift` (`L01FeedRow.init`: `isTopicTemplate:` against `reposter:`). These are the only real conflicts.
+- 1594 and 1597 both change `Tests/AppUnitTests/QA201LiveEventDetailTests.swift`: clean merge.
+- 1599 also shares L01PostFeed.swift and LivePostCardTests.swift with 1586, 1590 and 1603: clean merge.
+- 1587 and 1591 are already in the base (1591's head is the base itself).
+
+## Summary
+
+| PR | head | verdict | main point |
+|----|------|---------|------------|
+| 1594 | 0506a596 | FAULT | CERTAIN compile: L11LiveSample.swift:69-71 argument order (`plays` before `reviews`). LIKELY: raw review `createTime`; the review sheet has Close, not 取消 |
+| 1597 | 68e7f08b | FAULT | CERTAIN: L11OfficialStandingsSection has no caller (榜单/奖励/全城点亮 never show). LIKELY: ViewThatFits with two full-width buttons |
+| 1598 | f41bbd98 | FAULT | CERTAIN compile: App writes internal `L13Order.invoice` (CheinDataL13OrdersLive.swift:663). LIKELY: 查看申请 not gated by invoicesOpen |
+| 1599 | d74877ff | FAULT | CERTAIN: no live adapter sets `isTopicTemplate`, so 改编 never shows. CERTAIN conflict with 1592/1596/1602 |
+| 1600 | e5524b73 | QUESTION | share links in 1.0, held off only by the empty QUESTIFY_SHARE_BASE_URL |
+| 1604 | 43fbd937 | OK | one question on the score row without an API configuration |
