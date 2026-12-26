@@ -45,7 +45,7 @@ class NotificationTapTests(unittest.TestCase):
         self.assertIn('return CheinOpenRequest(page: "im-chat", params: ["conversation": id])', body)
         self.assertIn('static func conversationID(_ route: L06Route) -> Int { route.params["conversation"]', read('CheinUI/Sources/L06Messages/U3ChatLive.swift'))
         self.assertIn('U3ChatLive.entry(conversationID: conversationID, route: route)', read('CheinUI/Sources/L06Messages/Catalog.swift'))
-        self.assertIn('L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data)', read('CheinUI/Sources/L11Checkout/Catalog.swift'))
+        self.assertIn('L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data, asksCancel: params["cancel"] == "1")', read('CheinUI/Sources/L11Checkout/Catalog.swift'))
         self.assertIn('private var ref: String? { params["id"] }', read('CheinUI/Sources/L13Orders/Screen.swift'))
         self.assertIn('guard ["ticket-detail", "order-detail", "refund"].contains(id)', read('CheinUI/Sources/CheinApp/CheinAppRoot.swift'))
 

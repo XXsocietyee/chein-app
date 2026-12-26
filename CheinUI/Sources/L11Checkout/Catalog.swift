@@ -112,7 +112,7 @@ public struct L11CheckoutRoot: View {
             preview
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
             // QA-201: the event pages read the server (guests too); a field it does not send stays hidden.
-            L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data)
+            L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data, asksCancel: params["cancel"] == "1")
         } else if L11Official.ids.contains(pageID) {
             // No official-ops route in the data layer yet: the honest state, never sample duties.
             L11OfficialUnavailable(pageID: pageID)

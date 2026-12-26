@@ -417,10 +417,12 @@ struct L17MyProjects: View {
         }
         guard !writing else { return true }
         writing = true
+        // The list of the tapped row, also when another tab is open by the time the answer comes.
+        let writeTab: Int = tab
         Task {
             let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
             // Never a local edit: the list is read again after every answer, and the message waits for that read.
-            let rows: [L17LiveProject]? = await reread(tab)
+            let rows: [L17LiveProject]? = await reread(writeTab)
             let check: L17ProjWrite.Reread = L17ProjWrite.check(rows, prefix: prefix, laneID: projectID)
             session.report(L17ProjWrite.verdict(result, reread: check, done: L17ProjWrite.doneCopy(prefix)))
             writing = false
@@ -706,8 +708,13 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            // 取消活动 (a refund): only where the writer may send it (signed in, China, reviewed host, refund switch).
-            case "cancel": return cancel && kind == "activity" ? action : nil
+            // 取消活动: only where it may be sent (signed in, China, reviewed host, refund switch). QA-558: the event page
+            // cancels it. Its form reads who would be refunded, asks for the reason, and names no refund on a free event.
+            case "cancel":
+                guard cancel, kind == "activity" else { return nil }
+                var opened: L17ProjAction = action
+                opened.run = { session.wrappedValue.go("activity-detail", params: ["id": String(serverID), "cancel": "1"]) }
+                return opened
             default: return nil
             }
         }
