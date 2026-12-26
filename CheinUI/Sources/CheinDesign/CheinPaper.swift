@@ -848,6 +848,7 @@ public struct CheinPaperCircleStyle: ButtonStyle {
         configuration.label
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(ink)
+            .cheinBarText()
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background { Circle().fill(.ultraThinMaterial).overlay(Circle().fill(fill)) }
             .contentShape(Circle())

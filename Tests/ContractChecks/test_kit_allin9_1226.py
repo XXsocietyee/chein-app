@@ -150,5 +150,19 @@ class SectionTitles(unittest.TestCase):
             self.assertIn("if !typeSize.isAccessibilitySize { Spacer(", head, start)
 
 
+class FixedSizes(unittest.TestCase):
+    def test_text_in_a_fixed_frame_stops_growing(self):
+        seal = part("CheinDesign/CheinSealKit.swift", "public struct CheinSeal: View")
+        self.assertLess(seal.index(".dynamicTypeSize(.large)"), seal.index(".frame(width: size, height: size)"))
+        circle = part("CheinDesign/CheinPaper.swift", "public struct CheinPaperCircleStyle")
+        self.assertLess(circle.index(".cheinBarText()"), circle.index(".frame(width: CheinHit.minimum"))
+        choice = part("CheinDesign/CheinPaperParts.swift", "public struct CheinPaperChoiceRow")
+        self.assertLess(choice.index(".cheinBarText()"), choice.index(".frame(width: 36, height: 36)"))
+        consent = part("CheinDesign/CheinFormKit.swift", "public struct CheinConsentPage")
+        self.assertLess(consent.index(".cheinBarText()"), consent.index(".frame(width: 30, height: 30)"))
+        sheet = part("CheinDesign/CheinPresentation.swift", "public struct CheinTallSheet<")
+        self.assertLess(sheet.index(".cheinBarText()"), sheet.index(".frame(height: CheinPresentationStyle.headerHeight)"))
+
+
 if __name__ == "__main__":
     unittest.main()

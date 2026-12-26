@@ -2078,6 +2078,7 @@ public struct CheinConsentPage: View {
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: item.systemImage)
                             .font(.chein(.subhead, weight: .semibold))
+                            .cheinBarText()
                             .foregroundStyle(Color.white)
                             .frame(width: 30, height: 30)
                             .background(item.tint, in: CheinRadius.continuous(CheinRadius.xs))

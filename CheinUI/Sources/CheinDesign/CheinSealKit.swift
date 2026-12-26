@@ -163,6 +163,7 @@ public struct CheinSeal: View {
             .overlay {
                 Text(verbatim: glyph)
                     .font(.cheinSeal(size: size * 0.56))
+                    .dynamicTypeSize(.large)
                     .foregroundStyle(tone)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
