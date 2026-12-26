@@ -215,6 +215,33 @@ Covered by real tests:
 - L17ReviewRules and L17TopicActionRules, pure rules only (TopicReviewsTests, TopicPlayerActionsTests).
 - PR 1593: L17PrepLive and L17PrepRules (TopicPrepTests).
 
+### Area 7: profile and settings
+
+No unit test runs the App adapters `L15AccountProfileLive` (`App/CheinDataL15AccountProfileLive.swift`) or `L15SettingsLive` (`App/CheinDataL15SettingsLive.swift`). Their new branches have string checks only: `test_allin_account_1226`, `test_allin2_profile_1226`, `test_account_saves_allin3_1226`, `test_settings_live_allin_1226`, `test_member_gone_qa596_1226`, `test_account_deletion_own_sender`. The one exception is `executeAfterText` (PasswordSignInAppTests). The UI screens all have in-flight guards.
+
+- **S1. PR 1596: a failed read of the player's own club posts is shown as "no posts yet".** LIKELY, P3.
+  - Where: `Core/MPGap/AccountPublish/AccountPublishGapModels.swift:667` (`ownClubPosts`), used by `App/CheinDataL15AccountProfileLive.swift:181`.
+  - Case: an HTTP 200 with a business code other than 200, or a malformed body, returns `[]`, not a failure. UserProfileScreen then wipes the posts already shown and says 还没有帖文 (no posts yet). Only the first 20 posts are ever read.
+  - Tap path: 我的 (Me) → own profile → 帖文 (Posts).
+  - Repair: return nil on a missing payload.
+- **S2. A lost "agree" in the location journal can be closed by an older "revoke".** LIKELY, P3.
+  - Where: `App/CheinDataL15SettingsLive.swift:385`, `settleLocationWrite`.
+  - Case: it reconciles `.revoke` and then `.agree` without checking which one was pending, so a pending agree can be closed by an older revoke record.
+- **S3. Leaving the account-deletion page mid-send cancels the send.** LIKELY, P3: the status lookup repairs it.
+  - Where: `CheinUI/Sources/L15Account/DeregisterScreen.swift:175`.
+  - Case: the submit runs in `.task(id: phase)`, and `onDisappear` changes `phase`, which cancels the request in flight.
+  - Repair: wrap it in an unstructured `Task {}.value`, as `toTheEnd` does.
+- **S4. "Sign out of all other devices" can run while a single-device sign-out is still running.** CERTAIN that the race exists, P3.
+  - Where: `CheinUI/Sources/L15Account/SignedInDevicesScreen.swift:153`.
+  - Repair: disable it while `busy` is not empty.
+
+Covered by real tests:
+- Core ProfileEditCoordinator (ProfileEditTests, ProfileEditServiceTests, ProfileAvatarTests, ProfileSavedReturnTests).
+- Participants (ParticipantCoordinatorTests, ProfileParticipantOriginalRecoveryTests, ParticipantFormLateActionTests, ProfileParticipantHostRecoveryTests).
+- AccountPhoneLinkTests.
+- `adoptContractApply` (AccountDeregistrationAppleReauthTests).
+- UI helpers: ProfileStagedPicturesTests, NicknameCheckerTests, SignedInDevicesModelTests.
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
