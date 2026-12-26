@@ -219,7 +219,8 @@ enum L05SettleMapping {
         return L05SettleContent(
             title: topicName, result: result, dateText: report.dateLabel, score: report.score, nodesText: report.nodesText,
             rank: rank, assistedCount: report.showsAssistedCount ? report.assistedCount : 0, flawless: report.flawless,
-            start: report.showsStartMode ? start : nil, coverURL: report.coverURL, canShare: canShare
+            start: report.showsStartMode ? start : nil, coverURL: report.coverURL, canShare: canShare,
+            medalURL: report.medalImageURL, medalName: report.medalName
         )
     }
 

@@ -126,6 +126,12 @@ class ParityTests(unittest.TestCase):
         self.assertIn('percent = board.topPercent', live)
         self.assertIn('ownPlace(place)', code(L05 + 'JourneySettleLive.swift'))
 
+    def test_settle_shows_the_routes_own_medal(self):
+        self.assertIn('medalURL: report.medalImageURL', code('App/CheinDataL05JourneySettleLive.swift'))
+        page = code(L05 + 'JourneySettleLive.swift')
+        self.assertIn('finishMark(content)', page)
+        self.assertIn('.task(id: Self.medalKey(live)) { await loadMedal() }', page)
+
 
 if __name__ == '__main__':
     unittest.main()

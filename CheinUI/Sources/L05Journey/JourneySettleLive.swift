@@ -53,6 +53,8 @@ struct JourneySettleLivePage: View {
     @State private var shareTab = 0
     @State private var cover: Image?
     @State private var coverFor: String?
+    @State private var medal: Image?
+    @State private var medalFor: String?
     @State private var issuing = false
     @State private var saving = false
     /// The link the last 分享 tap issued; it lives only as long as the share sheet shows it.
@@ -180,6 +182,7 @@ struct JourneySettleLivePage: View {
         }
         .onChange(of: rank) { _, now in keepBoard(now) }
         .task(id: Self.coverKey(live)) { await loadCover() }
+        .task(id: Self.medalKey(live)) { await loadMedal() }
     }
 
     // MARK: Opening
@@ -376,12 +379,11 @@ struct JourneySettleLivePage: View {
 
     private func summaryBody(_ content: L05SettleContent) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            CheinPlaySeal("印", size: 96, state: .on)
+            finishMark(content)
                 .modifier(L05RptDrop(index: 0, landed: sealLanded))
                 .frame(maxWidth: .infinity)
                 .padding(.top, 18)
                 .padding(.bottom, 22)
-                .accessibilityHidden(true)
             L05RptMoment(title: Self.title(content), kicker: Self.kicker(content))
             let items = stats(content)
             if !items.isEmpty {
@@ -445,6 +447,21 @@ struct JourneySettleLivePage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .task(id: step) { await landSeal(content) }
+    }
+
+    /// The route's own finish medal; the seal until its picture is in, and where the route has none.
+    @ViewBuilder
+    private func finishMark(_ content: L05SettleContent) -> some View {
+        if let medal {
+            medal
+                .resizable()
+                .scaledToFit()
+                .frame(width: 96, height: 96)
+                .accessibilityLabel(Text(JourneyReportLiveMapping.text(content.medalName) ?? CheinCopy(zh: "勋章", en: "Badge").text(lang)))
+        } else {
+            CheinPlaySeal("印", size: 96, state: .on)
+                .accessibilityHidden(true)
+        }
     }
 
     static func startCopy(_ start: L05SettleStart) -> CheinCopy {
@@ -879,6 +896,28 @@ struct JourneySettleLivePage: View {
               let image = UIImage(data: data), Self.coverKey(live) == key else { return }
         cover = Image(uiImage: image)
         coverFor = key
+        #endif
+    }
+
+    private static func medalKey(_ live: L05SettleLive) -> String {
+        if case .ready(let content) = live { return JourneyReportLiveMapping.https(content.medalURL) ?? "" }
+        return ""
+    }
+
+    /// Read as the cover is: once per address, tried again when a read was cut short.
+    private func loadMedal() async {
+        let key = Self.medalKey(live)
+        guard key != medalFor else { return }
+        medal = nil
+        guard !key.isEmpty, let url = URL(string: key) else { medalFor = key; return }
+        #if canImport(UIKit)
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled,
+              let image = UIImage(data: data), Self.medalKey(live) == key else { return }
+        medal = Image(uiImage: image)
+        medalFor = key
         #endif
     }
 
