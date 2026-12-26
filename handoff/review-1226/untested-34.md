@@ -242,6 +242,39 @@ Covered by real tests:
 - `adoptContractApply` (AccountDeregistrationAppleReauthTests).
 - UI helpers: ProfileStagedPicturesTests, NicknameCheckerTests, SignedInDevicesModelTests.
 
+### Area 8: the rest (home, roam nearby, passport, journey, growth, deep links, event organizer)
+
+Nothing here is at P1 or P2.
+
+- **R1. PR 1596: when a later history page fails, the shorter list looks normal.** CERTAIN, P3.
+  - Where: `App/CheinDataL04PassportLive.swift:156`, `serverHistory`.
+  - Case: if page N>1 fails, the walks read so far come back as success, and HistoryPage shows a shorter list with only 加载更多 (Load more) and no failure note. Export re-reads the failed page and is safe.
+  - Tap path: 我 (Me) → 护照 (Passport) → 漫游记录 (Roam history).
+- **R2. PR 1596: a Roam tab answer after sign-out can show the old account's numbers.** LIKELY, P3.
+  - Where: `CheinUI/Sources/L01Frame/L01Roam.swift:105-125`, `load`.
+  - Case: `live` and `livePassport` are written after the awaits with no account check, so an answer after a sign-out can show the old account's passport totals and team count.
+- **R3. A failed read of organizer rights looks like "no rights".** LIKELY, P3.
+  - Where: `App/CheinDataLiveRegistry.swift:366`, `L11OrganizerLive.canOrganize`.
+  - Case: `try?` turns a network failure into `false`, with no retry.
+- **R4. PR 1596: a failed medal fetch is never retried during that visit.** CERTAIN, P3, cosmetic.
+  - Where: `CheinUI/Sources/L05Journey/JourneySettleLive.swift:908`, `loadMedal`.
+- **R5. PR 1596: a team report refused as unauthorized leaves the sheet open.** P3.
+  - Where: `App/CheinDataL03RoamLiveLive.swift:381`, `reportTeam`.
+  - Case: `.unauthorized` maps to `.signedOut`, and the report sheet stays open with a failure line instead of sending the player to sign in.
+
+Covered by real tests:
+- RoamStampSaver (ImageUploadJournalTests).
+- Passport server history (RoamPassportServerHistoryHostTests).
+- Deep-link waits (MPParityDeepLinkRouteTests).
+- L03NearbyPlaces (PlacesLiveTests).
+- TeamReportSubmissionTests.
+- QA206RoamNearbyTests.
+- HomeFeedReadTests.
+- L16 timeline (LiveTruthTests, ReportListDueTests).
+- L11 `configBody` and `replyFailure` (QA201LiveEventDetailTests).
+
+String checks only: `goalsTurn` and `l04MoreHistory` (`test_passport_live_1226.py`). `CheinUI/Tests/L04PassportTests/ToolsLiveFaultTests.swift` greps the source for the ToolsPages in-flight guards, so it is a string check written in Swift.
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
