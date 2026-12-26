@@ -318,11 +318,12 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 return .failed(message: "club.gov.malformed")
             }
             var rows: [L08DissolveBlocker] = []
+            let refunds: Bool = chinaWrites([CoopFlowFinancialContract.refundRetryPath])
             for (index, row) in deposits.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: false))
+                rows.append(Self.blocker(row, index: index, settlement: false, refunds: refunds))
             }
             for (index, row) in settlements.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: true))
+                rows.append(Self.blocker(row, index: index, settlement: true, refunds: false))
             }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch let failure as ClubGovernanceFailure {
@@ -335,7 +336,7 @@ final class L08ClubAdminLive: L08ClubAdminData {
         }
     }
 
-    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool) -> L08DissolveBlocker {
+    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool, refunds: Bool) -> L08DissolveBlocker {
         let titleKeys: [String] = ["topicName", "title", "name", "merchantName", "displayName"]
         let detailKeys: [String] = ["statusText", "amountText", "netAmountText", "settledAmountText", "paidAmountText", "status", "amount"]
         var title = ""
@@ -350,8 +351,42 @@ final class L08ClubAdminLive: L08ClubAdminData {
             if details.count >= 2 { break }
         }
         let rowID: String = row["id"].text ?? String(index)
+        // The MP 解散前待处理 sheet retries a deposit refund with the row's `inviteId`.
+        var invite: String?
+        if refunds, !settlement, let value = row["inviteId"].int, value > 0 { invite = String(value) }
         return L08DissolveBlocker(id: (settlement ? "s-" : "d-") + rowID, title: title.isEmpty ? "—" : title,
-                                  detail: details.joined(separator: " · "), settlement: settlement)
+                                  detail: details.joined(separator: " · "), settlement: settlement, refundInviteID: invite)
+    }
+
+    func retryDepositRefund(clubID: String, inviteID: String) async -> L08RefundRetryResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let club = Int(clubID), club > 0, let invite = Int(inviteID), invite > 0,
+              chinaWrites([CoopFlowFinancialContract.refundRetryPath]),
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              let token = session.token, AuthRequestBuilder.isValidToken(token) else { return .notSent }
+        let client = MerchantGapOperationsClient(configuration: configuration, transport: session.runtimeHTTPTransport)
+        do {
+            let sent: Bool = try await client.retryDepositRefund(inviteID: invite, token: token,
+                                                                 allowsMoneyWrite: ReleaseMoneyWriteSwitch.refundEnabled)
+            return sent ? .sent : .notSent
+        } catch let refusal as MPGapServerRefusal {
+            return .rejected(message: refusal.message)
+        } catch let failure as APIError {
+            switch failure {
+            case .unauthorized: return .signedOut
+            case .invalidRequest, .notConfigured, .invalidConfiguration: return .notSent
+            default: return .unknown
+            }
+        } catch let failure as URLError {
+            // Only a request that cannot have left the device is "not sent".
+            switch failure.code {
+            case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return .notSent
+            default: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
     }
 
     func dissolveClub(clubID: String) async -> L08WriteResult {

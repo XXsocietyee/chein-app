@@ -2811,6 +2811,9 @@ struct ClubEditPage: View {
     @State private var noteSaving = false
     @State private var noteClearAsk = false
     @State private var noteError: CheinCopy?
+    /// 重试退款: the blocker asked about, and the one whose request is out.
+    @State private var refundAsk: L08DissolveBlocker?
+    @State private var refunding: String?
     @FocusState private var nameFocused: Bool
 
     init(state: String, live: L08EditLive? = nil, onReload: (() -> Void)? = nil) {
@@ -3035,6 +3038,7 @@ struct ClubEditPage: View {
             settingDraft = [:]
             settingsReading = false
             noteSaving = false
+            refunding = nil
         }
         .l08Pop($pop)
         // Invalidate the pending save before the discard dialog animates out.
@@ -3741,9 +3745,11 @@ struct ClubEditPage: View {
 
     /// 解散前待处理: the server's open deposits and settlements.
     private func liveLoadBlockers(_ live: L08EditLive) async {
+        let ticket = token
         blockersLoading = true
         blockersFailed = false
         let load: CheinLoad<[L08DissolveBlocker]> = await live.data.dissolveBlockers(clubID: live.profile.clubID)
+        guard ticket == token else { return }
         blockersLoading = false
         switch load {
         case .loaded(let rows): liveBlockers = rows
@@ -3759,13 +3765,49 @@ struct ClubEditPage: View {
     private func liveHandle(_ row: L08DissolveBlocker) {
         guard let live else { return }
         sheet = nil
-        // Payouts are off in 1.0 (no club-settlement entry): a settlement blocker is handled from the workbench too.
-        let page: String = "club-workbench"
+        // A settlement opens the settlement page where the app has it; a deposit / sign-up refund the workbench.
+        let page: String = row.handlePage(settlementOpens: CheinRoute.canOpen("club-settlement"))
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             guard ticket == token else { return }
             session.open(CheinLink.to(page), clubID: live.profile.clubID)
+        }
+    }
+
+    /// 重试退款 after the system confirmation: one request; the blockers are read again whatever the answer.
+    private func retryRefund(_ row: L08DissolveBlocker) {
+        guard let live, refunding == nil, let invite = row.refundInviteID else { return }
+        refunding = row.id
+        let ticket = token
+        Task { @MainActor in
+            let result: L08RefundRetryResult = await live.data.retryDepositRefund(clubID: live.profile.clubID, inviteID: invite)
+            guard ticket == token else { return }
+            refunding = nil
+            switch result {
+            case .sent:
+                handledTicks += 1
+                say(CheinCopy(zh: "已重新发起退款", en: "Refund requested again"))
+            case .signedOut:
+                failTicks += 1
+                say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+                return
+            case .rejected(let message):
+                failTicks += 1
+                if let message, !message.isEmpty {
+                    say(L08LiveMap.server(message, english: "The refund couldn't be retried"))
+                } else {
+                    say(CheinCopy(zh: "暂时不能重试退款", en: "The refund couldn't be retried"))
+                }
+            case .notSent:
+                failTicks += 1
+                say(CheinCopy(zh: "没有发出，请重试", en: "Not sent. Please retry"))
+                return
+            case .unknown:
+                failTicks += 1
+                say(CheinCopy(zh: "退款结果未确认，正在重新读取", en: "Refund not confirmed — reloading"))
+            }
+            await liveLoadBlockers(live)
         }
     }
 
@@ -3865,6 +3907,17 @@ struct ClubEditPage: View {
             ScrollView {
                 dissolveSheet
                     .padding(.bottom, CheinSpace.cta)
+            }
+            .confirmationDialog(
+                CheinCopy(zh: "重试退款？", en: "Retry the refund?").text(lang),
+                isPresented: Binding<Bool>(get: { () -> Bool in refundAsk != nil }, set: { (shown: Bool) in if !shown { refundAsk = nil } }),
+                titleVisibility: .visible,
+                presenting: refundAsk
+            ) { (row: L08DissolveBlocker) in
+                Button(CheinCopy(zh: "重试退款", en: "Retry refund").text(lang)) { retryRefund(row) }
+                Button(L08Strings.cancel.text(lang), role: .cancel) {}
+            } message: { (row: L08DissolveBlocker) in
+                Text(row.title)
             }
         }
     }
@@ -3968,8 +4021,13 @@ struct ClubEditPage: View {
                             .background(CheinColor.success.opacity(0.16), in: Capsule())
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                         } else {
-                            handleButton(index: index, title: item.2, row: item.0)
-                                .transition(.opacity)
+                            HStack(spacing: CheinRadius.xs) {
+                                if live != nil, index < liveRows.count, liveRows[index].refundInviteID != nil {
+                                    refundButton(liveRows[index])
+                                }
+                                handleButton(index: index, title: item.2, row: item.0)
+                            }
+                            .transition(.opacity)
                         }
                     }
                     .padding(.horizontal, 19)
@@ -4060,6 +4118,34 @@ struct ClubEditPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, 19)
         .accessibilityElement(children: .combine)
+    }
+
+    /// 重试退款 on a deposit blocker: a grey pill that asks first (a money request).
+    private func refundButton(_ row: L08DissolveBlocker) -> some View {
+        Button {
+            guard refunding == nil else { return }
+            refundAsk = row
+        } label: {
+            ZStack {
+                Text(CheinCopy(zh: "重试退款", en: "Retry refund").text(lang))
+                    .font(.chein(.caption, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .opacity(refunding == row.id ? 0 : 1)
+                if refunding == row.id {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 11.5)
+            .frame(minWidth: CheinHit.minimum, minHeight: 30)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08ClubFormsPressStyle())
+        .disabled(refunding != nil || blockersLoading)
+        .accessibilityLabel(Text(CheinCopy(zh: "重试退款：\(row.title)", en: "Retry refund: \(row.title)").text(lang)))
     }
 
     private func handleButton(index: Int, title: CheinCopy, row: CheinCopy) -> some View {
