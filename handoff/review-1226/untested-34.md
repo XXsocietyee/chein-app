@@ -78,6 +78,37 @@ String checks only:
 - `test_games_live_shop_invite_1226.py` (L19PlayInviteLive).
 - `test_u3_allin4_signuplock_1226.py`.
 
+### Area 3: play session and offline writes
+
+Most new App glue here has no test that runs it, only string checks (`test_games_live_*_1226.py`, `test_roam_walk_*_1226.py`): PlayLiveTools/Run, PlayLiveRunPage, PlayLiveTeamTools, PlayLiveStopHelp, PlayLiveExchangeTools, PlayLiveStoryTools, PlayLiveTagTools, PlayLiveScoreTool, PlayLiveShopStop, PlayLiveFinish, and the new logic in `App/CheinDataL03RoamWalkLive.swift`.
+
+- **P1. A double tap on GO can start the walk without its route** (build 34). LIKELY, P3: no money or progress lost.
+  - Where: `App/CheinDataL03RoamWalkLive.swift:382-410`, `start(presence:route:)`.
+  - Case: `start` has no `guard !starting`, and GO (`RoamWalkLiveView.swift:838`) is disabled only by the snapshot's `busy`. On a second tap the recorder refuses the second `owner.start`, but that second call still sets `starting = false` and `lateRoute = nil` while the first start is still waiting. A route handed over by `follow(route:)` in that window is lost.
+  - Tap path: Roam tab → roam-start → official route → GO twice.
+  - Repair: `guard !starting else { return }` as the first line.
+- **P2. A play read refused with a server or auth error shows "can't be opened" for good.** LIKELY, P3.
+  - Where: `App/CheinDataL19GamesLive.swift:116`, `refused(_:message:scope:)` (new).
+  - Case: every rejected code except 408/429/502/503/504 becomes a final "unavailable" with no retry. That includes 500, and 401/520, which the coordinator handles separately elsewhere.
+  - Repair: return `.failed` for code ≥ 500, and pass 401/520 on to the sign-in path.
+  - Tap path: Games tab → a play → play-session.
+- **P3. Each read of a shared-world team run builds a session journal and throws it away.** LIKELY, P3.
+  - Where: `App/PlayLiveExchangeTools.swift:131`.
+  - Case: every read calls `session.playSharedPlanLifecycle(...)` only to test for nil. That builds a file-backed journal each time.
+- **PR 1601, open question, not a fault.** `Core/RoamPassportTools.swift` (recap decoder) accepts negative route ids but still requires ids to be in order within a page. If the server does not sort the negative "first theme completion" rows by id, the whole month page fails as malformed. The server's ORDER BY is not in this repository; ask its owner.
+- **PR 1601, privacy:** ask in private (`App/RoamSummaryCelebration.swift`).
+
+Covered by real tests:
+- OfflineReplayPolicy and queue drop/flush (OfflineRetryPackage63Tests).
+- SessionOfflineSyncModel bind and nothing-replayed (OfflineBannerPackage63Tests).
+- L19Session.playAgain (L19FinishEndTests).
+- PlayLiveWalkPlan and PlayLiveWalkFollower (PlayLiveWalkTests).
+- PlayCheckAsk and PlayUnsentLine (PlayReadCompositionTests).
+- PlayClueDrawer (PlayPlayerTeamStatusTests).
+- PlayTeamItemCommand (PlayTeamItemCommandTests).
+- L03WalkRouteHandover and the walk rules (CheinUI L03 tests).
+- PR 1601: negative recap ids (RoamMonthlyRecapRestoredFlowTests) and RoamWalkShareTrim (RoamWalkShareTests). The trim applied to the history card itself has only a string check (`test_walk_picture_trim_1226.py`).
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
