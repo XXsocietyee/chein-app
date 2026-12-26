@@ -92,5 +92,15 @@ class PlaceDetail(unittest.TestCase):
         self.assertIn("L03HaloTile(symbol: symbol)", box)
 
 
+class Official(unittest.TestCase):
+    def test_a_missing_route_has_a_way_on(self):
+        page = read("OfficialViews.swift")
+        self.assertIn("actionTitle: L03OfficialFixture.otherRoutes.text(lang)) { others() }", page)
+        self.assertIn('chrome.go(CheinLink.to("official-routes"))', part(page, "private func others()", "private var alongButton"))
+
+    def test_a_route_without_stops_keeps_three_figures(self):
+        self.assertIn('nodes.isEmpty ? "—"', read("OfficialViews.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

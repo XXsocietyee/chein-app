@@ -186,3 +186,10 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03NearbyCopy.rangeText(20_000) == CheinCopy(zh: "20 公里", en: "20 km"))
     #expect(L03NearbyStateCopy.listHeader("20 公里", all: false, count: 3, lang: .zh) == "范围 20 公里内 · 3 个")
 }
+
+@Test func officialLinesLeaveOutAMissingCity() {
+    #expect(L03OfficialFixture.topicLine("上海", .zh) == "上海 · 主题")
+    #expect(L03OfficialFixture.topicLine("", .zh) == "主题")
+    #expect(L03OfficialFixture.kickerLine("上海", .zh) == "官方线路 · 上海")
+    #expect(L03OfficialFixture.kickerLine("", .en) == "Official route")
+}
