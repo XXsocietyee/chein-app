@@ -41,7 +41,9 @@ struct SignedInDevicesScreen: View {
     @State private var line: CheinCopy?
     @State private var lineIsError = false
     @State private var busy: Set<String> = []
+    /// What the confirmation is about. It stays after the dialog closed: its title and choices are drawn until then.
     @State private var ask: Ask?
+    @State private var askShown = false
     @State private var now = Date()
 
     init(state: String) {
@@ -69,13 +71,7 @@ struct SignedInDevicesScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .confirmationDialog(askTitle, isPresented: askShown, titleVisibility: .visible, presenting: ask) { item in
-            // The design's confirm is white, not red: red is only for errors on this page.
-            Button(hub.text(C("退出", "Sign out"))) { confirm(item) }
-            Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-        } message: { item in
-            if let message = askMessage(item) { Text(hub.text(message)) }
-        }
+        .cheinActions(askTitle, isPresented: $askShown, actions: askActions, cancel: hub.text(C("取消", "Cancel")))
         // Re-runs when the person signs in from the signed-out state (sign-in can be a sheet over this page).
         .task(id: signedIn) { await load(first: true) }
         // Its own task: a pull whose page redraws is cancelled by the system, and the answer would be dropped.
@@ -140,7 +136,7 @@ struct SignedInDevicesScreen: View {
                         .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
                 }
             }
-            Button { ask = .others } label: {
+            Button { present(.others) } label: {
                 Text(hub.text(C("退出其他全部设备", "Sign out of all other devices")))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
@@ -239,7 +235,7 @@ struct SignedInDevicesScreen: View {
         }
         .accessibilityElement(children: .combine)
 
-        let exit = Button { ask = .row(row) } label: {
+        let exit = Button { present(.row(row)) } label: {
             ZStack {
                 if busy.contains(row.id) {
                     ProgressView().tint(CheinPaper.ink)
@@ -344,8 +340,9 @@ struct SignedInDevicesScreen: View {
 
     private static let othersKey = "__others"
 
-    private var askShown: Binding<Bool> {
-        Binding(get: { ask != nil }, set: { if !$0 { ask = nil } })
+    private func present(_ item: Ask) {
+        ask = item
+        askShown = true
     }
 
     private var askTitle: String {
@@ -361,10 +358,13 @@ struct SignedInDevicesScreen: View {
     }
 
     /// Labels, not notes: the confirmation is its title and two buttons.
-    private func askMessage(_ item: Ask) -> CheinCopy? { nil }
+    /// The design's confirm is white, not red: red is only for errors on this page.
+    private var askActions: [CheinPopupAction] {
+        guard let item = ask else { return [] }
+        return [CheinPopupAction(hub.text(C("退出", "Sign out"))) { confirm(item) }]
+    }
 
     private func confirm(_ item: Ask) {
-        ask = nil
         switch item {
         case .row(let row): Task { await signOut(row) }
         case .others: Task { await signOutOthers() }

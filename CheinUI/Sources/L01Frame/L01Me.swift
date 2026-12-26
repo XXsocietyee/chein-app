@@ -21,6 +21,7 @@ struct MeRoot: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// How far the page has scrolled up, clamped to the avatar's 140 pt sink.
     @State private var sink: CGFloat = 0
     @State private var backdropSheet = false
@@ -242,7 +243,11 @@ struct MeRoot: View {
     }
 
     private var tiles: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+        // Under each other at accessibility sizes, as on the live page: a figure broke in half of the width.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.s - 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s - 2))
+        return layout {
             if empty {
                 L01MeTile(
                     title: CheinCopy(zh: "积分", en: "Points"),
@@ -707,6 +712,7 @@ struct L01MeLevelCard: View {
     let empty: Bool
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var filled = false
 
     private var ratio: CGFloat {
@@ -714,18 +720,21 @@ struct L01MeLevelCard: View {
     }
 
     var body: some View {
+        let head = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
         VStack(alignment: .leading, spacing: CheinRadius.s - 2) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            head {
                 L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinRadius.xs)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
                 L01Text(empty
                     ? CheinCopy(zh: "再 100 经验升级", en: "100 XP to next level")
                     : CheinCopy(zh: "再 \(L01Fixtures.expNext - L01Fixtures.exp) 经验升级", en: "\(L01Fixtures.expNext - L01Fixtures.exp) XP to next level"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -778,13 +787,14 @@ struct L01MeLevelCard: View {
     }
 
     private var week: some View {
-        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let marks = L01Week.marks(lang)
         return HStack(spacing: CheinRadius.xs * 0.75) {
             ForEach(marks.indices, id: \.self) { i in
                 let on = i < min(7, L01Fixtures.streak)
                 VStack(spacing: CheinRadius.xs / 2) {
                     Text(on ? "✓" : "")
                         .font(.chein(.caption, weight: .bold))
+                        .cheinBarText()
                         .foregroundStyle(CheinColor.primaryText)
                         .frame(width: L01MeSize.day, height: L01MeSize.day)
                         .background(on ? CheinColor.warning : CheinColor.textPrimary.opacity(0.1), in: Circle())

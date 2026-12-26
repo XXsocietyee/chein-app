@@ -436,7 +436,7 @@ enum L04Copy {
 
     static let last30 = c("近 30 天", "Last 30 days")
     static let thisYear = c("今年", "This year")
-    static let lastYear = c("近一年", "Last year")
+    static let lastYear = c("近一年", "Last 12 months")
     static let prepareExport = c("准备导出", "Preparing export")
     static let startReading = c("开始读取", "Start reading")
     static let chooseRange = c("重新选择范围", "Choose range again")

@@ -139,7 +139,7 @@ struct DeregisterScreen: View {
                 case .moved(let stage):
                     apply(stage)
                 case .failed(let message):
-                    formNote = message
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("验证码没有发送", "The code wasn't sent")))
                     hub.pulse(.warning)
                 }
                 return
@@ -170,7 +170,8 @@ struct DeregisterScreen: View {
                 case .failed(let message):
                     // The form stays; the server's reason sits under the button.
                     withAnimation(CheinMotion.pop) { phase = formPhase }
-                    formNote = message
+                    // Not "not submitted": after a lost answer the reason can be that the status could not be read.
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again.")))
                     dropCode()
                     hub.pulse(.warning)
                 case .form:
@@ -500,7 +501,7 @@ struct DeregisterScreen: View {
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the host of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
                 }
             }
-            .padding(.horizontal, CheinSpace.side * 2)
+            // The rows start at the edge of the heading, as in the HTML; the card has the side margin.
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.s + 2)
             Button {
@@ -745,14 +746,23 @@ extension DeregisterScreen {
         guard !Task.isCancelled else { return }
         dropCode()
         apply(stage)
+        // QA-572: opening the page sends nothing, so a read that broke off says so (the page's own connection line) and
+        // not that an action did not finish. Every other reason stays, above all that an earlier request is unconfirmed.
+        if case .failed(let message) = stage, Self.brokenOff.contains(message) { liveError = nil }
     }
+
+    /// `compliance.failed`, the line App has for any request without an answer, in both languages.
+    private static let brokenOff: Set<String> = [
+        "操作未完成，请先查看状态再重试。",
+        "That didn't finish. Check the status before trying again."
+    ]
 
     /// Danger confirm for 撤销注销申请. Nil lets the done card stand in for the old toast.
     @MainActor fileprivate func performCancel() async -> CheinCopy? {
         if let data = L15SettingsSource.data {
             let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
             if case .failed(let message) = stage {
-                return C(message, message)
+                return L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again."))
             }
             switch stage {
             case .form, .formViaWeChat:
@@ -805,7 +815,7 @@ extension DeregisterScreen {
             liveError = hub.text(C("本机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
-            liveError = message
+            liveError = hub.text(L15ALive.serverCopy(message, or: C("注销条件没有核验成功，请重试", "Couldn't check deletion conditions. Try again.")))
             next = "error"
         }
         withAnimation(CheinMotion.pop) { phase = next }
