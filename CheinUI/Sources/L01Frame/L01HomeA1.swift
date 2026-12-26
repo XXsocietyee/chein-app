@@ -19,6 +19,8 @@ struct HomePage: View {
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     @State private var citySheet = false
+    /// The bar is on a 320 pt screen: beside the title the city button has 112 pt there.
+    @State private var narrowBar = false
     /// The city of the device's location, read only when the permission was given already (never asked here).
     @State private var locatedCity: String?
     @State private var taps = 0
@@ -179,18 +181,22 @@ struct HomePage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 6)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 350 } action: { narrowBar = $0 }
     }
 
-    /// The city on one line; with large text the pin goes first, then the name gets a little smaller. Not `ViewThatFits`:
+    /// The city on one line; with large text or on a narrow screen the pin goes first, with both the chevron too, then the
+    /// name gets smaller, so "Guangzhou" stays whole. Not `ViewThatFits`:
     /// it measured the label with the pin and then drew the one without it, in a capsule too wide for it.
     private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
-            if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
-            Text(cityName ?? L01HomeCity.choose.text(lang))
+            if !narrowBar {
+                if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
+            }
+            Text(cityName ?? L01HomeCity.chooseShort.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
+                .minimumScaleFactor(0.6)
+            if pin || !narrowBar { Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold)) }
         }
     }
 
@@ -480,7 +486,7 @@ struct HomePage: View {
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinPaper.ink)
                                 if card.isActivity, !card.time.isEmpty {
-                                    CheinPaperDot(card.time, tint: CheinPaper.warn, font: .chein(.subhead))
+                                    CheinPaperDot(L01A1.time(card, lang), tint: CheinPaper.warn, font: .chein(.subhead))
                                 } else {
                                     Text(L01A1.kind(card, lang))
                                         .font(.chein(.subhead))
@@ -1195,11 +1201,27 @@ enum L01A1 {
         if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
         switch card.productType {
         case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
-        case 2: return CheinCopy(zh: "自由探索", en: "Free explore").text(lang)
+        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore").text(lang)
         default:
             if !card.eyebrow.isEmpty { return card.eyebrow }
             return card.isActivity ? CheinCopy(zh: "活动", en: "Event").text(lang) : CheinCopy(zh: "主题", en: "Theme").text(lang)
         }
+    }
+
+    /// The start time in the language on screen: 12月20日 19:30 / Dec 20, 19:30; an upcoming event says how long until it.
+    static func time(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
+        if let opensAt = card.opensAt { return opens(opensAt).text(lang) }
+        return L01Live.startCopy(card.time).text(lang)
+    }
+
+    /// MP `fmtRemain` (whole days, under a day whole hours and at least one, then 已开始) in the words of the approved page.
+    static func opens(_ start: Date, now: Date = Date()) -> CheinCopy {
+        let left = start.timeIntervalSince(now)
+        guard left > 0 else { return CheinCopy(zh: "已开始", en: "Started") }
+        let days = Int(left / 86_400)
+        if days >= 1 { return CheinCopy(zh: "\(days) 天后开始", en: days == 1 ? "Starts in 1 day" : "Starts in \(days) days") }
+        let hours = max(1, Int(left / 3_600))
+        return CheinCopy(zh: "\(hours) 小时后开始", en: hours == 1 ? "Starts in 1 hour" : "Starts in \(hours) hours")
     }
 
     /// `.a1-tcard .m`: 城市 · N 个据点.
@@ -1207,7 +1229,7 @@ enum L01A1 {
         var parts: [String] = []
         if !card.place.isEmpty { parts.append(card.place) }
         if let stops = card.stops, stops > 0 { parts.append(CheinCopy(zh: "\(stops) 个据点", en: stops == 1 ? "1 stop" : "\(stops) stops").text(lang)) }
-        if !card.time.isEmpty { parts.append(card.time) }
+        if !card.time.isEmpty { parts.append(time(card, lang)) }
         return parts.joined(separator: " · ")
     }
 
@@ -1218,7 +1240,7 @@ enum L01A1 {
 
     /// `.a1-fcard .r` after the price: time (or 长期开放) · place.
     static func feedParts(_ card: L01LiveHomeCard, _ lang: CheinLang) -> [String] {
-        var parts = [card.time.isEmpty ? CheinCopy(zh: "长期开放", en: "Always open").text(lang) : card.time]
+        var parts = [card.time.isEmpty ? CheinCopy(zh: "长期开放", en: "Always open").text(lang) : time(card, lang)]
         if !card.place.isEmpty { parts.append(card.place) }
         return parts
     }
