@@ -118,6 +118,11 @@ class LargestText(unittest.TestCase):
         row = part(read("POIDetailLiveParts.swift"), "private func reviewRow(", "private func quotes(")
         self.assertIn("L03AdaptiveRow(alignment: .firstTextBaseline) {", row)
 
+    def test_before_you_go_puts_the_state_under_the_word(self):
+        row = part(read("RoamStartView.swift"), "private func check(", "private func sheetView(")
+        self.assertIn("L03AdaptiveRow(spacing: L03Measure.tight) {", row)
+        self.assertNotIn("Spacer(", row)
+
 
 if __name__ == "__main__":
     unittest.main()
