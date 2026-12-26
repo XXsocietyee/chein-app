@@ -407,7 +407,10 @@ struct L02Square: View {
     private func loadLive(first: Bool) async {
         guard let data = L02SocialLive.data else { return }
         if first { mode = "loading" }
+        let frame: UUID? = session.stack.last?.token
         let result: CheinLoad<L02LiveSquarePost> = await data.squarePost(id: params["id"])
+        // The player may have gone back or opened another page meanwhile: that page is never replaced.
+        guard !Task.isCancelled, session.stack.last?.token == frame else { return }
         switch result {
         case .loaded(let post):
             // u3-allin2-1226: a live post belongs on post-detail (L06), which reads and writes the real post (like,
