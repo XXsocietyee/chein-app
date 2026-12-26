@@ -319,7 +319,7 @@ struct PassportPage: View {
             // At the accessibility sizes the level stands under the streak: beside it both broke inside their words.
             let head = L04Pair.layout(typeSize, alignment: .top, spacing: 0)
             head {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                if Self.knowsWeek(live) { VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     HStack(spacing: CheinRadius.xs) {
                         // `.ro-exp`: the prototype writes the flame as an emoji in the title.
                         Text(verbatim: "🔥")
@@ -336,9 +336,9 @@ struct PassportPage: View {
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                             .l04Wrap()
                     }
-                }
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
-                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CheinRadius.xs / 2) {
+                } }
+                if !typeSize.isAccessibilitySize && Self.knowsWeek(live) { Spacer(minLength: 12) }
+                VStack(alignment: typeSize.isAccessibilitySize || !Self.knowsWeek(live) ? .leading : .trailing, spacing: CheinRadius.xs / 2) {
                     if let levelText {
                         Text(levelText.text(lang))
                             .font(.chein(.body, weight: .bold))
@@ -352,6 +352,8 @@ struct PassportPage: View {
                     }
                 }
             }
+            // Without a streak the level stands alone: the card keeps its width.
+            .frame(maxWidth: .infinity, alignment: .leading)
             // Without a streak the walked days are not known: an unlit week would say "not walked".
             if Self.knowsWeek(live) {
                 streakBar

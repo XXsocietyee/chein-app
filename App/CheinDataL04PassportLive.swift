@@ -50,13 +50,15 @@ import L04Passport
             async let growthRead = growthOverview(session)
             let value: RoamPassportServerSummary = try await session.roamPassportHistoryReader.summary()
             let kilometers: Double? = value.distanceM.map { Double($0) / 1000 }
-            // 连续漫游 / Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
+            // Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
             let overview: GrowthCenterOverview? = await growthRead
             let center: GrowthCenterRecord? = overview?.center.value
             let progress: GrowthPlayProgress? = overview?.progress.value
             return .loaded(L04LiveSummary(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
                                           days: value.days.map { Self.clamp($0) }, kilometers: kilometers,
-                                          streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+                                          // The server's streakDays counts stops completed in a play and never a roam, and it
+                                          // is not reset on read: as in the mini-program the passport shows no streak.
+                                          streakDays: nil,
                                           level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
                                           experience: GrowthCenterFormatting.nonnegative(center?.experience)))
         } catch {

@@ -43,7 +43,7 @@ class LargestTextTests(unittest.TestCase):
     def test_streak_card_stacks_and_its_week_fits(self):
         card = body(code(L04 + 'PassportPage.swift'), 'private var streak: some View {')
         self.assertIn('L04Pair.layout(typeSize', card)
-        self.assertIn('if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }', card)
+        self.assertIn('if !typeSize.isAccessibilitySize && Self.knowsWeek(live) { Spacer(minLength: 12) }', card)
         self.assertLess(card.index('weekday(index)'), card.index('.cheinBarText()'))
 
     def test_two_line_buttons_are_centred_inside_their_capsule(self):
@@ -61,6 +61,15 @@ class LargestTextTests(unittest.TestCase):
         self.assertIn('L04ServerLine.copy(message ?? "", or: Self.noCode)', page)
         live = code('App/CheinDataL04CityCodeLive.swift')
         self.assertLess(live.index('coordinator.failedOnNetwork'), live.index('.failed(coordinator.serverMessage)'))
+
+
+class ParityTests(unittest.TestCase):
+    def test_passport_shows_no_streak_the_server_does_not_count(self):
+        live = code('App/CheinDataL04PassportLive.swift')
+        self.assertIn('streakDays: nil,', live)
+        self.assertNotIn('progress?.streakDays', live)
+        card = body(code(L04 + 'PassportPage.swift'), 'private var streak: some View {')
+        self.assertIn('if Self.knowsWeek(live) { VStack', card)
 
 
 if __name__ == '__main__':
