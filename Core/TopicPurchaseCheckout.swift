@@ -320,10 +320,16 @@ public enum TopicPurchaseCheckout {
     }
 
     /// Server sentences that contain field names or ids are not shown (`checkout-view.js` `playerText`).
+    /// Only a Chinese sentence of at most 80 characters reaches the player; anything else gets our own line.
+    public static let playerRefusalLimit = 80
+
     public static func playerRefusal(_ message: String?) -> String? {
         let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty, text.count <= playerRefusalLimit else { return nil }
         if text.range(of: "[A-Za-z0-9_]{3,}", options: .regularExpression) != nil { return nil }
+        if text.range(of: "\\p{Han}", options: .regularExpression) == nil { return nil }
+        let lowered = text.lowercased()
+        if lowered.contains("exception") || lowered.contains("error") { return nil }
         return text
     }
 
