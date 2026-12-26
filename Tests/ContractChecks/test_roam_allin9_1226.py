@@ -108,6 +108,9 @@ class LargestText(unittest.TestCase):
     def test_the_city_map_banner_stands_as_a_column(self):
         self.assertIn("L03AdaptiveRow(", part(read("RoamMapView.swift"), "private var banners", "private var dock: some View"))
 
+    def test_a_stamp_title_has_room_for_its_words(self):
+        self.assertIn("isAccessibilitySize ? 264 : 150", part(read("OfficialViews.swift"), "private func stamp(", "private func open("))
+
 
 if __name__ == "__main__":
     unittest.main()
