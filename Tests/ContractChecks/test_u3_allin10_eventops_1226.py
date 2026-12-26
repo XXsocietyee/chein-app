@@ -2,6 +2,8 @@
 
 (1) 主办控制台: a command that never left (console off, no valid token, bad id) is not kept as "unknown" with a
 stored request id that locks the controls; a missing token is the sign-in state; any other failure stays unknown.
+(2) QA-557: the three order sheets of the sign-up sheet (候补 查看订单, the result, a recovered request) open the
+native order-detail; the old read-only detail is only the fallback where no lane owns the page.
 """
 import unittest
 from pathlib import Path
@@ -44,6 +46,23 @@ class OrganizerNeverSentIsNotUnknown(unittest.TestCase):
         tests = read("Tests/AppUnitTests/QA201LiveEventDetailTests.swift")
         self.assertIn("func testPublishThatNeverLeftIsNotKeptAsUnknown()", tests)
         self.assertIn("func testQueryThatNeverLeftKeepsTheEarlierRequestOpen()", tests)
+
+
+
+class SignupSheetsOpenTheNativeOrderDetail(unittest.TestCase):
+    def test_each_sheet_routes_to_order_detail(self) -> None:
+        sheets = read("App/RegistrationWaitlistOrderSheet.swift")
+        self.assertIn("import CheinRoute", sheets)
+        for name, ident in [("RegistrationWaitlistOrderSheet", "reader.destination.registrationID"),
+                            ("RegistrationResultOrderSheet", "reader.presentation.destination.registrationID"),
+                            ("RegistrationRecoveredOrderSheet", "reader.presentation.destination.registrationID")]:
+            body = section(sheets, "struct %s: View {" % name, "\n}\n")
+            routed = 'CheinRoutedPage(id: "order-detail", params: ["id": String(%s)]) {' % ident
+            self.assertIn(routed, body, name)
+            fallback = section(body, routed, "}")
+            self.assertIn("ProfileOrderDetailView(id: %s, reader: reader)" % ident, fallback, name)
+            self.assertIn(".environment(\\.cheinPushedPage, true)", body, name)
+            self.assertEqual(body.count("ProfileOrderDetailView("), 1, name)
 
 
 if __name__ == "__main__":
