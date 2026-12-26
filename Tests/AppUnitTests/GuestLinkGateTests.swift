@@ -55,8 +55,9 @@ import CheinRoute
     }
 
     func testOtherMiniProgramPagesAreNotRoutedAsClubs() throws {
+        // links-1226: a club notice opens its own native page, not the club.
         let link = try XCTUnwrap(MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: "chein://mp/pages/club/notify/index?clubId=7006"))))
-        XCTAssertNil(NativeSessionLinkPage.request(link))
+        XCTAssertEqual(NativeSessionLinkPage.request(link)?.page, "club-notify")
     }
 
     // MARK: QA-312

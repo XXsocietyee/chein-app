@@ -239,6 +239,7 @@ enum NotificationTapPage {
     static let roam = "roam"
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
+    static let challengePage = "pages/play/poi-challenge/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -327,6 +328,8 @@ enum NotificationTapPage {
             case digits
             /// A pass order number of the server (`PPO…`), by Core's own rule.
             case passOrder
+            /// A finished walk's number, handed over as roam-record names a server walk (`server:<number>`).
+            case walk
         }
     }
 
@@ -400,9 +403,6 @@ enum NotificationTapPage {
         "pages/deregister/index": Row(page: "deregister"),
         "pages/gerenziliao/gerenziliao": Row(page: "profile-edit"),
         "pages/mylike/mylike": Row(page: "my-likes"),
-        // Taps (a link takes `NativeSessionLinkPage`'s challenge rule first): L20 poi-challenge reads `poiId`
-        // (`L20RootParams`). A `photo=` prefill keeps the reviewed page, which owns that step.
-        "pages/play/poi-challenge/index": Row(page: "poi-challenge", params: ["poiId": "poiId"], reviewedOnly: ["photo"]),
         "pages/privacy/index": Row(page: "privacy"),
         // `?id=` edits an activity of 我的项目: publish-activity reads no id (`L18RootParams`), so the list opens.
         // `scope` is the other side's publish form: the reviewed screen.
@@ -449,13 +449,22 @@ enum NotificationTapPage {
         "subpackageP3/pages/growthcenter/leaderboard/index": Row(page: "leaderboard"),
         "subpackageP3/pages/object-cards/index/index": Row(page: "p3-object-cards"),
         "subpackageP3/pages/stamp-album/index/index": Row(page: "p3-stamp-album"),
-        "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera"),
+        "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera",
+                                                                  // links-1226: every button to it asks the same gate; its button is in 漫游.
+                                                                  closed: Closed(gate: .cityStamp, parent: roam)),
         // The key page tells of a pass the player has just got. iOS 1.0 sells none (QA-218) and nothing else in the app
         // opens it live, so a link opens 通行证 instead.
         "subpackagePass/reveal/index": Row(page: "pass-reveal", closed: Closed(gate: .passShop, parent: "market")),
         // links-next-1224: closed while its gate is shut (the page would say so at once): 漫游.
         "subpackageRoam/citystamp/index": Row(page: "city-stamp", closed: Closed(gate: .cityStamp, parent: roam)),
         "subpackageRoam/history/index": Row(page: "roam-history"),
+        // links-1226: one finished walk (L04 roam-record reads `ts`): the server's number (`sessionId`, else `id`, as the
+        // mini-program reads them) or the start time of a walk kept on this phone. Without one, 漫游记录. A friend's
+        // shared footprint (`shareToken`) has no native page.
+        "subpackageRoam/session/index": Row(page: "roam-history", details: [
+            Detail(key: "sessionId", page: "roam-record", param: "ts", check: .walk),
+            Detail(key: "id", page: "roam-record", param: "ts", check: .walk),
+            Detail(key: "ts", page: "roam-record", param: "ts")], reviewedOnly: ["shareToken"]),
         // `ownerId` / `tab` are not passed (L10RootParams lets only a team code through); 我的队伍 opens on its own tab.
         "subpackageRoam/my-teams/index": Row(page: "my-teams"),
         "subpackageRoam/nearby/index": Row(page: "roam-nearby"),
@@ -472,7 +481,8 @@ enum NotificationTapPage {
         "pages/userinfo/userinfo": Row(page: home, details: [Detail(key: "userId", page: "member-profile", param: "id"),
                                                              Detail(key: "id", page: "member-profile", param: "id")],
                                        reviewedOnly: ["scope", "preview"]),
-        // An order by id (L13 order-detail reads `id`); a payment number (`outTradeNo`) has no by-number read: 我的订单.
+        // An order by id (L13 order-detail reads `id`); a link by payment number (`outTradeNo`) is
+        // looked up first (`OrderTradeNumberLink`); a tap with one opens 我的订单.
         "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
         // A participation by id (L12 participation-detail reads `id` live, `api/registration/info?id=`).
         "subpackageMember/mycanyuinfo/mycanyuinfo": Row(page: "participation-list",
@@ -480,6 +490,61 @@ enum NotificationTapPage {
         // The old sign-up records are 票夹 (the same wallet host the old screen used; no key is accepted).
         "subpackageMember/signupInfo/signupInfo": Row(page: "ticket-wallet"),
         "subpackageMember/signupInfo2/signupInfo2": Row(page: "ticket-wallet"),
+
+        // links-1226: reviewed pages whose link still opened the old screen although a native page shows the same.
+        // An event, theme, post or template by `id`, also in its `chein://mp/…` form and with the sharer's `ref` (kept
+        // when the link arrives, `IncomingShareCaptureStore`; no screen reads it). A club's ticket card
+        // (`sourceClubId`) keeps the reviewed theme page, which sends the club along with the sign-up, and `scope` the
+        // author's or the merchant's side.
+        "pages/activity/detail/index": Row(page: home, details: [Detail(key: "id", page: "activity-detail", param: "id")]),
+        "pages/topic/index/index": Row(page: home, details: [Detail(key: "id", page: "topic-detail", param: "id")],
+                                       reviewedOnly: ["sourceClubId"]),
+        "pages/topic/catalog/index": Row(page: home, details: [Detail(key: "id", page: "topic-detail", param: "id")]),
+        "pages/square/detail/index": Row(page: home, details: [Detail(key: "id", page: "post-detail", param: "id")]),
+        "pages/templatedetail/templatedetail": Row(page: home, details: [Detail(key: "id", page: "template-detail", param: "id")],
+                                                   reviewedOnly: ["scope"]),
+        // A theme template: its page reads a server `id`; the card deck (topic-preview) reads none from a link.
+        "pages/templatedetail/topic-detail/index": Row(page: "template", details: [Detail(key: "id", page: "topic-template-detail", param: "id")],
+                                                       reviewedOnly: ["scope"]),
+        "pages/templatedetail/topic-preview/index": Row(page: "template", details: [Detail(key: "id", page: "topic-template-detail", param: "id")],
+                                                        reviewedOnly: ["scope"]),
+        "pages/templatedetail2/templatedetail2": Row(page: "template"),
+        // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
+        "pages/search2/result/index": Row(page: "search"),
+        "pages/talent/search/index": Row(page: "search"),
+        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
+        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
+        "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
+        // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
+        // page: club-roles takes a session only from the page before it.
+        "pages/club/roles/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-roles", param: "clubId"),
+                                                                   Detail(key: "id", page: "club-roles", param: "clubId")],
+                                      reviewedOnly: ["activityId"]),
+        "pages/club/notify/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "clubId", page: "club-notify", param: "clubId"),
+            Detail(key: "id", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "id", page: "club-notify", param: "clubId")]),
+        "pages/club/join-requests/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-join-requests", param: "clubId")]),
+        // A coupon's code opens from its row in 优惠券; the root hands no coupon id over (`L13RootParams`).
+        "subpackageMember/coupon-qr/index": Row(page: "coupon-wallet"),
+        // L14 gets no params from the root: one invoice (`?id=`) opens the history, as `invoice/index?id=` does.
+        "subpackageMember/invoice-apply/index": Row(page: "invoice-apply"),
+        "subpackageMember/invoice-detail/index": Row(page: "invoice-list"),
+        "subpackageMember/invoice-title-edit/index": Row(page: "invoice-title-edit"),
+        // One report (L16 report-detail reads its number as `param`).
+        "subpackageMember/report-detail/index": Row(page: "report-list", details: [Detail(key: "reportId", page: "report-detail", param: "param")]),
+        // 提现, the same page as `pages/coop/withdraw/index` (`NativeSessionLinkIntake.withdrawalPage`).
+        "subpackageMember/tixian/tixian": Row(page: "withdraw-apply"),
+        // A link names no badge: 徽章墙.
+        "subpackageP3/pages/badge-3d/index": Row(page: "p3-badge-wall"),
+        // L03 official-route reads `id`.
+        "subpackageRoam/official-route/index": Row(page: "official-routes", details: [Detail(key: "id", page: "official-route", param: "id")]),
+        // The two placeholder galleries go to 首页; a cropping page without its picture, to the profile it belongs to.
+        "pages/playkit/index/index": Row(page: home),
+        "pages/publishkit/index/index": Row(page: home),
+        "pages/crop/index": Row(page: "profile-edit"),
 
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
@@ -527,8 +592,8 @@ enum NotificationTapPage {
     }
 
     /// links-native-1224: the one lookup. Tab pages switch the tab, play links open the play, a row opens its page
-    /// (a closed page then opens its parent in `gated(_:gates:)`). `content` adds the activity / club / topic / post / template pages by `id` (taps;
-    /// a link to those comes as a content link, and its `ref` stays with the reviewed screen). Nil: no new page
+    /// (a closed page then opens its parent in `gated(_:gates:)`). `content` asks the content pages by `id` first (taps;
+    /// a link to those comes as a content link, or as a page link with more keys, which has its row). Nil: no new page
     /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
@@ -542,6 +607,7 @@ enum NotificationTapPage {
         if path == ClubShareLink.page, let request = clubDetail(query) { return request }
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
+        if path == challengePage { return challenge(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -636,6 +702,24 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: "play-circle")
     }
 
+    /// links-1226: MP pages/play/poi-challenge/index. L20 poi-challenge reads its place by `poiId`. A link with a photo
+    /// that is uploaded already (`photo=`, the map camera) opens the place (L03 poi-detail), whose check-in takes its
+    /// own photo: no native page takes one from a link. A link that names no place opens the nearby map, where the old
+    /// challenge page's 返回地图 went.
+    static func challenge(_ query: [String: String]) -> CheinOpenRequest {
+        guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
+        guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
+        return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
+    }
+
+    /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.
+    static func sharedSettle(_ query: [String: String]) -> CheinOpenRequest? {
+        guard query["pub"] == "1" else { return nil }
+        if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "activity-detail", params: ["id": id]) }
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "topic-detail", params: ["id": id]) }
+        return nil
+    }
+
     /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,
     /// the code stays off; it turns true in the same change that adds `inviteCode` to `L19RootParams`.
     static let playSessionReadsInvite = false
@@ -705,6 +789,7 @@ enum NotificationTapPage {
         switch check {
         case .digits: return digits(raw)
         case .passOrder: return PlatformPassSubscriptionOrder.orderNoAllowed(raw) ? raw : nil
+        case .walk: return digits(raw).map { "server:" + $0 }
         }
     }
 

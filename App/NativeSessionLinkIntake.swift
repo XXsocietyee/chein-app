@@ -10,6 +10,10 @@ import UIKit
     @ObservedObject var session: AppSession
     @Binding var open: CheinOpenRequest?
     @State private var landing: NativeEntryPresentation?
+    /// links-1226: the entry that waits for the account (`NativeSessionLinkWait`); it stays in `session.nativeEntry`.
+    @State private var waiting: UUID?
+    /// links-1226: the order link whose trade number is being looked up.
+    @State private var lookingUp: UUID?
 
     func body(content: Content) -> some View {
         content
@@ -44,7 +48,9 @@ import UIKit
             }
             // Every way in from outside sets `open` (links, notification taps, controls): the page never comes up behind a sheet.
             .onChange(of: open?.id) { _, request in
-                if request != nil { NativeSessionLinkSheets.clear() }
+                guard request != nil else { return }
+                dropWaiting() // links-1226: the newer page wins over a link that still waits.
+                NativeSessionLinkSheets.clear()
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
@@ -54,6 +60,10 @@ import UIKit
             // the same person is back); a real sign-out or another account clears it.
             .onChange(of: session.account?.id) { old, new in
                 L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
+            }
+            .modifier(NativeSessionLinkResume(session: session, take: takeWaiting, drop: dropWaiting))
+            .onChange(of: session.restorationFinished) { _, finished in
+                if finished { takeDeepLink() }
             }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
@@ -76,6 +86,8 @@ import UIKit
     }
 
     private func takeDeepLink() {
+        // links-1226: the entry code page reads once, as a member: its link stays pending until the saved sign-in is read.
+        if case .ticket? = session.pendingDeepLink, session.account == nil, !session.restorationFinished { return }
         guard let link = session.consumeDeepLink() else { return }
         if let request = NativeSessionLinkPage.request(link) {
             open = request
@@ -85,8 +97,59 @@ import UIKit
         }
     }
 
+    /// The link that waited, once; a newer link has taken its place already.
+    private func takeWaiting() {
+        guard let id = waiting else { return }
+        waiting = nil
+        if session.nativeEntry?.id == id { takeEntry() }
+    }
+
+    /// links-1226: the order of a trade number, or 我的订单. A newer link, or another account, wins over a late answer.
+    private func openOrder(_ number: String, entry id: UUID) {
+        guard lookingUp != id else { return }
+        lookingUp = id
+        landing = nil
+        let session = self.session
+        Task { @MainActor in
+            let request = await OrderTradeNumberLink.resolve(number, session: session)
+            if lookingUp == id { lookingUp = nil }
+            guard session.nativeEntry?.id == id else { return }
+            session.dismissNativeEntry()
+            open = request
+        }
+    }
+
+    /// Drops a link that waits for the account or for its order.
+    private func dropWaiting() {
+        guard let id = waiting ?? lookingUp else { return }
+        waiting = nil
+        lookingUp = nil
+        if session.nativeEntry?.id == id { session.dismissNativeEntry() }
+    }
+
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
+        waiting = nil
+        switch NativeSessionLinkWait.step(entry.intent, restored: session.restorationFinished, signedIn: session.account != nil) {
+        case .open: break
+        case .restore:
+            landing = nil
+            waiting = entry.id
+            return
+        case .signIn:
+            landing = nil
+            waiting = entry.id
+            // The sign-in is up already (another link asked for it): closing it here would drop this link.
+            guard !PlayerJourneySignInBridge.shared.presented else { return }
+            NativeSessionLinkSheets.clear {
+                if waiting == entry.id { PlayerJourneySignInBridge.shared.request() }
+            }
+            return
+        }
+        if let number = OrderTradeNumberLink.number(entry.intent) {
+            openOrder(number, entry: entry.id)
+            return
+        }
         if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
             // links-next-1224: a team code opens 我的队伍 with its invitation sheet, not the old team screen.
             session.dismissNativeEntry()
@@ -128,7 +191,7 @@ import UIKit
             open = request
         } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
             // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
-            // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
+            // journey-settle with the run's ids only; `pub=1` opened the public activity or topic page above.
             session.dismissNativeEntry()
             landing = nil
             open = request
@@ -160,6 +223,81 @@ import UIKit
         case "pages/coop/withdraw/records/index": return "withdraw-history"
         default: return nil
         }
+    }
+}
+
+/// links-1226: a waiting link goes on once: when the saved sign-in is back (or there is none), or when a guest signed in.
+/// Closing the sign-in sheet without an account drops it.
+@MainActor private struct NativeSessionLinkResume: ViewModifier {
+    @ObservedObject var session: AppSession
+    let take: @MainActor () -> Void
+    let drop: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: session.restorationFinished) { _, finished in
+                if finished { take() }
+            }
+            .onChange(of: session.account?.id) { old, new in
+                // The sign-in sheet closes itself first (`presented` below); any other sign-in goes on here.
+                if old == nil, new != nil, !PlayerJourneySignInBridge.shared.presented { take() }
+            }
+            .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in
+                guard was, !now else { return }
+                if session.account != nil { take() } else { drop() }
+            }
+    }
+}
+
+/// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
+/// would show its sign-in box to a signed-in player (most pages read once, when they appear), and a page behind a switch
+/// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
+@MainActor enum NativeSessionLinkWait {
+    enum Step: Equatable {
+        case open
+        /// The saved sign-in is not read yet: the link goes on when it is.
+        case restore
+        /// A guest: sign in first, then the link goes on.
+        case signIn
+    }
+
+    /// Pages everybody reads, and the journey pages, which read again by themselves when the account arrives: they open
+    /// at once. Every other page waits for the saved sign-in; a guest then opens it too: it shows its own sign-in and
+    /// reads after it.
+    static let publicPages: Set<String> = Set(HomeLanding.tabRoots.keys).union([
+        "pages/activity/list/index", "pages/activity/detail/index", "pages/activity/official-detail/index",
+        "pages/activity/baoming/baoming", "pages/topic/index/index", "pages/topic/catalog/index",
+        "pages/square/list/index", "pages/square/detail/index", ClubShareLink.page,
+        "pages/templatedetail/templatedetail", "pages/templatedetail/topic-detail/index",
+        "pages/templatedetail/topic-preview/index", "pages/templatedetail2/templatedetail2",
+        "pages/search2/index", "pages/search2/result/index", "pages/talent/search/index", "pages/searchmap/index",
+        "pages/agreement/index", "pages/privacy/index", "pages/shezhi/about/index",
+        "subpackageA/pages/infomation/infomation", "subpackageA/pages/infomationdetail/infomationdetail",
+        "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
+        "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
+        "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
+        "pages/playkit/index/index", "pages/publishkit/index/index"
+    ])
+    /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
+    /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).
+    static let signInFirst: Set<String> = [
+        "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index",
+        "subpackageMember/report-detail/index"
+    ]
+
+    static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {
+        guard !signedIn else { return .open }
+        // The number of an order is looked up for its owner.
+        if OrderTradeNumberLink.number(intent) != nil { return restored ? .signIn : .restore }
+        let page: String
+        switch intent {
+        case .content(let target): page = target.inboundPage
+        // A friend's shared footprint is read without an account.
+        case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
+        default: return .open
+        }
+        if signInFirst.contains(page) { return restored ? .signIn : .restore }
+        return publicPages.contains(page) || restored ? .open : .restore
     }
 }
 
@@ -212,7 +350,7 @@ enum NativeSessionLinkPage {
     }
 
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
-    /// The special rules below (guide, reports, place, challenge, club keys) come first; every other page asks the
+    /// The special rules below (guide, reports, place, club keys) come first; every other page asks the
     /// one table.
     @MainActor static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
@@ -229,11 +367,9 @@ enum NativeSessionLinkPage {
             guard let id = canonicalID(link.query["poiId"] ?? link.query["id"]),
                   let target = NativeContentTarget(kind: .poi, id: id) else { return nil }
             return request(target)
-        case "pages/play/poi-challenge/index":
-            // The native challenge reads its node by `poiId`. A `photo=` prefill (nearby spot camera) keeps the
-            // reviewed page, which owns that step.
-            guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
-            return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
+        case "subpackageJourney/pages/settle/index":
+            // Without `pub=1` it is the player's own run: `L05JourneySettleLive` answers it (`takeEntry`).
+            return NotificationTapPage.sharedSettle(link.query)
         case ClubShareLink.page:
             // QA-310: opens the same page and id as chein://club/<id>. club-links-1224: an owner link (`owner=1`,
             // `tab=manage`) opens the same club page, whose role decides what it shows; without an id, 我的俱乐部.
@@ -273,7 +409,8 @@ enum NativeSessionLinkPage {
         case .template: page = "template-detail"
         // std-poi-detail-1223: a place link opens the native poi-detail (L03RootParams hands it the `id`).
         case .poi: page = "poi-detail"
-        case .roamSession: return nil
+        // links-1226: a walk by its number is a server record: the row's rule (`server:<id>` as `ts`).
+        case .roamSession: return NotificationTapPage.page(path: target.inboundPage, query: target.inboundQuery, content: false)
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
     }
