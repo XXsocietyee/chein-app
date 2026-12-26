@@ -27,8 +27,11 @@ class UnansweredWriteIsNeverFailedTests(unittest.TestCase):
     def test_live_checks_the_attempt_before_the_issue(self):
         run = body(read(LIVE), 'private func runLifecycle(', 'private func currentLifecycle(')
         after = run[run.index('await coordinator.confirm(reviewID: review.id)'):]
-        self.assertLess(after.index('Self.unanswered(coordinator.attempt(orderID: number))'),
-                        after.index('L13LiveText.result(issue'))
+        self.assertIn('Self.outcome(issue, refused: coordinator.wasRefusedByServer', after)
+        outcome = body(read(LIVE), 'static func outcome(', 'static func unanswered(')
+        refused = outcome.index('if refused { return .refused(message: L13LiveText.reason(server) ?? L13LiveText.refused) }')
+        self.assertLess(refused, outcome.index('if unanswered(attempt) { return .unknown }'))
+        self.assertLess(outcome.index('if unanswered(attempt) { return .unknown }'), outcome.index('L13LiveText.result(issue'))
         rule = body(read(LIVE), 'static func unanswered(', 'private func currentLifecycle(')
         self.assertIn('case .submitted, .outcomeUnknown:\n            return true', rule)
 

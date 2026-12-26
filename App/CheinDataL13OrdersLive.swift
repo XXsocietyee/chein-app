@@ -102,10 +102,8 @@ final class L13OrdersLive: L13OrdersData {
         }
         await coordinator.confirm(reviewID: review.id)
         if let issue = coordinator.issue {
-            // Sent, and no answer came (timeout, lost connection, 5xx after the reservation): the coordinator keeps
-            // the attempt unknown and the order locked, so the page says 结果未知, never 网络异常 / not submitted.
-            if Self.unanswered(coordinator.attempt(orderID: number)) { return .unknown }
-            return L13LiveText.result(issue, server: coordinator.serverMessage)
+            return Self.outcome(issue, refused: coordinator.wasRefusedByServer,
+                                attempt: coordinator.attempt(orderID: number), server: coordinator.serverMessage)
         }
         guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
         switch attempt {
@@ -114,6 +112,16 @@ final class L13OrdersLive: L13OrdersData {
         case .submitted, .outcomeUnknown, .paymentObserved:
             return .unknown
         }
+    }
+
+    /// The page's result for a cancel or refund that ended with an issue. A refusal is the server's answer and keeps
+    /// its reason, although a refused refund stays locked in the coordinator. Sent and no answer (timeout, lost
+    /// connection, 5xx after the reservation) is 结果未知, never 网络异常 / not submitted.
+    static func outcome(_ issue: OrderLifecycleCoordinatorIssue, refused: Bool, attempt: OrderLifecycleAttemptState?,
+                        server: String?) -> L13WriteResult {
+        if refused { return .refused(message: L13LiveText.reason(server) ?? L13LiveText.refused) }
+        if unanswered(attempt) { return .unknown }
+        return L13LiveText.result(issue, server: server)
     }
 
     /// A request that left the phone without an answer read back.
@@ -618,6 +626,7 @@ enum L13LiveText {
     private static func pick(_ zh: String, _ en: String) -> String { chinese ? zh : en }
 
     static var unavailable: String { pick("暂时无法读取，请稍后重试", "Couldn't load. Try again later") }
+    static var refused: String { pick("操作未被接受，请联系客服", "Not accepted. Contact Support") }
     static var codeFailed: String { pick("入场码生成失败，请重试", "Couldn't create the entry code. Try again") }
 
     static func message(_ error: Error) -> String {
