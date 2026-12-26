@@ -43,8 +43,9 @@ struct AccountDetailCell: View {
                             .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 3) {
+                        // `.r5a .cell b`: 17 pt medium over 15 pt.
                         AccountRowTitle(text: hub.text(title))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.body, weight: .medium))
                         Text(hub.text(subtitle))
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
@@ -63,7 +64,7 @@ struct AccountDetailCell: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, CheinSpace.side + 2)
-            .padding(.vertical, AccountMetrics.tight + 2)
+            .padding(.vertical, AccountMetrics.tight)
             .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
