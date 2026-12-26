@@ -2,17 +2,6 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
-private enum GrowthSheet: Identifiable {
-    case stat(String)
-    case badge(L16Badge)
-    var id: String {
-        switch self {
-        case .stat(let key): "stat-\(key)"
-        case .badge(let badge): "badge-\(badge.id)"
-        }
-    }
-}
-
 /// proto/pages/member/growth.js `growth` (growthcenter/index): score card, 总积分榜, 我的足迹, 我的徽章.
 struct GrowthCenterPage: View {
     @Environment(\.cheinLang) private var lang
@@ -20,7 +9,8 @@ struct GrowthCenterPage: View {
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
-    @State private var sheet: GrowthSheet?
+    /// The tapped badge (its detail sheet).
+    @State private var sheet: L16Badge?
     @State private var burst = 0
     /// Live growth record (L16GrowthData); nil keeps the prototype sample.
     @State private var live: L16LiveGrowth?
@@ -29,18 +19,18 @@ struct GrowthCenterPage: View {
     private var stats: [(String, CheinCopy, String, String)] {
         guard let live else {
             return [
-                ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), "1,280", ""),
+                ("探索值", CheinCopy(zh: "探索值", en: "Explore"), "1,280", ""),
                 ("徽章", CheinCopy(zh: "徽章", en: "Badges"), "6", "枚"),
-                ("完成路线", CheinCopy(zh: "完成主题", en: "Completed themes"), "3", "条"),
-                ("探索距离", CheinCopy(zh: "累计距离", en: "Total distance"), "42.6", "km"),
+                ("完成路线", CheinCopy(zh: "完成主题", en: "Themes"), "3", "条"),
+                ("探索距离", CheinCopy(zh: "累计距离", en: "Distance"), "42.6", "km"),
             ]
         }
         let km: String = live.mileageKm.map { String(format: "%.1f", $0) } ?? "—"
         return [
-            ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), live.experience.map { L16Format.grouped($0) } ?? "—", ""),
+            ("探索值", CheinCopy(zh: "探索值", en: "Explore"), live.experience.map { L16Format.grouped($0) } ?? "—", ""),
             ("徽章", CheinCopy(zh: "徽章", en: "Badges"), live.badgeCount.map { String($0) } ?? "—", "枚"),
-            ("完成路线", CheinCopy(zh: "完成主题", en: "Completed themes"), live.completedTopics.map { String($0) } ?? "—", "条"),
-            ("探索距离", CheinCopy(zh: "累计距离", en: "Total distance"), km, "km"),
+            ("完成路线", CheinCopy(zh: "完成主题", en: "Themes"), live.completedTopics.map { String($0) } ?? "—", "条"),
+            ("探索距离", CheinCopy(zh: "累计距离", en: "Distance"), km, "km"),
         ]
     }
 
@@ -79,13 +69,8 @@ struct GrowthCenterPage: View {
             guard !Task.isCancelled else { return }
             burst += 1
         }
-        .l16Sheet(item: $sheet) { item in
-            switch item {
-            case .stat(let key):
-                statSheet(key)
-            case .badge(let badge):
-                L16BadgeDetail(badge: badge) { sheet = nil }
-            }
+        .l16Sheet(item: $sheet) { badge in
+            L16BadgeDetail(badge: badge) { sheet = nil }
         }
     }
 
@@ -210,7 +195,7 @@ struct GrowthCenterPage: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            // `.g5-person`: 48 pt avatar, name, level line; opens the own profile.
+            // `.g5-person`: 56 pt avatar, 20 pt bold name (secondary, as drawn), level line; opens the own profile.
             Button {
                 bus.push(CheinLink.to("user-profile"), param: "self", lang: lang)
             } label: {
@@ -222,8 +207,9 @@ struct GrowthCenterPage: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         Text(personName)
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .multilineTextAlignment(.leading)
                         // A live account has no title from the server: the line shows only 新玩家 for a new player.
                         if let line = personLine {
                             Text(line.text(lang))
@@ -232,7 +218,7 @@ struct GrowthCenterPage: View {
                         }
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L16Press())
@@ -248,7 +234,7 @@ struct GrowthCenterPage: View {
         }
     }
 
-    // MARK: stats (`R.stats` four columns; each opens its explanation)
+    // MARK: stats (`R.stats` four columns; only 徽章 opens something, the collection)
 
     @ViewBuilder
     private var footprint: some View {
@@ -274,8 +260,8 @@ struct GrowthCenterPage: View {
                 let value = phase == "error" ? "—" : (empty && row.2 != "—" ? "0" : row.2)
                 let unit = row.3 == "km" ? "km" : nil
                 return L16Stat(value: value, unit: unit, label: row.1.text(lang))
-            }) { index in
-                sheet = .stat(stats[index].0)
+            }, opens: { stats[$0].0 == "徽章" }) { _ in
+                bus.push(CheinLink.to("badges"), lang: lang)
             }
         }
     }
@@ -292,7 +278,7 @@ struct GrowthCenterPage: View {
                 bus.push(CheinLink.to("leaderboard"), lang: lang)
             } label: {
                 HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    L16TintTile(symbol: "trophy.fill", tint: L16Ink.gold)
+                    L16TintTile(symbol: "trophy.fill", tint: CheinPaper.tintGold)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         Text(CheinCopy(zh: "总积分榜", en: "Points board").text(lang))
                             .font(.chein(.body, weight: .semibold))
@@ -365,7 +351,7 @@ struct GrowthCenterPage: View {
     /// `.g5-medal`: 72 pt seal, name, date.
     private func badgeRow(_ badge: L16Badge, index: Int) -> some View {
         Button {
-            sheet = .badge(badge)
+            sheet = badge
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
@@ -386,37 +372,6 @@ struct GrowthCenterPage: View {
         }
         .buttonStyle(L16Press())
         .accessibilityLabel(Text("\(badge.name.text(lang)), \(badge.earned?.text(lang) ?? "")"))
-    }
-
-    // MARK: stat sheet
-
-    private func statSheet(_ key: String) -> some View {
-        let copy = statCopy(key)
-        let isBadge = key == "徽章"
-        let finish = {
-            sheet = nil
-            if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
-        }
-        return L16Sheet(title: copy.0, fits: true, onConfirm: finish) {
-            Text(copy.1.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang), action: finish)
-        }
-    }
-
-    private func statCopy(_ key: String) -> (CheinCopy, CheinCopy) {
-        switch key {
-        case "徽章":
-            return (CheinCopy(zh: "徽章", en: "Badges"), CheinCopy(zh: "在城市里完成特定挑战会点亮徽章。", en: "Complete specific challenges in the city to light up badges."))
-        case "完成路线":
-            return (CheinCopy(zh: "完成路线", en: "Completed routes"), CheinCopy(zh: "完整走完一条主题路线即计入。", en: "Counts once you complete a themed route in full."))
-        case "探索距离":
-            return (CheinCopy(zh: "探索距离", en: "Exploration distance"), CheinCopy(zh: "漫游与主题中记录的步行距离。", en: "Walking distance recorded in Roam and Themes."))
-        default:
-            return (CheinCopy(zh: "探索值", en: "Exploration points"), CheinCopy(zh: "完成打卡、任务和主题都会获得探索值，用于升级。", en: "Check-ins, tasks, and themes earn exploration points toward leveling up."))
-        }
     }
 }
 
@@ -673,7 +628,7 @@ struct LeaderboardPage: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             L16PillTabs(
-                titles: [CheinCopy(zh: "周榜", en: "Weekly"), CheinCopy(zh: "总榜", en: "All-time")],
+                titles: [CheinCopy(zh: "周榜", en: "Week"), CheinCopy(zh: "总榜", en: "All time")],
                 index: Binding(get: { total ? 1 : 0 }, set: { phase = $0 == 0 ? "normal" : "total" })
             )
             metrics
@@ -919,8 +874,8 @@ private struct L16BoardRowPress: ButtonStyle {
 // MARK: - Growth center parts (lane-local; growthcenter `.gc-*`)
 
 private enum GrowthMetric {
-    /// `.gc-person img` 48 pt.
-    static let avatar: CGFloat = 48
+    /// `.g5-person img` 56 pt.
+    static let avatar: CGFloat = 56
     /// `.gc-sk` 92 × 42.
     static let scoreBoneWidth: CGFloat = 92
     static let scoreBoneHeight: CGFloat = 42
@@ -987,7 +942,7 @@ private struct GrowthRankRow: View {
                 }
                 .foregroundStyle(CheinColor.textSecondary)
             }
-            .frame(minHeight: GrowthMetric.avatar)
+            .frame(minHeight: 48)
             .padding(.horizontal, CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .contentShape(CheinRadius.continuous(CheinRadius.m))

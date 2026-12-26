@@ -168,6 +168,8 @@ struct L16Stat: Identifiable {
 struct L16StatGrid: View {
     let stats: [L16Stat]
     var size: CGFloat = 30
+    /// Which columns open something; the others are plain figures.
+    var opens: (Int) -> Bool = { _ in true }
     var action: ((Int) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     /// How much the text size grows a `.title` figure and a `.subheadline` unit, so the shared size fits what is drawn.
@@ -202,8 +204,8 @@ struct L16StatGrid: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))) {
             ForEach(stats.indices, id: \.self) { i in
-                if let action {
-                    Button { action(i) } label: { cell(stats[i]) }
+                if let action, opens(i) {
+                    Button { action(i) } label: { cell(stats[i]).contentShape(Rectangle()) }
                         .buttonStyle(L16Press())
                 } else {
                     cell(stats[i])
@@ -348,9 +350,45 @@ struct L16GroupTitle: View {
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs + CheinRadius.xs / 4)
+            // `margin: 30px 36px 8px`: over the rows' text edge.
+            .padding(.horizontal, CheinSpace.side * 2 + CheinRadius.xs / 2)
             .padding(.top, CheinSpace.side)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// `R.kv`: name and value rows in one card (15 pt, the value medium), hairlines between; a value may take two lines.
+struct L16KVCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let rows: [(name: String, value: String)]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { i in
+                if i > 0 { L16Hairline() }
+                // At the accessibility sizes name and value stack, so neither is squeezed.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))) {
+                    Text(rows[i].name)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                    Text(rows[i].value)
+                        .font(.chein(.subhead, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+                }
+                .padding(.horizontal, L16Metric.rowInset)
+                .padding(.vertical, CheinSpace.bannerInset)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous))
     }
 }
 
