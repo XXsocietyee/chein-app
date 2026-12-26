@@ -135,6 +135,8 @@ import UIKit
         case .signIn:
             landing = nil
             waiting = entry.id
+            // The sign-in is up already (another link asked for it): closing it here would drop this link.
+            guard !PlayerJourneySignInBridge.shared.presented else { return }
             NativeSessionLinkSheets.clear {
                 if waiting == entry.id { PlayerJourneySignInBridge.shared.request() }
             }

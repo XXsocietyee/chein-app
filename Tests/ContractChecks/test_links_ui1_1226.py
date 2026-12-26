@@ -73,6 +73,8 @@ class WaitingLinkTests(unittest.TestCase):
         entry = block(intake, 'private func takeEntry() {', 'static func withdrawalPage')
         step = entry.index('switch NativeSessionLinkWait.step(entry.intent, restored: session.restorationFinished, signedIn: session.account != nil)')
         self.assertLess(step, entry.index('NativeSessionLinkPage.request('), 'the page is chosen before the account is known')
+        ask = block(entry, 'case .signIn:', 'request() }')
+        self.assertLess(ask.index('guard !PlayerJourneySignInBridge.shared.presented else { return }'), ask.index('NativeSessionLinkSheets.clear {'))
         taken = block(intake, 'private func takeWaiting() {', '\n    }\n')
         self.assertLess(taken.index('waiting = nil'), taken.index('takeEntry()'))
         self.assertIn('if session.nativeEntry?.id == id { takeEntry() }', taken)
