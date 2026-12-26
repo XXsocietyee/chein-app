@@ -23,5 +23,19 @@ class RowWithoutAction(unittest.TestCase):
         self.assertLess(plain.index(".disabled(true)"), plain.index(".accessibilityRepresentation { row"))
 
 
+class TallSheetDock(unittest.TestCase):
+    def test_the_dock_is_capped_at_the_accessibility_sizes_only(self):
+        sheet = part("CheinPresentation.swift", "public struct CheinTallSheet<")
+        fitted = sheet[sheet.index("private var fittedDock"):sheet.index("private var dockBlock")]
+        large, usual = fitted.split("} else {")
+        self.assertIn("if typeSize.isAccessibilitySize {", large)
+        self.assertIn("ScrollView { dockStack }", large)
+        self.assertIn("CheinFormDockCapModifier(maxHeight: dockMaxHeight)", large)
+        self.assertEqual(usual.split("}")[0].strip(), "dockStack")
+        # One rule for every dock: the share of cheinFormDock.
+        self.assertIn("CheinFormDockRule.placement(", sheet)
+        self.assertIn("visibleHeight = height", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()
