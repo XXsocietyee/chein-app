@@ -132843,13 +132843,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once confirmed, this request will be sent to the scoring service."
+            "value": "The result will show on this page."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认后将按当前请求提交至计分系统处理。"
+            "value": "处理结果会显示在本页。"
           }
         }
       }
@@ -239165,13 +239165,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter numeric node ID"
+            "value": "Choose"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入数字节点编号"
+            "value": "请选择"
           }
         }
       }
@@ -239182,13 +239182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Missing task ID"
+            "value": "Missed stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "漏记任务的节点编号"
+            "value": "漏记的站点"
           }
         }
       }
@@ -239223,6 +239223,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "申诉这一条计分"
+          }
+        }
+      }
+    },
+    "orientScore.appeal.stopsFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The stops didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "站点没有加载出来"
+          }
+        }
+      }
+    },
+    "orientScore.appeal.stopsLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载站点"
           }
         }
       }
@@ -240894,30 +240928,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting appeal…"
+            "value": "Submitting…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在提交申诉…"
-          }
-        }
-      }
-    },
-    "orientScore.review.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not available yet: appeals and disputes can only be sent from the round record for now."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂未开放：申诉和争议暂时只能在对局记录中提交。"
+            "value": "正在提交…"
           }
         }
       }
@@ -241098,7 +241115,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settle Run"
+            "value": "Settle this round"
           }
         },
         "zh-Hans": {
@@ -241217,7 +241234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sync completed tasks"
+            "value": "Sync passed tasks"
           }
         },
         "zh-Hans": {
@@ -373339,7 +373356,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pending"
+            "value": "Not completed"
           }
         },
         "zh-Hans": {
@@ -373458,7 +373475,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session team ranking"
+            "value": "Team ranking for this run"
           }
         },
         "zh-Hans": {

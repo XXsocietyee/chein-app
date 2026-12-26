@@ -139,6 +139,19 @@ import XCTest
         XCTAssertEqual(OrientScoreTimelineLine.text(reason: "LATE", when: "", locale: english), "")
     }
 
+    /// 申诉漏记任务 lists the stops the play shows, by name; a hidden one stays out and a nameless one is counted.
+    func testTheMissedTaskFormListsTheRunsVisibleStops() throws {
+        let raw = "{\"topicId\":3,\"mode\":1,\"playable\":true,\"nodes\":[{\"nodeId\":41,\"name\":\"钟楼\"},"
+            + "{\"nodeId\":42,\"name\":\"暗门\",\"routeNodeState\":\"HIDDEN\"},{\"nodeId\":43}]}"
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
+        let snapshot = try PlaySnapshot(scope: .topic(3), result: result)
+        let stops = try XCTUnwrap(OrientScoreStops.list(snapshot, topicID: 3))
+        XCTAssertEqual(stops.map(\.id), [41, 43])
+        XCTAssertEqual(stops.first?.name, "钟楼")
+        XCTAssertEqual(stops.last?.name, W8Text.t("第 2 站", "Stop 2"))
+        XCTAssertNil(OrientScoreStops.list(snapshot, topicID: 4))
+    }
+
     private func failure(code: String, status: Int) -> OrientSessionFailure {
         OrientSessionFailure(httpStatus: status, code: status, err: code, errorCode: code, message: nil, data: nil)
     }
