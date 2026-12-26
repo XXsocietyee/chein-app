@@ -105,19 +105,26 @@ final class AccountScrollModel: ObservableObject {
     private(set) var titleMinX: CGFloat = 0
     private(set) var titleWidth: CGFloat = 0
 
-    func adoptTitle(_ copy: CheinCopy, frame: CGRect) {
+    /// How far the page scrolls until the large title has become the inline one. A title taller than the prototype's
+    /// 56 pt (accessibility sizes) takes its own height, so no empty gap scrolls by after it is gone.
+    static func collapseDistance(titleHeight: CGFloat) -> CGFloat {
+        max(AccountMetrics.collapse, titleHeight)
+    }
+
+    /// `height`: the title's height at accessibility sizes; 0 keeps the prototype's distance.
+    func adoptTitle(_ copy: CheinCopy, frame: CGRect, height: CGFloat) {
         if title != copy { title = copy }
         if base == nil {
             base = frame.minY
             titleMinX = frame.minX
             titleWidth = frame.width
         }
-        track(frame.minY)
+        track(frame.minY, height: height)
     }
 
-    func track(_ minY: CGFloat) {
+    func track(_ minY: CGFloat, height: CGFloat) {
         let travel = (base ?? minY) - minY
-        let next = min(1, max(0, travel / AccountMetrics.collapse))
+        let next = min(1, max(0, travel / Self.collapseDistance(titleHeight: height)))
         if next != collapse { collapse = next }
         let edge = travel > 4
         if edge != scrolled { scrolled = edge }
@@ -852,6 +859,7 @@ extension View {
 struct AccountLargeTitle: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var scroll: AccountScrollModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var subtitle: CheinCopy?
     /// What VoiceOver says for a subtitle that reads badly, such as a masked number.
@@ -868,10 +876,12 @@ struct AccountLargeTitle: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .background {
                     GeometryReader { proxy in
+                        // The size of the layout: the frame below also carries the shrinking of the title.
+                        let height = typeSize.isAccessibilitySize ? proxy.size.height : 0
                         Color.clear
-                            .onAppear { scroll.adoptTitle(title, frame: proxy.frame(in: .named(AccountScrollModel.space))) }
+                            .onAppear { scroll.adoptTitle(title, frame: proxy.frame(in: .named(AccountScrollModel.space)), height: height) }
                             .onChange(of: proxy.frame(in: .named(AccountScrollModel.space)).minY) { _, next in
-                                scroll.track(next)
+                                scroll.track(next, height: height)
                             }
                     }
                 }

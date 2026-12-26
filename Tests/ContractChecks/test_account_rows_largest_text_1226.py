@@ -22,6 +22,14 @@ class AccountRowsLargestText(unittest.TestCase):
         symbol = banner[banner.index("Image(systemName: glyph ?? symbol)"):]
         self.assertIn(".accessibilityHidden(true)", symbol[:symbol.index("VStack(")])
 
+    def test_the_title_fades_over_its_own_height(self):
+        model = part("final class AccountScrollModel")
+        self.assertIn("max(AccountMetrics.collapse, titleHeight)", model)
+        self.assertNotIn("travel / AccountMetrics.collapse", model)
+        title = part("struct AccountLargeTitle")
+        # Normal sizes keep the prototype's 56 pt.
+        self.assertIn("typeSize.isAccessibilitySize ? proxy.size.height : 0", title)
+
 
 if __name__ == "__main__":
     unittest.main()
