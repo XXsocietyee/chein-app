@@ -619,6 +619,15 @@ struct GoalsPage: View {
         return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
+    /// What stands open over the list: the form, or one goal.
+    private var opened: String {
+        switch mode {
+        case "creating": return "creating"
+        case "detail": return "goal-\(selectedGoalID ?? "")"
+        default: return ""
+        }
+    }
+
     private var listed: [L04Goal] {
         // Reference tools-goals@error: the list stays empty under the banner.
         if mode == "empty" || mode == "loading" || mode == "signed-out" || mode == "error" { return [] }
@@ -630,6 +639,7 @@ struct GoalsPage: View {
             // The goals list runs on a 12pt rhythm (section head, cards, 读取更多), not 30pt section gaps.
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
+                    .id(L04ScrollTop.anchor)
                 if mode == "error" {
                     L04Banner(text: L04Copy.goalsListUnread, actionTitle: L04Copy.retry, busy: true) {
                         if liveData != nil { liveTick += 1 } else { mode = "normal" }
@@ -696,6 +706,7 @@ struct GoalsPage: View {
         }
         // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
         .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
+        .modifier(L04ScrollTop(opened: opened))
         .l04Fill(CheinColor.ground)
         .overlay(alignment: .bottomTrailing) {
             // Signed out there is nothing to create a goal for (and no live periods): no 定一个新目标.
@@ -1037,6 +1048,23 @@ struct GoalsPage: View {
             creating = false
             mode = "normal"
             session.say(L04Copy.goalCreated)
+        }
+    }
+}
+
+/// The form and the open goal stand at the top of the page. Opened from a card or from + further down a long list they
+/// were out of sight, and the tap seemed to do nothing: the page goes to them.
+private struct L04ScrollTop: ViewModifier {
+    static let anchor = "l04-top"
+    let opened: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: opened) { _, now in
+                guard now.isEmpty == false else { return }
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { proxy.scrollTo(Self.anchor, anchor: .top) }
+            }
         }
     }
 }

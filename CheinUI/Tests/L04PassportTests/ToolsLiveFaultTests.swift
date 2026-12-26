@@ -166,3 +166,11 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let answer = try #require(more.range(of: "switch result {"))
     #expect(fence.lowerBound < answer.lowerBound)
 }
+
+/// 探索目标: + and a card further down a long list bring the form and the open goal, which stand at the top, into sight.
+@Test func goalsGoToWhatWasOpened() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains(".modifier(L04ScrollTop(opened: opened))"))
+    #expect(page.contains(".id(L04ScrollTop.anchor)"))
+    #expect(page.contains("proxy.scrollTo(Self.anchor, anchor: .top)"))
+}
