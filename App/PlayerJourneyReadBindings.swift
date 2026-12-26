@@ -29,6 +29,23 @@ extension AppSession {
     }
 }
 
+extension AppSession {
+    /// The one of these topics whose run the player paused last (`GET api/play/run-session?topicId=`, the read the play
+    /// itself makes before it starts). Nil when signed out, when none is paused, or when the server did not answer.
+    func journeyLastPausedTopic(_ topicIDs: [Int]) async -> Int? {
+        guard let owner = account?.id, let token, AuthRequestBuilder.isValidToken(token),
+              let api = regionalConfiguration?.apiConfiguration else { return nil }
+        let service = PlayExperienceService(configuration: api, transport: runtimeHTTPTransport, enabled: [.reads])
+        var last: (topic: Int, savedAt: Int64)?
+        for topic in topicIDs where topic > 0 {
+            guard let record = (try? await service.readPaused(scope: .topic(topic), token: token))?.record else { continue }
+            if last == nil || record.savedAt > (last?.savedAt ?? 0) { last = (topic, record.savedAt) }
+        }
+        // The answers belong to the account that asked.
+        return account?.id == owner ? last?.topic : nil
+    }
+}
+
 @MainActor @Observable final class PlayerJourneySignInBridge {
     static let shared = PlayerJourneySignInBridge()
     /// True while the player sign-in sheet is up (set only by its host).

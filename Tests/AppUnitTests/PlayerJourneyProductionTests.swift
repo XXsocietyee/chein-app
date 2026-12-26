@@ -293,6 +293,27 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(transport.asked.filter { $0 == "info-to-user" }.count, 1)
     }
 
+    func testTheChristmasCityTakesItsRoutesFromTheCatalogueAndTheirPublishedTopics() throws {
+        let catalog = try XCTUnwrap(XmasHuntCatalogSource.bundled())
+        let source = try XCTUnwrap(catalog.cities.first { $0.id == "sh" })
+        let topics = source.routes.compactMap(\.topicId)
+        let first = try XCTUnwrap(topics.first)
+        func row(_ id: Int, _ kind: OfficialRoute.Kind) -> OfficialRoute {
+            OfficialRoute(id: String(id), name: "", city: "", previewImage: "", distanceKm: 0, totalMinutes: 0, kind: kind)
+        }
+        // A preset row with the same number is not a published topic.
+        XCTAssertEqual(L05XmasHuntMapping.published([row(first, .topic), row(topics[1], .preset)]), [first])
+        let city = L05XmasHuntMapping.city(source, published: [first])
+        XCTAssertEqual(city.trees.count, source.trees.count)
+        XCTAssertEqual(city.routes.map(\.topicID), [String(first)] + Array(repeating: nil, count: source.routes.count - 1))
+        for (mapped, route) in zip(city.routes, source.routes) {
+            XCTAssertEqual(mapped.name.zh, route.name)
+            XCTAssertEqual(mapped.stops.map { city.trees[$0].name.zh }, source.trees(of: route).map(\.name))
+        }
+        XCTAssertEqual(L05XmasHuntMapping.kilometers(4), "4")
+        XCTAssertEqual(L05XmasHuntMapping.kilometers(3.3), "3.3")
+    }
+
     func testTheRankMenuNeverTouchesABoardThatAnswered() {
         let quest = JourneyRankScope(kind: .quest, scopeID: "12")
         let team = JourneyRankScope(kind: .team, scopeID: "7")

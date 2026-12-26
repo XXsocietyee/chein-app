@@ -1,30 +1,63 @@
 import CheinDesign
 
-struct L05Tree {
-    let name: CheinCopy
-    let address: CheinCopy
-    let paid: Bool
+public struct L05Tree: Sendable, Equatable {
+    public let name: CheinCopy
+    public let address: CheinCopy
+    public let paid: Bool
+
+    public init(name: CheinCopy, address: CheinCopy, paid: Bool) {
+        self.name = name
+        self.address = address
+        self.paid = paid
+    }
 }
 
-struct L05Route {
-    let name: CheinCopy
-    let kilometers: String
-    let minutes: Int
-    let story: Int
-    let rests: Int
-    let from: CheinCopy
-    let fit: CheinCopy
-    let paid: [CheinCopy]
-    let stops: [Int]
+public struct L05Route: Sendable, Equatable {
+    public let name: CheinCopy
+    public let kilometers: String
+    public let minutes: Int
+    /// Minutes of story; 0 when the catalogue names none (the line is then left out).
+    public let story: Int
+    public let rests: Int
+    public let from: CheinCopy
+    public let fit: CheinCopy
+    public let paid: [CheinCopy]
+    /// Places in the city's `trees`, in walking order.
+    public let stops: [Int]
+    /// The route's published topic (plain digits). Nil: not published, or a sample.
+    public let topicID: String?
+
+    public init(name: CheinCopy, kilometers: String, minutes: Int, story: Int, rests: Int, from: CheinCopy, fit: CheinCopy,
+                paid: [CheinCopy], stops: [Int], topicID: String? = nil) {
+        self.name = name
+        self.kilometers = kilometers
+        self.minutes = minutes
+        self.story = story
+        self.rests = rests
+        self.from = from
+        self.fit = fit
+        self.paid = paid
+        self.stops = stops
+        self.topicID = topicID
+    }
 }
 
-struct L05City: Identifiable {
-    let id: String
-    let name: CheinCopy
-    let blurb: CheinCopy
-    let best: CheinCopy
-    let trees: [L05Tree]
-    let routes: [L05Route]
+public struct L05City: Identifiable, Sendable, Equatable {
+    public let id: String
+    public let name: CheinCopy
+    public let blurb: CheinCopy
+    public let best: CheinCopy
+    public let trees: [L05Tree]
+    public let routes: [L05Route]
+
+    public init(id: String, name: CheinCopy, blurb: CheinCopy, best: CheinCopy, trees: [L05Tree], routes: [L05Route]) {
+        self.id = id
+        self.name = name
+        self.blurb = blurb
+        self.best = best
+        self.trees = trees
+        self.routes = routes
+    }
 }
 
 enum L05Xmas {

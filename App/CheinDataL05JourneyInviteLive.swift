@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CheinDesign
 import CheinRoute
 import L05Journey
 
@@ -113,6 +114,7 @@ import L05Journey
 @MainActor enum L05JourneyInviteLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L05JourneyInviteData.self, L05JourneyInviteLive(session: session))
+        CheinData.register(L05XmasHuntData.self, L05XmasHuntLive(session: session))
     }
 }
 
@@ -282,5 +284,74 @@ enum L05InviteLandingMapping {
             return L05LandingRule(kind: kind, on: rule.on, count: rule.kind == .team ? rule.teamText : nil)
         }
         return L05LandingMode(key: tile.key, name: name, note: note, reason: tile.reason, available: tile.available, rules: rules)
+    }
+}
+
+/// journey-xmas-city on live data: the catalogue `XmasHuntHomeView` reads, with the topic ids the official route list
+/// publishes. The season (whether the pages show) stays with `L05JourneyLive.l05Xmas()`.
+@MainActor final class L05XmasHuntLive: L05XmasHuntData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    func l05XmasCity(id: String) async -> CheinLoad<L05City> {
+        guard let reader = session?.officialRouteReader else { return .failed(message: "unavailable") }
+        let rows: [OfficialRoute]
+        do { rows = try await reader.list() } catch { return .failed(message: "error") }
+        guard let catalog = await XmasHuntCatalogSource.load() else { return .failed(message: "unavailable") }
+        guard let city = catalog.cities.first(where: { $0.id == id }) else { return .empty }
+        return .loaded(L05XmasHuntMapping.city(city, published: L05XmasHuntMapping.published(rows)))
+    }
+
+    func l05XmasUnfinished(topicIDs: [String]) async -> String? {
+        guard let topic = await session?.journeyLastPausedTopic(topicIDs.compactMap { Int($0) }) else { return nil }
+        return String(topic)
+    }
+}
+
+/// The catalogue's city → the native page's values. Pure, so it is read the same way every time.
+enum L05XmasHuntMapping {
+    /// The topics of the official route list, as `XmasHuntSeason` counts them.
+    static func published(_ rows: [OfficialRoute]) -> Set<Int> {
+        Set(rows.compactMap { $0.kind == .topic ? Int($0.id) : nil })
+    }
+
+    static func city(_ city: XmasCity, published: Set<Int>) -> L05City {
+        L05City(
+            id: city.id, name: copy(city.name, city.en?.name), blurb: copy(city.blurb, city.en?.blurb),
+            best: copy(city.bestTime, city.en?.bestTime),
+            trees: city.trees.map { tree in
+                L05Tree(name: copy(tree.name, tree.en?.name), address: copy(tree.address, tree.en?.address), paid: tree.free == false)
+            },
+            routes: city.routes.map { route(of: city, $0, published: published) }
+        )
+    }
+
+    private static func route(of city: XmasCity, _ route: XmasRoute, published: Set<Int>) -> L05Route {
+        L05Route(
+            name: copy(route.name, route.en?.name), kilometers: kilometers(route.km), minutes: route.mins,
+            story: route.storyMins ?? 0, rests: XmasRouteFacts.restPlaces(city: city, route: route),
+            from: copy(route.start.name, route.start.en?.name), fit: copy(route.fit, route.en?.fit),
+            paid: XmasRouteFacts.paidTrees(city: city, route: route).map(fee),
+            stops: route.stops.compactMap { id in city.trees.firstIndex { $0.id == id } },
+            topicID: route.topicId.flatMap { published.contains($0) ? String($0) : nil }
+        )
+    }
+
+    /// 外滩源 预售30—38元: the tree and its fee, or the tree alone when the catalogue names no fee.
+    private static func fee(_ tree: XmasTree) -> CheinCopy {
+        let name = copy(tree.name, tree.en?.name)
+        guard let fee = tree.fee, !fee.isEmpty else { return name }
+        return CheinCopy(zh: name.zh + " " + fee, en: name.en + " " + (tree.en?.fee ?? fee))
+    }
+
+    private static func copy(_ zh: String?, _ en: String?) -> CheinCopy {
+        CheinCopy(zh: zh ?? "", en: en ?? zh ?? "")
+    }
+
+    static func kilometers(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
     }
 }
