@@ -7,7 +7,7 @@ import XCTest
         let h = try ParticipantHostSpecimen(); addTeardownBlock { @MainActor in h.cleanup() }
         let session = await h.login(); h.install(session, writes: true); return (h, session)
     }
-    func testOriginalCreateUnknownReadbackRetryAndSameUUID() async throws {
+    func testOriginalCreateUnknownFailedReadRetryAndSameUUID() async throws {
         let (h, session) = try await setup()
         let model = ParticipantFormModel(id: nil, reader: session.participantReader, coordinator: session.participantCoordinator)
         await model.load(); model.draft = ParticipantHostSpecimen.draft(); model.prepareSave()
@@ -15,8 +15,8 @@ import XCTest
         h.wire.failAddress = true
         let completed = await model.confirmMutation(); XCTAssertFalse(completed)
         XCTAssertTrue(model.showsOwnedUnknown); XCTAssertTrue(model.canRetryOriginalCreate)
-        h.wire.failAddress = false
         await model.readBack(); XCTAssertTrue(model.showsOwnedUnknown); XCTAssertFalse(model.canMutate)
+        h.wire.failAddress = false
         let recovered = await model.retryOriginalCreate(); XCTAssertTrue(recovered)
         let creates = h.wire.addressRequests.filter { $0.url?.path.hasSuffix("/action") == true }
         XCTAssertEqual(creates.count, 2)
@@ -25,6 +25,19 @@ import XCTest
             XCTAssertTrue(text.contains(original.requestID.uuidString.lowercased()))
         }
         XCTAssertEqual(session.participantCoordinator.savedParticipant?.id, 9)
+    }
+    /// The server's list shows the participant whose answer was lost: saved, without a second create.
+    func testReadSettlesAnUnknownCreate() async throws {
+        let (h, session) = try await setup()
+        let model = ParticipantFormModel(id: nil, reader: session.participantReader, coordinator: session.participantCoordinator)
+        await model.load(); model.draft = ParticipantHostSpecimen.draft(); model.prepareSave()
+        h.wire.failAddress = true
+        _ = await model.confirmMutation(); XCTAssertTrue(model.showsOwnedUnknown)
+        h.wire.failAddress = false
+        await model.readBack()
+        XCTAssertFalse(model.showsOwnedUnknown); XCTAssertEqual(session.participantCoordinator.state, .succeeded)
+        XCTAssertEqual(session.participantCoordinator.savedParticipant?.id, 9)
+        XCTAssertEqual(h.wire.addressRequests.filter { $0.url?.path.hasSuffix("/action") == true }.count, 1)
     }
     func testNilCreateACKDoesNotAutoSelectOrClaimSuccess() async throws {
         let (h, session) = try await setup(); h.wire.missingCreateRow = true
@@ -43,17 +56,19 @@ import XCTest
         XCTAssertFalse(session.participantReader.isConfigured); XCTAssertEqual(h.wire.addressRequests.count, 1)
         h.install(session, writes: false)
         XCTAssertTrue(coordinator === session.participantCoordinator)
-        _ = await coordinator.readBackUncertainOutcome()
-        if case .received(.list) = coordinator.readbackState {} else { XCTFail() }
-        if case .outcomeUnknown = coordinator.state {} else { XCTFail() }
-        XCTAssertFalse(coordinator.canPrepare); XCTAssertEqual(h.wire.addressRequests.count, 2)
         let model = ParticipantFormModel(id: 9, reader: session.participantReader, coordinator: coordinator)
         await model.load(); XCTAssertTrue(model.showsOwnedUnknown); XCTAssertTrue(model.canReadBack)
-        await model.readBack(); model.disappear()
+        XCTAssertEqual(h.wire.addressRequests.count, 1)
+        await model.readBack()
+        if case .received(.list) = coordinator.readbackState {} else { XCTFail() }
+        // The lock is settled by the read; writing still needs its own grant.
+        XCTAssertEqual(coordinator.state, .idle); XCTAssertFalse(model.showsOwnedUnknown)
+        XCTAssertFalse(coordinator.canPrepare); XCTAssertEqual(h.wire.addressRequests.count, 2)
+        model.disappear()
         XCTAssertEqual(coordinator.readbackState, .idle)
         session.participantAccessSelector = { _ in nil }
-        await model.load(); XCTAssertTrue(model.showsOwnedUnknown); XCTAssertFalse(model.canReadBack)
-        XCTAssertFalse(coordinator.isConfigured); XCTAssertEqual(h.wire.addressRequests.count, 3)
+        await model.load(); XCTAssertFalse(model.canReadBack)
+        XCTAssertFalse(coordinator.isConfigured); XCTAssertEqual(h.wire.addressRequests.count, 2)
     }
     func testNilThenSameGrantCannotReviveOldConfirmationOrPayload() async throws {
         let (h, session) = try await setup(), coordinator = session.participantCoordinator

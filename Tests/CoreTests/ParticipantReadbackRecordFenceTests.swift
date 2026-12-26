@@ -35,14 +35,19 @@ import XCTest
         XCTAssertEqual(duplicate, .blocked(.readbackInProgress))
         io.finish(1); _ = await current.value
         XCTAssertEqual(c.readbackState, .received(.list([])))
-        XCTAssertFalse(c.canPrepare); XCTAssertEqual(io.reads, 2)
+        XCTAssertTrue(c.canPrepare); XCTAssertEqual(io.reads, 2)
+        XCTAssertEqual(journal.cleared, [owner], "only the record that was read is settled")
     }
 }
 @MainActor private final class ReadbackFenceJournal: OperationPendingJournal {
     var values: [String: OperationPendingRecord] = [:]
     func pending(ownerKey: String, targetKey: String) throws -> OperationPendingRecord? { values[ownerKey] }
     func write(_ record: OperationPendingRecord) throws { XCTFail("Readback must not write journal") }
-    func clear(_ record: OperationPendingRecord) throws { XCTFail("Readback must not clear journal") }
+    var cleared: [String] = []
+    func clear(_ record: OperationPendingRecord) throws {
+        guard values[record.ownerKey] == record else { throw APIError.invalidRequest }
+        values[record.ownerKey] = nil; cleared.append(record.ownerKey)
+    }
 }
 @MainActor private final class ReadbackFenceIO: ProfileReading, ParticipantWriting {
     var identity: ProfileReadIdentity? = .init(accountID: 1, epoch: 1)
