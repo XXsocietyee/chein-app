@@ -31,7 +31,7 @@ import QuestifyCore
         }
         switch PlayerJourneyProjection.report(envelope, scope: run) {
         case .ready(let report):
-            return .loaded(Self.record(report, xp: Self.earnedXP(envelope.dataJSON)))
+            return .loaded(Self.record(report, xp: Self.earnedXP(envelope.dataJSON), solved: Self.solvedStops(envelope.dataJSON)))
         case .failed, .loading:
             return .failed(message: "")
         case .auth, .gone, .denied, .missing:
@@ -39,7 +39,7 @@ import QuestifyCore
         }
     }
 
-    static func record(_ report: JourneyReport, xp: Int?) -> L19FinishRecord {
+    static func record(_ report: JourneyReport, xp: Int?, solved: Set<String> = []) -> L19FinishRecord {
         let outcome: L19FinishRecord.Outcome
         switch report.result {
         case .legitimate: outcome = .cleared
@@ -48,7 +48,8 @@ import QuestifyCore
         case .inProgress, .notStarted, nil: outcome = report.finished ? .ended : .inProgress
         }
         let stamps = report.nodes.map { node in
-            L19FinishStamp(id: node.id, name: text(node.name) ?? "", assisted: node.mode != nil)
+            L19FinishStamp(id: node.id, name: text(node.name) ?? "", way: way(node, solved: solved),
+                           score: node.score.map { max(0, $0) })
         }.filter { !$0.name.isEmpty }
         return L19FinishRecord(
             outcome: outcome,
@@ -63,6 +64,27 @@ import QuestifyCore
             stamps: stamps,
             topicID: report.topicID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
         )
+    }
+
+    /// 看了答案 / 跳过 from the report's own mode, 解开 only where the server says SOLVED (MP finish-result.js `recapRows`).
+    private static func way(_ node: JourneyNodeRow, solved: Set<String>) -> L19FinishStamp.Way? {
+        switch node.mode {
+        case .revealed: return .revealed
+        case .skipped: return .skipped
+        case nil: return solved.contains(node.id) ? .solved : nil
+        }
+    }
+
+    /// The stops the report calls SOLVED. The shared report model keeps only the two assisted modes.
+    static func solvedStops(_ data: Data?) -> Set<String> {
+        guard let data, let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        let object = (root["data"] as? [String: Any]) ?? root
+        let rows = (object["nodes"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        return Set(rows.compactMap { (row: [String: Any]) -> String? in
+            guard row["completionMode"] as? String == "SOLVED" else { return nil }
+            if let id = row["nodeId"] as? String { return id }
+            return (row["nodeId"] as? NSNumber)?.stringValue
+        })
     }
 
     /// `earnedXp` on the report object, a non-negative integer only.

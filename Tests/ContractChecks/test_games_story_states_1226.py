@@ -46,7 +46,7 @@ class GamesStoryStates1226(unittest.TestCase):
 
     def test_chapter_pictures_show_a_stand_in_when_they_fail(self):
         self.assertNotIn('CheinAsyncImage(', self.page)
-        self.assertEqual(self.page.count('CheinRemotePicture(url: url'), 2)
+        self.assertEqual(self.page.count('CheinRemotePicture(url: url'), 3)
         self.assertNotIn('L19ChapterPage.swift', read('Tests/ContractChecks/plain-async-image-baseline.json'))
 
     def test_a_broken_recording_goes_on_where_it_stopped(self):
