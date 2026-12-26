@@ -1,6 +1,7 @@
 import Foundation
 import L05Journey
 import L09ClubOffice
+import L13Orders
 
 /// What the new pages keep on the phone for an account, removed when its deletion is accepted or completed.
 /// A deletion ends the session through `AppSession.expireIfMatching`, which keeps unsent work for a player who signs in
@@ -29,6 +30,7 @@ enum DeletedAccountLocalData {
         defaults.removeObject(forKey: sharedParticipantsKey)
         for key in memberAnswerKeys { defaults.removeObject(forKey: key) }
         NPCChatRecordsAsks.shared.reset(NPCChatRecordsAnswer(defaults: defaults))
+        L13KeptWalletStore.shared.removeAll() // QA-573: the kept 票夹 list of every account on this phone
     }
 
     @MainActor static func remove(_ accountID: Int, root: URL? = nil, defaults: UserDefaults = .standard) {

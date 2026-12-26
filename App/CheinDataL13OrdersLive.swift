@@ -220,16 +220,37 @@ final class L13OrdersLive: L13OrdersData {
     /// upcoming ones apart, so the seats go between them.
     func walletOwn() async -> L13WalletOwn {
         guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+        // QA-573: whose kept list this read may write or show, taken before the read (an account change during it
+        // ends the read as cancelled in `TicketWalletSessionReader`).
+        let owner: (accountID: Int, market: String)? = Self.keptOwner(session)
         do {
-            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            let snapshot = try await session.ticketWalletReader.ticketWallet()
+            let rows = snapshot.tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
             let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
             let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            // A complete answer replaces the kept list, also an empty one. Half an answer (event or theme tickets missing)
+            // does not: the missing half would be gone at the gate.
+            if let owner, snapshot.partialFailure == nil {
+                L13KeptWalletStore.shared.save(usable + upcoming, accountID: owner.accountID, market: owner.market)
+            }
             return L13WalletOwn(usable: usable, upcoming: upcoming)
         } catch {
-            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
+            // Only a missing connection shows the kept list; a refusal, 401 or 5xx never does.
+            var kept: [L13Ticket]?
+            if let owner, L13KeptWallet.isConnectionLoss(error) {
+                kept = L13KeptWalletStore.shared.load(accountID: owner.accountID, market: owner.market)
+            }
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error), kept: kept)
         }
+    }
+
+    /// The signed-in account and its server (the same namespace the app's per-account stores use); nil for a guest.
+    private static func keptOwner(_ session: AppSession) -> (accountID: Int, market: String)? {
+        guard let account = session.account, account.id > 0, session.token != nil,
+              let market = session.storageScope?.service, !market.isEmpty else { return nil }
+        return (account.id, market)
     }
 
     /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same
@@ -671,7 +692,8 @@ enum L13LiveMap {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
             if let day = walletStart(row) {
-                tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
+                // English as the other L13 dates (`Starts Mar 26`); Chinese as approved.
+                tag = L13TicketDates.starts(month: day.month, day: day.day)
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
             }
@@ -679,7 +701,8 @@ enum L13LiveMap {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
         let until = walletUntil(row, phone: phone)
-        let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        // QA-574 (c): English in the L13 form (`Valid until Mar 26, 10:48`); Chinese as approved.
+        let expiry: CheinCopy? = until.map { L13TicketDates.validUntil($0) }
         return L13Ticket(
             id: String(row.id),
             title: text(row.title),
