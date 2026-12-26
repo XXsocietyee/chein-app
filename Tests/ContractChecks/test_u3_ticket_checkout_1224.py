@@ -16,6 +16,10 @@ class TicketCheckoutTests(unittest.TestCase):
         for old in ('CYGroupedSectionCard', 'cyBottomCTA', 'CYRevolutField', '.buttonStyle(.cy(', 'Toggle('):
             self.assertNotIn(old, self.view)
 
+    def test_a_free_ticket_without_a_quote_never_says_pay(self):
+        free = self.view.split('private var payIsFree: Bool {')[1].split('private var canPay')[0]
+        self.assertIn('(quotedPay ?? selected?.listedPrice) == .zero', free)
+
     def test_the_consent_stands_in_the_dock_and_is_never_on_by_default(self):
         dock = self.view.split('private var dock: some View {')[1].split('private var payTitle')[0]
         self.assertLess(dock.index('L11LiveConsentLine('), dock.index('L11LiveDockButton(payTitle'))

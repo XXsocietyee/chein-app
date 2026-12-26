@@ -13,6 +13,31 @@ extension EnvironmentValues {
     }
 }
 
+/// A page the sign-up pushes from one of its own rows. Kept in the sheet's state (not a view-based link), so the push
+/// counts as covering the sheet: 返回 finds the typed name and phone, the ticket, the quote and its countdown as they
+/// were, and nothing is opened or sent anew.
+enum RegistrationOwnPage: Hashable {
+    /// 查看我的报名 (approved `checkout@already`: push `participation-list`).
+    case mySignups
+    /// 账号隐私 under the sign-up consent.
+    case accountPrivacy
+    /// 查看订单 of the result (QA-557: `order-detail`).
+    case order(Int)
+
+    /// The native page that owns the destination, and its parameters.
+    var pageID: String {
+        switch self {
+        case .mySignups: return "participation-list"
+        case .accountPrivacy: return "privacy"
+        case .order: return "order-detail"
+        }
+    }
+    var params: [String: String] {
+        if case .order(let id) = self { return ["id": String(id)] }
+        return [:]
+    }
+}
+
 @MainActor
 private final class RegistrationSheetModel: ObservableObject {
     let flow: RegistrationUIFlow
@@ -63,6 +88,8 @@ struct RegistrationSheetView: View {
     @State private var weChatReady = true
     /// The matching order of 核对我的订单 being shown.
     @State private var uncertainOrderID: Int?
+    /// 查看我的报名, 账号隐私 or 查看订单 being shown (pushed from page state).
+    @State private var ownPage: RegistrationOwnPage?
     /// The venue whose meeting-point sheet is open (shared map rows, #1030).
     @State private var placeSheet: String?
     @State private var toastMessage: String?
@@ -160,7 +187,7 @@ struct RegistrationSheetView: View {
                     // ui-3: a confirmed result is the `checkout-success` page — header first, no event row.
                     if !resultConfirmed { activitySection }
                     RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod,
-                                                  uncertainOrderID: $uncertainOrderID)
+                                                  uncertainOrderID: $uncertainOrderID, ownPage: $ownPage)
                     resultOrderSection
                 } else if case .pending(let registrationID) = flow.durableCreation {
                     activitySection
@@ -274,9 +301,17 @@ struct RegistrationSheetView: View {
         .navigationDestination(isPresented: $showingParticipantSheet) { participantPickPage }
         // A matching order of 核对我的订单, pushed from page state (ui-3 review 12-24): read-only order detail.
         .navigationDestination(item: $uncertainOrderID) { id in
-            if let orderReader { ProfileOrderDetailView(id: id, reader: orderReader) }
+            // QA-557: the native order-detail (live page with cancel, refund and entry code); the old read-only
+            // detail only where no lane owns the page (previews, design fixtures).
+            if let orderReader {
+                CheinRoutedPage(id: "order-detail", params: ["id": String(id)]) { ProfileOrderDetailView(id: id, reader: orderReader) }
+                    .environment(\.cheinPushedPage, true)
+            }
         }
+        // 查看我的报名, 账号隐私, 查看订单: native pages pushed over the form, which 返回 finds unchanged.
+        .navigationDestination(item: $ownPage) { page in ownPageView(page) }
         .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }
+        .onChange(of: flow.identity) { _, _ in ownPage = nil }
         .onChange(of: flow.hasRetainedIntent) { _, retained in if !retained { uncertainOrderID = nil } }
         .overlay { systemDialogs }
         .background {
@@ -307,10 +342,37 @@ struct RegistrationSheetView: View {
             showingWaitlistCancellation: $showingWaitlistCancellation,
             showingConfirmation: $showingConfirmation,
             showingNonRefundable: $showingNonRefundable,
-            nonRefundableConfirmed: $nonRefundableConfirmed
+            nonRefundableConfirmed: $nonRefundableConfirmed,
+            coveredByOwnPage: coveredByOwnPage || ownPage != nil
         ))
         .accessibilityIdentifier("registration.form.sheet")
         .cyDomainScreen(.player)
+    }
+    /// A page this sheet pushes itself (参与人, 核对我的订单 › order) covers it: the form disappears without being left.
+    /// 查看我的报名, 账号隐私 and 查看订单 (`ownPage`) cover it in the same way.
+    private var coveredByOwnPage: Bool { showingParticipantSheet || uncertainOrderID != nil }
+    /// The native page that owns `page` (system back, its own title); the old screen only where no lane owns the id
+    /// (previews, design fixtures, CheinHost).
+    @ViewBuilder private func ownPageView(_ page: RegistrationOwnPage) -> some View {
+        switch page {
+        case .mySignups:
+            CheinRoutedPage(id: page.pageID, params: page.params) {
+                if let mySignupsDestination { mySignupsDestination() }
+            }
+            .environment(\.cheinPushedPage, true)
+        case .accountPrivacy:
+            CheinRoutedPage(id: page.pageID, params: page.params) {
+                if let complianceSignupDestination { complianceSignupDestination() }
+            }
+            .environment(\.cheinPushedPage, true)
+        case .order(let id):
+            if let orderReader {
+                CheinRoutedPage(id: "order-detail", params: ["id": String(id)]) {
+                    ProfileOrderDetailView(id: id, reader: orderReader)
+                }
+                .environment(\.cheinPushedPage, true)
+            }
+        }
     }
     /// 选择票种 in the kit's sheet frame (MP `cy-session-picker` + `baoming.wxml` `openTicketSheet`); commits on tap.
     private var ticketSheetContent: some View {
@@ -451,8 +513,8 @@ struct RegistrationSheetView: View {
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityIdentifier("registration.alreadyRegistered")
                 // Source goMySignups: an entry only, never an automatic redirect.
-                if let mySignupsDestination {
-                    NavigationLink { mySignupsDestination() } label: { Text("registration.w206.viewMySignups") }
+                if mySignupsDestination != nil {
+                    Button { ownPage = .mySignups } label: { Text("registration.w206.viewMySignups") }
                         .accessibilityIdentifier("registration.viewMySignups")
                 }
             }
@@ -466,7 +528,7 @@ struct RegistrationSheetView: View {
         let summary = flow.activity.summary
         let name = summary.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
-        let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let dateText = PlaceTimeLive.cardDate(summary.placeTime, utc: summary.placeTime.startAtUtc, chinaText: start, locale: locale) ?? QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         let place = checkout.venue.flatMap { CheinMapApp.usable($0) }
         let title = name.isEmpty ? appLocalized("registrationParity.activityNamePending", locale: locale) : name
         let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: placeAction(place)) {
@@ -522,7 +584,7 @@ struct RegistrationSheetView: View {
     /// Formats time / session meta for a ticket card from its session timestamps, meeting point, or description.
     private func ticketSessionMeta(_ ticket: ActivityTicket) -> String? {
         var parts: [String] = []
-        if let start = ticket.startTime?.trimmingCharacters(in: .whitespacesAndNewlines), !start.isEmpty {
+        if let placed = PlaceTimeLive.cardRange(PlaceTimeLive.fields(ticket.placeTime, parent: flow.activity.summary.placeTime), start: ticket.startTime, end: ticket.endTime, locale: locale) { parts.append(placed) } else if let start = ticket.startTime?.trimmingCharacters(in: .whitespacesAndNewlines), !start.isEmpty {
             let formattedStart = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
             if let end = ticket.endTime?.trimmingCharacters(in: .whitespacesAndNewlines), !end.isEmpty {
                 let formattedEnd = QuestifyCardText.date(end, locale: locale, displayTimeZone: .current) ?? end
@@ -842,12 +904,26 @@ struct RegistrationSheetView: View {
     private func footerNoticeText(_ notice: RegistrationCheckoutFooterNotice, _ copy: CoreLoopCopy) -> String {
         switch notice {
         case .checkingPrice: return appLocalized("registration.sheet.checkingPrice", locale: locale)
-        case .priceRefused(let message?): return copy.tr(message)
-        case .priceRefused(.none): return appLocalized("registration.sheet.notice.priceRefused", locale: locale)
+        case .priceRefused(let message): return Self.serverLine(message, copy) ?? appLocalized("registration.sheet.notice.priceRefused", locale: locale)
         case .priceNeeded: return appLocalized("registration.sheet.notice.priceNeeded", locale: locale)
         case .consentBeforePrice: return appLocalized("registration.sheet.notice.consentBeforePrice", locale: locale)
-        case .paymentUnavailable(let message): return message.map { copy.tr($0) } ?? appLocalized("registration.sheet.notice.paymentUnavailable", locale: locale)
+        case .paymentUnavailable(let message): return Self.serverLine(message, copy) ?? appLocalized("registration.sheet.notice.paymentUnavailable", locale: locale)
         }
+    }
+
+    /// The kept waitlist refusal (`RegistrationUIFlow.waitlistRefusal`, already a short Chinese sentence): as is on
+    /// the Chinese page, our own line on the English page. Nil without a refusal.
+    static func waitlistRefusalLine(_ refusal: String?, _ copy: CoreLoopCopy) -> String? {
+        guard let sentence = L11ServerSentence.usable(refusal) else { return nil }
+        return copy.isChinese ? sentence : "The waitlist didn’t accept this. Try again later."
+    }
+    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
+    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
+    /// translates. Nil: the caller's own line.
+    static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {
+        guard let sentence = L11ServerSentence.usable(message) else { return nil }
+        let shown = copy.tr(sentence)
+        return copy.isChinese || shown != sentence ? shown : nil
     }
     @State private var blockedTaps = 0
     private var submitPhase: CYSubmitPhase {
@@ -856,7 +932,7 @@ struct RegistrationSheetView: View {
         case .submitting: return .working
         case .responseReceived: return .done
         case .outcomeUnknown: return .failed
-        case .idle: return flow.createConflictMessage != nil ? .failed : .idle
+        case .idle: return flow.createConflictMessage != nil || flow.createRefusal != nil ? .failed : .idle
         }
     }
     /// P32 (sweep 13:15 P1): 费用明细 → 支付方式 → consent → button, with the method row kept in view in the bar.
@@ -1268,11 +1344,24 @@ struct RegistrationSheetView: View {
             if !sentence.isEmpty {
                 // MP hides the inline error when quoteRefusal is set and the viewer is already signed up.
                 if alreadyRegistered { return nil }
-                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: sentence)
+                // u3-allin 1226: still a refusal; the sentence only as `serverLine` allows it, else the title alone.
+                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: Self.serverLine(sentence, CoreLoopCopy(locale: locale)))
             }
         }
         if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
-            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: conflict)
+            // ui-3 12-26: the conflict line follows the same sentence rule (`serverLine`).
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: Self.serverLine(conflict, CoreLoopCopy(locale: locale)))
+        }
+        // QA-533 (d): a refused create keeps the server's sentence (as `serverLine` allows it): freed (暂不可报名), led to
+        // its order, or still unknown (这次报名还没完成).
+        if let refusal = flow.createRefusal {
+            let line = Self.serverLine(refusal.message, CoreLoopCopy(locale: locale))
+            switch flow.creationState {
+            case .idle: return RegistrationSubmitFailure(quoteRefusal: true, subtitle: line)
+            case .outcomeUnknown: return RegistrationSubmitFailure(quoteRefusal: false, subtitle: line)
+            case .responseReceived: if let line { return RegistrationSubmitFailure(quoteRefusal: true, subtitle: line) }
+            case .submitting: break
+            }
         }
         if case .outcomeUnknown = flow.creationState {
             return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
@@ -1405,6 +1494,7 @@ struct RegistrationSheetView: View {
     }
     /// 截止日期 value: the ticket's end time, else the activity's end date, in the app language's date format.
     private func signupDeadlineText(_ ticket: ActivityTicket) -> String? {
+        if let placed = PlaceTimeLive.signupDeadline(ticket, summary: flow.activity.summary, locale: locale) { return placed }
         let candidates: [String?] = [ticket.endTime, flow.activity.summary.endDate]
         guard let raw = candidates
             .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
@@ -1494,6 +1584,13 @@ struct RegistrationSheetView: View {
                 } else {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
+                    if let refusal = Self.waitlistRefusalLine(flow.shownWaitlistRefusal, CoreLoopCopy(locale: locale)) {
+                        // #1325: the server refused the join or the cancel (nothing changed); its short Chinese
+                        // sentence above the state that the read after it shows.
+                        L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
+                            .accessibilityIdentifier("registration.waitlist.refusal")
+                            .registrationKitRow()
+                    }
                     if let status = flow.waitlistStatus {
                         // ui-3 (approved `waitlist`): the state and its one line in one row (icon, title, line),
                         // the actions under it.
@@ -1910,8 +2007,8 @@ struct RegistrationSheetView: View {
             if flow.creationPolicy.permitsCreation {
                 if case .approved(let grant) = flow.creationPolicy {
                     Link("registration.waitlist.legalNotice", destination: grant.noticeURL)
-                    if let complianceSignupDestination {
-                        NavigationLink { complianceSignupDestination() } label: { Text("compliance.title") }
+                    if complianceSignupDestination != nil {
+                        Button { ownPage = .accountPrivacy } label: { Text("compliance.title") }
                     }
                 }
                 if flow.creationPolicy.recordsServerConsent {
@@ -1924,8 +2021,8 @@ struct RegistrationSheetView: View {
             } else {
                 Label("registration.form.creationDisabled", systemImage: "lock")
                     .accessibilityIdentifier("registration.form.creationDisabled")
-                if let complianceSignupDestination {
-                    NavigationLink { complianceSignupDestination() } label: { Text("compliance.title") }
+                if complianceSignupDestination != nil {
+                    Button { ownPage = .accountPrivacy } label: { Text("compliance.title") }
                         .accessibilityIdentifier("compliance.signup.reviewSource")
                 }
             }
@@ -2188,10 +2285,10 @@ private struct RegistrationAmountRow: View {
 private struct RegistrationIssueText: View {
     @Environment(\.locale) private var locale
     let issue: RegistrationCoordinatorIssue
-    private var message: String? { issue.serverMessage }
+    private var message: String? { RegistrationSheetView.serverLine(issue.serverMessage, CoreLoopCopy(locale: locale)) }
     var body: some View {
         if let message {
-            Text(verbatim: CoreLoopCopy(locale: locale).tr(message)).cyText(.body).foregroundStyle(.secondary)
+            Text(verbatim: message).cyText(.body).foregroundStyle(.secondary)
         }
     }
 }
@@ -2246,6 +2343,8 @@ private struct RegistrationOperationSections: View {
     var payMethod: RegistrationPayMethod? = nil
     /// The matching order the page has pushed (owned by the page, so the push does not remove its own link).
     @Binding var uncertainOrderID: Int?
+    /// 查看订单 is pushed by the page (its state), so the push keeps the result open under it.
+    @Binding var ownPage: RegistrationOwnPage?
     var body: some View {
         if flow.retainedForAnotherActivity {
             Section { Text(verbatim: PlayCloseCopy.text("另一场活动的报名还没完成", "Another sign-up isn’t finished yet", locale)).foregroundStyle(CheinPaper.ink2) }
@@ -2253,7 +2352,7 @@ private struct RegistrationOperationSections: View {
         switch flow.creationState {
         case .idle:
             // R11-PC-C-2: MP baoming.js:1495 app.tips(CONFLICT_TEXT[conflict]); the quote above is already new.
-            if let conflict = flow.createConflictMessage {
+            if let conflict = flow.createConflictMessage.flatMap({ RegistrationSheetView.serverLine($0, CoreLoopCopy(locale: locale)) }) {
                 Section {
                     Label(conflict, systemImage: "arrow.clockwise.circle")
                         .foregroundStyle(CheinPaper.ink2)
@@ -2268,7 +2367,16 @@ private struct RegistrationOperationSections: View {
                 Text(verbatim: PlayCloseCopy.text("可能已报名，请先核对订单，勿重复提交", "You may be signed up. Check your orders; don’t submit again.", locale))
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
-                if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader, openOrder: $uncertainOrderID) }
+                if flow.coordinator.canRecheckRefusedCreate || (flow.isReadingStatus && flow.createRefusal != nil) {
+                    // QA-533 (b): the server refused and its work is finished; one read of the own orders frees the
+                    // sign-up (none found) or opens the order this request wrote.
+                    RegistrationPaperAction("registration.w206.checkOrders") {
+                        Task { await flow.recheckRefusedCreate() }
+                    }.disabled(!flow.canRecheckRefusedCreate).accessibilityIdentifier("registration.recheckRefusedCreate")
+                    if flow.isReadingStatus { RegistrationPaperBusy("registration.form.readingStatus") }
+                } else if let orderReader {
+                    RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader, openOrder: $uncertainOrderID)
+                }
             }
         case .responseReceived(_, let result):
             // PC-C-2-1: a result in user terms (MP baoming.js:1932-1975 报名成功 / 待支付) that lands on the order
@@ -2305,10 +2413,9 @@ private struct RegistrationOperationSections: View {
                                           verbatimLabel: display == .paid ? PlayCloseCopy.text("实付", "Paid", locale) : nil)
                 }
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
-                if let orderReader, flow.resultOrderDestination == nil {
-                    NavigationLink {
-                        ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
-                    } label: {
+                if orderReader != nil, flow.resultOrderDestination == nil {
+                    // QA-557: 查看订单 opens the native order-detail, as 我的订单 does (`ownPageView`).
+                    Button { ownPage = .order(result.registrationID) } label: {
                         Text("registration.result.viewOrder")
                             .font(.chein(.body, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
@@ -2395,7 +2502,7 @@ private struct RegistrationOperationSections: View {
     private var resultEventLine: String? {
         let summary = flow.activity.summary
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
-        let date = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let date = PlaceTimeLive.cardDate(summary.placeTime, utc: summary.placeTime.startAtUtc, chinaText: start, locale: locale) ?? QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         let facts = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
         let parts = [date, facts.meetingPoint ?? facts.venue].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -2501,6 +2608,10 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
     @Binding var showingConfirmation: Bool
     @Binding var showingNonRefundable: Bool
     @Binding var nonRefundableConfirmed: Bool
+    /// The sheet's own pushed page is on top. Its disappearing is not a leave: the flow keeps its form and choice.
+    let coveredByOwnPage: Bool
+    /// Set when the sheet disappeared under its own pushed page; coming back keeps the open flow.
+    @State private var keptOpen = false
 
     func body(content: Content) -> some View {
         content
@@ -2508,6 +2619,17 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                 if value == nil { showingWaitlistCancellation = false }
             }
             .task(id: flow.identity) {
+                if keptOpen {
+                    keptOpen = false
+                    // Back from 参与人 (or the order): the same account keeps its form, ticket and person. Only reads
+                    // the push cancelled run again; another account opens the flow anew below.
+                    if flow.hasCurrentSession {
+                        guard flow.canEdit, !flow.activity.tickets.isEmpty else { return }
+                        await flow.loadParticipants()
+                        if flow.quoteState.quoteValue == nil { await flow.requestQuote() }
+                        return
+                    }
+                }
                 flow.open()
                 if let preselectedTicketID, flow.activity.tickets.contains(where: { $0.id == preselectedTicketID }) {
                     flow.selectTicket(id: preselectedTicketID)
@@ -2583,7 +2705,11 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                 if value == nil { showingConfirmation = false; showingNonRefundable = false }
             }
             .onChange(of: flow.quoteState) { _, _ in nonRefundableConfirmed = false }
-            .onDisappear { flow.leave() }
+            .onDisappear {
+                // Pushing 参与人 hid the sheet: leaving here cleared the form, so a picked person never applied and the
+                // page came back on the default one. Only a real leave (back, close, another tab) ends the flow.
+                if coveredByOwnPage { keptOpen = true } else { flow.leave() }
+            }
     }
 }
 

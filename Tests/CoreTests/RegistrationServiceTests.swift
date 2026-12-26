@@ -451,4 +451,60 @@ final class RegistrationServiceTests: XCTestCase {
         }
         XCTAssertTrue(transport.requests.isEmpty)
     }
+
+    // MARK: QA-533 / QA-1226 F5
+
+    func testRefusedConsentKeepsCodeAndSentence() async throws {
+        let transport = RegistrationFixtureTransport(#"{"code":500,"msg":"请先完成报名信息提供的单独同意"}"#)
+        do {
+            try await service(transport).agreeToActivitySignup(requestID: "app-9004-free", token: "fixture-raw-token")
+            XCTFail("A refusal is no consent")
+        } catch let failure as RegistrationResponseFailure {
+            XCTAssertEqual(failure, RegistrationResponseFailure(code: 500, message: "请先完成报名信息提供的单独同意"))
+        }
+    }
+
+    private func ownList(_ rows: String, total: Int) -> String {
+        #"{"code":200,"msg":"查询成功","total":"# + String(total) + #","rows":["# + rows + "]}"
+    }
+
+    func testOwnRegistrationReadSendsTheOrderListFormAndMatchesTheRequestID() async throws {
+        let rows = #"{"id":90,"memberId":3,"ownerType":2,"ownerId":7,"requestId":"app-other"},{"id":91,"memberId":3,"ownerType":2,"ownerId":7,"requestId":"app-mine"}"#
+        let transport = RegistrationFixtureTransport(ownList(rows, total: 2))
+        let found = try await service(transport).ownRegistrationID(requestID: "app-mine", activityID: 7, accountID: 3, token: "fixture-raw-token")
+        XCTAssertEqual(found, 91)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(transport.requests.count, 1)
+        XCTAssertEqual(request.url?.absoluteString, "https://api.example.com/prod-api/api/registration/list")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "fixture-raw-token")
+        let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"owner_type\"\r\n\r\n3\r\n"))
+    }
+
+    func testOwnRegistrationReadWithoutThisRequestIsNil() async throws {
+        let rows = #"{"id":90,"memberId":3,"ownerType":2,"ownerId":7,"requestId":"app-other"}"#
+        let transport = RegistrationFixtureTransport(ownList(rows, total: 1))
+        let found = try await service(transport).ownRegistrationID(requestID: "app-mine", activityID: 7, accountID: 3, token: "fixture-raw-token")
+        XCTAssertNil(found)
+    }
+
+    func testOwnRegistrationReadDoubtsThrowInsteadOfFreeing() async throws {
+        let rows = #"{"id":90,"memberId":3,"ownerType":2,"ownerId":7,"requestId":"app-other"}"#
+        let doubtful: [(String, Int)] = [
+            (ownList(rows, total: 2), 200),
+            (ownList(#"{"id":90,"memberId":4,"ownerType":2,"ownerId":7,"requestId":"app-other"}"#, total: 1), 200),
+            (ownList(#"{"id":91,"memberId":3,"ownerType":2,"ownerId":8,"requestId":"app-mine"}"#, total: 1), 200),
+            (ownList(#"{"id":92,"memberId":3,"ownerType":2,"ownerId":7}"#, total: 1), 200),
+            (#"{"code":500,"msg":"请先登录"}"#, 200),
+            (ownList(rows, total: 1), 502)
+        ]
+        for (json, status) in doubtful {
+            let transport = RegistrationFixtureTransport(json, status: status)
+            do {
+                _ = try await service(transport).ownRegistrationID(requestID: "app-mine", activityID: 7, accountID: 3, token: "fixture-raw-token")
+                XCTFail("A partial, foreign or refused list proves nothing: \(json)")
+            } catch {}
+        }
+    }
 }

@@ -8,6 +8,11 @@ import SwiftUI
     var mediaScope: UUID = UUID()
     /// Hero artwork loads only from explicitly approved https hosts; otherwise a placeholder.
     var approvedImageHosts: Set<String> = []
+    /// The page of the redemption code. The model says `verifyOpenFailed` once everything before the code is settled
+    /// (registration, store, consent) and no host presents it; with this page the store page shows it itself.
+    var verificationCode: (@MainActor () -> AnyView)? = nil
+    /// The stop's station page: its game, helper or character. Nil draws no row.
+    var openStation: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.locale) private var locale
@@ -21,6 +26,9 @@ import SwiftUI
     @State private var showingMore = false
     /// PLAYM-3: no 到店体验 page-type title over the hero; the store's name shows inline once the hero scrolls away.
     @State private var heroScrolledAway = false
+    @State private var showingCode = false
+    /// The player said no to sharing this visit: the page says what still works, until the code is asked for again.
+    @State private var declinedConsent = false
 
     private enum Sheet: String, Identifiable { case game, task; var id: String { rawValue } }
     private var sheet: Binding<Sheet?> {
@@ -70,7 +78,10 @@ import SwiftUI
                 showingProof = false
                 guard let proof = pendingProof else { return }
                 pendingProof = nil
-                Task { await model.submitProof(proof) }
+                Task {
+                    await model.submitProof(proof)
+                    if case .scan = proof { showCodeIfReady() }
+                }
             }
         } message: {
             Text(verbatim: String(localized: LocalizedStringResource("playStoreDay.proofConfirm.notice", table: "PlayStoreDay", locale: locale)))
@@ -86,9 +97,11 @@ import SwiftUI
                isPresented: consentPromptBinding) {
             Button(String(localized: LocalizedStringResource("playStoreDay.cancel", table: "PlayStoreDay", locale: locale)), role: .cancel) {
                 model.declineConsent()
+                declinedConsent = true
             }
             Button(String(localized: LocalizedStringResource("playStoreDay.modal.confirm", table: "PlayStoreDay", locale: locale))) {
-                Task { await model.agreeConsent() }
+                declinedConsent = false
+                Task { await model.agreeConsent(); showCodeIfReady() }
             }
             .accessibilityIdentifier("storeDayPage.modal.confirm")
         } message: {
@@ -104,6 +117,9 @@ import SwiftUI
                 Task { await model.revokeConsent() }
             }
         }
+        .cySheet(isPresented: $showingCode) { codeSheet }
+        // The store may have redeemed the code while it was up.
+        .onChange(of: showingCode) { _, visible in if !visible { Task { await model.load() } } }
         .onChange(of: model.dismissRequested) { _, requested in if requested { dismiss() } }
         .sensoryFeedback(.selection, trigger: model.game.choice)
         .sensoryFeedback(.success, trigger: model.game.result != nil, condition: CYHapticTransition.turnedOn)
@@ -172,7 +188,18 @@ import SwiftUI
                     if node.perkOnly { perkOnlySection(node) }
                     proofSection(node)
                     referenceSection(node)
-                    if let notice = model.notice {
+                    if let openStation, !node.perkOnly || node.raw["npc"]?.object != nil { stationRow(openStation) }
+                    if declinedConsent, model.consent != .agree {
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Text("playStoreDay.notice.consentDeclined", tableName: "PlayStoreDay").cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                            Text("playStoreDay.consent.declinedNext", tableName: "PlayStoreDay").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
+                        .cyWrapText()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("storeDayPage.consent.declined")
+                    }
+                    if let notice = model.notice, !(notice == .verifyOpenFailed && verificationCode != nil) {
                         Text(verbatim: noticeText(notice)).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
@@ -359,7 +386,7 @@ import SwiftUI
             }
             Button {
                 guard !node.done, model.receipt != .unknown else { return }
-                if !node.arrived && !node.supplyAdjusting { arriveHere() } else { model.openVerifyCode() }
+                if !node.arrived && !node.supplyAdjusting { arriveHere() } else { openCode() }
             } label: {
                 HStack(spacing: CYSpacing.md) {
                     Image(systemName: "qrcode").font(.title3).foregroundStyle(off ? CYColor.textTertiary : CYColor.textPrimary)
@@ -437,7 +464,7 @@ import SwiftUI
     private func bottomBar(_ node: PlayStoreDayNode) -> some View {
         VStack(spacing: CYSpacing.sm) {
             if let degraded = model.degraded {
-                Button { Task { await model.retryProofReadback() } } label: {
+                Button { Task { await model.retryProofReadback(); showCodeIfReady() } } label: {
                     HStack(spacing: CYSpacing.sm) {
                         Circle().fill(model.receipt == .unknown ? CYColor.warningText : CYColor.textSecondary).frame(width: 8, height: 8).accessibilityHidden(true)
                         Text(verbatim: degradedText(degraded)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
@@ -495,13 +522,13 @@ import SwiftUI
             perkBlockedStatus(notice)
         } else {
             switch action {
-            case .confirmPending: primary(L("playStoreDay.cta.confirmPending"), disabled: false) { Task { await model.retryProofReadback() } }
+            case .confirmPending: primary(L("playStoreDay.cta.confirmPending"), disabled: false) { Task { await model.retryProofReadback(); showCodeIfReady() } }
             case .arrive: primary(L(model.busy ? "playStoreDay.cta.arriveBusy" : "playStoreDay.cta.arrive"), disabled: model.busy) { arriveHere() }
             case .relocate: primary(L(model.busy ? "playStoreDay.cta.arriveBusy" : "playStoreDay.cta.relocate"), disabled: model.busy) { arriveHere() }
             case .scanUnlock: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scanUnlock"), disabled: model.busy) { Task { await model.captureAndPrepareScan() } }
             case .scan: primary(L(model.busy ? "playStoreDay.cta.scanBusy" : "playStoreDay.cta.scan"), disabled: model.busy) { Task { await model.captureAndPrepareScan() } }
             case .photo: primary(L(model.busy ? "playStoreDay.cta.photoBusy" : "playStoreDay.cta.photo"), disabled: model.busy) { Task { await model.captureAndPreparePhoto() } }
-            case .verify: primary(L(model.consentBusy ? "playStoreDay.cta.verifyBusy" : "playStoreDay.cta.verify"), disabled: model.consentBusy) { model.openVerifyCode() }
+            case .verify: primary(L(model.consentBusy ? "playStoreDay.cta.verifyBusy" : "playStoreDay.cta.verify"), disabled: model.consentBusy) { openCode() }
             case .redeemed: primary(L("playStoreDay.cta.redeemed"), disabled: true) {}
             }
         }
@@ -525,6 +552,7 @@ import SwiftUI
         do {
             let fix = try await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true))
             await model.arrive(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracy: fix.accuracyMeters)
+            showCodeIfReady()
         } catch is CancellationError {
             return
         } catch {
@@ -536,7 +564,42 @@ import SwiftUI
             .buttonStyle(.cyPrimary(fullWidth: true)).disabled(disabled).accessibilityIdentifier("storeDayPage.cta.primary")
     }
 
+    private func openCode() {
+        declinedConsent = false
+        model.openVerifyCode()
+        showCodeIfReady()
+    }
+    /// Only after the model settled the registration, the store and this store's consent.
+    private func showCodeIfReady() {
+        guard verificationCode != nil, model.notice == .verifyOpenFailed, model.consent == .agree, !model.consentPromptVisible else { return }
+        showingCode = true
+    }
+    private func stationRow(_ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack(spacing: CYSpacing.md) {
+                Text("playStoreDay.station.open", tableName: "PlayStoreDay").cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
+                    .cyWrapText().frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            .contentShape(Rectangle())
+            .cyCardSurface(variant: .surface, radius: CYRadius.md, padding: CYSpacing.md)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("storeDayPage.station")
+    }
+
     // MARK: Sheets
+    @ViewBuilder private var codeSheet: some View {
+        if let verificationCode {
+            NavigationStack {
+                verificationCode()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { showingCode = false } label: { Text("playStoreDay.mask.close", tableName: "PlayStoreDay") } } }
+            }
+            .cyDomainSheet(detents: [.full])
+            .themeDomain(.player)
+        }
+    }
     // Mini-program half-screen cards: eyebrow, question, option rows with a selected state, one pill action.
     private var gameSheet: some View {
         NavigationStack {

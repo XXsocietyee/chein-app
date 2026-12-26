@@ -69,4 +69,37 @@ import XCTest
         let a = Access(), c = context(a); a.scope = .init(clubID: 81, topicID: 92)
         XCTAssertEqual(state(try a.response(), c, a), .failed(.targetChanged))
     }
+
+    // MARK: Session starts and 档期 at the route's place (ClubTopicPlaceTime; fixed zones and dates)
+
+    private func when(_ date: String?, _ time: String?, _ zone: String?) -> String {
+        let start = ClubTopicPlaceTime.start(date: date, time: time, timezone: zone)
+        return ClubGroupCodePort.formatStart(date: start.date, time: start.time)
+    }
+
+    func testSessionStartsStayChinaTimeWithoutAZone() {
+        for zone in [nil, "", "+08:00", "Etc/GMT-8", "Mars/Base"] as [String?] {
+            XCTAssertEqual(when("2026-12-12", "08:40", zone), "12月12日 08:40")
+            XCTAssertEqual(when("2026-12-12 08:40:00", nil, zone), "12月12日 08:40")
+            let kept = ClubTopicPlaceTime.start(date: "2026-12-12", time: "08:40", timezone: zone)
+            XCTAssertEqual(kept.date, "2026-12-12"); XCTAssertEqual(kept.time, "08:40")
+            XCTAssertEqual(ClubTopicPlaceTime.wall("2026-12-12 08:40:00", utc: nil, timezone: zone), "2026-12-12 08:40:00")
+        }
+        // A day alone or a one-digit hour is not moved.
+        XCTAssertEqual(when("2026-12-12", "8:40", "America/Los_Angeles"), "12月12日 08:40")
+        XCTAssertEqual(ClubTopicPlaceTime.wall("2026-12-12", utc: nil, timezone: "America/Los_Angeles"), "2026-12-12")
+    }
+
+    func testSessionStartsAreThePlacesTime() {
+        // Los Angeles in winter: the evening before the China day.
+        XCTAssertEqual(when("2026-12-12", "08:40", "America/Los_Angeles"), "12月11日 16:40")
+        XCTAssertEqual(when("2026-12-12 08:40:00", nil, "America/Los_Angeles"), "12月11日 16:40")
+        // 2026-03-08, the night the clocks go forward: 01:30 PST, an hour later 03:30 PDT.
+        XCTAssertEqual(when("2026-03-08", "17:30", "America/Los_Angeles"), "3月8日 01:30")
+        XCTAssertEqual(when("2026-03-08", "18:30", "America/Los_Angeles"), "3月8日 03:30")
+        // A China route on a China phone: as today.
+        XCTAssertEqual(when("2026-12-12", "08:40", "Asia/Shanghai"), "12月12日 08:40")
+        // 档期: the UTC field wins, the pattern stays the server's.
+        XCTAssertEqual(ClubTopicPlaceTime.wall("2026-12-12 08:40:00", utc: "2026-12-12T00:40:00Z", timezone: "America/Los_Angeles"), "2026-12-11 16:40:00")
+    }
 }

@@ -122,8 +122,22 @@ final class TopicTests: XCTestCase {
         _ = try await service(t).list()
         let request = try XCTUnwrap(t.requests.first)
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
-        for absent in ["keyword", "category_id", "is_recommend", "isMy", "page_num"] { XCTAssertFalse(body(request).contains("name=\"\(absent)\"")) }
+        for absent in ["keyword", "city_keyword", "category_id", "is_recommend", "isMy", "page_num"] { XCTAssertFalse(body(request).contains("name=\"\(absent)\"")) }
         XCTAssertTrue(body(request).contains("name=\"is_my\"\r\n\r\n0\r\n"))
+    }
+    /// allin4-01: the city goes as `city_keyword`; one longer than the server takes is never sent.
+    func testCityKeywordIsSentAndHasALimit() async throws {
+        let t = TopicTransport()
+        _ = try await service(t).list(query: TopicQuery(cityKeyword: "上海"))
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertTrue(body(request).contains("name=\"city_keyword\"\r\n\r\n上海\r\n"))
+        _ = try await service(t).list(query: TopicQuery(cityKeyword: String(repeating: "城", count: 50)))
+        XCTAssertEqual(t.requests.count, 2)
+        do {
+            _ = try await service(t).list(query: TopicQuery(cityKeyword: String(repeating: "城", count: 51)))
+            XCTFail("a city of 51 characters")
+        } catch { XCTAssertEqual(error as? APIError, .invalidRequest) }
+        XCTAssertEqual(t.requests.count, 2)
     }
     func testPageEnvelopesUseNestedRowsThenRootFallback() async throws {
         for json in [#"{"code":200,"data":{"rows":[{"id":7,"name":"Nested"}]},"rows":[{"id":8,"name":"Root"}]}"#,

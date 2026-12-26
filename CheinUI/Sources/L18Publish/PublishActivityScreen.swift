@@ -97,6 +97,8 @@ struct PublishActivityScreen: View {
     /// 编辑: the event as it was read, with its start as the wheel reads it.
     @State private var seed: L18ActivitySeed?
     @State private var seedStart: L18PAClock.Stamp?
+    /// The server takes the place's zone with the times (`l18PlaceTimes`, or an event read with its zone).
+    @State private var placeTimes = false
     /// 我的项目 › 编辑: the account's own event. Nil: a new event.
     private let editID: Int?
     private var isEdit: Bool { editID != nil }
@@ -569,7 +571,7 @@ struct PublishActivityScreen: View {
     }
 
     private func dateSide(_ stamp: L18PAClock.Stamp?, _ empty: CheinCopy) -> some View {
-        Text(stamp.map { L18PAClock.format($0, lang: lang) } ?? empty.text(lang))
+        Text(stamp.map { L18PAClock.format($0, lang: lang, zone: timeZone) } ?? empty.text(lang))
             .font(.chein(.body))
             .foregroundStyle(stamp == nil ? CheinColor.textTertiary : CheinColor.textPrimary)
             .monospacedDigit()
@@ -1076,6 +1078,8 @@ struct PublishActivityScreen: View {
                     }
                     if !isEdit {
                         CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
+                            // A new event: a lost answer of the one just published is not this form's.
+                            answer = .refused
                             apply("normal")
                         }
                     }
@@ -1092,8 +1096,8 @@ struct PublishActivityScreen: View {
     }
 
     private var resultMeta: CheinCopy {
-        let whenZH = start.map { L18PAClock.format($0, lang: .zh) } ?? "12月18日 19:30"
-        let whenEN = start.map { L18PAClock.format($0, lang: .en) } ?? "Dec 18, 19:30"
+        let whenZH = start.map { L18PAClock.format($0, lang: .zh, zone: timeZone) } ?? "12月18日 19:30"
+        let whenEN = start.map { L18PAClock.format($0, lang: .en, zone: timeZone) } ?? "Dec 18, 19:30"
         return CheinCopy(zh: "\(whenZH) · \(tickets.count) 个票种", en: "\(whenEN) · \(tickets.count) ticket types")
     }
 
@@ -1354,7 +1358,7 @@ struct PublishActivityScreen: View {
         let current = time.active == "start" ? time.start : (time.end ?? time.start)
         let endValue: CheinCopy = {
             if time.unlocked, let e = time.end {
-                return CheinCopy(zh: L18PAClock.format(e, lang: .zh), en: L18PAClock.format(e, lang: .en))
+                return CheinCopy(zh: L18PAClock.format(e, lang: .zh, zone: timeZone), en: L18PAClock.format(e, lang: .en, zone: timeZone))
             }
             return CheinCopy(zh: "下一步后自动建议", en: "Suggested after the next step")
         }()
@@ -1366,7 +1370,7 @@ struct PublishActivityScreen: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
                 timeLayout {
-                    timeCard("start", CheinCopy(zh: "开始", en: "Start"), value: CheinCopy(zh: L18PAClock.format(time.start, lang: .zh), en: L18PAClock.format(time.start, lang: .en)), locked: false)
+                    timeCard("start", CheinCopy(zh: "开始", en: "Start"), value: CheinCopy(zh: L18PAClock.format(time.start, lang: .zh, zone: timeZone), en: L18PAClock.format(time.start, lang: .en, zone: timeZone)), locked: false)
                     timeCard("end", time.unlocked ? CheinCopy(zh: "结束", en: "End") : CheinCopy(zh: "结束（下一步）", en: "End (next step)"), value: endValue, locked: !time.unlocked)
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1815,7 +1819,7 @@ struct PublishActivityScreen: View {
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { next["name"] = CheinCopy(zh: "请填写活动标题", en: "Enter an event title") }
             if place.isEmpty { next["addr"] = CheinCopy(zh: "请填写活动地点", en: "Enter an event location") }
             if start == nil { next["date"] = CheinCopy(zh: "请选择开始日期", en: "Choose a start date") }
-            else if let start, start != seedStart, L18PAClock.isPast(start) { next["date"] = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past") }
+            else if let start, start != seedStart, L18PAClock.isPast(start, zone: timeZone) { next["date"] = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past") }
             else if end == nil { next["date"] = CheinCopy(zh: "请选择结束日期", en: "Choose an end date") }
             if cats.isEmpty { next["cats"] = CheinCopy(zh: "请选择至少一个活动类型", en: "Choose at least one event type") }
         } else if step == 1 {
@@ -1982,6 +1986,11 @@ struct PublishActivityScreen: View {
 
     private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
 
+    /// The zone the times are picked in: the place's, else the event's own; nil = the phone's, as today.
+    private var timeZone: TimeZone? {
+        placeTimes ? CheinPlaceTime.zone(placePick?.timeZone ?? seed?.draft.timeZone) : nil
+    }
+
     private var catList: [CheinCopy] {
         guard let liveCats = Self.joined(liveCats, seed?.categories ?? []) else { return liveData != nil ? [] : L18PAData.cats }
         return liveCats.map { CheinCopy(zh: $0.name, en: $0.name) }
@@ -2027,6 +2036,7 @@ struct PublishActivityScreen: View {
             guard access == .allowed else { return applyAccess(access) }
         }
         live = "loading"
+        placeTimes = await data.l18PlaceTimes()
         await loadOptions(data)
         if let editID {
             let read: L18ActivityLoad = await data.l18LoadActivity(id: editID)
@@ -2046,6 +2056,7 @@ struct PublishActivityScreen: View {
     private func fill(_ event: L18ActivitySeed) {
         let draft: L18ActivityDraft = event.draft
         seed = event
+        if draft.timeZone != nil { placeTimes = true }
         name = draft.name
         place = draft.placeName
         placePick = draft.place
@@ -2167,7 +2178,8 @@ struct PublishActivityScreen: View {
             collaboratorIDs: collabs.compactMap { Int($0) },
             tickets: tickets.map { L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock, serverID: $0.serverID) },
             coverURL: coverURL,
-            place: placePick
+            place: placePick,
+            timeZone: timeZone?.identifier
         )
     }
 
@@ -2239,12 +2251,11 @@ struct PublishActivityScreen: View {
                     return
                 }
                 let access = await data.l18ActivityAccess()
+                // The lists first, as on the way in: an open picker never says 暂无 before its read has answered.
+                if access == .allowed { await loadOptions(data) }
                 retrying = false
                 applyAccess(access)
-                if access == .allowed {
-                    successTick += 1
-                    await loadOptions(data)
-                }
+                if access == .allowed { successTick += 1 }
             }
             return
         }
@@ -2267,7 +2278,7 @@ struct PublishActivityScreen: View {
 
     /// `tpok`: from 开始 it suggests 结束 = start + 3 h and unlocks it; 完成 checks the order.
     private func confirmTime() {
-        if time.active == "start", time.start != seedStart, L18PAClock.isPast(time.start) {
+        if time.active == "start", time.start != seedStart, L18PAClock.isPast(time.start, zone: timeZone) {
             warnTick += 1
             time.problem = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past")
             return
@@ -2573,9 +2584,11 @@ fileprivate enum L18PAClock {
         return Stamp(day: day, hour: parts[3], minute: parts[4] / 5, extra: parts[4] % 5)
     }
 
-    /// A live start before now (the device's clock). Samples sit on the prototype's fixed day and are never past.
-    static func isPast(_ stamp: Stamp) -> Bool {
+    /// A live start before now (the device's clock, read at `zone` when the times are the place's). Samples sit on
+    /// the prototype's fixed day and are never past.
+    static func isPast(_ stamp: Stamp, zone: TimeZone? = nil) -> Bool {
         if CheinData.samplesAllowed { return false }
+        if let zone { return wire(stamp) <= CheinPlaceTime.wallNow(Date(), in: zone) }
         let now: DateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
         let current: String = String(format: "%04d-%02d-%02d %02d:%02d", now.year ?? 0, now.month ?? 0, now.day ?? 0, now.hour ?? 0, now.minute ?? 0)
         return wire(stamp) <= current
@@ -2595,12 +2608,14 @@ fileprivate enum L18PAClock {
         return (calendar.component(.month, from: date), calendar.component(.day, from: date), calendar.component(.weekday, from: date))
     }
 
-    static func format(_ stamp: Stamp, lang: CheinLang) -> String {
+    /// With `zone` (the place's), the short zone name follows when the phone is in another offset then.
+    static func format(_ stamp: Stamp, lang: CheinLang, zone: TimeZone? = nil) -> String {
         let part = parts(stamp.day)
         let hh = String(format: "%02d", stamp.hour)
         let mm = String(format: "%02d", stamp.minute * 5 + stamp.extra)
-        if lang == .en { return "\(months[part.month]) \(part.day), \(hh):\(mm)" }
-        return "\(part.month)月\(part.day)日 \(hh):\(mm)"
+        let text: String = lang == .en ? "\(months[part.month]) \(part.day), \(hh):\(mm)" : "\(part.month)月\(part.day)日 \(hh):\(mm)"
+        guard let zone, let name = CheinPlaceTime.pickedZoneName(wall: wire(stamp), place: zone, phone: .current) else { return text }
+        return "\(text) \(name)"
     }
 
     static func dayLabel(_ day: Int, lang: CheinLang) -> String {

@@ -23,9 +23,10 @@ import SwiftUI
                     return try await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).quote(request, token: token)
                 },
                 loadProducts: {
-                    guard let api = session.regionalConfiguration?.apiConfiguration else { return [] }
+                    // A failure throws, so the sheet shows 重试 instead of a list without 双人票 / 小队票.
+                    guard let api = session.regionalConfiguration?.apiConfiguration else { throw TopicPurchaseQuoteFailure.failed }
                     let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
-                    return (try? await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).products(token: token)) ?? []
+                    return try await TopicPurchaseQuoteClient(configuration: api, transport: session.runtimeHTTPTransport).products(token: token)
                 },
                 loadParticipant: {
                     async let linking = session.phoneLinkOffered()

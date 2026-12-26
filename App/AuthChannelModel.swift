@@ -126,6 +126,11 @@ final class AuthChannelModel: ObservableObject {
         coordinator.cancel(presentation: presentation); code = ""; phone = ""
         leavePasswordForm()
     }
+    /// The player types or removes a digit: the message was about the code before it. A code on its way stays usable.
+    func codeChanged() {
+        guard coordinator.ownsPresentation(presentation) else { return }
+        coordinator.clearIssue()
+    }
     func phoneChanged() {
         code = ""
         guard coordinator.ownsPresentation(presentation) else { return }

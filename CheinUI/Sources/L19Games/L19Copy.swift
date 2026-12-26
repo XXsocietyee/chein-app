@@ -70,8 +70,9 @@ enum L19Copy {
     static let backToMap = CheinCopy(zh: "返回地图", en: "Back to the map")
     static let journal = CheinCopy(zh: "旅程手记", en: "Journey notes")
     static let linkExpired = CheinCopy(zh: "链接已失效", en: "This link has expired")
-    static let needPass = CheinCopy(zh: "请先购买自玩通行证后再开始", en: "Buy a solo pass before you start")
-    static let getPass = CheinCopy(zh: "获取通行证", en: "Get a pass")
+    static let needPass = CheinCopy(zh: "需要门票才能开始", en: "You need a ticket to start")
+    static let viewTheme = CheinCopy(zh: "查看主题", en: "View theme")
+    static let viewEvent = CheinCopy(zh: "查看活动", en: "View event")
     static let signedOut = CheinCopy(zh: "登录已过期，请重新登录", en: "Your sign-in expired. Sign in again")
     static let signIn = CheinCopy(zh: "重新登录", en: "Sign in again")
     /// QA-434: a guest who opens a play link never had a sign-in that could expire.

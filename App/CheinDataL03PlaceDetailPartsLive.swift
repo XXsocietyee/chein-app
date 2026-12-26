@@ -86,7 +86,7 @@ import QuestifyCore
 
     func extras(poiID: Int) -> L03PlaceExtras? {
         guard let session, session.account != nil, poiID > 0 else { return nil }
-        return L03PlaceExtrasLive(production: RoamPlaceExtrasProduction(poiID: poiID, session: session))
+        return L03PlaceExtrasLive(session: session, poiID: poiID)
     }
 
     /// The native poi-challenge reads the place and sends the answer and photo (`L20PlayLive.l20PoiSubmit`).
@@ -152,11 +152,16 @@ import QuestifyCore
         if next != snapshot { snapshot = next }
     }
 
+    /// The server's refusals of the photo itself (`RoamPendingCheckInJournal.prewriteRejections`): the MP's retake set
+    /// and the two about a missing or foreign address.
+    private static let photoRefusals: Set<String> = ChallengePOICoordinator.photoRejections
+        .union(["请上传拍照打卡照片", "照片地址不合法，请重新上传"])
+
     private static func failure(_ reason: RoamPOIActionModel.Failure) -> L03CheckInFailure {
         switch reason {
         case .locationDenied: return .locationDenied
         case .locationUnavailable: return .locationUnavailable
-        case .rejected(let message): return .rejected(message)
+        case .rejected(let message): return photoRefusals.contains(message) ? .photoRejected(message) : .rejected(message)
         case .network: return .network
         case .signIn: return .signIn
         }
@@ -205,13 +210,18 @@ import QuestifyCore
 
 /// `RoamPlaceExtrasProduction` behind the module's extras base: observed through Observation, one snapshot per change.
 @MainActor final class L03PlaceExtrasLive: L03PlaceExtras {
-    private let production: RoamPlaceExtrasProduction
+    private weak var session: AppSession?
+    private let poiID: Int
+    /// Made anew after a deleted review: the old one keeps "already reviewed" for good.
+    private var production: RoamPlaceExtrasProduction
     private var sent = false
     private var wasReviewed = false
     private var publishedCount = 0
 
-    init(production: RoamPlaceExtrasProduction) {
-        self.production = production
+    init(session: AppSession, poiID: Int) {
+        self.session = session
+        self.poiID = poiID
+        self.production = RoamPlaceExtrasProduction(poiID: poiID, session: session)
         super.init()
         track()
     }
@@ -219,10 +229,12 @@ import QuestifyCore
     private func track() {
         withObservationTracking {
             _ = production.extras
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.refresh()
-                self?.track()
+        } onChange: { [weak self, weak watched = production] in
+            Task { @MainActor [weak self, weak watched] in
+                // A late change of a replaced read is not this page's any more.
+                guard let self, let watched, self.production === watched else { return }
+                self.refresh()
+                self.track()
             }
         }
     }
@@ -263,6 +275,31 @@ import QuestifyCore
     override func publish(stars: Int, text: String) {
         sent = true
         production.publishReview(stars: stars, text: text)
+    }
+
+    override var canDeleteReviews: Bool { session?.account != nil }
+
+    /// `POST api/comment/delete` through the reader the old square's own comments use; the server checks the owner.
+    override func delete(_ review: L03LiveReview) async -> CheinSafetyResult {
+        guard let session, let viewer = session.account?.id, viewer > 0 else { return .signedOut }
+        guard let id = Int(review.id), id > 0, review.memberID == viewer else { return .failed(message: nil) }
+        do {
+            try await session.squareReader.deleteOwnLegacyComment(commentID: id)
+        } catch {
+            if error as? APIError == .unauthorized { return .signedOut }
+            guard error is CancellationError || CheinSafety.isUnconfirmed(error) else { return .failed(message: nil) }
+            // It may have arrived: the list is read again and shows it.
+            production.load()
+            return .unconfirmed
+        }
+        guard session.account?.id == viewer else { return .done }
+        snapshot?.reviews.removeAll { $0.id == review.id }
+        sent = false
+        wasReviewed = false
+        production = RoamPlaceExtrasProduction(poiID: poiID, session: session)
+        track()
+        production.load()
+        return .done
     }
 
     /// The native row carries ⋯ 屏蔽 / 举报 (CheinUI `L03ReviewMore`, through `CheinSafety.data`). The app keeps only the

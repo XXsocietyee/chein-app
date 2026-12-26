@@ -55,7 +55,9 @@ class W204TicketWalletParity(unittest.TestCase):
         # 6b940cb8c: the sub-line also carries 已核销 x/y 家 and N 大 M 小同享, so it shows when any part exists.
         self.assertIn('if ticket.walletTypeKey != nil || ticket.showsSharedParty || ticket.exploreProgress != nil {', self.view)
         self.assertIn('TicketWalletSubline(ticket: ticket, typeKey: ticket.walletTypeKey)', self.view)
-        subline = self.view.split('private struct TicketWalletSubline: View {', 1)[1].split('\n}\n', 1)[0]
+        # The sub-line is no longer private (the detail and the pass sheet reuse it); still one type, still inert.
+        self.assertEqual(self.view.count('struct TicketWalletSubline: View {'), 1)
+        subline = self.view.split('\nstruct TicketWalletSubline: View {', 1)[1].split('\n}\n', 1)[0]
         for forbidden in ['Button(', 'Task {', 'await ', 'status']:
             self.assertNotIn(forbidden, subline)
         self.assertNotIn('TicketWalletStatusBadge(status: ticket.status)', self.view)

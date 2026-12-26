@@ -28,6 +28,8 @@ struct TeamCreateLiveView: View {
     @State private var phase: Phase = .loading
     @State private var registrations: [L10TeamRegistrationData] = []
     @State private var picked: L10TeamRegistrationData?
+    /// The session the shown sizes were read for: 创建 waits until they are the picked session's.
+    @State private var readFor: Int?
     @State private var size: Int
     @State private var inviteOnly: Bool
 
@@ -202,7 +204,7 @@ struct TeamCreateLiveView: View {
         ) {
             Task { @MainActor in await create() }
         }
-        .disabled(picked == nil)
+        .disabled(picked == nil || readFor != picked?.id)
         .accessibilityIdentifier("l10.team-create.submit")
     }
 
@@ -218,7 +220,7 @@ struct TeamCreateLiveView: View {
         switch await live.teamRegistrations() {
         case .loaded(let rows):
             registrations = rows
-            if let first = rows.first { await pick(first) } else { phase = .empty }
+            if let row = Self.restoredPick(rows, previous: picked) { await pick(row) } else { phase = .empty }
         case .empty, .loading:
             registrations = []
             phase = .empty
@@ -227,14 +229,25 @@ struct TeamCreateLiveView: View {
         }
     }
 
+    /// 重试 (or a return) reads the registrations again: the session the player picked stays while it is still offered.
+    static func restoredPick(_ rows: [L10TeamRegistrationData], previous: L10TeamRegistrationData?) -> L10TeamRegistrationData? {
+        if let previous, let same = rows.first(where: { (row: L10TeamRegistrationData) -> Bool in row.id == previous.id }) {
+            return same
+        }
+        return rows.first
+    }
+
     private func pick(_ row: L10TeamRegistrationData) async {
         guard !isSubmitting else { return }
         picked = row
         inviteOnly = row.started || chosenInviteOnly
         message = nil
-        switch await live.teamCreation(row) {
+        let answer: L10TeamCreationLoad = await live.teamCreation(row)
+        // Another session was picked meanwhile: this answer is not about it.
+        guard picked?.id == row.id else { return }
+        readFor = row.id
+        switch answer {
         case .ready(let sizes):
-            guard picked?.id == row.id else { return }
             if !sizes.contains(size) { size = sizes.first ?? 2 }
             phase = .ready(sizes: sizes)
         case .ineligible:
@@ -248,6 +261,7 @@ struct TeamCreateLiveView: View {
 
     private func create() async {
         guard let picked, case .ready(let sizes) = phase else { return }
+        guard readFor == picked.id else { return }
         phase = .submitting(sizes: sizes)
         message = nil
         let result: L10TeamCreateResult = await live.createTeam(picked, size: size, inviteOnly: inviteOnly)
@@ -291,6 +305,8 @@ struct TeamDetailLiveView: View {
     @State private var load: CheinLoad<L10TeamDetailData> = .loading
     @State private var confirmLeave = false
     @State private var leaving = false
+    /// False while another page is over this one, or after it was left: `router.back()` would then close the wrong page.
+    @State private var onTop = true
     @State private var message: String?
     /// 队伍二维码与加入码 (zz-invite-1219d.js: the code lives in the ⋯ menu's sheet, not in the page).
     @State private var codeSheet: [L10LiveCodeItem] = []
@@ -377,6 +393,8 @@ struct TeamDetailLiveView: View {
                 EmptyView()
             }
         }
+        .onAppear { onTop = true }
+        .onDisappear { onTop = false }
         .task(id: teamID) { await reload() }
         .task(id: applicantsKey) { await loadApplicants() }
     }
@@ -709,6 +727,12 @@ struct TeamDetailLiveView: View {
         }
     }
 
+    /// The team is over for this player: back to where they came from, or, with another page over this one, this page
+    /// shows 当前队伍无法查看 when they return.
+    fileprivate func closeAfterEnd() {
+        if onTop { router.back() } else { load = .empty }
+    }
+
     private func leave() async {
         guard !leaving else { return }
         leaving = true
@@ -718,7 +742,7 @@ struct TeamDetailLiveView: View {
         if result == .done {
             session.feel(.success)
             session.say(CheinCopy(zh: "已退出队伍", en: "Left the team"), lang)
-            router.back()
+            closeAfterEnd()
             return
         }
         if result == .signedOut {
@@ -787,7 +811,7 @@ extension TeamDetailLiveView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
-                L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .danger, enabled: !busy && !writing,
+                L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .quiet, enabled: !busy && !writing,
                             accessibility: CheinCopy(zh: "拒绝 \(L10LiveCopy.person(person.name).zh)", en: "Decline \(L10LiveCopy.person(person.name).en)")) {
                     confirmReject = person
                 }
@@ -887,7 +911,7 @@ extension TeamDetailLiveView {
         case .done:
             session.feel(.success)
             session.say(CheinCopy(zh: "队伍已解散", en: "Team disbanded"), lang)
-            router.back()
+            closeAfterEnd()
         case .signedOut:
             router.to(CheinLink.to("login"))
         default:

@@ -146,3 +146,15 @@ import Testing
     #expect(L13PageDate.stepDay(when).zh == "12月12日")
     #expect(L13PageDate.stepEnd(L13PageDate.copy(CheinCopy(zh: "12.12 19:30 – 12.13 01:00", en: "12.12 19:30 – 12.13 01:00"))).en == "Dec 13, 01:00")
 }
+
+/// Tenth group, orders: a refund figure carries the order's own currency; none sent or CNY stays ¥.
+@Test func refundFiguresKeepTheOrdersCurrency() {
+    #expect(L13Money.compact(12, currency: nil) == "¥12")
+    #expect(L13Money.compact(12, currency: "CNY") == "¥12")
+    #expect(L13Money.exact(12.5, currency: "usd") == "US$12.50")
+    #expect(L13Money.compact(8, currency: "USD") == "US$8")
+    #expect(L13Money.exact(3, currency: "EUR") == "EUR 3.00")
+    let quote: L13RefundQuote = L13RefundQuote(refundable: true, manualReview: false, amount: 10, percent: nil, reason: nil, currency: "USD")
+    #expect(quote.currency == "USD")
+    #expect(quote != L13RefundQuote(refundable: true, manualReview: false, amount: 10, percent: nil, reason: nil))
+}

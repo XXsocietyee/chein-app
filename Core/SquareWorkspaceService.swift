@@ -3,6 +3,13 @@ import Foundation
 import FoundationNetworking
 #endif
 
+/// QA-541: the server's `msg` of the last request it refused (HTTP 200, another code). Scoped copies of one service
+/// share it, so the coordinator reads the sentence that came with `SquareWorkspaceFailure.rejected(code)`.
+final class SquareWorkspaceRefusalNote {
+    var message: String?
+    init() {}
+}
+
 /// Injected transport only. No factory, credentials, provider, or network is created here.
 @MainActor public struct SquareWorkspaceService {
     /// Repository ce61 multipart file-part limit; deployment settings may be stricter.
@@ -10,6 +17,9 @@ import FoundationNetworking
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
     private var authorize: () throws -> Void = {}
+    private let refusalNote = SquareWorkspaceRefusalNote()
+    /// The server's sentence of the last refused request of this service, nil when the last answer was not a refusal.
+    public var lastRefusalMessage: String? { refusalNote.message }
     public init(configuration: APIConfiguration, transport: any HTTPTransport) { self.configuration = configuration; self.transport = transport }
     public func scoped(authorize: @escaping () throws -> Void) -> Self { var copy = self; copy.authorize = authorize; return copy }
     private func request(_ method: String, _ path: String, token: String, body: [String: Any]? = nil, query: [String: String] = [:]) throws -> URLRequest {
@@ -24,6 +34,7 @@ import FoundationNetworking
         return r
     }
     private func send(_ r: URLRequest, mutation: Bool) async throws -> [String: Any] {
+        refusalNote.message = nil
         try Task.checkCancellation(); try authorize()
         let response: (Data, Int)
         do { response = try await transport.send(r) } catch { throw mutation ? SquareWorkspaceFailure.unknown : error }
@@ -31,7 +42,12 @@ import FoundationNetworking
         guard !Task.isCancelled else { throw mutation ? SquareWorkspaceFailure.unknown : CancellationError() }
         guard (200..<300).contains(response.1), let root = try? JSONSerialization.jsonObject(with: response.0) as? [String: Any],
               let code = root["code"] as? Int else { throw mutation ? SquareWorkspaceFailure.unknown : SquareWorkspaceFailure.malformed }
-        guard code == 200 else { throw SquareWorkspaceFailure.rejected(code) }; return root
+        guard code == 200 else {
+            let message: String? = (root["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            refusalNote.message = (message?.isEmpty ?? true) ? nil : message
+            throw SquareWorkspaceFailure.rejected(code)
+        }
+        return root
     }
     private func objectData(_ value: Any?) throws -> Data {
         guard let value, JSONSerialization.isValidJSONObject(value) else { throw SquareWorkspaceFailure.malformed }

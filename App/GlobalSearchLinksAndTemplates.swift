@@ -235,6 +235,32 @@ enum PlayerContentMPAppWire {
     func merchantDiscovery(tag: MerchantDiscoveryTag) async throws -> [MerchantDiscoveryRow] { try await inner.merchantDiscovery(tag: tag) }
     func cityNodes(_ query: CityNodeSearchQuery) async throws -> [SearchMapCityNode] { try await inner.cityNodes(query) }
     func citySearch(_ query: CityNodeSearchQuery) async throws -> CityNodeSearchResults { try await inner.citySearch(query) }
+    /// all-in 6 reasons (7b of #1427): the shop layer alone for a 品类 of 商家发现, `GET api/city/nodes` with
+    /// `categoryId`: the nodes half of `citySearch`, the same request on the same transport. MP pages/searchmap/index.js:614
+    /// sends the shop id only there; `api/activity/list` never gets it. Called after the activity read of the same area,
+    /// which selects the map area. A failed node read is the layer's failure, as in `citySearch`; signed out ends it.
+    func shopNodes(_ query: CityNodeSearchQuery) async throws -> CityNodeSearchResults {
+        guard isConfigured, let base = baseURL() else { throw APIError.notConfigured }
+        let credential = token()
+        let captured = scope
+        let capturedStamp = stamp()
+        let service = SearchMapService(configuration: try APIConfiguration(baseURL: base), transport: transport)
+        do {
+            let rows: [SearchMapCityNode] = try await service.cityNodes(query, token: credential)
+            try Task.checkCancellation()
+            guard scope == captured else { throw CancellationError() }
+            var seen = Set<Int>()
+            let nodes: [SearchMapCityNode] = rows.filter { $0.coordinate != nil && seen.insert($0.id).inserted }
+            return CityNodeSearchResults(activities: [], nodes: nodes)
+        } catch {
+            guard !Task.isCancelled, scope == captured, !(error is CancellationError) else { throw CancellationError() }
+            if error as? APIError == .unauthorized {
+                if let credential { onUnauthorized(credential, capturedStamp) }
+                throw error
+            }
+            return CityNodeSearchResults(activities: [], nodes: [], nodeFailure: .unavailable)
+        }
+    }
     func cityActivityPage(_ query: CityNodeSearchQuery, page: Int) async throws -> SearchMapActivityPage { try await inner.cityActivityPage(query, page: page) }
     func nearby(area: RoamSearchArea) async throws -> SearchMapNearbyResults { try await inner.nearby(area: area) }
     func cityNode(id: Int) async throws -> SearchMapCityNode { try await inner.cityNode(id: id) }
@@ -262,13 +288,20 @@ enum PlayerContentMPAppWire {
     }
 
     func search(_ query: GlobalSearchQuery) async throws -> GlobalSearchResults {
+        try await searchWithPages(query).results
+    }
+
+    /// all-in 6 reasons (wish 3 of #1427): page 1 of every lane, and the lanes whose first page came back full
+    /// (`globalPageSize` raw rows, before the date and price filter), so a next page may exist. Only 主题 and 活动 read
+    /// by page; 俱乐部 and 商家 answer one list. `Core/SearchMapReading.swift` stays as it is (hash-pinned).
+    func searchWithPages(_ query: GlobalSearchQuery) async throws -> (results: GlobalSearchResults, fullKinds: Set<GlobalSearchKind>) {
         guard isConfigured else { throw APIError.notConfigured }
         try query.validate()
         let credential = token()
         if let credential, !AuthRequestBuilder.isValidToken(credential) { throw APIError.invalidRequest }
         let query = GlobalSearchQuery(keyword: query.keyword, categoryID: query.categoryID, startDate: query.startDate,
                                        endDate: query.endDate, minimumPrice: query.minimumPrice, maximumPrice: query.maximumPrice)
-        guard query.canSearch else { return GlobalSearchResults(rows: []) }
+        guard query.canSearch else { return (GlobalSearchResults(rows: []), []) }
         let captured = scope
         let capturedStamp = stamp()
         try Task.checkCancellation()
@@ -282,14 +315,8 @@ enum PlayerContentMPAppWire {
             let failures: [(GlobalSearchKind, SearchMapFailure?)] = [
                 (.topic, topics.failure), (.activity, activities.failure), (.club, clubs.failure), (.merchant, merchants.failure)
             ]
-            let topicRows = topics.rows.filter { query.matches(kind: .topic, date: $0.startDate, price: nil) }.map {
-                GlobalSearchRow(kind: .topic, sourceID: $0.id, title: $0.name, detail: $0.introduction, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
-            }
-            let activityRows = activities.rows.filter {
-                query.matches(kind: .activity, date: $0.startDate, price: $0.minimumAmount.map { NSDecimalNumber(decimal: $0).doubleValue })
-            }.map {
-                GlobalSearchRow(kind: .activity, sourceID: $0.id, title: $0.name, detail: $0.addressName ?? $0.address, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
-            }
+            let topicRows: [GlobalSearchRow] = Self.topicResults(topics.rows, query: query)
+            let activityRows: [GlobalSearchRow] = Self.activityResults(activities.rows, query: query)
             let clubRows = clubs.rows.map {
                 GlobalSearchRow(kind: .club, sourceID: $0.id, title: $0.name, detail: $0.description, imageURL: $0.cover ?? $0.logo)
             }
@@ -303,7 +330,10 @@ enum PlayerContentMPAppWire {
                 gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil },
                 deniedKinds: clubs.denied ? [.club] : [])
             if credential != nil, !results.gatedKinds.isEmpty { throw APIError.unauthorized }
-            return results
+            var full = Set<GlobalSearchKind>()
+            if topics.failure == nil, topics.rows.count >= globalPageSize { full.insert(.topic) }
+            if activities.failure == nil, activities.rows.count >= globalPageSize { full.insert(.activity) }
+            return (results, full)
         } catch {
             guard !Task.isCancelled, scope == captured else { throw CancellationError() }
             if let credential, error as? APIError == .unauthorized { onUnauthorized(credential, capturedStamp) }
@@ -311,19 +341,70 @@ enum PlayerContentMPAppWire {
         }
     }
 
-    private func topicRows(_ query: GlobalSearchQuery, token: String?) async throws -> [TopicSummary] {
+    /// all-in 6 reasons: page `page` (2…) of the 主题 or 活动 lane of the same search: the body of page 1 with `pageNum`
+    /// N. `full`: the server sent a whole page, so there may be another. No answer or a refusal throws; the page keeps
+    /// the rows it has.
+    func searchPage(_ query: GlobalSearchQuery, kind: GlobalSearchKind, page: Int) async throws -> (rows: [GlobalSearchRow], full: Bool) {
+        guard isConfigured else { throw APIError.notConfigured }
+        guard page >= 2, kind == .topic || kind == .activity else { throw APIError.invalidRequest }
+        try query.validate()
+        let credential = token()
+        if let credential, !AuthRequestBuilder.isValidToken(credential) { throw APIError.invalidRequest }
+        let query = GlobalSearchQuery(keyword: query.keyword, categoryID: query.categoryID, startDate: query.startDate,
+                                       endDate: query.endDate, minimumPrice: query.minimumPrice, maximumPrice: query.maximumPrice)
+        guard query.canSearch else { return ([], false) }
+        let captured = scope
+        let capturedStamp = stamp()
+        try Task.checkCancellation()
+        do {
+            let rows: [GlobalSearchRow]
+            let count: Int
+            if kind == .topic {
+                let raw: [TopicSummary] = try await topicRows(query, page: page, token: credential)
+                count = raw.count
+                rows = Self.topicResults(raw, query: query)
+            } else {
+                let raw: [ActivitySummary] = try await activityRows(query, page: page, token: credential)
+                count = raw.count
+                rows = Self.activityResults(raw, query: query)
+            }
+            try Task.checkCancellation()
+            guard scope == captured else { throw CancellationError() }
+            return (rows, count >= globalPageSize)
+        } catch {
+            guard !Task.isCancelled, scope == captured else { throw CancellationError() }
+            if let credential, error as? APIError == .unauthorized { onUnauthorized(credential, capturedStamp) }
+            throw error
+        }
+    }
+
+    private static func topicResults(_ rows: [TopicSummary], query: GlobalSearchQuery) -> [GlobalSearchRow] {
+        rows.filter { query.matches(kind: .topic, date: $0.startDate, price: nil) }.map {
+            GlobalSearchRow(kind: .topic, sourceID: $0.id, title: $0.name, detail: $0.introduction, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
+        }
+    }
+
+    private static func activityResults(_ rows: [ActivitySummary], query: GlobalSearchQuery) -> [GlobalSearchRow] {
+        rows.filter {
+            query.matches(kind: .activity, date: $0.startDate, price: $0.minimumAmount.map { NSDecimalNumber(decimal: $0).doubleValue })
+        }.map {
+            GlobalSearchRow(kind: .activity, sourceID: $0.id, title: $0.name, detail: $0.addressName ?? $0.address, imageURL: $0.imageURL, tags: Array($0.categoryNames.prefix(2)))
+        }
+    }
+
+    private func topicRows(_ query: GlobalSearchQuery, page: Int = 1, token: String?) async throws -> [TopicSummary] {
         guard let base = baseURL() else { throw APIError.notConfigured }
         let drafted = try PlayerContentMPContract.searchTopicList(
-            baseURL: base, keyword: query.keyword, pageNum: 1, pageSize: globalPageSize, categoryID: query.categoryID)
+            baseURL: base, keyword: query.keyword, pageNum: page, pageSize: globalPageSize, categoryID: query.categoryID)
         let data = try await post(drafted, token: token)
         try requireBusinessOK(data)
         return try JSONDecoder().decode(PagedRows<TopicSummary>.self, from: data).rows
     }
 
-    private func activityRows(_ query: GlobalSearchQuery, token: String?) async throws -> [ActivitySummary] {
+    private func activityRows(_ query: GlobalSearchQuery, page: Int = 1, token: String?) async throws -> [ActivitySummary] {
         guard let base = baseURL() else { throw APIError.notConfigured }
         let drafted = try PlayerContentMPContract.searchActivityList(
-            baseURL: base, keyword: query.keyword, pageNum: 1, pageSize: globalPageSize, categoryID: query.categoryID)
+            baseURL: base, keyword: query.keyword, pageNum: page, pageSize: globalPageSize, categoryID: query.categoryID)
         let data = try await post(drafted, token: token)
         return try JSONDecoder().decode(ActivityListResponse.self, from: data).rows
     }

@@ -270,7 +270,12 @@ final class L14WalletLive: L14WalletData {
             return .failed(message: L14WalletFailure.signedOut)
         }
         if more {
+            // LATE L14-1: 加载更多 while a pull reads the first page sends nothing and is no failure; the pull's
+            // answer settles the page.
+            if coordinator.phase == .loading { return .loading }
             await coordinator.loadMore()
+            // A pull that started while this page was on its way answers for the page.
+            if coordinator.phase == .loading { return .loading }
         } else {
             await coordinator.load()
         }
@@ -293,14 +298,19 @@ final class L14WalletLive: L14WalletData {
         }
     }
 
-    private func withdrawalValue(_ row: WithdrawalHistoryRow, index: Int) -> L14WalletWithdrawal {
-        let status: Int
-        switch row.status {
-        case .processing: status = 0
-        case .succeeded: status = 1
-        case .failed: status = 2
-        case .unknown: status = 3
+    /// The page's own code: 0 处理中, 1 已到账, 2 未成功, 3 状态待确认. Core reads the server's codes: approved but not paid is
+    /// `.processing`, only 已打款 is `.succeeded`.
+    nonisolated static func withdrawalState(_ status: WithdrawalHistoryRow.Status) -> Int {
+        switch status {
+        case .processing: return 0
+        case .succeeded: return 1
+        case .failed: return 2
+        case .unknown: return 3
         }
+    }
+
+    private func withdrawalValue(_ row: WithdrawalHistoryRow, index: Int) -> L14WalletWithdrawal {
+        let status: Int = Self.withdrawalState(row.status)
         return L14WalletWithdrawal(
             id: row.id.map { String($0) } ?? "row-\(index)",
             time: row.createTime ?? "—",

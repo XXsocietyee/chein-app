@@ -24,6 +24,108 @@ public enum L13WriteResult: Sendable {
     case unknown
 }
 
+/// What the server says a refund of one order gives back now (`api/registration/info`: `cancelRefundAmount` and
+/// `refundInfo`). The refund page shows only these facts and reads them again right before it asks to confirm.
+public struct L13RefundQuote: Sendable, Equatable {
+    /// `refundInfo.refundable`: the server refunds this order by itself.
+    public let refundable: Bool
+    /// `refundInfo.manualReview`: the platform checks first; the app offers no refund.
+    public let manualReview: Bool
+    /// `cancelRefundAmount` in yuan; nil: no figure is shown.
+    public let amount: Double?
+    /// `refundInfo.ratio` as a whole percent when it is below 100 (0.5 is 50); nil for a full refund or none sent.
+    public let percent: Int?
+    /// `refundInfo.reason`, kept only as a Chinese sentence for people (the app's rule); nil otherwise.
+    public let reason: String?
+    /// The order's `currency` from the same read (ISO 4217, e.g. USD); nil is CNY.
+    public let currency: String?
+
+    public init(refundable: Bool, manualReview: Bool, amount: Double?, percent: Int?, reason: String?, currency: String? = nil) {
+        self.refundable = refundable
+        self.manualReview = manualReview
+        self.amount = amount
+        self.percent = percent
+        self.reason = reason
+        self.currency = currency
+    }
+
+    /// Only then the page draws the refund button.
+    public var offersRefund: Bool { refundable && !manualReview }
+}
+
+/// The server's answer to a cancel-refund (`api/registration/cancel-refund`): its `msg` and `data`.
+public struct L13RefundReceipt: Sendable, Equatable {
+    /// `msg`, kept only as a Chinese sentence for people; nil: the page says its own line.
+    public let message: String?
+    /// `data.cashRefundAmount` in yuan; nil when the server sent none (no figure is shown).
+    public let amount: Double?
+    /// `data.cashRefundStatus` is SUCCESS: the money has arrived. Every other status is still on its way.
+    public let arrived: Bool
+    /// `data.cancellationStatus` or `data.cashRefundStatus` is MANUAL_REVIEW: the platform checks first, nothing was
+    /// refunded yet. Code 200 alone never means refunded.
+    public let manualReview: Bool
+    /// The player's manual case says NO_REFUND: the platform decided that nothing is refunded.
+    public let noRefund: Bool
+
+    public init(message: String?, amount: Double?, arrived: Bool, manualReview: Bool, noRefund: Bool = false) {
+        self.message = message
+        self.amount = amount
+        self.arrived = arrived
+        self.manualReview = manualReview
+        self.noRefund = noRefund
+    }
+}
+
+/// The finished-explore facts of one paid explore order (`api/registration/explore-completion`), only as the server
+/// states them (MP scene-member-order-detail `toCompletionView`): stamps, credited awards and the next edition.
+public struct L13Completion: Sendable, Equatable {
+    public struct Stamp: Sendable, Equatable {
+        public let id: Int
+        /// The server's chapter title; nil when it sent none (the page says 章节 n).
+        public let title: String?
+        public let collected: Bool
+        public init(id: Int, title: String?, collected: Bool) {
+            self.id = id
+            self.title = title
+            self.collected = collected
+        }
+    }
+
+    public struct Award: Sendable, Equatable {
+        public let title: String
+        /// Nil: the server sent no figure, so none is shown (never 0).
+        public let amount: Int?
+        public init(title: String, amount: Int?) {
+            self.title = title
+            self.amount = amount
+        }
+    }
+
+    public let completed: Bool
+    public let required: Int
+    public let redeemed: Int
+    public let stamps: [Stamp]
+    /// Empty while nothing is credited (`awards.credited` false or no rows).
+    public let awards: [Award]
+    /// `revisit.nextEdition.topicId`; nil when there is no next edition yet.
+    public let nextTopicID: String?
+    public let nextName: String?
+    /// `MM-DD` of `nextEdition.startDate`, as the mini-program shows it; nil when the server sent none.
+    public let nextStart: String?
+
+    public init(completed: Bool, required: Int, redeemed: Int, stamps: [Stamp], awards: [Award],
+                nextTopicID: String? = nil, nextName: String? = nil, nextStart: String? = nil) {
+        self.completed = completed
+        self.required = required
+        self.redeemed = redeemed
+        self.stamps = stamps
+        self.awards = awards
+        self.nextTopicID = nextTopicID
+        self.nextName = nextName
+        self.nextStart = nextStart
+    }
+}
+
 /// A server-issued entry code for a ticket. Codes live in memory only.
 public enum L13EntryCode: Sendable {
     case code(value: String, seconds: Int)
@@ -138,6 +240,13 @@ public protocol L13OrdersData: AnyObject {
     func cancelOrder(id: String) async -> L13WriteResult
     /// 取消并退款 for a paid order (`api/registration/cancel-refund`). The server refunds the whole order.
     func refundOrder(id: String) async -> L13WriteResult
+    /// What a refund of this order gives back now, read fresh from the server. Defaults to `.empty` (no figure).
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote>
+    /// 取消并退款 that is sent only while the server still states `expecting`; otherwise nothing is sent and the
+    /// result is a refusal with our line. Defaults to `refundOrder(id:)`.
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult
+    /// The server's answer to the last refund of this order that came back done; nil when there is none.
+    func refundReceipt(id: String) -> L13RefundReceipt?
     /// 入场码 for a wallet ticket (`api/verify/dyncode/issue`).
     func entryCode(ticketID: String) async -> L13EntryCode
     /// 出示核销码 for one owned coupon (`coupon-detail?id=`); nil when the app has no coupon-code session to give.
@@ -145,11 +254,15 @@ public protocol L13OrdersData: AnyObject {
     /// 接收活动消息 for one order's organiser. Nil when this build has no consent write (the toggle keeps its
     /// local state); a refused or unknown result shows the page's consent-failed footer.
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult?
+    /// Stamps, rewards and next edition of a paid explore order (`api/registration/explore-completion`). Nil when
+    /// the order has none, the read failed or this build has no reviewed reader: the page then shows no such block.
+    func completion(id: String) async -> L13Completion?
 }
 
 public extension L13OrdersData {
     func couponCode(id: String) -> L13CouponCodeSession? { nil }
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
+    func completion(id: String) async -> L13Completion? { nil }
     /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
     var ticketAccess: L13Access { access }
     var invoicesOpen: Bool { false }
@@ -162,6 +275,9 @@ public extension L13OrdersData {
         }
     }
     func walletSeats() async -> [L13Ticket] { [] }
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> { .empty }
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult { await refundOrder(id: id) }
+    func refundReceipt(id: String) -> L13RefundReceipt? { nil }
 }
 
 /// The own tickets of one 票夹 read: usable (and refunding) ones, upcoming ones, or the read's failure message.
@@ -170,14 +286,201 @@ public struct L13WalletOwn: Sendable {
     public let upcoming: [L13Ticket]
     /// Nil when the read came back.
     public let failure: String?
+    /// QA-573: the read failed for lack of a connection, and this is the last list the server gave this account on
+    /// this phone (`L13KeptWallet`). Nil for every other failure (a refusal, 401, 5xx) and when nothing is kept.
+    public let kept: [L13Ticket]?
 
-    public init(usable: [L13Ticket], upcoming: [L13Ticket], failure: String? = nil) {
+    public init(usable: [L13Ticket], upcoming: [L13Ticket], failure: String? = nil, kept: [L13Ticket]? = nil) {
         self.usable = usable
         self.upcoming = upcoming
         self.failure = failure
+        self.kept = failure == nil ? nil : kept
     }
 
     var holdsTickets: Bool { failure == nil && !(usable.isEmpty && upcoming.isEmpty) }
+}
+
+/// QA-574 (c): the validity line of a ticket. Chinese as approved (`03.26 10:48 前有效`); English in the form of
+/// the other L13 pages (`L13PageDate`, `Valid until Mar 26, 10:48`). `until` is the `MM.dd HH:mm` stamp.
+public enum L13TicketDates {
+    public static func validUntil(_ until: String) -> CheinCopy {
+        CheinCopy(zh: "\(until) 前有效", en: "Valid until \(L13PageDate.text(until, lang: .en))")
+    }
+
+    /// The tag of a ticket that starts later: `3月26日开始` / `Starts Mar 26`.
+    public static func starts(month: Int, day: Int) -> CheinCopy {
+        let token: String = String(format: "%02d.%02d", month, day)
+        let en: String = L13PageDate.text(token, lang: .en)
+        return CheinCopy(zh: "\(month)月\(day)日开始", en: en == token ? "Starts \(month)/\(day)" : "Starts \(en)")
+    }
+}
+
+/// QA-573: the last 票夹 list the server gave one account, kept on the phone so a player at the gate without a
+/// signal still sees the tickets (title, time, place, state). Only for that account on that server (`accountID` and
+/// `market` are written into the file and checked on read); removed at sign-out and account deletion
+/// (`DeletedAccountLocalData.clearCaches` in the app). Never an entry code, a token, a QR picture, a phone number,
+/// a play link or an order's facts: only the fields of `Row`.
+public enum L13KeptWallet {
+    /// One kept ticket: the words the card shows, nothing to act on.
+    struct Row: Codable, Equatable {
+        let id: String
+        let titleZh: String
+        let titleEn: String
+        let placeZh: String
+        let placeEn: String
+        let stateZh: String?
+        let stateEn: String?
+        let timeZh: String?
+        let timeEn: String?
+        let tone: String
+        let locked: Bool
+        let completed: Bool
+        let noGame: Bool
+        let eventID: String?
+        let topicID: String?
+    }
+
+    struct File: Codable {
+        let version: Int
+        let accountID: Int
+        let market: String
+        let rows: [Row]
+    }
+
+    static let version: Int = 1
+
+    /// No connection at all, as the phone reports it (`URLError`): only then the kept list shows. An answer of the
+    /// server (any code, 401, 5xx, an unreadable body) is never a missing connection.
+    public static func isConnectionLoss(_ error: Error) -> Bool {
+        guard let url = error as? URLError else { return false }
+        switch url.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut:
+            return true
+        default:
+            return false
+        }
+    }
+
+    static func row(_ ticket: L13Ticket) -> Row {
+        Row(id: ticket.id, titleZh: ticket.title.zh, titleEn: ticket.title.en,
+            placeZh: ticket.subtitle.zh, placeEn: ticket.subtitle.en,
+            stateZh: ticket.tag?.zh, stateEn: ticket.tag?.en,
+            timeZh: ticket.expiry?.zh, timeEn: ticket.expiry?.en,
+            tone: toneName(ticket.tone), locked: ticket.locked, completed: ticket.completed, noGame: ticket.noGame,
+            eventID: ticket.eventID, topicID: ticket.topicID)
+    }
+
+    /// A kept ticket opens no play (no `play`), has no team and no order facts; its code is asked for fresh.
+    static func ticket(_ row: Row) -> L13Ticket {
+        let tag: CheinCopy? = row.stateZh.map { CheinCopy(zh: $0, en: row.stateEn ?? $0) }
+        let expiry: CheinCopy? = row.timeZh.map { CheinCopy(zh: $0, en: row.timeEn ?? $0) }
+        return L13Ticket(id: row.id, title: CheinCopy(zh: row.titleZh, en: row.titleEn),
+                         subtitle: CheinCopy(zh: row.placeZh, en: row.placeEn), tag: tag, expiry: expiry,
+                         tone: tone(row.tone), team: nil, orderID: row.id, locked: row.locked,
+                         completed: row.completed, noGame: row.noGame, play: [:],
+                         eventID: row.eventID, topicID: row.topicID)
+    }
+
+    private static func toneName(_ tone: L13Tone) -> String {
+        switch tone {
+        case .ok: return "ok"
+        case .warn: return "warn"
+        case .info: return "info"
+        case .mute: return "mute"
+        case .err: return "err"
+        }
+    }
+
+    private static func tone(_ name: String) -> L13Tone {
+        switch name {
+        case "ok": return .ok
+        case "warn": return .warn
+        case "info": return .info
+        case "err": return .err
+        default: return .mute
+        }
+    }
+
+    /// The file's bytes for this account's list. Companion seats are someone else's order and are never kept.
+    static func encode(_ tickets: [L13Ticket], accountID: Int, market: String) -> Data? {
+        guard accountID > 0, !market.isEmpty else { return nil }
+        let rows: [Row] = tickets.filter { !$0.seat }.map { row($0) }
+        let file = File(version: version, accountID: accountID, market: market, rows: rows)
+        return try? JSONEncoder().encode(file)
+    }
+
+    /// The list in `data`, only when it belongs to this very account and market.
+    static func decode(_ data: Data, accountID: Int, market: String) -> [L13Ticket]? {
+        guard accountID > 0, !market.isEmpty,
+              let file = try? JSONDecoder().decode(File.self, from: data),
+              file.version == version, file.accountID == accountID, file.market == market else { return nil }
+        return file.rows.map { ticket($0) }
+    }
+}
+
+/// The file store of `L13KeptWallet`: one file per account and market under Application Support, out of backups,
+/// written with complete file protection (as the private files of Core: `ProfileLocalCoverFileStore`).
+public final class L13KeptWalletStore: @unchecked Sendable {
+    public static let shared = L13KeptWalletStore(directory: FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("L13KeptWallet", isDirectory: true))
+
+    private let directory: URL?
+    private let lock = NSLock()
+
+    public init(directory: URL?) {
+        self.directory = directory
+    }
+
+    /// A successful read replaces the kept list, also with an empty one.
+    public func save(_ tickets: [L13Ticket], accountID: Int, market: String) {
+        guard let path = file(accountID: accountID, market: market),
+              let bytes = L13KeptWallet.encode(tickets, accountID: accountID, market: market) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let directory else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var root: URL = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? root.setResourceValues(values)
+            #if os(iOS)
+            try bytes.write(to: path, options: [.atomic, .completeFileProtection])
+            #else
+            try bytes.write(to: path, options: .atomic)
+            #endif
+        } catch {
+            try? FileManager.default.removeItem(at: path)
+        }
+    }
+
+    /// This account's kept list; nil when there is none or the file is another account's.
+    public func load(accountID: Int, market: String) -> [L13Ticket]? {
+        guard let path = file(accountID: accountID, market: market) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let bytes = try? Data(contentsOf: path) else { return nil }
+        return L13KeptWallet.decode(bytes, accountID: accountID, market: market)
+    }
+
+    /// Sign-out and account deletion: every kept list goes.
+    public func removeAll() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let directory else { return }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func file(accountID: Int, market: String) -> URL? {
+        guard let directory, accountID > 0, !market.isEmpty else { return nil }
+        let name: String = Data("\(market):\(accountID)".utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "=", with: "")
+        return directory.appendingPathComponent("wallet-" + name + ".json", isDirectory: false)
+    }
 }
 
 /// One read of 票夹: what the page shows, and whether the own tickets failed behind seats that still show.
@@ -301,6 +604,13 @@ extension L13Session {
             }
             seatJoinCount += 1
             return "normal"
+        }
+        // QA-573: no connection, nothing on screen yet: the last list the server gave this account, read only.
+        // An empty kept list has nothing to show at the gate: the error block with 重试 stays.
+        if own.failure != nil, let kept = own.kept, !kept.isEmpty {
+            seatRead.cancel()
+            liveTickets = kept
+            return "offline"
         }
         let seats = await seatRead.value
         guard !Task.isCancelled else { return "cancelled" }

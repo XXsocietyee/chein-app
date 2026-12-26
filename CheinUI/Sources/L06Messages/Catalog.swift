@@ -7,7 +7,7 @@ public enum L06Messages {
     /// im-list is the single consolidated 消息 list (proto/pages/channel/zz-messages.js, owner 12-12).
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox", "merchant", "invite-error", "alert-on", "alert-off", "alert-unsupported"]),
-        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open", "live"]),
+        CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system", "signed-out", "review", "review-loading", "review-error", "routes-loading", "routes-error", "invite", "invite-open", "live", "live-refused"]),
         CheinPageSpec(id: "im-new", title: "新消息", states: ["normal", "empty"]),
         CheinPageSpec(id: "im-requests", title: "私信请求", states: ["normal", "one", "many", "list", "empty", "loading", "error", "offline", "waiting", "declined-silent"]),
         CheinPageSpec(id: "friend-profile", title: "主页", states: ["normal", "empty", "loading", "following", "blocked", "missing", "signed-out", "error"]),
@@ -239,6 +239,8 @@ private struct L06RouteStack: View {
             if conversationID > 0 {
                 if let chat = U3ChatLive.entry(conversationID: conversationID, route: route) {
                     chat
+                } else if U3ChatLive.data?.isSignedIn == false {
+                    L06ChatSignedOut(conversationID: conversationID, route: route, title: CheinCopy(zh: "消息", en: "Messages"))
                 } else {
                     unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }
@@ -257,6 +259,8 @@ private struct L06RouteStack: View {
             if conversationID > 0 {
                 if let chat = U3ChatLive.entry(conversationID: conversationID, route: route) {
                     chat
+                } else if U3ChatLive.data?.isSignedIn == false {
+                    L06ChatSignedOut(conversationID: conversationID, route: route, title: CheinCopy(zh: "频道", en: "Channel"))
                 } else {
                     unavailable(CheinCopy(zh: "频道", en: "Channel"), pageID: route.pageID)
                 }
@@ -274,6 +278,35 @@ private struct L06RouteStack: View {
                 }
             }
         }
+    }
+}
+
+/// A chat link opened signed out (a shared or tapped `conversation=` link): the im-list signed-out state, 登录后查看消息 +
+/// 登录. Back from sign-in the chat opens, read again when the page shows.
+private struct L06ChatSignedOut: View {
+    let conversationID: Int
+    let route: L06Route
+    let title: CheinCopy
+    @EnvironmentObject private var session: L06Session
+    @State private var signedIn = false
+
+    var body: some View {
+        Group {
+            if signedIn, let chat = U3ChatLive.entry(conversationID: conversationID, route: route) {
+                chat
+            } else {
+                L06Page(title: title, root: true) {
+                    ScrollView {
+                        L06StateBox(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"),
+                                    actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+                            session.go(CheinLink.to("login"))
+                        }
+                        .accessibilityIdentifier("messages.chat.signed-out")
+                    }
+                }
+            }
+        }
+        .onAppear { signedIn = U3ChatLive.data?.isSignedIn == true }
     }
 }
 

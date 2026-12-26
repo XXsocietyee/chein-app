@@ -30,6 +30,8 @@ enum RoamTabTokens {
     static let tear = grey(0xCFCFD3)
     /// `.tk .st{background:#1c1c1e}` stub without a cover.
     static let stub = grey(0x1C1C1E)
+    /// `.xcx-empty{background:linear-gradient(180deg,#1c1c1e,#111)}`: its lower end.
+    static let emptyFoot = grey(0x111111)
     /// `.dots i{background:#48484a}`.
     static let dotOff = grey(0x48484A)
     /// `#8e8e93` unselected tab, labels, counts.
@@ -78,11 +80,15 @@ enum RoamTabTokens {
     /// `.dots i` 5 × 5, on 14 wide, gap 5, 10 above.
     static let dot: CGFloat = 5
     static let dotOn: CGFloat = 14
+    /// `.u1-dots{padding:0 19.5px}`.
+    static let dotsSide: CGFloat = 19.5
     /// `.rh .av` 32.
     static let avatar: CGFloat = 32
     /// `.ec` 228 × 132, 14 corners.
     static let cardWidth: CGFloat = 228
     static let cardHeight: CGFloat = 132
+    /// `.xcxr .xcx-h{gap:10px}`.
+    static let cardGap: CGFloat = 10
     /// `.xcxr .xcx-ac` border-radius (xcx-roam-root.js): the band card's clip and tap shape.
     static let cardRadius: CGFloat = 14
     /// `.let`, `.sea` 16 corners.
@@ -90,7 +96,9 @@ enum RoamTabTokens {
     /// `.sea .med` 38, overlap −5, 2.5 ring in the panel colour.
     static let medal: CGFloat = 38
     static let medalOverlap: CGFloat = -5
-    /// `.tl3 img` 122, 14 corners.
+    /// A 44 pt target on an 18 pt line of text (`margin:-13px 0`): what follows the tabs starts under the line.
+    static let tabOverhang: CGFloat = 13
+    /// The passport tiles at the accessibility sizes (`.u1-tl3`: three across the width otherwise).
     static let tile: CGFloat = 122
     /// `.let .h svg` 30.
     static let letterBadge: CGFloat = 30

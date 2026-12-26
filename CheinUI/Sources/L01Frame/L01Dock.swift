@@ -33,7 +33,7 @@ struct L01Dock: View {
                         // `.ti svg` 25 × 25; 帖文 is the prototype's own "@" mark, not SF `at`.
                         Group {
                             if tab == .posts {
-                                L01AThreadsMark(size: CheinRadius.card)
+                                L01AThreadsMark(size: 25)
                             } else {
                                 Image(systemName: symbol(tab))
                                     .font(.chein(.title3))

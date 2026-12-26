@@ -129,11 +129,12 @@ import UIKit
         source.readback = "4,7007"; await model.save(try XCTUnwrap(model.confirmation)); XCTAssertTrue(model.coordinator.isLocked)
         source.readback = nil; await model.requestReload(); XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(source.saves, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownWriteRemainsLockedEvenAfterMatchingSelectionReadback() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmPreferenceRemoval(try open(model), selectedIDs: [])); await model.prepare()
         source.unknown = true; await model.save(try XCTUnwrap(model.confirmation)); source.fields["tagIds"] = ""; await model.requestReload()
-        XCTAssertTrue(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        model.beginTextEdit(.preferences); XCTAssertNil(model.textEdit); XCTAssertEqual(source.saves, 1)
+        XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
+        model.beginTextEdit(.preferences); XCTAssertNotNil(model.textEdit); XCTAssertEqual(source.saves, 1)
     }
     func testRejectedWriteAndFailedRefreshPreserveRemovalProposal() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmPreferenceRemoval(try open(model), selectedIDs: [4])); await model.prepare()

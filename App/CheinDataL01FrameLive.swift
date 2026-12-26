@@ -10,7 +10,7 @@ import L01Frame
 /// (RoamMonthlyRecapView). Reads only; no new endpoints, no writes. Errors map to a generic failed state — server
 /// messages, tokens and ids other than the public object id never reach the lane.
 @MainActor
-final class L01FrameLive: L01FrameData {
+final class L01FrameLive: L01FrameData, L01PostFeedData {
     private weak var session: AppSession?
 
     init(session: AppSession) {
@@ -30,6 +30,7 @@ final class L01FrameLive: L01FrameData {
         guard session.isSignedIn else {
             do {
                 let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
+                // The directory carries no events: nothing is said about them.
                 let value = L01LiveClubs(recommended: listed.map { L01FrameLive.club($0, groups: [:]) }, joined: [], nearby: [])
                 return value.isEmpty ? .empty : .loaded(value)
             } catch {
@@ -39,8 +40,11 @@ final class L01FrameLive: L01FrameData {
         async let homeRead = try? session.clubHome()
         async let directoryRead = try? session.clubDirectory(name: nil)
         guard let home: ClubHome = await homeRead else { return .failed(message: "") }
-        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there.
-        let listed: [ClubRecord] = await directoryRead ?? []
+        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there. Without
+        // those either, 推荐 was not read: a failure, never 还没有俱乐部.
+        let directoryAnswer: [ClubRecord]? = await directoryRead
+        let recommendedRead = directoryAnswer != nil || !home.nearby.isEmpty
+        let listed: [ClubRecord] = directoryAnswer ?? []
         let directory: [ClubRecord] = listed.isEmpty ? home.nearby : listed
         var groups: [Int: Int] = [:]
         for event in home.events {
@@ -51,13 +55,17 @@ final class L01FrameLive: L01FrameData {
         for record in home.owned + home.joined where !seen.contains(record.id) {
             seen.insert(record.id)
             mine.append(record)
+            // The club home answers for the player's own clubs: no event there means 暂无活动.
+            if groups[record.id] == nil { groups[record.id] = 0 }
         }
         let value = L01LiveClubs(
             recommended: directory.map { L01FrameLive.club($0, groups: groups) },
             joined: mine.map { L01FrameLive.club($0, groups: groups) },
-            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) }
+            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) },
+            recommendedRead: recommendedRead
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return recommendedRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func club(_ record: ClubRecord, groups: [Int: Int]) -> L01LiveClub {
@@ -66,7 +74,7 @@ final class L01FrameLive: L01FrameData {
             name: record.name,
             city: nonempty(record.city) ?? "",
             members: max(record.memberCount, 0),
-            groups: groups[record.id] ?? 0,
+            groups: groups[record.id],
             free: !record.needsApproval,
             coverURL: nonempty(record.cover) ?? nonempty(record.logo)
         )
@@ -80,20 +88,57 @@ final class L01FrameLive: L01FrameData {
     }
 
     func l01Posts() async -> CheinLoad<[L01LivePost]> {
+        switch await l01PostsPage(after: nil) {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let page): return page.rows.isEmpty ? .empty : .loaded(page.rows)
+        }
+    }
+
+    /// 帖文 (MP pages/talent/list): the community posts and, signed in where the club read is approved, the club posts
+    /// of the whole site, merged newest first on one cursor (`L01FeedLanes.merge`). A lane that fails fails the page
+    /// (the shown rows stay, the end offers 重试); a club read the gate no longer admits ends only the club lane.
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
         guard let session else { return .failed(message: "") }
         let reader = session.squareReader
         guard reader.isConfigured else { return .failed(message: "") }
-        let page: SquareFeedPage
+        let viewer: Int? = session.account?.id
+        let readsCommunity: Bool = !(cursor?.communityEnded ?? false)
+        let readsClub: Bool = cursor.map { !$0.clubEnded } ?? clubFeedOpen(session)
+        var community: L01FeedLanePage?
+        var club: L01FeedLanePage?
         do {
-            page = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: nil)
+            if readsCommunity {
+                let from: SquareCursor? = cursor.flatMap { $0.id > 0 ? SquareCursor(id: $0.id, score: $0.score) : nil }
+                let page: SquareFeedPage = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: from)
+                community = Self.communityLane(page, viewer: viewer)
+            }
+            if readsClub {
+                club = try await readClubLane(session, before: cursor?.club, viewer: viewer)
+            }
         } catch {
             return .failed(message: session.account == nil && Self.needsSignIn(error) ? L01LiveFail.signedOut : "")
         }
-        let viewer: Int? = session.account?.id
-        let posts: [L01LivePost] = page.items
-            .filter { !$0.showsSelfOnlyRejection }
-            .map { L01FrameLive.livePost($0, viewer: viewer) }
-        return posts.isEmpty ? .empty : .loaded(posts)
+        // An answer for the person before is dropped by the page (`shownFor`).
+        let merged: L01LivePostsPage = L01FeedLanes.merge(community: community, club: club, after: cursor)
+        return merged.feedRows.isEmpty && merged.next == nil ? .empty : .loaded(merged)
+    }
+
+    /// MP `pageSize` of both lanes.
+    static let feedPageSize: Int = 20
+
+    /// The community lane of one `squareFeed` LATEST page (`p.id < cursor`, newest first). A row hidden from the feed
+    /// keeps its place for the cursor; a page whose cursor does not go on is the last one.
+    static func communityLane(_ page: SquareFeedPage, viewer: Int?) -> L01FeedLanePage {
+        var seen: Set<Int> = []
+        var entries: [L01FeedLaneEntry] = []
+        for post in page.items where post.id > 0 && seen.insert(post.id).inserted {
+            let row: L01FeedRow? = post.showsSelfOnlyRejection ? nil : feedRow(post, viewer: viewer)
+            entries.append(L01FeedLaneEntry(row: row, paging: post.id, time: post.createTime))
+        }
+        let goesOn: Bool = page.hasMore && (page.nextCursor?.id ?? 0) > 0
+        return L01FeedLanePage(entries: entries, hasMore: goesOn)
     }
 
     private static func livePost(_ post: SquarePost, viewer: Int?) -> L01LivePost {
@@ -115,6 +160,213 @@ final class L01FrameLive: L01FrameData {
         )
     }
 
+    // MARK: 帖文 lanes and card writes
+
+    /// MP club-post-repost.js `_repostPending`: one request per post until its answer.
+    private var repostToggle = ClubPostRepostToggle()
+
+    /// `isFollowTheUser`: the list paints 「+」 only for a literal 0 (nil: the server did not say).
+    private static func feedRow(_ post: SquarePost, viewer: Int?) -> L01FeedRow {
+        L01FeedRow(post: livePost(post, viewer: viewer), topicID: post.sportTopicID, topicTitle: nonempty(post.referenceTitle),
+                   topicCover: nonempty(post.referenceCover), followsAuthor: post.isFollowTheUser.map { $0 != 0 })
+    }
+
+    /// MP talent/list lane 1, the club posts of the whole site. Read only signed in and only where the club read is
+    /// approved for this account (China player grant): `guardedSend` admits `api/club/post/feed` through
+    /// `ClubCommunityReadRoute` for a signed-in viewer only, so a guest or another market reads the community lane alone.
+    private func clubFeedOpen(_ session: AppSession) -> Bool {
+        guard session.account != nil, let context = session.clubCommunityRuntimeContext,
+              let approval = session.compositionClubCommunityReadApproval(context), approval.matches(context) else { return false }
+        return approval.endpoints.paths.contains(ClubCommunityReadRoute.feedPath)
+    }
+
+    /// `POST api/club/post/feed` `{"scope":"all","limit":20}` plus `beforeId` (the cursor's club place), as
+    /// `AccountPublishMPContract.clubPostFeedRequest` writes it (the body `ClubCommunityReadRoute` admits). Nil: the gate
+    /// refused it before it went out (the approval ended), so the club lane ends and the community lane stays.
+    private func readClubLane(_ session: AppSession, before: Int?, viewer: Int?) async throws -> L01FeedLanePage? {
+        guard let context = session.clubCommunityRuntimeContext, let token = session.token else { throw APIError.unauthorized }
+        let data: Data
+        let status: Int
+        do {
+            let request: URLRequest = try AccountPublishMPContract.clubPostFeedRequest(
+                baseURL: context.baseURL, limit: Self.feedPageSize, beforeID: before, token: token)
+            let response: (Data, Int) = try await session.runtimeHTTPTransport.send(request)
+            data = response.0
+            status = response.1
+        } catch {
+            if error as? APIError == .notConfigured { return nil }
+            throw error
+        }
+        if status == 401 { throw APIError.unauthorized }
+        guard let page = Self.clubFeedPage(data, status: status, viewer: viewer) else { throw APIError.malformedResponse }
+        return page
+    }
+
+    /// The server's site feed (`ApiClubController.postFeed`, scope all) answers `{rows, hasMore}`; a row is a club post
+    /// or a repost entry (`itemType: "repost"` with the original in `post`). A row that cannot be read is left out.
+    static func clubFeedPage(_ data: Data, status: Int, viewer: Int?) -> L01FeedLanePage? {
+        guard (200..<300).contains(status),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (object["code"] as? Int) == 200,
+              let payload = object["data"] as? [String: Any],
+              let raw = payload["rows"] as? [[String: Any]],
+              let hasMore = payload["hasMore"] as? Bool else { return nil }
+        var entries: [L01FeedLaneEntry] = []
+        for entry in raw {
+            guard let item = try? ClubCommunityFeedItem(row: entry, clubID: nil) else { continue }
+            let original: [String: Any] = (entry["post"] as? [String: Any]) ?? entry
+            let row: L01FeedRow = clubRow(item, avatar: nonempty(original["avatar"] as? String), viewer: viewer)
+            entries.append(L01FeedLaneEntry(row: row, paging: item.pagingID, time: row.sortTime))
+        }
+        return L01FeedLanePage(entries: entries, hasMore: hasMore)
+    }
+
+    private static func clubRow(_ item: ClubCommunityFeedItem, avatar: String?, viewer: Int?) -> L01FeedRow {
+        let post: ClubCommunityPost = item.post
+        let author: Int? = post.authorMemberID.flatMap { $0 > 0 ? $0 : nil }
+        let mine: Bool = viewer.map { $0 > 0 && $0 == author } ?? false
+        let live = L01LivePost(
+            id: String(post.id),
+            author: post.nickname,
+            topic: nonempty(post.clubName),
+            createTime: post.createTime,
+            body: post.content,
+            likes: max(0, post.likeCount),
+            comments: max(0, post.commentCount),
+            reposts: post.repostCount,
+            verified: false,
+            photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            avatarURL: avatar,
+            authorID: author,
+            mine: mine,
+            liked: post.liked
+        )
+        let sortTime: String = item.isRepost ? (nonempty(item.repostTime) ?? post.createTime) : post.createTime
+        return L01FeedRow(post: live, clubID: post.clubID, repostID: item.repostID, topicID: post.navigableTopicID,
+                          topicTitle: nonempty(post.sportName), topicCover: nonempty(post.sportCover),
+                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime)
+    }
+
+    /// One JSON write of a club post (`api/club/post/like`, `repost`, `repost/undo`) over the guarded transport; the
+    /// player grant admits these paths for a signed-in China player (`ReviewedPlayerWriteLeases.clubCommunityPaths`).
+    /// The four results: done with the server's data, refused with its sentence, not confirmed, signed out.
+    private func sendClubPostWrite(path: String, body: [String: Any]) async -> (CheinSafetyResult, [String: Any]?) {
+        guard let session, session.account != nil, let token = session.token,
+              let context = session.clubCommunityRuntimeContext else { return (.signedOut, nil) }
+        var request = URLRequest(url: context.baseURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        guard let encoded = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) else { return (.failed(message: nil), nil) }
+        request.httpBody = encoded
+        let data: Data
+        let status: Int
+        do {
+            let response: (Data, Int) = try await session.runtimeHTTPTransport.send(request)
+            data = response.0
+            status = response.1
+        } catch {
+            // The gate refused it before it went out: nothing happened. Anything else may have reached the server.
+            if error as? APIError == .notConfigured { return (.failed(message: nil), nil) }
+            if error as? APIError == .unauthorized { return (.signedOut, nil) }
+            return (.unconfirmed, nil)
+        }
+        return Self.clubWriteAnswer(data, status: status)
+    }
+
+    /// HTTP 5xx, an unreadable body or a 2xx without a code: not confirmed. Code 401: signed out. Another code or HTTP
+    /// 4xx: refused, with the server's sentence when it sent one.
+    static func clubWriteAnswer(_ data: Data, status: Int) -> (CheinSafetyResult, [String: Any]?) {
+        if status == 401 { return (.signedOut, nil) }
+        if status >= 500 { return (.unconfirmed, nil) }
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code: Int? = (object?["code"] as? Int) ?? (object?["code"] as? String).flatMap { Int($0) }
+        let message: String? = object?["msg"] as? String
+        if code == 401 { return (.signedOut, nil) }
+        guard (200..<300).contains(status) else { return (.failed(message: message), nil) }
+        guard let code else { return (.unconfirmed, nil) }
+        guard code == 200 else { return (.failed(message: message), nil) }
+        return (.done, object?["data"] as? [String: Any])
+    }
+
+    /// MP utils/post-feed-actions.js `follow` (「+」 on a card): `POST api/user/follow/action` through the social
+    /// coordinator the profile page uses (`L15AccountProfileLive.setFollow`). It reads the author first: already
+    /// followed sends nothing. Only follows; the profile unfollows.
+    func l01FollowAuthor(memberID: Int) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard memberID > 0 else { return .failed(message: nil) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let identity: SocialAccountIdentity = coordinator.identity
+        guard identity.accountID != nil else { return .signedOut }
+        let target: SocialActionTarget = .member(memberID)
+        let review: SocialActionReview
+        do {
+            review = try await coordinator.prepare(.toggleFollow, target: target, ownerID: UUID(), expectedIdentity: identity)
+        } catch {
+            return coordinator.identity == identity ? .failed(message: nil) : .signedOut
+        }
+        if review.snapshot.profile?.isFollowed == true {
+            coordinator.cancel(review)
+            return .done
+        }
+        guard coordinator.identity == identity else {
+            coordinator.cancel(review)
+            return .signedOut
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged(let receipt):
+            if let followed = receipt.followed, !followed { return .unconfirmed }
+            return .done
+        case .notSent:
+            return .failed(message: nil)
+        case .rejected:
+            return .failed(message: coordinator.refusal(target: target))
+        default:
+            return .unconfirmed
+        }
+    }
+
+    func l01ClubRepost(postID: Int, reposted: Bool, count: Int) async -> L01RepostAnswer {
+        guard postID > 0 else { return .failed(.failed(message: nil)) }
+        let key = String(postID)
+        let shown = ClubPostRepostToggle.State(reposted: reposted, count: count)
+        guard let ticket = repostToggle.begin(postID: key, rows: [.init(id: key, isCommunity: false, state: shown)]) else { return .busy }
+        let answer = await sendClubPostWrite(path: ticket.endpoint.rawValue, body: ["postId": postID])
+        switch answer.0 {
+        case .done:
+            let data: [String: Any]? = answer.1
+            let response = ClubPostRepostToggle.Response(code: 200, message: nil, reposted: data?["reposted"] as? Bool,
+                                                         repostCount: data?["repostCount"] as? Int)
+            switch repostToggle.resolve(ticket, result: .response(response)) {
+            case .applied(let state):
+                return .done(L01FeedRepost(reposted: state.reposted, count: state.count))
+            case .ignored:
+                return .busy
+            case .rolledBack, .rolledBackNetwork:
+                // A 200 without the state (`changeRepost` always sends it): the change may have happened.
+                return .failed(.unconfirmed)
+            }
+        case .failed(let message):
+            _ = repostToggle.resolve(ticket, result: .response(.init(code: nil, message: message, reposted: nil, repostCount: nil)))
+            return .failed(.failed(message: message))
+        case .signedOut, .unconfirmed:
+            _ = repostToggle.resolve(ticket, result: .networkFailure)
+            return .failed(answer.0)
+        }
+    }
+
+    func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult {
+        guard postID > 0 else { return .failed(message: nil) }
+        let answer = await sendClubPostWrite(path: "api/club/post/like", body: ["liked": liked, "postId": postID])
+        guard answer.0 == .done else { return answer.0 }
+        // `postLike` answers the state it set; without it the result is not known.
+        guard let state = answer.1?["liked"] as? Bool else { return .unconfirmed }
+        return state == liked ? .done : .unconfirmed
+    }
+
     /// 主页 › 帖文 (decision 7, 12-24): the same reader as 个人主页's own posts (`L15AccountProfileLive.selfPosts`,
     /// `ProfileAuthorPostsRefreshController`), drawn with the feed's card.
     /// 主页 › 帖文 keeps one author-posts controller for the signed-in account, so 更多 adds the next page
@@ -127,17 +379,23 @@ final class L01FrameLive: L01FrameData {
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
         let squareReader = session.squareReader
         let controller: ProfileAuthorPostsRefreshController
-        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed {
+        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed, retained.pagination.hasLoadedPage {
             controller = retained
             await controller.loadMore(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         } else {
-            ownPostsFeed?.retire()
             controller = ProfileAuthorPostsRefreshController()
-            ownPostsFeed = controller
-            ownPostsFeedOwner = owner
             await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+            // Only a first page that came back takes over: after a failed pull the shown list keeps its next page.
+            if controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner {
+                ownPostsFeed?.retire()
+                ownPostsFeed = controller
+                ownPostsFeedOwner = owner
+            }
         }
-        guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
+        // No page (a read the session cut off leaves no error): not read, never 还没有帖文.
+        guard controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner else {
+            return .failed(message: "")
+        }
         let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }
@@ -146,20 +404,44 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 模板
 
-    func l01Templates() async -> CheinLoad<L01LiveTemplates> {
+    /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
+    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
+    /// and reads again when the viewer changed during the read.
+    private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
+        guard let session else { return await read() }
+        var waits = 0
+        while !session.restorationFinished, waits < 100 {
+            if Task.isCancelled { return .loading }
+            waits += 1
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        for _ in 0..<2 {
+            let stamp: UInt64 = session.sessionRevision, viewer: UInt64 = session.compositionViewerRevision
+            let result: CheinLoad<Value> = await read()
+            if Task.isCancelled || (session.sessionRevision == stamp && session.compositionViewerRevision == viewer) { return result }
+        }
+        return await read()
+    }
+
+    func l01Templates() async -> CheinLoad<L01LiveTemplates> { await settled { await self.readTemplates() } }
+
+    private func readTemplates() async -> CheinLoad<L01LiveTemplates> {
         guard let session, session.isConfigured else { return .failed(message: "") }
         async let topicsRead = try? session.discoveryTopicTemplates()
         async let playsRead = try? session.discoveryPlayTemplates(keyword: "", packType: .single)
         async let categoriesRead = try? session.discoveryCategories(type: 4)
         guard let topics: [DiscoveryTopicTemplate] = await topicsRead else { return .failed(message: "") }
-        let plays: [DiscoveryPlayTemplate] = await playsRead ?? []
+        let playsAnswer: [DiscoveryPlayTemplate]? = await playsRead
+        let plays: [DiscoveryPlayTemplate] = playsAnswer ?? []
         let categories: [DiscoveryCategory] = await categoriesRead ?? []
         let value = L01LiveTemplates(
             themes: topics.map(L01FrameLive.theme),
             games: plays.map(L01FrameLive.game),
-            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) }
+            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) },
+            gamesRead: playsAnswer != nil
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return value.gamesRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func theme(_ item: DiscoveryTopicTemplate) -> L01LiveTemplate {
@@ -227,7 +509,9 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 漫游
 
-    func l01Roam() async -> CheinLoad<L01LiveRoam> {
+    func l01Roam() async -> CheinLoad<L01LiveRoam> { await settled { await self.readRoam() } }
+
+    private func readRoam() async -> CheinLoad<L01LiveRoam> {
         guard let session else { return .failed(message: "") }
         async let topicsRead = roamTopics(session)
         async let activitiesRead = roamNearby(session)
@@ -245,9 +529,15 @@ final class L01FrameLive: L01FrameData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the public
-    /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
+    /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it
+    /// (`api/roam/entry/nearby`, as the mini-program's roam tab does). Without an area, or when that read fails, QA-206:
+    /// the open activities of `homeFeedReader` .nearby (read without a city), guests included; the
+    /// public activity list is the last fallback. `nil` = every read failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
+        let entry = session.roamEntryNearbyReader
+        if session.restorationFinished, session.roamArea != nil, entry.isConfigured, let rows = try? await entry.entryNearby() {
+            return Self.nearAreaActivities(rows)
+        }
         let reader = session.homeFeedReader
         if session.restorationFinished, reader.isConfigured, let items = try? await reader.section(.nearby) {
             return Self.roamActivities(items)
@@ -257,7 +547,7 @@ final class L01FrameLive: L01FrameData {
             L01LiveActivity(
                 id: String(row.id),
                 title: row.name,
-                startDate: row.startDate ?? "",
+                startDate: Self.placeText(row.startDate, row.placeTime) ?? "",
                 place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                 distanceMeters: row.distanceMeters,
                 coverURL: L01FrameLive.nonempty(row.imageURL),
@@ -266,7 +556,26 @@ final class L01FrameLive: L01FrameData {
         }
     }
 
-    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    /// The activities around the area as 附近活动 cards, in the server's order, at most 6. Themes are left out, and what is
+    /// over by Core's rule (`RoamEntryActivityCard.ended`).
+    static func nearAreaActivities(_ rows: [RoamEntryActivity], now: Date = Date()) -> [L01LiveActivity] {
+        let open: [RoamEntryActivity] = rows.filter { row in
+            row.kind == "activity" && !RoamEntryActivityCard(activity: row, teams: [], now: now).ended
+        }
+        return open.prefix(6).map { row in
+            L01LiveActivity(
+                id: String(row.sourceID),
+                title: row.title,
+                startDate: row.startDate ?? "",
+                place: L01FrameLive.nonempty(row.addressName) ?? "",
+                distanceMeters: row.distance,
+                coverURL: L01FrameLive.nonempty(row.coverURL),
+                productType: row.productType
+            )
+        }
+    }
+
+    /// QA-206: the reader's nearby activities as 附近活动 cards (topics are left out), at most 6, first occurrence kept.
     static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
         var seen = Set<Int>()
         var rows: [L01LiveActivity] = []
@@ -275,7 +584,7 @@ final class L01FrameLive: L01FrameData {
             rows.append(L01LiveActivity(
                 id: String(id),
                 title: item.name,
-                startDate: item.startDate ?? "",
+                startDate: Self.startText(item) ?? "",
                 place: L01FrameLive.nonempty(item.place) ?? "",
                 distanceMeters: item.distanceMeters,
                 coverURL: L01FrameLive.nonempty(item.imageURL),
@@ -288,13 +597,23 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    /// `city` ("上海") goes with the read as MP `city_keyword`; the reader's protocol has no city, so it travels in
+    /// `HomeFeedService.homeCity`.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
-        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        // 附近 is the city's themes (as in the MP; Core reads every city's when it has none); without a city nothing is near.
+        // Open activities have 发现 › 活动.
+        if section == .nearby, city == nil { return .empty }
+        let core: HomeFeedSection
+        switch section {
+        case .recommended: core = .recommended
+        case .nearby: core = .nearby
+        case .upcoming: core = .upcoming
+        }
         do {
-            let items = try await reader.section(core)
+            let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
             let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
             return rows.isEmpty ? .empty : .loaded(rows)
@@ -364,12 +683,29 @@ final class L01FrameLive: L01FrameData {
     private func unreadMessages(_ session: AppSession) async -> Int? {
         let inbox: MessagingSessionReader = session.messagingReader
         guard inbox.isConfigured, let rows = try? await inbox.messagingConversations() else { return nil }
-        return rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+        return Self.unreadTotal(rows)
+    }
+
+    /// The bell counts what 通知 lists (`L02DiscoverLive.notices`): a conversation of a kind the app does not know has no
+    /// row there, so its unread messages could never be read away.
+    static func unreadTotal(_ rows: [MessagingConversation]) -> Int {
+        rows.filter { $0.kind != .unknown }.reduce(0) { $0 + max(0, $1.unread ?? 0) }
     }
 
     private func usableTickets(_ session: AppSession) async -> Int? {
         guard let wallet = try? await session.ticketWalletReader.ticketWallet() else { return nil }
         return wallet.tickets.filter(\.isLeftToPlay).count
+    }
+
+    /// The server's start text at the place; unchanged while the server names no zone (#1379).
+    static func placeText(_ raw: String?, _ place: PlaceTimeFields) -> String? {
+        CheinPlaceTime.wallText(utc: place.startAtUtc, chinaText: raw, timezone: place.timezone) ?? raw
+    }
+
+    /// The same for a feed row. A theme has no zone field: its text stays.
+    static func startText(_ item: HomeFeedItem) -> String? {
+        guard case .activity(let activity) = item else { return item.startDate }
+        return placeText(item.startDate, activity.placeTime)
     }
 
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
@@ -385,7 +721,7 @@ final class L01FrameLive: L01FrameData {
             distance = meters < 1000 ? "\(Int(meters.rounded())) m" : String(format: "%.1f km", meters / 1000)
         }
         var time = ""
-        if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let raw = startText(item), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             time = HomeFeedDate.display(raw, locale: Locale.current)
         }
         var price: Int?
@@ -450,7 +786,7 @@ final class L01FrameLive: L01FrameData {
     /// be read stays nil; only a failure of all of them fails.
     func l01Profile() async -> CheinLoad<L01LiveProfile> {
         guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
-        async let litRead = litBadges(session, owner: owner)
+        async let litRead = Self.litBadges(session, owner: owner)
         let read = await L01ProfileRead.parts(
             isCurrent: { session.account?.id == owner },
             hasGrowth: { (overview: GrowthCenterOverview) in overview.center.value != nil || overview.progress.value != nil },
@@ -476,7 +812,7 @@ final class L01FrameLive: L01FrameData {
                     id: String(row.id),
                     title: L01FrameLive.nonempty(row.title) ?? "",
                     coverURL: L01FrameLive.nonempty(row.coverURL),
-                    startDate: L01FrameLive.nonempty(row.startDate),
+                    startDate: L01FrameLive.nonempty(Self.placeText(row.startDate, row.placeTime)),
                     amount: row.actualPaidAmount,
                     free: L13LiveMap.isFree(row),
                     status: status,
@@ -485,9 +821,9 @@ final class L01FrameLive: L01FrameData {
             }
         }
         return .loaded(L01LiveProfile(
-            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
-            // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
-            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level ?? profile?.level),
+            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress). The account
+            // profile's level counts something else: without a growth read there is no level, as on the own profile page.
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
             city: L01FrameLive.nonempty(profile?.city),
             following: GrowthCenterFormatting.nonnegative(profile?.following),
             followers: GrowthCenterFormatting.nonnegative(profile?.followers),
@@ -499,8 +835,24 @@ final class L01FrameLive: L01FrameData {
             pointsRank: rank,
             badgeCount: lit,
             orders: orders,
-            stamps: stamps
+            stamps: stamps,
+            rankRead: read.growth?.rank.value != nil,
+            aboutRead: profile != nil
         ))
+    }
+
+    /// `playerGapService` exists only with the reviewed player grant, which names `api/user/player-code`.
+    var l01PlayerCodeOpen: Bool { session?.playerGapService != nil }
+
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> {
+        guard let session, let owner = session.account?.id, owner > 0, let service = session.playerGapService else {
+            return .failed(message: "")
+        }
+        let picture: URL? = await service.playerCode()
+        guard session.account?.id == owner, let picture else { return .failed(message: "") }
+        // The link of 成长 › 邀请 (`L16GrowthLive.inviteLink`): MP myinvite shares `/pages/index/index?inviter=<userId>`.
+        return .loaded(L01LivePlayerCode(pictureURL: picture.absoluteString,
+                                         inviteLink: CheinShareLink.link("pages/index/index?inviter=\(owner)")))
     }
 
     private func ownProfile(_ session: AppSession, owner: Int) async -> SocialPublicProfile? {
@@ -517,7 +869,8 @@ final class L01FrameLive: L01FrameData {
 
     /// 徽章墙 row: the number the wall itself shows (its lit identities and its medals). Nil when the wall cannot be read
     /// in full, so the row never shows another number than the page behind it.
-    private func litBadges(_ session: AppSession, owner: Int) async -> Int? {
+    /// The badge wall's own number, for 我的 and 成长中心 (QA-588).
+    static func litBadges(_ session: AppSession, owner: Int) async -> Int? {
         let reader = session.profileReader
         guard reader.identity != nil, reader.isConfigured,
               let wall: ProfileBadgeWall = try? await reader.profileBadges(),

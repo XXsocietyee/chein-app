@@ -268,6 +268,12 @@ extension PlayKitSensorChallengeView {
     private var watchdog: Task<Void, Never>?
     private var continuity: PlayKitSensorContinuity?
     private var streamToken = UUID()
+    /// The open compass run is turned by hand (HTML `play-sensor`: 向左转 / 向右转), after the compass itself failed.
+    private(set) var byHand = false
+    /// Where the hand-turned dial faces, 0 to 359.
+    private(set) var handBearing = 0.0
+    /// This run's own failed-read report is on its way: its answer must not end the run.
+    private var reportOut = false
 
     init(kind: PlayKitScreenKind, segment: PlayWireValue, provider: any PlayKitSensorProviding, revisionIdentity: String = "") {
         self.kind = kind; self.provider = provider; self.revisionIdentity = revisionIdentity
@@ -313,6 +319,33 @@ extension PlayKitSensorChallengeView {
         isActive = active; attempt = UUID(); issue = nil
         openStream(afterAcknowledgement: false)
     }
+    /// The compass gave nothing (refused, missing, silent): the player turns the dial. It is the same run with the same
+    /// tolerance and hold, and it starts 130° away from the target as in the HTML, so nothing is aligned by itself.
+    func beginByHand(active: Bool) {
+        guard kind == .compass, active, [.idle, .interrupted].contains(phase) else { return }
+        stopStream()
+        isActive = active; attempt = UUID(); issue = nil
+        byHand = true
+        handBearing = PlayKitCompassRun.normalized((compass.target - 130).rounded())
+        compass.begin(); phase = .running
+        let token = UUID(); streamToken = token
+        samplesTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.streamToken == token, self.isActive else { return }
+                self.compass.ingest(bearing: self.handBearing, accuracy: 0, timestamp: ProcessInfo.processInfo.systemUptime)
+                self.follow(self.compass.phase.rawValue)
+                if self.phase == .measured { self.stopStream(); return }
+                if self.phase == .interrupted { self.interrupt(.interrupted); return }
+                do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
+            }
+        }
+    }
+    func turnHand(to degrees: Double) {
+        guard byHand, phase == .running else { return }
+        handBearing = PlayKitCompassRun.normalized(degrees.rounded())
+    }
+    /// The compass reports a failed read after 20 s while the run goes on.
+    func reportsWhileRunning() { reportOut = phase == .running }
     @discardableResult func startAfterAcknowledgement(attempt token: UUID, revisionIdentity: String) -> Bool {
         guard attempt == token, isActive, phase == .ready else { return false }
         self.revisionIdentity = revisionIdentity
@@ -327,11 +360,23 @@ extension PlayKitSensorChallengeView {
     func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
         guard revisionIdentity != next else { return }
+        if reportOut, phase == .running, keepsCompass(segment) {
+            // The answer to the run's own report (it may bring `canSkip`): the run goes on.
+            reportOut = false; revisionIdentity = next
+            return
+        }
+        // A measured run was handed in, so this is its answer, not an interruption.
+        let answered = phase == .measured
         interrupt(.interrupted); revisionIdentity = next
+        if answered { phase = .idle; issue = nil }
         quiet = Self.makeQuiet(segment)
         ball = Self.makeBall(segment)
         compass = .init(target: segment["bearing"].double ?? 0, tolerance: segment["tolerance"].double ?? 15, holdSeconds: segment["holdSeconds"].double ?? 3)
         shout = .init(seconds: segment["seconds"].double ?? 5)
+    }
+    private func keepsCompass(_ segment: PlayWireValue) -> Bool {
+        let next = PlayKitCompassRun(target: segment["bearing"].double ?? 0, tolerance: segment["tolerance"].double ?? 15, holdSeconds: segment["holdSeconds"].double ?? 3)
+        return kind == .compass && next.target == compass.target && next.tolerance == compass.tolerance && next.holdSeconds == compass.holdSeconds
     }
     private func openStream(afterAcknowledgement: Bool) {
         stopStream(); phase = .authorizing
@@ -383,16 +428,22 @@ extension PlayKitSensorChallengeView {
         switch sample {
         case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
             ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
-            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); phase = Phase(rawValue: ball.phase.rawValue) ?? .interrupted
+            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
-            quiet.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: quiet.phase.rawValue) ?? .interrupted
+            quiet.ingest(peak: peak, timestamp: timestamp); follow(quiet.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .shout:
-            shout.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: shout.phase.rawValue) ?? .interrupted
+            shout.ingest(peak: peak, timestamp: timestamp); follow(shout.phase.rawValue)
         case let .heading(bearing, accuracy, timestamp) where kind == .compass:
-            compass.ingest(bearing: bearing, accuracy: accuracy, timestamp: timestamp); phase = Phase(rawValue: compass.phase.rawValue) ?? .interrupted
+            compass.ingest(bearing: bearing, accuracy: accuracy, timestamp: timestamp); follow(compass.phase.rawValue)
         default: interrupt(.sensorUnavailable)
         }
         if phase == .interrupted { interrupt(.missingSamples) }
+    }
+    /// Samples arrive many times a second. The phase is written only when it changes, so a sample alone never redraws
+    /// what reads only the phase.
+    private func follow(_ run: String) {
+        let next = Phase(rawValue: run) ?? .interrupted
+        if phase != next { phase = next }
     }
     private func startWatchdog(token: UUID) {
         watchdog = Task { [weak self] in
@@ -411,7 +462,11 @@ extension PlayKitSensorChallengeView {
         ball = .init(goal: ball.goal, limitSeconds: ball.limitSeconds)
         compass = .init(target: compass.target, tolerance: compass.tolerance, holdSeconds: compass.holdSeconds)
         shout = .init(seconds: shout.targetSeconds)
-        if phase != .idle { phase = .interrupted; issue = error }
+        byHand = false; reportOut = false
+        guard phase != .idle else { return }
+        // A refusal or a failed read stays on screen: the answer to its report also ends here, as a plain interruption.
+        if phase != .interrupted || error != .interrupted { issue = error }
+        phase = .interrupted
     }
     private func stopStream() {
         streamToken = UUID(); samplesTask?.cancel(); samplesTask = nil

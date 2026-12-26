@@ -76,6 +76,14 @@ public struct U3ChatLiveSender: Sendable, Equatable {
 /// A place card carries its name and address only, never a point: location cards are GCJ-02 unless they say
 /// `coordSystem: WGS84` (the mini-program stores GCJ-02 without a label), and this page draws no map from them;
 /// 导航过去 hands Maps the name and address as a search.
+/// The page a system notice or card names by its server id (server-notices-1226). Nothing else opens from a card.
+public enum U3ChatLiveTarget: Sendable, Equatable {
+    case activity(Int)
+    case topic(Int)
+    case post(Int)
+    case ticketWallet
+}
+
 public struct U3ChatLiveCard: Sendable, Equatable {
     public enum Kind: Sendable, Equatable { case route, signup, place, other }
 
@@ -86,14 +94,31 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// A route's cover and number of stops, as the message carries them; nil without them.
     public let cover: URL?
     public let stops: Int?
+    /// A notice's own page (event, theme, post, ticket wallet); nil when the server sent no usable id.
+    public let target: U3ChatLiveTarget?
+    /// What to do next and the task number of a review or takedown card (server `result.followUp`, `result.taskId`).
+    public let followUp: String?
+    public let taskNumber: Int?
+    /// The official notice this card belongs to (`bcId`); opening the card counts one click for it. nil = none.
+    public let broadcastID: Int?
+    /// The review task whose current record 查看生成时记录 reads (`GET api/audit/{taskId}/detail`); nil = no such button
+    /// (no task, or a card the record is not for, such as the one to the reported side).
+    public let reviewTask: Int?
 
-    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil) {
+    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
+                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil,
+                reviewTask: Int? = nil) {
+        self.reviewTask = reviewTask.flatMap { $0 > 0 ? $0 : nil }
         self.kind = kind
         self.title = title
         self.lines = lines
         self.topicID = topicID
         self.cover = cover
         self.stops = stops
+        self.target = target
+        self.followUp = followUp
+        self.taskNumber = taskNumber
+        self.broadcastID = broadcastID.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -184,10 +209,13 @@ public struct U3ChatLiveSend: Sendable, Equatable {
     /// The client message id the engine keeps for a retry; nil when nothing left the device.
     public let clientID: String?
     public let result: U3ChatLiveSendResult
+    /// The server's own sentence for a refused message.
+    public let reason: String?
 
-    public init(clientID: String?, result: U3ChatLiveSendResult) {
+    public init(clientID: String?, result: U3ChatLiveSendResult, reason: String? = nil) {
         self.clientID = clientID
         self.result = result
+        self.reason = reason
     }
 }
 
@@ -223,6 +251,57 @@ public enum U3ChatLiveOutcome: Sendable, Equatable {
     case failed
     /// Not offered for this person or this chat.
     case unavailable
+}
+
+/// The message request of a one-to-one chat as the server last read it for this person (MP `dmState`).
+public enum U3ChatLiveRequest: Sendable, Equatable {
+    /// Nothing to decide: the chat is as before.
+    case none
+    /// Received and not accepted yet: 接受 / 删除 replace the composer.
+    case incoming
+    /// Sent by this person and not accepted yet: 等待对方接受.
+    case waiting
+}
+
+/// The answer to 接受 or 删除 (拒绝) a message request.
+public enum U3ChatLiveRequestAnswer: Sendable, Equatable {
+    case done
+    /// The server refused it. `reason`: its sentence, unfiltered (the page shows it only through
+    /// `CheinSafety.serverSentence`). `changed`: the request is gone or was decided elsewhere, so the chat is read again.
+    case refused(reason: String?, changed: Bool)
+    /// No answer: the server may have applied it. Asking again is safe (both writes are idempotent there).
+    case notConfirmed
+    case signedOut
+    /// Not offered here, or a decision is already running.
+    case unavailable
+}
+
+/// The current review record of a review result card (`GET api/audit/{taskId}/detail`), as the server gave it.
+public struct U3ChatLiveReviewLog: Sendable, Equatable {
+    public struct Step: Sendable, Equatable {
+        public let time: String
+        public let label: String
+        public let reason: String?
+        public init(time: String, label: String, reason: String?) {
+            self.time = time
+            self.label = label
+            self.reason = reason
+        }
+    }
+    /// 审核未通过 and so on; nil when the server sent no status this app knows.
+    public let status: String?
+    public let steps: [Step]
+    public init(status: String?, steps: [Step]) {
+        self.status = status
+        self.steps = steps
+    }
+}
+
+public enum U3ChatLiveReviewRead: Sendable, Equatable {
+    case loaded(U3ChatLiveReviewLog)
+    /// `reason`: the server's sentence, unfiltered. `retry`: false when asking again cannot change it (403, 404).
+    case failed(reason: String?, retry: Bool)
+    case signedOut
 }
 
 /// A poll whose create got no answer, exactly as it was sent.
@@ -473,6 +552,9 @@ public protocol U3ChatLiveData: AnyObject {
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome
     /// The server's sentence for the last refused poll of this chat, to show once; nil = none, or not one to show.
     func pollRefusal(conversationID: Int) -> String?
+    /// True when the last vote or end of this poll got no answer (timeout, lost connection, 5xx) and the read since
+    /// shows no change: the server may still apply it, so it is neither failed nor done.
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
@@ -492,15 +574,36 @@ public protocol U3ChatLiveData: AnyObject {
     /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
     /// (`U3ChatLiveRetryDecision`); a refused route the engine no longer holds goes out as new (`attachment`).
     func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
+    /// The player opened the card of official notice `broadcastID` (`POST api/official/broadcast/{id}/click`, as the
+    /// mini-program counts it). Best effort: nothing is shown either way.
+    func noticeOpened(broadcastID: Int) async
+    /// New updates of the player's own reports (`GET api/v1/community/notifications`, unread `REPORT_*` rows), for the
+    /// 我的举报 entry of the system chat. nil = not read (signed out, read closed, no answer): no figure is shown.
+    func reportUnread() async -> Int?
+    /// The message request of this chat as the last page read said it; nil = the server did not say (as before).
+    func request(conversationID: Int) -> U3ChatLiveRequest?
+    /// 接受 (`accept`) or 拒绝 the message request of this chat: one request (`POST api/im/dm/request/accept|decline`).
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer
+    /// True when the current review record of a review card can be read here (signed in, the reader is there).
+    var offersReviewLog: Bool { get }
+    /// The current review record of task `taskID`, in the page's language (`chinese`).
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead
 }
 
 public extension U3ChatLiveData {
+    var offersReviewLog: Bool { false }
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead { .failed(reason: nil, retry: false) }
+    func request(conversationID: Int) -> U3ChatLiveRequest? { nil }
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer { .unavailable }
+    func noticeOpened(broadcastID: Int) async {}
+    func reportUnread() async -> Int? { nil }
     var viewerName: String? { nil }
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func remembered(conversationID: Int) -> U3ChatLiveMemory? { nil }
     func forget(conversationID: Int) {}
     func pollRefusal(conversationID: Int) -> String? { nil }
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool { false }
 }
 
 @MainActor
@@ -703,6 +806,8 @@ final class U3ChatLiveStore: ObservableObject {
         let at: Date
         /// nil: a text message.
         var attachment: U3ChatLiveAttachment? = nil
+        /// The server's sentence when it refused this message.
+        var reason: String? = nil
     }
 
     let conversationID: Int
@@ -724,8 +829,32 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var pendingPoll: U3ChatLivePendingPoll?
     /// The server's sentence for the last refused poll, for the form to show once.
     private(set) var pollRefusal: String?
+    /// The last vote or end that went out got no answer: the page says it is not confirmed, never that it failed.
+    private(set) var pollNotConfirmed = false
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
+    /// New updates of my reports as the server last said; nil = not known, no badge.
+    @Published private(set) var reportUnread: Int?
+    /// The message request as the last page read said it; nil = the server did not say.
+    @Published private(set) var request: U3ChatLiveRequest?
+    /// The review log sheet of a review result card, while it is open.
+    @Published private(set) var review: Review?
+    private var reviewEpoch = 0
+    /// 查看生成时记录 is drawn only where the record can be read.
+    var offersReviewLog: Bool { data?.offersReviewLog == true }
+
+    struct Review: Equatable {
+        enum Phase: Equatable {
+            case loading
+            case ready(U3ChatLiveReviewLog)
+            case failed(reason: String?, retry: Bool)
+        }
+        let taskID: Int
+        /// What the card said when it was sent: its title and lines (reason, what to do next and the task number).
+        let title: CheinCopy
+        let lines: [CheinCopy]
+        var phase: Phase
+    }
     @Published private(set) var muted = false
     @Published private(set) var ended = false
     /// The messages on screen are the ones held from before; the server has not answered for this visit yet.
@@ -808,8 +937,10 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// The line that replaces the composer, or nil.
     var readOnlyLine: CheinCopy? {
-        guard phase == .ready else { return nil }
-        if ended { return kind == .direct ? CheinCopy(zh: "这个组局已结束", en: "This meetup has ended") : CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only") }
+        // A chat the server reports closed is read only too: its composer and 打个招呼 could only fail silently.
+        let closed: Bool = phase == .failed(.closed)
+        guard phase == .ready || closed else { return nil }
+        if ended || closed { return kind == .direct ? CheinCopy(zh: "这个组局已结束", en: "This meetup has ended") : CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only") }
         if kind == .direct, blocked == true, blockedByMe != true {
             return CheinCopy(zh: "对方暂时不能接收你的消息", en: "They can't receive your messages right now")
         }
@@ -1145,7 +1276,7 @@ final class U3ChatLiveStore: ObservableObject {
         push()
         let answer = await withTimeout(localID) { await data.send(text: text, conversationID: self.conversationID) }
         guard current() else { return nil }
-        settle(localID, clientID: answer.clientID, result: answer.result)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason)
         return answer.result
     }
 
@@ -1178,7 +1309,7 @@ final class U3ChatLiveStore: ObservableObject {
         push()
         let answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
         guard current() else { return nil }
-        settle(localID, clientID: answer.clientID, result: answer.result)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason)
         return answer.result
     }
 
@@ -1210,7 +1341,7 @@ final class U3ChatLiveStore: ObservableObject {
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
         }
         guard current() else { return }
-        settle(localID, clientID: answer.clientID, result: answer.result, before: row.state)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason, before: row.state)
     }
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
@@ -1229,6 +1360,17 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
+
+    /// Why the server refused this message, in its own words, for the Chinese page. Nil without a short Chinese sentence:
+    /// a code, a raw error or an English text never shows.
+    func refusal(_ localID: String?) -> String? {
+        let row = localID == nil ? pending.last : pending.first { $0.localID == localID }
+        guard let row, row.state == .failed, let reason = row.reason?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let low = reason.lowercased()
+        guard reason.count <= 80, !low.contains("exception"), !low.contains("error"),
+              reason.unicodeScalars.contains(where: { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        return reason
+    }
 
     /// A failed row can go. For a refused attachment request the engine lets go of it first (`letGo`).
     func canDiscard(_ localID: String) -> Bool {
@@ -1276,8 +1418,13 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     /// `before`: the row's state before a retry. A retry never removes a row unless the server answered with it.
-    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, before: SendState? = nil) {
+    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, reason: String?, before: SendState? = nil) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
+        // A retry that never reached the server brings no sentence: the last refusal still stands.
+        switch result {
+        case .failed, .busy: pending[index].reason = reason ?? pending[index].reason
+        case .sent, .notConfirmed, .closed: pending[index].reason = nil
+        }
         if let clientID { pending[index].clientID = clientID }
         switch result {
         case .sent(let message):
@@ -1351,6 +1498,82 @@ final class U3ChatLiveStore: ObservableObject {
         return outcome
     }
 
+    /// The 我的举报 badge of the system chat, read again each time the page shows (after report-list too).
+    func readReportUnread() async {
+        guard let data, current() else { return }
+        let count: Int? = await data.reportUnread()
+        guard current() else { return }
+        reportUnread = count.flatMap { $0 >= 0 ? $0 : nil }
+    }
+
+    /// Counts one click of the notice whose card was just opened; only for the account that read it.
+    func noticeOpened(_ broadcastID: Int) {
+        guard let data, broadcastID > 0, current() else { return }
+        Task { @MainActor in await data.noticeOpened(broadcastID: broadcastID) }
+    }
+
+    /// 接受 or 拒绝 the message request. `busy` is taken at the tap, before anything is awaited, so a second tap sends
+    /// nothing. After the answer the page shows what the server reads back (accepted, gone or changed).
+    func decideRequest(accept: Bool, answered: @escaping @MainActor (U3ChatLiveRequestAnswer) -> Void) {
+        guard let data, kind == .direct, request == .incoming || box?.request == true, !busy, current() else { return }
+        busy = true
+        Task { @MainActor [weak self] in
+            let answer: U3ChatLiveRequestAnswer = await data.decideRequest(accept: accept, conversationID: self?.conversationID ?? 0)
+            guard let self else { return }
+            self.busy = false
+            guard self.current() else { answered(.signedOut); return }
+            var reread = false
+            switch answer {
+            case .done: reread = accept
+            case .refused(_, let changed): reread = changed
+            case .notConfirmed: reread = true
+            case .signedOut, .unavailable: reread = false
+            }
+            if answer == .done {
+                // The server took it: the bar goes at once; a re-read below shows the chat as the server keeps it.
+                self.request = U3ChatLiveRequest.none
+                self.box?.request = false
+            }
+            if reread { _ = await self.refreshLatest() }
+            answered(answer)
+        }
+    }
+
+    /// Opens the review log of a review result card and reads its current record once; nothing is written.
+    func openReview(taskID: Int, title: CheinCopy, lines: [CheinCopy], chinese: Bool) {
+        guard let data, data.offersReviewLog, taskID > 0, current() else { return }
+        review = Review(taskID: taskID, title: title, lines: lines, phase: .loading)
+        readReview(chinese: chinese)
+    }
+
+    /// 重试 only when the server's answer can still change (not for 403 or 404).
+    func retryReview(chinese: Bool) {
+        guard let open = review, case .failed(_, true) = open.phase else { return }
+        review?.phase = .loading
+        readReview(chinese: chinese)
+    }
+
+    func closeReview() {
+        reviewEpoch += 1
+        review = nil
+    }
+
+    private func readReview(chinese: Bool) {
+        guard let data, let open = review else { return }
+        reviewEpoch += 1
+        let epoch: Int = reviewEpoch
+        let task: Int = open.taskID
+        Task { @MainActor [weak self] in
+            let read: U3ChatLiveReviewRead = await data.reviewLog(taskID: task, chinese: chinese)
+            guard let self, epoch == self.reviewEpoch, self.review?.taskID == task, self.current() else { return }
+            switch read {
+            case .loaded(let log): self.review?.phase = .ready(log)
+            case .failed(let reason, let retry): self.review?.phase = .failed(reason: reason, retry: retry)
+            case .signedOut: self.closeReview()
+            }
+        }
+    }
+
     func hide() async -> U3ChatLiveOutcome {
         guard let data, allowed.hide, !busy, current() else { return .unavailable }
         busy = true
@@ -1396,10 +1619,14 @@ final class U3ChatLiveStore: ObservableObject {
               poll.open, poll.myOptionID == nil, poll.options.indices.contains(index), votesHere, !busy, current() else { return nil }
         let option = poll.options[index].id
         busy = true
+        pollNotConfirmed = false
         let fresh = await data.vote(optionID: option, messageID: messageID, conversationID: conversationID)
         busy = false
         guard current() else { return nil }
-        guard let fresh else { return false }
+        guard let fresh else {
+            pollNotConfirmed = data.pollNotConfirmed(messageID: messageID, conversationID: conversationID)
+            return false
+        }
         polls[messageID] = fresh
         // The server's vote, also when it is an earlier one that arrived (a second vote is refused): no error then.
         return fresh.myOptionID != nil
@@ -1410,10 +1637,14 @@ final class U3ChatLiveStore: ObservableObject {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canClose,
               poll.open, votesHere, !busy, current() else { return nil }
         busy = true
+        pollNotConfirmed = false
         let fresh = await data.closePoll(messageID: messageID, conversationID: conversationID)
         busy = false
         guard current() else { return nil }
-        guard let fresh else { return false }
+        guard let fresh else {
+            pollNotConfirmed = data.pollNotConfirmed(messageID: messageID, conversationID: conversationID)
+            return false
+        }
         polls[messageID] = fresh
         return !fresh.open
     }
@@ -1605,7 +1836,20 @@ final class U3ChatLiveStore: ObservableObject {
             case .place:
                 return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
             case .signup, .other:
-                return L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                bubble.opens = card.target
+                bubble.noticeID = card.broadcastID
+                bubble.reviewTask = card.reviewTask
+                // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
+                if let next = nextStep(card) {
+                    // The row splits its detail at the first line break, so the server's own text keeps none.
+                    bubble.detail = detail.map { (own: CheinCopy) -> CheinCopy in
+                        let zh: String = own.zh.replacingOccurrences(of: "\n", with: " ")
+                        let en: String = own.en.replacingOccurrences(of: "\n", with: " ")
+                        return CheinCopy(zh: zh + "\n" + next.zh, en: en + "\n" + next.en)
+                    } ?? next
+                }
+                return bubble
             }
         case .poll(let question):
             let who = message.sender.isMe ? "你" : (message.sender.name.isEmpty ? "有人" : message.sender.name)
@@ -1618,6 +1862,19 @@ final class U3ChatLiveStore: ObservableObject {
         case .unsupported:
             return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "请更新后查看这条消息", en: "Update the app to see this message"))
         }
+    }
+
+    /// The server's follow-up sentence and the task number it asks for, on one line; nil without either.
+    nonisolated static func nextStep(_ card: U3ChatLiveCard) -> CheinCopy? {
+        let follow: String = card.followUp?.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\n", with: " ") ?? ""
+        let number: Int? = card.taskNumber.flatMap { $0 > 0 ? $0 : nil }
+        guard !follow.isEmpty || number != nil else { return nil }
+        let zhTask: String = number.map { "任务编号 \($0)" } ?? ""
+        let enTask: String = number.map { "Task no. \($0)" } ?? ""
+        let zh: String = [follow, zhTask].filter { !$0.isEmpty }.joined(separator: " ")
+        let en: String = [follow, enTask].filter { !$0.isEmpty }.joined(separator: " ")
+        return CheinCopy(zh: zh, en: en)
     }
 
     /// A card the server sends without a title says what it is (QA-472). A sign-up to a theme carries only the theme's id;
@@ -1653,6 +1910,7 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// Writes the current values into the page's chat model.
     func push() {
+        if kind == .direct, let read = data?.request(conversationID: conversationID) { request = read }
         guard let box else { return }
         box.messages = bubbles()
         box.phase = modelPhase
@@ -1666,6 +1924,11 @@ final class U3ChatLiveStore: ObservableObject {
         case .system:
             box.peer = "sys"
         case .direct:
+            // The server's request state, when it said one: 接受 / 删除 for the recipient, 等待对方接受 for the sender.
+            if let request {
+                box.request = request == .incoming
+                box.gateSent = request == .waiting ? true : nil
+            }
             if let peer = conversation?.peerID, peer > 0 {
                 box.peer = "u\(peer)"
                 if let name = conversation?.title, !name.isEmpty { U3ChatLiveNames.table["u\(peer)"] = name }

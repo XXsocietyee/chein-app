@@ -50,7 +50,8 @@ public struct PlayKitSensorContinuity: Equatable {
     }
 }
 
-/// The only submit value is an actual measured magnetic bearing, after a continuous
+/// The submit value is the bearing of this run, measured or, after the compass failed, turned by hand
+/// (`PlayKitSensorStageModel.beginByHand`), after a continuous
 /// fresh, aligned hold. MP `isLowAccuracy`: iOS heading accuracy is not a reliability
 /// grade, so it never blocks alignment; `lowAccuracy` only drives the drift hint.
 /// MP `playkit-compass`: the heading is smoothed (`smoothHeading`, EMA 0.35, snaps on turns of 45° or more), a

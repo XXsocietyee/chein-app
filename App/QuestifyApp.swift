@@ -1,6 +1,7 @@
 import CheinApp
 import CheinRoute
 import CheinDesign
+import L02Discover
 import L15Account
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct QuestifyApp: App {
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()
+        UserDefaults.standard.removeObject(forKey: DeletedAccountLocalData.sharedParticipantsKey) // QA-535
         MyDataCopyCleanup.purge() // st-data-copy: no data-copy file survives a launch
         CheinAgeGateLive.install() // per-market AgePolicy, teen access off (phase 1)
         CheinRoutePrice.market = { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
@@ -46,6 +48,9 @@ struct QuestifyApp: App {
                 #endif
             }
             .onAppear { ColdStartSignpost.end() }
+            // Opens the start gate. Without it every `ColdStartAfterFirstFrame.waitUntilOpen()` waits for ever (QA-567): the
+            // blocked list, the US age question, location sharing, Live Activity observation.
+            .modifier(ColdStartDeferredLaunch())
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
@@ -159,6 +164,10 @@ final class AppSessionContainer: ObservableObject {
         }
         #endif
         session=(composition ?? RegionalLaunchConfiguration.composition).makeSession()
+        #if os(iOS)
+        // Sign-out / account switch: the account before leaves no notification and no badge count behind (privacy).
+        if composition == nil { session?.deliveredNotificationsClear = { await U3PushLocalClear.run() } }
+        #endif
     }
 }
 
@@ -465,6 +474,17 @@ extension MPParityRoute {
     }
 }
 
+/// A player's native 主页 on live data.
+@MainActor struct SessionMemberPage: View {
+    let memberID: Int
+    @Environment(\.cheinLang) private var lang
+    var body: some View {
+        L15AccountScreen(pageID: "user-profile", params: ["id": String(memberID)], lang: lang)
+            // The App host draws the back in this bar (`CheinSessionChrome`), or the stack's system back.
+            .environment(\.cheinPushedPage, true)
+    }
+}
+
 @MainActor private struct NativeSessionDestination: View {
     @ObservedObject var session: AppSession
     let path: String
@@ -583,14 +603,9 @@ extension MPParityRoute {
         case let member where member.hasPrefix("member-profile/"):
             if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
                 // PAGE-STANDARD (account): another player's 主页 is the native `user-profile` of the approved HTML, on
-                // live data (`L15AccountMemberLive`). A merchant subject still opens the public merchant home, as the
-                // old `pages/userinfo/userinfo` host did. The old screen (`SocialPublicProfileView`) stays in the code.
-                R9MerchantAwareProfileHost(session: session, memberID: id) {
-                    L15AccountScreen(pageID: "user-profile", params: ["id": String(id)], lang: lang)
-                        // The App host draws the back in this bar (`CheinSessionChrome`), or the stack's system back.
-                        .environment(\.cheinPushedPage, true)
-                }
-                .id(member)
+                // live data (`L15AccountMemberLive`), a merchant's too (QA-554: the shop page comes after 1.0).
+                SessionMemberPage(memberID: id)
+                    .id(member)
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }

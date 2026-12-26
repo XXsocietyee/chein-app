@@ -1,5 +1,6 @@
 import AuthenticationServices
 import CheinRoute
+import Combine
 import Foundation
 import L15Account
 import UIKit
@@ -20,9 +21,20 @@ import UIKit
     /// 帖文处置与申诉: one coordinator, access and last snapshot per sheet visit (SettingsPostGovernanceSheet's state).
     private var governance: (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)?
     private var governanceSnapshot: SquareGovernanceSnapshot?
+    /// 我的照片审核: the rows of the account's own list, and the watch that drops them and every preview at sign-out and
+    /// account change.
+    private var mediaRows: [Int64: OwnMediaAsset] = [:]
+    private var mediaWatch: AnyCancellable?
 
     init(session: AppSession) {
         self.session = session
+        mediaWatch = session.$account
+            .map { account in account.map { "\($0.id)|\($0.effectiveRole)" } }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.dropMediaPictures() }
+            }
     }
 
     var isSignedIn: Bool { session.isSignedIn }
@@ -40,6 +52,11 @@ import UIKit
             return session.makeInvoiceLaunchPresentation() != nil
         case "merchant-intro":
             return legalMarket != .unitedStates
+        case "marketing":
+            // A guest is asked to sign in; a member needs the consent reader (China only), or the page could only fail.
+            guard legalMarket != .unitedStates else { return false }
+            guard let context = session.currentRuntimeDependencyContext else { return true }
+            return session.composition.selectedMerchantMarketingConsentApproval(context) != nil
         default:
             return Self.helpAvailable(route, session: session)
         }
@@ -88,7 +105,10 @@ import UIKit
         let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
         let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+        // Read after the waits: another account may be signed in by now, and the name may have arrived meanwhile.
+        guard let current = session.account, current.id == account.id else { return nil }
+        let name = current.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar, nickname: name.isEmpty ? nil : name)
     }
 
     private func passportLevel() async -> Int? {
@@ -104,8 +124,9 @@ import UIKit
         return try? RoamPassportHome(records: records).stamps
     }
 
+    /// In the language chosen in the app, not the phone's (`cheinLiveText`), as the neighbouring adapters.
     private func text(_ key: String) -> String {
-        appLocalized(String.LocalizationValue(key), locale: .current)
+        cheinLiveText(String.LocalizationValue(key))
     }
 
     // MARK: 设置
@@ -172,13 +193,19 @@ import UIKit
 
     // MARK: 关于
 
+    func settingsAboutNow() -> L15SettingsAbout? { about(filing: nil) }
+
     func settingsAbout() async -> L15SettingsAbout {
-        let info = SettingsAppInformation.current()
         let owner = session.account?.id
         var filing: String?
         if let raw = try? await session.squareReader.aigcFilingNumber(), session.account?.id == owner {
             filing = AIGCDisclosure.filingNumber(raw)
         }
+        return about(filing: filing)
+    }
+
+    private func about(filing: String?) -> L15SettingsAbout {
+        let info = SettingsAppInformation.current()
         return L15SettingsAbout(
             version: info.version,
             build: info.build,
@@ -247,6 +274,12 @@ import UIKit
         return .failed(message: state.error.map { text($0) } ?? text("compliance.unavailable"))
     }
 
+    /// `AccountComplianceService.setMarketing` asks `marketing-consents/result` before it sends anything. The server does not
+    /// have that route, so no change ever leaves the phone; the page is read only until the route is live.
+    var settingsMarketingWritable: Bool {
+        ShezhiMarketingIndexPageModel.routeIsLive(ShezhiMarketingIndexPageModel.resultPath)
+    }
+
     func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite {
         guard let coordinator = session.accountComplianceCoordinator,
               let row = coordinator.state.marketing.first(where: { $0.id == merchantID }) else {
@@ -261,7 +294,8 @@ import UIKit
         if let error = state.error {
             return .failed(message: text(error))
         }
-        guard state.marketingLoaded else {
+        // Saved only when the server's list holds the new value: a write that never started changes nothing and sets no error.
+        guard state.marketingLoaded, let saved = state.marketing.first(where: { $0.id == merchantID }), saved.value(channel) == on else {
             return .failed(message: text("compliance.unavailable"))
         }
         return .saved(Self.merchants(state))
@@ -326,11 +360,13 @@ import UIKit
             && ((try? session.roamExperienceReader.history())?.compactMap(\.serverSessionID).last).map { $0 > 0 } == true
         return L15SettingsPrivacy(homeCity: homeCity, nearby: nearby, roam: roam,
                                   homeCityReadFailed: homeCityReadFailed,
-                                  nearbyReadFailed: nearby == nil && hasRoamSession)
+                                  nearbyReadFailed: nearby == nil && hasRoamSession,
+                                  roamCollecting: SessionBackgroundLocationTracker.shared.ledger.activePurposes.contains(.roam))
     }
 
     func privacySetHomeCity(_ on: Bool) async -> Bool? {
         guard let coordinator = session.accountComplianceCoordinator else { return nil }
+        await settleLocationWrite(.homeCityLocation)
         do {
             if on {
                 _ = try await coordinator.recordHomeCityLocationAgree()
@@ -343,6 +379,16 @@ import UIKit
         }
     }
 
+    /// A location write whose answer was lost stays in the compliance journal, and the journal refuses every later 撤回 of
+    /// the same kind: the switch could not be turned off any more. The server's latest record tells which of the two it
+    /// was, so read it once and close the entry. Nothing is written here; if neither fits, the entry stays.
+    private func settleLocationWrite(_ subject: ComplianceSubject) async {
+        guard let (service, scope) = session.complianceSignupContext(),
+              let pending = try? service.unresolved(subject.operation, session: scope), pending.operation == subject.operation else { return }
+        if (try? await service.reconcileConsent(subject, event: .revoke, session: scope)) != nil { return }
+        _ = try? await service.reconcileConsent(subject, event: .agree, session: scope)
+    }
+
     func privacyDisableNearby() async -> Bool {
         let outcome: RoamPresenceDisableOutcome = await session.disableRoamPresenceVisibility()
         return outcome == .disabled
@@ -350,8 +396,14 @@ import UIKit
 
     func privacyWithdrawRoam() async -> Bool {
         guard let coordinator = session.accountComplianceCoordinator else { return false }
+        await settleLocationWrite(.roamLocation)
         await coordinator.revokeRoam(explicitlyConfirmed: true)
         return coordinator.state.roamCleanup == .complete
+    }
+
+    var privacyMediaOffered: Bool {
+        let reader = session.ownMediaReader
+        return reader.isSignedIn && reader.isAvailable
     }
 
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage> {
@@ -362,6 +414,8 @@ import UIKit
         let before: Int64? = cursor.flatMap { Int64($0) }
         do {
             let page: OwnMediaPage = try await reader.page(before: before)
+            session.noteOwnMediaListed(page.rows, before: before)
+            for row in page.rows { mediaRows[row.id] = row }
             let items: [L15SettingsMedia] = page.rows.map { row in
                 let status: L15SettingsMediaStatus
                 switch row.reviewState {
@@ -388,6 +442,20 @@ import UIKit
         }
     }
 
+    /// The small picture of one own photo; nil draws the neutral symbol. Asked for only by a row on screen.
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture? {
+        guard let number = Int64(id), let row = mediaRows[number], row.mediaType == .image,
+              let picture = await session.ownMediaThumbnail(row, currentAsset: { [weak self] in self?.mediaRows[number] }) else { return nil }
+        return L15SettingsMediaPicture(data: picture.jpeg, until: picture.until)
+    }
+
+    private func dropMediaPictures() {
+        mediaRows = [:]
+        session.composition.dropOwnMediaImagePreviews()
+        // A picture that is on screen goes too.
+        NotificationCenter.default.post(name: L15SettingsMediaPicture.dropped, object: nil)
+    }
+
     // MARK: 账号注销
 
     /// AccountComplianceSheet .cancellation: read the 账号注销须知, then the coordinator's status,
@@ -404,6 +472,14 @@ import UIKit
         let model = ComplianceViewModel(coordinator, isDeregistration: true)
         // st-wechat-reconfirm: WECHAT_APP is offered only when WeChat is installed and the SDK is configured.
         model.proofMethods = AccountDeleteProofMethod.thisPhone(weChatAppReady: session.accountDeleteWeChatReconfirm.isAvailable)
+        // deletion-1226: the page's own sender, on the app's transport (the same route gates).
+        model.contractSender = ComplianceViewModel.ContractSender(
+            baseURL: { [weak session] in session?.regionalConfiguration?.apiConfiguration?.baseURL },
+            token: { [weak session] in session?.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil } },
+            send: { [weak session] request in
+                guard let transport = session?.runtimeHTTPTransport else { throw APIError.invalidRequest }
+                return try await transport.send(request)
+            })
         deregisterModel = model
         guard let intent = model.cancellationIntent() else {
             coordinator.noteSignedOut()
@@ -494,6 +570,8 @@ import UIKit
             return .failed(message: text("compliance.unavailable"))
         }
         var stillOpen: () -> Bool = { true }
+        // An earlier application whose answer was lost: ask the server where it stands instead of refusing for good.
+        if coordinator.state.step == .unknown { return await deregisterLookup() }
         if coordinator.state.step == .notice {
             guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
             await model.precheckOnContract(documentRead: true, explicitAgreement: true,
@@ -545,10 +623,25 @@ import UIKit
         await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent,
                                     stillOpen: stillOpen)
         let step = coordinator.state.step
+        // No answer to the application: the server's status says whether it arrived.
+        if step == .unknown { return await deregisterLookup() }
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
         }
+        // Nothing was submitted (the agreement was not recorded, or the request never went out): say so.
+        if [ComplianceStep.notice, .verify, .review].contains(step) {
+            return .failed(message: text("fixr3.deregister.applyFailed"))
+        }
         return stage(coordinator)
+    }
+
+    /// After a lost answer: the server's status. Still the form means that nothing was submitted, and the page says so.
+    private func deregisterLookup() async -> L15SettingsDeregisterStage {
+        let stage = await deregisterStatus()
+        switch stage {
+        case .form, .formViaWeChat: return .failed(message: text("fixr3.deregister.applyFailed"))
+        default: return stage
+        }
     }
 
     /// st-wechat-reconfirm: the delete page closed. The WeChat confirmation ends; a later code finds the page gone.
@@ -556,6 +649,14 @@ import UIKit
         deregisterPageOpen = false
         deregisterPage = UUID()
         session.accountDeleteWeChatReconfirm.cancel()
+    }
+
+    func deregisterResumed() -> Bool {
+        guard session.isSignedIn, let coordinator = session.accountComplianceCoordinator, let model = deregisterModel,
+              model.cancellationIntent() != nil, !coordinator.state.busy, coordinator.state.status != nil,
+              coordinator.state.step == .notice || coordinator.state.step == .verify else { return false }
+        deregisterPage = UUID(); deregisterPageOpen = true
+        return true
     }
 
     /// One WeChat confirmation. While it runs, coming back to the app without a reply ends it as cancelled after
@@ -609,7 +710,7 @@ import UIKit
             return .blocked(reasons: state.status?.blockers ?? [])
         case .pending:
             let raw = state.status?.executeAfter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return .pending(executeAfter: raw.isEmpty ? "—" : raw, ended: coordinator.coolingOffHasPassed(now: Date()))
+            return .pending(executeAfter: Self.executeAfterText(raw), ended: coordinator.coolingOffHasPassed(now: Date()))
         case .completed:
             return .completed
         case .freshLogin:
@@ -621,6 +722,19 @@ import UIKit
         case .idle, .unknown:
             return .failed(message: state.error.map { text($0) } ?? text("compliance.status.unconfirmed"))
         }
+    }
+}
+
+extension L15SettingsLive {
+    /// 预计执行时间 as the page writes it, in China time (a day the server keeps); — when the server sent nothing readable.
+    static func executeAfterText(_ raw: String) -> String {
+        guard let at = DeregistrationStatusRules.timestamp(raw) else { return "—" }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "en_US_POSIX")
+        out.calendar = Calendar(identifier: .gregorian)
+        out.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        out.dateFormat = "yyyy-MM-dd HH:mm"
+        return out.string(from: at)
     }
 }
 
@@ -672,7 +786,7 @@ extension L15SettingsLive {
         } catch SquareGovernanceFailure.unknown, SquareGovernanceFailure.outcomeLocked {
             return .unconfirmed(message: text("mpd.postGov.unconfirmed"))
         } catch SquareGovernanceFailure.appealRefused(let message) {
-            if let message, Locale.current.language.languageCode?.identifier == "zh" { return .failed(message: message) }
+            if let message, cheinLiveIsChinese { return .failed(message: message) }
             return .failed(message: text("mpd.postGov.submitFailed"))
         } catch {
             return .failed(message: text("mpd.postGov.submitFailed"))

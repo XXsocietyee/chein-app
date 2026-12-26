@@ -21,6 +21,19 @@ import Foundation
     func contains(_ key: String) throws -> Bool
     func insert(_ key: String) throws
     func remove(_ key: String) throws
+    /// When a party reply left and the status its row had then. Nil when none was kept (an older lock).
+    func stamp(_ key: String) -> OfficialActionLockStamp?
+    func setStamp(_ value: OfficialActionLockStamp?, for key: String)
+}
+public extension OfficialActionLockStore {
+    func stamp(_ key: String) -> OfficialActionLockStamp? { nil }
+    func setStamp(_ value: OfficialActionLockStamp?, for key: String) {}
+}
+/// A party reply's send time and the row status the review saw. Metadata only; kept beside the lock across restarts.
+public struct OfficialActionLockStamp: Codable, Equatable {
+    public let sentAt: Date
+    public let status: String?
+    public init(sentAt: Date, status: String?) { self.sentAt = sentAt; self.status = status }
 }
 /// Metadata only, no draft, names, location, reason, token, or recipient list on disk.
 /// Inject an app-private URL. Corrupt/unreadable files fail closed. Never erase on sign-out.
@@ -34,7 +47,28 @@ import Foundation
     }
     public func contains(_ key: String) throws -> Bool { try load().contains(key) }
     public func insert(_ key: String) throws { var values = try load(); values.insert(key); try save(values) }
-    public func remove(_ key: String) throws { var values = try load(); values.remove(key); try save(values) }
+    public func remove(_ key: String) throws {
+        var values = try load(); values.remove(key); try save(values)
+        setStamp(nil, for: key)
+    }
+    /// Stamps live in a sibling file; an unreadable one reads as no stamp, so its lock stays (fail closed).
+    private var stampURL: URL { url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-sent.json") }
+    private func stamps() -> [String: OfficialActionLockStamp] {
+        guard let data = try? Data(contentsOf: stampURL) else { return [:] }
+        return (try? JSONDecoder().decode([String: OfficialActionLockStamp].self, from: data)) ?? [:]
+    }
+    public func stamp(_ key: String) -> OfficialActionLockStamp? { stamps()[key] }
+    public func setStamp(_ value: OfficialActionLockStamp?, for key: String) {
+        var all = stamps()
+        guard all[key] != value else { return }
+        all[key] = value
+        guard let data = try? JSONEncoder().encode(all) else { return }
+        #if os(iOS)
+        try? data.write(to: stampURL, options: [.atomic, .completeFileProtection])
+        #else
+        try? data.write(to: stampURL, options: .atomic)
+        #endif
+    }
     private func save(_ values: Set<String>) throws {
         do {
             #if os(iOS)
@@ -147,6 +181,10 @@ public enum OfficialActionState: Equatable { case idle, reviewing, checking, sub
                   access.identity == review.snapshot.identity, access.enabled, !Task.isCancelled else { throw OfficialActionFailure.stale }
             guard !(try locks.contains(lock)) else { throw OfficialActionFailure.locked }
             try locks.insert(lock) // Durable BEFORE any dispatch; failure means zero requests.
+            if case .respond = review.command {
+                // allin7 organizer (5): when it left and what the row said, for `settleParties` (also after a restart).
+                locks.setStamp(OfficialActionLockStamp(sentAt: now(), status: review.snapshot.invite?.status), for: lock)
+            }
         } catch { pending = nil; state = .rejected; throw error }
         pending = nil; state = .submitting
         do {
@@ -188,6 +226,40 @@ public enum OfficialActionState: Equatable { case idle, reviewing, checking, sub
             throw error
         }
     }
+    /// How long after a party reply an inbox read must begin before an unchanged row may free its lock.
+    public static let partySettleDelay: TimeInterval = 120
+
+    /// allin7 organizer (5): after an inbox read that began at `readStartedAt`, the lock of a party reply without a proving
+    /// answer ends when the party's row shows another status than the reply saw (the server settled it), or when the row is
+    /// unchanged and the read began at least `partySettleDelay` after the reply left (a late reply no longer arrives; the
+    /// page then offers only what the server row allows). A lock without a stamp (an older build) is stamped now with the
+    /// row's status, so it follows the same rule from this read on. A row the read did not return keeps its lock.
+    /// Returns the party ids whose lock ended.
+    @discardableResult
+    public func settleParties(_ rows: [OfficialPartyInvite], readStartedAt: Date) -> Set<Int> {
+        guard !busy, let identity = access.identity else { return [] }
+        var freed: Set<Int> = []
+        for row in rows where row.id > 0 {
+            let lock = key(.respond(partyID: row.id, type: row.partyType ?? "", action: .accept, reason: nil), identity)
+            guard (try? locks.contains(lock)) == true else { continue }
+            guard let stamp = locks.stamp(lock) else {
+                locks.setStamp(OfficialActionLockStamp(sentAt: readStartedAt, status: row.status), for: lock)
+                continue
+            }
+            let changed = row.status != stamp.status
+            let quiet = readStartedAt.timeIntervalSince(stamp.sentAt) >= Self.partySettleDelay
+            guard changed || quiet else { continue }
+            do {
+                try locks.remove(lock)
+                locks.setStamp(nil, for: lock)
+                freed.insert(row.id)
+            } catch {
+                continue
+            }
+        }
+        return freed
+    }
+
     private static func matches(_ receipt: OfficialActionReceipt, command: OfficialActionCommand) -> Bool {
         switch (command, receipt) {
         case (.publish, .published(let id)), (.broadcast, .broadcastSubmitted(let id)): return id > 0

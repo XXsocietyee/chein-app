@@ -423,4 +423,45 @@ import FoundationNetworking
         XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
         h.transport.info["omsTicketList"] = nil; XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
     }
+    // Place zone (plan us-event-timezone-20261224): `timezone` only when the App sets it; the times stay China text.
+    func testEditWithoutAZoneSendsNoZoneKey() throws {
+        let h = try ActivityEditHarness(); let body = try h.draft().body(session: h.session)
+        XCTAssertNil(body["timezone"])
+    }
+    func testEditWithAZoneSendsItBesideTheChinaTimes() throws {
+        let h = try ActivityEditHarness(); var draft = try h.draft()
+        draft.timezone = "America/Los_Angeles"
+        let body = try draft.body(session: h.session)
+        XCTAssertEqual(body["timezone"], .string("America/Los_Angeles"))
+        XCTAssertEqual(body["startDate"], .string("2030-01-01 09:00:00"))
+    }
+    func testTheSameZoneAloneIsNoChangeAndANewZoneIs() throws {
+        let h = try ActivityEditHarness()
+        h.transport.info["timezone"] = .string("America/Los_Angeles")
+        var same = ActivityEditingDraft(source: try ActivityEditingSnapshot(id: 41, value: .object(h.transport.info), session: h.session))
+        same.timezone = "America/Los_Angeles"
+        XCTAssertFalse(same.changed)
+        var moved = same; moved.timezone = "America/New_York"
+        XCTAssertTrue(moved.changed)
+    }
+    func testALockedEventCannotChangeItsZone() throws {
+        let h = try ActivityEditHarness()
+        h.transport.info["timeLocationLocked"] = .bool(true)
+        var draft = try h.draft(); draft.timezone = "America/Los_Angeles"
+        XCTAssertThrowsError(try draft.body(session: h.session))
+    }
+    func testPublishLeavesTheZoneOutUnlessSet() throws {
+        var draft = ActivityPublishDraft()
+        draft.name = "Night walk"; draft.description = "By the river"; draft.coverURL = "https://media.example/c.jpg"
+        draft.addressName = "Bund"; draft.start = "2030-01-05 19:00"; draft.end = "2030-01-05 21:00"; draft.categoryIDs = [3]
+        var ticket = ActivityPublishTicket(); ticket.name = "Standard"; ticket.price = "0"; ticket.stock = "20"; draft.tickets = [ticket]
+        let before = try draft.wire()
+        XCTAssertNil(before["timezone"])
+        draft.timezone = "America/Los_Angeles"
+        var after = try draft.wire()
+        XCTAssertEqual(after.removeValue(forKey: "timezone"), .string("America/Los_Angeles"))
+        XCTAssertEqual(after, before)
+        let encoded = try JSONEncoder().encode(ActivityPublishDraft())
+        XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("timezone"))
+    }
 }

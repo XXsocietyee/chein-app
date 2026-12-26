@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// The second line of a failed state on the channel, chat, post and people pages (ui-3 with review, 12-24 11:07):
 /// one sentence, used by every L06 error state. The discover pages keep their own line (`A1.error`).
@@ -109,12 +110,18 @@ struct L06StateBox: View {
     }
 }
 
-/// `ui.offline()` banner: red 14 % capsule with wifi.slash over cached content.
+/// `ui.offline()` banner: red 14 % capsule with wifi.slash over cached content. QA-598: not under the app's own 当前离线
+/// bar, which says the same.
 @MainActor
 struct L06OfflineBanner: View {
     var text = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing saved content")
+    @Environment(\.cheinTopBanner) private var appOfflineBar
 
     var body: some View {
+        if appOfflineBar == nil { bar }
+    }
+
+    private var bar: some View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "wifi.slash")
                 .font(.chein(.subhead, weight: .semibold))

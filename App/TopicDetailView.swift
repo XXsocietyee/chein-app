@@ -737,7 +737,7 @@ struct TopicDetailView: View {
             ))
         }
         if value.productType == 2 {
-            let validDays = TopicXcxStatRules.freeExploreValidDays(endDate: value.endDate)
+            let validDays = PlaceTimeLive.validDays(value) ?? TopicXcxStatRules.freeExploreValidDays(endDate: value.endDate)
             if validDays > 0 {
                 items.append(TopicStatCellItem(
                     id: "valid",
@@ -1422,7 +1422,7 @@ struct TopicDetailView: View {
                     sessionLayout {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(verbatim: ticket.name).font(.headline).foregroundStyle(.primary)
-                            if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
+                            if let session = PlaceTimeLive.sessionTime(PlaceTimeLive.fields(ticket.placeTime, parent: value.placeTime), start: ticket.startTime, end: ticket.endTime) ?? TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
                                 Text(verbatim: session).font(.subheadline).foregroundStyle(.secondary)
                             } else {
                                 if let start = ticket.startTime { LabeledContent("topic.start", value: start) }

@@ -13,6 +13,13 @@ import CheinRoute
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
 }
 
+@MainActor private final class ClosedSettle: L05JourneySettleData {
+    let l05SettleAccountEpoch = 0
+    let l05SettleReadAgain = 0
+    let l05ReadsRuns = false
+    func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
+}
+
 /// With the settle provider a hosted journey-settle is the live page (it reads its own link ids); without it the
 /// page stays on missing-param as before. The other journey pages are unchanged by it.
 @MainActor @Test func settleIsTheLivePageOnlyWithTheSettleProvider() {
@@ -101,6 +108,17 @@ struct JourneySettleLiveTests {
         #expect(JourneySettleLivePage.kicker(L05SettleContent(dateText: "12月10日")).zh == "12月10日")
     }
 
+    @Test func aDayReadsAsInTheApprovedPage() {
+        #expect(L05Day.copy("2026.12.10", thisYear: 2026) == CheinCopy(zh: "12月10日", en: "Dec 10"))
+        #expect(L05Day.copy("2026.01.03 09:05", thisYear: 2026) == CheinCopy(zh: "1月3日 09:05", en: "Jan 3 09:05"))
+        #expect(L05Day.copy("2025.12.10", thisYear: 2026) == CheinCopy(zh: "2025年12月10日", en: "Dec 10, 2025"))
+        // Anything else is shown as it came.
+        #expect(L05Day.copy("12月10日", thisYear: 2026)?.zh == "12月10日")
+        #expect(L05Day.copy("2026.13.10", thisYear: 2026)?.zh == "2026.13.10")
+        #expect(L05Day.copy("  ") == nil)
+        #expect(L05Day.short("2026.12.10")?.zh == "12.10")
+    }
+
     @Test func ratingNeedsStarsThenALine() {
         #expect(L05SettleReview(stars: 0, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)
         #expect(L05SettleReview(stars: 6, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)
@@ -121,6 +139,16 @@ struct JourneySettleLiveTests {
         #expect(top?.2.id == "c")
         #expect(L05SettleRankBoard.podium([row("a", 1), row("b", 2)]) == nil)
         #expect(L05SettleRankBoard.podium([row("a", 1), row("b", nil), row("c", 3)]) == nil)
+    }
+
+    @Test func aSharedPlaceKeepsBothPlayers() {
+        func row(_ id: String, _ place: Int?) -> L05SettleRankEntry {
+            L05SettleRankEntry(id: id, place: place, name: id, avatarURL: nil, score: "1", mine: false)
+        }
+        let tied = [row("a", 1), row("b", 2), row("c", 3), row("d", 3), row("e", 5)]
+        #expect(L05SettleRankBoard.below(tied).map(\.id) == ["d", "e"])
+        // No podium: every row is in the list.
+        #expect(L05SettleRankBoard.below([row("a", 1), row("b", 1)]).map(\.id) == ["a", "b"])
     }
 
     // Review 12-24 (ui-1)
@@ -200,6 +228,54 @@ struct JourneySettleLiveTests {
         for (n, ending) in cases {
             #expect(L05Ordinal.suffix(n) == ending, "\(n)")
         }
+    }
+
+    @Test func onlyAnUnfinishedRunCanBePulledAgain() {
+        typealias Page = JourneySettleLivePage
+        #expect(Page.waitsForResult(.notFinished))
+        // The pull stays while its own read runs.
+        #expect(Page.waitsForResult(.loading))
+        // The error has its own 重新加载; the others change nothing by reading again.
+        #expect(!Page.waitsForResult(.failed))
+        #expect(!Page.waitsForResult(.missing))
+        #expect(!Page.waitsForResult(.gone))
+        #expect(!Page.waitsForResult(.signedOut))
+    }
+
+    /// Outside the China market the build has no journey read: the pages say so instead of offering a retry.
+    @Test func aBuildWithoutTheReadHasNoRetry() {
+        CheinData.reset()
+        #expect(!L05JourneyLive.runsClosed)
+        CheinData.register(L05JourneySettleData.self, StubSettle())
+        #expect(!L05JourneyLive.runsClosed)
+        CheinData.register(L05JourneySettleData.self, ClosedSettle())
+        #expect(L05JourneyLive.runsClosed)
+        CheinData.reset()
+        #expect(JourneyPromoPage.failedState("unavailable") == "unavailable")
+        #expect(JourneyPromoPage.failedState(L05JourneyNoPermission) == "error")
+        #expect(JourneyPromoPage.failedState(L05JourneySignedOut) == "signed-out")
+        #expect(JourneyPromoPage.failedState("network") == "error")
+        #expect(JourneySettleLivePage.htmlState(.unavailable, step: .normal, rate: .idle) == "error")
+    }
+
+    /// A pull whose read fails keeps 这一局还没结束; a first read that fails is still the error page.
+    @Test func aFailedPullKeepsTheUnfinishedPage() {
+        typealias Page = JourneySettleLivePage
+        #expect(Page.shown(.failed, unfinished: true) == .notFinished)
+        #expect(Page.shown(.loading, unfinished: true) == .notFinished)
+        #expect(Page.shown(.failed, unfinished: false) == .failed)
+        #expect(Page.shown(.loading, unfinished: false) == .loading)
+        // Every real answer replaces the page.
+        let ready = L05SettleLive.ready(L05SettleContent(title: "外滩夜行"))
+        for answer in [ready, .signedOut, .gone, .missing, .notFinished] {
+            #expect(Page.shown(answer, unfinished: true) == answer)
+        }
+    }
+
+    @Test func noWayInToABoardThatCannotBeRead() {
+        #expect(!JourneySettleLivePage.hasBoard(L05SettleRank()))
+        #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.everyone], scope: .everyone)))
+        #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.team], scope: .team)))
     }
 
     @Test func periodOnlyForEveryone() {

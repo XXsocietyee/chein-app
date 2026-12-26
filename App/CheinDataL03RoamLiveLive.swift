@@ -23,6 +23,8 @@ import QuestifyCore
     /// The nearby coordinator that read the shown teams: `apply` must review against the same rows.
     private var nearbyCoordinator: NearbyTeamCoordinator?
     private var nearbyOwner: String?
+    /// Counts the nearby reads: only the newest one may become the rows `apply` checks against.
+    private var nearbyRead = 0
 
     init(session: AppSession) {
         self.session = session
@@ -57,6 +59,13 @@ import QuestifyCore
         }
     }
 
+    /// A read that threw. `.loading` only when the page that asked has left (its task is cancelled; it asks again when it
+    /// is back). The transports also throw `CancellationError` when the session changed under a page that is still on
+    /// screen (`AppCompositionRoot`): nothing asks again there, so that is a failure with 重试.
+    private static func unanswered<Value: Sendable>() -> CheinLoad<Value> {
+        Task.isCancelled ? .loading : .failed(message: "")
+    }
+
     // MARK: official routes
 
     func officialRoutes() async -> CheinLoad<[L03LiveRoute]> {
@@ -65,10 +74,8 @@ import QuestifyCore
             let rows: [OfficialRoute] = try await reader.list()
             if rows.isEmpty { return .empty }
             return .loaded(rows.map { Self.route($0) })
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -90,12 +97,10 @@ import QuestifyCore
                 )
             }
             return .loaded(L03LiveRouteDetail(route: Self.route(detail.route), stops: stops))
-        } catch is CancellationError {
-            return .loading
         } catch OfficialRouteReader.Failure.notFound {
             return .empty
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -122,10 +127,8 @@ import QuestifyCore
             let newest: [RoamHistoryRecord] = records.sorted { $0.ts > $1.ts }
             let rows: [L03LivePast] = newest.prefix(10).map { Self.past($0) }
             return rows.isEmpty ? .empty : .loaded(rows)
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -176,22 +179,38 @@ import QuestifyCore
         let radius: Int = min(max(radiusMeters, 100), 20_000)
         do {
             let rows: [RoamPlace] = try await reader.roamPlaces(radiusM: radius)
-            let places: [L03LivePlace] = rows.filter { $0.isSupported && !$0.isDemoBrowse }.map { place in
-                L03LivePlace(
+            var seen: Set<Int> = []
+            let places: [L03LivePlace] = rows.filter { $0.isSupported && !$0.isDemoBrowse && seen.insert($0.id).inserted }.map { place in
+                let about: String? = place.type == 2 ? place.merchantDescriptionText : place.description
+                return L03LivePlace(
                     id: String(place.id),
                     name: place.name,
                     isShop: place.type == 2,
                     address: place.address ?? "",
                     found: place.found == true,
-                    pendingRedeem: place.pendingRedeem == true
+                    pendingRedeem: place.pendingRedeem == true,
+                    latitude: place.coordinate?.latitude,
+                    longitude: place.coordinate?.longitude,
+                    photo: RoamPOIMediaPresentation.sanitizeHTTPSURL(place.coverImage) ?? "",
+                    tags: Self.tags(place.tags),
+                    summary: (about ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 )
             }
             return places.isEmpty ? .empty : .loaded(places)
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
+    }
+
+    /// `/roam/pois` sends the tags as a JSON list or a comma list; the shared decoder splits both on the commas, so the
+    /// brackets and quotes of the first kind are taken off here (as `RoamCityGuide` and the old map card do).
+    private static func tags(_ raw: [String]) -> [String] {
+        var out: [String] = []
+        for part in raw {
+            let tag = part.trimmingCharacters(in: CharacterSet(charactersIn: "[]\"'“” "))
+            if !tag.isEmpty, !out.contains(tag) { out.append(tag) }
+        }
+        return out
     }
 
     // MARK: nearby teams
@@ -215,6 +234,8 @@ import QuestifyCore
     /// and says so; every refusal before the request names its reason instead of an empty failure.
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby> {
         guard let session else { return .failed(message: text("nearby.unconfigured")) }
+        nearbyRead += 1
+        let read = nearbyRead
         let coordinator: NearbyTeamCoordinator = session.makeNearbyTeamCoordinator()
         coordinator.bind(session.nearbyTeamSession)
         guard coordinator.authenticated else {
@@ -241,8 +262,13 @@ import QuestifyCore
         if let key = coordinator.messageKey {
             return .failed(message: coordinator.serverMessage.isEmpty ? text(key) : coordinator.serverMessage)
         }
-        nearbyCoordinator = coordinator
-        nearbyOwner = session.teamViewIdentity
+        // The coordinator keeps quiet about a dropped read; without its context there was no answer, not zero teams.
+        guard coordinator.context == query else { return Self.unanswered() }
+        // Two quick radius picks: the slower, older read must not replace the teams of the newer one on screen.
+        if read == nearbyRead {
+            nearbyCoordinator = coordinator
+            nearbyOwner = session.teamViewIdentity
+        }
         let teams: [L03LiveTeam] = coordinator.teams.map { Self.team($0) }
         return .loaded(L03LiveNearby(
             latitude: latitude,
@@ -253,7 +279,9 @@ import QuestifyCore
         ))
     }
 
-    func applyToTeam(id: String) async -> L03JoinResult {
+    func applyToTeam(id: String) async -> L03JoinResult { await applyToTeam(id: id, note: "") }
+
+    func applyToTeam(id: String, note: String) async -> L03JoinResult {
         guard let session, session.account != nil else { return .signIn }
         guard let raw = Int(id), raw > 0,
               let coordinator = nearbyCoordinator, nearbyOwner == session.teamViewIdentity else {
@@ -263,8 +291,8 @@ import QuestifyCore
         guard let team = coordinator.teams.first(where: { $0.id == teamID }) else { return .failed(message: "") }
         if team.viewerStatus == .none && !team.viewerHasTicket { return .needsTicket }
         let action = NearbyTeamAction.apply(teamID)
-        coordinator.prepare(action)
-        guard let review = coordinator.review else { return .failed(message: "") }
+        coordinator.prepare(action, note: note.isEmpty ? nil : note)
+        guard let review = coordinator.review else { return .failed(message: unconfirmed(coordinator)) }
         await coordinator.confirm(review)
         switch coordinator.messageKey {
         case "nearby.acknowledged", "nearby.simulated":
@@ -273,7 +301,7 @@ import QuestifyCore
             return .signIn
         default:
             if coordinator.errorCode == "TICKET_REQUIRED" { return .needsTicket }
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
     }
 
@@ -293,7 +321,7 @@ import QuestifyCore
         }
         coordinator.prepare(.withdraw(teamID))
         guard let review = coordinator.review else {
-            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: "")
+            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: unconfirmed(coordinator))
         }
         guard coordinator.canSubmit else {
             coordinator.cancelReview()
@@ -306,8 +334,14 @@ import QuestifyCore
         case "nearby.signIn":
             return .signIn
         default:
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
+    }
+
+    /// Sent, but no answer came: the page says so (`nearby.unknown`) instead of 申请发送失败 / 撤回失败. Empty when the
+    /// outcome is known.
+    private func unconfirmed(_ coordinator: NearbyTeamCoordinator) -> String {
+        coordinator.uncertain ? text("nearby.unknown") : ""
     }
 
     private static func team(_ team: NearbyTeam) -> L03LiveTeam {
@@ -345,7 +379,9 @@ import QuestifyCore
             longitude: team.longitude,
             status: status(team),
             // 去买这场的票: the team's activity, as the L10 nearby rows pass it (0 or absent = none).
-            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil }
+            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil },
+            joined: team.reportedJoinedCount,
+            seats: team.reportedMaxMembers
         )
     }
 
