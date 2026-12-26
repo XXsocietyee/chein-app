@@ -231,5 +231,16 @@ class FollowListAnswers(unittest.TestCase):
         self.assertLess(flip.index("if result == .done {"), flip.index("await readCounts(data)"))
 
 
+class NothingWithoutAnAnswer(unittest.TestCase):
+    def test_a_search_without_a_match_says_so(self) -> None:
+        text = read(L15 / "FollowListScreen.swift")
+        self.assertIn('C("没有找到这位玩家", "Can\'t find this player")', text)
+        self.assertIn('phase == "normal", query.isEmpty || visible.isEmpty {', text)
+
+    def test_a_participant_row_has_an_action(self) -> None:
+        text = read(L15 / "AddressScreens.swift")
+        self.assertRegex(text, r'if L15ALive\.data != nil, !choosing \{\s*hub\.go\(CheinLink\.to\("address-edit"\), params: \["id": person\.id\]\)')
+
+
 if __name__ == "__main__":
     unittest.main()

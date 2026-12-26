@@ -159,6 +159,11 @@ struct AddressListScreen: View {
     private func row(_ person: AccountAddress) -> some View {
         HStack(spacing: 14) {
             Button {
+                // Live, a row that is not being chosen opens 编辑: the tint alone did nothing.
+                if L15ALive.data != nil, !choosing {
+                    hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
+                    return
+                }
                 picked = person.id
                 // Only a caller that picks (mode=participant) receives the choice; from 设置 nothing would.
                 if choosing {

@@ -66,7 +66,7 @@ struct FollowListScreen: View {
                         list(fans: tab == 1)
                             .id(tab)
                             .transition(.opacity)
-                        if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty {
+                        if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty || visible.isEmpty {
                             moreButton
                         }
                     }
@@ -229,6 +229,9 @@ struct FollowListScreen: View {
                 title: fans ? C("还没有粉丝", "No followers yet") : C("还没有关注任何人", "You're not following anyone yet"),
                 actionTitle: C("去发现", "Discover")
             ) { hub.go("clubs") }
+        } else if phase == "normal", liveRows != nil, visible.isEmpty, !query.isEmpty {
+            // The search looks through the rows read so far; 加载更多 below reads the next ones.
+            AccountStatus(systemImage: "magnifyingglass", title: C("没有找到这位玩家", "Can't find this player"))
         } else if phase == "normal" {
             VStack(spacing: 0) {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, person in
