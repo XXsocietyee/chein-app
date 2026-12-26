@@ -273,7 +273,7 @@ import QuestifyCore
         guard let advanced = forkRuntime(scope, stationID: stationID) else { return .unavailable }
         if advanced.phase == "unknown" { await advanced.recover() }
         if advanced.phase == "retryable" { await advanced.retryExact() }
-        return await Self.forkOutcome(advanced, sent: advanced.pending == nil && advanced.phase == "ready")
+        return await Self.forkOutcome(advanced, sent: advanced.pending == nil && advanced.phase == "ready" && !advanced.wasRefused)
     }
 
     /// The station's retained playkit coordinator, exactly as `PlayLiveStationPage` asks for it.

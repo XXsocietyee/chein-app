@@ -98,6 +98,67 @@ import FoundationNetworking
             XCTAssertEqual(w.requests.filter { $0.url?.path == action }.count, 1)
         }
     }
+    private let receipt = "/api/play/advanced/receipt"
+    private func answer(_ json: String) -> PlayRecoveryRecordingTransport.Response { .reply(Data(json.utf8), 200) }
+    private static let refused = #"{"code":400,"msg":"换一个名字再试"}"#
+    private static let notExecuted = #"{"code":404,"msg":"synthetic","data":{"intentNotExecuted":true}}"#
+
+    func testARefusalTheServerNeverRanFreesThePlayer() async throws {
+        let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
+        w.responses[action] = answer(Self.refused); w.responses[receipt] = answer(Self.notExecuted)
+        let player = try model(w, j, current: { s }); await player.start()
+        let sent = await player.submit(try player.review(kind: "coinFlip", action: "FLIP_COIN"))
+        XCTAssertFalse(sent, "the state moved on, but not through this action")
+        XCTAssertNil(player.pending); XCTAssertEqual(player.phase, "ready"); XCTAssertTrue(player.canInteract)
+        XCTAssertEqual(player.issue, .rejected(400, "换一个名字再试")); XCTAssertEqual(player.state?.version, 3)
+        let stored = try await j.read(); XCTAssertNil(stored)
+        w.responses[action] = .reply(reply(4), 200)
+        await player.submit(kind: "coinFlip", action: "FLIP_COIN")
+        XCTAssertNil(player.issue); XCTAssertEqual(player.state?.version, 4)
+        let bodies = try w.requests.filter { $0.url?.path == action }.map { try JSONDecoder().decode(PlayWireValue.self, from: XCTUnwrap($0.httpBody)) }
+        XCTAssertEqual(bodies.count, 2)
+        XCTAssertNotEqual(bodies[0]["idempotencyKey"].text, bodies[1]["idempotencyKey"].text)
+        XCTAssertEqual(bodies[1]["version"].integer, 3)
+    }
+    func testARefusalWhoseActionDidRunIsSettledByItsReceipt() async throws {
+        let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
+        let player = try model(w, j, current: { s }); await player.start()
+        let pending = try await unknown(player)
+        await player.recover(); XCTAssertEqual(player.phase, "retryable")
+        let view = PlayExperienceSyntheticFixtures.advanced.replacingOccurrences(of: "\"version\":2", with: "\"version\":3")
+        w.responses[action] = answer(Self.refused)
+        w.responses[receipt] = .reply(PlayExperienceSyntheticFixtures.envelope(
+            #"{"sessionId":601,"idempotencyKey":"\#(pending.key)","view":\#(view)}"#), 200)
+        await player.retryExact()
+        XCTAssertNil(player.pending); XCTAssertNil(player.issue); XCTAssertEqual(player.phase, "ready")
+        let stored = try await j.read(); XCTAssertNil(stored)
+    }
+    func testWithoutTheFlagOrAfterATimeoutTheCommandIsKept() async throws {
+        let plain = #"{"code":404,"msg":"synthetic"}"#
+        let cases: [(PlayRecoveryRecordingTransport.Response, String, Int)] = [
+            (answer(Self.refused), plain, 1), (.failure(.unknownResult), Self.notExecuted, 0),
+            (answer(#"{"code":500,"msg":"synthetic"}"#), Self.notExecuted, 0), (answer(#"{"code":520,"msg":"synthetic"}"#), Self.notExecuted, 0)
+        ]
+        for (reply, proof, asked) in cases {
+            let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
+            w.responses[action] = reply; w.responses[receipt] = answer(proof)
+            let player = try model(w, j, current: { s }); await player.start()
+            let pending = try await unknown(player), stored = try await j.read()
+            XCTAssertEqual(stored?.value.pending, pending); XCTAssertFalse(player.canInteract)
+            XCTAssertEqual(w.requests.filter { $0.url?.path == receipt }.count, asked, "a receipt counts only after an answer")
+        }
+    }
+    func testAfterATimeoutTheSameKeyIsSentAgainBeforeTheProofCounts() async throws {
+        let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
+        w.responses[receipt] = answer(Self.notExecuted)
+        let player = try model(w, j, current: { s }); await player.start()
+        let pending = try await unknown(player)
+        await player.recover(); XCTAssertEqual(player.phase, "retryable"); XCTAssertEqual(player.pending, pending)
+        w.responses[action] = answer(Self.refused); await player.retryExact()
+        XCTAssertNil(player.pending); XCTAssertTrue(player.canInteract)
+        let sent = w.requests.filter { $0.url?.path == action }
+        XCTAssertEqual(sent.count, 2); XCTAssertEqual(sent[0].httpBody, sent[1].httpBody)
+    }
     func testReadErrorUnknownAndHigherVersionCannotClearOriginal() async throws {
         let a = Anchors(), b = Blobs(), s = try owner(), j = try journal(a, b), w = wire()
         let player = try model(w, j, current: { s }); await player.start(); let pending = try await unknown(player)
