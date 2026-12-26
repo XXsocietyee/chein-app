@@ -312,7 +312,11 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
                         records[key] = .outcomeUnknown(localAttemptID: pending.attemptID)
                     } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key) }
                 } catch { records[key] = .outcomeUnknown(localAttemptID: review.localAttemptID) }
-                if stamp == generation { storedIssue = OrderLifecycleCoordinatorIssue(error) }
+                if stamp == generation {
+                    storedIssue = OrderLifecycleCoordinatorIssue(error)
+                    // Keep the server's own refusal sentence for the page, as `load` does.
+                    if let failure = error as? OrderLifecycleFailure, case .response(_, let message) = failure { storedServerMessage = message }
+                }
             }
             return
         }
