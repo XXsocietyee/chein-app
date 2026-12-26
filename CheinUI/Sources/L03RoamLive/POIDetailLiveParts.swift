@@ -85,6 +85,8 @@ struct L03LiveProgressSection: View {
         }
         .onChange(of: snap.failure) { _, next in
             if next != nil { failTaps += 1 }
+            // 到店打卡 above the error takes a new photo too, never the refused one.
+            if case .photoRejected? = next { photo = "" }
         }
         .cheinHaptic(.success, trigger: successTaps)
         .cheinHaptic(.warning, trigger: failTaps)
@@ -180,7 +182,14 @@ struct L03LiveProgressSection: View {
                 rearm()
                 open(.scanner)
             }
-        case .rejected(let message):
+        case .photoRejected(let message) where needsPhoto && progress.photoAvailable:
+            // The kept photo was refused: sending it again cannot help, so it is dropped and taken again.
+            errorRow(message, action: L03CaptureCopy.retake.text(lang)) {
+                rearm()
+                photo = ""
+                open(.photo)
+            }
+        case .rejected(let message), .photoRejected(let message):
             errorRow(message, action: L03Text.retry.text(lang)) { again() }
         case .network:
             errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { again() }

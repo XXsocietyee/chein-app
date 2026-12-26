@@ -55,6 +55,20 @@ class PlaceDetail(unittest.TestCase):
         model = part(read("App/RoamPOIActions.swift"), "private func openAttempt(", "private func applyReceipt(")
         self.assertIn("} else if existing != nil {\n            return .blocked", model)
 
+    def test_a_refused_photo_is_taken_again(self):
+        parts = read(self.PARTS)
+        refused = part(parts, "case .photoRejected(let message) where needsPhoto", "case .rejected(let message), .photoRejected(let message):")
+        self.assertIn('photo = ""', refused)
+        self.assertIn("open(.photo)", refused)
+        self.assertIn('if case .photoRejected? = next { photo = "" }', parts)
+        app = read("App/CheinDataL03PlaceDetailPartsLive.swift")
+        self.assertIn("photoRefusals.contains(message) ? .photoRejected(message) : .rejected(message)", app)
+        # The words are the server's: each stands in the journal's refusal list.
+        known = part(read("Core/MPGap/PlayRoam/PlayRoamRound2Models.swift"), "public static let prewriteRejections", "]")
+        for words in ("请上传拍照打卡照片", "照片地址不合法，请重新上传"):
+            self.assertIn(words, app)
+            self.assertIn(words, known)
+
 
 if __name__ == "__main__":
     unittest.main()
