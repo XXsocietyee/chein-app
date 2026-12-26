@@ -51,7 +51,8 @@ struct ObjectCardsPage: View {
         .accessibilityHidden(sheet != nil)
         .overlay {
             if case .categories = sheet {
-                L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
+                // Close leading and 分类 in the middle, as in the approved sheet.
+                L05DragSheet(full: false, title: CheinCopy(zh: "分类", en: "Category"), onDismiss: { sheet = nil }) {
                     L05AlbCategorySheet(current: filterKey) { key in
                         if L05JourneyLive.data != nil {
                             liveFilter = key
@@ -364,18 +365,16 @@ private struct L05AlbCategorySheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                L05AlbSheetTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
-                    ForEach(L05Objects.categories) { category in
-                        tile(category)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                Color.clear.frame(height: CheinRadius.s + CheinSpace.titleToContent)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
+            ForEach(L05Objects.categories) { category in
+                tile(category)
             }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, CheinRadius.s)
+        // The kit body: the sheet is as tall as the nine tiles, and scrolls when the text outgrows it.
+        .cheinSheetBody()
     }
 
     private func tile(_ category: L05Category) -> some View {
