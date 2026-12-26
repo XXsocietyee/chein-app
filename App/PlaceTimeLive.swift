@@ -53,7 +53,7 @@ enum PlaceTimeLive {
     static func eventRange(_ fields: PlaceTimeFields, start: String?, end: String?, startUtc: String?, endUtc: String?,
                            locale: Locale, phone: TimeZone = CheinZone.player) -> String? {
         guard let place = zone(fields) else { return nil }
-        if [start, end].contains(where: { trimmed($0).map { !$0.contains(":") } ?? false }) { return nil }
+        for raw in [start, end] { if let text = trimmed(raw), !text.contains(":") { return nil } }
         let from = trimmed(start) == nil ? nil : moment(fields, utc: startUtc, chinaText: start)
         let to = trimmed(end) == nil ? nil : moment(fields, utc: endUtc, chinaText: end)
         let english = locale.language.languageCode?.identifier == "en"
@@ -169,7 +169,7 @@ enum PlaceTimeLive {
         guard !parts.isEmpty else { return nil }
         let names = parts.map { zoneSuffix(place, at: $0.at, phone: phone) }
         if Set(names).count == 1 { return parts.map(\.text).joined(separator: " – ") + names[0] }
-        return zip(parts, names).map { $0.text + $1 }.joined(separator: " – ")
+        return zip(parts, names).map { pair in pair.0.text + pair.1 }.joined(separator: " – ")
     }
 
     /// 已截止 on the public route page: with no sale deadline, the end is `endAtUtc` when present. Nil (today's check)
