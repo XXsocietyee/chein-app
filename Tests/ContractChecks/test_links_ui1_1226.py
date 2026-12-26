@@ -81,6 +81,13 @@ class WaitingLinkTests(unittest.TestCase):
         # The account of another person never gets it: the session drops the entry itself.
         self.assertIn('if oldAccount != nil, oldAccount != account?.id { dismissNativeEntry() }', read('App/AppSession.swift'))
 
+    def test_a_ticket_link_waits_for_the_saved_sign_in(self):
+        intake = read(INTAKE)
+        take = block(intake, 'private func takeDeepLink() {', '\n    }\n')
+        wait = 'if case .ticket? = session.pendingDeepLink, session.account == nil, !session.restorationFinished { return }'
+        self.assertLess(take.index(wait), take.index('session.consumeDeepLink()'))
+        self.assertIn('.onChange(of: session.restorationFinished) { _, finished in\n                if finished { takeDeepLink() }', intake)
+
     def test_every_page_with_an_account_switch_waits_for_the_sign_in(self):
         rows = read(ENTRY)
         first = set(re.findall(r'"([A-Za-z0-9_/-]+)"', block(read(INTAKE), 'static let signInFirst: Set<String> = [', ']')))

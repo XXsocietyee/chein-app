@@ -60,6 +60,9 @@ import UIKit
                 L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
             }
             .modifier(NativeSessionLinkResume(session: session, take: takeWaiting, drop: dropWaiting))
+            .onChange(of: session.restorationFinished) { _, finished in
+                if finished { takeDeepLink() }
+            }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -81,6 +84,8 @@ import UIKit
     }
 
     private func takeDeepLink() {
+        // links-1226: the entry code page reads once, as a member: its link stays pending until the saved sign-in is read.
+        if case .ticket? = session.pendingDeepLink, session.account == nil, !session.restorationFinished { return }
         guard let link = session.consumeDeepLink() else { return }
         if let request = NativeSessionLinkPage.request(link) {
             open = request
