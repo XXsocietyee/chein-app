@@ -10,6 +10,7 @@ import L16Growth
 /// - invite: `profileInviteHistoryReader` (SocialInviteHistoryView)
 /// - character: `characterCardReadback` (CharacterCardReadbackView)
 /// - report-list / report-detail: `makeMemberReportProgressReader()` (SquareReportProgressView)
+/// - the appeal of a report decision: `CommunityTrustPlayerService.appeal` (ReportAppealSection)
 /// - appeal: `makeMemberScoreAppealListClient()` (MemberScoreAppealListView)
 /// - complaint: `cooperationFlowReader` + `WP06ComplaintWrite` (ProfileComplaintDeepLinkScreen)
 /// - video-bounty: `VideoBountySessionModel` (VideoBountyHost): lists, campaigns, submit (ops-link campaign), appeal, cancel
@@ -20,6 +21,10 @@ import L16Growth
     private var reportIdentity: AppSession.MemberReportProgressIdentity?
     private var reportRecords: [Int64: MemberReportProgressRecord] = [:]
     private var reportLabels: [Int64: String] = [:]
+    /// Report appeals on their way or without an answer, by account and report: the key and the words of the first
+    /// send. Only a certain answer, or the server's own stage 申诉中, ends one.
+    private var sentAppeals: [String: SentReportAppeal] = [:]
+    private struct SentReportAppeal { let requestID: String; let reason: String; var sending: Bool }
     private var complaintTopicCache: [ProfileComplaintTopic] = []
     private var bountyModel: VideoBountySessionModel?
 
@@ -290,12 +295,21 @@ import L16Growth
             L16LiveReportEvent(stageKey: event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
                                time: event.createTime?.display())
         }
+        // The record has no field of its own for it: the server's stage decides, as in the old report page.
+        let appealable = CommunityTrustPlayerService.appealableStages.contains(record.stageKey) && session?.playerCapabilityClient() != nil
+        let appealKey = sentAppealKey(record.id)
+        if record.stageKey == "APPEALED", let appealKey { sentAppeals[appealKey] = nil }
         return L16LiveReport(
             id: String(record.id), targetKey: record.targetKey, reason: reason, stageKey: record.stageKey,
             created: record.createTime?.display(), eta: record.estimatedResolveAt?.display(),
             decided: record.isDecided, decision: GrowthCenterFormatting.nonempty(record.decisionSummary),
-            description: GrowthCenterFormatting.nonempty(record.description), timeline: events
+            description: GrowthCenterFormatting.nonempty(record.description), timeline: events,
+            appealable: appealable, appealUnconfirmed: appealable && appealKey.flatMap { sentAppeals[$0] } != nil
         )
+    }
+
+    private func sentAppealKey(_ reportID: Int64) -> String? {
+        session?.account.map { "\($0.id)-\(reportID)" }
     }
 
     private func loadReportHistory(_ reader: MemberReportProgressReader) async throws -> [MemberReportProgressRecord] {
@@ -345,6 +359,42 @@ import L16Growth
             return Self.interrupted()
         } catch {
             return .failed(message: Self.reportFailure(error))
+        }
+    }
+
+    /// `POST api/community-trust/reports/appeal` with the key written before the first send. No answer keeps the key and
+    /// the words, so 再试一次 repeats the same request; a refusal ends them, and a corrected appeal is a new one.
+    func appealReport(id: String, reason: String) async -> L16LiveWrite {
+        guard let session, isSignedIn else { return .signedOut }
+        guard let report = Int(id), report > 0, let kept = sentAppealKey(Int64(report)) else { return .unavailable }
+        guard let client = session.playerCapabilityClient() else { return .unavailable }
+        let earlier = sentAppeals[kept]
+        if earlier?.sending == true { return .pending(message: "") }
+        guard let send = CommunityTrustPlayerService.appealSubmission(existingRequestID: earlier?.requestID ?? "",
+                                                                      lockedReason: earlier?.reason ?? "",
+                                                                      reason: reason, reportID: report) else {
+            return .rejected(message: "")
+        }
+        sentAppeals[kept] = SentReportAppeal(requestID: send.requestID, reason: send.reason, sending: true)
+        do {
+            _ = try await CommunityTrustPlayerService(client: client).appeal(
+                reportID: report, reason: send.reason, requestID: send.requestID,
+                stageLabel: { CommunityTrustPlayerService.stageLabels[$0] })
+            sentAppeals[kept] = nil
+            return .done
+        } catch PlayerCapabilityFailure.rejected(_, let message) {
+            sentAppeals[kept] = nil
+            return .rejected(message: message ?? "")
+        } catch PlayerCapabilityFailure.signedOut {
+            // This send was refused before it was read; an earlier one without an answer stays open.
+            sentAppeals[kept] = earlier
+            return .signedOut
+        } catch PlayerCapabilityFailure.invalid {
+            sentAppeals[kept] = nil
+            return .rejected(message: "")
+        } catch {
+            sentAppeals[kept]?.sending = false
+            return .pending(message: "")
         }
     }
 

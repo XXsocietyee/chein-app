@@ -57,3 +57,17 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: nil, run: true)).zh == "本局特质")
     #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: "b", run: false)).en == "Trait · b")
 }
+
+@Test @MainActor func aDecisionIsAppealableOnlyWhenTheServerSaysSo() {
+    func live(_ stage: String, appealable: Bool) -> L16LiveReport {
+        L16LiveReport(id: "1", targetKey: "CONTENT", reason: nil, stageKey: stage, created: nil, eta: nil,
+                      decided: stage == "RESOLVED", decision: nil, description: nil, timeline: [], appealable: appealable)
+    }
+    #expect(L16LiveMap.report(live("RESOLVED", appealable: true)).appealable)
+    #expect(!L16LiveMap.report(live("RESOLVED", appealable: false)).appealable)
+    #expect(ReportDetailPage.phase(for: live("RESOLVED", appealable: true)) == "normal")
+    #expect(ReportDetailPage.phase(for: live("APPEALED", appealable: false)) == "appealing")
+    #expect(L16LiveMap.report(live("APPEALED", appealable: false)).stage.zh == "申诉中")
+    // The server sends no case number: the live answer names none.
+    #expect(!ReportDetailPage.accepted(live: true).zh.contains("AP-"))
+}

@@ -57,7 +57,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "report-detail",
             title: "举报进度",
-            states: ["normal", "appealing", "investigating", "loading", "missing-param", "no-permission", "error", "no-timeline", "appeal-fail", "appeal-unknown"]
+            states: ["normal", "appealing", "investigating", "loading", "missing-param", "no-permission", "error", "no-timeline", "appeal-fail", "appeal-unknown", "live"]
         ),
         CheinPageSpec(
             id: "complaint",

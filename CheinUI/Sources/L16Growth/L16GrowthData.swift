@@ -201,8 +201,14 @@ public struct L16LiveReport: Sendable, Equatable {
     public let decision: String?
     public let description: String?
     public let timeline: [L16LiveReportEvent]
+    /// The server's stage allows an appeal of the decision, and this session can send one.
+    public let appealable: Bool
+    /// An appeal was sent and its answer never came: only the same one may go out again.
+    public let appealUnconfirmed: Bool
     public init(id: String, targetKey: String, reason: String?, stageKey: String, created: String?, eta: String?,
-                decided: Bool, decision: String?, description: String?, timeline: [L16LiveReportEvent]) {
+                decided: Bool, decision: String?, description: String?, timeline: [L16LiveReportEvent],
+                appealable: Bool = false, appealUnconfirmed: Bool = false) {
+        self.appealable = appealable; self.appealUnconfirmed = appealUnconfirmed
         self.id = id; self.targetKey = targetKey; self.reason = reason; self.stageKey = stageKey; self.created = created
         self.eta = eta; self.decided = decided; self.decision = decision; self.description = description; self.timeline = timeline
     }
@@ -321,6 +327,9 @@ public struct L16LiveBounties: Sendable, Equatable {
     func character(topicID: String) async -> CheinLoad<L16LiveCharacter>
     func reports() async -> CheinLoad<[L16LiveReport]>
     func report(id: String) async -> CheinLoad<L16LiveReport>
+    /// Appeals the decision of one report. `.pending`: the answer never came; the next call for this report sends the
+    /// same appeal (its key and its words) again, never a second one.
+    func appealReport(id: String, reason: String) async -> L16LiveWrite
     func appeals() async -> CheinLoad<L16LiveAppeals>
     func complaintTopics() async -> CheinLoad<[L16LiveComplaintTopic]>
     func complaintHistory() async -> CheinLoad<[L16LiveComplaint]>

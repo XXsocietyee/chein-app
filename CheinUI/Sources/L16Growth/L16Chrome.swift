@@ -1386,6 +1386,7 @@ public struct L16Screen: View {
             shown = "normal"
             if pageID == "report" { member = member ?? L16LiveSample.reportedMember }
             if pageID == "character" { subject = subject ?? L16LiveSample.characterTopic }
+            if pageID == "report-detail" { subject = subject ?? L16LiveSample.decidedReport }
         }
         #endif
         _stack = State(initialValue: [L16Dest(pageID: pageID, state: shown, param: subject, memberID: member)])

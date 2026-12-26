@@ -195,5 +195,5 @@ enum L16GrowthContract {
     L16Live.scripted = nil
     L16Live.scriptedSafety = nil
     #expect(L16Growth.pages.filter { $0.states.contains("live") }.map(\.id)
-        == ["character", "badges", "growth", "leaderboard", "report", "report-list", "complaint", "invite"])
+        == ["character", "badges", "growth", "leaderboard", "report", "report-list", "report-detail", "complaint", "invite"])
 }

@@ -2,7 +2,7 @@
 import CheinRoute
 import Foundation
 
-/// `<page>@live` in CheinHost (growth, badges, leaderboard, report, report-list, complaint, invite, character): the pages' REAL
+/// `<page>@live` in CheinHost (growth, badges, leaderboard, report, report-list, complaint, invite, character, report-detail): the pages' REAL
 /// live view, fed by scripted answers that arrive late (0.8 s, after the page's own loading frame), so the picture
 /// shows what a signed-in player sees once the server has answered. Invented names, no real person, address or place
 /// data of a player. DEBUG only: Release never compiles it, and the app's registered provider always wins outside the
@@ -13,6 +13,8 @@ enum L16LiveSample {
     static let reportedMember = 4242
     /// The theme of `character@live` (a scripted id).
     static let characterTopic = "71"
+    /// The decided report of `report-detail@live` (one of the scripted rows).
+    static let decidedReport = "9001"
 
     /// Called by `L16Screen` for the `live` state while samples are allowed (CheinHost, previews).
     static func install() {
@@ -117,7 +119,7 @@ private final class L16LiveSampleData: L16GrowthData {
                           timeline: [
                             L16LiveReportEvent(stageKey: "SUBMITTED", note: nil, time: "2026-12-02 21:14"),
                             L16LiveReportEvent(stageKey: "RESOLVED", note: nil, time: "2026-12-05 18:20"),
-                          ]),
+                          ], appealable: true),
             L16LiveReport(id: "9002", targetKey: "MEMBER", reason: "骚扰或人身攻击", stageKey: "INVESTIGATING", created: "2026-12-08 10:02",
                           eta: "12月12日 18:00", decided: false, decision: nil, description: nil, timeline: []),
             L16LiveReport(id: "9003", targetKey: "ACTIVITY", reason: nil, stageKey: "TRIAGED", created: "2026-12-10 08:40",
@@ -134,6 +136,11 @@ private final class L16LiveSampleData: L16GrowthData {
         await L16LiveSample.late()
         guard let row = reportRows.first(where: { $0.id == id }) else { return .failed(message: "no-permission") }
         return .loaded(row)
+    }
+
+    func appealReport(id: String, reason: String) async -> L16LiveWrite {
+        await L16LiveSample.late()
+        return .done
     }
 
     func appeals() async -> CheinLoad<L16LiveAppeals> {

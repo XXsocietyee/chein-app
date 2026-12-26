@@ -94,5 +94,52 @@ class RoleCard(unittest.TestCase):
         self.assertIn('params: ["topicId": topicID]', block(self.page, "private var play: (() -> Void)?"))
 
 
+class ReportAppeal(unittest.TestCase):
+    """提交申诉 of a decided report reaches the server once, with a kept key, and claims nothing before the answer."""
+
+    def setUp(self) -> None:
+        self.page = read(L16 / "ReportPages.swift")
+        self.detail = self.page[self.page.index("struct ReportDetailPage: View"):]
+        self.live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+
+    def test_the_servers_stage_decides(self) -> None:
+        self.assertIn("CommunityTrustPlayerService.appealableStages.contains(record.stageKey)", self.live)
+        self.assertIn("appealable: live.appealable,", read(L16 / "L16LiveMap.swift"))
+
+    def test_the_key_is_kept_until_a_certain_answer(self) -> None:
+        body = block(self.live, "func appealReport(")
+        self.assertLess(body.index("sentAppeals[kept] = SentReportAppeal("), body.index(".appeal("))
+        self.assertIn("existingRequestID: earlier?.requestID ??", body)
+        self.assertIn("lockedReason: earlier?.reason ??", body)
+        unknown = body[body.rindex("} catch {"):]
+        self.assertIn("sending = false", unknown)
+        self.assertNotIn("= nil", unknown)
+        self.assertIn("return .pending", unknown)
+        self.assertIn('if earlier?.sending == true { return .pending(message: "") }', body)
+
+    def test_live_never_takes_the_simulated_way(self) -> None:
+        for name in ("private func submitAppeal()", "private func retryAppeal()"):
+            body = block(self.detail, name)
+            way = block(body, "if Self.readsLive")
+            self.assertIn("sendLive(data, id: reportID)", way)
+            self.assertIn("return\n        }", way)
+            self.assertLess(body.index("if Self.readsLive"), body.index("Task.sleep"))
+        self.assertNotIn("Task.sleep", block(self.detail, "private func sendLive("))
+
+    def test_closing_the_busy_sheet_claims_nothing(self) -> None:
+        body = block(self.detail, "private func closedCover()")
+        way = block(body, "if Self.readsLive, covers.last == .busy")
+        self.assertIn("covers = []", way)
+        self.assertNotIn("phase =", way)
+        self.assertLess(body.index("if Self.readsLive"), body.index('phase = "appealing"'))
+
+    def test_an_open_appeal_never_offers_the_form(self) -> None:
+        self.assertIn("covers = [sending ? .busy : (unconfirmed ? .unknown : .form)]", self.detail)
+
+    def test_no_made_up_case_number(self) -> None:
+        self.assertEqual(self.page.count("AP-0931"), 2)
+        self.assertRegex(block(self.page, "static func accepted(live: Bool)"), r"live \? CheinCopy\(zh: \"平台会重新调查")
+
+
 if __name__ == "__main__":
     unittest.main()
