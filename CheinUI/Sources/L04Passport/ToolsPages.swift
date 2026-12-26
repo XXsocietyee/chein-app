@@ -1435,6 +1435,8 @@ struct ExportPage: View {
     @State private var liveTotal: Int?
     @State private var liveFile: L04LiveExportFile?
     @State private var liveRanges: [L04LiveRange] = []
+    /// 准备导出 was sent and has not answered: the range is fixed until it does, and no second request starts.
+    @State private var preparing = false
 
     init(state: String) {
         self.state = state
@@ -1514,11 +1516,14 @@ struct ExportPage: View {
     }
 
     private func prepareLive(_ data: L04PassportData) {
+        guard preparing == false else { return }
         if endDate <= startDate {
             session.warn()
             session.say(L04Copy.endAfterStart)
             return
         }
+        preparing = true
+        mode = "normal"
         read = 0
         liveTotal = nil
         liveFile = nil
@@ -1526,6 +1531,7 @@ struct ExportPage: View {
         let end = endDate
         Task { @MainActor in
             let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
+            preparing = false
             apply(step)
         }
     }
@@ -1551,13 +1557,15 @@ struct ExportPage: View {
                 }
                 if choosing {
                     chips
+                        .disabled(preparing)
                     VStack(spacing: 0) {
                         rangeRow(L04Copy.start, value: startDate) { dateField = .start }
                         rangeRow(L04Copy.endExclusive, value: endDate) { dateField = .end }
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
-                    L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
+                    .disabled(preparing)
+                    L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst, loading: preparing) {
                         if let data = liveData {
                             prepareLive(data)
                             return

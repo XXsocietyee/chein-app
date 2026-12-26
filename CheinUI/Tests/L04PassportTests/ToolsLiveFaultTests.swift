@@ -125,3 +125,14 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let setUp = try l04Source("ToolsPages.swift", from: "private func setUpLive()", to: "private func apply(")
     #expect(setUp.contains("} else if mode == \"signed-out\" {"))
 }
+
+/// 导出: one 准备导出 at a time, and the range cannot change under the request.
+@Test func exportPreparesOnce() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "private enum L04DateField")
+    let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
+    #expect(prepare.contains("guard preparing == false else { return }"))
+    #expect(prepare.contains("preparing = true"))
+    #expect(prepare.contains("preparing = false"))
+    #expect(page.components(separatedBy: ".disabled(preparing)").count == 3)
+    #expect(page.contains("loading: preparing)"))
+}
