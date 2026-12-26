@@ -263834,6 +263834,23 @@
         }
       }
     },
+    "playkit.compass.byHand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn the dial by hand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用手动操作"
+          }
+        }
+      }
+    },
     "playkit.compass.caution": {
       "extractionState": "manual",
       "localizations": {
