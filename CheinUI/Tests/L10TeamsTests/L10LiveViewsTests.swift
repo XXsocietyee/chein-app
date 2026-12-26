@@ -29,10 +29,10 @@ import Testing
 
     @Test func aTeamsStartReadsAsTheHTMLInThePhonesZone() {
         let start: Date? = L10ServerTime.date("2026-10-20 10:00:00")
-        let line: CheinCopy = L10LiveCopy.myTeamsLine(row(.ok, start: start), zone: shanghai)
+        let line: CheinCopy = L10LiveCopy.myTeamsLine(row(.ok, start: start), zone: shanghai, clock: .twentyFour)
         #expect(line == CheinCopy(zh: "10/20 10:00 开始", en: "Starts Oct 20 10:00"))
         // A phone in New York shows the same moment in its own zone.
-        #expect(L10LiveCopy.myTeamsLine(row(.lead, start: start), zone: newYork).zh == "10/19 22:00 开始")
+        #expect(L10LiveCopy.myTeamsLine(row(.lead, start: start), zone: newYork, clock: .twentyFour).zh == "10/19 22:00 开始")
         // No start: no line, never a dash.
         #expect(L10LiveCopy.myTeamsLine(row(.lead), zone: shanghai).zh.isEmpty)
     }
@@ -136,10 +136,10 @@ import Testing
         let start: Date? = L10ServerTime.date("2026-12-13 19:30:00")
         let row = L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false,
                                           start: "12/13 19:30", startsAt: start)
-        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: shanghai) == "12月13日 19:30")
-        #expect(L10LiveCopy.registrationStart(row, lang: .en, zone: shanghai) == "Dec 13 19:30")
+        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: shanghai, clock: .twentyFour) == "12月13日 19:30")
+        #expect(L10LiveCopy.registrationStart(row, lang: .en, zone: shanghai, clock: .twentyFour) == "Dec 13 19:30")
         let newYork: TimeZone = TimeZone(identifier: "America/New_York")!
-        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: newYork) == "12月13日 06:30")
+        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: newYork, clock: .twentyFour) == "12月13日 06:30")
         // Nothing read: no start, never a dash.
         let none = L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false)
         #expect(L10LiveCopy.registrationStart(none, lang: .zh) == nil)
@@ -178,10 +178,10 @@ import Testing
         let now: Date = L10ServerTime.date("2026-12-24 12:00:00")!
         let soon: Date = L10ServerTime.date("2026-12-25 19:30:00")!
         let later: Date = L10ServerTime.date("2027-01-03 19:30:00")!
-        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .zh, now: now, zone: shanghai) == "外滩夜行 · 周五 19:30")
-        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .en, now: now, zone: shanghai) == "外滩夜行 · Fri 19:30")
-        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .zh, now: now, zone: shanghai) == "外滩夜行 · 1月3日 19:30")
-        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .en, now: now, zone: shanghai) == "外滩夜行 · Jan 3 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .zh, now: now, zone: shanghai, clock: .twentyFour) == "外滩夜行 · 周五 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .en, now: now, zone: shanghai, clock: .twentyFour) == "外滩夜行 · Fri 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .zh, now: now, zone: shanghai, clock: .twentyFour) == "外滩夜行 · 1月3日 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .en, now: now, zone: shanghai, clock: .twentyFour) == "外滩夜行 · Jan 3 19:30")
     }
 
     @Test func anUnknownCountSaysNoSeatsLeft() {

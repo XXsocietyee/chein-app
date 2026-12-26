@@ -2,6 +2,28 @@ import Foundation
 import CheinDesign
 import CheinRoute
 
+/// The phone's clock setting (24-Hour Time): 19:30, else 7:30 PM / 下午7:30. Team times read in the place's zone.
+enum L10Clock: Equatable, Sendable {
+    case twentyFour
+    case twelve
+
+    static func phone(_ locale: Locale = Locale.autoupdatingCurrent) -> L10Clock {
+        let hour: String = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "HH"
+        return hour.contains("H") || hour.contains("k") ? .twentyFour : .twelve
+    }
+
+    static func locale(_ lang: CheinLang) -> Locale {
+        Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
+    }
+
+    func time(_ lang: CheinLang) -> String {
+        switch self {
+        case .twentyFour: return "HH:mm"
+        case .twelve: return lang == .en ? "h:mm a" : "ah:mm"
+        }
+    }
+}
+
 /// Copy for live rows and live write outcomes. Unknown counts are never drawn as zero.
 enum L10LiveCopy {
     static func teamed(joined: Int?, max: Int?) -> CheinCopy {
@@ -22,26 +44,28 @@ enum L10LiveCopy {
     }
 
     /// my-teams `dateText` (team.js `10/20 10:00 开始`): month/day and time in `zone`, then 开始; nil without a start.
-    static func starts(_ start: Date?, zone: TimeZone = CheinZone.eventFallback()) -> CheinCopy? {
+    static func starts(_ start: Date?, zone: TimeZone = CheinZone.eventFallback(), clock: L10Clock = L10Clock.phone()) -> CheinCopy? {
         guard let start else { return nil }
         let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
         format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = CheinZone.fixed(zone)
-        format.dateFormat = "MM/dd HH:mm"
+        format.locale = L10Clock.locale(.zh)
+        format.dateFormat = "MM/dd " + clock.time(.zh)
         let zh: String = format.string(from: start)
-        format.dateFormat = "MMM d HH:mm"
+        format.locale = L10Clock.locale(.en)
+        format.dateFormat = "MMM d " + clock.time(.en)
         let en: String = format.string(from: start)
         return CheinCopy(zh: "\(zh) 开始", en: "Starts \(en)")
     }
 
     /// The line under a live row's name (team.js `MT.groups`): 10/20 10:00 开始 for a team the viewer leads or joined;
     /// the session for an application, else 队长 and the leader; 不能再申请这支队伍 for a refused one. Empty: no line.
-    static func myTeamsLine(_ row: L10TeamRowData, zone: TimeZone = CheinZone.eventFallback()) -> CheinCopy {
+    static func myTeamsLine(_ row: L10TeamRowData, zone: TimeZone = CheinZone.eventFallback(),
+                            clock: L10Clock = L10Clock.phone()) -> CheinCopy {
         let none = CheinCopy(zh: "", en: "")
         switch row.group {
         case .lead, .ok:
-            return starts(row.start, zone: zone) ?? none
+            return starts(row.start, zone: zone, clock: clock) ?? none
         case .wait:
             if !row.subtitle.isEmpty { return CheinCopy(zh: row.subtitle, en: row.subtitle) }
             guard let leader = row.leaderName else { return none }
@@ -53,18 +77,20 @@ enum L10LiveCopy {
     }
 
     /// team-create 场次 (the sample's `12月13日 19:30` / `Dec 13 19:30`) in `zone`.
-    static func sessionStart(_ start: Date, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback()) -> String {
+    static func sessionStart(_ start: Date, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback(),
+                             clock: L10Clock = L10Clock.phone()) -> String {
         let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
+        format.locale = L10Clock.locale(lang)
         format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = CheinZone.fixed(zone)
-        format.dateFormat = lang == .en ? "MMM d HH:mm" : "M月d日 HH:mm"
+        format.dateFormat = (lang == .en ? "MMM d " : "M月d日 ") + clock.time(lang)
         return format.string(from: start)
     }
 
     /// The start shown for a registration: its time when read, else the text it carries; nil when there is none.
-    static func registrationStart(_ row: L10TeamRegistrationData, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback()) -> String? {
-        if let start = row.startsAt { return sessionStart(start, lang: lang, zone: zone) }
+    static func registrationStart(_ row: L10TeamRegistrationData, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback(),
+                                  clock: L10Clock = L10Clock.phone()) -> String? {
+        if let start = row.startsAt { return sessionStart(start, lang: lang, zone: zone, clock: clock) }
         let text: String = row.start.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
@@ -81,19 +107,16 @@ enum L10LiveCopy {
     /// The HTML's own forms (`周五 19:30`, `12月27日 19:30`; `Fri 19:30`, `Dec 27 19:30`), in the event's zone
     /// (`CheinZone.eventFallback`): no other separator than the HTML's.
     static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date(),
-                            zone: TimeZone = CheinZone.eventFallback()) -> String? {
+                            zone: TimeZone = CheinZone.eventFallback(), clock: L10Clock = L10Clock.phone()) -> String? {
         guard let name, !name.isEmpty else { return nil }
         guard let start else { return name }
         let format = DateFormatter()
-        format.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
+        format.locale = L10Clock.locale(lang)
         format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = CheinZone.fixed(zone)
         let soon: Bool = start > now.addingTimeInterval(-12 * 3600) && start < now.addingTimeInterval(6 * 24 * 3600)
-        if lang == .en {
-            format.dateFormat = soon ? "EEE HH:mm" : "MMM d HH:mm"
-        } else {
-            format.dateFormat = soon ? "EEE HH:mm" : "M月d日 HH:mm"
-        }
+        let day: String = soon ? "EEE " : (lang == .en ? "MMM d " : "M月d日 ")
+        format.dateFormat = day + clock.time(lang)
         return "\(name) · \(format.string(from: start))"
     }
 
