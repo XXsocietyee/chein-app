@@ -311,8 +311,8 @@ struct PrivacyScreen: View {
                 }
             }
             // 附近可见 has no live page in 1.0 (it answers 此功能暂不可用), so the live app shows no row that leads there.
-            // The switch 附近的人位置分享 below is live and stays.
-            if L15SettingsSource.data == nil {
+            // Neither is shown in 1.0, nor is the switch 附近的人位置分享 below (`L15NotInV1`).
+            if L15NotInV1.nearbySharing, L15SettingsSource.data == nil {
                 AccountGroup(rise: 0) {
                     AccountDetailCell(
                         title: C("附近的人与位置模糊", "Nearby & location blur"),
@@ -854,7 +854,7 @@ struct PrivacyScreen: View {
             return C("首页城市定位设置未保存，请重试", "Home city location setting not saved. Try again")
         case "location-read-error":
             return C("定位设置加载失败，请重试", "Couldn’t load location settings. Try again")
-        case "presence-error":
+        case "presence-error" where L15NotInV1.nearbySharing:
             return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again")
         case "roam-error":
             return C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again")
@@ -1203,7 +1203,9 @@ extension PrivacyScreen {
 
     /// Live: only once the server answered the read. Release admits neither the read nor 关闭 (`roamPresenceDisableAllowed`),
     /// and nothing there turns sharing on, so a row without an answer could only fail.
-    fileprivate var showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }
+    fileprivate var showsNearbySwitch: Bool {
+        L15NotInV1.nearbySharing && (L15SettingsSource.data == nil || livePrivacy?.nearby != nil)
+    }
 
 
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
