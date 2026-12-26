@@ -983,6 +983,7 @@ public struct CheinOneTimeCode: View {
 public struct CheinResendRow: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let hint: String?
     private let seconds: Int
     private let remaining: Int?
@@ -1019,9 +1020,9 @@ public struct CheinResendRow: View {
     }
 
     private func row(left: Int) -> some View {
-        HStack {
+        CheinLargeText.line(typeSize, stacked: 0) {
             if let hint { Text(hint).foregroundStyle(palette.textSecondary) }
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Button {
                 if remaining == nil { deadline = Date().addingTimeInterval(TimeInterval(seconds)) }
                 onResend()
@@ -1042,6 +1043,7 @@ public struct CheinResendRow: View {
             .disabled(left > 0 || isSending)
         }
         .font(.chein(.subhead))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
     }
 

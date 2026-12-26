@@ -94,5 +94,12 @@ class SearchSheetRow(unittest.TestCase):
         self.assertLess(row.index("CheinLargeText.line(typeSize, spacing: 12)"), row.index("Text(option.title)"))
 
 
+class ResendRow(unittest.TestCase):
+    def test_hint_and_button_stack(self):
+        row = part("CheinDesign/CheinFormKit.swift", "public struct CheinResendRow")
+        self.assertIn("CheinLargeText.line(typeSize, stacked: 0)", row)
+        self.assertIn("if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }", row)
+
+
 if __name__ == "__main__":
     unittest.main()
