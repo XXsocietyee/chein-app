@@ -182,11 +182,11 @@ class OwnersReview(unittest.TestCase):
         extra = leases[leases.index("static let roamExtraPaths: Set<String> = ["):]
         refused = 'contains("api/roam/session/records")' in allowed and "session/records" not in extra[:extra.index("]")]
         self.assertTrue(refused, "Release admits 关闭 now: the row may show without an answer to the read")
-        self.assertIn("showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }", self.page)
+        self.assertIn("L15NotInV1.nearbySharing && (L15SettingsSource.data == nil || livePrivacy?.nearby != nil)", self.page)
         sheet = read("SettingsScreen.swift")
         sheet = sheet[sheet.index("private struct PrivacyLocationSheet"):]
         self.assertLess(sheet.index("if nearbyOffered {"), sheet.index("closePresence()"))
-        self.assertIn("nearbyOffered = settings.nearby != nil", sheet)
+        self.assertIn("nearbyOffered = L15NotInV1.nearbySharing && settings.nearby != nil", sheet)
 
     def test_the_photo_section(self):
         self.assertIn('C("我的照片审核", "Photo review")', self.page)

@@ -485,13 +485,13 @@ struct SettingsScreen: View {
 
     /// AI 对话记录 (`L15SettingsChatRowState`), never for a guest. Previews without live data show the sample row.
     private var showsChats: Bool {
-        guard phase != "signed-out" else { return false }
+        guard L15NotInV1.aiChats, phase != "signed-out" else { return false }
         guard let live = L15SettingsSource.data else { return CheinData.samplesAllowed }
         return live.isSignedIn && chatRow.shows
     }
 
     private func loadChatRow() async {
-        guard let live = L15SettingsSource.data, live.isSignedIn else {
+        guard L15NotInV1.aiChats, let live = L15SettingsSource.data, live.isSignedIn else {
             chatRow = L15SettingsChatRowState()
             return
         }
@@ -1244,7 +1244,7 @@ private struct PrivacyLocationSheet: View {
     @State private var roamError: Bool
     @State private var busy: String?
     /// Live: the server answered the read of 附近的人位置分享. Without an answer 关闭 could only fail, so it is not offered.
-    @State private var nearbyOffered = L15SettingsSource.data == nil
+    @State private var nearbyOffered = L15NotInV1.nearbySharing && L15SettingsSource.data == nil
 
     init(failed: Bool) {
         _presenceError = State(initialValue: failed)
@@ -1334,7 +1334,7 @@ private struct PrivacyLocationSheet: View {
             guard let data = L15SettingsSource.data, data.isSignedIn else { return }
             let settings: L15SettingsPrivacy = await data.privacySettings()
             guard !Task.isCancelled else { return }
-            withAnimation(CheinMotion.pop) { nearbyOffered = settings.nearby != nil }
+            withAnimation(CheinMotion.pop) { nearbyOffered = L15NotInV1.nearbySharing && settings.nearby != nil }
         }
     }
 
