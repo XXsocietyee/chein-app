@@ -274,7 +274,7 @@ enum L01Fixtures {
     static let passportTiles: [PassTile] = [
         PassTile(id: "history", title: CheinCopy(zh: "漫游记录", en: "Roam history"), detail: CheinCopy(zh: "4 次已完成旅程", en: "4 journeys completed"), page: "roam-history"),
         PassTile(id: "stamp", title: CheinCopy(zh: "集邮册", en: "Stamp album"), detail: CheinCopy(zh: "7 张本机邮票", en: "7 stamps on this device"), page: "p3-stamp-album"),
-        PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goal"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
+        PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goals"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
     ]
 
     static let passportPlays: [PassTile] = [

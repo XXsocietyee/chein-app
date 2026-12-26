@@ -27,6 +27,12 @@ class Words(unittest.TestCase):
             for english in re.findall(r'zh: "成为商家", en: "([^"]+)"', text):
                 self.assertEqual(english, "Become a merchant", path.name)
 
+    def test_goals_are_plural_as_on_their_page(self):
+        self.assertIn('static let goals = c("探索目标", "Exploration goals")',
+                      (ROOT / "CheinUI/Sources/L04Passport/L04Copy.swift").read_text(encoding="utf-8"))
+        for path in FRAME.glob("*.swift"):
+            self.assertNotIn('"Exploration goal"', path.read_text(encoding="utf-8"), path.name)
+
 
 if __name__ == "__main__":
     unittest.main()
