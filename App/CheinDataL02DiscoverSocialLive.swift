@@ -467,7 +467,11 @@ import L06Messages
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NativeEntryLandingView(entry: entry, session: session, goHome: { dismiss() })
+        NativeEntryLandingView(entry: entry, session: session, goHome: { dismiss() }, openPage: { request in
+            // QA-553: the scan sheet closes, then the shell opens the play as it opens a link.
+            dismiss()
+            QuestAppIntentInbox.shared.post(request)
+        })
             .onChange(of: session.nativeEntry?.id) { _, id in
                 if id != entry.id { dismiss() }
             }

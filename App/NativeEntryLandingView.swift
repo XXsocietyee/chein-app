@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// No tracking provider is approved in the current app. Never simulate successful cleanup.
@@ -42,6 +43,8 @@ struct NativeEntryPageLeaves: PreferenceKey {
     let entry: NativeEntryPresentation
     @ObservedObject var session: AppSession
     let goHome: () -> Void
+    /// QA-553: opens a native page and closes this entry. Nil in the older shell, which has no native pages.
+    var openPage: ((CheinOpenRequest) -> Void)? = nil
     @State private var destination: DoorDestination?
     @State private var failure: String?
     @State private var showsLogin = false
@@ -104,6 +107,8 @@ struct NativeEntryPageLeaves: PreferenceKey {
                                 // AppSession received this intent once. Never re-capture/refire after account changes.
                                 await model.resolve()
                                 guard !Task.isCancelled else { return }
+                                // QA-553: the server has the check-in; the play or theme itself is the native page.
+                                if let openPage, let page = NativeSessionLinkPage.request(door: model.destination) { openPage(page); return }
                                 destination = model.destination; failure = model.failure
                             }
                     }
