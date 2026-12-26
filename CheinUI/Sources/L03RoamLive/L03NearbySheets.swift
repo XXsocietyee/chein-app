@@ -146,7 +146,7 @@ struct L03NearbyFailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(alignment: .top, spacing: 10) {
+            L03AdaptiveRow(alignment: .top, spacing: 10) {
                 if canBuy {
                     CheinButton(L03NearbyStateCopy.buyTicket.text(lang), action: onBuy)
                 }
@@ -180,6 +180,7 @@ struct L03NearbyPlaceCard: View {
     var say: (CheinCopy) -> Void
     var onClose: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var showsGame: Bool { game && (stage == "poi-game" || stage == "poi-hint") }
     private var expanded: Bool { stage != "poi" && stage != "poi-back" }
@@ -235,16 +236,15 @@ struct L03NearbyPlaceCard: View {
     }
 
     private var footer: some View {
-        HStack {
+        L03AdaptiveRow {
             Button { onStage(game ? "poi-game" : "poi-expand") } label: {
                 Text(L03NearbyStateCopy.swipeUp.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .frame(minHeight: CheinHit.minimum)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L03L03MapPressStyle())
-            Spacer(minLength: L03Measure.tight)
             Text(place.chip.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -393,17 +393,19 @@ struct L03NearbyPlaceCard: View {
 
     /// `.xcxn-row2`: label left, value right, hairline on top.
     private func row(_ label: String, _ value: String, strong: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+        let large: Bool = typeSize.isAccessibilitySize
+        return L03AdaptiveRow(alignment: .firstTextBaseline, spacing: 2 * CheinRadius.s) {
             Text(label)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
-            Spacer(minLength: CheinRadius.s)
+                .layoutPriority(1)
             Text(value)
                 .font(.chein(.subhead, weight: strong ? .semibold : .regular))
                 .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(large ? .leading : .trailing)
                 .l03Fit()
+                .frame(maxWidth: .infinity, alignment: large ? .leading : .trailing)
         }
         .padding(.vertical, 10)
         .frame(minHeight: CheinHit.minimum)

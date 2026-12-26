@@ -96,6 +96,15 @@ class LargestText(unittest.TestCase):
         self.assertIn("VStackLayout", part(page, "private func recapFigures(", "private func recapStat("))
         self.assertIn("isAccessibilitySize ? 0.35 : 0.7", part(page, "private func stat(", "private var banners"))
 
+    def test_nearby_rows_put_the_badge_under_the_words(self):
+        page = read("RoamNearbyView.swift")
+        for start, end in (("private func teamRow(", "private func placeRow("), ("private func placeRow(", "private func sheetBody(")):
+            row = part(page, start, end)
+            self.assertIn("L03AdaptiveRow {", row)
+            self.assertNotIn("Spacer(", row)
+        card = part(read("L03NearbySheets.swift"), "private func row(_ label", "private func copy(")
+        self.assertIn("L03AdaptiveRow(", card)
+
 
 if __name__ == "__main__":
     unittest.main()

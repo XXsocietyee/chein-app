@@ -1111,29 +1111,32 @@ struct RoamNearbyPage: View {
             L03Picture(team.cover)
                 .frame(width: Self.rowPicture, height: Self.rowPicture)
                 .clipShape(CheinRadius.continuous(13))
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(team.name.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l03Fit()
-                if !team.sub.text(lang).isEmpty {
-                    Text(team.sub.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
+            // The badge stands under the words at the accessibility sizes.
+            L03AdaptiveRow {
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(team.name.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
+                    if !team.sub.text(lang).isEmpty {
+                        Text(team.sub.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l03Fit()
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // `.xcxn-badge.team`: the seats, as on the card (not a button).
+                Text(teamBadge(team))
+                    .font(.chein(.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.accent)
+                    .multilineTextAlignment(.center)
+                    .l03Fit()
+                    .padding(.horizontal, L03Measure.tight + 1)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .background(CheinColor.accent.opacity(0.18), in: Capsule())
             }
-            Spacer(minLength: L03Measure.tight)
-            // `.xcxn-badge.team`: the seats, as on the card (not a button).
-            Text(teamBadge(team))
-                .font(.chein(.caption, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(CheinColor.accent)
-                .multilineTextAlignment(.center)
-                .l03Fit()
-                .padding(.horizontal, L03Measure.tight + 1)
-                .padding(.vertical, L03Measure.tight / 2)
-                .background(CheinColor.accent.opacity(0.18), in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(L03NearbyCard())
@@ -1152,26 +1155,29 @@ struct RoamNearbyPage: View {
                 }
             }
             .frame(width: Self.rowPicture, height: Self.rowPicture)
-            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                Text(place.name)
-                    .font(.chein(.body, weight: .semibold))
+            // The badge stands under the words at the accessibility sizes.
+            L03AdaptiveRow {
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(place.name)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                    if !place.address.isEmpty {
+                        Text(place.address)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l03Fit()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(L03NearbyPlaces.badge(place).text(lang))
+                    .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                if !place.address.isEmpty {
-                    Text(place.address)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l03Fit()
-                }
+                    .padding(.horizontal, L03Measure.tight + 1)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .background(CheinColor.secondaryFill, in: Capsule())
             }
-            Spacer(minLength: L03Measure.tight)
-            Text(L03NearbyPlaces.badge(place).text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-                .padding(.horizontal, L03Measure.tight + 1)
-                .padding(.vertical, L03Measure.tight / 2)
-                .background(CheinColor.secondaryFill, in: Capsule())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(L03NearbyCard())
