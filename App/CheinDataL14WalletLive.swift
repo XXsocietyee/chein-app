@@ -298,14 +298,20 @@ final class L14WalletLive: L14WalletData {
         }
     }
 
-    private func withdrawalValue(_ row: WithdrawalHistoryRow, index: Int) -> L14WalletWithdrawal {
-        let status: Int
-        switch row.status {
-        case .processing: status = 0
-        case .succeeded: status = 1
-        case .failed: status = 2
-        case .unknown: status = 3
+    /// The server's `ums_member_withdrawal.status` is 0 待审核, 1 审核通过, 2 审核失败 (balance returned), 3 已打款
+    /// (`UmsMemberWithdrawalServiceImpl.reviewWithdrawal` writes 1 or 2, `confirmPayout` 1 → 3). Core reads raw 1 as
+    /// `.succeeded` and 3 as `.unknown` (`WithdrawalHistoryRow.status(_:)`), so `.succeeded` is an approved request
+    /// whose money has not been paid yet: 处理中, never 已到账. A paid one stays 状态待确认 until Core reads 3.
+    nonisolated static func withdrawalState(_ status: WithdrawalHistoryRow.Status) -> Int {
+        switch status {
+        case .processing, .succeeded: return 0
+        case .failed: return 2
+        case .unknown: return 3
         }
+    }
+
+    private func withdrawalValue(_ row: WithdrawalHistoryRow, index: Int) -> L14WalletWithdrawal {
+        let status: Int = Self.withdrawalState(row.status)
         return L14WalletWithdrawal(
             id: row.id.map { String($0) } ?? "row-\(index)",
             time: row.createTime ?? "—",
