@@ -507,4 +507,24 @@ final class RegistrationServiceTests: XCTestCase {
             } catch {}
         }
     }
+
+    /// Review 12-26 P2: a closed or days-old order without a request id is no doubt; a recent open one still is.
+    func testOwnRegistrationReadIgnoresClosedAndOlderRowsWithoutARequestID() async throws {
+        let base = #"{"id":92,"memberId":3,"ownerType":2,"ownerId":7,"#
+        for tail in [#""registrationStatus":3}"#, #""registrationStatus":4}"#, #""registrationStatus":2,"createTime":"2024-01-02 10:00:00"}"#] {
+            let transport = RegistrationFixtureTransport(ownList(base + tail, total: 1))
+            let found = try await service(transport).ownRegistrationID(requestID: "app-mine", activityID: 7, accountID: 3, token: "fixture-raw-token")
+            XCTAssertNil(found, tail)
+        }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX"); format.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        for tail in [#""registrationStatus":2,"createTime":""# + format.string(from: Date()) + #""}"#, #""registrationStatus":2,"createTime":"soon"}"#] {
+            let transport = RegistrationFixtureTransport(ownList(base + tail, total: 1))
+            do {
+                _ = try await service(transport).ownRegistrationID(requestID: "app-mine", activityID: 7, accountID: 3, token: "fixture-raw-token")
+                XCTFail("Could be this request's own order: \(tail)")
+            } catch {}
+        }
+    }
 }

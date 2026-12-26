@@ -142,8 +142,10 @@ public struct RegistrationService {
         guard table.code == 200, let rows = table.rows, table.total == rows.count,
               rows.allSatisfy({ $0.memberId == accountID }) else { throw APIError.malformedResponse }
         // Review 12-26: a row of this event without a request id cannot be told apart from this request's own order: doubt.
+        // Not doubtful: a closed order (cancelled or expired holds no place) and one made days before (`isEarlier`).
         guard rows.allSatisfy({ (row: OwnRegistrationRow) -> Bool in
             guard row.ownerType == 2, row.ownerId == activityID else { return true }
+            if row.registrationStatus == 3 || row.registrationStatus == 4 || Self.isEarlier(row.createTime) { return true }
             return row.requestId?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         }) else { throw APIError.malformedResponse }
         let matches: [OwnRegistrationRow] = rows.filter { $0.requestId?.trimmingCharacters(in: .whitespacesAndNewlines) == wanted }
@@ -164,6 +166,20 @@ public struct RegistrationService {
         let ownerType: Int?
         let ownerId: Int?
         let requestId: String?
+        let registrationStatus: Int?
+        let createTime: String?
+    }
+
+    /// The server's create time (China time) is two days or more back. A refused create is read back at once or by 核对 in
+    /// the same app session, so such a row is an older order; a missing or unreadable time stays doubtful.
+    static func isEarlier(_ createTime: String?, now: Date = Date()) -> Bool {
+        guard let raw = createTime?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return false }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        guard let made = format.date(from: raw) else { return false }
+        return now.timeIntervalSince(made) >= 48 * 3600
     }
 
     private func jsonRequest<Value: Encodable>(_ path: String, value: Value, token: String) throws -> URLRequest {

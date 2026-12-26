@@ -26,8 +26,23 @@ final class L13OrdersLive: L13OrdersData {
     /// The tickets of the last own wallet read and whose they are, for the team rows read after them (`walletTeams`).
     private var heldTickets: (rows: [TicketWalletTicket], accountID: Int, market: String)?
 
+    /// The last cancel, refund or quote on the one lifecycle coordinator; the next one waits for it (`oneAtATime`).
+    private var lifecycleTail: Task<Void, Never>?
+
     init(session: AppSession) {
         self.session = session
+    }
+
+    /// The coordinator shows one order: a second `load` during a cancel drops the first one's answer. One after the
+    /// other, in the order asked. Runs to its end also when the page leaves.
+    private func oneAtATime<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {
+        let before: Task<Void, Never>? = lifecycleTail
+        let task = Task { @MainActor () -> Value in
+            await before?.value
+            return await work()
+        }
+        lifecycleTail = Task { @MainActor in _ = await task.value }
+        return await task.value
     }
 
     // MARK: Access
@@ -109,20 +124,24 @@ final class L13OrdersLive: L13OrdersData {
     // MARK: Writes
 
     func cancelOrder(id: String) async -> L13WriteResult {
-        await runLifecycle(.cancel, id: id)
+        await oneAtATime { [self] in await runLifecycle(.cancel, id: id) }
     }
 
     func refundOrder(id: String) async -> L13WriteResult {
-        await runLifecycle(.refund, id: id)
+        await oneAtATime { [self] in await runLifecycle(.refund, id: id) }
     }
 
     func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult {
-        await runLifecycle(.refund, id: id, expecting: expecting)
+        await oneAtATime { [self] in await runLifecycle(.refund, id: id, expecting: expecting) }
     }
 
     /// `api/registration/info` read fresh through the lifecycle coordinator (the same read the refund sends after),
     /// so what the page shows is what the server states now. Opening it also lets the coordinator free an old lock.
     func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> {
+        await oneAtATime { [self] in await readQuote(id: id) }
+    }
+
+    private func readQuote(id: String) async -> CheinLoad<L13RefundQuote> {
         guard let coordinator = currentLifecycle() else { return .failed(message: L13LiveText.unavailable) }
         guard let number = Int(id), number > 0 else { return .failed(message: L13LiveText.unavailable) }
         await coordinator.load(id: number)
