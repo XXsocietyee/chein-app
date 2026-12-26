@@ -115,8 +115,13 @@ public struct L16LiveInvitePage: Sendable, Equatable {
     public let hasMore: Bool
     /// False while the reward ledger could not be fully read (page `pending-sync`).
     public let rewardsReady: Bool
-    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool) {
+    /// People and points of the whole reward ledger, not only of the invitees read so far; nil while it is not ready.
+    public let paidCount: Int?
+    public let paidPoints: String?
+    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool,
+                paidCount: Int? = nil, paidPoints: String? = nil) {
         self.invitees = invitees; self.total = total; self.hasMore = hasMore; self.rewardsReady = rewardsReady
+        self.paidCount = paidCount; self.paidPoints = paidPoints
     }
 }
 
@@ -279,11 +284,14 @@ public struct L16LiveBounties: Sendable, Equatable {
     /// True for a player of the US market (the app's `UserMarketMemory.legalDocumentMarket`, as for the legal
     /// documents): the complaint's contact field asks for an e-mail address instead of 手机号/微信.
     var contactIsEmail: Bool { get }
+    /// False when this account cannot read its reports (`report-list` would only say 暂未开放): no button leads there.
+    var reportHistoryOpen: Bool { get }
 }
 
 extension L16GrowthData {
     public var inviteLink: String? { nil }
     public var contactIsEmail: Bool { false }
+    public var reportHistoryOpen: Bool { true }
 }
 
 @MainActor enum L16Live {

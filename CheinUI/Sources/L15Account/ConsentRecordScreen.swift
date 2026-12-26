@@ -19,6 +19,8 @@ struct ConsentRecordScreen: View {
     @State private var items: [ConsentRecordItem] = []
     @State private var next: String?
     @State private var loadingMore = false
+    /// Earlier records did not load: the footer offers 重试 instead of a spinner that waits for nothing.
+    @State private var moreFailed = false
     /// Records whose original the server said it does not have, learned from a tap.
     @State private var notKept: Set<String> = []
     @State private var openingID: String?
@@ -36,7 +38,8 @@ struct ConsentRecordScreen: View {
                 content
             }
             // Records come from the server: pull to read them again (the rows stay while reading).
-            .refreshable { await load() }
+            // Its own task: a pull whose page redraws is cancelled by the system, and the answer would be dropped.
+            .refreshable { await Task { @MainActor in await load() }.value }
         }
         .task(id: state) { await load() }
         .modifier(LaneChrome())
@@ -84,7 +87,22 @@ struct ConsentRecordScreen: View {
     }
 
     @ViewBuilder private var footer: some View {
-        if next != nil || phase == "loading-more" {
+        if moreFailed, next != nil {
+            Button {
+                moreFailed = false
+                loadMore()
+            } label: {
+                Text(hub.text(C("重试", "Try again")))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+            .accessibilityHint(Text(hub.text(C("更早的记录加载失败", "Couldn't load earlier records"))))
+            .padding(.top, CheinSpace.side)
+        } else if next != nil || phase == "loading-more" {
             HStack(spacing: AccountMetrics.tight) {
                 AccountSpinner()
                 Text(hub.text(C("正在加载更早的记录", "Loading earlier records")))
@@ -174,9 +192,17 @@ struct ConsentRecordScreen: View {
             next = state == "loading-more" || state == "normal" ? "sample" : nil
             return
         }
-        if phase == "signed-out" { return }
+        // Records belong to an account: a guest is asked to sign in, never told there are none.
+        if L15SettingsSource.data?.isSignedIn == false {
+            items = []; next = nil; phase = "signed-out"
+            return
+        }
+        if phase == "signed-out" { phase = "loading" }
         if force || items.isEmpty { phase = "loading" }
-        switch await source.consentRecords(before: nil) {
+        moreFailed = false
+        let read = await source.consentRecords(before: nil)
+        guard !Task.isCancelled else { return }
+        switch read {
         case .notOffered:
             // The entry is hidden in this case; a deep link shows the empty page, never an error.
             items = []; next = nil; phase = "empty"
@@ -212,7 +238,8 @@ struct ConsentRecordScreen: View {
                     items += more.filter { !known.contains($0.id) }; next = cursor
                 }
             case .failed, .notOffered:
-                // Keep what is shown; the footer stays so scrolling to it tries again.
+                // Keep what is shown; the footer turns into 重试.
+                moreFailed = true
                 hub.say(C("更早的记录加载失败", "Couldn't load earlier records"), haptic: .warning)
             }
         }

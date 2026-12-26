@@ -778,4 +778,19 @@ import XCTest
         XCTAssertEqual(request.page, "poi-detail")
         XCTAssertEqual(request.params, ["id": "41"])
     }
+
+    /// A page opened from outside closes the sheets above the shell (or above the top full-screen play), so it is never
+    /// hidden by one. A sheet that must not be swiped away and an alert stay, and the page waits under them.
+    func testAnOutsidePageClosesOnlySheetsThatMayClose() {
+        typealias Layer = NativeSessionLinkSheets.Layer
+        let sheet = Layer(cover: false, locked: false), busy = Layer(cover: false, locked: true)
+        let play = Layer(cover: true, locked: false)
+        XCTAssertFalse(NativeSessionLinkSheets.closes([]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([sheet]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([sheet, sheet]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([sheet, busy]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([busy, sheet]))
+        XCTAssertFalse(NativeSessionLinkSheets.closes([play]))
+        XCTAssertTrue(NativeSessionLinkSheets.closes([busy, play, sheet]))
+    }
 }

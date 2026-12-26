@@ -85,6 +85,7 @@ struct L03Team: Identifiable {
     let id: String
     let name: CheinCopy
     let sub: CheinCopy
+    /// Members, the number on the map marker; 0 when a live team names none.
     let faces: Int
     let x: Double
     let y: Double

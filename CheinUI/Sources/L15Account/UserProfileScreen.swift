@@ -143,6 +143,9 @@ struct UserProfileScreen: View {
 
     private var isLiveMember: Bool { liveMemberID != nil }
 
+    /// Whose 帖文 are read page by page: the other player's, or live the viewer's own.
+    private var pagedPostsID: Int? { liveMemberID ?? (isLive ? memberData?.viewerID : nil) }
+
     /// Live data applies only to the viewer's own profile; another member's page keeps the sample.
     private var isLive: Bool { isSelf && L15ALive.data != nil }
 
@@ -173,6 +176,11 @@ struct UserProfileScreen: View {
                 return
             }
             phase = "error"
+            return
+        }
+        // The own posts come page by page like another player's: `selfPosts` holds the first page only.
+        if let id = pagedPostsID, let paged = memberData {
+            await loadMemberPosts(id: id, data: paged, more: false)
             return
         }
         let posts: CheinLoad<[L15APost]> = await data.selfPosts()
@@ -253,7 +261,7 @@ struct UserProfileScreen: View {
 
     /// The next page when the last card appears; after a failure only the 重试 row (`retry`) reads it again.
     private func loadMoreMemberPosts(retry: Bool = false) {
-        guard let id = liveMemberID, let data = memberData, memberPostsHasMore, !memberPostsLoadingMore else { return }
+        guard let id = pagedPostsID, let data = memberData, memberPostsHasMore, !memberPostsLoadingMore else { return }
         guard retry || !memberPostsMoreFailed else { return }
         memberPostsMoreFailed = false
         memberPostsLoadingMore = true
@@ -604,6 +612,8 @@ struct UserProfileScreen: View {
     @ViewBuilder private var paneBody: some View {
         if isLiveMember {
             memberPane
+        } else if tab == 0, pagedPostsID != nil {
+            pagedPosts
         } else if tab == 0 {
             if isLive, livePostsFailed {
                 AccountStatus(
@@ -668,53 +678,58 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// 帖文 read page by page: another player's, and live the own ones.
+    @ViewBuilder private var pagedPosts: some View {
+        if memberPostsSignedOut {
+            AccountStatus(systemImage: "bubble.left", title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) {
+                hub.go("login")
+            }
+        } else if memberPostsFailed {
+            AccountStatus(
+                systemImage: "exclamationmark.triangle",
+                title: C("帖文加载失败", "Couldn't load posts"),
+                detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
+                actionTitle: C("重试", "Retry")
+            ) { reloadTick += 1 }
+        } else if let memberPosts {
+            if memberPosts.isEmpty {
+                AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
+            } else {
+                LazyVStack(spacing: AccountMetrics.tight) {
+                    ForEach(Array(memberPosts.enumerated()), id: \.element.id) { index, post in
+                        PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
+                            .accountRise(index)
+                            .onAppear { if index == memberPosts.count - 1 { loadMoreMemberPosts() } }
+                    }
+                    if memberPostsLoadingMore {
+                        AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m)
+                            .frame(minHeight: CheinHit.minimum)
+                    } else if memberPostsMoreFailed {
+                        Button { loadMoreMemberPosts(retry: true) } label: {
+                            Text(hub.text(C("重试", "Retry")))
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(CheinColor.secondaryFill, in: Capsule())
+                        }
+                        .buttonStyle(AccountPressStyle())
+                        .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Tries again to load more posts"))))
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
+        } else {
+            AccountSkeleton()
+        }
+    }
+
     /// Another player, live: 帖文 from the server, 成就 and 关于 with what the server sent.
     @ViewBuilder private var memberPane: some View {
         if tab == 0 {
-            if memberPostsSignedOut {
-                AccountStatus(systemImage: "bubble.left", title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) {
-                    hub.go("login")
-                }
-            } else if memberPostsFailed {
-                AccountStatus(
-                    systemImage: "exclamationmark.triangle",
-                    title: C("帖文加载失败", "Couldn't load posts"),
-                    detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
-                    actionTitle: C("重试", "Retry")
-                ) { reloadTick += 1 }
-            } else if let memberPosts {
-                if memberPosts.isEmpty {
-                    AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
-                } else {
-                    LazyVStack(spacing: AccountMetrics.tight) {
-                        ForEach(Array(memberPosts.enumerated()), id: \.element.id) { index, post in
-                            PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
-                                .accountRise(index)
-                                .onAppear { if index == memberPosts.count - 1 { loadMoreMemberPosts() } }
-                        }
-                        if memberPostsLoadingMore {
-                            AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m)
-                                .frame(minHeight: CheinHit.minimum)
-                        } else if memberPostsMoreFailed {
-                            Button { loadMoreMemberPosts(retry: true) } label: {
-                                Text(hub.text(C("重试", "Retry")))
-                                    .font(.chein(.subhead, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(.horizontal, CheinSpace.side)
-                                    .frame(minHeight: CheinHit.minimum)
-                                    .background(CheinColor.secondaryFill, in: Capsule())
-                            }
-                            .buttonStyle(AccountPressStyle())
-                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Tries again to load more posts"))))
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.side)
-                }
-            } else {
-                AccountSkeleton()
-            }
+            pagedPosts
         } else if tab == 1 {
             // The server sends another player's 发布内容 count, no badges or ranks: one row that opens 帖文.
             if let published = liveMember?.published {
@@ -891,10 +906,8 @@ struct UserProfileScreen: View {
             liveSafety({ safety, id in await safety.unblock(memberID: id) }) {
                 withAnimation(CheinMotion.pop) { phase = "normal" }
                 hub.say(C("已解除拉黑", "Unblocked"))
-                // The posts were not read while the player was blocked.
-                if let id = liveMemberID, let data = memberData, memberPosts == nil {
-                    Task { @MainActor in await loadMemberPosts(id: id, data: data, more: false) }
-                }
+                // The posts were not read while the player was blocked, and 已关注 may no longer be true: read both.
+                if isLiveMember { reloadTick += 1 }
             }
         }
     }

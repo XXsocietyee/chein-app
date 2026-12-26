@@ -60,6 +60,16 @@ enum L16LiveMap {
         return order.map { title in L16BadgeGroup(title: title, items: buckets[title.zh] ?? []) }
     }
 
+    // MARK: growth
+
+    /// 新玩家: the points record and the finished themes were both read and hold nothing yet. A part that could not be
+    /// read is not a zero, and neither is a distance already walked.
+    static func isNewPlayer(_ live: L16LiveGrowth) -> Bool {
+        guard live.badgeCount != nil, let done = live.completedTopics else { return false }
+        return done == 0 && live.badges.isEmpty && (live.experience ?? 0) == 0 && (live.points ?? 0) == 0
+            && (live.mileageKm ?? 0) == 0
+    }
+
     // MARK: leaderboard
 
     static func boardRows(_ live: L16LiveBoard) -> [L16BoardRow] {
@@ -108,7 +118,8 @@ enum L16LiveMap {
         return L16Report(
             id: live.id,
             target: target(live.targetKey),
-            reason: live.reason.map(same) ?? CheinCopy(zh: "其他", en: "Other"),
+            // No words for the reason (its list could not be read, or is a newer one): none, never a made-up 其他.
+            reason: live.reason.map(same) ?? same(""),
             stage: s.0,
             tone: s.1,
             hint: s.2,

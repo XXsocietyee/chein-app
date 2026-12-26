@@ -93,7 +93,7 @@ struct HomePage: View {
         // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
         .task {
             guard !isSample else { return }
-            await model.load(city: cityName, lang: lang)
+            await model.appear(city: cityName, lang: lang, owner: source.account?.id)
         }
         .task {
             guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
@@ -102,13 +102,13 @@ struct HomePage: View {
         }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
-            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang) }
+            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang, owner: source.account?.id) }
         }
         // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
         // signs in, read them again instead of keeping the previous account's numbers.
-        .onChange(of: source.account?.id) { _, _ in
+        .onChange(of: source.account?.id) { _, owner in
             guard !isSample else { return }
-            Task { await model.load(city: cityName, lang: lang) }
+            Task { await model.load(city: cityName, lang: lang, owner: owner) }
         }
     }
 
@@ -357,7 +357,7 @@ struct HomePage: View {
                 .padding(.top, L01A1.section)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco) { card in
+                    ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
                         stampCard(card)
                     }
                 }
@@ -407,7 +407,7 @@ struct HomePage: View {
                       more: CheinCopy(zh: "官方活动", en: "Official events").text(lang), identifier: "home.menu.activity-list") { session.open("activity-list") }
                 .padding(.top, L01A1.section)
             L01A1Group {
-                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.id) { index, card in
+                ForEach(Array(content.nearby.prefix(4).enumerated()), id: \.element.listID) { index, card in
                     if index > 0 { L01A1Divider(inset: 86) }
                     Button { openCard(card) } label: {
                         HStack(spacing: 14) {
@@ -505,11 +505,14 @@ struct HomePage: View {
                          sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
-                L01A1Divider(inset: 64)
-                L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
-                         title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
-                         sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
-                    session.open("club-apply")
+                // club-links-1224: no row where a club can neither be created nor applied for, as on 俱乐部.
+                if L01Live.clubHostingOpen {
+                    L01A1Divider(inset: 64)
+                    L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
+                             title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
+                             sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
+                        session.open("club-apply")
+                    }
                 }
                 if loginHost.isPreview {
                     L01A1Divider(inset: 64)
@@ -581,11 +584,11 @@ struct HomePage: View {
     private func feedFooter(_ empty: Bool) -> some View {
         Group {
             if !isSample && model.feedFailed[feedTab] {
-                Button { Task { await model.loadFeed(feedTab, more: !empty) } } label: {
+                Button { Task { await model.retryFeed(feedTab) } } label: {
                     Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry").text(lang))
                 }
                 .buttonStyle(L01HomeFadeStyle())
-            } else if isSample || model.feedMore[feedTab] {
+            } else if isSample || model.feedMore[feedTab] || (empty && !model.feedRead[feedTab]) {
                 HStack(spacing: 8) {
                     ProgressView().tint(CheinPaper.ink2)
                     Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang))
@@ -614,7 +617,7 @@ struct HomePage: View {
         guard !isSample else { return }
         model.shownTab = feedTab
         // nil (cancelled or overtaken) says nothing.
-        if await model.refresh(city: cityName, lang: lang) == false { session.toast(L01HomeRefreshCopy.failed) }
+        if await model.refresh(city: cityName, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
     }
 
     private func retry() {
@@ -622,7 +625,7 @@ struct HomePage: View {
         if isSample {
             session.setState("home", "normal")
         } else {
-            Task { await model.load(city: cityName, lang: lang) }
+            Task { await model.load(city: cityName, lang: lang, owner: source.account?.id) }
         }
     }
 }
@@ -641,6 +644,8 @@ final class L01HomeModel {
     var feeds: [[L01LiveHomeCard]] = [[], []]
     var feedMore: [Bool] = [false, false]
     var feedFailed: [Bool] = [false, false]
+    /// A tab whose first page has answered. Until then an empty list is still loading, never 暂时没有内容.
+    private(set) var feedRead: [Bool] = [false, false]
     private var nextPage = [1, 1]
     private var busy = [false, false]
     /// The feed tab on screen (`HomePage.feedTab`); a pull reads the tab shown when its feed part starts.
@@ -650,28 +655,59 @@ final class L01HomeModel {
     /// The newest `load`: an older read that answers later (the first read without a city, then the located city's
     /// read) never writes over a newer one.
     private var generation = 0
+    /// Counts the times `load` emptied the feeds: a feed page asked for before that never lands in the new lists, and
+    /// does not keep the new read from starting.
+    private var feedEpoch = 0
+    /// Whose counts and which city `content` holds.
+    private var shownOwner: Int?
+    private var shownCity: String?
+    /// Where the page reads; the tests hand in a scripted provider.
+    @ObservationIgnored private let source: @MainActor () -> (any L01FrameData)?
+
+    init(source: @escaping @MainActor () -> (any L01FrameData)? = { L01Live.provider }) {
+        self.source = source
+    }
 
     /// Pull to refresh (native behaviour 7): every part is read again while the page stays as it is. A read that fails
     /// keeps what is shown and answers false, so the page says 加载失败 once. From the error box it is a plain retry.
     /// nil: the read was cancelled or overtaken by a newer one (another city, page left); nothing is said then.
-    func refresh(city: String?, lang: CheinLang) async -> Bool? {
+    func refresh(city: String?, lang: CheinLang, owner: Int?) async -> Bool? {
         guard phase == "normal" else {
-            await load(city: city, lang: lang)
+            await load(city: city, lang: lang, owner: owner)
             return true
         }
-        return await load(city: city, lang: lang, keepShown: true)
+        return await load(city: city, lang: lang, owner: owner, keepShown: true)
+    }
+
+    /// The page is on screen (first time, or a page over it was closed). The same person's home of the same city stays
+    /// with its feeds, so the player finds the card again; only the sections and counts are read beside it.
+    func appear(city: String?, lang: CheinLang, owner: Int?) async {
+        guard phase == "normal", owner == shownOwner, city == shownCity else {
+            await load(city: city, lang: lang, owner: owner)
+            return
+        }
+        await load(city: city, lang: lang, owner: owner, keepShown: true, keepFeed: true)
+        if !feedRead[shownTab], !Task.isCancelled { await loadFeed(shownTab, more: false) }
     }
 
     /// `keepShown`: a pull to refresh; a section, count or the pass that did not come back keeps what was shown, and
     /// the feed of the tab shown when the feed part starts is replaced only by a page that came back.
+    /// `keepFeed`: the feeds are not read. `owner`: the signed-in account (nil for a guest); the counts and stamps of
+    /// another one leave the page at once.
     /// true: it came back; false: it failed; nil: cancelled or overtaken by a newer read.
     @discardableResult
-    func load(city: String?, lang: CheinLang, keepShown: Bool = false) async -> Bool? {
+    func load(city: String?, lang: CheinLang, owner: Int?, keepShown: Bool = false, keepFeed: Bool = false) async -> Bool? {
         generation &+= 1
         let mine = generation
-        guard let data = L01Live.provider else {
+        guard let data = source() else {
             phase = "error"
             return false
+        }
+        if owner != shownOwner {
+            shownOwner = owner
+            content.unread = nil
+            content.tickets = nil
+            content.pass = L01HomeContent.empty.pass
         }
         if content == .empty { phase = "loading" }
         // QA-197: on a signed-in cold launch the first reads can run before the session is ready (the provider answers
@@ -704,18 +740,31 @@ final class L01HomeModel {
         }()
         if keepShown {
             if failed { return false }
+            shownCity = city
             var sealsFailed = false
             if case .failed = sealsLoad { sealsFailed = true }
             content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
-            await refreshFeed(data: data, generation: mine)
+            if !keepFeed { await refreshFeed(data: data, generation: mine) }
             return true
         }
         content = next
+        shownCity = city
         phase = failed ? "error" : "normal"
+        startFeedsOver()
+        // The tab on screen reads (活动 stays selected over a reload); the other one when it is next shown.
+        await loadFeed(shownTab, more: false)
+        return !failed
+    }
+
+    private func startFeedsOver() {
+        feedEpoch &+= 1
         nextPage = [1, 1]
         feeds = [[], []]
-        await loadFeed(0, more: false)
-        return !failed
+        feedMore = [false, false]
+        feedFailed = [false, false]
+        feedRead = [false, false]
+        stale = [false, false]
+        busy = [false, false]
     }
 
     /// The first page of the feed shown when this part starts; a page that did not come back keeps the cards on
@@ -725,7 +774,9 @@ final class L01HomeModel {
         let tab = shownTab
         guard feeds.indices.contains(tab), !busy[tab] else { return }
         busy[tab] = true
+        let epoch = feedEpoch
         let result = await data.l01HomeFeed(activities: tab == 1, page: 1)
+        guard epoch == feedEpoch else { return }
         busy[tab] = false
         if Task.isCancelled || mine != generation { return }
         switch result {
@@ -734,11 +785,13 @@ final class L01HomeModel {
             nextPage[tab] = 2
             feedMore[tab] = page.hasMore
             feedFailed[tab] = false
+            feedRead[tab] = true
             stale[tab] = false
         case .empty:
             feeds[tab] = []
             feedMore[tab] = false
             feedFailed[tab] = false
+            feedRead[tab] = true
             stale[tab] = false
         case .failed, .loading:
             return
@@ -748,36 +801,49 @@ final class L01HomeModel {
         if shownTab == other { await loadFeed(other, more: false) }
     }
 
+    /// 重试 under the feed: the page that failed, so the first page while the list is empty or from before a pull.
+    func retryFeed(_ tab: Int) async {
+        await loadFeed(tab, more: !feeds[tab].isEmpty && !stale[tab])
+    }
+
     func loadFeed(_ tab: Int, more: Bool) async {
-        guard let data = L01Live.provider, !busy[tab] else { return }
+        guard let data = source(), !busy[tab] else { return }
         if !more && !feeds[tab].isEmpty && !stale[tab] { return }
         if more && !feedMore[tab] { return }
         busy[tab] = true
-        defer { busy[tab] = false }
-        let result = await data.l01HomeFeed(activities: tab == 1, page: more ? nextPage[tab] : 1)
-        switch result {
-        case .loaded(let page):
-            if more {
-                let known = Set(feeds[tab].map(\.id))
-                feeds[tab] += page.cards.filter { !known.contains($0.id) }
-            } else {
+        feedFailed[tab] = false
+        let epoch = feedEpoch
+        var number = more ? nextPage[tab] : 1
+        while true {
+            let result = await data.l01HomeFeed(activities: tab == 1, page: number)
+            guard epoch == feedEpoch else { return }
+            switch result {
+            case .loaded(let page):
+                let known: Set<String> = more ? Set(feeds[tab].map(\.id)) : []
+                let fresh = page.cards.filter { !known.contains($0.id) }
                 // A first page (also a stale tab read again) replaces the list in one step, so it never shows empty.
-                feeds[tab] = page.cards
+                feeds[tab] = more ? feeds[tab] + fresh : fresh
+                feedRead[tab] = true
+                stale[tab] = false
+                number += 1
+                nextPage[tab] = number
+                feedMore[tab] = page.hasMore
+                // A page with only known cards adds no last card that could ask for the next one: read on.
+                if more, fresh.isEmpty, page.hasMore, !Task.isCancelled { continue }
+            case .empty:
+                if !more { feeds[tab] = [] }
+                feedRead[tab] = true
+                stale[tab] = false
+                feedMore[tab] = false
+            case .failed:
+                feedFailed[tab] = true
+            case .loading:
+                // Cancelled by a session change, not by leaving the page: 重试 instead of a spinner without a read.
+                if !Task.isCancelled { feedFailed[tab] = true }
             }
-            stale[tab] = false
-            nextPage[tab] = (more ? nextPage[tab] : 1) + 1
-            feedMore[tab] = page.hasMore
-            feedFailed[tab] = false
-        case .empty:
-            if !more { feeds[tab] = [] }
-            stale[tab] = false
-            feedMore[tab] = false
-            feedFailed[tab] = false
-        case .failed:
-            feedFailed[tab] = true
-        case .loading:
             break
         }
+        busy[tab] = false
     }
 }
 
@@ -928,6 +994,8 @@ struct L01HomeContent: Equatable {
 }
 
 extension L01LiveHomeCard {
+    /// 附近 and 推荐主题 can hold an activity and a topic with the same server number: the list needs both apart.
+    var listID: String { (isActivity ? "activity-" : "topic-") + id }
     /// QA-404: sample cards draw `localCover`; live cards (and their loading stand-ins) only their own cover.
     /// A sample card without a bundled picture (the "cover-missing" review state) is drawn like a live one.
     func cover(sample: Bool) -> L01Cover { sample && !localCover.isEmpty ? .sample : .live(url: coverURL) }

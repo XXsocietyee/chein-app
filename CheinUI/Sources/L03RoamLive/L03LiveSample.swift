@@ -136,7 +136,7 @@ enum L03LiveSampleData {
         return L03WalkSnapshot(
             phase: paused ? .paused : .active, elapsedSeconds: 1_500, distanceMeters: 1_840, tiles: 23,
             explorationPercent: 14, track: L03LiveSampleData.track, fix: L03LiveSampleData.track.last, places: places,
-            presenceAvailable: true, presenceOn: false, continuesInBackground: true, route: route
+            continuesInBackground: true, route: route
         )
     }
 

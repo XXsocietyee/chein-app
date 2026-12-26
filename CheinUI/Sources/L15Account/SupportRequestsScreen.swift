@@ -87,7 +87,7 @@ private struct SupportRequestListScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
-            .refreshable { await load(reset: true) }
+            .refreshable { await Task { @MainActor in await load(reset: true) }.value }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if phase != .signedOut && phase != .off { SupportRequestsWriteButton() }
@@ -95,7 +95,7 @@ private struct SupportRequestListScreen: View {
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         // Runs again each time the page shows: after 提交反馈 the new request is on top.
-        .task { await load(reset: true) }
+        .task { await load(reset: false) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
@@ -155,12 +155,16 @@ private struct SupportRequestListScreen: View {
             phase = .off
             return
         }
-        guard data.isSignedIn else { phase = .signedOut; return }
+        guard data.isSignedIn else { rows = []; next = nil; phase = .signedOut; return }
         if rows.isEmpty { phase = .loading }
-        switch await data.supportRequests(cursor: 0) {
+        let read = await data.supportRequests(cursor: 0)
+        guard !Task.isCancelled else { return }
+        switch read {
         case .loaded(let page):
-            rows = page.items
-            next = page.next
+            // Back from one request: the older pages already read stay, and with them the place in the list.
+            let keepsOlder = !reset && rows.count > page.items.count
+            rows = keepsOlder ? SupportRequestsRules.merge(page.items, rows) : page.items
+            if !keepsOlder { next = page.next }
             moreFailed = false
             phase = page.items.isEmpty ? .empty : .normal
         case .signedOut: rows = []; phase = .signedOut
@@ -181,8 +185,8 @@ private struct SupportRequestListScreen: View {
         case .loaded(let page):
             rows = SupportRequestsRules.merge(rows, page.items)
             next = page.next
-        case .signedOut: phase = .signedOut
-        case .off, .missing: phase = .off
+        case .signedOut: rows = []; next = nil; phase = .signedOut
+        case .off, .missing: rows = []; next = nil; phase = .off
         case .failed: moreFailed = true
         }
     }

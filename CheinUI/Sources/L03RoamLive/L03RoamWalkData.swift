@@ -30,6 +30,8 @@ public enum L03WalkIssue: Equatable, Sendable {
     case consentRequired
     case foregroundRequired
     case locationQuality
+    /// The system's location permission is off (refused, or switched off during the walk).
+    case locationOff
     case outOfRange
     case unresolvedVisit
     case recoveryRequired
@@ -160,6 +162,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var busy: Bool
     /// 暂停 / 结束漫游 may be used: also while the recorder only waits for a GPS sample (QA-502).
     public var canStop: Bool
+    /// 结束漫游 was confirmed but the settlement did not go through (offline): the walk can only be ended, not continued.
+    public var endRequested: Bool
     /// The walk keeps recording after Home (session background hold).
     public var continuesInBackground: Bool
     public var result: L03WalkResult?
@@ -174,7 +178,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         presenceAvailable: Bool = false, presenceOn: Bool = false, presenceError: Bool = false,
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
-        canStop: Bool? = nil
+        canStop: Bool? = nil, endRequested: Bool = false
     ) {
         self.phase = phase
         self.issue = issue
@@ -194,6 +198,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.canContinueUnstarted = canContinueUnstarted
         self.busy = busy
         self.canStop = canStop ?? !busy
+        self.endRequested = endRequested
         self.continuesInBackground = continuesInBackground
         self.result = result
         self.route = route
@@ -241,6 +246,9 @@ public protocol L03RoamWalkData: AnyObject {
     func pulse() async
     func pause()
     func resume(presence: Bool) async
+    /// 同意并开始 on a paused walk whose purpose answer is gone (withdrawn, or a walk kept from an earlier install): the
+    /// same consent as the first GO, then the walk goes on. Not saved: the walk stays paused.
+    func agreeAndResume(presence: Bool) async
     func recover() async
     /// After a NOT_FOUND recovery of an unstarted walk: keep the local intent (explicit gesture).
     func continueUnstarted()
@@ -253,6 +261,7 @@ public protocol L03RoamWalkData: AnyObject {
 
 extension L03RoamWalkData {
     public func opened() {}
+    public func agreeAndResume(presence: Bool) async { await resume(presence: presence) }
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
     public func follow(route: L03WalkRoute) -> Bool { false }

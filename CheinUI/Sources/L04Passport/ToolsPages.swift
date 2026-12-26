@@ -317,7 +317,8 @@ struct MonthlyPage: View {
                 // `.§mrrow`: the day reads `12/18`, not the full yyyy-MM-dd.
                 let parts = row.day.split(separator: "-")
                 let day = parts.count == 3 ? "\(parts[1])/\(parts[2])" : row.day
-                return (row.title, L04Copy.c("\(day) · \(kindCopy.zh)", "\(day) · \(kindCopy.en)"))
+                // A record without a title of its own is named by its kind, never an empty line.
+                return (row.title.isEmpty ? kindCopy.text(lang) : row.title, L04Copy.c("\(day) · \(kindCopy.zh)", "\(day) · \(kindCopy.en)"))
             }
         }
         switch kind {
@@ -503,6 +504,9 @@ struct GoalsPage: View {
     @State private var livePeriods: [L04LiveRange] = []
     @State private var selectedGoalID: String?
     @State private var liveTick = 0
+    /// One request at a time: a second tap on 取消此目标 or 以原操作重试 sends nothing.
+    @State private var cancelling = false
+    @State private var retrying = false
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
     /// `.§step b` size, scaled with Dynamic Type.
@@ -511,8 +515,10 @@ struct GoalsPage: View {
 
     init(state: String) {
         self.state = state
-        // Live: the first frame is the loading state, never the prototype's goals.
-        _mode = State(initialValue: l04Live(L04PassportData.self) != nil && state == "normal" ? "loading" : state)
+        // Live: the first frame is the loading state, never the prototype's goals (nor under a form opened meanwhile).
+        let live = l04Live(L04PassportData.self) != nil
+        _mode = State(initialValue: live && state == "normal" ? "loading" : state)
+        if live { _goals = State(initialValue: []) }
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
@@ -528,7 +534,8 @@ struct GoalsPage: View {
     }
 
     private var selectedGoal: L04Goal? {
-        if let selectedGoalID, let goal = goals.first(where: { $0.id == selectedGoalID }) { return goal }
+        // A chosen goal that left the list is no goal: 取消此目标 must never reach another one.
+        if let selectedGoalID { return goals.first(where: { $0.id == selectedGoalID }) }
         return goals.first
     }
 
@@ -547,21 +554,24 @@ struct GoalsPage: View {
         livePeriods = data.l04GoalPeriods()
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
-        if liveGoals == nil { mode = "loading" }
-        let result: CheinLoad<[L04LiveGoal]> = await data.l04Goals()
+        if liveGoals == nil && mode != "creating" { mode = "loading" }
+        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value { await data.l04Goals() }
         if Task.isCancelled { return }
+        // The form was opened while this read ran: the goals under it change, the form and what is typed stay.
+        let editing = mode == "creating"
         switch result {
         case .loaded(let value):
             liveGoals = value
             goals = value.map { L04GoalsLive.goal($0) }
-            mode = data.l04GoalPending ? "pending" : "normal"
+            if !editing { mode = data.l04GoalPending ? "pending" : "normal" }
         case .empty:
             liveGoals = []
             goals = []
-            mode = data.l04GoalPending ? "pending" : "empty"
+            if !editing { mode = data.l04GoalPending ? "pending" : "empty" }
         case .failed:
             // Never show the prototype goals g1 / g2 under a live read failure.
             if liveGoals == nil { goals = [] }
+            if editing { break }
             if keeps && liveGoals != nil { session.say(L04Copy.refreshFailed) } else { mode = "error" }
         case .loading:
             break
@@ -582,8 +592,30 @@ struct GoalsPage: View {
         case .failed(let message):
             session.warn()
             session.say(CheinCopy(zh: message, en: message))
-            if mode == "detail" { mode = "normal" }
+            // 以原操作重试 was refused for good: with nothing pending the button would claim a retry that sends nothing.
+            let settled = mode == "pending" && liveData?.l04GoalPending == false
+            if mode == "detail" || settled { mode = "normal" }
         }
+    }
+
+    /// 先不定: back to the list. Goals that were never read are read now, not shown as none.
+    private func closeForm() {
+        guard let data = liveData else {
+            mode = "normal"
+            return
+        }
+        if liveGoals == nil {
+            mode = "loading"
+            liveTick += 1
+        } else {
+            mode = data.l04GoalPending ? "pending" : "normal"
+        }
+    }
+
+    /// 还没有探索目标 only once the goals were really read.
+    private var showsNone: Bool {
+        guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }
+        return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
     private var listed: [L04Goal] {
@@ -606,10 +638,13 @@ struct GoalsPage: View {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "pending" {
-                    L04SpinButton(title: L04Copy.retryOriginal) {
+                    L04SpinButton(title: L04Copy.retryOriginal, loading: retrying) {
                         if let data = liveData {
+                            guard retrying == false else { return }
+                            retrying = true
                             Task { @MainActor in
                                 let result: L04LiveWrite = await data.l04RetryGoal()
+                                retrying = false
                                 if result == .done { mode = "normal" }
                                 liveWrite(result, done: L04Copy.retriedOriginal)
                             }
@@ -633,7 +668,7 @@ struct GoalsPage: View {
                 ForEach(listed) { goal in
                     goalCard(goal)
                 }
-                if listed.isEmpty && mode != "loading" && mode != "error" && mode != "signed-out" {
+                if showsNone {
                     // `xcxArt` (tools.js 78): the kit's drawing (168 × 150) over one 15 pt semibold line, on the page.
                     VStack(spacing: 18) {
                         CheinEmptyFigure()
@@ -693,6 +728,8 @@ struct GoalsPage: View {
                     initial: field == .start ? startDate : endDate
                 ) { value in
                     if field == .start { startDate = value } else { endDate = value }
+                    // A date picked by hand is no longer 本周 / 本月 / 30 天: no chip is on (as on 导出).
+                    period = -1
                 }
             }
             .transition(.move(edge: .bottom))
@@ -736,6 +773,8 @@ struct GoalsPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
+                    .disabled(cancelling)
+                    .opacity(cancelling ? 0.38 : 1)
                 }
             }
         }
@@ -799,7 +838,7 @@ struct GoalsPage: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             createControl
                 .padding(.top, CheinRadius.xs)
-            CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
+            CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { closeForm() }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -952,10 +991,13 @@ struct GoalsPage: View {
 
     private func cancelGoal() {
         askCancel = false
-        if let data = liveData, let goal = selectedGoal {
+        if let data = liveData {
+            guard let goal = selectedGoal, cancelling == false else { return }
             let id = goal.id
+            cancelling = true
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CancelGoal(id: id)
+                cancelling = false
                 if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
                 liveWrite(result, done: L04Copy.goalCancelled)
             }
@@ -995,6 +1037,23 @@ struct GoalsPage: View {
             mode = "normal"
             session.say(L04Copy.goalCreated)
         }
+    }
+}
+
+/// The goals read outlives the page that asked for it. The app keeps one goals coordinator per account, and a read
+/// cancelled with its page left that coordinator loading for ever: the page then said 还没有探索目标 without asking the
+/// server, and no goal could be created. A page opened again while the read runs waits for the same answer.
+@MainActor final class L04GoalsRead {
+    static let shared = L04GoalsRead()
+    private var running: Task<CheinLoad<[L04LiveGoal]>, Never>?
+
+    func value(_ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
+        if let running { return await running.value }
+        let task = Task { @MainActor in await read() }
+        running = task
+        let result = await task.value
+        running = nil
+        return result
     }
 }
 
@@ -1116,6 +1175,8 @@ struct AnniversaryPage: View {
             let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
                 month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
             liveReadingMore = false
+            // 换一天 or a refresh came first: this page belongs to a list that is no longer shown.
+            guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }
             switch result {
             case .loaded(let value):
                 let current = liveItems ?? []
@@ -1131,6 +1192,12 @@ struct AnniversaryPage: View {
                 break
             }
         }
+    }
+
+    /// A route without a title (missing or empty) is 这条路线, never an empty line.
+    static func title(_ item: L04LiveMemory) -> CheinCopy {
+        guard let title = item.title, !title.isEmpty else { return L04Copy.c("这条路线", "This route") }
+        return CheinCopy(zh: title, en: title)
     }
 
     private func liveLine(_ item: L04LiveMemory) -> CheinCopy {
@@ -1190,7 +1257,7 @@ struct AnniversaryPage: View {
                     ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
                         memory(
                             item.yearsAgo,
-                            item.title.map { CheinCopy(zh: $0, en: $0) } ?? L04Copy.c("这条路线", "This route"),
+                            Self.title(item),
                             "",
                             "",
                             line: liveLine(item),
@@ -1368,6 +1435,8 @@ struct ExportPage: View {
     @State private var liveTotal: Int?
     @State private var liveFile: L04LiveExportFile?
     @State private var liveRanges: [L04LiveRange] = []
+    /// 准备导出 was sent and has not answered: the range is fixed until it does, and no second request starts.
+    @State private var preparing = false
 
     init(state: String) {
         self.state = state
@@ -1405,7 +1474,9 @@ struct ExportPage: View {
         }
         if data.l04SignedIn == false {
             mode = "signed-out"
-            return
+        } else if mode == "signed-out" {
+            // Back from 登录: 准备导出 works again.
+            mode = "normal"
         }
     }
 
@@ -1439,17 +1510,23 @@ struct ExportPage: View {
             session.warn()
             session.say(L04Copy.c("记录有变化，请重新选择范围", "Your records changed. Choose the range again"))
             mode = "normal"
-        case .failed:
-            mode = "error"
+        case .failed(let message):
+            session.warn()
+            mode = L04ExportFlow.afterFailure(mode, total: liveTotal)
+            // The reason of a refused prepare (more than 366 days, for one): 重试 alone cannot tell it.
+            if mode == "error" { session.say(CheinCopy(zh: message, en: message)) }
         }
     }
 
     private func prepareLive(_ data: L04PassportData) {
+        guard preparing == false else { return }
         if endDate <= startDate {
             session.warn()
             session.say(L04Copy.endAfterStart)
             return
         }
+        preparing = true
+        mode = "normal"
         read = 0
         liveTotal = nil
         liveFile = nil
@@ -1457,6 +1534,7 @@ struct ExportPage: View {
         let end = endDate
         Task { @MainActor in
             let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
+            preparing = false
             apply(step)
         }
     }
@@ -1472,7 +1550,9 @@ struct ExportPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L04Header(title: L04Copy.exportTitle)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) {
+                        if let data = liveData { prepareLive(data) } else { mode = "normal" }
+                    }
                 }
                 if mode == "stale" {
                     L04Banner(text: L04Copy.sourceChanged)
@@ -1482,13 +1562,15 @@ struct ExportPage: View {
                 }
                 if choosing {
                     chips
+                        .disabled(preparing)
                     VStack(spacing: 0) {
                         rangeRow(L04Copy.start, value: startDate) { dateField = .start }
                         rangeRow(L04Copy.endExclusive, value: endDate) { dateField = .end }
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
-                    L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
+                    .disabled(preparing)
+                    L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst, loading: preparing) {
                         if let data = liveData {
                             prepareLive(data)
                             return
@@ -1691,7 +1773,9 @@ struct ExportPage: View {
         if let data = liveData {
             // Read chunk after chunk until the snapshot is complete or a step needs the player.
             while mode == "reading" {
-                let step: L04LiveExportStep = await data.l04ReadExport()
+                // Not cancelled with the page: a cancelled part leaves the app's reader "reading" for good. The part is
+                // kept there, and the page goes on with the next one when it is shown again.
+                let step: L04LiveExportStep = await Task { @MainActor in await data.l04ReadExport() }.value
                 if Task.isCancelled { return }
                 if case .prepared = step {
                     apply(step)
@@ -1739,6 +1823,14 @@ struct ExportPage: View {
         if count == 128 { return L04Copy.c("128 条 · JSONL", "128 items · JSONL") }
         if count == 0 { return L04Copy.c("0 条 · JSONL", "0 items · JSONL") }
         return L04Copy.jsonlCount(count)
+    }
+}
+
+enum L04ExportFlow {
+    /// A part that could not be read: the parts read so far stay and 继续读取 asks for the same part again
+    /// (`incomplete`). Anything that fails before the reading starts is 导出暂时没准备好.
+    static func afterFailure(_ mode: String, total: Int?) -> String {
+        mode == "reading" && (total ?? 0) > 0 ? "incomplete" : "error"
     }
 }
 
@@ -1987,10 +2079,13 @@ struct L04SpinButton: View {
     var enabled: Bool = true
     var disabledReason: CheinCopy? = nil
     var compact: Bool = false
+    /// The request the action sent is still running: the button waits and takes no second tap.
+    var loading: Bool = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
     @State private var busy = false
+    private var waits: Bool { busy || loading }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -1999,7 +2094,7 @@ struct L04SpinButton: View {
                     Text(title.text(lang))
                         .font(.chein(compact ? .footnote : .body, weight: .semibold))
                         .l04Wrap(.center)
-                    if busy {
+                    if waits {
                         ProgressView()
                             .controlSize(.small)
                             .tint(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
@@ -2014,8 +2109,9 @@ struct L04SpinButton: View {
                     }
                 }
             }
-            .disabled(busy || enabled == false)
+            .disabled(waits || enabled == false)
             .opacity(enabled ? 1 : 0.4)
+            .accessibilityValue(Text(waits ? L04Copy.loading.text(lang) : ""))
             if enabled == false, let disabledReason {
                 Text(disabledReason.text(lang))
                     .font(.chein(.footnote))
@@ -2027,11 +2123,12 @@ struct L04SpinButton: View {
     }
 
     private func run() {
-        guard busy == false, enabled else { return }
+        guard waits == false, enabled else { return }
         busy = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            session.succeed()
+            // The prototype's `data-busy` success. Live, nothing was sent yet: only the answer may feel like success.
+            if CheinData.samplesAllowed { session.succeed() }
             busy = false
             action()
         }

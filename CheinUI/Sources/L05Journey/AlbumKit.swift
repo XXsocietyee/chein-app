@@ -78,6 +78,14 @@ struct AlbumChips<Tools: View>: View {
     }
 }
 
+enum L05AlbRead {
+    /// The state an album page draws. Before the first live answer `normal` has nothing to draw yet: that is loading,
+    /// never an empty wall or 还没有邮票.
+    static func shown(_ state: String, live: Bool, read: Bool) -> String {
+        live && !read && state == "normal" ? "loading" : state
+    }
+}
+
 /// The album's three segments: a 34 pt track (2 pt inset, 10 pt corners), a 30 pt thumb in `CheinColor.strong`,
 /// subhead semibold titles. Each segment still takes 44 pt of touch height (5 pt above and below the track).
 struct L05AlbSegments: View {
@@ -410,14 +418,21 @@ struct L05AlbSilver: View {
 /// Perforated stamp (§perf): white frame 7 pt wide with punched edges, photo inside, drop shadow 0 6 10 / .45.
 /// `.§perf`: 7 pt white perforated frame round the stamp's own photo (`object-fit:cover`).
 struct L05AlbPerf: View {
-    let picture: String
+    /// Nil: a live stamp without a picture. It shows the kit's picture stand-in, never a sample photo.
+    let picture: String?
 
     var body: some View {
         ZStack {
             CheinColor.primaryFill
-            L05JourneyPicture(path: picture)
-                .clipped()
-                .padding(CheinRadius.xs - 1)
+            Group {
+                if let picture {
+                    L05JourneyPicture(path: picture)
+                } else {
+                    CheinPicturePlaceholder(.noAddress, fill: CheinColor.surface, ink: CheinColor.textSecondary)
+                }
+            }
+            .clipped()
+            .padding(CheinRadius.xs - 1)
         }
         // Pictures 27 (p3-stamp-album@live): the Canvas mask with `blendMode = .clear` drew the photos as rays from
         // the centre. The kit's punched edge, filled even-odd, as `CheinPaperStamp` masks its pictures.

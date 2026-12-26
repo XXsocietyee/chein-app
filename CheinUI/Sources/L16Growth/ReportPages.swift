@@ -911,6 +911,8 @@ struct ReportPage: View {
     @State private var detail = ""
     /// The live write's own failure line (server message, or 请先登录).
     @State private var liveFailure: CheinCopy?
+    /// The live report is on its way (see `.task(id: phase)`).
+    @State private var sending = false
     @State private var shots: [Int] = []
     @State private var nextShot = 1
     @State private var fieldError = false
@@ -956,6 +958,11 @@ struct ReportPage: View {
         }
     }
 
+    /// 查看我的举报 only where the page can be read.
+    private var historyOpen: Bool {
+        CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil && (L16Live.data?.reportHistoryOpen ?? true)
+    }
+
     private var chosen: (CheinCopy, CheinCopy, CheinCopy?)? {
         L16Library.reportReasons.first { $0.0.zh == reason }
     }
@@ -998,7 +1005,14 @@ struct ReportPage: View {
                 go("normal")
             } else if phase == "submitting" {
                 if let live = liveTarget {
-                    await submitLive(live.0, member: live.1)
+                    // Its own task, once: another tab must not cut the sending off, and coming back while it runs must
+                    // not send a second report.
+                    guard !sending else { return }
+                    sending = true
+                    Task { @MainActor in
+                        await submitLive(live.0, member: live.1)
+                        sending = false
+                    }
                     return
                 }
                 try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -1048,7 +1062,7 @@ struct ReportPage: View {
                 ? CheinCopy(zh: "我们会尽快核实处理，处理进度会通过系统消息通知你。", en: "We'll review it soon. You'll be notified of progress through system messages.")
                 : CheinCopy(zh: "受理编号 RP20261211-0231。处理进度会通过系统消息通知你。", en: "Case no. RP20261211-0231. You'll be notified of progress through system messages.")) {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
-                if liveTarget == nil || CheinSessionPage.path(for: "report-list") != nil {
+                if liveTarget == nil || historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
                         bus.push(CheinLink.to("report-list"), lang: lang)
                     }
@@ -1067,8 +1081,8 @@ struct ReportPage: View {
         case "unconfirmed":
             // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
             L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
-                         detail: CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en)) {
-                if CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil {
+                         detail: historyOpen ? CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en) : nil) {
+                if historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
                         bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
                     }
@@ -1457,7 +1471,8 @@ struct ReportListPage: View {
     private var rows: [L16Report] {
         let all: [L16Report]
         if let liveReports {
-            all = Array(liveReports.prefix(liveShown))
+            // 加载更多 belongs to 全部 only: the other two tabs look through every report.
+            all = tab == 0 ? Array(liveReports.prefix(liveShown)) : liveReports
         } else if L16Live.data != nil {
             all = []
         } else {
@@ -1507,7 +1522,7 @@ struct ReportListPage: View {
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                    Text(report.heading(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1895,7 +1910,7 @@ struct ReportDetailPage: View {
             L16Arrive(index: 0) {
                 card {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                        Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                        Text(report.heading(lang))
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)

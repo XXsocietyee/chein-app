@@ -9,6 +9,7 @@ struct RoamStartPage: View {
     var topicID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var picked = 0
     @State private var record = true
@@ -19,6 +20,8 @@ struct RoamStartPage: View {
     /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveChoices: [L03StartChoice]?
     @State private var liveStarted = false
+    /// The route read failed: only 自由漫游 is left, and the page says so with 重试.
+    @State private var routesFailed = false
     /// QA-154: the open walk's saved distance (live); the banner never shows the sample 1.4 km.
     @State private var liveWalkMeters: Double?
 
@@ -58,6 +61,11 @@ struct RoamStartPage: View {
                 chrome.preferredPick = nil
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings: the permission may have changed there, and this page has not appeared again.
+            guard phase == .active, liveChoices != nil, mode != "loading", let data = L03Wire.data, data.isSignedIn else { return }
+            showWalk(data)
+        }
         .task {
             guard isLive, !liveStarted else { return }
             liveStarted = true
@@ -69,12 +77,15 @@ struct RoamStartPage: View {
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
         guard data.isSignedIn else {
+            // Read again when this page is back from 登录.
+            liveStarted = false
             mode = "signed-out"
             return
         }
         // O1-1224: a warm list (prefetched at launch) opens straight on the form, no skeleton.
         if L03StartPrefetch.warm == nil { mode = "loading" }
         let result: CheinLoad<[L03LiveRoute]> = await L03StartPrefetch.routes()
+        routesFailed = L03StartLive.routesFailed(result)
         var rows: [L03StartChoice] = [L03StartLive.free]
         // The walk follows a picked official route on this phone (`L03RoamWalkData.start(presence:route:)`): its line
         // and stops on the walk map, its name as the walk's title.
@@ -110,6 +121,11 @@ struct RoamStartPage: View {
                     .padding(.horizontal, CheinSpace.side)
                 if shown == "offline" {
                     L03Banner(text: L03StartCopy.offline.text(lang), symbol: "wifi.slash", tone: .warning)
+                        .padding(.top, CheinSpace.side)
+                }
+                if routesFailed {
+                    L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
+                              actionTitle: L03Text.retry.text(lang), action: { Task { await loadLive() } })
                         .padding(.top, CheinSpace.side)
                 }
                 if shown == "in-progress" {
@@ -169,7 +185,9 @@ struct RoamStartPage: View {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03StartCopy.allowWhy, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
-                                        if await data.requestLocation() { mode = "normal" }
+                                        // Allowed, even when the first position did not come in time.
+                                        let located = await data.requestLocation()
+                                        if located || data.locationAllowed { mode = "normal" }
                                     }
                                 } else {
                                     mode = "normal"
@@ -339,6 +357,14 @@ enum L03StartLive {
     /// The route rows: the live ones once read, none before that on live data, the sample rows otherwise.
     static func choices(live: [L03StartChoice]?, isLive: Bool) -> [L03StartChoice] {
         live ?? (isLive ? [] : L03Data.choices)
+    }
+
+    /// No answer about the routes (a failed or dropped read) is not the same as no routes.
+    static func routesFailed(_ result: CheinLoad<[L03LiveRoute]>) -> Bool {
+        switch result {
+        case .failed, .loading: return true
+        case .loaded, .empty: return false
+        }
     }
 
     /// The first frame of a live page before its read: loading (never the sample form).

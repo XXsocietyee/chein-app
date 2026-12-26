@@ -26,6 +26,13 @@ import L16Growth
 
     var isSignedIn: Bool { session?.account != nil }
 
+    /// A read that ended without an answer. The page left it: nothing to show (`.loading`, the page has gone). The
+    /// session changed under it (a new token or approval) while the page still waits: a failure with its retry, never
+    /// a page that loads for ever.
+    static func interrupted<Value: Sendable>(cancelled: Bool = Task.isCancelled) -> CheinLoad<Value> {
+        cancelled ? .loading : .failed(message: "")
+    }
+
     // MARK: growth
 
     private static func badgeDay(_ raw: String?) -> String? {
@@ -83,7 +90,7 @@ import L16Growth
             )
             return .loaded(value)
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.growthFailure(error))
         }
@@ -107,7 +114,7 @@ import L16Growth
             if rows.isEmpty { return .empty }
             return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.growthFailure(error))
         }
@@ -147,7 +154,7 @@ import L16Growth
             }
             return .loaded(L16LiveBadgeWall(badges: badges, partial: wall.isPartial))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: ProfileReadIssueCopy.kind(of: error) == .signIn ? "signed-out" : "")
         }
@@ -181,22 +188,33 @@ import L16Growth
                 case .notSynchronized: reward = .notSynced
                 }
                 return L16LiveInvitee(id: String(member.id), name: GrowthCenterFormatting.nonempty(member.nickname),
-                                      avatarURL: member.avatar, joinedAt: member.createdAt, reward: reward)
+                                      avatarURL: member.avatar,
+                                      joinedAt: CheinZone.wallText(member.createdAt, in: CheinZone.player), reward: reward)
             }
             let fetched = history.page.pageNumber * history.page.pageSize
             let hasMore: Bool
             if let total = history.page.total { hasMore = fetched < total } else { hasMore = history.page.members.count >= history.page.pageSize }
             if invitees.isEmpty && page <= 1 { return .empty }
+            // The ledger is read whole on every page: its own count and sum, whatever part of the list is loaded.
+            let ledger: [SocialInviteReward]? = history.rewardsReady ? history.rewardScan.map { Array($0.rewards.values) } : nil
+            let paid: Decimal? = ledger.map { rows in rows.reduce(Decimal(0)) { $0 + $1.points } }
             return .loaded(L16LiveInvitePage(invitees: invitees, total: history.page.total, hasMore: hasMore,
-                                             rewardsReady: history.rewardsReady))
+                                             rewardsReady: history.rewardsReady, paidCount: ledger?.count,
+                                             paidPoints: paid.map { NSDecimalNumber(decimal: $0).stringValue }))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
         }
     }
 
     // MARK: reports
+
+    /// The check of 设置 › 我的举报.
+    var reportHistoryOpen: Bool {
+        guard let session else { return false }
+        return L15SettingsLive.helpAvailable("report-list", session: session)
+    }
 
     private func currentReportReader() -> MemberReportProgressReader? {
         guard let session else { return nil }
@@ -249,7 +267,7 @@ import L16Growth
             if records.isEmpty { return .empty }
             return .loaded(records.map { liveReport($0, reason: reportLabels[$0.id]) })
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.reportFailure(error))
         }
@@ -266,7 +284,7 @@ import L16Growth
             if reader.allows(.detail) { record = try await reader.detail(for: original) }
             return .loaded(liveReport(record, reason: reportLabels[key]))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.reportFailure(error))
         }
@@ -294,11 +312,11 @@ import L16Growth
             let items: [L16LiveAppeal] = rows.map { row in
                 L16LiveAppeal(id: row.id, kindKey: row.kind.rawValue, node: row.nodeID.map { Int($0) },
                               statusKey: row.status.rawValue, topicName: GrowthCenterFormatting.nonempty(row.title),
-                              created: row.createTime, sessionID: row.sessionID.map { String($0) })
+                              created: CheinZone.wallText(row.createTime, in: CheinZone.player), sessionID: row.sessionID.map { String($0) })
             }
             return .loaded(L16LiveAppeals(items: items, restricted: restricted))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
         }

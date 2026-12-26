@@ -130,6 +130,11 @@ enum L01PullKeep {
     /// What a pull says when its read really failed (the line of the club, team, project and publishing pages).
     static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 
+    static func isFailed<Value>(_ load: CheinLoad<Value>?) -> Bool {
+        if case .failed? = load { return true }
+        return false
+    }
+
     static func keepsShown<Value>(_ shown: CheinLoad<Value>?, after result: CheinLoad<Value>) -> Bool {
         guard case .failed(let message) = result, message != L01LiveFail.signedOut else { return false }
         switch shown {
@@ -214,6 +219,7 @@ struct L01ClubsSkeleton: View {
     /// `cards` / `list` are proto.js `ui.skeleton`; the rest are the page skeletons the 12-20 state references show.
     enum Kind { case cards, list, clubCards, home, template, impactMonth, impactMemory }
     let kind: Kind
+    @Environment(\.cheinLang) private var lang
 
     private func block(_ height: CGFloat, width: CGFloat? = nil, radius: CGFloat = CheinRadius.card) -> some View {
         CheinRadius.continuous(radius)
@@ -342,7 +348,7 @@ struct L01ClubsSkeleton: View {
         }
         .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 }
 

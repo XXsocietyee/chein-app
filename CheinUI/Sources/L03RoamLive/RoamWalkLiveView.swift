@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Walk copy that the prototype walk does not carry (it uses fixture lines like "昨天 21:40").
 enum L03WalkText {
@@ -123,6 +126,21 @@ enum L03WalkRouteRule {
     }
 }
 
+/// Which reason the walk page shows above its card. The recorder keeps its last error after the walk goes on, so a walk
+/// under way shows none; the location card already says why the start was refused.
+enum L03WalkNoticeRule {
+    static func shown(_ snap: L03WalkSnapshot) -> L03WalkIssue {
+        switch snap.issue {
+        case .offline, .foregroundRequired, .consentRequired:
+            return snap.phase == .active ? .none : snap.issue
+        case .locationOff, .locationQuality:
+            return snap.phase == .paused ? snap.issue : .none
+        case .none, .outOfRange, .unresolvedVisit, .recoveryRequired, .other:
+            return .none
+        }
+    }
+}
+
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
@@ -135,6 +153,8 @@ struct L03WalkLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = L03WalkModel()
     @State private var presenceWanted = false
@@ -143,6 +163,8 @@ struct L03WalkLivePage: View {
     @State private var stampTaps = 0
     @State private var presenceBusy = false
     @State private var confirmingEnd = false
+    /// 同意并开始 on a paused walk is being saved.
+    @State private var agreeing = false
     /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
     @State private var plannedRoute: L03WalkRoute?
     /// GO was tapped before the route read answered: the route is handed to that walk when it arrives.
@@ -271,9 +293,18 @@ struct L03WalkLivePage: View {
                 .allowsHitTesting(false)
             VStack(spacing: L03Measure.tight) {
                 hud
-                banners
-                Spacer(minLength: 0)
-                phasePanel
+                if typeSize.isAccessibilitySize {
+                    // The lines and the card can be taller than the screen there: they scroll, so 开始漫游 is reached.
+                    ViewThatFits(in: .vertical) {
+                        largePanel
+                        ScrollView { largePanel }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                } else {
+                    banners
+                    Spacer(minLength: 0)
+                    phasePanel
+                }
             }
             .padding(.top, 48)
             .padding(.bottom, 26)
@@ -282,10 +313,18 @@ struct L03WalkLivePage: View {
             // `topBar` does, and the HUD 48 pt below it; inside the padded stack it began about 50 pt lower.
             VStack(spacing: 0) {
                 topRow
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Spacer(minLength: 0)
             }
         }
         .background(CheinColor.surface.ignoresSafeArea())
+    }
+
+    private var largePanel: some View {
+        VStack(spacing: L03Measure.tight) {
+            banners
+            phasePanel
+        }
     }
 
     /// Track, fix and located places: the box the art map shows.
@@ -401,6 +440,8 @@ struct L03WalkLivePage: View {
                 .font(.chein(.title3, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             Text(label)
                 .font(.chein(.caption))
                 // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).
@@ -422,12 +463,19 @@ struct L03WalkLivePage: View {
             L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
                       actionTitle: L03Text.retry.text(lang), action: { Task { await loadPlannedRoute() } })
         }
-        if snap.issue == .offline {
+        let notice: L03WalkIssue = L03WalkNoticeRule.shown(snap)
+        if notice == .offline {
             L03Banner(text: L03Text.offlineTrack.text(lang), symbol: "wifi.slash", tone: .error)
-        } else if snap.issue == .foregroundRequired {
+        } else if notice == .foregroundRequired {
             L03Banner(text: L03WalkText.foreground.text(lang), symbol: "arrow.uturn.backward", tone: .warning)
-        } else if snap.issue == .consentRequired {
+        } else if notice == .consentRequired {
             L03Banner(text: L03WalkText.consentFailed.text(lang), symbol: "hand.raised", tone: .warning)
+        } else if notice == .locationOff {
+            L03Banner(text: L03Text.turnOnBlocks.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03Text.goTurnOn.text(lang), action: { openLocationSettings() })
+        } else if notice == .locationQuality {
+            L03Banner(text: L03WalkText.locationMsg.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03CaptureCopy.openSettings.text(lang), action: { openLocationSettings() })
         }
         if snap.presenceOn && snap.presenceError {
             L03Banner(text: L03WalkText.presenceFailed.text(lang), symbol: "person.2.slash", tone: .info)
@@ -444,9 +492,7 @@ struct L03WalkLivePage: View {
         case .ready:
             consentCard
         case .locationDenied:
-            card(title: L03WalkText.locationTitle.text(lang), detail: L03WalkText.locationMsg.text(lang)) {
-                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
-            }
+            deniedCard
         case .acquiring:
             waitCard(L03WalkText.locating)
         case .recovering:
@@ -465,6 +511,18 @@ struct L03WalkLivePage: View {
             pausedCard
         case .signedOut, .finished, .unavailable:
             EmptyView()
+        }
+    }
+
+    /// The start got no location: the permission is off (去开启 opens this app's Settings), or the position was too poor.
+    private var deniedCard: some View {
+        let off: Bool = snap.issue == .locationOff
+        return card(title: (off ? L03Text.locationOff : L03WalkText.locationTitle).text(lang),
+                    detail: (off ? L03Text.locationFollow : L03WalkText.locationMsg).text(lang)) {
+            HStack(spacing: 10) {
+                CheinButton((off ? L03Text.goTurnOn : L03CaptureCopy.openSettings).text(lang), kind: .secondary) { openLocationSettings() }
+                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
+            }
         }
     }
 
@@ -521,14 +579,27 @@ struct L03WalkLivePage: View {
     }
 
     private var pausedCard: some View {
-        card(title: L03WalkText.paused.text(lang), detail: L03Text.endRecap.text(lang)) {
+        // Without the purpose answer the recorder does not continue, and only GO asked for it: ask here too.
+        let asks: Bool = !data.purposeAccepted && !snap.endRequested
+        return card(title: L03WalkText.paused.text(lang), detail: (asks ? L03WalkText.purposeMsg : L03Text.endRecap).text(lang)) {
             if snap.canContinueUnstarted {
                 CheinButton(L03WalkText.keepLocal.text(lang), kind: .secondary) { data.continueUnstarted() }
             }
             HStack(spacing: 10) {
-                CheinButton(L03Text.endRoam.text(lang), kind: .secondary, enabled: !snap.busy) { askEnd() }
-                CheinButton(L03Text.resume.text(lang), enabled: !snap.busy) {
-                    Task { await data.resume(presence: presenceWanted) }
+                // The recorder never continues a walk whose end was confirmed: only the end is offered then.
+                CheinButton(L03Text.endRoam.text(lang), kind: snap.endRequested ? .primary : .secondary, enabled: !snap.busy) { askEnd() }
+                if !snap.endRequested {
+                    CheinButton((asks ? L03WalkText.acceptGo : L03Text.resume).text(lang), enabled: !snap.busy && !agreeing) {
+                        guard asks else {
+                            Task { await data.resume(presence: presenceWanted) }
+                            return
+                        }
+                        agreeing = true
+                        Task {
+                            await data.agreeAndResume(presence: presenceWanted)
+                            agreeing = false
+                        }
+                    }
                 }
             }
         }
@@ -803,6 +874,12 @@ struct L03WalkLivePage: View {
 
     private func askEnd() {
         confirmingEnd = true
+    }
+
+    private func openLocationSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        #endif
     }
 
     private func leave() {
