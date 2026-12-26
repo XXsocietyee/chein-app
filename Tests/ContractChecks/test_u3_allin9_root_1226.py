@@ -162,5 +162,22 @@ class SessionPhotoPickerPresenter(unittest.TestCase):
         self.assertIn('pickerHost: retainedImagePickerHost', avatar)
 
 
+class PhotoPickerAfterMenu(unittest.TestCase):
+    """QA-575: the picker opens after its menu has closed, and from the page on top."""
+
+    def test_the_two_menu_callers_wait_for_the_menu(self):
+        for path, name in (('App/CheinDataL15AccountProfileLive.swift', 'func pickPhoto(kind: L15AMediaKind)'),
+                           ('App/CheinDataL06MessagesLive.swift', 'func pickPicture(conversationID id: Int)')):
+            body = body_of(code_only(read(path)), name)
+            self.assertLess(body.index('await CheinSystemPopupGate.closed()'), body.index('guard let session'))
+
+    def test_the_host_presents_from_the_page_on_top(self):
+        host = code_only(read('App/RetainedImagePresenterHost.swift'))
+        self.assertIn('let top = Self.presenter(above: controller) else { return false }', host)
+        walk = body_of(host, 'static func presenter(above controller: UIViewController)')
+        for refused in ('isBeingDismissed', 'UIAlertController', 'PHPickerViewController'):
+            self.assertIn(refused, walk)
+
+
 if __name__ == '__main__':
     unittest.main()

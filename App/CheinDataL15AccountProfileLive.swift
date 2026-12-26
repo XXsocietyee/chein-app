@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import Foundation
 import L15Account
@@ -340,6 +341,8 @@ import SwiftUI
     // MARK: 头像 / 探索作品 / 联系二维码 uploads
 
     func pickPhoto(kind: L15AMediaKind) async -> L15APickResult {
+        // The row that asks for a picture stands in a menu that is still closing: the picker opens after it (QA-575).
+        await CheinSystemPopupGate.closed()
         guard let session, accountID != nil else { return .signedOut }
         guard let dependencies: ProfileAvatarDependencies = session.profileAvatarDependencies,
               let host: RetainedImagePickerHost = dependencies.pickerHost else { return .unavailable }

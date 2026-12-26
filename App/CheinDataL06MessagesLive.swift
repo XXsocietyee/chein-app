@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L01Frame
 import L06Messages
@@ -1160,6 +1161,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     }
 
     func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
+        // The row that asks for a picture stands in a menu that is still closing: the picker opens after it (QA-575).
+        await CheinSystemPopupGate.closed()
         sync()
         guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return .unavailable }
         // A picture still uploading (the chat was closed and opened again) is left alone: clear() would turn it into
