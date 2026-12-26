@@ -129,6 +129,9 @@ struct PostFeedPage: View {
     @State private var moreFailed = false
     /// A first page read again (pull, account change) makes an older next-page answer stale.
     @State private var generation = 0
+    /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
+    @State private var followedAuthors: Set<Int> = []
+    @State private var followingAuthors: Set<Int> = []
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
@@ -161,10 +164,13 @@ struct PostFeedPage: View {
     /// A community row keeps `live-<post id>`; a club row is `live-club-<id>`, so the two never share a card.
     static func card(_ row: L01FeedRow) -> L01Fixtures.FeedCard {
         let post: L01LivePost = row.post
+        let name: CheinCopy = post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author)
+        // MP cy-post-card: 「+」 only when the server says the viewer does not follow the author yet.
+        let follows: Bool = row.followsAuthor == false && !post.mine && (post.authorID ?? 0) > 0
         var card = L01Fixtures.FeedCard(
             id: "live-" + row.id,
-            name: post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author),
-            follow: nil,
+            name: name,
+            follow: follows ? CheinCopy(zh: "关注 \(name.zh)", en: "Follow \(name.en)") : nil,
             topic: post.topic.map { CheinCopy(zh: $0, en: $0) },
             when: CheinPostTime.label(post.createTime),
             body: CheinCopy(zh: post.body, en: post.body),
@@ -215,6 +221,8 @@ struct PostFeedPage: View {
         if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
         live = result
         if case .loaded(let shown) = rows { feedRows = shown } else { feedRows = [] }
+        // The new rows carry the server's follow state.
+        followedAuthors = []
         hasMore = more
         loadingMore = false
         moreFailed = false
@@ -281,6 +289,32 @@ struct PostFeedPage: View {
             hasMore = false
         case .failed, .loading:
             moreFailed = true
+        }
+    }
+
+    private func followAction(_ member: Int?) -> (() -> Void)? {
+        guard let member else { return nil }
+        return { follow(member) }
+    }
+
+    /// 「+」 on a card: one request per author at a time; the badge turns only after the server confirmed it.
+    private func follow(_ member: Int) {
+        guard !followingAuthors.contains(member), !followedAuthors.contains(member) else { return }
+        if L01Live.isGuest {
+            session.open("login")
+            return
+        }
+        guard let paging = L01Live.provider as? L01PostFeedData else { return }
+        followingAuthors.insert(member)
+        Task { @MainActor in
+            let result: CheinSafetyResult = await paging.l01FollowAuthor(memberID: member)
+            followingAuthors.remove(member)
+            if result == .done {
+                followedAuthors.insert(member)
+                return
+            }
+            let text = CheinSafety.failureText(result)
+            session.toast(CheinCopy(zh: text.zh, en: text.en))
         }
     }
 
@@ -395,7 +429,12 @@ struct PostFeedPage: View {
         let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                L01ThreadCard(card: card, row: rowsByCard[card.id])
+                L01ThreadCard(
+                    card: card,
+                    row: rowsByCard[card.id],
+                    followsLive: card.authorID.map { followedAuthors.contains($0) } ?? false,
+                    onFollow: followAction(card.authorID)
+                )
                     // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
                     .onAppear { Self.prefetch(after: index, in: cards) }
                 if index < cards.count - 1 { L01ClubsHairline() }
@@ -565,6 +604,9 @@ struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
     /// The live 帖文 row behind the card (nil for 我的 → 帖文 and sample cards).
     var row: L01FeedRow? = nil
+    /// A live card: the author was followed from the feed, and what 「+」 does.
+    var followsLive: Bool = false
+    var onFollow: (() -> Void)? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -650,7 +692,7 @@ struct L01ThreadCard: View {
     }
 
     private var avatarColumn: some View {
-        let on = session.followed.contains(card.id)
+        let on = card.liveID != nil ? followsLive : session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             if opensProfile {
                 Button(action: openProfile) {
@@ -666,9 +708,15 @@ struct L01ThreadCard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(card.name.text(lang)))
             }
-            if !card.mine, card.follow != nil {
+            if !card.mine, card.follow != nil, card.liveID == nil || onFollow != nil {
                 Button {
-                    session.consumeTap { session.toggleFollow(card.id) }
+                    session.consumeTap {
+                        if card.liveID == nil {
+                            session.toggleFollow(card.id)
+                        } else if !on {
+                            onFollow?()
+                        }
+                    }
                 } label: {
                     Image(systemName: on ? "checkmark" : "plus")
                         .font(.chein(.caption, weight: .heavy))
@@ -1860,4 +1908,7 @@ public protocol L01PostFeedData: AnyObject {
     /// MP utils/post-feed-actions.js `toggleLike` for a club post: `POST api/club/post/like` `{liked, postId}`. Done only
     /// when the server answers the asked state; no answer is `.unconfirmed`, never failed.
     func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult
+    /// MP `onFollowPost`: follow the author of a card (`api/user/follow/action`, follow 1). Done also when the author was
+    /// already followed.
+    func l01FollowAuthor(memberID: Int) async -> CheinSafetyResult
 }

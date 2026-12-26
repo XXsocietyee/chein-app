@@ -277,6 +277,44 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return (.done, object?["data"] as? [String: Any])
     }
 
+    /// MP utils/post-feed-actions.js `follow` (「+」 on a card): `POST api/user/follow/action` through the social
+    /// coordinator the profile page uses (`L15AccountProfileLive.setFollow`). It reads the author first: already
+    /// followed sends nothing. Only follows; the profile unfollows.
+    func l01FollowAuthor(memberID: Int) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard memberID > 0 else { return .failed(message: nil) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let identity: SocialAccountIdentity = coordinator.identity
+        guard identity.accountID != nil else { return .signedOut }
+        let target: SocialActionTarget = .member(memberID)
+        let review: SocialActionReview
+        do {
+            review = try await coordinator.prepare(.toggleFollow, target: target, ownerID: UUID(), expectedIdentity: identity)
+        } catch {
+            return coordinator.identity == identity ? .failed(message: nil) : .signedOut
+        }
+        if review.snapshot.profile?.isFollowed == true {
+            coordinator.cancel(review)
+            return .done
+        }
+        guard coordinator.identity == identity else {
+            coordinator.cancel(review)
+            return .signedOut
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged(let receipt):
+            if let followed = receipt.followed, !followed { return .unconfirmed }
+            return .done
+        case .notSent:
+            return .failed(message: nil)
+        case .rejected:
+            return .failed(message: coordinator.refusal(target: target))
+        default:
+            return .unconfirmed
+        }
+    }
+
     func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult {
         guard postID > 0 else { return .failed(message: nil) }
         let answer = await sendClubPostWrite(path: "api/club/post/like", body: ["liked": liked, "postId": postID])

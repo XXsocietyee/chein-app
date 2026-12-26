@@ -78,3 +78,14 @@ private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: In
     #expect(PostFeedPage.card(shown[0]).id == "live-5")
     #expect(PostFeedPage.card(shown[1]).id == "live-club-5")
 }
+
+/// MP cy-post-card: 「+」 only when the server says the viewer does not follow the author; never on an own post.
+@MainActor
+@Test func liveCardOffersFollowOnlyWhenTheServerSaysNotFollowed() {
+    let other = livePost()
+    #expect(PostFeedPage.card(L01FeedRow(post: other, followsAuthor: false)).follow?.zh == "关注 城瘾玩家")
+    #expect(PostFeedPage.card(L01FeedRow(post: other, followsAuthor: true)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: other)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: livePost(mine: true), followsAuthor: false)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: livePost(authorID: nil), followsAuthor: false)).follow == nil)
+}

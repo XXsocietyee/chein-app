@@ -89,5 +89,27 @@ class ClubLaneTests(unittest.TestCase):
         self.assertNotIn('session.open("post-detail", params: card.detailParams) } }', src)
 
 
+class FollowTests(unittest.TestCase):
+    """(3) follow the author from a card: 「+」 only when the server says not followed, one request per author, the
+    badge turns only after the server's answer, the reason otherwise."""
+
+    def test_the_adapter_follows_through_the_social_coordinator(self):
+        src = read(LIVE)
+        follow = body(src, "func l01FollowAuthor(memberID: Int)")
+        self.assertIn("coordinator.prepare(.toggleFollow", follow)
+        self.assertIn("review.snapshot.profile?.isFollowed == true", follow)
+        self.assertIn("coordinator.refusal(target: target)", follow)
+        self.assertIn("return .unconfirmed", follow)
+
+    def test_the_page_follows_once_and_turns_after_the_answer(self):
+        src = read(PAGE)
+        self.assertIn("row.followsAuthor == false && !post.mine", src)
+        follow = body(src, "private func follow(_ member: Int) {")
+        self.assertIn("guard !followingAuthors.contains(member), !followedAuthors.contains(member)", follow)
+        self.assertIn("if result == .done {", follow)
+        self.assertIn("CheinSafety.failureText(result)", follow)
+        self.assertIn("card.liveID == nil || onFollow != nil", src)
+
+
 if __name__ == "__main__":
     unittest.main()
