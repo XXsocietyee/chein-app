@@ -60,6 +60,11 @@ class Roam(unittest.TestCase):
         self.assertIn("guard session.account != nil, let area = session.roamArea else { return 0 }", read)
         self.assertNotIn("locate", read)
 
+    def test_the_passport_gives_way_before_its_words_break(self):
+        pane = frame("L01RoamPassportPane.swift")
+        self.assertIn("private var largeWords: Bool { typeSize >= .xxxLarge }", pane)
+        self.assertEqual(pane.count("largeWords"), 4)
+
 
 class Posts(unittest.TestCase):
     def test_a_reposted_post_names_who_reposted_it(self):
