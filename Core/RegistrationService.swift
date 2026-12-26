@@ -141,6 +141,11 @@ public struct RegistrationService {
         do { table = try JSONDecoder().decode(OwnRegistrationTable.self, from: data) } catch { throw APIError.malformedResponse }
         guard table.code == 200, let rows = table.rows, table.total == rows.count,
               rows.allSatisfy({ $0.memberId == accountID }) else { throw APIError.malformedResponse }
+        // Review 12-26: a row of this event without a request id cannot be told apart from this request's own order: doubt.
+        guard rows.allSatisfy({ (row: OwnRegistrationRow) -> Bool in
+            guard row.ownerType == 2, row.ownerId == activityID else { return true }
+            return row.requestId?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        }) else { throw APIError.malformedResponse }
         let matches: [OwnRegistrationRow] = rows.filter { $0.requestId?.trimmingCharacters(in: .whitespacesAndNewlines) == wanted }
         guard matches.allSatisfy({ $0.id > 0 && $0.ownerType == 2 && $0.ownerId == activityID }) else {
             throw APIError.malformedResponse
