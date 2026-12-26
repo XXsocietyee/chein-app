@@ -134,17 +134,17 @@ enum L04RecordWire {
     /// else 这次没有点亮新地点.
     static func litLine(places: Int?, tiles: Int?) -> CheinCopy {
         let places = max(0, places ?? 0), tiles = max(0, tiles ?? 0)
-        var zh: [String] = [], en: [String] = []
+        var parts: [CheinCopy] = []
         if places > 0 {
-            zh.append("\(places) 个新地点")
-            en.append(places == 1 ? "1 new place" : "\(places) new places")
+            parts.append(CheinCopy(zh: "\(places) 个新地点", en: places == 1 ? "1 new place" : "\(places) new places"))
         }
         if tiles > 0 {
-            zh.append("\(tiles) 个新地块")
-            en.append(tiles == 1 ? "1 new tile" : "\(tiles) new tiles")
+            parts.append(CheinCopy(zh: "\(tiles) 个新地块", en: tiles == 1 ? "1 new tile" : "\(tiles) new tiles"))
         }
-        guard !zh.isEmpty else { return L04Copy.noNewPlaces }
-        return CheinCopy(zh: "这次点亮了 " + zh.joined(separator: "、"), en: "Lit " + en.joined(separator: " and ") + " this time")
+        guard !parts.isEmpty else { return L04Copy.noNewPlaces }
+        let zh = parts.map(\.zh).joined(separator: "、")
+        let en = parts.map(\.en).joined(separator: " and ")
+        return CheinCopy(zh: "这次点亮了 \(zh)", en: "Lit \(en) this time")
     }
 
     /// Date and start in the phone's zone (`CheinZone` rule 1, as 漫游记录 groups the walk).
