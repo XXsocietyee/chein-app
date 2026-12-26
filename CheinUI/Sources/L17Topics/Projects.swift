@@ -414,7 +414,7 @@ struct L17MyProjects: View {
         default: action = nil
         }
         guard let action else {
-            // 撤回审核 / 取消主题并退款 / 另存为模板 have no my-project writer in Core.
+            // 撤回审核 has no my-project writer in Core; 取消主题并退款 and 另存为模板 go through their own writers.
             session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
             return true
         }
@@ -464,6 +464,43 @@ struct L17MyProjects: View {
         return true
     }
 
+    /// 取消主题并退款 of a live theme: the refund count first, then the red confirmation, then one cancel. Only a DONE
+    /// answer reads the list again; a lost one offers 查回结果. Returns false when the pick is not one of its steps.
+    private func liveTopicCancel(_ dialogID: String) -> Bool {
+        guard let picked = L17ProjCancel.step(dialogID) else { return false }
+        guard let data = L17ProjCancel.data, let ref = L17LiveCache.projectRefs[picked.laneID], ref.kind == "topic" else {
+            session.report(L17ProjCancelWords.unsupported)
+            return true
+        }
+        guard !writing else { return true }
+        writing = true
+        let writeTab: Int = tab
+        let laneID: String = picked.laneID
+        let title: CheinCopy = L17Data.project(laneID).title
+        Task {
+            switch picked.step {
+            case .ask:
+                let answer: L17TopicCancelAsk = await data.l17TopicCancelAsk(topicID: ref.id)
+                writing = false
+                if case .confirm(let count, let resumed) = answer {
+                    session.ask(L17ProjCancelWords.confirmation(title: title, count: count, resumed: resumed, laneID: laneID))
+                } else if let line: CheinCopy = L17ProjCancelWords.ask(answer) {
+                    session.report(line)
+                }
+            case .send:
+                let result: L17TopicCancelResult = await data.l17TopicCancel(topicID: ref.id)
+                if case .done = result { _ = await reread(writeTab) }
+                writing = false
+                if case .unconfirmed = result {
+                    session.ask(L17ProjCancelWords.unconfirmed(laneID: laneID))
+                } else if let line: CheinCopy = L17ProjCancelWords.result(result) {
+                    session.report(line)
+                }
+            }
+        }
+        return true
+    }
+
     // MARK: dialogs
 
     private func handleDialog() {
@@ -472,6 +509,7 @@ struct L17MyProjects: View {
             reviewTarget = target
             return
         }
+        if liveTopicCancel(id) { return }
         if liveSave(id) { return }
         if liveWrite(id) { return }
         if id.hasPrefix("confirm-save-") {
@@ -636,13 +674,13 @@ enum L17ProjOps {
     @MainActor
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
         actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity,
-                save: L17ProjReview.data?.l17SaveAsTemplateOpen ?? false)
+                save: L17ProjReview.data?.l17SaveAsTemplateOpen ?? false, topicCancel: L17ProjCancel.open)
     }
 
-    /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch). A card with no action
-    /// left has no ⋯ button and no long-press menu.
+    /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch); `topicCancel`: 取消主题并退款
+    /// may be sent (the same rule). A card with no action left has no ⋯ button and no long-press menu.
     static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel mayCancel: Bool,
-                        save maySave: Bool = false) -> [L17ProjAction] {
+                        save maySave: Bool = false, topicCancel mayCancelTopic: Bool = false) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
@@ -720,15 +758,16 @@ enum L17ProjOps {
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
         return live(all, kind: ref.kind, serverID: ref.id, sold: project.signupsKnown && project.signups > 0, writes: writes, cancel: mayCancel,
-                    save: maySave, session: session)
+                    save: maySave, topicCancel: mayCancelTopic, session: session)
     }
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 另存为模板
-    /// where the app can send it (`save`, China host); 撤回审核 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
+    /// where the app can send it (`save`, China host); 取消主题并退款 where it may be sent (`topicCancel`); 撤回审核 has no writer;
+    /// 收到的申请 is the merchant's page (a host sees no permission there);
     /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931) or the event in 发布活动; an event with sign-ups is
     /// not edited (mini-program 我的项目), and an account without event publishing has no 编辑 either.
     static func live(_ all: [L17ProjAction], kind: String, serverID: Int, sold: Bool, writes: Bool, cancel: Bool,
-                     save: Bool = false, session: Binding<L17Session>) -> [L17ProjAction] {
+                     save: Bool = false, topicCancel: Bool = false, session: Binding<L17Session>) -> [L17ProjAction] {
         all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
             let name: String = action.id.components(separatedBy: "-").first ?? ""
             switch name {
@@ -755,6 +794,16 @@ enum L17ProjOps {
             // 取消活动: only where it may be sent (signed in, China, reviewed host, refund switch). QA-558: the event page
             // cancels it. Its form reads who would be refunded, asks for the reason, and names no refund on a free event.
             case "cancel":
+                // 取消主题并退款: the page asks the server for the refund count first (`L17ProjCancel`).
+                if kind == "topic" {
+                    guard topicCancel else { return nil }
+                    var asked: L17ProjAction = action
+                    asked.run = {
+                        session.wrappedValue.dialogPick = L17ProjCancel.ask + "live-topic-\(serverID)"
+                        session.wrappedValue.dialogTick += 1
+                    }
+                    return asked
+                }
                 guard cancel, kind == "activity" else { return nil }
                 var opened: L17ProjAction = action
                 opened.run = { session.wrappedValue.go("activity-detail", params: ["id": String(serverID), "cancel": "1"]) }

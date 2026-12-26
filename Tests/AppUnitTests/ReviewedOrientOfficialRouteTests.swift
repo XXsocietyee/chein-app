@@ -183,6 +183,44 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertNil(kind(#"{"inviteId":42}"#, path: "api/coop/deposit/create/app"))
     }
 
+    /// 我的项目 · 取消主题并退款: the preview `{id, scope}` and the cancel `{id, reason, scope, cancellationEpoch}` exactly,
+    /// only while host-cancel refunds are on.
+    func testThemeCancelIsExactAndFollowsTheHostCancelRefundSwitch() {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        let base: URL = URL(string: Self.base)!
+        let token: String = "synthetic-7"
+        func form(_ path: String, _ fields: [String: String], host: String = Self.base) -> URLRequest {
+            try! AuthRequestBuilder.makeFormRequest(url: URL(string: host + "/" + path)!, fields: fields, token: token)
+        }
+        func kind(_ r: URLRequest) -> ReviewedOrientOfficialRoute.Kind? { ReviewedOrientOfficialRoute.kind(r, baseURL: base, token: token) }
+        let preview: [String: String] = ["id": "5", "scope": ""]
+        let cancel: [String: String] = ["id": "5", "reason": "主办方取消主题", "scope": "", "cancellationEpoch": "12"]
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        XCTAssertNil(kind(form("api/topic/cancel_preview", preview)))
+        XCTAssertNil(kind(form("api/topic/cancel", cancel)))
+        ReleaseMoneyWriteSwitch.testDerivation = { (kind: ReleaseMoneyWriteKind) -> Bool in kind == .hostCancelRefund }
+        XCTAssertEqual(kind(form("api/topic/cancel_preview", preview)), .write)
+        XCTAssertEqual(kind(form("api/topic/cancel", cancel)), .write)
+        // refused: missing or extra fields, other values, JSON, another host
+        XCTAssertNil(kind(form("api/topic/cancel_preview", ["id": "5"])))
+        XCTAssertNil(kind(form("api/topic/cancel_preview", ["id": "5", "scope": "", "x": "1"])))
+        XCTAssertNil(kind(form("api/topic/cancel_preview", ["id": "0", "scope": ""])))
+        XCTAssertNil(kind(form("api/topic/cancel_preview", ["id": "5", "scope": "OTHER"])))
+        XCTAssertNil(kind(form("api/topic/cancel", ["id": "5", "reason": "主办方取消主题", "scope": ""])))
+        XCTAssertNil(kind(form("api/topic/cancel", ["id": "5", "reason": "天气原因", "scope": "", "cancellationEpoch": "12"])))
+        XCTAssertNil(kind(form("api/topic/cancel", ["id": "5", "reason": "主办方取消主题", "scope": "", "cancellationEpoch": "012"])))
+        XCTAssertNil(kind(form("api/topic/cancel", ["id": "5", "reason": "主办方取消主题", "scope": "", "cancellationEpoch": "-1"])))
+        XCTAssertNil(kind(form("api/topic/cancel", cancel.merging(["amount": "1"]) { (old: String, _: String) -> String in old })))
+        XCTAssertNil(kind(form("api/topic/cancel", cancel, host: "https://evil.example.org")))
+        var json: URLRequest = URLRequest(url: base.appendingPathComponent("api/topic/cancel"))
+        json.httpMethod = "POST"
+        json.httpBody = Data(#"{"cancellationEpoch":"12","id":5,"reason":"主办方取消主题","scope":""}"#.utf8)
+        json.setValue(token, forHTTPHeaderField: "Authorization")
+        json.setValue("application/json", forHTTPHeaderField: "Accept")
+        json.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        XCTAssertNil(kind(json), "the server reads form fields, not JSON")
+    }
+
     func testNearbyButDifferentRequestsAreRefused() throws {
         let base = URL(string: Self.base)!
         let token = "synthetic-7"

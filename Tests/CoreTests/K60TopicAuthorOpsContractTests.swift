@@ -282,4 +282,92 @@ import FoundationNetworking
         XCTAssertEqual(Set(personal.keys), ["id", "reason"])
         XCTAssertThrowsError(try PublisherCancelRoute(.template))
     }
+
+    // MARK: theme cancellation (myproject cancelTopic / onConfirmCancelTopic)
+
+    func testTopicCancelPreviewNeedsACountAndAnEpoch() {
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["paidPlayers": 3, "cancellationEpoch": 7]),
+                       .ready(paidPlayers: 3, epoch: "7"))
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["paidPlayers": 0, "cancellationEpoch": "12"]),
+                       .ready(paidPlayers: 0, epoch: "12"))
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["paidPlayers": 3]), .incomplete)
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["cancellationEpoch": 7]), .incomplete)
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["paidPlayers": 3, "cancellationEpoch": "007"]), .incomplete)
+        XCTAssertEqual(TopicCancelRules.preview(code: 200, message: nil, data: ["paidPlayers": 3, "cancellationEpoch": -1]), .incomplete)
+        XCTAssertEqual(TopicCancelRules.preview(code: 500, message: " 主题已结束 ", data: nil), .refused(message: "主题已结束"))
+        XCTAssertNil(TopicCancelRules.epoch(true))
+        XCTAssertNil(TopicCancelRules.epoch("9223372036854775808"))
+        XCTAssertEqual(TopicCancelRules.epoch("9223372036854775807"), "9223372036854775807")
+    }
+
+    func testTopicCancelIsDoneOnlyWithDoneTheSameEpochAndWholeCounts() {
+        let done: [String: Any] = ["cancellationState": "DONE", "cancellationEpoch": 7, "refundedOrders": 4, "manualOrders": 1, "closedPendingOrders": 0]
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: done, epoch: "7"),
+                       .done(TopicCancelReceipt(refundedOrders: 4, manualOrders: 1, closedPendingOrders: 0)))
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: done, epoch: "8"), .unconfirmed)
+        var running: [String: Any] = done; running["cancellationState"] = "RUNNING"
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: running, epoch: "7"), .unconfirmed)
+        var text: [String: Any] = done; text["manualOrders"] = "1"
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: text, epoch: "7"), .unconfirmed)
+        var negative: [String: Any] = done; negative["refundedOrders"] = -1
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: negative, epoch: "7"), .unconfirmed)
+        var missing: [String: Any] = done; missing["closedPendingOrders"] = nil
+        XCTAssertEqual(TopicCancelRules.answer(code: 200, message: nil, data: missing, epoch: "7"), .unconfirmed)
+        XCTAssertEqual(TopicCancelRules.answer(code: 400, message: "无权限", data: nil, epoch: "7"), .refused(message: "无权限"))
+        XCTAssertEqual(TopicCancelRules.answer(code: nil, message: nil, data: nil, epoch: "7"), .unconfirmed)
+    }
+
+    func testTopicCancelIntentIsKeptPerAccountScopeAndThemeUntilItsEpochIsAcknowledged() throws {
+        let suite: String = "topic-cancel-" + UUID().uuidString
+        let defaults: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = TopicCancelIntentStore(defaults: defaults)
+        XCTAssertEqual(store.peek(actor: 7, scope: "", id: 5), .none)
+        let kept: TopicCancelIntent = try XCTUnwrap(store.remember(actor: 7, scope: "", id: 5, epoch: "3", count: 2))
+        XCTAssertEqual(store.remember(actor: 7, scope: "", id: 5, epoch: "3", count: 2), kept, "the same intent is used again")
+        XCTAssertNil(store.remember(actor: 7, scope: "", id: 5, epoch: "4", count: 2), "never a new round over a kept one")
+        XCTAssertEqual(store.peek(actor: 8, scope: "", id: 5), .none, "another account has its own")
+        XCTAssertEqual(store.peek(actor: 7, scope: "MERCHANT", id: 5), .none, "another scope has its own")
+        XCTAssertFalse(store.acknowledge(actor: 7, scope: "", id: 5, epoch: "4"))
+        XCTAssertEqual(store.peek(actor: 7, scope: "", id: 5), .intent(kept))
+        XCTAssertTrue(store.acknowledge(actor: 7, scope: "", id: 5, epoch: "3"))
+        XCTAssertEqual(store.peek(actor: 7, scope: "", id: 5), .none)
+        defaults.set("junk", forKey: try XCTUnwrap(TopicCancelIntentStore.key(actor: 7, scope: "", id: 6)))
+        XCTAssertEqual(store.peek(actor: 7, scope: "", id: 6), .unreadable)
+        XCTAssertNil(store.remember(actor: 7, scope: "", id: 6, epoch: "1", count: 0))
+    }
+
+    private final class TopicCancelWire: HTTPTransport {
+        var bodies: [String] = []
+        var paths: [String] = []
+        let answer: String
+        init(answer: String) { self.answer = answer }
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            paths.append(request.url?.path ?? "")
+            bodies.append(String(data: request.httpBody ?? Data(), encoding: .utf8) ?? "")
+            return (Data(answer.utf8), 200)
+        }
+    }
+
+    func testTopicCancelSendsTheMiniProgramFieldsOnlyWithTheHostCancelRefundSwitch() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        let api: APIConfiguration = try APIConfiguration(baseURL: try XCTUnwrap(URL(string: "https://api.example.com")))
+        let wire = TopicCancelWire(answer: #"{"code":200,"data":{"cancellationState":"DONE","cancellationEpoch":"9","refundedOrders":2,"manualOrders":0,"closedPendingOrders":1}}"#)
+        let writer = MyProjectHTTPMutator(configuration: { api }, transport: wire, tokenProvider: { "synthetic-7" })
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        let off: TopicCancelAnswer = await writer.cancelTopic(id: 5, scope: "", epoch: "9")
+        XCTAssertEqual(off, .unavailable)
+        XCTAssertTrue(wire.bodies.isEmpty, "nothing is sent while host-cancel refunds are off")
+        ReleaseMoneyWriteSwitch.testDerivation = { (kind: ReleaseMoneyWriteKind) -> Bool in kind == .hostCancelRefund }
+        let on: TopicCancelAnswer = await writer.cancelTopic(id: 5, scope: "", epoch: "9")
+        XCTAssertEqual(on, .done(TopicCancelReceipt(refundedOrders: 2, manualOrders: 0, closedPendingOrders: 1)))
+        XCTAssertEqual(wire.paths, ["/api/topic/cancel"])
+        let body: String = try XCTUnwrap(wire.bodies.first)
+        for (key, value) in [("id", "5"), ("reason", "主办方取消主题"), ("scope", ""), ("cancellationEpoch", "9")] {
+            XCTAssertTrue(body.contains("name=\"\(key)\"\r\n\r\n\(value)\r\n"), key)
+        }
+        let invalid: TopicCancelAnswer = await writer.cancelTopic(id: 5, scope: "", epoch: "x")
+        XCTAssertEqual(invalid, .unavailable)
+        XCTAssertEqual(wire.paths.count, 1)
+    }
 }

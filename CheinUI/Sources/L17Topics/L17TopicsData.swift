@@ -305,6 +305,65 @@ public enum L17LiveWhen {
         if a == b { return ("\(a.zh) \(t1)—\(t2)", "\(a.en), \(t1)—\(t2)") }
         return ("\(a.zh) \(t1) – \(b.zh) \(t2)", "\(a.en), \(t1) – \(b.en), \(t2)")
     }
+
+    /// The same line at the place (`CheinPlaceTime`): with a known `timezone`, times are the server's UTC moments (else
+    /// the China text) written in the place's zone, and an event gets the zone's short name when it differs from the
+    /// phone's (`zone`). A day without a time stays the day as sent. Without a known zone: today's line.
+    public static func label(start: String?, end: String?, kind: String, zone: TimeZone, place: L17LivePlace?) -> (zh: String, en: String) {
+        guard let place, let local: TimeZone = CheinPlaceTime.zone(place.timezone) else {
+            return label(start: start, end: end, kind: kind, zone: zone)
+        }
+        guard let first: (date: Date, timed: Bool) = resolve(start, utc: place.startAtUtc) else { return ("", "") }
+        let last: (date: Date, timed: Bool)? = resolve(end, utc: place.endAtUtc)
+        let text: (zh: String, en: String) = placeLine(first: first, last: last, kind: kind, local: local)
+        guard kind == "activity", first.timed, CheinPlaceTime.needsZoneName(place: local, phone: zone, at: first.date) else { return text }
+        let name: String = CheinPlaceTime.shortName(local, at: first.date)
+        return ("\(text.zh) \(name)", "\(text.en) \(name)")
+    }
+
+    /// A timed value at its UTC moment when the server sent a readable one; a day without a time stays that day.
+    static func resolve(_ raw: String?, utc: String?) -> (date: Date, timed: Bool)? {
+        let text: (date: Date, timed: Bool)? = parse(raw)
+        if let text, !text.timed { return text }
+        if let instant: Date = CheinPlaceTime.utcMoment(utc) { return (instant, true) }
+        return text
+    }
+
+    private static func placeLine(first: (date: Date, timed: Bool), last: (date: Date, timed: Bool)?, kind: String,
+                                  local: TimeZone) -> (zh: String, en: String) {
+        guard kind == "activity", first.timed else {
+            let a: (zh: String, en: String) = day(first.date, zone: first.timed ? local : china)
+            guard let last else { return a }
+            let b: (zh: String, en: String) = day(last.date, zone: last.timed ? local : china)
+            if a == b || last.date < first.date { return a }
+            return ("\(a.zh) – \(b.zh)", "\(a.en) – \(b.en)")
+        }
+        let a: (zh: String, en: String) = day(first.date, zone: local)
+        let t1: String = clock(first.date, zone: local)
+        guard let last, last.date > first.date else { return ("\(a.zh) \(t1)", "\(a.en), \(t1)") }
+        let b: (zh: String, en: String) = day(last.date, zone: last.timed ? local : china)
+        guard last.timed else {
+            if a == b { return ("\(a.zh) \(t1)", "\(a.en), \(t1)") }
+            return ("\(a.zh) \(t1) – \(b.zh)", "\(a.en), \(t1) – \(b.en)")
+        }
+        let t2: String = clock(last.date, zone: local)
+        if a == b { return ("\(a.zh) \(t1)—\(t2)", "\(a.en), \(t1)—\(t2)") }
+        return ("\(a.zh) \(t1) – \(b.zh) \(t2)", "\(a.en), \(t1) – \(b.en), \(t2)")
+    }
+}
+
+/// A 我的项目 row's place time as the server may send it (`timezone`, `startAtUtc`, `endAtUtc`); every field nil when unknown.
+public struct L17LivePlace: Sendable, Equatable {
+    /// IANA zone name of the place.
+    public let timezone: String?
+    public let startAtUtc: String?
+    public let endAtUtc: String?
+
+    public init(timezone: String?, startAtUtc: String?, endAtUtc: String?) {
+        self.timezone = timezone
+        self.startAtUtc = startAtUtc
+        self.endAtUtc = endAtUtc
+    }
 }
 
 /// A ledger row's day: 今天 / 昨天, else `12月3日` / `Dec 3` (no time, no year), as the approved rows write it. A time is
