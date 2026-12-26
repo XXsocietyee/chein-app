@@ -44,5 +44,19 @@ class CutReads(unittest.TestCase):
         self.assertNotIn("liveStarted", page)
 
 
+class TopicList(unittest.TestCase):
+    def test_a_failed_topic_list_is_an_error(self):
+        core = part(read("Core/OfficialRoute.swift"), "public func officialRoutes(", "private static func routeListOffline")
+        self.assertIn("case (.rows, .failed(let topicError)): throw topicError", core)
+        self.assertNotIn("return presetRows\n", core)
+        # No page of the topic list is dropped in silence.
+        pages = part(core, "private func platformCityTopics(", "return accumulated\n    }")
+        self.assertNotIn("catch", pages)
+        self.assertEqual(pages.count("return accumulated"), 1)
+        # The hunt's page reads an error as one, not as a season that is over.
+        season = part(read("App/CheinDataL05JourneyLive.swift"), "enum XmasHuntSeason", "case .success")
+        self.assertIn("return .failed", season)
+
+
 if __name__ == "__main__":
     unittest.main()
