@@ -392,3 +392,18 @@ struct PostExtrasTests {
         #expect(named.topicTitle == "外滩夜行")
     }
 }
+
+/// All-in 14 posts: 改编 on post-detail opens the editor only on the server's draft; a refusal keeps a Chinese
+/// sentence on the Chinese page; no answer asks the player to tap again (the client asks with the same request id).
+@Test func postRemixSteps() {
+    #expect(L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: 31, isTopicTemplate: true).isTopicTemplate)
+    #expect(!L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: nil, isTopicTemplate: true).isTopicTemplate)
+    #expect(!L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: 31).isTopicTemplate)
+    #expect(L06TemplateRemixStep.of(.copied(topicID: 77)) == .open(["topicId": "77"]))
+    #expect(L06TemplateRemixStep.of(.signIn) == .signIn)
+    #expect(L06TemplateRemixStep.of(.busy) == .wait)
+    #expect(L06TemplateRemixStep.of(.unconfirmed) == .say(L06TemplateRemixStep.unconfirmed))
+    #expect(L06TemplateRemixStep.of(.refused(message: "模板已下架")) == .say(CheinCopy(zh: "模板已下架", en: L06TemplateRemixStep.refused.en)))
+    #expect(L06TemplateRemixStep.of(.refused(message: "server error 500")) == .say(L06TemplateRemixStep.refused))
+    #expect(L06TemplateRemixStep.of(.refused(message: nil)) == .say(L06TemplateRemixStep.refused))
+}
