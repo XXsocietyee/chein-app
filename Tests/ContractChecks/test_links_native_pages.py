@@ -27,11 +27,12 @@ FILTERED = {
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
+    'L16Growth': {'report-detail': {'param'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
 }
 # links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
-CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
+CLOSED = {'city-stamp': 'roam', 'p3-stamp-camera': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
           'club-settlement': 'club-detail', 'club-payout': 'club-detail'}
 # Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
 APP_PAGES = {'member-profile': {'id'}}
@@ -84,7 +85,7 @@ def root_filter(root, name):
 def owners():
     owner = {}
     for path in sorted((ROOT / 'CheinUI/Sources').glob('L*/Catalog.swift')):
-        for page in re.findall(r'id:\s*"([^"]+)"', path.read_text(encoding='utf-8')):
+        for page in re.findall(r'(?<!CheinRoutedPage\()\bid:\s*"([^"]+)"', path.read_text(encoding='utf-8')):
             owner.setdefault(page, path.parent.name)
     return owner
 
@@ -98,7 +99,7 @@ def handled_paths():
     rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
     paths = set(re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M))
     paths |= {'subpackageMember/order/order', 'pages/coop/invite-detail/index'}  # CheinSessionPage.orders, IslandRoutes
-    paths |= set(re.findall(r'static let (?:playPage|circlePage) = "([^"]+)"', body))
+    paths |= set(re.findall(r'static let (?:playPage|circlePage|challengePage) = "([^"]+)"', body))
     entry = read(ENTRY)
     paths |= set(re.findall(r'"([^"]+)": \.(?:home|roam|publish|club|mine)', block(entry, 'static let tabRoots: [String: RootTab] = [', ']')))
     intake = read(INTAKE)
