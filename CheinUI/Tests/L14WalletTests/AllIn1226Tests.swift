@@ -243,7 +243,8 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
     }
 
     /// invoice-detail: no id reads nothing (missing-param), a gone id is missing-param, and the server's
-    /// Chinese reject reason is kept word for word; without one no reason is shown.
+    /// Chinese reject reason is kept word for word on the Chinese page; the English page shows our own line;
+    /// without one no reason is shown.
     @Test func invoiceDetailReadsOnlyItsIDAndKeepsTheServerReason() async {
         let noID = AllIn1226Wallet()
         let bare = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: [:], data: noID)
@@ -273,7 +274,14 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
             #expect(session.route.state == "normal")
             guard let invoice = session.detailInvoice() else { Issue.record("no detail"); continue }
             let shown: String? = session.rejectReason(invoice).map { session.t($0) }
-            #expect(shown == sentence)
+            let expected: String = lang == .zh ? sentence : L14Copy.lineRejected.en
+            #expect(shown == expected)
+        }
+
+        // A sentence a player may not read (no Chinese, or "exception") gives our own line on both pages.
+        for raw in ["Title mismatch", "抬头 exception"] {
+            let copy: CheinCopy = L14Session.l14RejectReason(raw)
+            #expect(copy == L14Copy.lineRejected)
         }
 
         let silent = AllIn1226Wallet()
