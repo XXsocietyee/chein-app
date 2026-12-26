@@ -1135,6 +1135,15 @@
       "deletion": "Not tied to account; deleting the app removes it"
     },
     {
+      "file": "App/PlayLiveWalk.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "play.live.walkReminder: one Bool, whether the player wants the nearby-stop alert on this phone. No position is stored",
+      "retention": "until the app is deleted",
+      "deletion": "removed with the app"
+    },
+    {
       "file": "Core/HeadsUpSafetyLayer.swift",
       "kinds": [
         "userDefaults"

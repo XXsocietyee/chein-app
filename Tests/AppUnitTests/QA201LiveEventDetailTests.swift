@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L11Checkout
 @testable import Questify
@@ -90,6 +91,75 @@ import L11Checkout
         guard case .loaded(let zeroValue) = L11CheckoutLive.activityRead(try access(zero), signedIn: false, merchant: false, now: now, locale: zh)
         else { return XCTFail("Expected loaded") }
         XCTAssertNil(zeroValue.topicID)
+    }
+
+    /// u3-allin14: 主理人 opens the first collaborator's page (MP `goUserInfo`); no member id leaves the row a label.
+    func testHostRowCarriesTheFirstCollaboratorsMemberID() throws {
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.hostMemberID, "77")
+        let noID = #"{"id":7,"name":"活动","collaboratorsList":[{"id":1,"memberNickname":"阿城"}]}"#
+        guard case .loaded(let bare) = L11CheckoutLive.activityRead(try access(noID), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(bare.host, "阿城")
+        XCTAssertNil(bare.hostMemberID)
+    }
+
+    /// u3-allin14: the review rows of `api/activity/info` reach the page; a blocked author's row stays out.
+    func testReviewRowsComeFromTheReadAndBlockedAuthorsStayOut() throws {
+        let json = #"{"id":7,"name":"活动","averageRating":4.5,"commentCount":2,"commentList":[{"memberNickname":"甲","createTime":"2026-12-20","rating":5,"contents":"好"},{"memberNickname":"乙","rating":3,"contents":"一般"}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh,
+                                                                    hidesAuthor: { $0 == "乙" })
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.rating, "4.5")
+        XCTAssertEqual(value.reviewCount, 2)
+        XCTAssertEqual(value.reviews.map(\.author), ["甲"])
+        XCTAssertEqual(value.reviews.first?.rating, 5)
+        XCTAssertEqual(value.reviews.first?.when, "2026-12-20")
+    }
+
+    /// u3-allin14: a cancelled event keeps its reason; a viewer with an order is led to the orders.
+    func testCancelledEventCarriesReasonAndTheWayToTheOrder() throws {
+        XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: true), signedIn: true, merchant: false, now: now, locale: zh),
+                       .cancelledWithOrder)
+        let json = #"{"id":7,"name":"活动","isSignUp":1,"cancelTime":"2026-12-19 10:00:00","cancelReason":"场地临时封闭"}"#
+        guard case .loaded(let mine) = L11CheckoutLive.activityRead(try access(json), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(mine.stage, .cancelled)
+        XCTAssertEqual(mine.cancelReason, "场地临时封闭")
+        XCTAssertTrue(mine.hasOwnOrder)
+        guard case .loaded(let guest) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertFalse(guest.hasOwnOrder)
+        guard case .loaded(let open) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertNil(open.cancelReason)
+    }
+
+    /// u3-allin14: a ticket's own text and 报名截止 reach the page; missing ones draw nothing.
+    func testTicketDescriptionAndDeadline() throws {
+        let json = activityJSON.replacingOccurrences(of: #""name":"标准票","#, with: #""name":"标准票","description":"含一杯热饮","#)
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.tickets.first?.detail, "含一杯热饮")
+        XCTAssertTrue(value.tickets.first?.deadline?.contains("18:00") ?? false)
+        let bare = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"票","omsTicketList":[{"id":9,"name":"票"}]}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let plain) = bare else { return XCTFail("Expected loaded") }
+        XCTAssertNil(plain.tickets.first?.detail)
+        XCTAssertNil(plain.tickets.first?.deadline)
+    }
+
+    /// u3-allin14: 关联玩法模板 from `memberTemplateList`; a row without a positive id stays a label.
+    func testLinkedPlayTemplates() throws {
+        let json = #"{"id":7,"name":"活动","memberTemplateList":[{"id":12,"title":"寻光","players":"4-6人","duration":60},{"id":0,"title":"无编号"},{"id":3}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.plays.map(\.title), ["寻光", "无编号"])
+        XCTAssertEqual(value.plays.first?.templateID, "12")
+        XCTAssertEqual(value.plays.first?.players, "4-6")
+        XCTAssertEqual(value.plays.first?.minutes, 60)
+        XCTAssertNil(value.plays.last?.templateID)
     }
 
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
@@ -343,6 +413,23 @@ import L11Checkout
 
     private func officialEvent(_ fields: String = "") throws -> OfficialEvent {
         try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2\#(fields)}"#.utf8))
+    }
+
+    /// ui-3 all-in 14 official: 榜单 · 奖励 · 全城点亮 come only from the decoded answer; nothing configured draws nothing.
+    func testOfficialStandingsComeFromTheDecodedAnswer() throws {
+        let json = #"{"id":72,"title":"寻灯","status":2,"rewardJson":"{\"settleBadge\":true,\"settleXp\":\"80\",\"collectiveCouponId\":9}","collective":{"enabled":true,"current":128,"threshold":400,"pct":32},"leaderboard":{"enabled":true,"myRank":2,"final":false,"rows":[{"rank":1,"name":"北岛","done":4,"total":4},{"rank":2,"name":"","done":3,"total":4}]}}"#
+        let event = try JSONDecoder().decode(OfficialEvent.self, from: Data(json.utf8))
+        let value = L11OfficialOpsLive.standings(event)
+        XCTAssertEqual(value.board?.rows.map(\.rank), [1, 2])
+        XCTAssertEqual(value.board?.rows.first?.name, "北岛")
+        XCTAssertNil(value.board?.rows.last?.name)
+        XCTAssertEqual(value.board?.myRank, 2)
+        XCTAssertEqual(value.board.flatMap(L11OfficialStandingsCopy.chip)?.zh, "暂列第 2 名")
+        XCTAssertEqual(value.rewards, [.badge, .experience("80"), .collective(goalOn: true)])
+        XCTAssertEqual(value.collective, L11OfficialStandings.Collective(percent: 32, current: 128, threshold: 400, hasReward: true))
+
+        let plain = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":73,"title":"旧活动","status":2,"leaderboard":{"enabled":false}}"#.utf8))
+        XCTAssertTrue(L11OfficialOpsLive.standings(plain).isEmpty)
     }
 
     func testOpenEventSignsUpOnceAndEndsSignedUp() async throws {

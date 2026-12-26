@@ -94,6 +94,12 @@ struct ParticipationDetailScreen: View {
         if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
+    /// Live: the hero opens its event or theme only when the record names one; else it is not a button.
+    private var canOpenSource: Bool {
+        if let feed { return !feed.sourceID.isEmpty }
+        return !record.activityID.isEmpty
+    }
+
     private func openSource() {
         if let feed, feed.isTopic {
             guard !feed.sourceID.isEmpty else { return }
@@ -244,6 +250,14 @@ struct ParticipationDetailScreen: View {
         return ["normal", "completed", "links", "entry-error", "host"].contains(live)
     }
 
+    /// 本次定向成绩 (MP `scoreEntry`, `_openResult('score')`): live only for a completed record that carries both ids
+    /// and only where the app can draw the score page; otherwise no row.
+    private var liveScore: (topic: String, activity: String)? {
+        guard let feed, live == "completed", let params = feed.scoreParams else { return nil }
+        guard L12OrientScore.canOpen(params) else { return nil }
+        return (feed.scoreTopicID, feed.scoreActivityID)
+    }
+
     /// The hero seal: the record name's first character (圣诞颂歌 → 圣).
     private var sealGlyph: String {
         let name = record.shortName.text(.zh)
@@ -283,6 +297,7 @@ struct ParticipationDetailScreen: View {
                     .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(L12LibraryPressStyle(scale: 0.99))
+                .disabled(!canOpenSource)
                 .accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))
                 if live == "modify" {
                     L12PaperList {
@@ -324,12 +339,23 @@ struct ParticipationDetailScreen: View {
                     }
                 }
                 // Live: MP participation-detail shows 我的角色卡 for the viewer's own themed record whose card exists,
-                // whatever the record's state; `character` takes the theme id.
-                if feed != nil, let topic = characterTopic {
+                // whatever the record's state; `character` takes the theme id. 定向成绩 follows for a finished
+                // city-orienteering record that names its theme and activity (`scoreParams`).
+                if feed != nil, characterTopic != nil || liveScore != nil {
                     L12PaperSection(title: L12Copy.roleScore.text(lang))
                     L12PaperList {
-                        CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang),
-                                        action: { session.open(CheinLink.to("character"), params: ["param": topic]) })
+                        if let topic = characterTopic {
+                            CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang),
+                                            action: { session.open(CheinLink.to("character"), params: ["param": topic]) })
+                        }
+                        if let score = liveScore {
+                            CheinPaperA1Row(lead: .well("flag.fill"), title: L12Copy.orientScoreLink.text(lang),
+                                            divider: characterTopic != nil,
+                                            action: {
+                                                session.open(L12OrientScore.pageID,
+                                                             params: ["topicId": score.topic, "activityId": score.activity])
+                                            })
+                        }
                     }
                 }
                 if !record.stops.isEmpty {
@@ -382,11 +408,19 @@ struct ParticipationDetailScreen: View {
 
     /// `现场与自助`: code, venue scan, edit, support, cancel (live: the code lives on the ticket; the venue scan,
     /// edit and support sheets have no live read).
+    /// 出示核销码: live only for a confirmed sign-up (`voucher`), the only kind the wallet holds; without one,
+    /// ticket-detail would open on 没找到这张票.
+    private var showsCode: Bool {
+        guard !finished else { return false }
+        guard let feed else { return true }
+        return L12ParticipationPlay.isActive(feed) && feed.voucher
+    }
+
     private var onSite: some View {
         VStack(alignment: .leading, spacing: L12Metric.none) {
             L12PaperSection(title: L12Copy.onSite.text(lang))
             L12PaperList {
-                if !finished && (feed.map(L12ParticipationPlay.isActive) ?? true) {
+                if showsCode {
                     CheinPaperA1Row(lead: .well("qrcode"), title: L12Copy.showCode.text(lang), sub: L12Copy.staffScan.text(lang), action: {
                         if feed != nil {
                             session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
@@ -401,7 +435,7 @@ struct ParticipationDetailScreen: View {
                                         action: { sheet = .editSignup })
                     }
                 }
-                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: !finished,
+                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: showsCode,
                                 action: { sheet = feed == nil ? .support : .contactNote })
                 if !finished && cancelAllowed {
                     // The same `r2-lead.ic` as the rows above it (36 pt well, 68 pt rule inset); the word stays red.

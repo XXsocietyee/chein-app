@@ -89,6 +89,22 @@ private struct CheinPressBody: View {
     }
 }
 
+/// The press of the kit's capsules and circles: a small scale. Reduce Motion: a dim instead; `dims: false` where the
+/// button already dims.
+struct CheinPressScale: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isPressed: Bool
+    let scale: CGFloat
+    var dims = true
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? scale : 1)
+            .opacity(isPressed && reduceMotion && dims ? CheinButton.pressedOpacity : 1)
+            .animation(CheinMotion.press, value: isPressed)
+    }
+}
+
 #Preview("Press · row") {
     VStack(spacing: 0) {
         ForEach(0..<3, id: \.self) { index in

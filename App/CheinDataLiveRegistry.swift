@@ -159,6 +159,44 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
         }
     }
 
+    /// official-detail 榜单 · 奖励 · 全城点亮: the same public read the page opens with (`officialEventReader.detail`), so a
+    /// guest sees the board too. Any failure draws nothing; the page's own read already shows its error state.
+    func standings(eventID: String) async -> L11OfficialStandings? {
+        guard let session, let number = Int(eventID), number > 0, String(number) == eventID else { return nil }
+        guard let event = try? await session.officialEventReader.detail(id: number), event.id == number else { return nil }
+        let value = Self.standings(event)
+        return value.isEmpty ? nil : value
+    }
+
+    /// Core's decoded `leaderboard`, `rewardJson` and `collective` (Core/OfficialEventContracts.swift), unchanged.
+    nonisolated static func standings(_ event: OfficialEvent) -> L11OfficialStandings {
+        var board: L11OfficialStandings.Board?
+        if let found = event.leaderboard {
+            let rows = found.rows.map { row -> L11OfficialStandings.Rank in
+                // Core puts 城瘾玩家 in for a missing name; the page words it per language.
+                let name: String? = row.displayName == "城瘾玩家" ? nil : row.displayName
+                return L11OfficialStandings.Rank(id: row.id, rank: row.rank, name: name, score: row.scoreText)
+            }
+            board = L11OfficialStandings.Board(rows: rows, myRank: found.myRank, isFinal: found.isFinal)
+        }
+        var collective: L11OfficialStandings.Collective?
+        var goalOn = false
+        if let found = event.collective, found.enabled {
+            goalOn = (found.threshold ?? 0) > 0
+            collective = L11OfficialStandings.Collective(percent: found.percent, current: found.current, threshold: found.threshold,
+                                                         hasReward: event.hasCollectiveReward)
+        }
+        let rewards = event.rewards.map { reward -> L11OfficialStandings.Reward in
+            switch reward {
+            case .badge: return .badge
+            case .coupon: return .coupon
+            case .experience(let amount): return .experience(amount)
+            case .collectiveCoupon: return .collective(goalOn: goalOn)
+            }
+        }
+        return L11OfficialStandings(board: board, rewards: rewards, collective: collective)
+    }
+
     /// MP official-mine `_decoEvent` / `_decoBc`: 未命名官方活动, 未命名官方通知, `—` for a missing city, mode or audience.
     nonisolated static func published(_ value: OfficialPublished) -> L11OpsPublished {
         let events = value.events.filter { $0.id > 0 }.map { event -> L11OpsPublished.Event in

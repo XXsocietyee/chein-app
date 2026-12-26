@@ -38,6 +38,8 @@ public struct PlaceCardSheet: View {
     @State private var favouriteHaptic = 0
     @State private var favouriteFailed = 0
     @State private var favouriteError = false
+    /// The node's rating, only when the server has one (mini-program `roam-place-card` 评分).
+    @State private var rating: String?
     @State private var routeMenu = false
     @State private var amapInstalled = false
     @State private var camera: MapCameraPosition
@@ -229,16 +231,18 @@ public struct PlaceCardSheet: View {
         return data.isAvailable
     }
 
-    /// The node's own flag (`api/city/nodes/{id}`, the place page's read); nil without an answer.
+    /// The node's own flag (`api/city/nodes/{id}`, the place page's read); nil without an answer. The same read brings
+    /// the rating.
     private func readFavourite(_ poi: Int) async -> Bool? {
         guard let data = l03Live(L03PlaceDetailData.self),
               case .loaded(let detail) = await data.place(id: String(poi)) else { return nil }
+        rating = detail.rating
         return detail.favourited
     }
 
     private func loadFavourite() async {
-        guard !favouritedKnown, showsFavourite, let poi = place.poiID else { return }
-        guard let saved = await readFavourite(poi), !favouritedKnown, !favouriteBusy else { return }
+        guard fixture == nil, let poi = place.poiID else { return }
+        guard let saved = await readFavourite(poi), showsFavourite, !favouritedKnown, !favouriteBusy else { return }
         favourited = saved
         favouritedKnown = true
     }
@@ -362,7 +366,7 @@ public struct PlaceCardSheet: View {
         .padding(.horizontal, PlaceCardMetric.side)
         .padding(.top, PlaceCardMetric.mapTop)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + "，" + place.name)
+        .accessibilityLabel((showsLine ? PlaceCardText.mapWithYou : PlaceCardText.mapLabel).text(lang) + L03Text.comma(lang) + place.name)
     }
 
     /// Sample only (`fixture != nil`). `.plc-m svg`: the dotted walking line, the 你 dot at its start, and the pin, at
@@ -401,12 +405,13 @@ public struct PlaceCardSheet: View {
         }
     }
 
-    // MARK: 地址 · 集合
+    // MARK: 地址 · 集合 · 评分
 
     @ViewBuilder private var rows: some View {
         let items: [(CheinCopy, String)] = [
             place.address.map { (PlaceCardText.address, $0) },
-            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang, timeZone: place.meetingZone())) }
+            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang, timeZone: place.meetingZone())) },
+            rating.map { (PlaceCardText.rating, $0) }
         ].compactMap { $0 }
         if !items.isEmpty {
             VStack(spacing: 0) {

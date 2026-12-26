@@ -72,6 +72,7 @@ private struct DeductionCardChip: View {
                 .overlay(Capsule().strokeBorder(Self.tint(card.kind), style: StrokeStyle(lineWidth: 1, dash: card.owned ? [] : [4])))
                 .foregroundStyle(selected ? CYColor.textInverse : Self.tint(card.kind))
                 .opacity(card.owned ? 1 : 0.6)
+                .frame(minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(card.owned ? Text(verbatim: card.label ?? "") : Text("deduce.unowned"))
@@ -135,8 +136,9 @@ struct DeductionCasebookView: View {
                     .accessibilityIdentifier("deduce.casebook.submit")
             }
         }
-        .sensoryFeedback(.selection, trigger: placed)
-        .sensoryFeedback(trigger: book.verdict.attempts) { _, _ in book.verdict.lastCorrect ? .success : .error }
+        .cyHaptic(.selection, trigger: placed)
+        .cyHaptic(.success, trigger: book.verdict.attempts, where: { (_: Int, _: Int) -> Bool in book.verdict.lastCorrect })
+        .cyHaptic(.error, trigger: book.verdict.attempts, where: { (_: Int, _: Int) -> Bool in !book.verdict.lastCorrect })
         // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
         // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
         .onChange(of: enabled) { _, _ in busy = false }
@@ -294,7 +296,8 @@ struct DeductionTestimonyView: View {
                 if let note { Text(verbatim: note).cyText(.meta) } else if unownedNote { Text("deduce.unowned").cyText(.meta) }
             }
         }
-        .sensoryFeedback(trigger: testimony.verdict.attempts) { _, _ in testimony.verdict.passed ? .success : .error }
+        .cyHaptic(.success, trigger: testimony.verdict.attempts, where: { (_: Int, _: Int) -> Bool in testimony.verdict.passed })
+        .cyHaptic(.error, trigger: testimony.verdict.attempts, where: { (_: Int, _: Int) -> Bool in !testimony.verdict.passed })
         // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
         // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
         .onChange(of: enabled) { _, _ in busy = false }
@@ -397,8 +400,9 @@ struct DeductionStreetView: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: count)
-        .sensoryFeedback(trigger: street.verdict.attempts) { _, _ in street.verdict.passed ? .success : .error }
+        .cyHaptic(.selection, trigger: count)
+        .cyHaptic(.success, trigger: street.verdict.attempts, where: { (_: Int, _: Int) -> Bool in street.verdict.passed })
+        .cyHaptic(.error, trigger: street.verdict.attempts, where: { (_: Int, _: Int) -> Bool in !street.verdict.passed })
         .onAppear { if sensor && !street.verdict.finished { heading.start() } }
         .onDisappear { heading.stop() }
         // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal

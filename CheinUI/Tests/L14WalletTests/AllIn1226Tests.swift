@@ -637,3 +637,12 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
     #expect(L14FundsMoney.day("2026-12-08", lang: .zh) == "12月8日")
     #expect(L14FundsMoney.day("—", lang: .zh) == "—")
 }
+
+/// Thirteenth group: an invoice order without a server title keeps our own English word on the English page.
+@Test func l14WalletOrderKeepsItsEnglishFallbackName() {
+    let fallback = L14WalletOrder(id: "7", name: "报名订单", nameEN: "Registration order", amount: 12)
+    #expect(fallback.name == "报名订单")
+    #expect(fallback.nameEN == "Registration order")
+    let titled = L14WalletOrder(id: "8", name: "外滩夜行 · 成人票", amount: 126)
+    #expect(titled.nameEN == "外滩夜行 · 成人票")
+}

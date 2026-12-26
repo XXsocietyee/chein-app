@@ -82,7 +82,7 @@ L30 tried to cherry-pick `393f50f3c` onto `main`. It conflicts in 7 files (`App/
 | G-08 | 2.5.4 background modes | **OK** | `UIBackgroundModes = [location]` only. When-in-use authorization only; `requestAlwaysAuthorization` is never called; the blue indicator shows; recording stops on pause, finish or sign-out (`App/SessionBackgroundLocationTracker.swift`). r17 D2 = B (foreground location voice only) needs **no** `audio` mode. Keep it out. |
 | G-09 | Purpose strings (5.1.1(ii), HIG Privacy) | **OK, one nit** | See §6. Nit: `NSPhotoLibraryAddUsageDescription` (en) already names the first-stamp photo. `LAUNCH-STATUS.md` item 3 is stale. |
 | G-10 | Export compliance | **OK** | `ITSAppUsesNonExemptEncryption = false` (HTTPS/system crypto only). Build 23 recorded `usesNonExemptEncryption=false`. |
-| G-11 | Age rating (new 4+/9+/13+/16+/18+ questionnaire) | **Owner** | Target **18+** (`AGE-RATING.md`, K02 adults-only, in-app age gate `age-gate`). Answer: User-Generated Content yes, Messaging and Chat yes, Shared Location yes (nearby sharing during a roam), Advertising no, Unrestricted Web Access no, Gambling no, Simulated Gambling no (the scratch-card mini-game has no stake or prize money; say so if asked), Contests no, Loot boxes no, Age Assurance yes (self-declared gate), Parental Controls no. Then pick the 18+ override. |
+| G-11 | Age rating (new 4+/9+/13+/16+/18+ questionnaire) | **Owner** | Target **18+** (`AGE-RATING.md`, K02 adults-only, in-app age gate `age-gate`). Answer: User-Generated Content yes, Messaging and Chat yes, Shared Location yes (opt-in team sharing during a team activity; nearby sharing in a roam is hidden in 1.0), Advertising no, Unrestricted Web Access no, Gambling no, Simulated Gambling no (the scratch-card mini-game has no stake or prize money; say so if asked), Contests no, Loot boxes no, Age Assurance yes (self-declared gate), Parental Controls no. Then pick the 18+ override. |
 | G-12 | China storefront: games need an NPPA approval number (版号) for paid or IAP games | **Owner decision (B7)** | Apple's China mainland text requires an approval number for "paid games or games with in-app purchases"; v1 is free with no IAP, so the strict trigger does not apply. Chinese law covers games broadly, and a **Games** primary category invites the question. Recommendation: primary **Travel (旅游)**, secondary **Lifestyle (生活)**. The core loop is walking real routes. Keep "game" wording modest in the zh listing. If the owner prefers Games › Adventure, get the 版号 or accept the risk of a China-storefront hold. |
 | G-13 | 2.1 completeness: no dead entry points | **Check** | City Monopoly is off in Release (`QUESTIFY_CITY_GAME_REGION` empty), and its entry may still render (`fastlane/README.md` TODO 4). Agent: on device, confirm the `monopoly` page is unreachable in Release, or hide its tile. The store copy and screenshots must not show it. |
 | G-14 | 2.3 accurate metadata and screenshots | **Blocked (B6)** | Screenshots must come from CheinUI (§4). |
@@ -221,7 +221,7 @@ Lengths checked: name ≤ 30, subtitle ≤ 30, keywords ≤ 100, promo ≤ 170.
 加入俱乐部，在频道里聊天，去参加它的活动。逛逛广场，看看其他玩家在玩什么，找到你的下一条路线。
 
 定位由你决定
-只有当你开始漫游、开始路线或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。只有在漫游中开启附近可见，附近玩家才会看到你的大致位置。
+只有当你开始漫游、开始路线或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。游玩页面打开时，会用你的位置提醒你快到下一站；离开页面或切到后台即停止，不会因此保存或上传位置。只有你在组队活动中开启共享，本队队友才会看到你的大致位置（约 500 米范围），30 分钟后自动结束，也可以随时停止。
 
 不登录也能先逛逛。想留住护照时，再用 Apple 或手机号登录。
 
@@ -248,7 +248,7 @@ PLAY WITH PEOPLE
 Join a club, chat in its channels and show up to its events. Browse the Square to see what other players are up to, and find your next route.
 
 YOUR LOCATION, YOUR CALL
-Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish. Nearby players see your rough location only if you turn on nearby sharing during a roam.
+Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your approximate area (about 500 m) only if you turn on sharing in a team activity. It ends after 30 minutes, or when you stop it.
 
 Look around first, no account needed. Sign in with Apple or your phone number when you want to keep your passport.
 
@@ -265,7 +265,7 @@ Claim guard (owner confirms each is reachable in the archived build): City Fog, 
 
 | Key | en + zh-Hans present | Matches code | Note |
 |---|---|---|---|
-| `NSLocationWhenInUseUsageDescription` | ✓ | ✓ when-in-use only; background recording during a roam or orienteering run you started, and nearby sharing, are both described | Keep. Do not add Always or Always-and-when-in-use keys. **Merge needed, see §6.1** |
+| `NSLocationWhenInUseUsageDescription` | ✓ | ✓ when-in-use only; background recording during a roam or orienteering run you started and team sharing are described; the nearby-sharing words leave the string with the near-stop change (§6.1) | Keep. Do not add Always or Always-and-when-in-use keys. **Merge needed, see §6.1** |
 | `NSCameraUsageDescription` | ✓ | ✓ QR, play photo, stamp, post, profile, place claim, AR | — |
 | `NSPhotoLibraryAddUsageDescription` | ✓ | ✓ `PHPhotoLibrary.requestAuthorization(for: .addOnly)` | Includes the first-stamp photo |
 | `NSPhotoLibraryUsageDescription` | intentionally absent | ✓ reading uses `PHPickerViewController`/`PhotosPicker` (no permission); no `.readWrite`, `PHAsset.fetch` or `.photoLibrary` source in App/Core | `tools/archive_unsigned.py` enforces its absence. Add it only if a full-library read is introduced |
@@ -276,11 +276,11 @@ Claim guard (owner confirms each is reachable in the archived build): City Fog, 
 | WeatherKit | off (`CY_WEATHERKIT_ENABLED = NO`) | — | Needs a portal capability and entitlement before turning on |
 
 ### 6.1 Location string: L27 vs launch line (self-check)
-L27 rewrote the string on `main`. `main` starts from an older text that ends "Your location is never shared with other players." The launch line ends "…shared with other players only if you turn on nearby sharing during a roam". Nearby sharing is a real feature, and the store description (§5) and age-rating answer (G-11) depend on that sentence. **When L27 reaches the launch line, keep the launch-line sentence on nearby sharing.** Add only L27's two new sentences, in en and zh-Hans (`Config/Base.xcconfig` + `Resources/InfoPlist.xcstrings`):
+L27 rewrote the string on `main`. `main` starts from an older text that ends "Your location is never shared with other players." The launch line ends "…shared with other players only if you turn on nearby sharing during a roam". **Since 2026-12-26 nearby sharing in a roam is hidden in 1.0** (`nearbyPresenceOffered = false` in `App/CheinDataL03RoamWalkLive.swift`), so no text may offer it. Team sharing during a team activity stays and must stay described: never write "never shared with other players". Add only L27's two new sentences, in en and zh-Hans (`Config/Base.xcconfig` + `Resources/InfoPlist.xcstrings`):
 - "While you play a route with the screen on, reaching a point along it can also play a character voice line; this never runs when the screen is locked." / 「亮屏游玩路线时，走到沿途地点还会播放角色语音，锁屏后不触发。」
 - "Arrival readings are checked for impossible jumps to keep rewards fair; this never bans an account." / 「到达时的位置会检查是否有不可能的跳变，只用于保证奖励公平，不会因此封号。」
 
-If you take L27's string as it is, it will claim location is never shared while nearby sharing ships, and the string, store copy and privacy label will contradict each other (5.1.1, 2.3).
+If you take L27's string as it is, it will claim location is never shared while team sharing ships, and the string, store copy and privacy label will contradict each other (5.1.1, 2.3).
 
 ---
 
@@ -388,7 +388,7 @@ Re-read the r17 `BRIEF.md` "Self-check standard" (chengyin `origin/r17-briefs`),
 |---|---|---|
 | No in-app payment of any kind in v1 | **PASS** | `Core/ReleaseCommerce.swift:13` `v1NoPurchase = true`; closed kinds payment, payout, withdrawal, virtualGoods; Release closes them for every host. CheinUI WeChat Pay copy is fixture-only or behind the live adapters (G-01 note). §3.1 keeps the device pass. Review notes and §5 claim no purchase |
 | Sign in with Apple vs other logins (4.8, 5.1.1(v)) | **FIXED** | Phone + SMS is first party; WeChat login is off (`QUESTIFY_WECHAT_SDK_APPROVED = 0`, app id unset). Sign in with Apple is wired in login and deletion re-auth. Fixed: the old advice to submit build 23 with a "use phone" note is now **do not submit build 23**. A visible Apple button that fails without the entitlement is a 2.1 bug. Backend `auth/revoke` still missing (B8; re-checked `r16-z25`: only `auth/keys`) |
-| Every permission string present and specific | **PASS** (one merge risk **FIXED** in the doc) | Launch line: Camera, Location When In Use, Microphone, Motion (`Config/Base.xcconfig`), Photo Add (`Config/Info.plist:37`), all with en + zh-Hans in `Resources/InfoPlist.xcstrings`. No Always or Photo-read key. New §6.1: L27's location string says "never shared with other players", but the launch line ships nearby sharing, so merge only L27's two new sentences |
+| Every permission string present and specific | **PASS** (one merge risk **FIXED** in the doc) | Launch line: Camera, Location When In Use, Microphone, Motion (`Config/Base.xcconfig`), Photo Add (`Config/Info.plist:37`), all with en + zh-Hans in `Resources/InfoPlist.xcstrings`. No Always or Photo-read key. New §6.1: L27's location string says "never shared with other players", but the launch line ships opt-in sharing, so merge only L27's two new sentences |
 | Privacy labels consistent with L27 | **FIXED** | G-16 now follows L27: Product Interaction is Analytics + App Functionality (the launch-line manifest still has only App Functionality, so it must be ported). The D10 jump check is App Functionality and is disclosed. Fitness is still open; Purchase History stays |
 | No secrets or real member data in metadata or screenshots | **PASS** | Launch-line `fastlane/metadata/review_information/*.txt` hold only `TODO(owner)` placeholders; no screenshots are committed; no phone number, email, code or key in this doc (enforced by the new test). Screenshot plan uses the synthetic CheinHost fixture world and forbids price, pay and withdraw frames |
 | Review notes accurate for the features in the app now | **FIXED** | The notes used retired Questify labels (`welcome.browse` "Browse as a guest", `roam.g1.consent.accept` "Agree and turn on", "Go", a 3 s hold on "End roam", "Official routes"). Shipped CheinUI: "Start roaming" → first time "Agree and start" (`L03RoamLive/RoamWalkLiveView.swift:16,363`), "End Roam" → "End" confirm with no hold (`:406-418`, `L03Model.swift:416-421`), "Recommended routes" (`L03Model.swift:485`), "Look around first" (`L01Frame/L01HomeA1.swift:261`). Deletion now states the 7-day cooling-off, the blockers, and a clean second demo account, because the main demo account's ticket blocks deletion (`DeregisterScreen.swift:110,463`). r17 features (arrival voice, scripted call cards) are **not** claimed: they are not on the launch line yet. Their lines are staged for after integration. en keyword `citywalk` is marked proposed (the fastlane file still says `walking`) |
@@ -418,4 +418,4 @@ L30 只交付文档，没有提交或上传任何内容到 Apple。
 3. 后端缺失：账号注销时没有调用 Apple 的 `auth/revoke` 撤销 Apple 登录令牌（B8），需要后端补上，业主通过服务器环境变量提供 Apple 密钥。待业主处理：构建 24 的签名（设备、App Group、描述文件）、隐私政策和支持 URL、审核演示账号、ICP 备案号、18+ 年龄分级、主类别（建议「旅游/生活」，避开游戏版号问题）、版权方名称。
 4. 截图必须用 CheinHost（`--page`）从现行 CheinUI 渲染，旧的 `d2-*` 夹具已退役。上传 6.9 英寸 1320×2868，每种语言 10 张，顺序和中英文配文见第 4 节。5.5 英寸无 iOS 17 模拟器，交给 ASC 自动缩放。
 5. 无障碍：在 CheinUI 静态扫描出 220 条（7 个按钮缺标签、13 处点击区域小于 44pt），清单见 8.2 节。本车道无编译器，且相关文件在合并队列中，所以未改动。
-6. 自检（12-22）：审核说明原先沿用了已退役的 Questify 按钮文案，现已按 CheinUI 改正（「开始漫游」→「同意并开始」，「结束漫游」→「结束」，没有长按 3 秒）。注销说明补上七日冷静期，并要求另备一个干净的演示账号测试注销（主演示账号有未核销的报名，会被拦住）。隐私标签已与 L27 对齐（产品交互 = 分析 + App 功能）。合并 L27 的定位文案时，保留上架线「附近可见」那一句，不要用「从不分享」。不要提交构建 23。新增文档契约测试 10 项，全部通过。
+6. 自检（12-22）：审核说明原先沿用了已退役的 Questify 按钮文案，现已按 CheinUI 改正（「开始漫游」→「同意并开始」，「结束漫游」→「结束」，没有长按 3 秒）。注销说明补上七日冷静期，并要求另备一个干净的演示账号测试注销（主演示账号有未核销的报名，会被拦住）。隐私标签已与 L27 对齐（产品交互 = 分析 + App 功能）。合并 L27 的定位文案时，不要用「从不分享」：组队活动的位置共享仍在；漫游的「附近可见」1.0 已隐藏（12-26）。不要提交构建 23。新增文档契约测试 10 项，全部通过。

@@ -106,6 +106,14 @@ public struct L03LivePast: Identifiable, Equatable, Sendable {
     }
 }
 
+/// What a row of roam-nearby is: a place of `/roam/pois`, or a theme or event of `/roam/hangout/nearby`.
+public enum L03LivePlaceKind: Equatable, Sendable {
+    case place
+    /// A theme with a point: 自由探索 (`free`) or 城市定向.
+    case theme(free: Bool)
+    case event
+}
+
 /// One roam place (据点 or 商户) around the roam area, as the old roam map's place layer reads it.
 public struct L03LivePlace: Identifiable, Equatable, Sendable {
     public let id: String
@@ -125,9 +133,12 @@ public struct L03LivePlace: Identifiable, Equatable, Sendable {
     public let tags: [String]
     /// The place's own description; empty when the server sent none.
     public let summary: String
+    /// Themes and events only come from `nearbyEvents`; they open their own page, not the place card.
+    public let kind: L03LivePlaceKind
 
     public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool,
-                latitude: Double? = nil, longitude: Double? = nil, photo: String = "", tags: [String] = [], summary: String = "") {
+                latitude: Double? = nil, longitude: Double? = nil, photo: String = "", tags: [String] = [], summary: String = "",
+                kind: L03LivePlaceKind = .place) {
         self.id = id
         self.name = name
         self.isShop = isShop
@@ -139,6 +150,7 @@ public struct L03LivePlace: Identifiable, Equatable, Sendable {
         self.photo = photo
         self.tags = tags
         self.summary = summary
+        self.kind = kind
     }
 }
 
@@ -268,6 +280,9 @@ public protocol L03RoamLiveData: AnyObject {
     var areaLabel: String? { get }
     /// Places around the roam area (`/roam/pois`). `.empty` when none; `.failed` without an area or on a read error.
     func nearbyPlaces(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]>
+    /// Themes and events around the same point (`/roam/hangout/nearby`). `.empty` when none, or where this account has
+    /// no such read.
+    func nearbyEvents(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]>
 
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
@@ -278,6 +293,10 @@ public protocol L03RoamLiveData: AnyObject {
     var canWithdrawApplications: Bool { get }
     /// 撤回申请 for a pending application to team `teamID`.
     func withdrawApplication(teamID: String) async -> L03WithdrawResult
+    /// True when `reportTeam` reaches the server; false hides 举报队伍.
+    var canReportTeams: Bool { get }
+    /// 举报队伍 (`api/team/report`): `reason` is the reason the player picked with their note, at most 200 characters.
+    func reportTeam(id: String, reason: String) async -> CheinSafetyResult
 }
 
 // MARK: - Page helpers
@@ -370,8 +389,12 @@ struct L03Picture: View {
 
 extension L03RoamLiveData {
     public func unfinishedWalkMeters() -> Double? { nil }
+    /// A provider without themes and events shows the places alone.
+    public func nearbyEvents(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> { .empty }
     /// A provider without notes sends the plain application.
     public func applyToTeam(id: String, note: String) async -> L03JoinResult { await applyToTeam(id: id) }
     public var canWithdrawApplications: Bool { false }
     public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
+    public var canReportTeams: Bool { false }
+    public func reportTeam(id: String, reason: String) async -> CheinSafetyResult { .failed(message: nil) }
 }

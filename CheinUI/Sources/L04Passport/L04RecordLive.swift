@@ -258,7 +258,7 @@ struct RecordLivePage: View {
             L04Moment(title: record.zone.flatMap { $0.isEmpty ? nil : $0 } ?? L04Copy.cityRoam.text(lang),
                       kicker: L04RecordWire.setOut(record.startedAtMs, startKnown: record.startKnown)?.text(lang))
             Group {
-                if record.track.count >= 2 { map(record) } else { noMap }
+                if record.track.count >= 2 { map(record) } else { noMap(record) }
             }
             .padding(.top, 18)
             CheinPaperStats([
@@ -327,12 +327,15 @@ struct RecordLivePage: View {
     }
 
     /// `.r4-nomap`: no continuous track — the route glyph and one line.
-    private var noMap: some View {
-        VStack(spacing: 8) {
+    /// A walk kept by the platform alone (`server:` with no record on this phone) says that: its track is not here,
+    /// which is no broken track.
+    private func noMap(_ record: L04LiveRecord) -> some View {
+        let platform = record.id.hasPrefix("server:") && record.shareRunID == nil
+        return VStack(spacing: 8) {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
                 .font(.chein(.title2))
                 .accessibilityHidden(true)
-            Text(L04Copy.noTrack.text(lang))
+            Text((platform ? L04Copy.platformOnly : L04Copy.noTrack).text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
                 .l04Wrap(.center)

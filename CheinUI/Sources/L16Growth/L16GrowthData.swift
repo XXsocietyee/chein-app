@@ -83,8 +83,10 @@ public struct L16LiveBoard: Sendable, Equatable {
     public let rows: [L16LiveBoardRow]
     public let myRank: Int?
     public let myPoints: Int?
-    public init(rows: [L16LiveBoardRow], myRank: Int?, myPoints: Int?) {
-        self.rows = rows; self.myRank = myRank; self.myPoints = myPoints
+    /// The player's own member id as the board sends it: the list then marks that row instead of adding a second one.
+    public let myMemberID: String?
+    public init(rows: [L16LiveBoardRow], myRank: Int?, myPoints: Int?, myMemberID: String? = nil) {
+        self.rows = rows; self.myRank = myRank; self.myPoints = myPoints; self.myMemberID = myMemberID
     }
 }
 
@@ -137,9 +139,11 @@ public struct L16LiveCharacterAttribute: Sendable, Equatable {
     public let kind: String
     /// Kept across the runs of its theme; else it starts again with every run.
     public let kept: Bool
-    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool) {
+    /// The word of the level the value has reached (the theme's own); nil when the theme names none.
+    public let level: String?
+    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool, level: String? = nil) {
         self.key = key; self.label = label; self.value = value; self.min = min; self.max = max
-        self.kind = kind; self.kept = kept
+        self.kind = kind; self.kept = kept; self.level = level
     }
 }
 
@@ -180,7 +184,8 @@ public struct L16LiveCharacter: Sendable, Equatable {
 // MARK: reports
 
 public struct L16LiveReportEvent: Sendable, Equatable {
-    /// Server stage after this event (SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED) or nil.
+    /// Server stage after this event (SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED) or nil (an
+    /// update without a new stage).
     public let stageKey: String?
     public let note: String?
     public let time: String?

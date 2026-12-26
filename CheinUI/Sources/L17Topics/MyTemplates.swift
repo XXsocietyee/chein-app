@@ -192,6 +192,8 @@ struct L17MyTemplates: View {
     /// Live read of the user's own templates (`L17TopicsData.l17MyProjects(kind: "template")`).
     @State private var liveMine: [L17MyTplRow]?
     @State private var livePhase = "loading"
+    /// 删除 of one of my own live templates is on its way (lane id): no second write until its answer.
+    @State private var liveDeleting: String?
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -553,7 +555,9 @@ struct L17MyTemplates: View {
             if row.status == .live, !row.live {
                 list.append(CheinPopupAction(L17Copy("下架", "Unpublish").text(lang)) { takeDown(row) })
             }
-            if !row.live {
+            // Live: 删除 sends `api/template/delete` through the app's project writer (mini-program myproject
+            // onConfirmDeleteTemplate), only while that writer is on and no other delete is on its way.
+            if !row.live || (row.serverID != nil && L17Live.projectWrites && liveDeleting == nil) {
                 list.append(CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) })
             }
         case .fav:
@@ -585,6 +589,10 @@ struct L17MyTemplates: View {
     }
 
     private func delete(_ target: L17MyTplTarget) {
+        if target.row.live {
+            deleteLive(target.row)
+            return
+        }
         withAnimation(reduceMotion ? nil : CheinMotion.push) {
             switch target.list {
             case .mine: mine.removeAll { $0.id == target.row.id }
@@ -649,6 +657,33 @@ struct L17MyTemplates: View {
     }
 
     // MARK: live
+
+    /// One delete per tap. A server "done" removes the row; any other answer is decided by reading my list again:
+    /// the row gone is done, still there is refused (the server's own sentence on a Chinese page), no list is not
+    /// confirmed. Signed out sends nothing and asks to sign in.
+    private func deleteLive(_ row: L17MyTplRow) {
+        guard liveDeleting == nil, let id = row.serverID, let provider else { return }
+        guard provider.l17SignedIn else {
+            session.go("login")
+            return
+        }
+        liveDeleting = row.id
+        let prefix: String = "confirm-delete-template-"
+        Task { @MainActor in
+            defer { liveDeleting = nil }
+            let result: L17LiveWriteResult = await provider.l17ProjectAction(.deleteTemplate(id: id))
+            var reread: L17ProjWrite.Reread = .arrived
+            if case .done = result {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { liveMine?.removeAll { $0.id == row.id } }
+            } else {
+                let rows: [L17LiveProject]? = L17ProjWrite.reread(await provider.l17MyProjects(kind: "template"))
+                reread = L17ProjWrite.check(rows, prefix: prefix, laneID: row.id)
+            }
+            L17LiveCache.projects["template"] = nil
+            if reread != .failed { await loadMine() }
+            session.report(L17ProjWrite.verdict(result, reread: reread, done: L17ProjWrite.doneCopy(prefix)))
+        }
+    }
 
     private func retry() {
         if provider != nil {

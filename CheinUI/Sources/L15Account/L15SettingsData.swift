@@ -8,6 +8,15 @@ import Foundation
 
 // MARK: 设置
 
+/// Rows that no build shows in 1.0 (owner, 2026-12-26). The code behind them stays; a person's own records stay in the
+/// data copy and are removed with the account.
+enum L15NotInV1 {
+    /// 附近的人位置分享
+    static let nearbySharing = false
+    /// AI 对话记录
+    static let aiChats = false
+}
+
 public enum L15SettingsAccess: Sendable, Equatable {
     case signedOut
     /// 403 on the account read: 当前身份不能查看账号信息.

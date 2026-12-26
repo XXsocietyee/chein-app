@@ -188,6 +188,9 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5"])), .write)
         XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5", "scope": "MERCHANT"])), .write)
         XCTAssertEqual(kind(form("api/activity/cancel", ["id": "5", "reason": "天气原因"])), .write)
+        XCTAssertEqual(kind(post("api/orient/safety/check", #"{"topicId":12}"#)), .write)
+        XCTAssertNil(kind(post("api/orient/safety/check", #"{"topicId":0}"#)))
+        XCTAssertNil(kind(post("api/orient/safety/check", #"{"topicId":12,"x":1}"#)))
         // refused: other paths, extra/missing query, bad ids, extra body keys, wrong methods, other hosts
         XCTAssertNil(kind(get("api/orient/team/other", query: "teamId=3")))
         XCTAssertNil(kind(get("api/orient/team/detail")))
@@ -218,6 +221,85 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertNil(kind(noAccept))
         var otherToken = get("api/orient/team/detail", query: "teamId=3"); otherToken.setValue("other-token", forHTTPHeaderField: "Authorization")
         XCTAssertNil(kind(otherToken))
+    }
+
+    func testReviewRequestsAreMatchedExactly() throws {
+        let base = URL(string: Self.base)!
+        let token = "synthetic-7"
+        func form(_ path: String, _ fields: [String: String], token: String? = "synthetic-7", host: String = Self.base) -> URLRequest {
+            try! AuthRequestBuilder.makeFormRequest(url: URL(string: host + "/" + path)!, fields: fields, token: token)
+        }
+        func kind(_ r: URLRequest, token: String? = "synthetic-7") -> ReviewedCommentRoute? { ReviewedCommentRoute.kind(r, baseURL: base, token: token) }
+        func list(_ type: String, _ size: String, page: String = "1", id: String = "42") -> [String: String] {
+            ["owner_type": type, "owner_id": id, "pageNum": page, "pageSize": size]
+        }
+        XCTAssertEqual(kind(form("api/comment/list", list("1", "20", page: "3"))), .list)
+        XCTAssertEqual(kind(form("api/comment/list", TopicReviewListClient.fields(topicID: 42))), .list)
+        XCTAssertEqual(kind(form("api/comment/list", list("1", "20"), token: nil), token: nil), .list, "a guest reads a theme's reviews")
+        XCTAssertEqual(kind(form("api/comment/list", list("4", "10"))), .list)
+        XCTAssertNil(kind(form("api/comment/list", list("3", "50"))), "posts keep their own route")
+        XCTAssertNil(kind(form("api/comment/list", list("1", "500"))))
+        XCTAssertNil(kind(form("api/comment/list", list("4", "10", page: "2"))))
+        XCTAssertNil(kind(form("api/comment/list", list("1", "20", id: "0"))))
+        XCTAssertNil(kind(form("api/comment/list", list("1", "20").merging(["rating": "5"]) { $1 })))
+        XCTAssertNil(kind(form("api/comment/list", list("1", "20").merging(["x": "1"]) { $1 })))
+        XCTAssertNil(kind(form("api/comment/list", list("1", "20"), host: "https://evil.example.org")))
+        XCTAssertNil(kind(form("api/comment/list", list("1", "20"), token: "other-token")))
+
+        var draft = ContextualReviewDraft(rating: 5, contents: "很好玩\n第二行 & 一起 = 开心", requestID: String(repeating: "a", count: 32))
+        draft.imageURLs = ["https://img.example.com/1.jpg", "https://img.example.com/2.jpg"]
+        XCTAssertEqual(kind(form("api/comment/add", try draft.fields(target: .topic(42)))), .review(.topic(42)))
+        XCTAssertEqual(kind(form("api/comment/add", try draft.fields(target: .activity(9)))), .review(.activity(9)))
+        draft.imageURLs = []
+        let plain = try draft.fields(target: .topic(42))
+        XCTAssertEqual(kind(form("api/comment/add", plain)), .review(.topic(42)))
+        XCTAssertNil(kind(form("api/comment/add", plain, token: nil), token: nil), "a guest writes nothing")
+        for (key, value) in [("owner_type", "3"), ("owner_id", "-1"), ("rating", "6"), ("reply_id", "8"), ("contents", " "), ("request_id", "short"),
+                             ("img_arr", (0..<10).map { "https://img.example.com/\($0).jpg" }.joined(separator: ";"))] {
+            XCTAssertNil(kind(form("api/comment/add", plain.merging([key: value]) { $1 })), key)
+        }
+        var noID = plain; noID["request_id"] = nil
+        XCTAssertNil(kind(form("api/comment/add", noID)), "a review without its request id could be stored twice")
+        XCTAssertNil(kind(form("api/comment/delete", ["id": "5"])))
+
+        func place(_ stars: Int, _ text: String, reply: Int = 0, owner: Int = 4) throws -> URLRequest {
+            var request = try PlayerContentMPContract.commentAdd(baseURL: base, ownerType: owner, ownerID: 77, rating: stars, contents: text, replyID: reply, images: "")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(token, forHTTPHeaderField: "Authorization")
+            return request
+        }
+        XCTAssertEqual(kind(try place(4, "安静 & 好找 = 推荐")), .place(77))
+        XCTAssertNil(kind(try place(6, "好")))
+        XCTAssertNil(kind(try place(4, "好", reply: 3)))
+        XCTAssertNil(kind(try place(4, "好", owner: 3)))
+        XCTAssertNil(kind(try place(4, String(repeating: "长", count: 201))))
+    }
+
+    /// The whole way out: a signed-in player's review and a guest's list leave; a guest's review and a merchant's do not.
+    func testReviewedCompositionSendsReviews() async throws {
+        let wire = Wire()
+        let transport = try composition(gates: true, wire: wire).transport()
+        let base = URL(string: Self.base)!
+        let draft = ContextualReviewDraft(rating: 5, contents: "很好玩", requestID: String(repeating: "a", count: 32))
+        func send(_ path: String, _ fields: [String: String], as viewer: CompositionHTTPTransport.SessionIdentity) async -> Bool {
+            transport.current = { viewer }
+            let request = try! AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent(path), fields: fields, token: viewer.token)
+            return (try? await transport.send(request)) != nil
+        }
+        let guest = CompositionHTTPTransport.SessionIdentity(epoch: 1, accountID: nil, role: nil, token: nil, viewerRevision: 1)
+        let merchant = CompositionHTTPTransport.SessionIdentity(epoch: 1, accountID: 8, role: "merchant", token: "synthetic-8", viewerRevision: 1)
+        let fields = try draft.fields(target: .topic(42))
+        let listed = await send("api/comment/list", TopicReviewListClient.fields(topicID: 42), as: guest)
+        XCTAssertTrue(listed)
+        let guestPosted = await send("api/comment/add", fields, as: guest)
+        XCTAssertFalse(guestPosted)
+        let merchantPosted = await send("api/comment/add", fields, as: merchant)
+        XCTAssertFalse(merchantPosted)
+        let posted = await send("api/comment/add", fields, as: viewer)
+        XCTAssertTrue(posted)
+        let deleted = await send("api/comment/delete", ["id": "5"], as: viewer)
+        XCTAssertFalse(deleted)
+        XCTAssertEqual(wire.requests.compactMap { $0.url?.path }, ["/api/comment/list", "/api/comment/add"])
     }
 }
 

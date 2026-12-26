@@ -126502,7 +126502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The case book didn't load"
+            "value": "The casebook didn't load"
           }
         },
         "zh-Hans": {
@@ -132843,13 +132843,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once confirmed, this request will be sent to the scoring service."
+            "value": "The result will show on this page."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认后将按当前请求提交至计分系统处理。"
+            "value": "处理结果会显示在本页。"
           }
         }
       }
@@ -210416,23 +210416,6 @@
         }
       }
     },
-    "nativeGames.sessionChanged.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This round was updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本局已更新"
-          }
-        }
-      }
-    },
     "nativeGames.silent.elapsed": {
       "extractionState": "manual",
       "localizations": {
@@ -210531,23 +210514,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "再试一次"
-          }
-        }
-      }
-    },
-    "nativeGames.unavailable.pull": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pull down to refresh and try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下拉刷新再试一次。"
           }
         }
       }
@@ -239165,13 +239131,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter numeric node ID"
+            "value": "Choose"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入数字节点编号"
+            "value": "请选择"
           }
         }
       }
@@ -239182,13 +239148,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Missing task ID"
+            "value": "Missed stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "漏记任务的节点编号"
+            "value": "漏记的站点"
           }
         }
       }
@@ -239223,6 +239189,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "申诉这一条计分"
+          }
+        }
+      }
+    },
+    "orientScore.appeal.stopsFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The stops didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "站点没有加载出来"
+          }
+        }
+      }
+    },
+    "orientScore.appeal.stopsLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载站点"
           }
         }
       }
@@ -240894,30 +240894,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting appeal…"
+            "value": "Submitting…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在提交申诉…"
-          }
-        }
-      }
-    },
-    "orientScore.review.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not available yet: appeals and disputes can only be sent from the round record for now."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂未开放：申诉和争议暂时只能在对局记录中提交。"
+            "value": "正在提交…"
           }
         }
       }
@@ -241098,7 +241081,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settle Run"
+            "value": "Settle this round"
           }
         },
         "zh-Hans": {
@@ -241217,7 +241200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sync completed tasks"
+            "value": "Sync passed tasks"
           }
         },
         "zh-Hans": {
@@ -258854,13 +258837,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the signal orb to charge, now %lld%%"
+            "value": "Tap the orb to charge, now %lld%%"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点信号球充能，当前进度 %lld%%"
+            "value": "轻点光球充能，当前进度 %lld%%"
           }
         }
       }
@@ -259361,7 +259344,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Layer %lld"
+            "value": "Level %lld"
           }
         },
         "zh-Hans": {
@@ -259650,7 +259633,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This stage scores 0."
+            "value": "This stop scores 0"
           }
         },
         "zh-Hans": {
@@ -259684,7 +259667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this stage"
+            "value": "Skip this stop"
           }
         },
         "zh-Hans": {
@@ -261188,13 +261171,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Network or service error. The photo isn't submitted yet; you can upload the same one again"
+            "value": "Connection problem. The photo isn't submitted yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络或服务暂时异常，照片还没提交；可以重试上传同一张"
+            "value": "网络异常，照片还没提交"
           }
         }
       }
@@ -265676,7 +265659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This number"
+            "value": "Use this number"
           }
         },
         "zh-Hans": {
@@ -266386,7 +266369,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem with this stage"
+            "value": "Report a problem with this stop"
           }
         },
         "zh-Hans": {
@@ -271234,7 +271217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal directly"
+            "value": "Reveal now"
           }
         },
         "zh-Hans": {
@@ -277223,13 +277206,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera overlay unavailable"
+            "value": "Camera isn't available right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机叠加暂不可用"
+            "value": "相机暂不可用"
           }
         }
       }
@@ -277291,13 +277274,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows the task image over your rear-camera view. No photo or video is saved or uploaded, and this doesn't complete the task."
+            "value": "The task picture is shown over the camera. Nothing is saved or uploaded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将任务图片叠加在后置相机画面上。不会保存或上传照片、视频，也不会提交任务完成。"
+            "value": "任务图片会叠在相机画面上，不拍照、不上传。"
           }
         }
       }
@@ -277325,13 +277308,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen-space overlay, not spatial AR"
+            "value": "The picture is shown over the camera"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕叠图，并非空间 AR"
+            "value": "图片叠在相机画面上"
           }
         }
       }
@@ -280068,7 +280051,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No stations yet"
+            "value": "No stops yet"
           }
         },
         "zh-Hans": {
@@ -281058,7 +281041,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Special gameplay"
+            "value": "Special game"
           }
         },
         "zh-Hans": {
@@ -281268,13 +281251,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start this gameplay session"
+            "value": "Start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始本次玩法"
+            "value": "开始"
           }
         }
       }
@@ -283008,7 +282991,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading the companions board…"
+            "value": "Loading the board…"
           }
         },
         "zh-Hans": {
@@ -289860,7 +289843,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revoke this tag"
+            "value": "Withdraw this tag"
           }
         },
         "zh-Hans": {
@@ -289876,7 +289859,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revoked"
+            "value": "Withdrawn"
           }
         },
         "zh-Hans": {
@@ -289924,7 +289907,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New-life summary"
+            "value": "Lifestyle summary"
           }
         },
         "zh-Hans": {
@@ -290823,7 +290806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run clues"
+            "value": "Clues"
           }
         },
         "zh-Hans": {
@@ -290985,13 +290968,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Player session"
+            "value": "Clues"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩家会话"
+            "value": "本局线索"
           }
         }
       }
@@ -373339,7 +373322,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pending"
+            "value": "Not completed"
           }
         },
         "zh-Hans": {
@@ -373458,7 +373441,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session team ranking"
+            "value": "Team ranking for this run"
           }
         },
         "zh-Hans": {
@@ -408384,13 +408367,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service returned a code that could not be safely displayed."
+            "value": "The code can't be shown right now. Get a new one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务返回的二维码暂时无法安全展示。"
+            "value": "二维码暂时无法显示，请重新获取。"
           }
         }
       }
@@ -408496,7 +408479,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This pass or voucher is unavailable. Check the latest record."
+            "value": "This ticket or voucher isn't available. Check the latest record."
           }
         },
         "zh-Hans": {
@@ -408642,7 +408625,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entry pass"
+            "value": "Entry code"
           }
         },
         "zh-Hans": {
@@ -445482,7 +445465,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clues this round"
+            "value": "Clues"
           }
         },
         "zh-Hans": {

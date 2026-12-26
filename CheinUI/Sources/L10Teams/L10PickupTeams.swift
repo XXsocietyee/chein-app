@@ -10,6 +10,7 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 #endif
 #if canImport(VisionKit) && os(iOS)
+import AVFoundation
 import VisionKit
 #endif
 
@@ -83,8 +84,11 @@ struct PickupTeamsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var shown = ""
+    /// 打开定位 sent the player to Settings: the list is read again when the app comes back.
+    @State private var awayInSettings = false
     @State private var liveTeams: [L10PickupTeam] = []
     @State private var sheet: L10PickupSheet?
     /// The server says I lead a team: the page shows it (`L10TablesLeader`).
@@ -117,6 +121,11 @@ struct PickupTeamsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
+            .onChange(of: scenePhase) { (_: ScenePhase, next: ScenePhase) in
+                guard next == .active, awayInSettings else { return }
+                awayInSettings = false
+                Task { await load() }
+            }
             .sheet(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == false ? sheet : nil }, set: { sheet = $0 })) { item in
                 sheetBody(item).environmentObject(session)
             }
@@ -298,7 +307,10 @@ struct PickupTeamsView: View {
 
     private func openSettings() {
         #if canImport(UIKit)
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            awayInSettings = true
+            openURL(url)
+        }
         #endif
     }
 
@@ -445,6 +457,11 @@ private struct L10PickupCodeSheet: View {
     /// The last scanned QR code was not a join code: 无法识别, and the scanner keeps looking.
     @State private var scanMiss = false
     @State private var signedOut = false
+    /// The system's camera question is on screen.
+    @State private var askingCamera = false
+    /// Camera access is refused: the way to Settings.
+    @State private var cameraOff = false
+    @Environment(\.openURL) private var openURL
 
     @FocusState private var focused: Bool
 
@@ -485,10 +502,16 @@ private struct L10PickupCodeSheet: View {
                     CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
                                 enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
                 }
-                if L10PickupScanner.isReady {
+                if L10PickupScanner.isSupported {
                     CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
-                        scanMiss = false
-                        scanning = true
+                        guard !askingCamera else { return }
+                        askingCamera = true
+                        Task { @MainActor in
+                            let allowed: Bool = await L10PickupScanner.cameraAllowed()
+                            askingCamera = false
+                            scanMiss = false
+                            if allowed { scanning = true } else { cameraOff = true }
+                        }
                     }
                 }
             }
@@ -501,6 +524,12 @@ private struct L10PickupCodeSheet: View {
             focused = true
         }
         #if os(iOS)
+        .alert(CheinCopy(zh: "相机未开启", en: "Camera is off").text(lang), isPresented: $cameraOff) {
+            Button(CheinCopy(zh: "去设置", en: "Open Settings").text(lang)) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+        }
         .fullScreenCover(isPresented: $scanning) {
             NavigationStack {
                 L10PickupScannerView { value in
@@ -742,9 +771,23 @@ private struct L10PickupQR: View {
 
 /// The system code scanner (VisionKit). Kit request: one shared scanner wrapper in CheinDesign (L08 has the same).
 enum L10PickupScanner {
-    @MainActor static var isReady: Bool {
+    /// The device can scan. Not `isAvailable`: that is false until camera access is given, which only a tap on 扫码 asks for.
+    @MainActor static var isSupported: Bool {
         #if canImport(VisionKit) && os(iOS)
-        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        return DataScannerViewController.isSupported
+        #else
+        return false
+        #endif
+    }
+
+    /// Asks the system the first time; afterwards the person's answer.
+    @MainActor static func cameraAllowed() async -> Bool {
+        #if canImport(VisionKit) && os(iOS)
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .video)
+        default: return false
+        }
         #else
         return false
         #endif

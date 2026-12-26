@@ -123,7 +123,7 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2"])
     #expect(L03NearbyPlaces.tags(rows) == ["里弄建筑", "街巷漫步"])
     #expect(L03NearbyPlaces.badge(rows[0]).zh == "里弄建筑")
-    #expect(L03NearbyPlaces.badge(rows[1]) == L03NearbyCopy.shops)
+    #expect(L03NearbyPlaces.badge(rows[1]) == L03NearbyCopy.shop)
 }
 
 /// The header counts as the HTML's `nbHeader`: places and shops only when there are any.
@@ -192,4 +192,65 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03OfficialFixture.topicLine("", .zh) == "主题")
     #expect(L03OfficialFixture.kickerLine("上海", .zh) == "官方线路 · 上海")
     #expect(L03OfficialFixture.kickerLine("", .en) == "Official route")
+}
+
+// MARK: ui-1 allin9-02, 12-26
+
+@Test func anEnglishPageShowsNoChineseServerLine() {
+    #expect(L03ServerLine.shown("队伍已满员", .zh) == "队伍已满员")
+    #expect(L03ServerLine.shown("队伍已满员", .en) == nil)
+    #expect(L03ServerLine.shown("Team is full", .en) == "Team is full")
+    #expect(L03ServerLine.shown("  ", .zh) == nil)
+    #expect(L03ServerLine.shown("队伍已满员", .en, own: L03NearbyLive.applyFailed) == L03NearbyLive.applyFailed.en)
+}
+
+/// 商家 has the kinds of the read shops under it, as 地点玩法 has those of the places.
+@Test func nearbyShopsAreFilteredByKind() {
+    let rows = [livePlace("1", tags: ["里弄建筑"]), livePlace("2", shop: true, tags: ["咖啡"]), livePlace("3", shop: true, tags: ["书店", "咖啡"])]
+    #expect(L03NearbyPlaces.tags(rows, shops: true) == ["咖啡", "书店"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "书店").map(\.id) == ["3"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2", "3"])
+}
+
+/// Themes and events of the mini-program's nearby map: listed under 地点玩法 by kind, opened on their own page.
+@Test func nearbyThemesAndEventsStandUnderPlaces() {
+    let theme = L03LivePlace(id: "1", name: "胶片计划", isShop: false, address: "", found: false, pendingRedeem: false, kind: .theme(free: true))
+    let event = L03LivePlace(id: "1", name: "夜行", isShop: false, address: "", found: false, pendingRedeem: false, kind: .event)
+    let rows = [livePlace("1", tags: ["里弄建筑"]), theme, event]
+    #expect(Set(rows.map(\.nearbyID)).count == 3)
+    #expect(L03NearbyPlaces.tags(rows) == ["主题", "活动", "里弄建筑"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 2, tag: "活动").map(\.nearbyID) == ["event-1"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").isEmpty)
+    #expect(theme.ownPage == "topic-detail")
+    #expect(event.ownPage == "activity-detail")
+    #expect(rows[0].ownPage == nil)
+    #expect(L03NearbyPlaces.badge(theme) == L03NearbyCopy.freeExplore)
+    #expect(L03NearbyPlaces.word("主题").en == "Theme")
+}
+
+/// One read without an answer keeps the rows of the other and says that something is missing.
+@Test func nearbyJoinsItsTwoReads() {
+    let one = L03NearbyPlaces.joined(.loaded([livePlace("1")]), .failed(message: ""))
+    #expect(one.cut)
+    if case .loaded(let rows) = one.load { #expect(rows.count == 1) } else { Issue.record("rows are lost") }
+    let none = L03NearbyPlaces.joined(.empty, .failed(message: ""))
+    if case .failed = none.load {} else { Issue.record("a failed read is not an empty area") }
+    let empty = L03NearbyPlaces.joined(.empty, .empty)
+    if case .empty = empty.load {} else { Issue.record("two empty answers are an empty area") }
+}
+
+/// 4.8 分 · 12 条评价: only what the server sent.
+@Test func theRatingLineInventsNothing() {
+    #expect(L03PartsCopy.score(nil, count: 3) == nil)
+    #expect(L03PartsCopy.score("4.8", count: 12) == CheinCopy(zh: "4.8 分 · 12 条评价", en: "★ 4.8 · 12 reviews"))
+    #expect(L03PartsCopy.score("5.0", count: 1)?.en == "★ 5.0 · 1 review")
+    #expect(L03NearbyPlaceFacts.line(nil, visited: true, lang: .zh) == "到过")
+    #expect(L03NearbyPlaceFacts.line(nil, visited: false, lang: .zh).isEmpty)
+}
+
+/// `api/team/report` takes one text of at most 200 characters.
+@Test func aTeamReportFitsTheServer() {
+    #expect(L03TeamReport.text("其他", note: "") == "其他")
+    #expect(L03TeamReport.text("其他", note: "队名不当") == "其他：队名不当")
+    #expect(L03TeamReport.text("其他", note: String(repeating: "长", count: 300)).count == 200)
 }

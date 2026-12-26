@@ -34,6 +34,10 @@ struct ComplaintPage: View {
     @State private var history: [ComplaintItem] = []
     /// Live: the progress could not be read, which is not the same as no complaints.
     @State private var historyFailed = false
+    /// The server's own words for it, if it gave any.
+    @State private var historyRefusal = ""
+    /// The server's own words for a failed read of the events; empty: the network line.
+    @State private var readFailure = ""
     private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
@@ -60,15 +64,15 @@ struct ComplaintPage: View {
     @State private var livePending = false
     private var topics: [CheinCopy] {
         guard let liveTopics else { return L16Live.data != nil ? [] : sampleTopics }
-        return liveTopics.map { item in L16LiveMap.same(item.name) }
+        return liveTopics.map { item in L16LiveMap.event(item.name) }
     }
     private static let kindKeys: [String] = ["service", "fees", "safety", "advertising", "other"]
 
     private static func historyItem(_ row: L16LiveComplaint) -> ComplaintItem {
         ComplaintItem(
             id: row.id,
-            topic: L16LiveMap.same(row.topic ?? ""),
-            status: row.status.map(L16LiveMap.same) ?? CheinCopy(zh: "待处理", en: "Pending"),
+            topic: L16LiveMap.event(row.topic),
+            status: L16LiveMap.complaintStatus(row.status),
             tone: row.note == nil ? .warning : .success,
             reason: L16LiveMap.same(row.reason ?? ""),
             note: L16LiveMap.same(row.note ?? "")
@@ -90,6 +94,7 @@ struct ComplaintPage: View {
         // A failed history read shows no rows, never an earlier or sample row, and says that it failed.
         if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
         if case .failed = historyResult { historyFailed = true } else { historyFailed = false }
+        if case .failed(let sentence) = historyResult { historyRefusal = sentence } else { historyRefusal = "" }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
@@ -100,7 +105,9 @@ struct ComplaintPage: View {
             liveTopics = []
             phase = "empty"
         case .failed(let message):
-            phase = ["signed-out", "no-permission", "unavailable"].contains(message) ? message : "error"
+            let refused = ["signed-out", "no-permission", "unavailable"].contains(message)
+            readFailure = refused ? "" : message
+            phase = refused ? message : "error"
         case .loading:
             break
         }
@@ -155,7 +162,7 @@ struct ComplaintPage: View {
     private let types: [CheinCopy] = [
         CheinCopy(zh: "服务与履约", en: "Service and fulfillment"),
         CheinCopy(zh: "费用与退款", en: "Fees and refunds"),
-        CheinCopy(zh: "安全与纠纷", en: "Safety & disputes"),
+        CheinCopy(zh: "安全与纠纷", en: "Safety and disputes"),
         CheinCopy(zh: "虚假宣传", en: "False advertising"),
         CheinCopy(zh: "其他", en: "Other"),
     ]
@@ -184,10 +191,12 @@ struct ComplaintPage: View {
         !row.note.zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// complaint/index.js `refreshSubmitState`: an event and at least 5 characters (UTF-16, as the form's own check).
+    private var writtenLength: Int { reason.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count }
+    private var ready: Bool { topic >= 0 && writtenLength >= 5 }
     private var missingField: String {
         if topic < 0 { return CheinCopy(zh: "先选择要投诉的活动", en: "Choose the event first").text(lang) }
-        return CheinCopy(zh: "再写下投诉内容", en: "Then describe what happened").text(lang)
+        return CheinCopy(zh: "请至少写 5 个字", en: "Write at least 5 characters").text(lang)
     }
 
     var body: some View {
@@ -211,14 +220,14 @@ struct ComplaintPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             case "error":
-                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: L16LiveMap.message(readFailure, fallback: L16Network.detail), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "unavailable":
                 // QA-192: the complaint service is not open in this build; an honest state, not a network error.
                 L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "投诉建议暂未开放", en: "Complaints aren't available yet"))
             case "empty":
-                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Within 30 days of an event"))
+                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"))
                 historyBlock
             case "success":
                 L16ComplResult(title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理", en: "Handled within 3 working days"))
@@ -303,7 +312,7 @@ struct ComplaintPage: View {
 
     /// `.banner.err`: a raised strip, 13 pt, with an inline 重试 that resubmits.
     private var failedBanner: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        L16StackRow(spacing: CheinRadius.s) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -312,7 +321,7 @@ struct ComplaintPage: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if !livePending {
                 L16HitButton(haptic: .medium) {
                     didFinish = false
@@ -327,11 +336,22 @@ struct ComplaintPage: View {
                 }
             }
         }
+        .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
         .frame(minHeight: CheinHit.minimum)
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, CheinRadius.xs)
         .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// What the row cuts at one line, in full: the complaint, then the platform's note (index.wxml shows both).
+    private func fullText(_ row: ComplaintItem) -> String {
+        var parts = [row.reason.text(lang)]
+        if Self.hasNote(row) {
+            let label = CheinCopy(zh: "处理说明：", en: "Resolution note: ").text(lang)
+            parts.append(label + row.note.text(lang))
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消. A pending complaint has no note yet, so it offers no copy.
@@ -355,6 +375,7 @@ struct ComplaintPage: View {
         }
         return CheinActionsHost(
             row.topic.text(lang),
+            message: fullText(row),
             actions: actions,
             cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
             onClose: { historyItem = nil }
@@ -458,23 +479,28 @@ struct ComplaintPage: View {
     private func pickerRow(_ label: CheinCopy, value: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: CheinRadius.s) {
+                // At the accessibility sizes the value stands under the label.
+                L16StackRow(spacing: CheinSpace.side + CheinRadius.s) {
                 Text(label.text(lang))
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize()
-                Spacer(minLength: CheinSpace.side)
                 // One line as drawn (`.r5-is`); at the accessibility sizes the whole value wraps.
                 Text(value)
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+                }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
+            .padding(.vertical, CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, L16Metric.rowInset)
             .contentShape(Rectangle())
@@ -518,12 +544,12 @@ struct ComplaintPage: View {
 
     private var historyBlock: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            L16StackRow(spacing: CheinSpace.side) {
                 Text(CheinCopy(zh: "处理进展", en: "Progress").text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let data = L16Live.data {
                     // Live: the page's own history read; 进展已刷新 only after it loaded.
                     L16ComplBusyButton(
@@ -544,7 +570,7 @@ struct ComplaintPage: View {
             .padding(.top, CheinSpace.sectionTop)
             if historyFailed, history.isEmpty {
                 // 刷新 above reads it again.
-                Text(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang))
+                Text(L16LiveMap.message(historyRefusal, fallback: CheinCopy(zh: "加载失败", en: "Couldn't load")).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -573,6 +599,7 @@ struct ComplaintPage: View {
     private func historyRow(_ item: ComplaintItem) -> some View {
         // A row with nothing to offer (no note to copy, no event left to complain about) only states.
         let opens = canFile || Self.hasNote(item)
+        let line = Self.hasNote(item) ? item.note.text(lang) : item.reason.text(lang)
         return Button {
             historyItem = item
         } label: {
@@ -582,8 +609,12 @@ struct ComplaintPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    // One line as drawn; at the accessibility sizes it wraps. The detail shows the full text.
-                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: 1)
+                    // One line as drawn; at the accessibility sizes it wraps. The menu, or a row without one, shows all.
+                    if opens {
+                        L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [line], lines: 1)
+                    } else {
+                        L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [line], lines: 20)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if opens {

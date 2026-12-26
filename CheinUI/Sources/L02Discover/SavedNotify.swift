@@ -368,7 +368,7 @@ struct L02MyLikes: View {
                     // Live: liking from here has no write in the app, so the count shows without a button.
                     lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: L02Format.en(post.likes, "like")).text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
@@ -430,7 +430,7 @@ struct L02MyLikes: View {
         let likes = post.likes + (on ? 1 : 0)
         return CheinCopy(
             zh: "\(post.who.zh)，\(post.text.zh)，\(likes) 个赞，\(post.comments) 条评论",
-            en: "\(post.who.en), \(post.text.en), \(likes) likes, \(post.comments) comments"
+            en: "\(post.who.en), \(post.text.en), " + L02Format.en(likes, "like") + ", " + L02Format.en(post.comments, "comment")
         ).text(lang)
     }
 
@@ -528,7 +528,9 @@ struct L02MyLikes: View {
     }
 
     private func shareItem(_ item: L02Fav) -> L02SavedShare? {
-        guard isLive, item.kind == "topic" else { return nil }
+        guard isLive else { return nil }
+        if item.kind == "node" { return L02SavedShare.node(id: item.id, name: item.name.text(lang)) }
+        guard item.kind == "topic" else { return nil }
         return L02SavedShare.topic(id: item.id, name: item.name.text(lang))
     }
 
@@ -1912,5 +1914,15 @@ struct L02SavedShare: Identifiable, Equatable {
         let address = link("pages/topic/index/index?id=\(key)")
         guard !title.isEmpty || address != nil else { return nil }
         return L02SavedShare(id: "topic:\(key)", name: title, text: title, link: address)
+    }
+
+    /// A saved 据点 (mini-program mylike.js `onShareAppMessage`, `dataset.type === 'node'`): its own page
+    /// `subpackageRoam/poi-detail/index?poiId=`, the form of Core's `PublicContentShareLink.poi(id:)`. Only with that
+    /// link: a place has no text worth sharing alone, so without a share base no 分享 is drawn.
+    static func node(id: String, name: String, link: (String) -> String? = { CheinShareLink.link($0) }) -> L02SavedShare? {
+        let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let poiID = Int(key), poiID > 0, let address = link("subpackageRoam/poi-detail/index?poiId=\(poiID)") else { return nil }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L02SavedShare(id: "node:\(poiID)", name: title, text: title, link: address)
     }
 }

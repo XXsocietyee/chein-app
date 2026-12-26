@@ -309,12 +309,16 @@ enum L05JourneyLive {
         return ((sum % 4) + 4) % 4
     }
 
-    static func day(_ value: String?, lang: CheinLang) -> CheinCopy? {
+    /// 12月10日, with its year when that is not this one: an old badge is not read as a new one.
+    static func day(_ value: String?, lang: CheinLang, thisYear: Int = CheinZone.calendar(CheinZone.player).component(.year, from: Date())) -> CheinCopy? {
         guard let value, value.count >= 10 else { return nil }
         let parts = value.prefix(10).split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let month = months[min(max(parts[1] - 1, 0), 11)]
+        guard parts[0] == thisYear else {
+            return CheinCopy(zh: "\(parts[0])年\(parts[1])月\(parts[2])日", en: "\(month) \(parts[2]), \(parts[0])")
+        }
         return CheinCopy(zh: "\(parts[1])月\(parts[2])日", en: "\(month) \(parts[2])")
     }
 
@@ -359,10 +363,12 @@ enum L05JourneyLive {
     }
 
     static func object(_ live: L05JourneyObjectLive, index: Int) -> L05Object {
-        let category = L05Objects.categories.first { $0.key == live.category } ?? L05Objects.categories[L05Objects.categories.count - 1]
+        // No category from the server: the 其他 symbol, but no category name (the sheet leaves the row out).
+        let known = L05Objects.categories.first { $0.key == live.category }
+        let category = known ?? L05Objects.categories[L05Objects.categories.count - 1]
         let title = live.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L05Object(id: live.id, title: title.isEmpty ? CheinCopy(zh: "藏品", en: "Collectible") : copy(title), category: category.name,
-                         key: category.key, place: copy(live.place), symbol: category.symbol, tone: index % 4,
+        return L05Object(id: live.id, title: title.isEmpty ? CheinCopy(zh: "藏品", en: "Collectible") : copy(title),
+                         category: known?.name ?? CheinCopy(zh: "", en: ""), key: known?.key ?? "", place: copy(live.place), symbol: category.symbol, tone: index % 4,
                          generating: live.generating, remote: live.picture.isEmpty ? nil : live.picture)
     }
 }

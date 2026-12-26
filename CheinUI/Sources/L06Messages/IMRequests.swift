@@ -10,6 +10,9 @@ import CheinDesign
 enum L06IMRequests {
     static let title = CheinCopy(zh: "私信请求", en: "Message requests")
 
+    /// Owner's 1.0 list: 私信请求 is hidden in the live inbox, also when the server marks requests. Samples keep it.
+    static func shown(live: Bool) -> Bool { !live }
+
     /// The inbox entry row: same metrics as a conversation row, tray avatar, sender names as the preview,
     /// grey count badge (requests never notify).
     @MainActor

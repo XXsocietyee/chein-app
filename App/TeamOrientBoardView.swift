@@ -143,7 +143,7 @@ extension EnvironmentValues {
                                         let done = member.hasCompleted(taskID: task.id)
                                         Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                             .font(.body)
-                                            .foregroundStyle(done ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
+                                            .foregroundStyle(done ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
                                             .accessibilityLabel(Text(LocalizedStringKey(done ? "team.orient.completed" : "team.orient.pending")))
                                     }
                                 }
