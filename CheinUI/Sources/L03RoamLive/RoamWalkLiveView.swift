@@ -154,6 +154,7 @@ struct L03WalkLivePage: View {
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = L03WalkModel()
     @State private var presenceWanted = false
@@ -290,9 +291,18 @@ struct L03WalkLivePage: View {
                 .allowsHitTesting(false)
             VStack(spacing: L03Measure.tight) {
                 hud
-                banners
-                Spacer(minLength: 0)
-                phasePanel
+                if typeSize.isAccessibilitySize {
+                    // The lines and the card can be taller than the screen there: they scroll, so 开始漫游 is reached.
+                    ViewThatFits(in: .vertical) {
+                        largePanel
+                        ScrollView { largePanel }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                } else {
+                    banners
+                    Spacer(minLength: 0)
+                    phasePanel
+                }
             }
             .padding(.top, 48)
             .padding(.bottom, 26)
@@ -301,10 +311,18 @@ struct L03WalkLivePage: View {
             // `topBar` does, and the HUD 48 pt below it; inside the padded stack it began about 50 pt lower.
             VStack(spacing: 0) {
                 topRow
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Spacer(minLength: 0)
             }
         }
         .background(CheinColor.surface.ignoresSafeArea())
+    }
+
+    private var largePanel: some View {
+        VStack(spacing: L03Measure.tight) {
+            banners
+            phasePanel
+        }
     }
 
     /// Track, fix and located places: the box the art map shows.
@@ -420,6 +438,8 @@ struct L03WalkLivePage: View {
                 .font(.chein(.title3, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             Text(label)
                 .font(.chein(.caption))
                 // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).

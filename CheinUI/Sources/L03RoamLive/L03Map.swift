@@ -969,6 +969,8 @@ struct L03MistRing: View {
                     .minimumScaleFactor(0.7)
             }
         }
+        // A ring of one size on the map: its figures stop growing before they leave it.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(width: 76, height: 76)
         .background(L03MapInk.mistBack, in: Circle())
         .background(.ultraThinMaterial, in: Circle())
