@@ -40,6 +40,9 @@ import UIKit
                         playerModel: session.playPlayer(scope: scope),
                         circleModel: session.productionPlayCircle(topicID: model.snapshot?.result.topicID) ?? session.playCircle(topicID: model.snapshot?.result.topicID),
                         finishRouteModel: finishRoute,
+                        finishRouteDestination: { activityID in
+                            AnyView(ActivityDetailView(id: activityID, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
+                        },
                         themeRecordsModel: auxiliary.records,
                         backpackModel: auxiliary.backpack,
                         teamBackpackModel: teamBackpack,

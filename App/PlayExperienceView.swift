@@ -23,6 +23,7 @@ struct PlayThemeMusicKey: Equatable {
     var circleModel: PlayCircleCoordinator? = nil
     var openingModel: PlayOpeningCompletionCoordinator? = nil
     var finishRouteModel: PlayFinishRouteRecommendationCoordinator? = nil
+    /// The activity page behind the nearby route card (MP `finish-route-recommendation.js`).
     var finishRouteDestination: ((Int) -> AnyView)? = nil
     var themeRecordsModel: PlayThemeRecordsCoordinator? = nil
     var backpackModel: PlayThemeBackpackCoordinator? = nil
@@ -1457,7 +1458,10 @@ struct PlayThemeMusicKey: Equatable {
             castEnding: castModel?.config.map { AnyView(CastEndingSection(config: $0, result: CastEndingResult(raw: model.castPayload))) },
             journalRows: snapshot.map(PlayJournal.rows(in:)),
             journalAttributes: snapshot.map(PlayJournal.attributes(in:)) ?? [],
-            finishLoop: finishLoop, routeDestination: finishRouteDestination,
+            // The finish loop names a topic; `finishRouteDestination` takes the activity of the nearby route card.
+            finishLoop: finishLoop, routeDestination: { topicID in
+                AnyView(MPParityDestination(route: .screen(page: "pages/topic/index/index", query: ["id": String(topicID)])))
+            },
             onClose: { finishScreen = false })
     }
     /// Design pass roam (P8): the badge collection for the first badge this run awarded, through the same
@@ -1942,6 +1946,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     var makeTeamPool: ((Int) -> TeamPoolHintModel?)? = nil
     /// Opens another stop from the outcome card ("Next stop"); nil hides that shortcut.
     var openNode: ((Int) -> Void)? = nil
+    /// Opens a replacement stop the server approved for a refused arrival, on a page that offers no other way to a next stop.
+    var openReplacement: ((Int) -> Void)? = nil
     /// Opened from 提示 on the play HUD: the hint ladder sheet comes up once the ladder has loaded (no ladder: the
     /// stop's own hint rows are on the page).
     var opensHelp = false
@@ -2187,7 +2193,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         { _ = Task { await device.capture(.location, interaction: .init(context: context, current: { model.interactionContext })) } }
                     },
                     onRefresh: { Task { await model.load() } },
-                    onOpenNode: openNode)
+                    onOpenNode: openNode ?? openReplacement)
             }
             // WP-02: the original-run guard appeal for this stop (kept across visits by owner and session).
             PlayGuardAppealSection(scope: model.scope, nodeID: nodeID, reference: guardReference, host: guardAppeal)
@@ -3907,10 +3913,13 @@ struct PlayLeadGatherAvatars: View {
     let nodeID: Int
     /// 重新加载 asks `session.playExperience(for:)` again (a new identity re-evaluates the page).
     @State private var reloads = 0
+    /// The approved replacement opened in place of `nodeID`; Close still leads back to the route.
+    @State private var replacementID: Int?
 
     var body: some View {
         Group {
             if let model = session.playExperience(for: scope) {
+                let nodeID = replacementID ?? self.nodeID
                 let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
                     device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
@@ -3924,7 +3933,9 @@ struct PlayLeadGatherAvatars: View {
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
-                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
+                    openReplacement: { replacementID = $0 })
+                    .id(nodeID)
                 // QA-410: the stop's 检定 reads the same play-scope binding as `SessionPlayRuntimeView` (nil until the topic is known).
                 .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
@@ -3935,6 +3946,7 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .id(reloads)
+        .onChange(of: nodeID) { _, _ in replacementID = nil }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
         // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
         .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))

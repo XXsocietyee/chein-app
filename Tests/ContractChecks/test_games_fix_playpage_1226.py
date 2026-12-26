@@ -34,5 +34,18 @@ class RefreshKeepsTheRun(unittest.TestCase):
             self.assertIn(page, close)
 
 
+class LinksOpenSomething(unittest.TestCase):
+    def test_a_replacement_stop_opens_on_the_normal_play_page(self):
+        self.assertIn("onOpenNode: openNode ?? openReplacement)", VIEW)
+        page = VIEW[VIEW.index("struct PlayLiveStationPage: View {"):]
+        self.assertIn("openReplacement: { replacementID = $0 })", page)
+        self.assertIn("let nodeID = replacementID ?? self.nodeID", page)
+
+    def test_the_nearby_card_opens_an_activity_and_the_finish_loop_a_topic(self):
+        host = (ROOT / "App/SessionPlayRuntimeView.swift").read_text(encoding="utf-8")
+        self.assertIn("finishRouteDestination: { activityID in\n                            AnyView(ActivityDetailView(id: activityID", host)
+        self.assertNotIn("routeDestination: finishRouteDestination", VIEW)
+
+
 if __name__ == "__main__":
     unittest.main()
