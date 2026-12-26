@@ -1015,6 +1015,7 @@ struct ClubThemeConsoleView: View {
     private func pull() async {
         guard let current: L10ConsoleKey = key else { return }
         await model.load(current, data: data)
+        if !settings.saving { settingsAttempt &+= 1 }
     }
 }
 
