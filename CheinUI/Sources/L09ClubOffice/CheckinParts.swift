@@ -230,7 +230,7 @@ struct L09Steps: View {
             }
             parts.append(label.text(lang) + " " + mark.text(lang))
         }
-        return parts.joined(separator: "，")
+        return parts.joined(separator: lang == .en ? ", " : "，")
     }
 }
 
@@ -287,10 +287,17 @@ struct L09StatItem {
 /// `P.c7.stat(items)`: equal columns (gap 12), no tiles.
 struct L09Stats: View {
     let items: [L09StatItem]
+    /// At accessibility text sizes the columns become rows, so a label is never broken inside a word.
+    var stacksLarge: Bool = false
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        let stacked: Bool = stacksLarge && typeSize.isAccessibilitySize
+        let layout: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))
+        layout {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 4) {
                     Text(item.value)
