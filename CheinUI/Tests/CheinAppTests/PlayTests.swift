@@ -127,6 +127,13 @@ import Testing
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
 }
 
+/// params-1226: 定价 keeps the theme it was opened for; no other key crosses. Made-up values.
+@Test func pricingKeepsItsTheme() {
+    #expect(L18RootParams.filter("topic-pricing", ["id": "41", "name": "x"]) == ["id": "41"])
+    #expect(L18RootParams.filter("topic-pricing", ["topicId": "41"]) == ["topicId": "41"])
+    #expect(L18RootParams.filter("publish-map", ["id": "41"]).isEmpty)
+}
+
 /// links-next-1224: a team code reaches team-join and my-teams (both look the invitation up); the two 项目 console pages
 /// keep their topic id (#935); nothing else but a team's own id crosses into L10. Made-up values.
 @Test func teamPagesKeepOnlyTheirCodeAndTeam() {

@@ -256,6 +256,8 @@ enum L18RootParams {
         case "template-editor": keys = ["id", "scope", "from", "copy", "game"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
+        // params-1226: 定价 names its theme (`id` from 我的项目 and the club page, `topicId` from the mini-program link).
+        case "topic-pricing": keys = ["id", "topicId"]
         default: keys = []
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }

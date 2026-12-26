@@ -88,6 +88,10 @@ class RootParamTests(unittest.TestCase):
         self.assertIn('params: ["teamId": team.id]', read('CheinUI/Sources/L03RoamLive/RoamNearbyView.swift'))
         self.assertIn('teamID: params["teamId"].flatMap(Int.init)', read('CheinUI/Sources/L10Teams/Catalog.swift'))
 
+    def test_pricing_names_its_theme(self):
+        self.assertIn('case "topic-pricing": keys = ["id", "topicId"]', self.filter('L18RootParams'))
+        self.assertIn('session.go("topic-pricing", params: ["id": project.id])', read('CheinUI/Sources/L17Topics/Projects.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
