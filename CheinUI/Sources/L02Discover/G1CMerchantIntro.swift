@@ -671,6 +671,8 @@ private struct G1CMITimeline: View {
             }
         }
         .frame(width: 26, height: 26)
+        // u3-allin-1226: a fixed disc caps its digit at .xxxLarge so AX5 does not spill it out of the circle.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHidden(true)
     }
 }
