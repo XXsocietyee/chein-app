@@ -374,10 +374,9 @@ extension L08ClubsLive {
         }
         var notes: [String] = []
         if let refresh = flow.refreshError { notes.append(refresh) }
-        // The server has no read for an original badge request, so its failure is no network fault: ask for a refresh.
-        if !flow.unresolved.isEmpty { notes.append("上次操作的结果未确认，请刷新查看") }
         return L08LiveBadgeBoard(clubID: String(flow.clubID), owner: flow.isOwner, canManage: flow.canGrant, badges: rows,
-                                 notice: notes.isEmpty ? nil : notes.joined(separator: "\n"))
+                                 notice: notes.isEmpty ? nil : notes.joined(separator: "\n"),
+                                 unconfirmed: flow.unconfirmed)
     }
 
     private static func badgeResult(_ flow: ClubBadgeManagementFlow) -> L08BadgeWriteResult {

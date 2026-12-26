@@ -37,6 +37,9 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
     public private(set) var memberError: String?
     public private(set) var operationMessage: String?
     public private(set) var receipt: ClubBadgeOriginalReceipt?
+    /// The last request has no confirmed result: it still blocks the next one, or it has just stopped doing so.
+    public private(set) var unconfirmed = false
+    private let now: () -> Date
     private var currentOperationResult: ClubBadgeResultPresentation?
     public var resultPresentation: ClubBadgeResultPresentation {
         guard active && service.isCurrent else { return .none }
@@ -54,13 +57,14 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
     public var canCreate: Bool { isOwner && service.canWrite && journalAvailable && unresolved.isEmpty && !busy }
     public var canGrant: Bool { canCreate && loaded }
     public var selectedBadgeName: String? { selectedBadge?.displayName }
-    public init(service: ClubBadgeManagementService, journal: ClubBadgeManagementJournal) {
-        self.service = service; self.journal = journal; clubID = service.clubID
+    public init(service: ClubBadgeManagementService, journal: ClubBadgeManagementJournal, now: @escaping () -> Date = Date.init) {
+        self.now = now; self.service = service; self.journal = journal; clubID = service.clubID
     }
     public func invalidate() {
         generation &+= 1; active = false; busy = false; club = nil; badges = []; members = []
         selectedBadge = nil; review = nil; pickerOpen = false; entries = []; receipt = nil; currentOperationResult = nil
         loaded = false; error = nil; refreshError = nil; memberError = nil; operationMessage = nil; journalAvailable = false
+        unconfirmed = false
         // A dispatched UNKNOWN is deliberately not erased on page exit/logout/account switch.
     }
     private func current(_ ticket: UInt64) -> Bool { active && service.isCurrent && generation == ticket && !Task.isCancelled }
@@ -76,6 +80,7 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
         guard !busy else { return }
         active = true; generation &+= 1; let ticket = generation
         busy = true; error = nil; refreshError = nil; operationMessage = nil; currentOperationResult = nil; clearManagement(); club = nil
+        unconfirmed = false; var listed = false
         defer { if current(ticket) { busy = false } }
         guard service.canRead else { error = ClubBadgeManagementFailure.unavailable.message; return }
         readJournal()
@@ -87,7 +92,7 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
         }
         do {
             let values = try await service.badges()
-            guard current(ticket) else { return }; badges = values; loaded = true
+            guard current(ticket) else { return }; badges = values; loaded = true; listed = true
         } catch {
             guard current(ticket) else { return }
             if loaded { refreshError = message(error) } else { self.error = message(error) }
@@ -108,7 +113,16 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
                     guard current(ticket) else { return }; operationMessage = message(error); currentOperationResult = .needsReview
                 }
             }
+            // Still no result long after it was sent: the owner has the fresh list in front of them, so the old request
+            // stops blocking. Nothing is sent again; the next create or grant is the owner's own new request.
+            if listed, club?.isOwner == true {
+                for entry in entries where entry.lapsed(at: now()) && (try? journal.read(service.context, clubID: clubID))?
+                    .first(where: { $0.requestID == entry.requestID })?.outcome == "UNKNOWN" {
+                    if (try? journal.settle(entry, outcome: "LAPSED", context: service.context)) != nil { unconfirmed = true }
+                }
+            }
             readJournal()
+            if !unresolved.isEmpty { unconfirmed = true }
         }
         showCreationVisibility()
     }
