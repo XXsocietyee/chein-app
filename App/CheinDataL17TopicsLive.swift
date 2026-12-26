@@ -372,6 +372,9 @@ extension L17TopicsLive {
         do {
             let read: DiscoveryPlayTemplateRead = try await session.discoveryPlayTemplateRead(id: id)
             return .loaded(L17TopicsLiveFormat.game(read.template, rating: read.extras?.rating))
+        } catch let refusal as DiscoveryTemplateUnavailable where !refusal.retryable {
+            // The server's own answer: taken down, deleted or never there. The page's 链接已失效, not a 重试 that fails again.
+            return .empty
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
@@ -390,6 +393,9 @@ extension L17TopicsLive {
         do {
             let detail: PublicTopicTemplateDetail = try await session.discoveryTopicTemplateDetail(id: id)
             return .loaded(L17TopicsLiveFormat.theme(detail))
+        } catch let refusal as DiscoveryTemplateUnavailable where !refusal.retryable {
+            // Taken down, deleted or never there (the server said so): the page's missing state, not 重试.
+            return .empty
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }

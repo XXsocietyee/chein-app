@@ -34,5 +34,32 @@ class ShelfKeepsServerOnlyGames(unittest.TestCase):
         self.assertLess(body.index("for sample in samples"), body.index("for match in live"))
 
 
+class RefusedTemplateIsNoRetry(unittest.TestCase):
+    """template-detail / topic-template-detail: a template the server calls taken down, deleted or missing opens the
+    page's 链接已失效 state (`.empty`), not 加载失败 with a 重试 that fails again. Under review and unknown stay `.failed`."""
+
+    LIVE = "App/CheinDataL17TopicsLive.swift"
+    CATCH = "catch let refusal as DiscoveryTemplateUnavailable where !refusal.retryable {"
+
+    def check(self, start, end):
+        body = between(read(self.LIVE), start, end)
+        self.assertIn(self.CATCH, body)
+        refusal = body.index(self.CATCH)
+        self.assertLess(refusal, body.index("} catch {", refusal))
+        self.assertIn("return .empty", body[refusal:body.index("} catch {", refusal)])
+
+    def test_library_template_read(self):
+        self.check("let read: DiscoveryPlayTemplateRead", "func l17Theme(")
+
+    def test_theme_read(self):
+        self.check("func l17Theme(id: Int)", "static func register(")
+
+    def test_library_empty_is_the_dead_link_state(self):
+        body = between(read(L17 + "Templates.swift"), "nonisolated static func failedPhase(", "nonisolated static func readsLive(")
+        self.assertIn('if refused { return "missing-param" }', body)
+        theme = between(read(L17 + "L17TopicsData.swift"), "static func readTheme(_ key: String)", "static func month(")
+        self.assertIn('case .empty:\n            return ("missing-param", true)', theme)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -71,6 +71,19 @@ enum L17TopicsContract {
     #expect(game.short.zh == "Look around")
 }
 
+@MainActor @Test func shelfKeepsGamesOnlyTheServerLists() {
+    // The server lists one curated game and one new game: both are on the shelf, the curated one first.
+    let curated: L17Game = L17Data.sampleShelfGames[0]
+    let known = L17LiveGame(id: 31, title: curated.title.zh, summary: "", minutes: 0, players: "", difficulty: "", uses: 5)
+    let fresh = L17LiveGame(id: 77, title: "新玩法", summary: "Look around", minutes: 20, players: "", difficulty: "", uses: 2)
+    let rows: [L17Game] = L17Live.shelf([fresh, known], samples: L17Data.sampleShelfGames)
+    #expect(rows.map(\.id) == [curated.id, "live-77"])
+    #expect(rows[1].title.zh == "新玩法")
+    #expect(L17Live.serverID(rows[1].id) == 77)
+    // Only new games: the shelf is not empty.
+    #expect(L17Live.shelf([fresh], samples: L17Data.sampleShelfGames).count == 1)
+}
+
 @Test func templateApplyLinkCarriesTheLibraryID() {
     // Live: 应用 sends the library id the page read, never the lane or shelf id.
     #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-12", own: false) == "12")
