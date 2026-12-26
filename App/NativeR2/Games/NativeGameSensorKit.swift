@@ -304,7 +304,7 @@ import SwiftUI
         let noData = stage.issue == .missingSamples || stage.issue == .sensorUnavailable
         NativeCompassHeading(stage: stage)
         NativeCompassStatus(stage: stage, noData: noData, done: segment["done"].bool == true, skipped: skipped, hint: serverText("hint"))
-        NativeCompassDrift(stage: stage, canSkip: segment["canSkip"].bool == true, done: segment["done"].bool == true,
+        NativeCompassDrift(stage: stage, noData: noData, canSkip: segment["canSkip"].bool == true, done: segment["done"].bool == true,
                            enabled: enabled && active, skip: askSkip)
         if segment["done"].bool == true, !skipped {
             Label("playkit.compass.doneMark", systemImage: "checkmark")
@@ -624,6 +624,7 @@ extension NativeGameVerdictLine {
 /// The low-accuracy line and, after 20 s, the drift line with 跳过此站 where the server offers it.
 @MainActor private struct NativeCompassDrift: View {
     let stage: PlayKitSensorStageModel
+    let noData: Bool
     let canSkip: Bool
     let done: Bool
     let enabled: Bool
@@ -632,7 +633,7 @@ extension NativeGameVerdictLine {
         if stage.phase == .running, stage.compass.heading != nil, stage.compass.lowAccuracy {
             Text("playkit.compass.lowAccuracy").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
-        if stage.phase == .running, stage.compass.driftHint {
+        if stage.phase == .running, stage.compass.driftHint, !noData {
             VStack(spacing: 8) {
                 Text(LocalizedStringKey(canSkip ? "playkit.compass.drift.skip" : "playkit.compass.drift.retry"))
                     .foregroundStyle(.secondary)

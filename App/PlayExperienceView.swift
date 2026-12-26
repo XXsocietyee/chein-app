@@ -124,6 +124,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var cityEndDialog = false
     /// 结束 did not go through.
     @State private var runEndLine: String?
+    @State private var endingRun = false
     /// Native r2 route page: the chapter whose reader is pushed (Continue or a chapter row).
     @State private var nr2ReaderChapter: Int?
     /// G11 §6.10: fires the edge glow in the route's look colour when a station is completed.
@@ -1353,7 +1354,13 @@ struct PlayThemeMusicKey: Equatable {
     /// MP `_finishRun` (index.js:1596-1600): ending the run hands over to the finish screen. The finish view already
     /// words a run that is not all done (`finishResultKey`).
     private func endRunAndOpenFinish() async {
+        // A second hold while the first one is still saving says nothing: the first one answers.
+        guard !endingRun else { return }
+        endingRun = true; defer { endingRun = false }
+        let owner = model.identity
         await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds)
+        // Signed out meanwhile, or another run is on screen: this answer belongs to nobody here.
+        guard model.identity == owner else { return }
         guard model.clock.phase == .ended else {
             // Offline, or another run record is still being saved: the run goes on, and the page says so.
             let line = appLocalized("playx.run.end.failed", locale: locale)

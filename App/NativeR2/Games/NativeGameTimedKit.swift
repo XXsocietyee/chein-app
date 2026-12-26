@@ -288,7 +288,7 @@ import SwiftUI
             // Only the stopwatch stage stops on a tap; countdown and type-in offer no action that would do nothing.
             .accessibilityElement(children: .ignore)
             .modifier(NativeTimedStageTap(active: kind == .stopwatch, action: { stopwatchStop() }))
-            .modifier(NativeTimedClockValue(clock: clock, value: stopwatchStageSpoken == nil ? clockAccessibilityValue : { _ in Text(verbatim: "") }))
+            .modifier(NativeTimedClockValue(clock: clock, value: stopwatchStageSpoken == nil ? clockAccessibilityValue : stopwatchStageValue))
             .accessibilityLabel(stopwatchStageSpoken ?? Text("playkit.challenge.clock"))
             .cyHaptic(.impactMedium, trigger: timing.phase == .running, where: CYHapticTransition.isOn)
             .onChange(of: timing.phase == .measured) { old, now in measuredHaptic(old, now)?.play() }
@@ -645,6 +645,11 @@ import SwiftUI
     /// MP `phase === 'over'`: a missed stop that still has chances. The stage and the footer are 再来一局.
     private var stopwatchAgain: Bool {
         kind == .stopwatch && stopwatchOutcome == false && (Self.triesLeft(segment: segment) ?? 1) > 0
+    }
+    /// The running stage says that its figure is hidden after one second; before that, and when it is not running, nothing.
+    private var stopwatchStageValue: (Int) -> Text {
+        let running = timing.phase == .running
+        return { running && $0 >= 1000 ? Text("playkit.stopwatch.hidden") : Text(verbatim: "") }
     }
     /// MP `sw__mid` aria-label: 点屏幕任意处停 while the run is going, 再来一局 once the miss has settled.
     private var stopwatchStageSpoken: Text? {
