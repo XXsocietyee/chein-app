@@ -1058,9 +1058,7 @@ extension L18PublishLive {
             shopCoverURL: shopCover,
             places: places
         )
-        let photos: [String] = text("picUrl").split(separator: ",")
-            .map { (part: Substring) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { (url: String) -> Bool in url.hasPrefix("http") }
+        let photos: [String] = Self.l18MerchantShownPhotos(text("picUrl"))
         let seed = L18MerchantEditSeed(
             registrationID: registrationID,
             target: target,
@@ -1072,6 +1070,13 @@ extension L18PublishLive {
             endDay: String((value["endDate"].text ?? text("topicEndDate")).prefix(10))
         )
         return .loaded(seed)
+    }
+
+    /// The stored `picUrl` as the edit form shows it: uploaded pictures only, in order.
+    static func l18MerchantShownPhotos(_ picUrl: String) -> [String] {
+        picUrl.split(separator: ",")
+            .map { (part: Substring) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { (url: String) -> Bool in url.hasPrefix("http") }
     }
 
     func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
@@ -1088,7 +1093,10 @@ extension L18PublishLive {
         wire.latitude = draft.place.latitude
         wire.longitude = draft.place.longitude
         wire.activityDesc = draft.note
-        wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
+        // Photos the user left alone go back exactly as the server has them (`wire` starts from the stored detail).
+        if draft.photoURLs != Self.l18MerchantShownPhotos(wire.picUrl) {
+            wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
+        }
         wire.limitNum = draft.limit
         if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.pickVenue")) }
         if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: cheinLiveText("chein.live.publish.venueDetails")) }
@@ -1605,7 +1613,10 @@ struct L18TemplateWrite: Equatable {
     static func answer(_ data: Data, status: Int) -> Answer {
         if status == 401 { return .signedOut }
         guard let envelope = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: data),
-              let code = envelope["code"]?.integer else { return .noAnswer }
+              let code = envelope["code"]?.integer else {
+            // A bare 403 is a refusal (a picture of another account): nothing was saved.
+            return status == 403 ? .refused(nil) : .noAnswer
+        }
         if code == 401 { return .signedOut }
         guard code == 200 else {
             let message = envelope["msg"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
