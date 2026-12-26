@@ -46,6 +46,8 @@ struct TopicPurchaseFlowHost: View {
     @State private var options: [TopicPurchaseTicketOption] = []
     @State private var selectionID: String?
     @State private var catalogLoading = true
+    @State private var catalogFailed = false
+    @State private var catalogAttempt = 0
     @State private var checkingOut = false
     @State private var phase: TopicPurchaseQuotePhase = .missing
     @State private var promoDraft = ""
@@ -104,12 +106,17 @@ struct TopicPurchaseFlowHost: View {
                 ticketScreen
             }
         }
-        .task { await loadCatalog() }
+        .task(id: catalogAttempt) { await loadCatalog() }
     }
 
     private var ticketScreen: some View {
-        L11LiveCheckoutPage(title: PlayCloseCopy.text("选择票种", "Choose a ticket", locale), showsDock: !options.isEmpty) {
-            if catalogLoading && options.isEmpty {
+        L11LiveCheckoutPage(title: PlayCloseCopy.text("选择票种", "Choose a ticket", locale), showsDock: !options.isEmpty && !catalogFailed) {
+            if catalogFailed {
+                L11LiveStatus(symbol: "wifi.slash", title: PlayCloseCopy.text("票种加载失败", "Couldn't load tickets", locale),
+                              actionTitle: PlayCloseCopy.text("重试", "Retry", locale),
+                              action: retryCatalog)
+                    .accessibilityIdentifier("topicPurchase.catalogError")
+            } else if catalogLoading && options.isEmpty {
                 L11LiveSkeleton()
             } else if options.isEmpty {
                 L11LiveStatus(symbol: "ticket", title: text("topicPurchase.unavailable"))
@@ -502,6 +509,12 @@ struct TopicPurchaseFlowHost: View {
         return text(String.LocalizationValue(statusKey))
     }
 
+    private func retryCatalog() {
+        catalogFailed = false
+        catalogLoading = true
+        catalogAttempt += 1
+    }
+
     private func openCheckout() {
         guard selected != nil else { return }
         phase = .missing
@@ -509,8 +522,20 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private func loadCatalog() async {
-        let products = (try? await loadProducts?()) ?? []
-        options = TopicPurchaseCheckout.ticketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
+        var products: [TopicPurchaseCatalogProduct] = []
+        // A failed product list is an error with 重试, never a silently shorter list.
+        if TopicPurchaseCheckout.seatProductsOpen, let loadProducts {
+            do {
+                products = try await loadProducts()
+            } catch {
+                if Task.isCancelled { return }
+                catalogFailed = true
+                catalogLoading = false
+                return
+            }
+        }
+        catalogFailed = false
+        options = TopicPurchaseCheckout.listedTicketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: catalogPrice, products: products)
         if selectionID == nil { selectionID = options.first?.id }
         catalogLoading = false
         // The link form or 投诉建议 was pushed meanwhile; this runs again when the person is back.

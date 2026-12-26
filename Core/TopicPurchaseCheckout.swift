@@ -319,6 +319,19 @@ public enum TopicPurchaseCheckout {
         return out
     }
 
+    /// 1.0: a seat product (双人票 / 小队票) can be chosen but never bought on this sheet: `TopicPurchaseSubmit.canUseExistingCreate`
+    /// refuses `.seatProduct` and no product quote or product order is sent. So it is not listed, and the product list is
+    /// not read at all. A build that opens seat products sets this and gets the list, or an error with 重试.
+    public static let seatProductsOpen = false
+
+    /// The rows the sheet shows: `ticketOptions`, without seat products while they cannot be bought.
+    public static func listedTicketOptions(topicID: Int, selfPlay: Int, selfPlayPrice: Decimal?, products: [TopicPurchaseCatalogProduct],
+                                           seatProductsOpen: Bool = TopicPurchaseCheckout.seatProductsOpen) -> [TopicPurchaseTicketOption] {
+        let all = ticketOptions(topicID: topicID, selfPlay: selfPlay, selfPlayPrice: selfPlayPrice, products: products)
+        if seatProductsOpen { return all }
+        return all.filter { $0.kind == .standard }
+    }
+
     /// Server sentences that contain field names or ids are not shown (`checkout-view.js` `playerText`).
     /// Only a Chinese sentence of at most 80 characters reaches the player; anything else gets our own line.
     public static let playerRefusalLimit = 80
