@@ -52,5 +52,23 @@ class NoticeDelete(unittest.TestCase):
         self.assertIn('guard !notices.contains(where: { $0.id == item.id }) else { return }', restore)
 
 
+
+class TopicListNextPage(unittest.TestCase):
+    """LATE L02-2: a failed next page keeps a retry footer and no final count."""
+
+    def setUp(self):
+        self.page = strip_comments(read(L02 / 'TopicActivity.swift'))
+
+    def test_failed_next_page_keeps_retry(self):
+        failed = between(self.page, 'case .failed(let message):', 'case .loading:')
+        self.assertIn('liveMoreFailed = (liveMore || liveMoreFailed) && !(liveTopics ?? []).isEmpty', failed)
+        footer = between(self.page, 'if liveMoreFailed {', '} else {')
+        self.assertIn('await loadLive(reset: false)', footer)
+
+    def test_subtitle_has_no_count_after_a_failed_next_page(self):
+        subtitle = between(self.page, 'private var subtitle: String {', 'let city = session.city')
+        self.assertIn('!liveMore, !liveMoreFailed', subtitle)
+
+
 if __name__ == '__main__':
     unittest.main()

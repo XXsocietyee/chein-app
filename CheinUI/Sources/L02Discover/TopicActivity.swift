@@ -158,7 +158,8 @@ struct L02TopicList: View {
     /// Live: the feed is read without a city (`l02FeedPage` takes none), so the line names no city: `N 个主题` only.
     private var subtitle: String {
         if L02Live.data != nil {
-            guard let rows = liveTopics, current != "loading", !liveMore else { return "" }
+            // LATE L02-2: after a failed next page the count is not the full one, so it is not shown.
+            guard let rows = liveTopics, current != "loading", !liveMore, !liveMoreFailed else { return "" }
             return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
         }
         let city = session.city.short(lang)
