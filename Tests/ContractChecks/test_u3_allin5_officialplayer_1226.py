@@ -6,6 +6,7 @@
    offers the signed-up player's next step (MP _cta).
 3. Attendance: meeting point with the shared map sheet, call the host after asking, show / retry / change my code.
 4. 去探索 · 完成任务 of an old event sends `POST api/official/events/{id}/complete` once and shows the server's answer.
+6. QA-508: after the cancel of a free event the host reads how many sign-ups were cancelled, not a refund line.
 """
 import pathlib
 import unittest
@@ -116,6 +117,16 @@ class OldEventComplete(unittest.TestCase):
         branch = block(root, "} else if ReviewedOfficialLegacyCompleteRoute.accepts(", "} else if ReviewedSeatClaimPhoneRoute.accepts")
         for gate in ("deployment.productionGatesEnabled", "deployment.playerWritesEnabled", "captured.isSignedInContentViewer"):
             self.assertIn(gate, branch)
+
+
+class HostCancelFreeEvent(unittest.TestCase):
+    def test_free_event_names_the_cancelled_sign_ups(self):
+        cancel = read("CheinUI/Sources/L11Checkout/L11LiveHostCancel.swift")
+        done = block(cancel, "static func done(", "\n    }\n")
+        self.assertIn('活动已取消，\\(count) 人的报名已取消', done)
+        self.assertIn("notice = L11LiveHostCancelWords.done(server, free: free, count: count, lang)", cancel)
+        detail = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
+        self.assertIn('value.isFree { return t("取消活动", "Cancel event") }', detail)
 
 
 if __name__ == "__main__":

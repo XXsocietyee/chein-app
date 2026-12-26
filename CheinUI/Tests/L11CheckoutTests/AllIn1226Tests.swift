@@ -266,6 +266,18 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
 
 // MARK: ui-3 all-in 5 officialplayer
 
+/// QA-508: after the cancel of a free event the host reads how many sign-ups were cancelled, never the server's refund
+/// line; a paid event keeps the server's line.
+@Test func allIn5HostCancelDoneLineFollowsFreeOrPaid() {
+    let serverFree = "活动已取消(无可自动退款的已付款报名)"
+    #expect(L11LiveHostCancelWords.done(serverFree, free: true, count: 1, .zh) == "活动已取消，1 人的报名已取消")
+    #expect(L11LiveHostCancelWords.done(serverFree, free: true, count: 4, .zh) == "活动已取消，4 人的报名已取消")
+    #expect(!L11LiveHostCancelWords.done(serverFree, free: true, count: 0, .zh).contains("退款"))
+    let serverPaid = "活动已取消,已为 2 笔订单全额退款(原路退回,预计1-3个工作日)"
+    #expect(L11LiveHostCancelWords.done(serverPaid, free: false, count: 2, .zh) == serverPaid)
+    #expect(L11LiveHostCancelWords.done(serverPaid, free: false, count: 2, .en).hasPrefix("Refunds go back"))
+}
+
 /// official-detail: each task says what its tap does, as the approved page words it.
 @Test func allIn5OfficialTaskWords() {
     func word(_ kind: L11LiveMission.Kind, done: Bool? = nil) -> String? {

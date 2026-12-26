@@ -35,6 +35,19 @@ enum L11LiveHostCancelWords {
             : L11TextPair.text(lang, zh: "活动会下架，不可撤销。", en: "The event is taken down. This can’t be undone.")
     }
 
+    /// QA-508: nobody paid for a free event, so the server's refund line (ApiActivityController.activityCancel:
+    /// 活动已取消(无可自动退款的已付款报名)) is replaced by how many sign-ups were cancelled. A paid event keeps the server's line.
+    static func done(_ server: String?, free: Bool, count: Int, _ lang: CheinLang) -> String {
+        if free {
+            return count > 0
+                ? L11TextPair.text(lang, zh: "活动已取消，\(count) 人的报名已取消", en: "Event canceled. Sign-ups canceled: \(count)")
+                : L11TextPair.text(lang, zh: "活动已下架", en: "The event was taken down")
+        }
+        let refunds = count > 0
+        return reason(server, lang, zh: refunds ? "退款按原路退回" : "活动已下架",
+                      en: refunds ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
+    }
+
     /// A server sentence is Chinese: the English page has its own line (`L11ServerSentence`).
     static func reason(_ server: String?, _ lang: CheinLang, zh: String, en: String) -> String {
         L11ServerSentence.shown(server, lang, zh: zh, en: en)
@@ -146,9 +159,8 @@ struct L11LiveHostCancelForm: View {
         let result = await data.cancelHostedActivity(activityID: id, reason: trimmed)
         switch result {
         case .done(let server):
-            let refunds = if case .ready(let count)? = preview { count > 0 && !free } else { false }
-            notice = L11LiveHostCancelWords.reason(server, lang, zh: refunds ? "退款按原路退回" : "活动已下架",
-                                                   en: refunds ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
+            let count: Int = if case .ready(let value)? = preview { value } else { 0 }
+            notice = L11LiveHostCancelWords.done(server, free: free, count: count, lang)
         case .refused(let server):
             problem = L11LiveHostCancelWords.reason(server, lang, zh: "活动取消失败", en: "Couldn’t cancel this event")
         case .failed:
