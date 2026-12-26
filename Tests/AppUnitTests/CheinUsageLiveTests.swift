@@ -24,6 +24,7 @@ import XCTest
             [L19LiveTool(id: .backpack, title: .init(zh: "背包", en: "Backpack"), symbol: "backpack")]
         }
         func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { tool == .backpack ? AnyView(EmptyView()) : nil }
+        func l19RunHost(scope: L19PlayScope) -> AnyView? { AnyView(EmptyView()) }
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -67,6 +68,7 @@ import XCTest
         XCTAssertEqual(usage.l19Tools(scope: scope).map(\.id), [.backpack])
         XCTAssertNotNil(usage.l19ToolPage(scope: scope, tool: .backpack))
         XCTAssertNil(usage.l19ToolPage(scope: scope, tool: .clues))
+        XCTAssertNotNil(usage.l19RunHost(scope: scope))
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {

@@ -3273,7 +3273,7 @@ private struct PlayRewardMoments: ViewModifier {
             }
     }
 }
-@MainActor private struct PlayLeadSection: View {
+@MainActor struct PlayLeadSection: View {
     @Bindable var model: PlayExperienceCoordinator
     @State private var text = ""
     @State private var action: PlayLeadAction?

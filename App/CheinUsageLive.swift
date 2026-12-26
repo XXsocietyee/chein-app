@@ -123,6 +123,8 @@ extension AppSession {
 
     func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { base.l19ToolPage(scope: scope, tool: tool) }
 
+    func l19RunHost(scope: L19PlayScope) -> AnyView? { base.l19RunHost(scope: scope) }
+
     private func runKey(_ scope: L19PlayScope) -> Key? { owner().map { Key(owner: $0, scope: scope) } }
 
     private func command(_ scope: L19PlayScope, _ station: Int, _ send: () async -> L19CommandOutcome) async -> L19CommandOutcome {

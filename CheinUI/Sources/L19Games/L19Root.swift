@@ -175,6 +175,7 @@ struct L19Stage: View {
                 .environment(\.l19PlayRegistration, L19PlayEntry.registration(model.routeParams))
                 // The invitation of the opened link: once, after the play was read for a signed-in player.
                 .task(id: model.livePlay?.scope) { model.joinInviteOnce() }
+                .background { L19LiveRunHost() }
             }
         case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {
