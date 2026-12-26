@@ -80,8 +80,19 @@ class GamesLiveTools1226(unittest.TestCase):
         self.assertIn('private var hasTools: Bool { !L19LiveTools.tools(scope).isEmpty }', bar)
         self.assertIn('showsTrailing: hasTools', bar)
         self.assertIn('if hasTools { L19LiveToolsButton(open: openTools) }', bar)
-        self.assertIn('title: read.title, closed: stopClosed))', read(PACKAGE + 'L19LivePlay.swift'))
-        self.assertIn('.sheet(isPresented: $isPresented, onDismiss: closed)', read(PACKAGE + 'L19LiveTools.swift'))
+        self.assertIn('title: read.title, closed: toolsClosed))', read(PACKAGE + 'L19LivePlay.swift'))
+        self.assertIn('.sheet(isPresented: $isPresented, onDismiss: gone)', read(PACKAGE + 'L19LiveTools.swift'))
+
+    def test_a_task_opens_its_stop_after_the_sheet_has_gone(self):
+        wrapper = self.tools.split('private struct PlayLiveBackpackPage: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('openStop: openStop, imageReader: imageReader)', wrapper)
+        self.assertIn('imageReader: session.journeyNarrativeImageReader', func(self.tools, 'backpackPage'))
+        sheet = read(PACKAGE + 'L19LiveTools.swift')
+        self.assertIn('nextStop = stop\n                    isPresented = false', sheet)
+        self.assertIn('closed(stop)', func(sheet, 'gone'))
+        closed = func(read(PACKAGE + 'L19LivePlay.swift'), 'toolsClosed')
+        self.assertIn('guard let stop else { return stopClosed() }', closed)
+        self.assertIn('model.openLiveStop(stop)', closed)
 
     def test_the_usage_wrapper_passes_the_tools_through(self):
         wrapper = read('App/CheinUsageLive.swift')

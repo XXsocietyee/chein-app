@@ -88,7 +88,7 @@ struct L19LivePlay: View {
                 }
             }
             // The tools of this run; closing the sheet reads the play again, as closing a stop does.
-            .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: stopClosed))
+            .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: toolsClosed))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
@@ -140,6 +140,17 @@ struct L19LivePlay: View {
     private func stopClosed() {
         model.openWaitingChapter()
         refresh()
+    }
+
+    /// The tools sheet has gone. A stop a tool asked for opens now, and closing that stop reads the play again; without
+    /// one the play is read here. A stop this run does not show cannot open, and the page says so.
+    private func toolsClosed(_ stop: Int?) {
+        guard let stop else { return stopClosed() }
+        guard model.liveStation(stop) != nil else {
+            model.report(L19LiveCopy.notOpen, haptic: .warning)
+            return stopClosed()
+        }
+        model.openLiveStop(stop)
     }
 
     private func checkAgain() {

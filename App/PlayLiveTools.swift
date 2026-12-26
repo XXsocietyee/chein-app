@@ -42,7 +42,7 @@ import QuestifyCore
         switch tool {
         case .run: page = runPage(runtime)
         case .clues: page = cluesPage(run, runtime)
-        case .backpack: page = backpackPage(run)
+        case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
@@ -112,8 +112,10 @@ import QuestifyCore
         return L19LiveTool(id: .backpack, title: Self.words("playx.backpack.title"), subtitle: subtitle, symbol: "backpack")
     }
 
-    private func backpackPage(_ run: PlayLiveToolsRun) -> AnyView? {
-        run.backpack.map { AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName)) }
+    private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+        run.backpack.map {
+            AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName, imageReader: session.journeyNarrativeImageReader))
+        }
     }
 
     // MARK: 团队背包
@@ -255,11 +257,14 @@ private struct PlayLiveBackpackPage: View {
     let model: PlayThemeBackpackCoordinator
     let records: PlayThemeRecordsCoordinator?
     let title: String?
+    let imageReader: (any RetainedPublicImageReading)?
     @Environment(\.externalGameSession) private var externalGameSession
+    /// 打开任务: the tools sheet closes, then the stop opens on the live page.
+    @Environment(\.l19OpenStop) private var openStop
 
     var body: some View {
         PlayThemeBackpackView(model: model, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL),
-                              resultDestination: result)
+                              resultDestination: result, openStop: openStop, imageReader: imageReader)
     }
 
     private var result: (() -> AnyView)? {

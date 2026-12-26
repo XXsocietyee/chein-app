@@ -37,6 +37,18 @@ public struct L19LiveTool: Identifiable, Hashable, Sendable {
     }
 }
 
+private struct L19OpenStopKey: EnvironmentKey {
+    static let defaultValue: ((Int) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Set on a tool's page: closes the tools sheet, then opens that stop on the live page. Nil outside the sheet.
+    public var l19OpenStop: ((Int) -> Void)? {
+        get { self[L19OpenStopKey.self] }
+        set { self[L19OpenStopKey.self] = newValue }
+    }
+}
+
 enum L19LiveToolsCopy {
     static let title = CheinCopy(zh: "游玩工具", en: "Tools")
     static let none = CheinCopy(zh: "暂时没有可用的工具", en: "No tools available right now")
@@ -75,20 +87,32 @@ struct L19LiveToolsButton: View {
     }
 }
 
-/// The tools sheet on the page that owns the button. Closing it (✕ or a swipe) calls `closed` once it is gone.
+/// The tools sheet on the page that owns the button. Closing it (✕, a swipe, or a tool that
+/// opens a stop) calls `closed` once it is gone, with that stop: two sheets are never up at the same time.
 struct L19LiveToolsPresentation: ViewModifier {
     @Binding var isPresented: Bool
     let scope: L19PlayScope
     let title: String
-    let closed: () -> Void
+    let closed: (_ stop: Int?) -> Void
+    @State private var nextStop: Int?
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $isPresented, onDismiss: closed) {
+        content.sheet(isPresented: $isPresented, onDismiss: gone) {
             L19LiveToolsSheet(scope: scope, title: title) { isPresented = false }
+                .environment(\.l19OpenStop, { stop in
+                    nextStop = stop
+                    isPresented = false
+                })
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground { CheinPresentationSurface() }
         }
+    }
+
+    private func gone() {
+        let stop = nextStop
+        nextStop = nil
+        closed(stop)
     }
 }
 
