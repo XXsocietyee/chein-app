@@ -68,8 +68,9 @@ public enum CheinSafetyResult: Sendable, Equatable {
     case signedOut
     /// The server's own message when it gave one.
     case failed(message: String?)
-    /// The request may have reached the server (it timed out or the connection was lost after it went out), so the
-    /// result is not known. Nothing is sent again on its own; a request the server refused stays `failed`.
+    /// The request may have reached the server (it timed out, the connection was lost after it went out, or the answer
+    /// was an HTTP 5xx or had no readable code), so the result is not known. Nothing is sent again on its own; a request
+    /// the server refused stays `failed`.
     case unconfirmed
 }
 
