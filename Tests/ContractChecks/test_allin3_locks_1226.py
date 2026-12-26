@@ -70,5 +70,14 @@ class TeamWrites(unittest.TestCase):
         self.assertIn("settledActions.remove(.init(.withdraw(id)))", receipt)
 
 
+class TimeCapsule(unittest.TestCase):
+    def test_no_request_leaves_the_page_loading(self) -> None:
+        capsule = between(source("Core/RoamPassportPrivateCoordinators.swift"), "class RoamCapsuleCoordinator", "class RoamGoalsCoordinator")
+        self.assertNotIn("guard ticket == generation, live()", capsule)
+        self.assertNotIn("!(error is CancellationError)", capsule)
+        self.assertEqual(capsule.count("!roamReadWasCancelled(error)"), 3)
+        self.assertGreaterEqual(capsule.count("phase = restingPhase; return"), 10)
+
+
 if __name__ == "__main__":
     unittest.main()

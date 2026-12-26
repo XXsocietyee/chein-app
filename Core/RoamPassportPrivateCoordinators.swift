@@ -61,6 +61,8 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
     public var isBusy: Bool { settlementInFlight || phase == .loading || phase == .sending }
     public var canWrite: Bool { tools.allowsWrites && tools.identity == owner && owner != nil }
     private func live() -> Bool { owner != nil && tools.identity == owner }
+    /// The phase of a request that ended without an answer (cancelled, or the account changed): never still loading.
+    private var restingPhase: Phase { items.isEmpty ? .idle : .ready }
     private func reset() { generation += 1; items = []; hasMore = false; nextBeforeID = nil; opened = nil; review = nil; deleteReview = nil; phase = .idle }
 
     /// Hide this page, not the session's original pending request or an issued settlement.
@@ -106,10 +108,12 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
         if !more { opened = nil; deleted = false }
         do {
             let page = try await tools.capsules(beforeID: cursor)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             items = page.items; hasMore = page.hasMore; nextBeforeID = page.nextBeforeID; phase = .ready
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { phase = restingPhase; return }
             clearDeniedRead(error)
             if !more { items = []; hasMore = false }
             issue = .from(error); phase = .failed
@@ -123,11 +127,13 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
         phase = .loading; issue = nil
         do {
             let value = try await tools.capsule(id: capsule.id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             opened = value.state == .open ? value : nil; phase = .ready
             if value.state != .open { await load() }
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { phase = restingPhase; return }
             clearDeniedRead(error)
             issue = .from(error); phase = .failed
         }
@@ -171,13 +177,15 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
         phase = .sending; issue = nil
         do {
             _ = try await tools.createCapsule(draft)
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { phase = restingPhase; return false }
             if tools.pendingCapsule == draft { tools.pendingCapsule = nil }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
             return true
         } catch {
-            guard ticket == generation, live() else { return false }
+            guard ticket == generation else { return false }
+            guard live() else { phase = restingPhase; return false }
             if error is RoamPrivatePendingJournalError {
                 // The minimal identity could not be made durable (or the journal is
                 // unreadable), so nothing was sent. The draft stays pending in memory
@@ -222,12 +230,14 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
         phase = .loading; issue = nil
         do {
             _ = try await tools.capsuleReceipt(requestID: requestID)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             if let pending, tools.pendingCapsule == pending { tools.pendingCapsule = nil }
             phase = .ready; settlementInFlight = false
             if presents(presentation) { await load() }
         } catch {
-            guard ticket == generation, live(), !(error is CancellationError) else { return }
+            guard ticket == generation else { return }
+            guard live(), !roamReadWasCancelled(error) else { issue = .outcomeUnknown; phase = restingPhase; return }
             let denied = clearDeniedRead(error)
             issue = .outcomeUnknown; phase = denied ? .failed : .ready
         }
@@ -251,10 +261,12 @@ private func roamReadWasCancelled(_ error: Error) -> Bool {
         phase = .sending; issue = nil
         do {
             _ = try await tools.deleteCapsule(id: id)
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             opened = nil; deleted = presents(presentation); items.removeAll { $0.id == id }; phase = .ready
         } catch {
-            guard ticket == generation, live() else { return }
+            guard ticket == generation else { return }
+            guard live() else { phase = restingPhase; return }
             // Unknown deletes keep the opened capsule; rereading the list shows whether it is gone.
             issue = .from(error); phase = .ready
         }
