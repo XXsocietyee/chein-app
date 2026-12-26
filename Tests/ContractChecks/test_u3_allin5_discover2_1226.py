@@ -70,5 +70,36 @@ class TopicListNextPage(unittest.TestCase):
         self.assertIn('!liveMore, !liveMoreFailed', subtitle)
 
 
+
+class MyLikesNodes(unittest.TestCase):
+    """my-likes: the 据点 tab reads `api/city/nodes/favorites` and removes through the toggle, one request per tap."""
+
+    def setUp(self):
+        self.page = strip_comments(read(L02 / 'SavedNotify.swift'))
+        self.adapter = strip_comments(read(APP / 'CheinDataL02DiscoverSocialLive.swift'))
+
+    def test_tab_only_where_offered_and_never_samples_live(self):
+        self.assertIn('if isLive && !nodesOffered { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }', self.page)
+        self.assertIn('let nodes: [L02Fav] = isLive ? (liveNodes ?? []) : L02Favs.nodes', self.page)
+
+    def test_unsave_sends_one_toggle_and_rereads_when_unconfirmed(self):
+        unsave = between(self.page, 'private func unsave(_ key: String) {', 'private func loadMore(_ kind: String) {')
+        self.assertEqual(unsave.count('data.unsaveNode(id: id)'), 1)
+        self.assertIn('guard session.hiddenFavs.contains(key) else { return }', unsave)
+        self.assertIn('if kind == "node" { await loadNodes() }', unsave)
+
+    def test_adapter_uses_the_existing_reads(self):
+        nodes = between(self.adapter, 'func savedNodes()', 'static func nodeUnsave')
+        self.assertIn('service.favoriteCityNodes()', nodes)
+        self.assertEqual(nodes.count('service.postCityNodeFavorite(poiID: value)'), 1)
+        mapping = self.adapter.split('static func nodeUnsave', 1)[1]
+        self.assertIn('data["favorited"].bool == false ? .done : .unknown', mapping)
+        self.assertIn('case .unknown, .retryable:\n            return .unknown', mapping)
+
+    def test_failed_node_read_is_never_refreshed(self):
+        pull = between(self.page, 'private func pullRefresh() async {', 'try? await Task.sleep')
+        self.assertLess(pull.index('if liveNodesTab && nodesFailed {'), pull.index('session.say(L02SNCopy.refreshed, lang)'))
+
+
 if __name__ == '__main__':
     unittest.main()

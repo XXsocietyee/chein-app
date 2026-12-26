@@ -537,3 +537,43 @@ enum L02NoticeTime {
         return clock.string(from: date)
     }
 }
+
+// MARK: my-likes 据点 (u3-allin5-1226)
+
+/// The 据点 tab of 我的收藏, with the reads of the old 收藏 screen (`AccountCollectionFavoritesView`) and MP
+/// `pages/mylike` OFF-FAV-01: `GET api/city/nodes/favorites` and the toggle `POST api/city/nodes/{poiId}/favorite`.
+extension L02DiscoverSocialLive {
+    var savedNodesOffered: Bool { session.account != nil && session.playerGapService != nil }
+
+    func savedNodes() async -> CheinLoad<[L02LiveSavedNode]> {
+        guard session.account != nil else { return .failed(message: "signedOut") }
+        guard let service = session.playerGapService else { return .failed(message: "notConfigured") }
+        guard let rows: [CityFavoriteNode] = await service.favoriteCityNodes() else { return .failed(message: "") }
+        if rows.isEmpty { return .empty }
+        return .loaded(rows.map { row in
+            L02LiveSavedNode(id: String(row.id), name: row.name, address: row.address ?? "", cover: row.cover)
+        })
+    }
+
+    func unsaveNode(id: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let service = session.playerGapService, let value = Int(id), value > 0 else { return .failed(message: "") }
+        let reply: PlayerGapReply = await service.postCityNodeFavorite(poiID: value)
+        return Self.nodeUnsave(reply)
+    }
+
+    /// MP mylike.js nodeUnfavorite: only `favorited: false` removes the card; a 200 that still says saved (a toggle
+    /// raced it) is not a removal, and no answer is not a failure: both are read again.
+    static func nodeUnsave(_ reply: PlayerGapReply) -> L02LiveWrite {
+        switch reply {
+        case .ok(let data, _):
+            return data["favorited"].bool == false ? .done : .unknown
+        case .refused(_, let message):
+            return .failed(message: message ?? "")
+        case .unauthorized:
+            return .signInRequired
+        case .unknown, .retryable:
+            return .unknown
+        }
+    }
+}
