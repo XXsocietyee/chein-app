@@ -45,7 +45,7 @@ class StampAlbum(unittest.TestCase):
 class ObjectCards(unittest.TestCase):
     def test_a_failed_read_has_a_retry(self) -> None:
         error = between(source("AlbumObjects.swift"), 'case "error":', 'case "loading":')
-        self.assertIn("action: live ? retry : nil", error)
+        self.assertIn("action: live ? { retry() } : nil", error)
         self.assertIn('detail: live ? nil : CheinCopy(zh: "正在返回…"', error)
 
 

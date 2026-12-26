@@ -199,7 +199,7 @@ struct ObjectCardsPage: View {
                     title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
                     detail: live ? nil : CheinCopy(zh: "正在返回…", en: "Going back…"),
                     actionTitle: live ? CheinCopy(zh: "重试", en: "Retry") : nil,
-                    action: live ? retry : nil,
+                    action: live ? { retry() } : nil,
                     boxed: true
                 )
             }
