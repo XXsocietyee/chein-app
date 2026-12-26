@@ -27,6 +27,7 @@ class LiveToolRows(unittest.TestCase):
         host = self.rows.split('struct PlayLiveMusicHost', 1)[1]
         self.assertNotIn('.onDisappear', host)
         self.assertIn('L19NarrationSound.changed =', host)
+        self.assertIn('PlayBackgroundMusic.shared.resume(owner: lifetime.id)', host)
         self.assertIn('PlayLiveMusicHost(session: session, scope: core)', read('App/CheinDataL19GamesLive.swift'))
         self.assertIn('base.l19SetTool(scope: scope, tool: tool, on: on)', read('App/CheinUsageLive.swift'))
 
