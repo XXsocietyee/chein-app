@@ -86,7 +86,9 @@ import SwiftUI
                 .accessibilityIdentifier("orientLobby.failed")
             case .loaded(let teams):
                 let open = filtered(teams)
-                if open.isEmpty {
+                if open.isEmpty, !openTeams(teams).isEmpty {
+                    ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+                } else if open.isEmpty {
                     CYEmptyState(systemImage: "person.3", "orientLobby.empty",
                                  actionTitle: "nativeR2.city.lobby.mine", action: { role = .mine })
                     .accessibilityIdentifier("orientLobby.empty").listRowBackground(Color.clear)
@@ -105,8 +107,6 @@ import SwiftUI
                                 .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
                             }
                         }
-                    } footer: {
-                        Text("nativeR2.city.lobby.joinFooter")
                     }
                 }
             }
@@ -153,13 +153,15 @@ import SwiftUI
                     if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
                 }
                 .font(.body)
-                .lineLimit(2)
-                HStack(spacing: 4) {
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: 4))) {
                     Group {
                         if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
                     }
-                    .lineLimit(1)
-                    Text(verbatim: "· " + membersText(team))
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    Text(verbatim: (typeSize.isAccessibilitySize ? "" : "· ") + membersText(team))
                         .monospacedDigit()
                         .lineLimit(1)
                         .layoutPriority(1)
@@ -270,9 +272,13 @@ import SwiftUI
                     CYSkeleton(variant: .card, label: "team.loading")
                         .listRowBackground(Color.clear)
                 }
+            } else if !model.coordinator.hasCurrentTeamsRead || myTeam != nil {
+                // The team list, or the player's own team, could not be read: that is not "no team".
+                CYEmptyState(systemImage: "exclamationmark.triangle", "mp.common.loadFailed",
+                             actionTitle: "action.retry", action: { Task { await load() } })
+                .accessibilityIdentifier("nativeR2.city.lobby.failed").listRowBackground(Color.clear)
             } else {
                 CYEmptyState(systemImage: "person.3", "nativeR2.city.lobby.noTeam",
-                             detail: "nativeR2.city.lobby.noTeamDetail",
                              actionTitle: "nativeR2.city.lobby.join", action: onBrowse)
                 .accessibilityIdentifier("nativeR2.city.lobby.noTeam").listRowBackground(Color.clear)
             }

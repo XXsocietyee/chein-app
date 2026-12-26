@@ -20,7 +20,8 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
 
     private var ladder: PlayHelpLadderModel? {
-        guard let current = help, current.enabled, current.identity.nodeID == nodeID else { return nil }
+        // A failed read keeps the ladder panel: it shows the offline state with its own retry.
+        guard let current = help, current.enabled || current.readFailed, current.identity.nodeID == nodeID else { return nil }
         return current
     }
 

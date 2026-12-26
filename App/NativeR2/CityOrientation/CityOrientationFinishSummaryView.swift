@@ -398,9 +398,12 @@ import MapKit
             Spacer(minLength: CYSpacing.sm)
             shareButton(text: medal.name + " · " + shareText) {
                 Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .labelStyle(.iconOnly)
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("nativeR2.city.finish.share") + Text(verbatim: " " + medal.name))
             .accessibilityIdentifier("nativeR2.city.finish.medal.share.\(medal.id)")
         }
         .padding(.vertical, 2)
@@ -504,7 +507,8 @@ import MapKit
                     Task { await model.loadEndingAndLeaderboard(); loadingBoard = false }
                 } label: {
                     HStack {
-                        Label("playx.results.load", systemImage: "list.number")
+                        if model.leaderboardUnavailable, !loadingBoard { Label("action.retry", systemImage: "arrow.clockwise") }
+                        else { Label("playx.results.load", systemImage: "list.number") }
                         Spacer()
                         if loadingBoard { ProgressView() }
                     }

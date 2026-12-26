@@ -212486,23 +212486,6 @@
         }
       }
     },
-    "nativeR2.city.lobby.joinFooter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full teams are not listed. Applying opens the team on the nearby map."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已满员的队伍不显示。申请加入会在附近地图上打开这支队伍。"
-          }
-        }
-      }
-    },
     "nativeR2.city.lobby.members": {
       "extractionState": "manual",
       "localizations": {
@@ -212567,23 +212550,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场还没有队伍"
-          }
-        }
-      }
-    },
-    "nativeR2.city.lobby.noTeamDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join a recruiting team, or create one from your registration."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入招募中的队伍，或在报名后创建队伍。"
           }
         }
       }
@@ -212720,6 +212686,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待定位"
+          }
+        }
+      }
+    },
+    "nativeR2.city.lock.noSignal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t find your location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法定位"
           }
         }
       }
@@ -213178,7 +213161,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 图 · 点击查看"
+            "value": "%lld 图 · 轻点查看"
           }
         }
       }
@@ -238961,7 +238944,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load"
+            "value": "Couldn’t load · Tap to retry"
           }
         },
         "zh-Hans": {
