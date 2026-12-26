@@ -29,6 +29,7 @@ enum ReviewedOrientOfficialRoute {
             return acceptsRead(url: url, parts: parts, baseURL: baseURL) ? .read : nil
         }
         if request.httpMethod == "POST" {
+            if acceptsTopicCancel(request, url: url, baseURL: baseURL, token: token) { return .write }
             if acceptsHostCancel(request, url: url, baseURL: baseURL, token: token) { return .write }
             guard url.query == nil, request.value(forHTTPHeaderField: "Content-Type") == "application/json",
                   let body = request.httpBody, body.count <= 4096,
@@ -111,6 +112,38 @@ enum ReviewedOrientOfficialRoute {
             return false
         }
         let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary)
+        return canonical?.httpBody == body
+    }
+
+    /// 我的项目 · 取消主题并退款 as `MyProjectHTTPMutator` builds it (myproject cancelTopic / onConfirmCancelTopic): the
+    /// preview `{id, scope}` and the cancel `{id, reason, scope, cancellationEpoch}`, form fields rebuilt byte for byte, so
+    /// an extra, missing or repeated field is refused. Only while host-cancel refunds are on (host and Core switch).
+    private static func acceptsTopicCancel(_ request: URLRequest, url: URL, baseURL: URL, token: String) -> Bool {
+        func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
+        let cancels: Bool = exact(TopicCancelRules.cancelPath)
+        let prefix: String = "multipart/form-data; boundary="
+        guard sameOrigin(url, baseURL), cancels || exact(TopicCancelRules.previewPath),
+              ReviewedAreaSwitch.hostCancelRefund(apiHost: url.host), ReleaseMoneyWriteSwitch.isEnabled(.hostCancelRefund),
+              let type: String = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
+              let body: Data = request.httpBody, body.count <= 1024,
+              let text: String = String(data: body, encoding: .utf8) else { return false }
+        let boundary: String = String(type.dropFirst(prefix.count))
+        let keys: [String] = cancels ? ["id", "reason", "scope", "cancellationEpoch"] : ["id", "scope"]
+        var fields: [String: String] = [:]
+        for key in keys {
+            let marker: String = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n"
+            guard let start = text.range(of: marker), let end = text[start.upperBound...].range(of: "\r\n") else { return false }
+            fields[key] = String(text[start.upperBound..<end.lowerBound])
+        }
+        guard positive(fields["id"]), let scope: String = fields["scope"] else { return false }
+        if !scope.isEmpty {
+            guard scope == ActivityHostCancelScope.merchant.rawValue, ReviewedAreaSwitch.merchantWrites(apiHost: url.host) else { return false }
+        }
+        if cancels {
+            guard fields["reason"] == TopicCancelRules.reason, let epoch: String = fields["cancellationEpoch"],
+                  TopicCancelRules.isEpochText(epoch) else { return false }
+        }
+        let canonical: URLRequest? = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary)
         return canonical?.httpBody == body
     }
 
