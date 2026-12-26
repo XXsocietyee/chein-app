@@ -184,6 +184,7 @@ struct L17TopicDetail: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
+    @ObservedObject private var livePrep = L17PrepLive.shared
     @Environment(\.cheinPushedPage) private var pushed
     @State private var tab = 0
     @State private var openChapters: Set<String> = []
@@ -344,6 +345,7 @@ struct L17TopicDetail: View {
         }
         .task { await loadLive() }
         .task(id: routeReads) { await readRuns() }
+        .task(id: prepKey) { await readPrep() }
         // The name only: the shell reloads the avatar at every return to the app.
         .onChange(of: me?.nickname) {
             runs.clear()
@@ -1385,7 +1387,9 @@ struct L17TopicDetail: View {
                     CheinPaperLeadIcon("clock")
                 }
             } else {
-                if applied { prepRow }
+                if applied {
+                    if liveMode { livePrepRow } else { prepRow }
+                }
                 CheinPaperRow(L17Copy("我的门票", "My ticket").text(lang), subtitle: ticketDetail.text(lang), separator: applied ? 70 : nil, action: {
                     if liveMode && applied { openWallet() } else { session.go(CheinLink.to("topic-tickets")) }
                 }) {
@@ -1405,6 +1409,54 @@ struct L17TopicDetail: View {
         .padding(.top, 28)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(L17Copy("我的旅程", "My journey").text(lang)))
+    }
+
+    /// A signed-up live theme: its preparation is the author's (`L17TopicPrepData`), read again with the theme.
+    private var prepKey: String? {
+        guard liveMode, livePhase == "normal", applied else { return nil }
+        return "\(topicID)|\(L17Live.provider?.l17AccountKey ?? "")|\(routeReads)"
+    }
+
+    private func readPrep() async {
+        guard prepKey != nil, let id = L17Live.serverID(topicID) else {
+            if liveMode { livePrep.clear() }
+            return
+        }
+        await livePrep.load(topicID: id, account: L17Live.provider?.l17AccountKey, provider: L17Live.provider as? any L17TopicPrepData,
+                            current: { L17Live.provider?.l17AccountKey })
+    }
+
+    /// 开局前准备 of a live theme: no row when the author set nothing.
+    @ViewBuilder
+    private var livePrepRow: some View {
+        let title = L17Copy("开局前准备", "Before you start").text(lang)
+        if livePrep.topicID == L17Live.serverID(topicID) {
+            switch livePrep.phase {
+            case .hidden:
+                EmptyView()
+            case .loading:
+                CheinPaperRow(title, subtitle: L17Copy("正在加载", "Loading").text(lang), action: nil) {
+                    ProgressView()
+                        .tint(CheinPaper.ink2)
+                        .frame(width: 40, height: 40)
+                        .background(CheinPaper.ink.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            case .failed:
+                CheinPaperRow(title, subtitle: L17Copy("加载失败 · 轻点重试", "Couldn't load · tap to retry").text(lang), action: { Task { await readPrep() } }) {
+                    CheinPaperLeadIcon("exclamationmark.triangle", tint: CheinColor.destructive)
+                }
+            case .loaded(let value):
+                CheinPaperRow(title, subtitle: L17PrepRules.rowLine(value, ticked: livePrep.ticked).text(lang), action: { session.present(.prep) }) {
+                    if value.closed {
+                        CheinPaperLeadIcon("moon", tint: CheinPaper.ink2)
+                    } else if L17PrepRules.ready(value, ticked: livePrep.ticked) {
+                        CheinPaperLeadIcon("checkmark", tint: CheinPaper.jade)
+                    } else {
+                        CheinPaperLeadIcon("info.circle", tint: CheinPaper.gold)
+                    }
+                }
+            }
+        }
     }
 
     /// zzz-r2-1219f-a.js `prepRow`: 开局前准备 with its tinted lead per prep state (still open, all ticked, night only,
@@ -3276,27 +3328,52 @@ struct L17TdSquishStyle: ButtonStyle {
 struct L17PrepSheet: View {
     @Binding var session: L17Session
     @ObservedObject private var store = L17PrepStore.shared
+    @ObservedObject private var liveStore = L17PrepLive.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     /// 安全预检 in flight (topic.js `prep-start` busy, 700 ms).
     @State private var checking = false
-    private var checks: [Bool] { store.checks }
+    @State private var startTask: Task<Void, Never>?
+    /// The live theme's own preparation; nil for the samples.
+    private var live: L17LivePrep? {
+        guard L17Live.isLive, let id = L17Live.serverID(session.cart.topicID), id == liveStore.topicID else { return nil }
+        return liveStore.prep
+    }
+    private var checks: [Bool] {
+        guard let live else { return L17Live.isLive ? [] : store.checks }
+        return live.items.indices.map { (index: Int) -> Bool in liveStore.ticked.contains(index) }
+    }
+    private var closed: Bool { live?.closed ?? store.closed }
+    private var refused: Bool { live == nil ? store.refused : liveStore.refused }
 
     private var items: [CheinCopy] {
-        [
+        if let live { return live.items.map { (text: String) -> CheinCopy in L17Copy(text, text) } }
+        if L17Live.isLive { return [] }
+        return [
             L17Copy("已阅读安全须知，注意交通与人身安全", "Safety notice read; watch for traffic and personal safety"),
             L17Copy("手机电量充足，已开启定位", "Phone is well charged and location is on"),
             L17Copy("已和同行伙伴确认集合点", "Meeting point confirmed with your companions")
         ]
     }
     /// topic.js `ready`: every tick, the play window open, and no refusal from the pre-check.
-    private var ready: Bool { !store.closed && !store.refused && checks.allSatisfy { $0 } }
+    private var ready: Bool { !(L17Live.isLive && live == nil) && !closed && !refused && checks.allSatisfy { $0 } }
     private var missing: CheinCopy {
-        if store.closed { return L17Copy("夜间 20:00–06:00 开放", "Opens 20:00–06:00") }
-        if store.refused { return L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now.") }
+        if closed { return live.map { (value: L17LivePrep) -> CheinCopy in L17PrepRules.closedLine(value) } ?? L17Copy("夜间 20:00–06:00 开放", "Opens 20:00–06:00") }
+        if refused { return L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now.") }
         if let index = checks.firstIndex(of: false) { return items[index] }
         return L17Copy("请勾选全部准备项", "Check every prep item")
+    }
+
+    /// 可玩时段; nil when the author set no hours.
+    private var hours: CheinCopy? {
+        if let live { return L17PrepRules.hoursLine(live) }
+        if L17Live.isLive { return nil }
+        return store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00")
+    }
+
+    private func toggle(_ index: Int) {
+        if live != nil { liveStore.toggle(index) } else if !L17Live.isLive { store.checks[index].toggle() }
     }
 
     /// Label and hours side by side; the hours go under the label at accessibility sizes.
@@ -3312,21 +3389,19 @@ struct L17PrepSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
                     .padding(.bottom, L17Metric.tight)
-                hoursLayout {
-                    L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                    // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
-                    L17Text(
-                        store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
-                        style: .footnote,
-                        color: CheinColor.textSecondary
-                    )
+                if let hours {
+                    hoursLayout {
+                        L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
+                        L17Text(hours, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    .padding(.vertical, CheinRadius.s)
                 }
-                .padding(.vertical, CheinRadius.s)
                 ForEach(items.indices, id: \.self) { index in
                     Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
                     Button(action: {
-                        withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
+                        withAnimation(reduceMotion ? nil : CheinMotion.glass) { toggle(index) }
                     }) {
                         HStack(spacing: CheinRadius.s - 2) {
                             ZStack {
@@ -3355,7 +3430,7 @@ struct L17PrepSheet: View {
                     .disabled(!ready)
                     .accessibilityIdentifier("topic.prep.start")
                     .padding(.top, CheinRadius.s)
-                if store.refused {
+                if refused {
                     // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
                     L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                         .frame(maxWidth: .infinity)
@@ -3366,7 +3441,8 @@ struct L17PrepSheet: View {
             .padding(L17Metric.inset)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: store.refused)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: refused)
+        .onDisappear { startTask?.cancel() }
     }
 
     private func start() {
@@ -3376,6 +3452,7 @@ struct L17PrepSheet: View {
             return
         }
         checking = true
+        if L17Live.isLive { return startLive() }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             checking = false
@@ -3387,6 +3464,29 @@ struct L17PrepSheet: View {
             // Live: the topic's id comes along (a real play without one shows 链接已失效).
             guard let params = L17PlayLink.params(topicLaneID: session.cart.topicID) else { return }
             session.go(CheinLink.to("play-session"), params: params)
+        }
+    }
+
+    /// Live: the server's pre-check decides (mini-program `startPrepPlay`). Closing the sheet meanwhile starts nothing.
+    private func startLive() {
+        let lane: String? = session.cart.topicID
+        guard let id = L17Live.serverID(lane), let params = L17PlayLink.params(topicLaneID: lane) else {
+            checking = false
+            return
+        }
+        startTask = Task { @MainActor in
+            let answer: L17PrepAnswer = await liveStore.check(topicID: id, provider: L17Live.provider as? any L17TopicPrepData)
+            checking = false
+            guard !Task.isCancelled else { return }
+            switch answer {
+            case .go:
+                session.dismissSheets()
+                session.go(CheinLink.to("play-session"), params: params)
+            case .refused:
+                break
+            case .retry(let message):
+                session.report(L17Reason.words(message, else: L17Copy("网络异常，请重试", "Network problem. Please try again")))
+            }
         }
     }
 }

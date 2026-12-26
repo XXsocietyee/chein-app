@@ -118,6 +118,8 @@ enum ReviewedOrientOfficialRoute {
         guard sameOrigin(url, baseURL) else { return false }
         func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
         let keys = Set(object.keys)
+        // topic-detail 开局前准备 · 开始游玩 (`PlayerContentGapService.checkOrientSafety`): asks whether a start is allowed now.
+        if exact(PlayerContentMPContract.safetyCheckPath) { return keys == ["topicId"] && positiveInt(object["topicId"]) != nil }
         if exact("api/team/report") {
             guard keys == ["teamId", "reason"], positiveInt(object["teamId"]) != nil, let reason = object["reason"] as? String else { return false }
             return !reason.isEmpty && reason == TeamReportRules.trimmedReason(reason) && reason.count <= TeamReportRules.reasonLimit

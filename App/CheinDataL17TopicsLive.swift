@@ -1525,3 +1525,58 @@ extension L17TopicsLive: L17ProjectReviewData {
         return (reader.rowStates[templateID] ?? .unknown).market
     }
 }
+
+// MARK: - topic-detail 开局前准备 (CheinUI L17Topics/L17TopicPrep.swift)
+
+/// The mini-program topic page's reads: `api/play/setup` (`PlayTopicSetup`), and before a start the server's pre-check
+/// `api/orient/safety/check` (`PlayRuntimeGapBridge.orientSafety`, as the old topic page).
+extension L17TopicsLive: L17TopicPrepData {
+    private var prepOpen: Bool {
+        chinaReviewed && session?.account != nil && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/play/setup")
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/orient/safety/check")
+    }
+
+    func l17Prep(topicID: Int) async -> L17PrepRead {
+        guard topicID > 0, prepOpen, let session, let client = PlayRuntimeGapBridge.topicClient(session: session)() else { return .hidden }
+        switch await PlayTopicSetup.read(client: client, topicID: topicID) {
+        case .hidden: return .hidden
+        case .failed: return .failed
+        case .loaded(let setup):
+            let window: L17LivePrep.Window?
+            if setup.windowText.isEmpty {
+                window = nil
+            } else if setup.windowText.hasPrefix("夜间") {
+                window = .night
+            } else if setup.windowText.hasPrefix("白天") {
+                window = .day
+            } else {
+                window = .hours(setup.windowText)
+            }
+            let items: [String] = setup.items.map { (item: PlayTopicSetup.Item) -> String in item.text }
+            return .loaded(L17LivePrep(items: items, window: window, closed: setup.closed))
+        }
+    }
+
+    func l17PrepCheck(topicID: Int) async -> L17PrepAnswer {
+        guard topicID > 0, prepOpen, let session else { return .retry(message: nil) }
+        let account: Int? = session.account?.id
+        let decision: PlayerOrientSafetyDecision = await PlayRuntimeGapBridge.orientSafety(session: session)(topicID)
+        guard session.account?.id == account else { return .retry(message: nil) }
+        switch decision {
+        case .proceed: return .go
+        case .refused: return .refused
+        case .retry(let message): return .retry(message: message)
+        }
+    }
+}
+
+// MARK: - 举报 of a play template (CheinUI L17Topics template detail)
+
+extension L17TopicsLive: L17TemplateReportData {
+    /// 举报 of a library play template: the app's shared report sheet (`POST api/template/report`).
+    func l17TemplateReportPage(id: Int, title: String) -> AnyView? {
+        guard let session, l17SignedIn, id > 0 else { return nil }
+        let target: UGCReportPresentationTarget = UGCReportPresentationTarget(target: .template(id: id, personal: false), subjectTitle: title)
+        return AnyView(UGCReportSheet(presentation: target).environment(\.ugcSafetyContext, session.makeUGCSafetyContext()))
+    }
+}
