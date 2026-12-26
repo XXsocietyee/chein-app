@@ -260,6 +260,12 @@ class GamesKitsA(unittest.TestCase):
         tool = (ROOT / "tools/add_parity_g8_kits_sort_localizations.py").read_text(encoding="utf-8")
         self.assertIn("'playkit.match.fb.retryUnpair': ('Some pairs are wrong', '还有没连对的'),", tool)
 
+    def test_countdown_starts_on_the_first_tap(self):
+        """The mini-program starts it from the button and reports the end itself: no question in between."""
+        host = (ROOT / "App/NativeR2/Games/NativeGameScreenHost.swift").read_text(encoding="utf-8")
+        direct = host.split("static let directWriteKinds", 1)[1].split("]", 1)[0]
+        self.assertIn(".countdown", direct)
+
 
 if __name__ == "__main__":
     unittest.main()
