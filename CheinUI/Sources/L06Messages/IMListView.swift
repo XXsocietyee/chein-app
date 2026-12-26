@@ -30,11 +30,6 @@ struct IMListView: View {
     @State private var spotlight = false
     @State private var inviteOpen = false
     @State private var alertsOn = false
-    /// Live rows whose server write is running: one tap sends one request.
-    @State private var writing: Set<String> = []
-    @State private var readingAll = false
-    /// Why the last live read failed; nil = no answer (the network line).
-    @State private var loadRefusal: L06IMListRefusal?
     /// True when the app registered live data and the page opened in its normal state:
     /// the list shows the player's real conversations instead of the prototype seed.
     @State private var live: Bool
@@ -116,7 +111,6 @@ struct IMListView: View {
         case .loading:
             return false
         case .empty:
-            loadRefusal = nil
             withAnimation(CheinMotion.push) {
                 items = []
                 gone = []
@@ -125,23 +119,13 @@ struct IMListView: View {
             return true
         case .loaded(let list):
             let next: [L06IMListItem] = list.map { Self.liveItem($0) }
-            loadRefusal = nil
             withAnimation(CheinMotion.push) {
                 items = next
                 gone = []
                 phase = "normal"
             }
             return true
-        case .failed(let message):
-            // A read refused for a lost sign-in is the signed-out page, never a network failure.
-            guard data.isSignedIn else {
-                withAnimation(CheinMotion.push) {
-                    items = []
-                    phase = "signed-out"
-                }
-                return false
-            }
-            loadRefusal = L06IMListLoadFailure.refusal(in: message)
+        case .failed:
             withAnimation(CheinMotion.push) {
                 phase = items.isEmpty ? "error" : "refresh-error"
             }
@@ -211,7 +195,7 @@ struct IMListView: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: Self.errorLine(loadRefusal), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                         reload()
                     }
                 }
@@ -459,9 +443,8 @@ struct IMListView: View {
             let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
                 toggleMute(key)
             }
-            // A live row offers the server's writes (zz-messages.js: 标已读, 免打扰 / 恢复提醒, 删除), each only while its
-            // route is open; the sample list keeps its local edits.
-            if live { return Self.liveSwipes(offers(item), read: read, mute: mute, delete: delete) }
+            // No read / mute / delete write for live conversations: those only changed the local row, so a live inbox
+            // leaves them out (删除 hid the row until the next read and said the history was cleared).
             return Self.offersLocalEdits(live: live) ? [read, mute, delete] : []
         case .note:
             return Self.offersLocalEdits(live: live) ? [read, delete] : []
@@ -552,13 +535,6 @@ struct IMListView: View {
         switch item.kind {
         case .conv:
             list = [L06MenuItem("打开会话", "Open conversation") { open(key) }]
-            if live {
-                // The long-press list of zz-messages.js: 打开会话, 标为已读, 免打扰 / 恢复提醒, 删除会话; only what the server offers.
-                let can: L06IMListOffers = offers(item)
-                if can.read { list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) }) }
-                if can.mute { list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Unmute" : "Mute") { toggleMute(key) }) }
-                if can.delete { list.append(L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) }) }
-            }
             if !live {
                 list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) })
                 list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Unmute" : "Mute") { toggleMute(key) })
@@ -617,29 +593,11 @@ struct IMListView: View {
     }
 
     private func markRead(_ key: String) {
-        if live {
-            write(key) { writer, id in await writer.imListMarkRead(conversationID: id) } done: {
-                setUnread(key, 0)
-                session.toast("已标为已读", "Marked as read", haptic: .selection)
-            }
-            return
-        }
         setUnread(key, 0)
         session.toast("已标为已读", "Marked as read", haptic: .selection)
     }
 
     private func toggleMute(_ key: String) {
-        if live {
-            guard let item = items.first(where: { $0.id == key }), item.kind == .conv else { return }
-            let target: Bool = !item.muted
-            write(key) { writer, id in await writer.imListSetMuted(conversationID: id, muted: target) } done: {
-                if let index = items.firstIndex(where: { $0.id == key }) {
-                    withAnimation(CheinMotion.glass) { items[index].muted = target }
-                }
-                session.toast(target ? "已开启免打扰" : "已关闭免打扰", target ? "Muted" : "Unmuted", haptic: .selection)
-            }
-            return
-        }
         guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .conv else { return }
         withAnimation(CheinMotion.glass) { items[index].muted.toggle() }
         let muted = items[index].muted
@@ -647,10 +605,6 @@ struct IMListView: View {
     }
 
     private func readAll() {
-        if live {
-            liveReadAll()
-            return
-        }
         withAnimation(CheinMotion.glass) {
             for index in items.indices where items[index].kind == .conv || items[index].kind == .note {
                 items[index].unread = 0
@@ -667,16 +621,7 @@ struct IMListView: View {
             return
         }
         if item.kind == .conv {
-            session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "对方再发消息时，会话和历史消息会重新显示。", en: "It comes back with its history when they message you again."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
-                if live {
-                    // Gone only after the server's answer, and without undo: the server has no way back.
-                    write(key) { writer, id in await writer.imListDelete(conversationID: id) } done: {
-                        if openKey == key { openKey = nil }
-                        withAnimation(CheinMotion.swipeBackFinish) { _ = gone.insert(key) }
-                        session.toast("已删除", "Deleted")
-                    }
-                    return
-                }
+            session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                 collapse(key)
             }
         } else {
@@ -729,10 +674,10 @@ struct IMListView: View {
         }
     }
 
-    /// The ⋯ menu. 黑名单 opens the blocked list (unblock from there). A live inbox shows 全部标为已读 only while the
-    /// server can mark its loaded unread rows read (`L06IMListRowWriting.imListOffersReadAll`).
+    /// The ⋯ menu. 黑名单 opens the blocked list (unblock from there). 全部标为已读 only changes the sample list, so a
+    /// live inbox leaves it out rather than claim the server's unread counts were cleared.
     private var moreItems: [L06MenuItem] {
-        Self.morePages(live: live, readAll: live && !readingAll && rowWriter?.imListOffersReadAll == true).map { entry in
+        Self.morePages(live: live).map { entry in
             switch entry {
             case "read-all": L06MenuItem("全部标为已读", "Mark all as read") { readAll() }
             case "notify-settings": L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("notify-settings")) }
@@ -750,92 +695,8 @@ struct IMListView: View {
              : ["read-all", "notify-settings", "social-privacy", "blocked-users", "report-list"]
     }
 
-    /// A live inbox shows 全部标为已读 first when the server can mark its loaded unread rows read.
-    static func morePages(live: Bool, readAll: Bool) -> [String] {
-        let pages: [String] = morePages(live: live)
-        guard live, readAll else { return pages }
-        return ["read-all"] + pages
-    }
-
     /// Mark read, mute and delete change only the local rows: the sample list has them, a live inbox does not.
     static func offersLocalEdits(live: Bool) -> Bool { !live }
-
-    // MARK: live row writes (old screen: MessagingHomeView.rowSwipeActions)
-
-    private var rowWriter: (any L06IMListRowWriting)? { L06Live.data as? any L06IMListRowWriting }
-
-    private static func conversationID(_ key: String) -> Int? {
-        guard key.hasPrefix("live:"), let id = Int(key.dropFirst(5)), id > 0 else { return nil }
-        return id
-    }
-
-    /// What the server offers on this live row now; a message request and a closed route offer nothing.
-    private func offers(_ item: L06IMListItem) -> L06IMListOffers {
-        guard live, !item.request, let id = Self.conversationID(item.id), let writer = rowWriter else { return .none }
-        return writer.imListOffers(conversationID: id)
-    }
-
-    /// The swipe panel in the order the approved page draws it, without the actions the server does not offer.
-    static func liveSwipes(_ offers: L06IMListOffers, read: L06IMListSwipe, mute: L06IMListSwipe, delete: L06IMListSwipe) -> [L06IMListSwipe] {
-        var list: [L06IMListSwipe] = []
-        if offers.read { list.append(read) }
-        if offers.mute { list.append(mute) }
-        if offers.delete { list.append(delete) }
-        return list
-    }
-
-    /// One server write for a live row. `done` runs only on the server's yes; a refusal keeps its sentence on the
-    /// Chinese page; no answer is "not confirmed" and the list is read again, as is every other end.
-    private func write(_ key: String, _ send: @escaping (any L06IMListRowWriting, Int) async -> CheinSafetyResult, done: @escaping () -> Void) {
-        guard let id = Self.conversationID(key), let writer = rowWriter, !readingAll, !writing.contains(key) else { return }
-        writing.insert(key)
-        Task { @MainActor in
-            let result: CheinSafetyResult = await send(writer, id)
-            writing.remove(key)
-            if result == .done {
-                done()
-            } else {
-                let line = CheinSafety.failureText(result)
-                session.toast(CheinCopy(zh: line.zh, en: line.en), haptic: .warning)
-            }
-            _ = await loadLive()
-        }
-    }
-
-    private func liveReadAll() {
-        guard let writer = rowWriter, !readingAll, writing.isEmpty else { return }
-        readingAll = true
-        Task { @MainActor in
-            let result: L06IMListReadAllResult = await writer.imListReadAll()
-            readingAll = false
-            let confirmed: Set<String> = Set(result.readIDs.map { "live:\($0)" })
-            if !confirmed.isEmpty {
-                withAnimation(CheinMotion.glass) {
-                    for index in items.indices where confirmed.contains(items[index].id) { items[index].unread = 0 }
-                }
-            }
-            let line: CheinCopy = Self.readAllLine(result)
-            session.toast(line, haptic: result.isComplete ? .success : .warning)
-            _ = await loadLive()
-        }
-    }
-
-    /// What 全部标为已读 says: done only for what the server confirmed.
-    static func readAllLine(_ result: L06IMListReadAllResult) -> CheinCopy {
-        if result.signedOut { return CheinCopy(zh: "请先登录", en: "Sign in first") }
-        if result.unconfirmed > 0 { return CheinCopy(zh: "暂时无法确认结果", en: "Result not confirmed") }
-        if result.isComplete { return CheinCopy(zh: "已全部标为已读", en: "All marked as read") }
-        if result.readIDs.isEmpty { return CheinCopy(zh: "没有提交成功，请稍后再试", en: "That didn't go through. Try again later.") }
-        return CheinCopy(zh: "部分会话没有标为已读", en: "Some conversations weren't marked as read")
-    }
-
-    /// The line under 消息加载失败: the server's own sentence on the Chinese page when it refused, our line otherwise.
-    static func errorLine(_ refusal: L06IMListRefusal?) -> CheinCopy {
-        guard let refusal else { return L06StateCopy.network }
-        let own = CheinCopy(zh: "暂时无法查看消息", en: "Messages can't be shown right now.")
-        guard let sentence = CheinSafety.serverSentence(refusal.message) else { return own }
-        return CheinCopy(zh: sentence, en: own.en)
-    }
 
     private func pullRefresh() async {
         if live {
@@ -1030,86 +891,4 @@ private extension L06IMListItem {
         case .person: return CheinColor.surface
         }
     }
-}
-
-// MARK: - live list read
-
-/// A list read the server refused, with its own words when it sent any.
-public struct L06IMListRefusal: Sendable, Equatable {
-    public let message: String?
-
-    public init(message: String?) {
-        self.message = message
-    }
-}
-
-/// `conversations()` answers `.failed(message:)`: "" when no answer came back (the network line), otherwise
-/// `refusalTag` and the server's sentence, so the page can tell a refusal from a lost connection.
-public enum L06IMListLoadFailure {
-    public static let refusalTag = "refused:"
-
-    public static func message(refusal sentence: String?) -> String {
-        refusalTag + (sentence ?? "")
-    }
-
-    public static func refusal(in message: String) -> L06IMListRefusal? {
-        guard message.hasPrefix(refusalTag) else { return nil }
-        let rest = String(message.dropFirst(refusalTag.count))
-        return L06IMListRefusal(message: rest.isEmpty ? nil : rest)
-    }
-}
-
-// MARK: - live row writes
-
-/// Which server writes a live conversation row offers now. A route the Release gates keep closed, an unknown mute
-/// value or a row without unread messages offers no button (MessagingHomeView.rowSwipeActions did the same).
-public struct L06IMListOffers: Sendable, Equatable {
-    public var read: Bool
-    public var mute: Bool
-    public var delete: Bool
-
-    public init(read: Bool, mute: Bool, delete: Bool) {
-        self.read = read
-        self.mute = mute
-        self.delete = delete
-    }
-
-    public static let none = L06IMListOffers(read: false, mute: false, delete: false)
-}
-
-/// The end of 全部标为已读: the conversations the server confirmed as read, and how many were refused or got no answer.
-public struct L06IMListReadAllResult: Sendable, Equatable {
-    public var readIDs: [Int]
-    public var refused: Int
-    public var unconfirmed: Int
-    /// Conversations not sent: another write of that row was still open, or its writer was gone.
-    public var notSent: Int
-    public var signedOut: Bool
-
-    public init(readIDs: [Int], refused: Int, unconfirmed: Int, notSent: Int, signedOut: Bool = false) {
-        self.readIDs = readIDs
-        self.refused = refused
-        self.unconfirmed = unconfirmed
-        self.notSent = notSent
-        self.signedOut = signedOut
-    }
-
-    public static let signedOutResult = L06IMListReadAllResult(readIDs: [], refused: 0, unconfirmed: 0, notSent: 0, signedOut: true)
-
-    /// Every selected conversation was confirmed by the server.
-    public var isComplete: Bool { !signedOut && !readIDs.isEmpty && refused == 0 && unconfirmed == 0 && notSent == 0 }
-}
-
-/// im-list's server writes on a live conversation: mark read (`api/im/read`), mute (`api/im/mute`) and delete
-/// (`api/im/delete`), each through the session's existing writer. `.done` only after the server's yes; `.unconfirmed`
-/// when no answer came back.
-@MainActor
-public protocol L06IMListRowWriting: AnyObject {
-    func imListOffers(conversationID: Int) -> L06IMListOffers
-    /// 全部标为已读 in the ⋯ menu: true when at least one loaded row has unread messages and the read route is open.
-    var imListOffersReadAll: Bool { get }
-    func imListMarkRead(conversationID: Int) async -> CheinSafetyResult
-    func imListSetMuted(conversationID: Int, muted: Bool) async -> CheinSafetyResult
-    func imListDelete(conversationID: Int) async -> CheinSafetyResult
-    func imListReadAll() async -> L06IMListReadAllResult
 }

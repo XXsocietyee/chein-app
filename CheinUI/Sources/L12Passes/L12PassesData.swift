@@ -261,8 +261,8 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let sourceID: String
     public let isTopic: Bool
     public let name: String
-    /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, passEnded, pendingPayment,
-    /// playStarted (a pass started with one tap), cancelled, activityCancelled, expired, refunding, refundReview, refunded, manualRefund, nonRefundable, unknown. The lane words it in both languages.
+    /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, pendingPayment, cancelled, expired, refunding, refunded,
+    /// manualRefund, nonRefundable, unknown. The lane words it in both languages.
     public let state: String
     /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
     public let kind: String
@@ -296,8 +296,8 @@ public struct L12LiveRecord: Sendable, Hashable {
     public var tab: Int {
         switch state {
         case "notStarted", "passReady": return 1
-        case "inProgress", "playStarted": return 2
-        case "completed", "passEnded": return 3
+        case "inProgress": return 2
+        case "completed": return 3
         default: return 0
         }
     }
@@ -414,25 +414,20 @@ enum L12Live {
         )
     }
 
-    /// The same word as order-list and order-detail for the same order (`L13OrderStatus.text`, `L13LiveMap.statusTag`):
-    /// MP mycanyu and the order pages share one read model (`summarizeOrderState`). An unknown code is never a done word.
     static func recordState(_ code: String) -> CheinCopy {
         switch code {
         case "notStarted": return L12Copy.notStarted
         case "passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
-        case "inProgress", "playStarted": return L12Copy.inProgress
+        case "inProgress": return L12Copy.inProgress
         case "completed": return L12Copy.completed
-        case "passEnded": return CheinCopy(zh: "已结束", en: "Ended")
         case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")
         case "cancelled": return CheinCopy(zh: "已取消", en: "Canceled")
-        case "activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")
         case "expired": return CheinCopy(zh: "已过期", en: "Expired")
         case "refunding": return CheinCopy(zh: "退款中", en: "Refunding")
-        case "refundReview": return CheinCopy(zh: "退款审核中", en: "Under review")
-        case "refunded": return CheinCopy(zh: "退款成功", en: "Refund successful")
-        case "manualRefund": return CheinCopy(zh: "人工售后", en: "Human after-sales support")
-        case "nonRefundable": return CheinCopy(zh: "不可退款", en: "Non-refundable")
-        default: return CheinCopy(zh: "状态待确认", en: "Status pending")
+        case "refunded": return CheinCopy(zh: "已退款", en: "Refunded")
+        case "manualRefund": return CheinCopy(zh: "退款处理中", en: "Refund in progress")
+        case "nonRefundable": return CheinCopy(zh: "已报名", en: "Signed up")
+        default: return CheinCopy(zh: "状态确认中", en: "Checking status")
         }
     }
 

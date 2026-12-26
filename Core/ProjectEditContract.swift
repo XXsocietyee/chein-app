@@ -74,6 +74,9 @@ public enum ProjectEditContract {
                 "endTime": .string(endTime)
             ]
             if let team = Int(ticket.teamSize) { p["teamSize"] = .number(Decimal(team)) }
+            // The stored ticket's own server id: without it a changed name, price or time makes the server delete the ticket
+            // and add another. Never on a new topic, and never the local row id.
+            if topicID != nil, let id = ticket.localMetadata["id"]?.integer, id > 0 { p["id"] = .number(Decimal(id)) }
             if !ticket.description.isEmpty { p["description"] = .string(ticket.description) }
             p.merge(try ProjectTicketMeetingPoint.wireFields(ticket)) { _, edited in edited }
             p.merge(try ticket.saleTimePayloads()) { _, edited in edited }

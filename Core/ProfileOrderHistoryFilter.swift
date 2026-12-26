@@ -14,13 +14,8 @@ public struct ProfileOrderHistoryFacts: Decodable, Equatable {
     public let topicCompleted: Bool
     public let exploreProgress: ProfileOrderExploreProgress?
     public let serverNow: Date?
-    /// QA-584 (server chengyin #991, `CmsRegistration.playStartedAt`): when the player started the NEWEST one-tap run of
-    /// a self-play pass (owner_type 1, purchase_kind 2); absent when not started, on an older server and for any other
-    /// order. Words only (started yes / no), never a shown time, and never read by a refund, cancel or payment rule.
-    public let playStartedAt: String?
     private enum CodingKeys: String, CodingKey {
         case totalAmount, refundApplication, firstSuccessfulScanAt, cmsActivity, cmsTopic, topicCompleted, exploreProgress, serverNow
-        case playStartedAt
     }
     private struct Owner: Decodable {
         let startDate: String?
@@ -67,7 +62,6 @@ public struct ProfileOrderHistoryFacts: Decodable, Equatable {
         if let millis = try? c.decode(Double.self, forKey: .serverNow), millis.isFinite, millis > 0 {
             serverNow = Date(timeIntervalSince1970: millis / 1000)
         } else { serverNow = nil }
-        playStartedAt = present(try? c.decode(String.self, forKey: .playStartedAt))
     }
 }
 
@@ -166,27 +160,9 @@ public extension ProfileOrder {
         return ownerType == 1 && noTicket && !expires.isEmpty
     }
 
-    /// QA-584: the player has played this order: a real first scan, or (self-play pass) the server's `playStartedAt`.
-    /// For the state WORD and the timeline only. `historyState` and every refund / cancel rule keep reading the scan
-    /// alone, so a pass started with one tap keeps its 未开始 actions (申请退款, 取消报名) exactly as before.
-    var hasStartedPlay: Bool {
-        OrderLifecycleTime.date(historyFacts.firstSuccessfulScanAt) != nil
-            || (isSelfPlayPass && OrderLifecycleTime.date(historyFacts.playStartedAt) != nil)
-    }
-
-    /// A self-play pass started with one tap only (`playStartedAt`, no scan): `historyState` says `.notStarted`, the word
-    /// is 进行中 (`historyTagKey`).
-    func startedByPlayOnly(now: Date = Date()) -> Bool {
-        guard isSelfPlayPass, OrderLifecycleTime.date(historyFacts.firstSuccessfulScanAt) == nil,
-              OrderLifecycleTime.date(historyFacts.playStartedAt) != nil else { return false }
-        let current = historyFacts.serverNow ?? now
-        if let start = OrderLifecycleTime.date(historyFacts.start), current < start { return false }
-        return historyState(now: now) == .notStarted
-    }
-
-    /// Same key as not_started, with the source text 可使用. A future start stays 未开始. A started pass is not 可使用.
+    /// Same key as not_started, with the source text 可使用. A future start stays 未开始.
     public func showsUnusedPass(now: Date = Date()) -> Bool {
-        guard isSelfPlayPass, !hasStartedPlay else { return false }
+        guard isSelfPlayPass, OrderLifecycleTime.date(historyFacts.firstSuccessfulScanAt) == nil else { return false }
         // U-033: the same clock as `historyState` (server read time first), so 可使用 / 未开始 never disagree.
         let current = historyFacts.serverNow ?? now
         if let start = OrderLifecycleTime.date(historyFacts.start), current < start { return false }
@@ -195,8 +171,6 @@ public extension ProfileOrder {
 
     public func historyTagKey(now: Date = Date()) -> String {
         if showsUnusedPass(now: now) { return "orderLifecycle.state.passReady" }
-        // QA-584: started with one tap reads 进行中 (the state itself stays `.notStarted` for the money rules).
-        if startedByPlayOnly(now: now) { return "orderLifecycle.state.inProgress" }
         let state = historyState(now: now)
         // order-status.js payoutSummary: an application still under review (status 0, no manual payout) reads 退款审核中.
         if state == .refunding, refundApplicationStatus == 0, refundPayoutStatus != 2, refundPayoutStatus != 3 {

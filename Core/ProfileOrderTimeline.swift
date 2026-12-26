@@ -68,9 +68,6 @@ public extension ProfileOrder {
         }
         if let scan = OrderLifecycleTime.display(historyFacts.firstSuccessfulScanAt, zone: zone) {
             rows.append(step("first_scan", "profile.orderParity.timeline.firstScan", time: scan, .done))
-        } else if isSelfPlayPass, OrderLifecycleTime.date(historyFacts.playStartedAt) != nil {
-            // QA-584: started with one tap. `playStartedAt` is the newest run's start, so the step has no time.
-            rows.append(step("play_started", "play.prep.start", .done))
         }
         if state == .refunding || state == .refunded {
             let refunded = state == .refunded

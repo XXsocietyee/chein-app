@@ -43,8 +43,6 @@ extension L13Copy {
     static let stepAllChecked = CheinCopy(zh: "全部核销", en: "All stops checked")
     static let stepCompleted = CheinCopy(zh: "已完成", en: "Completed")
     static let stepPlaying = CheinCopy(zh: "游玩中 · 已核销 1/3", en: "Playing · 1/3 checked")
-    /// Live: the step without the sample's count.
-    static let stepPlayingLive = CheinCopy(zh: "游玩中", en: "Playing")
     static let stepMeetUp = CheinCopy(zh: "到集合点开场", en: "Start at the meeting point")
 }
 

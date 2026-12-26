@@ -35,8 +35,6 @@ public enum L06VideoFile {
         let bare = AVMutableComposition()
         do {
             for track in try await asset.load(.tracks) where track.mediaType == .video || track.mediaType == .audio {
-                // A phone with spatial sound records a second sound track that is switched off: copied, both would play.
-                if track.mediaType == .audio, try await !track.load(.isEnabled) { continue }
                 guard let copy = bare.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid) else { return nil }
                 let range: CMTimeRange = try await track.load(.timeRange)
                 try copy.insertTimeRange(range, of: track, at: range.start)

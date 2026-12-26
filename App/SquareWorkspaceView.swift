@@ -78,12 +78,9 @@ import L06Messages
                                 guard localMediaScopeIsCurrent(selected.scope),
                                       localMedia.isCurrentUpload(selected) else { throw SquareWorkspaceFailure.sessionChanged }
                                 // QA-589: the picture leaves the phone without place, time and device.
-                                let bytes: Data = selected.bytes, mimeType: String = selected.mimeType
-                                guard let file = await Task.detached(operation: { L06PictureFile.safeToSend(bytes, mimeType: mimeType) }).value else {
+                                guard let file = L06PictureFile.safeToSend(selected.bytes, mimeType: selected.mimeType) else {
                                     throw SquareWorkspaceFailure.invalid
                                 }
-                                guard localMediaScopeIsCurrent(selected.scope),
-                                      localMedia.isCurrentUpload(selected) else { throw SquareWorkspaceFailure.sessionChanged }
                                 let result = try await coordinator.upload(bytes: file.data, mimeType: file.mimeType,
                                     lane: selected.scope.lane, workflowID: selected.scope.draftID, explicitIntent: true)
                                 // Never attach a late acknowledgment to another draft/account/lane.

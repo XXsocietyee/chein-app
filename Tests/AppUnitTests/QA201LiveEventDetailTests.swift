@@ -962,26 +962,6 @@ final class OfficialHostLivePagesTests: XCTestCase {
         XCTAssertFalse(console.canStart(.schedule))
     }
 
-    /// A refused repeat asks what became of the earlier send: applied stays applied, no answer stays open.
-    func testARefusedRepeatIsSettledByTheEarlierRequest() async {
-        for (query, open) in [(OfficialOrganizerReceipt.State.applied, false), (.rejected, false), (nil, true)] as [(OfficialOrganizerReceipt.State?, Bool)] {
-            let access = OrganizerFakeAccess()
-            let console = model(access)
-            await console.load()
-            await console.start(.schedule)
-            access.answers = [.rejected, query]
-            await console.send(.submit)
-            XCTAssertEqual(access.sent.map(\.mode), [.submit, .submit, .query])
-            XCTAssertEqual(Set(access.sent.map(\.requestID)).count, 1)
-            XCTAssertEqual(console.hasPendingIntent, open)
-            switch query {
-            case .applied: XCTAssertEqual(L11OrganizerLive.result(console), .applied("原请求已执行", seen: true))
-            case .rejected: XCTAssertEqual(L11OrganizerLive.result(console), .refused("活动时间已过"))
-            default: XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
-            }
-        }
-    }
-
     func testRefusedPauseKeepsTheServersSentenceAndFreesTheForm() async {
         let access = OrganizerFakeAccess()
         access.state = OfficialOrganizerEventState(status: 2, control: .normal, title: "Synthetic event")

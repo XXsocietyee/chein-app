@@ -118,8 +118,7 @@ final class OfflineBannerPackage63Tests: XCTestCase {
         let model = SessionOfflineSyncModel(directory: dir)
         model.bind(session: session)
 
-        // 1. allin10 offline (review 12-26, conditions for 35): an offline failure during performWriteOptIn no longer
-        //    stores the write; no kind may be replayed (OfflineReplayPolicy.replayablePaths is empty).
+        // 1. Offline failure during performWriteOptIn enqueues non-money write through real composition transport
         stub.failFeedbackOffline = true
         await model.performWriteOptIn(session: session, routes: ["/api/play/feedback/submit"]) {
             var req = URLRequest(url: URL(string: "https://8120.test/api/play/feedback/submit")!)
@@ -129,15 +128,15 @@ final class OfflineBannerPackage63Tests: XCTestCase {
             req.httpBody = Data(#"{"runId":12,"content":"gate offline","requestId":"fb63b000001"}"#.utf8)
             _ = try? await session.runtimeHTTPTransport.send(req)
         }
-        XCTAssertEqual(model.queuedCount, 0)
-        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: false), .none)
+        XCTAssertEqual(model.queuedCount, 1)
+        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: false), .queued(count: 1))
 
-        // 2. Reconnect sends nothing captured offline.
+        // 2. Reconnect replays queued write through real composition transport and marks screen .synced
         stub.failFeedbackOffline = false
         await model.flushIfOnline(session: session, isOnline: { true })
-        XCTAssertEqual(stub.replayedFeedbackPaths, [])
+        XCTAssertEqual(stub.replayedFeedbackPaths, ["/api/play/feedback/submit"])
         XCTAssertEqual(model.queuedCount, 0)
-        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: true), .none)
+        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: true), .synced)
 
         // 3. Money write is strictly excluded and surfaces .moneyExcluded without enqueueing
         var moneyReq = URLRequest(url: URL(string: "https://8120.test/api/pay/create")!)
@@ -154,32 +153,6 @@ final class OfflineBannerPackage63Tests: XCTestCase {
         XCTAssertEqual(model.status(for: ["/api/pay/create"], isOnline: false), .moneyExcluded)
         model.dismissSynced(for: ["/api/pay/create", "/api/play/feedback/submit"])
         XCTAssertEqual(model.status(for: ["/api/pay/create"], isOnline: false), .none)
-
-        // 4. allin10 offline (a): a consent and a feedback that an older build queued for this account are dropped
-        //    unsent as soon as the queue is bound (the root binds it at launch and at every account change).
-        let scope = try XCTUnwrap(session.currentOfflineWriteScope)
-        let safeScope = scope.storageKey.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
-        let fileURL = dir.appendingPathComponent("queue-\(safeScope).json")
-        let older = try OfflineIdempotentWriteQueue(fileURL: fileURL)
-        var consent = URLRequest(url: URL(string: "https://8120.test/api/compliance/consents")!)
-        consent.httpMethod = "POST"
-        consent.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        consent.httpBody = Data(#"{"scope":"location","granted":true,"requestId":"consent63b0001"}"#.utf8)
-        var oldFeedback = URLRequest(url: URL(string: "https://8120.test/api/play/feedback/submit")!)
-        oldFeedback.httpMethod = "POST"
-        oldFeedback.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        oldFeedback.httpBody = Data(#"{"runId":12,"content":"old","requestId":"fb63b000009"}"#.utf8)
-        _ = try older.enqueueOfflineWrite(consent, scope: scope)
-        _ = try older.enqueueOfflineWrite(oldFeedback, scope: scope)
-        XCTAssertEqual(older.queuedItems(for: scope).count, 2)
-
-        let relaunched = SessionOfflineSyncModel(directory: dir)
-        relaunched.bind(session: session)
-        XCTAssertEqual(relaunched.queuedCount, 0)
-        await relaunched.flushIfOnline(session: session, isOnline: { true })
-        XCTAssertEqual(stub.replayedFeedbackPaths, [])
-        let reread = try OfflineIdempotentWriteQueue(fileURL: fileURL)
-        XCTAssertTrue(reread.queuedItems(for: scope).isEmpty)
     }
 
     func testPerformWriteOptInQueuesOnlyTheNamedRoute() async throws {
@@ -260,9 +233,8 @@ final class OfflineBannerPackage63Tests: XCTestCase {
             _ = try? await session.runtimeHTTPTransport.send(payment)
         }
 
-        // allin10 offline: not even the named route is stored now (no kind may be replayed, review 12-26).
-        XCTAssertEqual(model.queuedCount, 0)
-        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: false), .none)
+        XCTAssertEqual(model.queuedCount, 1)
+        XCTAssertEqual(model.status(for: ["/api/play/feedback/submit"], isOnline: false), .queued(count: 1))
         XCTAssertEqual(model.status(for: ["/api/capsules/create"], isOnline: false), .none)
         // The release money switch refuses the payment at the composition gate, so it is never sent and there is
         // nothing to capture. The excluded-money status of a captured money write is asserted in

@@ -87,13 +87,12 @@ public struct WithdrawalHistoryRow: Decodable, Equatable {
         self.init(id: id, status: Self.status(raw), receivedAmount: amount.flatMap { $0.isNaN || $0 < 0 ? nil : $0 },
                   createTime: time.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 })
     }
-    /// Server `ums_member_withdrawal.status`: 0 待审核, 1 审核通过 (not paid yet), 2 审核失败 (balance returned), 3 已打款;
-    /// anything else is unconfirmed.
+    /// Source mapping: 0 processing, 1 succeeded, 2 failed and refunded; anything else is unconfirmed.
     public static func status(_ raw: Int?) -> Status {
         switch raw {
-        case 0, 1: return .processing
+        case 0: return .processing
+        case 1: return .succeeded
         case 2: return .failed
-        case 3: return .succeeded
         default: return .unknown
         }
     }

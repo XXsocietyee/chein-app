@@ -129,24 +129,6 @@ final class PlayerJourneyTests: XCTestCase {
         XCTAssertEqual(ParticipationDateText.range(start: "bad", end: "2026.07.08"), "07.08")
         XCTAssertNil(ParticipationDateText.range(start: nil, end: "soon"))
     }
-    /// QA-584: a pass started with one tap (`playStartedAt`) reads 进行中, not 可使用; only scan, both and neither as before.
-    func testPlayStartedAtReadsStartedOnTheParticipation() throws {
-        func playRecord(_ json: String) throws -> ParticipationRecord { try JSONDecoder().decode(ParticipationRecord.self, from: Data(json.utf8)) }
-        let now = try XCTUnwrap(OrderLifecycleTime.date("2026-10-11 12:00:00"))
-        let open = #"{"id":71,"ownerType":1,"registrationStatus":2,"paymentStatus":2,"verificationStatus":0,"totalAmount":10,"payableAmount":10,"purchaseKind":2,"cmsTopic":{"id":91,"startDate":"2026-10-01","endDate":"2026-12-01"}"#
-        let neither = try playRecord(open + "}").participationStatus(now: now)
-        XCTAssertTrue(neither.passReady)
-        let started = try playRecord(open + #","playStartedAt":"2026-10-10 13:00:00"}"#)
-        XCTAssertEqual(started.parity.playStartedAt, "2026-10-10 13:00:00")
-        XCTAssertEqual(started.participationStatus(now: now).state, .inProgress)
-        XCTAssertFalse(started.participationStatus(now: now).passReady)
-        let scan = #","firstSuccessfulScanAt":"2026-10-10 12:00:00""#
-        let scanned = try playRecord(open + scan + "}").participationStatus(now: now)
-        let both = try playRecord(open + scan + #","playStartedAt":"2026-10-10 13:00:00"}"#).participationStatus(now: now)
-        XCTAssertEqual(scanned.state, both.state)
-        // The cancel offer (`offersCancel`) reads the scan-only state: unchanged by the play start.
-        XCTAssertEqual(try playRecord(open + "}").offersCancel(now: now), started.offersCancel(now: now))
-    }
 }
 private extension Data { var utf8String: String { String(decoding: self, as: UTF8.self) } }
 private actor JourneyTestTransport: HTTPTransport {

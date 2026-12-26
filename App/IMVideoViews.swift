@@ -43,7 +43,7 @@ import CryptoKit
         .onAppear { owner.onChange = { revision += 1 }; owner.expanded.onChange = { revision += 1 } }
         .onDisappear { preparation?.cancel(); owner.invalidate(); owner.onChange = nil; owner.expanded.onChange = nil; picking = false }
         .onChange(of: available) { _, value in if !value { preparation?.cancel(); picking = false; owner.invalidate() } }
-        .onChange(of: scenePhase) { _, value in if value != .active { preparation?.cancel(); picking = false; owner.invalidate() } }
+        .onChange(of: scenePhase) { _, value in if value != .active { picking = false; owner.invalidate() } }
         .cyDomainScreen(.player)
     }
     @ViewBuilder private var videoSections: some View {

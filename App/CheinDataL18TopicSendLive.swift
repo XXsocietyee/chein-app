@@ -787,7 +787,8 @@ extension L18PublishLive {
 
     func l18MemoryKey(_ topicID: Int, _ session: AppSession) -> String { "\(session.account?.id ?? 0):\(topicID)" }
 
-    /// Page row id → stored row key for one topic, learned after each write in this app run (per account).
+    /// Page row id → stored row key for one topic, learned after each write in this app run (per account). A stop is
+    /// entered by its key, a chapter and a ticket by `l18ChapterRow` / `l18TicketRow`.
     func l18Rows(topicID: Int, session: AppSession) -> [String: String] {
         L18TopicRowMemory.maps[l18MemoryKey(topicID, session)] ?? [:]
     }
@@ -874,10 +875,17 @@ extension L18PublishLive {
               let flow = match(page.chapters.flatMap { l18FlowStops($0) }, stored.chapters.flatMap { $0.nodes.map { l18Key($0) } }),
               flow == stops,
               let tickets = match(page.tickets.map(\.id), stored.tickets.map { l18Key($0) }) else { return nil }
-        return [chapters, stops, tickets].reduce(into: [:]) { (all: inout [String: String], part: [String: String]) in
-            all.merge(part) { (first: String, _: String) in first }
-        }
+        var all: [String: String] = stops
+        for (id, key) in chapters { all[l18ChapterRow(id)] = l18ChapterRow(key) }
+        for (id, key) in tickets { all[l18TicketRow(id)] = l18TicketRow(key) }
+        return all
     }
+
+    /// The server numbers chapters, stops and tickets each on their own, so a chapter and its first stop can both be 12.
+    /// In the one row map a chapter and a ticket carry their kind; without it such a stop took the chapter's new key and
+    /// went out as a new stop (QA-595).
+    static func l18ChapterRow(_ key: String) -> String { "chapter/" + key }
+    static func l18TicketRow(_ key: String) -> String { "ticket/" + key }
 
     /// A page chapter's stops in story-flow order: the ones its blocks name first, then the rest.
     static func l18FlowStops(_ chapter: L18TopicChapter) -> [String] {
@@ -1131,7 +1139,7 @@ extension L18PublishLive {
             for (index, row) in page.chapters.enumerated() {
                 let form: ProjectEditChapter = sent.chapters[index]
                 let chapter: ProjectEditChapter = stored.chapters[index]
-                if !row.id.isEmpty { map[row.id] = l18Key(chapter) }
+                if !row.id.isEmpty { map[l18ChapterRow(row.id)] = l18ChapterRow(l18Key(chapter)) }
                 guard row.stops.count == chapter.nodes.count, form.nodes.count == chapter.nodes.count else { continue }
                 let pageIDs: [String] = row.stops.map(\.id)
                 let keys: Set<String> = Set(form.nodes.map { l18Key($0) })
@@ -1146,7 +1154,9 @@ extension L18PublishLive {
             }
         }
         if page.tickets.count == stored.tickets.count {
-            for (row, ticket) in zip(page.tickets, stored.tickets) where !row.id.isEmpty { map[row.id] = l18Key(ticket) }
+            for (row, ticket) in zip(page.tickets, stored.tickets) where !row.id.isEmpty {
+                map[l18TicketRow(row.id)] = l18TicketRow(l18Key(ticket))
+            }
         }
         return map
     }
@@ -1155,7 +1165,9 @@ extension L18PublishLive {
         guard !map.isEmpty else { return draft }
         var out = draft
         for index in out.chapters.indices {
-            if let key = map[out.chapters[index].id] { out.chapters[index].id = key }
+            if let key = map[l18ChapterRow(out.chapters[index].id)] {
+                out.chapters[index].id = String(key.dropFirst(l18ChapterRow("").count))
+            }
             for stop in out.chapters[index].stops.indices {
                 if let key = map[out.chapters[index].stops[stop].id] { out.chapters[index].stops[stop].id = key }
             }
@@ -1164,7 +1176,9 @@ extension L18PublishLive {
             }
         }
         for index in out.tickets.indices {
-            if let key = map[out.tickets[index].id] { out.tickets[index].id = key }
+            if let key = map[l18TicketRow(out.tickets[index].id)] {
+                out.tickets[index].id = String(key.dropFirst(l18TicketRow("").count))
+            }
         }
         return out
     }

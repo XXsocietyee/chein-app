@@ -612,7 +612,6 @@ enum L13LiveMap {
             validUntil: validUntil(row, phone: phone),
             refundDeadline: OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
                 ?? eventTime(row.refundDeadlineDisplay),
-            playStarted: row.startedByPlayOnly(now: now),
             firstScanAt: firstScan)
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
@@ -666,15 +665,9 @@ enum L13LiveMap {
             ?? eventTime(row.expiresAt ?? row.endDate)
     }
 
-    /// QA-442: the order says what its ticket says. These words share a state with another one.
-    /// registrationStatus 4 is 已过期 (server `CmsRegistration`: 1待支付 2报名成功 3已取消 4已过期, set by
-    /// `OrderCloseTask.closeExpired` on an unpaid order; MP order-status.js:94): it stays under `.cancelled` (closed, no
-    /// write) but never reads 已取消.
+    /// QA-442: the order says what its ticket says. These four words share a state with another one.
     static func statusTag(_ key: String) -> CheinCopy? {
         switch key {
-        case "orderLifecycle.state.expired": return CheinCopy(zh: "已过期", en: "Expired")
-        // QA-584: a pass started with one tap (`playStartedAt`) stays `.notStarted` for 申请退款 / 取消报名, but reads 进行中.
-        case "orderLifecycle.state.inProgress": return CheinCopy(zh: "进行中", en: "In progress")
         case "orderLifecycle.state.passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
         case "orderLifecycle.state.passEnded": return CheinCopy(zh: "已结束", en: "Ended")
         case "playerJourney.parity.state.activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")

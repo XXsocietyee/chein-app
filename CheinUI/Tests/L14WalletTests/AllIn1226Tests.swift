@@ -628,12 +628,3 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
         #expect(member.callCount == 0)
     }
 }
-
-/// u3-allin11 orderwords: the withdrawal detail writes 申请时间 in the row's form, never the server's raw
-/// `createTime` (`yyyy-MM-dd HH:mm:ss`, BaseEntity @JsonFormat).
-@Test func withdrawalDetailTimeIsTheRowForm() {
-    #expect(L14FundsMoney.day("2026-12-08 14:22:05", lang: .zh) == "12月8日 14:22")
-    #expect(L14FundsMoney.day("2026-12-08 14:22:05", lang: .en) == "Dec 8 14:22")
-    #expect(L14FundsMoney.day("2026-12-08", lang: .zh) == "12月8日")
-    #expect(L14FundsMoney.day("—", lang: .zh) == "—")
-}

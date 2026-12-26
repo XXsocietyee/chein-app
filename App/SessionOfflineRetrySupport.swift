@@ -76,15 +76,7 @@ final class SessionOfflineSyncModel {
             rejectedMoneyPaths.removeAll()
             queue = nextScope.flatMap { Self.openQueue(for: $0, directory: customDirectory) }
         }
-        dropUnreplayableQueued()
         refreshCounts()
-    }
-
-    /// allin10 offline: what `OfflineReplayPolicy` forbids (consents, sign-ups, anything older than a day, any kind
-    /// without server proof of once) leaves the bound account's queue unsent. Never while a replay runs.
-    func dropUnreplayableQueued() {
-        guard !isSyncing, let queue, let scope = boundScope else { return }
-        _ = try? queue.dropUnreplayable(scope: scope)
     }
 
     /// Resolves the best active `AppSession` for nested screens that may not directly own an `@EnvironmentObject`.
@@ -106,14 +98,6 @@ final class SessionOfflineSyncModel {
         bind(session: session)
         guard let queue, let scope = boundScope else { return false }
         let path = request.url.map { ChinaReviewedRouteCapability.normalized($0.path) } ?? ""
-        // allin10 offline: only a kind the policy may replay is stored, and only with its own request id.
-        guard OfflineReplayPolicy.mayQueue(request) else {
-            if BackendIdempotentWriteRouteCatalog.isMoneyOrCashSensitiveRequest(request) {
-                blockedMoneyWarningVisible = true
-                if !path.isEmpty { rejectedMoneyPaths.insert(path) }
-            }
-            return false
-        }
         do {
             let item = try queue.enqueueOfflineWrite(request, scope: scope, explicitKey: explicitKey)
             recentlySyncedPaths.remove(item.path)
@@ -276,7 +260,7 @@ final class SessionOfflineSyncModel {
         }
         do {
             let replayTransport = transport ?? SessionOfflineReplayTransport(session: session)
-            let report = try await queue.flushReplayable(
+            let report = try await queue.flushPending(
                 scope: scope,
                 configuration: api,
                 token: token,
@@ -617,21 +601,6 @@ struct SessionOfflineBannerModifier: ViewModifier {
         .accessibilityValue(Text(verbatim: "\(syncModel.queuedCount)"))
         .accessibilityHint(Text(LocalizedStringKey(reachability.isOffline ? "cy.state.offline.banner.title" : (syncModel.isSyncing ? "cy.state.offline.queue.syncing" : "cy.state.offline.queue.syncNow"))))
         .accessibilityIdentifier("cy.offlineQueue.banner")
-    }
-}
-
-/// allin10 offline: binds the offline queue to the signed-in account at the root, so writes queued by older builds
-/// (consents among them) are dropped unsent at launch and at every account change. It draws nothing: the root
-/// already says offline (`offlineCapsule`), so there is no second banner, and it sends nothing.
-@MainActor struct SessionOfflineQueueDrop: ViewModifier {
-    @ObservedObject var session: AppSession
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear { SessionOfflineSyncModel.shared.bind(session: session) }
-            .onChange(of: session.sessionRevision) { _, _ in
-                SessionOfflineSyncModel.shared.bind(session: session)
-            }
     }
 }
 

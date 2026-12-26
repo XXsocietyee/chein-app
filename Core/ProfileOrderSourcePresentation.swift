@@ -96,10 +96,6 @@ public extension ProfileOrder {
         if showsUnusedPass(now: now) {
             return ProfileOrderStateNotice(titleKey: "orderLifecycle.state.passReady", tagKey: "orderLifecycle.state.passReady", hint: hint)
         }
-        // QA-584: a pass started with one tap reads as started (words only; the state stays `.notStarted`).
-        if startedByPlayOnly(now: now) {
-            return ProfileOrderStateNotice(titleKey: "profile.orderParity.notice.inProgress", tagKey: "orderLifecycle.state.inProgress", hint: hint)
-        }
         let free = isSourceFreeOrder && (state == .notStarted || state == .inProgress)
         return ProfileOrderStateNotice(titleKey: "profile.orderParity.notice." + (free ? "free" : state.rawValue),
                                        tagKey: "orderLifecycle.state." + state.rawValue, hint: hint)

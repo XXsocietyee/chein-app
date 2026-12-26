@@ -683,9 +683,6 @@ import SwiftUI
                 ? Text("play.prep.start")
                 : Text("profile.orderParity.timeline.firstScan")
             rows.append(step("first_scan", scanTitle, detail.firstSuccessfulScanAt, true))
-        } else if OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind), civil(detail.playStartedAt) != nil {
-            // QA-584: started with one tap; `playStartedAt` is the newest run's start, so the step shows no time.
-            rows.append(step("play_started", Text("play.prep.start"), nil, true))
         }
         if state == .refunding || state == .refunded {
             let refundTime = present(detail.refundApplication?.payoutTime) ?? present(detail.refundApplication?.updateTime)

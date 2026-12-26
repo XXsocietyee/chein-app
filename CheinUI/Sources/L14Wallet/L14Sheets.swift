@@ -200,8 +200,7 @@ struct L14SheetRouter: View {
                 if !session.isLive {
                     L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
                 }
-                // The row's own form (`12月8日 14:22` / `Dec 8 14:22`), never the server's raw `createTime`.
-                L14KV(key: session.t(L14Copy.appliedAt), value: L14FundsMoney.day(item.time, lang: session.lang), rule: !session.isLive)
+                L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: !session.isLive)
                 L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
                 }

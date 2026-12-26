@@ -167,27 +167,6 @@ private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnaps
     #expect(L13LiveMap.status(.inProgress) == .inProgress)
 }
 
-/// u3-allin11 orderwords: registrationStatus 4 is 已过期 (server CmsRegistration, OrderCloseTask.closeExpired; MP
-/// order-status.js:94) on order-list and order-detail, never 已取消; 3 keeps 已取消, an unknown code is never a done word.
-@Test func anExpiredUnpaidOrderReadsExpiredNotCanceled() throws {
-    func row(_ status: Int) throws -> ProfileOrder {
-        try JSONDecoder().decode(ProfileOrder.self, from: Data(#"{"id":41,"memberId":81,"ownerType":2,"ownerId":7,"registrationStatus":\#(status),"paymentStatus":0}"#.utf8))
-    }
-    // The page word is `statusTag ?? status.text` (L13Order.statusText), fed by `historyTagKey` (L13LiveMap.order).
-    func tag(_ status: Int) throws -> String? { L13LiveMap.statusTag(try row(status).historyTagKey(now: nextMorning))?.zh }
-    func state(_ status: Int) throws -> L13OrderStatus { L13LiveMap.status(try row(status).historyState(now: nextMorning)) }
-    #expect(try state(4) == .cancelled)
-    #expect(try tag(4) == "已过期")
-    #expect(L13LiveMap.statusTag("orderLifecycle.state.expired")?.en == "Expired")
-    #expect(try state(3) == .cancelled)
-    #expect(try tag(3) == nil)
-    #expect(try state(1) == .pendingPayment)
-    #expect(try state(99) == .unknown)
-    #expect(try tag(99) == nil)
-    #expect(L13LiveMap.statusTag("orderLifecycle.state.expired")?.zh == "已过期")
-    #expect(L13LiveMap.statusTag("orderLifecycle.state.cancelled") == nil)
-}
-
 // MARK: place time on the order, wallet and pass pages (plan us-event-timezone-20261224, L13 / L12)
 // A Los Angeles event: China 2026-12-12 08:40 is 2026-12-11 16:40 PST (the local day is the day before the China
 // day); China 2026-07-04 10:00 is 2026-07-03 19:00 PDT. Each case names the phone's zone.
@@ -331,30 +310,4 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
     // An old answer sends 0 for "no scan".
     let old = try row("{\"id\":54,\(base),\"firstSuccessfulScanAt\":0}")
     #expect(L13LiveMap.firstScan(old, zone: shanghai) == nil)
-}
-
-/// u3-allin11 orderwords: an approved withdrawal (server status 1) is not paid yet, so it reads
-/// 处理中 (0); only 已打款 (server 3) is 已到账 (1); failed stays failed, anything Core cannot place stays unconfirmed (3), never done.
-@Test func anApprovedWithdrawalIsNotPaidOut() {
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(0)) == 0)
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(1)) == 0)
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(2)) == 2)
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(3)) == 1)
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(nil)) == 3)
-}
-
-/// QA-584: a pass started with one tap reads 进行中 on order-list / order-detail, while its state (and with it 申请退款)
-/// stays 未开始; neither field reads as before.
-@Test func aPassStartedWithOneTapReadsInProgress() throws {
-    func row(_ extra: String) throws -> ProfileOrder {
-        let json = #"{"id":41,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"cmsTopic":{"startDate":"2026-12-01","endDate":"2027-01-31"}"# + extra + "}"
-        return try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8))
-    }
-    let started = try row(#","playStartedAt":"2026-12-12 08:00:00""#)
-    #expect(L13LiveMap.status(started.historyState(now: nextMorning)) == .notStarted)
-    #expect(L13LiveMap.statusTag(started.historyTagKey(now: nextMorning))?.zh == "进行中")
-    #expect(started.startedByPlayOnly(now: nextMorning))
-    let neither = try row("")
-    #expect(L13LiveMap.statusTag(neither.historyTagKey(now: nextMorning))?.zh == "可使用")
-    #expect(!neither.startedByPlayOnly(now: nextMorning))
 }

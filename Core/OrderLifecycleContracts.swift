@@ -24,9 +24,6 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let payExpireTime: String?
     /// Server `firstSuccessfulScanAt`. Nil when absent. A zero or unreadable value is kept only as text; the timeline skips it.
     public let firstSuccessfulScanAt: String?
-    /// QA-584: server `playStartedAt` (newest one-tap run of a self-play pass). Timeline step only, never a time and
-    /// never read by a refund, cancel or payment rule; nil when absent.
-    public let playStartedAt: String?
     /// `cmsTopic.productType`, else `cmsActivity.productType`. 1 is 城市定向. Nil when neither owner sent it.
     public let productType: Int?
     public let ownerStartDate: String?
@@ -57,7 +54,6 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, memberId, ownerType, ownerId, registrationNo, registrationStatus, paymentStatus, verificationStatus
         case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime, firstSuccessfulScanAt
-        case playStartedAt
         case cmsActivity, cmsTopic, refundInfo, refundApplication, manualRefundCaseStatus, entitlements
         case delivery, settlementSummary, paymentChannels, currency
     }
@@ -112,7 +108,6 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         verificationTime = try c.decodeIfPresent(String.self, forKey: .verificationTime)
         payExpireTime = try c.decodeIfPresent(String.self, forKey: .payExpireTime)
         firstSuccessfulScanAt = Self.scanTime(c)
-        playStartedAt = (try? c.decodeIfPresent(String.self, forKey: .playStartedAt)) ?? nil
         productType = Self.ownerProductType(c)
         let owner = try c.decodeIfPresent(Owner.self, forKey: .cmsActivity) ?? c.decodeIfPresent(Owner.self, forKey: .cmsTopic)
         title = owner?.name; ownerMemberID = owner?.memberId?.value
