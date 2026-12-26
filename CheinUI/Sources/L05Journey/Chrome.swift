@@ -509,7 +509,8 @@ struct L05BusyButton: View {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 spinning = false
-                done += 1
+                // Live, this tap only starts the request: a success feel here would come before the server's answer.
+                if CheinData.samplesAllowed { done += 1 }
                 action()
             }
         } label: {
