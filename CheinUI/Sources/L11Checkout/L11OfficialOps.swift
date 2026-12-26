@@ -366,6 +366,7 @@ struct OfficialInboxView: View {
     let state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.l11OfficialOps) private var live
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown = ""
     @State private var confirm: L11Confirm?
     @State private var busy: String?
@@ -486,9 +487,15 @@ struct OfficialInboxView: View {
                         Text(duty.title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
                         Text(verbatim: metaLine(duty))
                             .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                        // Largest text: the one-line status word goes under the title, so neither is cut.
+                        if typeSize.isAccessibilitySize {
+                            CheinPaperDot(duty.statusLabel.0.text(lang), tint: duty.statusLabel.1, font: .chein(.footnote, weight: .medium))
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    CheinPaperDot(duty.statusLabel.0.text(lang), color: duty.statusLabel.1)
+                    if !typeSize.isAccessibilitySize {
+                        CheinPaperDot(duty.statusLabel.0.text(lang), color: duty.statusLabel.1)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     kv(CheinCopy(zh: "职责", en: "Duty"), duty.scope.text(lang))
@@ -511,7 +518,8 @@ struct OfficialInboxView: View {
                 .padding(.leading, 52)
                 .padding(.top, CheinRadius.s)
                 if duty.offers(.accept) || duty.offers(.decline) {
-                    HStack(spacing: CheinRadius.s) {
+                    // Two pills side by side; at the largest text sizes one above the other, so "Accept duty" stays whole.
+                    pillLayout {
                         if duty.offers(.decline) {
                             pill(submitting ? CheinCopy(zh: "正在拒绝…", en: "Declining…") : CheinCopy(zh: "拒绝", en: "Decline"),
                                  fill: CheinPaper.danger.opacity(0.22), ink: CheinPaper.danger, enabled: !locked) { ask(.decline, duty) }
@@ -571,14 +579,32 @@ struct OfficialInboxView: View {
     }
 
 
+    private var pillLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+    }
+
+    /// Label and value on one line; at the largest text sizes the value goes under its label (no squeezed column).
+    @ViewBuilder
     private func kv(_ label: CheinCopy, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label.text(lang)).foregroundStyle(CheinPaper.ink2)
-            Spacer(minLength: CheinRadius.s)
-            Text(verbatim: value).foregroundStyle(CheinPaper.ink).multilineTextAlignment(.trailing)
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label.text(lang)).foregroundStyle(CheinPaper.ink2)
+                Text(verbatim: value).foregroundStyle(CheinPaper.ink).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.chein(.subhead))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                Text(label.text(lang)).foregroundStyle(CheinPaper.ink2)
+                Spacer(minLength: CheinRadius.s)
+                Text(verbatim: value).foregroundStyle(CheinPaper.ink).multilineTextAlignment(.trailing)
+            }
+            .font(.chein(.subhead))
+            .accessibilityElement(children: .combine)
         }
-        .font(.chein(.subhead))
-        .accessibilityElement(children: .combine)
     }
 
     private func pill(_ title: CheinCopy, fill: Color, ink: Color, enabled: Bool, run: @escaping () -> Void) -> some View {
