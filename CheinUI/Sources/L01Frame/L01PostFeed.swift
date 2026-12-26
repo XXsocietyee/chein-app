@@ -275,7 +275,7 @@ struct PostFeedPage: View {
         guard let step = L01FeedPages.older(result, from: cursor, current: next, shown: rows, cancelled: Task.isCancelled) else { return }
         older += step.added
         next = step.next
-        olderFailed = step.failed
+        if step.failed { olderFailed = true } else { olderFailed = false }
     }
 
     /// A club row's repost state: the one confirmed from this feed, else the server's.
