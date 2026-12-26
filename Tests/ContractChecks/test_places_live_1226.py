@@ -31,6 +31,10 @@ class PoiChallenge(unittest.TestCase):
         self.assertEqual(page.count("live.wrongAnswers += 1"), 1)
         self.assertIn("live.wrongAnswers += 1", part(page, "case .rejected(let message):", "case .retakePhoto"))
 
+    def test_a_finished_place_is_not_read_again(self):
+        task = part(read(self.PAGE), '.task(id: session.params["poiId"] ?? "")', "// MARK: - Live")
+        self.assertIn("L20PoiLiveRule.keepsFinished(state: session.state, loaded: live.loadedID, wanted: poiID)", task)
+
 
 if __name__ == "__main__":
     unittest.main()

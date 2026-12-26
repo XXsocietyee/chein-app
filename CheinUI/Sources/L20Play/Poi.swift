@@ -102,6 +102,8 @@ struct PoiChallengePage: View {
         .cheinHaptic(.success, trigger: finished)
         .task(id: session.params["poiId"] ?? "") {
             guard session.pageID == "poi-challenge", let data else { return }
+            // Back from 徽章墙 or 城市签: the finished place stays as it is, no second read (offline it would turn into an error).
+            guard !L20PoiLiveRule.keepsFinished(state: session.state, loaded: live.loadedID, wanted: poiID) else { return }
             await load(data)
         }
     }
