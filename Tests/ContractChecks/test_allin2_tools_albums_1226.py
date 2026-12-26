@@ -27,6 +27,7 @@ class RoamTools(unittest.TestCase):
         for start, end in (
             ("private var hero", "private func sideStat"),
             ("private func detail(", "private var form"),
+            ("private var form: some View", "private func metricTab("),
             ("private func goalCard(", "private var fab"),
             ("private func rangeRow(", "private var exportDateLayer"),
             ("private var progressCard", "private var fileCard"),
@@ -38,6 +39,10 @@ class RoamTools(unittest.TestCase):
     def test_the_weeks_are_rows(self) -> None:
         chart = part(self.page, "private var chart: some View", "private var bars: some View")
         self.assertIn("if typeSize.isAccessibilitySize { weekRows } else { bars }", chart)
+
+    def test_the_pill_wraps(self) -> None:
+        pill = self.page.split("struct L04AnnPill: View", 1)[1]
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", pill)
 
     def test_the_file_tile_has_no_fixed_width(self) -> None:
         card = part(self.page, "private var fileCard", "private var actions")

@@ -843,12 +843,14 @@ struct GoalsPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(spacing: 0) {
+            // The two measures stand under each other at the accessibility sizes: half the width breaks their words.
+            let tabs = L04Pair.layout(typeSize, spacing: 0)
+            tabs {
                 metricTab(L04Copy.distinctRoutes, on: routesMetric) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = true } }
                 metricTab(L04Copy.daysExplored, on: routesMetric == false) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = false } }
             }
             .padding(CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: Capsule())
+            .background(CheinColor.surface, in: typeSize.isAccessibilitySize ? AnyShape(CheinRadius.continuous(CheinRadius.l)) : AnyShape(Capsule()))
             let stepper = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
                 : AnyLayout(HStackLayout(spacing: 28))
@@ -2312,12 +2314,14 @@ struct L04ShareSurface: View {
 /// `.§pill`: 32pt tall, 14pt in, 600 13px on 12% white — drawn inside a 44pt hit area.
 fileprivate struct L04AnnPill: View {
     let title: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Text(title)
             .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
             .frame(minHeight: CheinSpace.sectionTop + CheinRadius.xs / 4)
             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())

@@ -24,17 +24,17 @@ import QuestifyCore
     }
 
     func source(poiID: Int) -> L04CityCodeSource {
-        L04CityCodeSourceLive { [weak session] in
+        L04CityCodeSourceLive { [weak session = self.session] in
             session?.makeVerificationCodeCoordinator(target: VerificationCodeTarget(kind: .cityVoucher, id: poiID))
         }
     }
 }
 
 @MainActor final class L04CityCodeSourceLive: L04CityCodeSource {
-    private let make: () -> VerificationCodeCoordinator?
+    private let make: @MainActor () -> VerificationCodeCoordinator?
     private var coordinator: VerificationCodeCoordinator?
 
-    init(make: @escaping () -> VerificationCodeCoordinator?) {
+    init(make: @escaping @MainActor () -> VerificationCodeCoordinator?) {
         self.make = make
         coordinator = make()
     }
