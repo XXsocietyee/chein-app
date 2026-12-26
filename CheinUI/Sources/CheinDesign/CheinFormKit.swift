@@ -228,6 +228,7 @@ struct CheinFieldFill: ViewModifier {
 public struct CheinFieldFooter: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let helper: String?
     private let error: String?
     private let count: Int?
@@ -244,7 +245,7 @@ public struct CheinFieldFooter: View {
 
     public var body: some View {
         if !isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12) {
                 if let error, !error.isEmpty {
                     Label {
                         Text(error)
@@ -257,7 +258,7 @@ public struct CheinFieldFooter: View {
                 } else if let helper, !helper.isEmpty {
                     Text(helper).foregroundStyle(palette.textSecondary)
                 }
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if let limit {
                     Text(verbatim: "\(count ?? 0)/\(limit)")
                         .monospacedDigit()

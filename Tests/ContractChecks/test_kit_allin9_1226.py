@@ -72,5 +72,12 @@ class FieldAction(unittest.TestCase):
         self.assertIn("if actionBelow { trailing", field)
 
 
+class FieldFooter(unittest.TestCase):
+    def test_helper_and_counter_stack(self):
+        footer = part("CheinDesign/CheinFormKit.swift", "public struct CheinFieldFooter")
+        self.assertIn("CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12)", footer)
+        self.assertNotIn("HStack(", footer)
+
+
 if __name__ == "__main__":
     unittest.main()
