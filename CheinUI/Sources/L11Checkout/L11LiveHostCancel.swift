@@ -43,7 +43,7 @@ enum L11LiveHostCancelWords {
                 ? L11TextPair.text(lang, zh: "活动已取消，\(count) 人的报名已取消", en: "Event canceled. Sign-ups canceled: \(count)")
                 : L11TextPair.text(lang, zh: "活动已下架", en: "The event was taken down")
         }
-        let refunds = count > 0
+        let refunds = count > 0 && !free
         return reason(server, lang, zh: refunds ? "退款按原路退回" : "活动已下架",
                       en: refunds ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
     }

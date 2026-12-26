@@ -394,9 +394,9 @@ final class L11CheckoutLive: L11CheckoutData {
             notice: notice,
             action: officialAction(event, signedIn: signedIn, merchant: merchant, canSignUp: canSignUp),
             signedUp: event.signed == true,
-            category: nonempty(event.category),
             next: signedIn ? officialNext(event) : nil,
-            hasAttendance: event.isV2)
+            hasAttendance: event.isV2,
+            category: nonempty(event.category))
     }
 
     /// MP official-detail `onMissionTap` (index.js:548-562) per task: arrival → the roam with this task; a bound theme →

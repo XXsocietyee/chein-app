@@ -266,8 +266,8 @@ public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
 
     public init(id: String, title: String, subtitle: String?, coverURL: String?, stage: L11LiveStage, city: String?,
                 dateText: String?, participants: Int?, story: String?, missions: [L11LiveMission], notice: String?,
-                action: L11LiveAction, signedUp: Bool = false, category: String? = nil,
-                next: L11LiveOfficialNext? = nil, hasAttendance: Bool = false) {
+                action: L11LiveAction, signedUp: Bool = false, next: L11LiveOfficialNext? = nil,
+                hasAttendance: Bool = false, category: String? = nil) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.coverURL = coverURL; self.stage = stage
         self.city = city; self.category = category; self.dateText = dateText; self.participants = participants; self.story = story
         self.missions = missions; self.notice = notice; self.action = action; self.signedUp = signedUp
