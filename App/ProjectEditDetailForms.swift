@@ -939,6 +939,8 @@ import UniformTypeIdentifiers
                                 .foregroundStyle(.white)
                                 .frame(width: 22, height: 22)
                                 .background(CYDS.Tone.danger, in: Circle())
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .padding(CYDS.Space.x1)
@@ -2348,8 +2350,11 @@ private struct ChapterVideoInspection {
 private enum ChapterVideoTransfer {
     struct Result { var ok = false; var assetID: String?; var reviewState: String?; var message: String? }
     static func sentence(_ message: String?, fallback: String) -> String {
-        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? fallback : trimmed
+        let trimmed: String = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let low: String = trimmed.lowercased()
+        // A refusal is shown when it is a short sentence (at most 80 characters); anything else gets the page's own line.
+        guard !trimmed.isEmpty, trimmed.count <= 80, !low.contains("exception"), !low.contains("error") else { return fallback }
+        return trimmed
     }
     static func post(uploader: PlayerContentImageUploader, bytes: Data, fileName: String, fileType: String, mime: String) async -> Result {
         guard let auth = uploader.token(), AuthRequestBuilder.isValidToken(auth) else { return Result() }

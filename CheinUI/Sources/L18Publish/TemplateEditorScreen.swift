@@ -2240,7 +2240,7 @@ struct TemplateEditorScreen: View {
                 zh: keys.map { EditorDraft.errorName($0).zh }.joined(separator: "、") + "。" + (found[keys[0]] ?? ""),
                 en: keys.map { EditorDraft.errorName($0).en }.joined(separator: ", ") + ". " + EditorDraft.errorEnglish(found[keys[0]] ?? "")
             )
-            ask = L18Ask(title: CheinCopy(zh: "还有 \(keys.count) 项没填好", en: "\(keys.count) items still need filling"), message: names, confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
+            ask = L18Ask(title: CheinCopy(zh: "还有 \(keys.count) 项没填好", en: cheinCount(keys.count, "item", "items") + (keys.count == 1 ? " still needs filling" : " still need filling")), message: names, confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
             return
         }
         if CheinData.resolve(L18PublishData.self) != nil {
@@ -3522,7 +3522,7 @@ private struct EditorPreview: View {
             // Prototype `.topic-template-pt-pvtile` (not tappable): gift glyph over 卡池 N 张.
             VStack {
                 Image(systemName: "gift").font(.chein(.title2))
-                L18Label(copy: CheinCopy(zh: "卡池 \(draft.cards.count) 张", en: "\(draft.cards.count) cards in the deck"), style: .body, color: CheinColor.textSecondary, align: .center)
+                L18Label(copy: CheinCopy(zh: "卡池 \(draft.cards.count) 张", en: cheinCount(draft.cards.count, "card", "cards") + " in the deck"), style: .body, color: CheinColor.textSecondary, align: .center)
             }
             .foregroundStyle(CheinColor.textSecondary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
