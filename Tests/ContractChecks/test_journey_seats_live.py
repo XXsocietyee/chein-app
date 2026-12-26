@@ -106,6 +106,11 @@ class JourneySeatsLiveTests(unittest.TestCase):
         self.assertIn('if now == .background { left = true }', back)
         self.assertLess(back.index('now == .active && left'), back.index('l05ReloadOnShow()'))
 
+    def test_seat_rows_stack_at_the_accessibility_sizes(self):
+        page = code(PAGE)
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading', page)
+        self.assertEqual(page.count('            rowLayout {'), 2)
+
     def test_registration_id_is_plain_digits(self):
         data = code(DATA)
         self.assertIn('public static let paramKeys = ["registrationId"]', data)

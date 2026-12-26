@@ -13,6 +13,7 @@ struct JourneySeatsLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var lobby: (any L05SeatsLobby)?
     @State private var opened = false
     @State private var shown = false
@@ -446,9 +447,17 @@ struct JourneySeatsLivePage: View {
         }
     }
 
+    /// Number, text and button in one line; at the accessibility sizes one under the other (side by side the text was
+    /// left a column one character wide).
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+    }
+
     private func invitedRow(_ row: L05SeatInvited) -> some View {
         L05Group {
-            HStack(spacing: CheinRadius.s) {
+            rowLayout {
                 Text(String(row.no))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -476,13 +485,14 @@ struct JourneySeatsLivePage: View {
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.xs)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
 
     private func transferRow(_ seat: Int) -> some View {
         L05Group {
-            HStack(spacing: CheinRadius.s) {
+            rowLayout {
                 Text(String(seat))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -496,6 +506,7 @@ struct JourneySeatsLivePage: View {
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.xs)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
