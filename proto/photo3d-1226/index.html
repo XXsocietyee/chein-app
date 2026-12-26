@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>立体照片 · 原型</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M4 16.5l5-5 4.5 4.5 2.5-2.5 4 4"/><circle cx="15.5" cy="9" r="1.3"/></symbol>
+  <symbol id="i-tilt" viewBox="0 0 24 24"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M4.5 8.5a8 8 0 000 7M19.5 8.5a8 8 0 010 7"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 107-7H7.5M10.5 2L7.5 5l3 3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</defs></svg>
+
+<main id="stage">
+  <canvas id="street" aria-hidden="true"></canvas>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div id="pins"></div>
+  <i id="tick" aria-hidden="true"></i>
+
+  <section class="screen" id="s-index" data-title="立体照片">
+    <h1>立体照片</h1>
+    <h2>创作</h2>
+    <nav class="list">
+      <a href="#capture">拍摄<svg><use href="#i-next"/></svg></a>
+      <a href="#relief">立体程度<svg><use href="#i-next"/></svg></a>
+      <a href="#pins">放置线索<svg><use href="#i-next"/></svg></a>
+      <a href="#save">保存<svg><use href="#i-next"/></svg></a>
+    </nav>
+    <h2>游玩</h2>
+    <nav class="list">
+      <a href="#artifact">立体地点<svg><use href="#i-next"/></svg></a>
+      <a href="#peek">换个角度看看<svg><use href="#i-next"/></svg></a>
+      <a href="#slice">深度扫描<svg><use href="#i-next"/></svg></a>
+      <a href="#ghost">对齐<svg><use href="#i-next"/></svg></a>
+    </nav>
+  </section>
+
+  <section class="screen dark" id="s-capture">
+    <header><a class="ic" href="#index" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>拍摄</b><span class="ic"></span></header>
+    <div class="finder"><canvas id="finder" width="768" height="1024"></canvas><i></i><i></i><i></i><i></i></div>
+    <div class="seg" id="scene-seg" role="group" aria-label="场景"></div>
+    <div class="shoot">
+      <button class="ic big" id="import" aria-label="导入照片"><svg><use href="#i-image"/></svg></button>
+      <button id="shutter" aria-label="拍摄"></button>
+      <span class="ic big"></span>
+    </div>
+    <p class="err" id="import-err" role="alert"></p>
+    <input type="file" id="file" accept="image/*" hidden>
+  </section>
+
+  <section class="screen" id="s-relief">
+    <header><a class="ic" href="#capture" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>立体程度</b><a class="txt" href="#pins">下一步</a></header>
+    <div class="foot">
+      <div class="row"><label for="depth">立体程度</label><output id="depth-out">60</output></div>
+      <input type="range" id="depth" min="0" max="100" value="60">
+      <div class="row small"><span>平</span><span>深</span></div>
+    </div>
+  </section>
+
+  <section class="screen" id="s-pins">
+    <header><a class="ic" href="#relief" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>放置线索</b><a class="txt" href="#save" id="pins-next">下一步</a></header>
+    <div class="foot"><div class="row"><span>线索</span><output id="pin-count">0 / 3</output></div><div class="list" id="pin-list"></div></div>
+  </section>
+
+  <section class="screen" id="s-save">
+    <header><a class="ic" href="#pins" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>保存</b><span class="ic"></span></header>
+    <div class="foot">
+      <div class="list facts">
+        <div><span>立体程度</span><output id="f-depth"></output></div>
+        <div><span>线索</span><output id="f-pins"></output></div>
+        <div><span>大小</span><output>约 0.5–1.2 MB(估算)</output></div>
+      </div>
+      <p class="err" id="save-err" role="alert"></p>
+      <button class="cta" id="save">保存</button>
+      <a class="cta ghosty" id="preview" href="#artifact" hidden>玩家预览</a>
+    </div>
+  </section>
+
+  <section class="screen dark" id="s-artifact">
+    <header><a class="ic" href="#index" aria-label="返回"><svg><use href="#i-back"/></svg></a><b id="place"></b><button class="ic tilt" aria-label="倾斜" aria-pressed="false"><svg><use href="#i-tilt"/></svg></button></header>
+    <div class="foot modes">
+      <a href="#peek">换个角度看看</a><a href="#slice">深度扫描</a><a href="#ghost">对齐</a>
+    </div>
+  </section>
+
+  <section class="screen dark" id="s-peek">
+    <header><a class="ic" href="#artifact" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>换个角度看看</b><button class="ic tilt" aria-label="倾斜" aria-pressed="false"><svg><use href="#i-tilt"/></svg></button></header>
+    <div class="foot">
+      <div class="dial" id="dial"><i class="zone"></i><i class="dot"></i></div>
+      <button class="cta quiet" id="hint">提示</button>
+    </div>
+  </section>
+
+  <section class="screen dark" id="s-slice">
+    <header><a class="ic" href="#artifact" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>深度扫描</b><button class="ic tilt" aria-label="倾斜" aria-pressed="false"><svg><use href="#i-tilt"/></svg></button></header>
+    <div class="foot"><button class="cta" id="slice-answer" disabled>回答</button></div>
+  </section>
+
+  <section class="screen dark clear" id="s-ghost">
+    <header><a class="ic" href="#artifact" aria-label="返回"><svg><use href="#i-back"/></svg></a><b>对齐</b><button class="ic" id="ghost-reset" aria-label="重来"><svg><use href="#i-reset"/></svg></button></header>
+    <div class="foot">
+      <div class="row"><span id="ghost-label">对齐</span><output id="ghost-score">0%</output></div>
+      <div class="meter"><i id="ghost-bar"></i></div>
+      <div class="seg" id="ghost-seg" role="group" aria-label="手势"><button data-m="move" aria-pressed="true">移动</button><button data-m="turn" aria-pressed="false">旋转</button></div>
+    </div>
+  </section>
+
+  <div id="scrub" role="slider" tabindex="0" aria-label="深度扫描" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i class="track"></i><i class="knob"></i></div>
+
+  <div id="veil" hidden></div>
+  <form id="ask" class="sheet" hidden novalidate>
+    <h3 id="ask-q"></h3>
+    <input id="ask-a" autocomplete="off" autocapitalize="off" aria-label="答案" placeholder="答案">
+    <p class="err" id="ask-err" role="alert"></p>
+    <button class="cta">确定</button>
+  </form>
+  <form id="edit" class="sheet" hidden novalidate>
+    <h3>线索 <span id="edit-n"></span></h3>
+    <input id="edit-q" autocomplete="off" maxlength="40" aria-label="提示" placeholder="提示">
+    <input id="edit-a" autocomplete="off" maxlength="20" aria-label="答案" placeholder="答案">
+    <div class="seg" id="edit-seg" role="group" aria-label="可见范围"><button type="button" data-l="none">不限</button><button type="button" data-l="angle">角度</button><button type="button" data-l="band">深度</button></div>
+    <output id="edit-range"></output>
+    <p class="err" id="edit-err" role="alert"></p>
+    <div class="two"><button type="button" class="cta quiet" id="edit-del">删除</button><button class="cta">完成</button></div>
+  </form>
+  <div id="done" role="status" hidden><svg><use href="#i-check"/></svg><span></span></div>
+  <p id="nogl" hidden>无法显示立体画面</p>
+</main>
+<script src="js/scenes.js"></script>
+<script src="js/relief.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
