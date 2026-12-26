@@ -23,6 +23,8 @@ import QuestifyCore
     /// The nearby coordinator that read the shown teams: `apply` must review against the same rows.
     private var nearbyCoordinator: NearbyTeamCoordinator?
     private var nearbyOwner: String?
+    /// Counts the nearby reads: only the newest one may become the rows `apply` checks against.
+    private var nearbyRead = 0
 
     init(session: AppSession) {
         self.session = session
@@ -232,6 +234,8 @@ import QuestifyCore
     /// and says so; every refusal before the request names its reason instead of an empty failure.
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby> {
         guard let session else { return .failed(message: text("nearby.unconfigured")) }
+        nearbyRead += 1
+        let read = nearbyRead
         let coordinator: NearbyTeamCoordinator = session.makeNearbyTeamCoordinator()
         coordinator.bind(session.nearbyTeamSession)
         guard coordinator.authenticated else {
@@ -260,8 +264,11 @@ import QuestifyCore
         }
         // The coordinator keeps quiet about a dropped read; without its context there was no answer, not zero teams.
         guard coordinator.context == query else { return Self.unanswered() }
-        nearbyCoordinator = coordinator
-        nearbyOwner = session.teamViewIdentity
+        // Two quick radius picks: the slower, older read must not replace the teams of the newer one on screen.
+        if read == nearbyRead {
+            nearbyCoordinator = coordinator
+            nearbyOwner = session.teamViewIdentity
+        }
         let teams: [L03LiveTeam] = coordinator.teams.map { Self.team($0) }
         return .loaded(L03LiveNearby(
             latitude: latitude,
