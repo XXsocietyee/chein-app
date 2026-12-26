@@ -151,6 +151,20 @@ class RoamAndMeTests(unittest.TestCase):
         self.assertEqual(roles.count('also: ["activityId": "activityId"]'), 2)
         self.assertIn('L08Screen(pageID: id, state: state, params: params)', read(ROOT_FILE))
 
+    def test_the_last_play_paths_open_native_pages(self):
+        entry = read('App/MPParityDeepLinkEntry.swift')
+        self.assertIn('"pages/play/merchant/index": Row(page: home),', entry)
+        free = block(entry, '"subpackageMember/free-explore/index": Row(', ']),\n')
+        self.assertLess(free.index('page: "participation-detail", param: "id"'), free.index('page: "topic-detail"'))
+        score = block(entry, 'static func score(', '\n    }\n')
+        self.assertLess(score.index('query["activityId"]'), score.index('query["topicId"]'))
+        # `digits` takes only what is above zero, so activityId=0 falls through to the theme.
+        self.assertIn('value > 0, String(value) == raw else { return nil }', block(entry, 'static func digits(', '\n    }\n'))
+        for key in ('activityId', 'topicId'):
+            self.assertIn('params["%s"], let id = Int(raw), id > 0' % key, read('CheinUI/Sources/L19Games/L19GamesData.swift'))
+        self.assertIn('params["id"] ??', read('CheinUI/Sources/L17Topics/Topics.swift'))
+        self.assertIn('params["id"]', read('CheinUI/Sources/L12Passes/Catalog.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -366,7 +366,7 @@ extension QuestOutsidePage {
         "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
         "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
         "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
-        "pages/playkit/index/index", "pages/publishkit/index/index"
+        "pages/playkit/index/index", "pages/publishkit/index/index", "pages/play/merchant/index"
     ])
     /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
     /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).

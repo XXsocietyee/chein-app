@@ -135,8 +135,6 @@ class TableTests(unittest.TestCase):
         'subpackageMember/coupon/coupon': 'published-coupons has no live read',
         'subpackageMember/couponInfo/couponInfo': 'as coupon/coupon',
         'subpackageTools/capsule/index': 'no native page',
-        'pages/play/merchant/index': 'play',
-        'subpackageMember/free-explore/index': 'play', 'subpackageMember/orient-score/index': 'play',
     }
 
     def test_every_reviewed_player_page_is_in_the_table_or_has_a_reason(self):

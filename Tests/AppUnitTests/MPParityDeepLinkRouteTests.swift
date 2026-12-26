@@ -939,6 +939,13 @@ import XCTest
             ("subpackageRoam/official-route/index", ("official-routes", [:])),
             ("pages/playkit/index/index", ("home", [:])), ("pages/publishkit/index/index", ("home", [:])),
             ("pages/crop/index", ("profile-edit", [:])),
+            ("pages/play/merchant/index?nodeId=41", ("home", [:])),
+            ("subpackageMember/free-explore/index?registrationId=41&topicId=7", ("participation-detail", ["id": "41"])),
+            ("subpackageMember/free-explore/index?topicId=7", ("topic-detail", ["id": "7"])),
+            ("subpackageMember/free-explore/index", ("participation-list", [:])),
+            ("subpackageMember/orient-score/index?topicId=7&activityId=8", ("play-session", ["activityId": "8"])),
+            ("subpackageMember/orient-score/index?topicId=7&activityId=0", ("play-session", ["topicId": "7"])),
+            ("subpackageMember/orient-score/index?topicId=7", ("play-session", ["topicId": "7"])),
         ]
         for (path, expected) in cases {
             XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
@@ -949,6 +956,7 @@ import XCTest
         XCTAssertTrue(link("\(settle)?activityId=8&topicId=7&pub=1&ref=abc").map { $0 == ("activity-detail", ["id": "8"]) } ?? false)
         XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
         XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
+        XCTAssertTrue(tap("subpackageMember/orient-score/index?activityId=0") == ("participation-list", [:]))
         // A notification may carry the short team path; Core takes it as no link.
         XCTAssertTrue(tap("pages/team/detail?teamId=41") == ("team-detail", ["teamId": "41"]))
         // What the native page cannot take keeps the reviewed screen: a club's ticket card.

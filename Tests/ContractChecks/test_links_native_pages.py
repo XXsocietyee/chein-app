@@ -101,7 +101,7 @@ def handled_paths():
     rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
     paths = set(re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M))
     paths |= {'subpackageMember/order/order', 'pages/coop/invite-detail/index'}  # CheinSessionPage.orders, IslandRoutes
-    paths |= set(re.findall(r'static let (?:playPage|circlePage|challengePage) = "([^"]+)"', body))
+    paths |= set(re.findall(r'static let (?:playPage|circlePage|challengePage|scorePage) = "([^"]+)"', body))
     entry = read(ENTRY)
     paths |= set(re.findall(r'"([^"]+)": \.(?:home|roam|publish|club|mine)', block(entry, 'static let tabRoots: [String: RootTab] = [', ']')))
     intake = read(INTAKE)

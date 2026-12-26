@@ -245,6 +245,7 @@ enum NotificationTapPage {
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
+    static let scorePage = "subpackageMember/orient-score/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -578,6 +579,12 @@ enum NotificationTapPage {
         "subpackageP3/pages/badge-3d/index": Row(page: "p3-badge-wall"),
         // L03 official-route reads `id`.
         "subpackageRoam/official-route/index": Row(page: "official-routes", details: [Detail(key: "id", page: "official-route", param: "id")]),
+        // A shop stop opens inside play-session, never by itself: 首页.
+        "pages/play/merchant/index": Row(page: home),
+        // Free exploration: the sign-up (L12 participation-detail reads `id`), else the theme, else 我的参与.
+        "subpackageMember/free-explore/index": Row(page: "participation-list", details: [
+            Detail(key: "registrationId", page: "participation-detail", param: "id"),
+            Detail(key: "topicId", page: "topic-detail", param: "id")]),
         // The two placeholder galleries go to 首页; a cropping page without its picture, to the profile it belongs to.
         "pages/playkit/index/index": Row(page: home),
         "pages/publishkit/index/index": Row(page: home),
@@ -645,6 +652,7 @@ enum NotificationTapPage {
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
         if path == challengePage { return challenge(query) }
+        if path == scorePage { return score(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -752,6 +760,14 @@ enum NotificationTapPage {
         guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
         guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
+    }
+
+    /// The score of a city hunt: its play by the event, else by the theme (`L19RootParams`), else 我的参与. The mini-program
+    /// writes `activityId=0` for a theme's own play: that is no event.
+    static func score(_ query: [String: String]) -> CheinOpenRequest {
+        if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        return CheinOpenRequest(page: "participation-list")
     }
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.
