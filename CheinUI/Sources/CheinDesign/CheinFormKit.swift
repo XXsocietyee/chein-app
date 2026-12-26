@@ -368,52 +368,60 @@ public struct CheinTextField<Trailing: View>: View {
         return multiline ? 32 : CheinFormMetrics.valueTop + 7
     }
 
+    /// Beside a small action (粘贴) the accessibility sizes leave the value no room, so the action stands under it.
+    private var actionBelow: Bool {
+        typeSize.isAccessibilitySize && Trailing.self == Optional<CheinFieldAction>.self
+    }
+
     private var inset: CGFloat { compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
-            HStack(alignment: multiline ? .top : .center, spacing: 10) {
-                ZStack(alignment: floated || multiline ? .topLeading : .leading) {
-                    Text(label)
-                        .font(floated ? .chein(.footnote) : .chein(.body))
-                        .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if typeSize.isAccessibilitySize { labelHeight = $0 } }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
-                        .accessibilityHidden(true)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if let prefix, floated {
-                            Text(prefix)
-                                .font(.chein(.body, weight: keyboard == .decimal ? .semibold : .regular))
-                                .foregroundStyle(palette.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: multiline ? .top : .center, spacing: 10) {
+                    ZStack(alignment: floated || multiline ? .topLeading : .leading) {
+                        Text(label)
+                            .font(floated ? .chein(.footnote) : .chein(.body))
+                            .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if typeSize.isAccessibilitySize { labelHeight = $0 } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
+                            .accessibilityHidden(true)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if let prefix, floated {
+                                Text(prefix)
+                                    .font(.chein(.body, weight: keyboard == .decimal ? .semibold : .regular))
+                                    .foregroundStyle(palette.textPrimary)
+                            }
+                            input
                         }
-                        input
+                        .padding(.top, valueStart)
+                        .padding(.bottom, multiline ? 14 : 11)
+                        .opacity(floated ? 1 : 0.011)
                     }
-                    .padding(.top, valueStart)
-                    .padding(.bottom, multiline ? 14 : 11)
-                    .opacity(floated ? 1 : 0.011)
-                }
-                .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
-                // A password field has its show / hide button in this place.
-                if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
-                    Button {
-                        text = ""
-                    } label: {
-                        CheinClearGlyph()
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
+                    .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
+                    // A password field has its show / hide button in this place.
+                    if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
+                        Button {
+                            text = ""
+                        } label: {
+                            CheinClearGlyph()
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // The 44 pt target reaches past its 30 pt place in the row.
+                        .padding((30 - CheinHit.minimum) / 2)
+                        .padding(.trailing, -6)
+                        .padding(.top, multiline ? 14 : 0)
+                        .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
+                        .transition(.opacity)
                     }
-                    .buttonStyle(.plain)
-                    // The 44 pt target reaches past its 30 pt place in the row.
-                    .padding((30 - CheinHit.minimum) / 2)
-                    .padding(.trailing, -6)
-                    .padding(.top, multiline ? 14 : 0)
-                    .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
-                    .transition(.opacity)
+                    if !actionBelow { trailing }
                 }
-                trailing
+                if actionBelow { trailing.padding(.bottom, 11) }
             }
             .padding(.horizontal, inset)
             .modifier(CheinFieldFill(focused: isFocused, error: shownError != nil, multiline: multiline, onTap: { focus.wrappedValue = true }))

@@ -64,5 +64,13 @@ class FieldTargets(unittest.TestCase):
         self.assertLess(action.index("minHeight: CheinHit.minimum"), action.index(".buttonStyle("))
 
 
+class FieldAction(unittest.TestCase):
+    def test_the_action_leaves_the_line_of_the_value(self):
+        field = part("CheinDesign/CheinFormKit.swift", "public struct CheinTextField<")
+        self.assertIn("typeSize.isAccessibilitySize && Trailing.self == Optional<CheinFieldAction>.self", field)
+        self.assertIn("if !actionBelow { trailing }", field)
+        self.assertIn("if actionBelow { trailing", field)
+
+
 if __name__ == "__main__":
     unittest.main()
