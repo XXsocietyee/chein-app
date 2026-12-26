@@ -30,6 +30,7 @@ final class L01FrameLive: L01FrameData {
         guard session.isSignedIn else {
             do {
                 let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
+                // The directory carries no events: nothing is said about them.
                 let value = L01LiveClubs(recommended: listed.map { L01FrameLive.club($0, groups: [:]) }, joined: [], nearby: [])
                 return value.isEmpty ? .empty : .loaded(value)
             } catch {
@@ -39,8 +40,11 @@ final class L01FrameLive: L01FrameData {
         async let homeRead = try? session.clubHome()
         async let directoryRead = try? session.clubDirectory(name: nil)
         guard let home: ClubHome = await homeRead else { return .failed(message: "") }
-        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there.
-        let listed: [ClubRecord] = await directoryRead ?? []
+        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there. Without
+        // those either, 推荐 was not read: a failure, never 还没有俱乐部.
+        let directoryAnswer: [ClubRecord]? = await directoryRead
+        let recommendedRead = directoryAnswer != nil || !home.nearby.isEmpty
+        let listed: [ClubRecord] = directoryAnswer ?? []
         let directory: [ClubRecord] = listed.isEmpty ? home.nearby : listed
         var groups: [Int: Int] = [:]
         for event in home.events {
@@ -51,13 +55,17 @@ final class L01FrameLive: L01FrameData {
         for record in home.owned + home.joined where !seen.contains(record.id) {
             seen.insert(record.id)
             mine.append(record)
+            // The club home answers for the player's own clubs: no event there means 暂无活动.
+            if groups[record.id] == nil { groups[record.id] = 0 }
         }
         let value = L01LiveClubs(
             recommended: directory.map { L01FrameLive.club($0, groups: groups) },
             joined: mine.map { L01FrameLive.club($0, groups: groups) },
-            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) }
+            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) },
+            recommendedRead: recommendedRead
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return recommendedRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func club(_ record: ClubRecord, groups: [Int: Int]) -> L01LiveClub {
@@ -66,7 +74,7 @@ final class L01FrameLive: L01FrameData {
             name: record.name,
             city: nonempty(record.city) ?? "",
             members: max(record.memberCount, 0),
-            groups: groups[record.id] ?? 0,
+            groups: groups[record.id],
             free: !record.needsApproval,
             coverURL: nonempty(record.cover) ?? nonempty(record.logo)
         )
@@ -80,20 +88,37 @@ final class L01FrameLive: L01FrameData {
     }
 
     func l01Posts() async -> CheinLoad<[L01LivePost]> {
+        switch await l01PostsPage(after: nil) {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let page): return page.rows.isEmpty ? .empty : .loaded(page.rows)
+        }
+    }
+
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
         guard let session else { return .failed(message: "") }
         let reader = session.squareReader
         guard reader.isConfigured else { return .failed(message: "") }
         let page: SquareFeedPage
         do {
-            page = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: nil)
+            page = try await reader.squareFeed(query: SquareQuery(mode: .latest),
+                                               cursor: cursor.map { SquareCursor(id: $0.id, score: $0.score) })
         } catch {
             return .failed(message: session.account == nil && Self.needsSignIn(error) ? L01LiveFail.signedOut : "")
         }
         let viewer: Int? = session.account?.id
+        var seen: Set<Int> = []
         let posts: [L01LivePost] = page.items
-            .filter { !$0.showsSelfOnlyRejection }
+            .filter { !$0.showsSelfOnlyRejection && seen.insert($0.id).inserted }
             .map { L01FrameLive.livePost($0, viewer: viewer) }
-        return posts.isEmpty ? .empty : .loaded(posts)
+        // A cursor that does not move would read the same page for ever: the feed ends there.
+        var next: L01PostsCursor?
+        if page.hasMore, let raw = page.nextCursor, raw.id > 0 {
+            let found = L01PostsCursor(id: raw.id, score: raw.score)
+            if found != cursor { next = found }
+        }
+        return posts.isEmpty && next == nil ? .empty : .loaded(L01LivePostsPage(rows: posts, next: next))
     }
 
     private static func livePost(_ post: SquarePost, viewer: Int?) -> L01LivePost {
@@ -127,17 +152,23 @@ final class L01FrameLive: L01FrameData {
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
         let squareReader = session.squareReader
         let controller: ProfileAuthorPostsRefreshController
-        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed {
+        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed, retained.pagination.hasLoadedPage {
             controller = retained
             await controller.loadMore(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         } else {
-            ownPostsFeed?.retire()
             controller = ProfileAuthorPostsRefreshController()
-            ownPostsFeed = controller
-            ownPostsFeedOwner = owner
             await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+            // Only a first page that came back takes over: after a failed pull the shown list keeps its next page.
+            if controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner {
+                ownPostsFeed?.retire()
+                ownPostsFeed = controller
+                ownPostsFeedOwner = owner
+            }
         }
-        guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
+        // No page (a read the session cut off leaves no error): not read, never 还没有帖文.
+        guard controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner else {
+            return .failed(message: "")
+        }
         let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }
@@ -152,14 +183,17 @@ final class L01FrameLive: L01FrameData {
         async let playsRead = try? session.discoveryPlayTemplates(keyword: "", packType: .single)
         async let categoriesRead = try? session.discoveryCategories(type: 4)
         guard let topics: [DiscoveryTopicTemplate] = await topicsRead else { return .failed(message: "") }
-        let plays: [DiscoveryPlayTemplate] = await playsRead ?? []
+        let playsAnswer: [DiscoveryPlayTemplate]? = await playsRead
+        let plays: [DiscoveryPlayTemplate] = playsAnswer ?? []
         let categories: [DiscoveryCategory] = await categoriesRead ?? []
         let value = L01LiveTemplates(
             themes: topics.map(L01FrameLive.theme),
             games: plays.map(L01FrameLive.game),
-            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) }
+            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) },
+            gamesRead: playsAnswer != nil
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return value.gamesRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func theme(_ item: DiscoveryTopicTemplate) -> L01LiveTemplate {
@@ -364,7 +398,13 @@ final class L01FrameLive: L01FrameData {
     private func unreadMessages(_ session: AppSession) async -> Int? {
         let inbox: MessagingSessionReader = session.messagingReader
         guard inbox.isConfigured, let rows = try? await inbox.messagingConversations() else { return nil }
-        return rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+        return Self.unreadTotal(rows)
+    }
+
+    /// The bell counts what 通知 lists (`L02DiscoverLive.notices`): a conversation of a kind the app does not know has no
+    /// row there, so its unread messages could never be read away.
+    static func unreadTotal(_ rows: [MessagingConversation]) -> Int {
+        rows.filter { $0.kind != .unknown }.reduce(0) { $0 + max(0, $1.unread ?? 0) }
     }
 
     private func usableTickets(_ session: AppSession) async -> Int? {
@@ -499,7 +539,9 @@ final class L01FrameLive: L01FrameData {
             pointsRank: rank,
             badgeCount: lit,
             orders: orders,
-            stamps: stamps
+            stamps: stamps,
+            rankRead: read.growth?.rank.value != nil,
+            aboutRead: profile != nil
         ))
     }
 

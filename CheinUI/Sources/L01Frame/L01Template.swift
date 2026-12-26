@@ -63,10 +63,10 @@ struct TemplateRoot: View {
         return Array(L01Fixtures.topics.prefix(3))
     }
 
-    /// `keepOnFailure`: a pull to refresh keeps the shown templates when the new read fails (`L01PullKeep`).
-    @discardableResult
+    /// A pull, or coming back from a pushed page, keeps the shown templates when the new read fails (`L01PullKeep`).
     /// true: it came back; false: it failed; nil: cancelled (page left), nothing is said.
-    private func load(keepOnFailure: Bool = false) async -> Bool? {
+    @discardableResult
+    private func load() async -> Bool? {
         guard let provider = L01Live.provider else {
             live = nil
             return true
@@ -74,7 +74,7 @@ struct TemplateRoot: View {
         if live == nil { live = .loading }
         let result = await provider.l01Templates()
         guard !Task.isCancelled else { return nil }
-        if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
+        if L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
         case .loaded, .empty: return true
@@ -114,7 +114,7 @@ struct TemplateRoot: View {
     private func pullRefresh() async {
         if live != nil {
             // Native behaviour 7: a failed read keeps the shown templates and says so once; 已刷新 only when it came back.
-            guard let cameBack = await load(keepOnFailure: true) else { return }
+            guard let cameBack = await load() else { return }
             if !cameBack {
                 if case .failed? = live { return }
                 session.toast(L01PullKeep.refreshFailed)
@@ -240,7 +240,10 @@ struct TemplateRoot: View {
             title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
-        ) { reloads += 1 }
+        ) {
+            live = .loading
+            reloads += 1
+        }
     }
 
     // MARK: featured stamps (`.a1-feat`)
@@ -287,9 +290,7 @@ struct TemplateRoot: View {
         }
     }
 
-    private func tagMeta(_ topic: L01Fixtures.Topic) -> String {
-        "\(topic.tag.text(lang)) · \(topic.meta.text(lang))"
-    }
+    private func tagMeta(_ topic: L01Fixtures.Topic) -> String { L01TemplateCard.line(tag: topic.tag.text(lang), meta: topic.meta.text(lang)) }
 
     // MARK: chips + lists
 
@@ -366,7 +367,9 @@ struct TemplateRoot: View {
     private var gameList: some View {
         let games = gameRows
         return VStack(alignment: .leading, spacing: 0) {
-            if games.isEmpty {
+            if games.isEmpty && loaded?.gamesRead == false {
+                liveFailed
+            } else if games.isEmpty {
                 filterEmpty
             } else {
                 section(CheinCopy(zh: "全部玩法", en: "All games"), games, theme: false, more: false)
@@ -432,6 +435,10 @@ enum L01TplTone {
 /// (`topic-preview` vs `templatedetail`). Passing the live id into `template-detail` for a 主题
 /// card loads `/api/template/info` with a topic id and fails.
 enum L01TemplateCard {
+    /// `tag · meta`; a live template without a game count or a length has no meta, so no dot stands alone.
+    static func line(tag: String, meta: String) -> String {
+        [tag, meta].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
     static func detailPage(theme: Bool) -> String {
         theme ? "topic-template-detail" : "template-detail"
     }
@@ -769,6 +776,7 @@ struct L01TplStateBox: View {
 struct L01TplSkeleton: View {
     enum Kind { case cards, profile }
     let kind: Kind
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -794,7 +802,7 @@ struct L01TplSkeleton: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 }
 
