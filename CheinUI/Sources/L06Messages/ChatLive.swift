@@ -22,6 +22,11 @@ extension L06ChatView {
         return "\(live.conversationID)"
     }
 
+    var liveReportKey: String? {
+        guard live.isOn, isSystem, live.phase == .ready else { return nil }
+        return "\(live.conversationID)-\(reportReads)"
+    }
+
     func liveLayer(_ page: some View) -> some View {
         page
             .task(id: livePollKey) {
@@ -41,7 +46,15 @@ extension L06ChatView {
             .onChange(of: live.pendingPoll) { _, waiting in
                 if waiting == nil, pollForm?.pending != nil { pollForm = nil }
             }
-            .onAppear { live.setOnScreen(true) }
+            // The system chat's 我的举报 count, read again on every show (also back from report-list).
+            .task(id: liveReportKey) {
+                guard liveReportKey != nil else { return }
+                await live.readReportUnread()
+            }
+            .onAppear {
+                live.setOnScreen(true)
+                reportReads += 1
+            }
             .onDisappear { live.setOnScreen(false) }
     }
 
@@ -221,9 +234,12 @@ extension L06ChatView {
             }
             session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: items)
         case .route, .card:
+            // FN F-im row 49: opening an official notice's card counts its click, as the mini-program does.
             if let target = bubble.opens {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
                 openTarget(target)
             } else if let topic = bubble.topicID {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
                 session.go("topic-detail", context: ["topic": topic], zoom: true)
             }
         default:
@@ -481,7 +497,9 @@ extension L06ChatView {
         session.ask(CheinCopy(zh: "隐藏这个会话？", en: "Hide this chat?"), message: CheinCopy(zh: "有新消息时会重新出现在消息列表。", en: "It will reappear in your message list when there's a new message."), confirm: CheinCopy(zh: "隐藏", en: "Hide")) {
             Task { @MainActor in
                 let outcome = await live.hide()
-                if outcome == .done { session.back() }
+                // LATE L06-1: the answer can come after the player left this chat and opened another one; only the
+                // chat that was hidden closes, never the one on screen now.
+                if outcome == .done && live.onScreen { session.back() }
                 liveOutcome(outcome, done: CheinCopy(zh: "已隐藏会话", en: "Chat hidden"), failed: CheinCopy(zh: "没有隐藏", en: "Couldn't hide"))
             }
         }

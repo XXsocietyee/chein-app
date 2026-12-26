@@ -85,6 +85,10 @@ private final class FakeChatData: U3ChatLiveData {
     }
     func setBlocked(_ blocked: Bool, conversationID: Int) async -> U3ChatLiveOutcome { .done }
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
+    private(set) var noticeClicks: [Int] = []
+    func noticeOpened(broadcastID: Int) async { noticeClicks.append(broadcastID) }
+    var unreadReports: Int?
+    func reportUnread() async -> Int? { unreadReports }
     var pollAnswers: [U3ChatLivePoll?] = []
     private(set) var pollReadCount = 0
     func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
@@ -1524,4 +1528,42 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     let numberOnly = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 5)
     #expect(U3ChatLiveStore.nextStep(numberOnly) == CheinCopy(zh: "任务编号 5", en: "Task no. 5"))
     #expect(U3ChatLiveStore.nextStep(U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 0)) == nil)
+}
+
+// chat2-1226 (FN F-im row 49): opening an official notice's card counts one click for its `bcId`, nothing else does.
+@MainActor
+@Test func aNoticeCardCarriesItsBroadcastAndCountsWhenOpened() async {
+    let card = U3ChatLiveCard(kind: .other, title: "活动变更", lines: [], topicID: nil, target: .activity(5), broadcastID: 91)
+    let notice = U3ChatLiveMessage(id: 70, sender: peer, body: .card(card), sentAt: nil)
+    #expect(U3ChatLiveStore.bubble(notice, conversationID: 7, kind: .direct).noticeID == 91)
+    let plain = U3ChatLiveCard(kind: .other, title: "活动变更", lines: [], topicID: nil, target: .activity(5))
+    #expect(U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 71, sender: peer, body: .card(plain), sentAt: nil), conversationID: 7, kind: .direct).noticeID == nil)
+    #expect(U3ChatLiveCard(kind: .other, title: "x", lines: [], topicID: nil, broadcastID: 0).broadcastID == nil)
+
+    let data = FakeChatData()
+    data.latestPages = [page([notice])]
+    let (store, _) = await openStore(data)
+    store.noticeOpened(91)
+    for _ in 0..<5 { await Task.yield() }
+    #expect(data.noticeClicks == [91])
+    store.noticeOpened(0)
+    for _ in 0..<5 { await Task.yield() }
+    #expect(data.noticeClicks == [91])
+}
+
+// chat2-1226 (FN F-im row 22): 我的举报 shows the server's count of new report updates, and no figure without one.
+@MainActor
+@Test func theReportEntryShowsTheServerCountOnly() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "通知")])]
+    let (store, _) = await openStore(data)
+    #expect(store.reportUnread == nil)
+    data.unreadReports = 3
+    await store.readReportUnread()
+    #expect(store.reportUnread == 3)
+    data.unreadReports = nil
+    await store.readReportUnread()
+    #expect(store.reportUnread == nil)
+    #expect(L06ChatView.reportLabel(nil) == CheinCopy(zh: "我的举报", en: "My reports"))
+    #expect(L06ChatView.reportLabel(2) == CheinCopy(zh: "我的举报，2 条新进度", en: "My reports, 2 new updates"))
 }
