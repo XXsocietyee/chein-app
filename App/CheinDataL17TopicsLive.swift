@@ -211,6 +211,113 @@ import L17Topics
     }
 }
 
+/// topic-detail 评价 (TopicReviews.swift) and stop places (TopicStopMap.swift), with the old screen's code:
+/// - list: `api/comment/list` owner_type 1 (`TopicReviewListClient.fields` / `.decode`, as `topicAllReviewsReader`), by page;
+/// - 发布评价: `session.contextualReviews` (`ContextualReviewCoordinator`, `api/comment/add`, one request id per draft,
+///   a lost answer stays locked), as `ContextualReviewComposer`;
+/// - photos: `PlayerContentImageUploader` (`api/common/uploadOSS`), as the review composer's photo row;
+/// - a stop's point: the theme's last `topicDetail`, only for a chapter `chapterReadable` lets this player read.
+/// Each control is offered only where `RegionalConfiguration.showsRoute` offers its route (none in the US build).
+extension L17TopicsLive: L17TopicReviewsData, L17TopicStopMapData {
+    private static let reviewPageSize = 20
+
+    private func showsReviewRoute(_ path: String) -> Bool {
+        session?.regionalConfiguration?.showsRoute(path) == true
+    }
+
+    var l17ReviewsOpen: Bool {
+        session?.regionalConfiguration?.apiConfiguration != nil && showsReviewRoute("/" + TopicReviewListClient.path)
+    }
+
+    func l17ReviewWriteOpen(topicID: Int) -> Bool {
+        guard topicID > 0, showsReviewRoute("/api/comment/add"), let host: ContextualReviewHost = session?.contextualReviews else { return false }
+        return host.coordinator(.topic(topicID)).writer.isConfigured
+    }
+
+    var l17ReviewPhotosOpen: Bool {
+        showsReviewRoute("/api/common/uploadOSS") && session?.makePlayerContentImageUploader() != nil
+    }
+
+    func l17ReviewSummary(topicID: Int) -> L17LiveReviewSummary? {
+        guard let detail: TopicDetail = details[topicID] else { return nil }
+        return L17LiveReviewSummary(average: detail.reviews.averageRating, count: detail.reviews.commentCount)
+    }
+
+    func l17Reviews(topicID: Int, page: Int) async -> CheinLoad<L17LiveReviewPage> {
+        guard let session, topicID > 0, page > 0, l17ReviewsOpen,
+              let configuration: APIConfiguration = session.regionalConfiguration?.apiConfiguration else { return .failed(message: "unavailable") }
+        var fields: [String: String] = TopicReviewListClient.fields(topicID: topicID)
+        fields["pageNum"] = String(page)
+        fields["pageSize"] = String(Self.reviewPageSize)
+        let token: String? = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
+        let url: URL = configuration.baseURL.appendingPathComponent(TopicReviewListClient.path)
+        guard let request: URLRequest = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token) else {
+            return .failed(message: "unavailable")
+        }
+        let transport: any HTTPTransport = session.runtimeHTTPTransport
+        let data: Data
+        let status: Int
+        do { (data, status) = try await transport.send(request) } catch { return .failed(message: "network") }
+        guard (200..<300).contains(status) else { return .failed(message: "unavailable") }
+        guard case .loaded(let rows) = TopicReviewListClient.decode(data) else { return .failed(message: "unavailable") }
+        let reviews: [L17LiveReview] = rows.enumerated().map { index, row in L17TopicsLiveFormat.review(row, page: page, index: index) }
+        if reviews.isEmpty && page == 1 { return .empty }
+        return .loaded(L17LiveReviewPage(reviews: reviews, more: rows.count >= Self.reviewPageSize))
+    }
+
+    func l17PostReview(topicID: Int, rating: Int, text: String, photos: [String]) async -> L17ReviewWriteResult {
+        guard let session, session.isSignedIn else { return .signIn }
+        guard topicID > 0, showsReviewRoute("/api/comment/add"), let host: ContextualReviewHost = session.contextualReviews else { return .unavailable }
+        let owner: ContextualReviewCoordinator = host.coordinator(.topic(topicID))
+        guard owner.writer.isConfigured else { return .unavailable }
+        guard let expected: ContextualReviewSession = owner.writer.session else { return .signIn }
+        guard owner.canSubmit else {
+            switch owner.state {
+            case .unknown: return .unconfirmed
+            case .acknowledged: return .already
+            default: return .unavailable
+            }
+        }
+        var draft = ContextualReviewDraft(rating: rating, contents: text)
+        draft.imageURLs = Array(photos.prefix(9))
+        guard draft.isValid else { return .refused }
+        await owner.submit(draft, expected: expected)
+        guard owner.writer.session == expected else { return .unconfirmed }
+        switch owner.state {
+        case .acknowledged: return .posted
+        case .rejected, .notSent: return .refused
+        case .unknown, .idle, .submitting: return .unconfirmed
+        }
+    }
+
+    func l17UploadReviewPhoto(_ data: Data) async -> L17ReviewPhotoResult {
+        guard let session, session.isSignedIn, let account: Int = session.account?.id else { return .signIn }
+        guard l17ReviewPhotosOpen, let uploader: PlayerContentImageUploader = session.makePlayerContentImageUploader(),
+              let jpeg: Data = PlayerContentImageUploader.jpeg(from: data) else { return .failed }
+        do {
+            let url: String = try await uploader.upload(jpeg: jpeg)
+            guard session.account?.id == account else { return .failed }
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signIn
+        } catch {
+            return .failed
+        }
+    }
+
+    func l17StopPlace(topicID: Int, nodeID: Int) -> L17LiveStopPlace? {
+        guard nodeID > 0, let detail: TopicDetail = details[topicID] else { return nil }
+        for (index, chapter) in detail.chapters.enumerated() {
+            guard let node: TopicNode = chapter.nodes.first(where: { $0.id == nodeID }) else { continue }
+            // A chapter the server keeps from this player keeps its stops' places too.
+            guard detail.chapterReadable(at: index), let latitude = node.latitude, let longitude = node.longitude else { return nil }
+            return L17LiveStopPlace(nodeID: node.id, name: L17TopicsLiveFormat.trimmed(node.name),
+                                    address: L17TopicsLiveFormat.trimmed(node.address), latitude: latitude, longitude: longitude)
+        }
+        return nil
+    }
+}
+
 extension L17TopicsLive {
     // MARK: my-projects
 
@@ -709,6 +816,15 @@ enum L17TopicsLiveFormat {
 
     static func trimmed(_ value: String?) -> String {
         (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// One `api/comment/list` row for topic-detail 评价. A row without a server id gets a page-local id and no report.
+    static func review(_ row: TopicReview, page: Int, index: Int) -> L17LiveReview {
+        let id: String = row.id.map { "c\($0)" } ?? "p\(page)-\(index)"
+        let when: String = String(trimmed(row.createTime).prefix(10))
+        return L17LiveReview(id: id, commentID: row.id, author: trimmed(row.authorName), when: when, rating: row.rating ?? 0,
+                             verified: row.verified, text: trimmed(row.displayText), spoiler: row.isSpoiler,
+                             photos: row.photos.filter { $0.hasPrefix("https://") })
     }
 
     static func project(_ row: CreatorContentProject, zone: TimeZone = .current) -> L17LiveProject {
