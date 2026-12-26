@@ -91,5 +91,38 @@ class ReportTests(unittest.TestCase):
         self.assertIn('.minimumScaleFactor(0.5)', numbers)
 
 
+class SharedPartTests(unittest.TestCase):
+    chrome = code(LANE + 'Chrome.swift')
+
+    def test_row_and_link_measures(self):
+        cell = self.chrome.split('struct L05Cell: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.padding(.horizontal, CheinSpace.side + 2)\n        .padding(.vertical, CheinRadius.s)', cell)
+        link = self.chrome.split('struct L05LinkButton: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('style: .subhead', link)
+        self.assertIn('minHeight: CheinSpace.hit', link)
+
+    def test_a_failure_never_feels_like_a_success(self):
+        for page in ('JourneySettleLive', 'JourneySeatsLive', 'JourneyPromo'):
+            text = code(LANE + page + '.swift')
+            self.assertIn('.l05Toast($toast, haptic: nil)', text, page)
+            self.assertIn('.cheinHaptic(.warning, trigger: warnings)', text, page)
+        self.assertIn('.l05Toast($toast, haptic: isLive ? .warning : .success)', code(LANE + 'JourneyReport.swift'))
+        refresh = body(code(LANE + 'JourneyPromo.swift'), 'private func refresh() async {')
+        self.assertIn('warnings += 1', refresh)
+
+    def test_reduce_motion_draws_the_tiles_at_once(self):
+        rise = code(LANE + 'InviteKit.swift').split('struct L05InvRise: ViewModifier {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('!active || on || reduceMotion', rise)
+        self.assertIn('guard active, !reduceMotion else { return }', rise)
+
+    def test_one_english_for_one_sentence(self):
+        for page in ('JourneySettle', 'JourneySettleLive'):
+            text = code(LANE + page + '.swift')
+            self.assertNotIn('en: "Log in', text, page)
+            self.assertNotIn('Reviews and sharing', text, page)
+        # 待确认 and 待核算 are two rows of one list.
+        self.assertNotIn('zh: "待核算", en: "Pending"', code(LANE + 'JourneyPromo.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()

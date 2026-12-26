@@ -159,7 +159,7 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CheinSpace.side)""", text)
+        .padding(.horizontal, CheinSpace.side + 2)""", text)
 
     def test_xmas_city_card_says_lit_count(self) -> None:
         text = read(L05 / "JourneyXmas.swift")

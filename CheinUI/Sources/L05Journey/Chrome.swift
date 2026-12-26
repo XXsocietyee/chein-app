@@ -222,16 +222,20 @@ struct L05Section: View {
 }
 
 struct L05Group<Content: View>: View {
+    /// `.group{padding:6px 0}` round its `.cell` rows; 0 where the content brings its own.
+    var inset: CGFloat = 0
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) { content() }
+            .padding(.vertical, inset)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.cardGap)
     }
 }
 
+/// `.cell{padding:12px 18px;min-height:62px}`: title 17 medium, line under it 15 (3 px below), value 15.
 struct L05Cell: View {
     let title: CheinCopy
     var subtitle: CheinCopy? = nil
@@ -250,7 +254,7 @@ struct L05Cell: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
         let row = HStack(alignment: .center, spacing: CheinRadius.s) {
             pair {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: 3) {
                     L05Text(copy: title, style: .body, weight: .medium)
                     if let subtitle {
                         L05Text(copy: subtitle, style: .subhead, color: CheinColor.textTertiary)
@@ -275,7 +279,8 @@ struct L05Cell: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .contentShape(Rectangle())
 
@@ -310,8 +315,8 @@ struct L05Pill: View {
             color: emphasis ? CheinColor.warning : CheinColor.textPrimary,
             align: .center
         )
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, 5)
         .background(
             emphasis ? CheinColor.warning.opacity(0.18) : CheinColor.secondaryFill,
             in: Capsule()
@@ -589,8 +594,10 @@ struct L05CTA<Content: View>: View {
     }
 }
 
+/// `.link`: 15 px regular text without a ground.
 struct L05LinkButton: View {
     let title: CheinCopy
+    var weight: Font.Weight = .regular
     var danger: Bool = false
     var action: () -> Void
 
@@ -598,8 +605,8 @@ struct L05LinkButton: View {
         L05HitButton(action: action) {
             L05Text(
                 copy: title,
-                style: .body,
-                weight: .semibold,
+                style: .subhead,
+                weight: weight,
                 color: danger ? CheinColor.destructive : CheinColor.textSecondary,
                 align: .center
             )
@@ -896,6 +903,7 @@ struct L05SheetClose: View {
 
 struct L05ToastOverlay: ViewModifier {
     @Binding var message: CheinCopy?
+    let haptic: CheinHaptic?
     @Environment(\.cheinLang) private var lang
     @State private var tick = 0
 
@@ -918,8 +926,8 @@ struct L05ToastOverlay: ViewModifier {
                     .buttonStyle(L05PressStyle())
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.sectionTop)
-                    .cheinHaptic(.success, trigger: tick)
-                    .onAppear { tick += 1 }
+                    .cheinHaptic(haptic ?? .success, trigger: tick)
+                    .onAppear { if haptic != nil { tick += 1 } }
                 }
             }
             .animation(CheinMotion.glass, value: message?.zh)
@@ -932,8 +940,9 @@ struct L05ToastOverlay: ViewModifier {
 }
 
 extension View {
-    func l05Toast(_ message: Binding<CheinCopy?>) -> some View {
-        modifier(L05ToastOverlay(message: message))
+    /// `haptic`: nil on a page that also says failures in its toast and feels each result itself (success or warning).
+    func l05Toast(_ message: Binding<CheinCopy?>, haptic: CheinHaptic? = .success) -> some View {
+        modifier(L05ToastOverlay(message: message, haptic: haptic))
     }
 
     func l05Detent(full: Bool) -> some View {
