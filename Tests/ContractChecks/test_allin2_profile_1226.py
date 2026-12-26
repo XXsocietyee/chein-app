@@ -43,5 +43,14 @@ class FollowListLoadMore(unittest.TestCase):
         self.assertLess(more.index("guard read == listRead else { return }"), more.index("liveLoadingMore = false"))
 
 
+class RefusalInEnglish(unittest.TestCase):
+    def test_a_chinese_reason_has_an_english_line_of_our_own(self) -> None:
+        text = read(L15 / "L15AccountProfileData.swift")
+        copy = func_body(text, "static func copy(_ result: L15AWriteResult)")
+        self.assertNotIn("C(message, message)", copy)
+        self.assertEqual(copy.count("serverCopy(message, or:"), 2)
+        self.assertIn("return C(message, chinese ? own.en : message)", func_body(text, "static func serverCopy("))
+
+
 if __name__ == "__main__":
     unittest.main()

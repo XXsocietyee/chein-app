@@ -271,15 +271,22 @@ enum L15ALive {
         case .done: return C("已完成", "Done")
         case .signedOut: return C("请先登录", "Sign in first")
         case .rejected(let message):
-            if let message, !message.isEmpty { return C(message, message) }
-            return C("没有通过，请检查后重试", "Not accepted. Check and try again")
+            return serverCopy(message, or: C("没有通过，请检查后重试", "Not accepted. Check and try again"))
         case .nameRefused(let taken, let message):
             if taken { return C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another") }
-            if let message, !message.isEmpty { return C(message, message) }
-            return C("昵称不符合规则", "This nickname doesn't meet the rules.")
+            return serverCopy(message, or: C("昵称不符合规则", "This nickname doesn't meet the rules."))
         case .notSent: return C("没有发送，请稍后重试", "Not sent. Try again in a moment")
         case .unknown: return C("结果未确认，请刷新后查看", "Result not confirmed. Refresh to check")
         }
+    }
+
+    /// The server explains a refusal in Chinese. The English page shows its own line then, never the Chinese one.
+    static func serverCopy(_ message: String?, or own: CheinCopy) -> CheinCopy {
+        guard let message, !message.isEmpty else { return own }
+        let chinese: Bool = message.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return C(message, chinese ? own.en : message)
     }
 }
 
