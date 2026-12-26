@@ -2847,7 +2847,7 @@ private struct EditorGameSettings: View {
         switch draft.game {
         case "qaText":
             labeled(CheinCopy(zh: "问题", en: "Question"), required: true) { EditorBox(text: text(\.q, 0, "finish"), placeholder: CheinCopy(zh: "例如：这座桥建于哪一年？", en: "e.g. In what year was this bridge built?"), label: CheinCopy(zh: "问题", en: "Question")) }
-            labeled(CheinCopy(zh: "正确答案", en: "Correct answer"), required: true) { EditorBox(text: text(\.a, 0, "finish"), placeholder: CheinCopy(zh: "可填多个，用、分隔", en: "Enter multiple, separated by 、"), label: CheinCopy(zh: "正确答案", en: "Correct answer")) }
+            labeled(CheinCopy(zh: "正确答案", en: "Correct answer"), required: true) { EditorBox(text: text(\.a, 0, "finish"), placeholder: CheinCopy(zh: "可填多个，用、分隔", en: "Several answers allowed, separated by commas"), label: CheinCopy(zh: "正确答案", en: "Correct answer")) }
         case "qaPick", "blindTaste", "predict":
             labeled(CheinCopy(zh: "问题", en: "Question"), required: true) { EditorBox(text: text(\.q, 0, "finish"), placeholder: CheinCopy(zh: "例如：石碑上的图案象征什么？", en: "e.g. What does the pattern on the stele symbolize?"), label: CheinCopy(zh: "问题", en: "Question")) }
             L18Label(copy: CheinCopy(zh: "选项 · 点圆圈设为正确答案", en: "Options · Tap the circle to mark the correct answer"), style: .footnote, color: CheinColor.textSecondary)
