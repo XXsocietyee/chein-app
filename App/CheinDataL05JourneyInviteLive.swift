@@ -96,6 +96,8 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes. Sign-out or a switch to another account empties the
     /// slot; a guest who signs in (or a session restored after the link arrived) keeps what the link left.
     static func accountChanged(from old: Int?, to new: Int?) {
+        // 本局战报 has the same cold start: a report link read before the account is back.
+        L05JourneyReportLive.accountChanged()
         guard let invite = CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive else { return }
         if let new { invite.keepClaims(for: new) }
         if old == nil, let new {

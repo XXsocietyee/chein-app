@@ -275,6 +275,10 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
     /// The signed-in account id, nil when signed out. A loaded report for another account is never shown.
     var journeyReportAccount: String? { get }
 
+    /// Counts the changes of the signed-in account; read in the page's body (Observation). A report link can open the
+    /// app before the saved sign-in is back: the page then stands on 登录后查看战报 and reads again when it changes.
+    var journeyReportAccountEpoch: Int { get }
+
     /// The head: result, numbers, rows and the stop list. `.failed(message:)` carries a `JourneyReportFailure`.
     func journeyReport(_ ask: JourneyReportAsk) async -> CheinLoad<JourneyReportLive>
 
@@ -286,6 +290,11 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
 
     /// One nearby route, or nil (feature off, nothing open, failed). Called only for a finished run.
     func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby?
+}
+
+public extension JourneyReportData {
+    /// A provider whose account never changes while a page is open (samples, tests).
+    var journeyReportAccountEpoch: Int { 0 }
 }
 
 // MARK: - Mapping (live values → the page's own models)

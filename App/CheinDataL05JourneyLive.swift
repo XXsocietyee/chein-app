@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UIKit
 import CheinRoute
 import L05Journey
@@ -333,8 +334,10 @@ extension L05JourneyReportLive {
 /// - nearby: `finishNearbyRouteEnabled` + `ProductionPlayFinishRouteReader` + `PlayFinishRouteCard.pick`
 ///   (as `SessionPlayRuntimeView.mountTeamAndFinish`).
 /// Read only: no write, no new endpoint. Every value the server does not send stays nil.
-@MainActor final class L05JourneyReportLive: JourneyReportData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L05JourneyReportLive: JourneyReportData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, signed out).
+    private(set) var journeyReportAccountEpoch = 0
 
     init(session: AppSession) {
         self.session = session
@@ -345,6 +348,11 @@ extension L05JourneyReportLive {
         guard let session, let token = session.token, AuthRequestBuilder.isValidToken(token),
               let account = session.account else { return nil }
         return String(account.id)
+    }
+
+    /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(JourneyReportData.self) as? L05JourneyReportLive)?.journeyReportAccountEpoch += 1
     }
 
     private func scope(_ ask: JourneyReportAsk) -> JourneyRunScope {
@@ -379,6 +387,8 @@ extension L05JourneyReportLive {
             let finishedAt = PostGameRunReport.decode(envelope.dataJSON)?.completedAt
             return .loaded(Self.head(report, account: account, shareURL: share, finishedAt: finishedAt))
         case .auth:
+            // The server ended this sign-in: it expires here as elsewhere, so 登录 can sign in again.
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: token)
             return .failed(message: JourneyReportFailure.signedOut.rawValue)
         case .missing:
             return .failed(message: JourneyReportFailure.missing.rawValue)

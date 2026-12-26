@@ -353,6 +353,7 @@ struct JourneyReportPage: View {
         .task(id: walkingKey) { await loadWalking() }
         .task(id: live.loadKey(JourneyReportAsk.from(params))) { await loadLive() }
         .onAppear { dropForeignAccount() }
+        .onChange(of: provider?.journeyReportAccountEpoch ?? 0) { _, _ in dropForeignAccount() }
     }
 
     // MARK: Live data
@@ -377,7 +378,11 @@ struct JourneyReportPage: View {
         live = JourneyReportLiveState(reload: live.reload)
         state = "loading"
         let head = await provider.journeyReport(ask)
-        guard !Task.isCancelled, provider.journeyReportAccount == account else { return }
+        guard !Task.isCancelled else { return }
+        guard provider.journeyReportAccount == account else {
+            accountLeft(provider)
+            return
+        }
         switch head {
         case .loaded(let value) where value.account == account:
             live.report = value
@@ -463,6 +468,13 @@ struct JourneyReportPage: View {
             live.memory = JourneyReportLiveState.Memory(load)
             live.route = JourneyReportLiveMapping.route(report: value, play: live.play, memory: live.memory.value)
         }
+    }
+
+    /// The account ended or changed while the head was read: that answer is not shown, and the page never stays on
+    /// 加载中. Signed out shows 登录; another account reads the run again.
+    private func accountLeft(_ provider: JourneyReportData) {
+        live = JourneyReportLiveState(reload: live.reload)
+        if provider.journeyReportAccount == nil { state = JourneyReportFailure.signedOut.rawValue } else { reloadLive() }
     }
 
     /// Signed out or switched account while the page was away: drop what was read and read again.
