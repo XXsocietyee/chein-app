@@ -28,6 +28,14 @@ import QuestifyCore
     /// Distance and settlement facts frozen before the controller clears the record on archive.
     private var lastDistanceMeters: Double = 0
     private var lastPlaceCount = 0
+    /// What the results show and the recorder forgets when it archives the walk; all of one walk (`lastKey`).
+    private var lastKey: String?
+    private var lastStart: Date?
+    private var lastElapsed: Int?
+    private var lastTiles: Int?
+    private var lastTrack: [RoamHistoryPoint] = []
+    /// The places this walk checked in at, in that order. Kept: the nearby list moves on with the player.
+    private var stamps: [L03WalkStamp] = []
     private var uploadedSessions: Set<Int> = []
     private var publishedSessions: Set<Int> = []
     /// The settled walk whose results a walk page has shown.
@@ -82,8 +90,18 @@ import QuestifyCore
         startedKey = nil
         lastDistanceMeters = 0
         lastPlaceCount = 0
+        forgetFacts()
         visitors = [:]
         visitorsAsked = []
+    }
+
+    private func forgetFacts() {
+        lastKey = nil
+        lastStart = nil
+        lastElapsed = nil
+        lastTiles = nil
+        lastTrack = []
+        stamps = []
     }
 
     var purposeAccepted: Bool { UserDefaults.standard.bool(forKey: Self.purposeKey) }
@@ -133,7 +151,7 @@ import QuestifyCore
 
     private func changed() {
         if let owner = controller {
-            if let record = owner.record { keep(record) }
+            if let record = owner.record { keep(record, owner) }
             if owner.phase == .finished { settled(owner) }
             if owner.phase == .active, observer != nil { readVisitors(owner) }
         }
@@ -162,9 +180,26 @@ import QuestifyCore
         }
     }
 
-    private func keep(_ record: RoamLiveRecord) {
+    private func keep(_ record: RoamLiveRecord, _ owner: RoamLiveSessionController) {
+        if lastKey != record.clientSessionKey {
+            forgetFacts()
+            lastKey = record.clientSessionKey
+        }
         lastDistanceMeters = record.distanceMeters
         lastPlaceCount = record.confirmedPOIIDs.count + record.confirmedShops.count
+        lastStart = record.startedAt
+        lastTiles = record.allTiles.count
+        // Unknown while the walk is being settled: the last known time stays.
+        if let elapsed = owner.localForegroundElapsedSeconds {
+            lastElapsed = elapsed
+        } else if owner.phase == .active, record.pendingWrite == nil {
+            lastElapsed = nil // A recovered walk: its time is not known, so none is shown.
+        }
+        if owner.track.count >= lastTrack.count { lastTrack = owner.track }
+        guard lastPlaceCount > stamps.count else { return }
+        for place in places(owner) where place.confirmed && !stamps.contains(where: { $0.id == place.id }) {
+            stamps.append(L03WalkStamp(id: place.id, name: place.name, detailID: place.detailID))
+        }
     }
 
     // MARK: snapshot
@@ -175,7 +210,7 @@ import QuestifyCore
         let fix: L03WalkPoint? = owner.lastFix.map { L03WalkPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
         // The open walk's own points, also while a sample or a write runs (`currentRouteTrack` is nil whenever the
         // recorder is busy, so the line went away and came back with every sample).
-        let route: [RoamHistoryPoint] = record == nil ? (owner.finishedRouteTrack ?? []) : owner.track
+        let route: [RoamHistoryPoint] = record == nil ? finishedTrack(owner) : owner.track
         let track: [L03WalkPoint] = route.map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
         return L03WalkSnapshot(
             phase: Self.phase(owner.phase),
@@ -203,8 +238,16 @@ import QuestifyCore
             uploadOffline: Self.issue(owner.uploadError) == .offline,
             canEndClosed: owner.canPutAwayClosedWalk,
             placesRead: owner.nearbyWasRead,
-            discovery: discovery(owner)
+            discovery: discovery(owner),
+            startedAt: record?.startedAt
         )
+    }
+
+    /// The settled walk's line. The recorder drops its copy when the app leaves the foreground, this one stays.
+    private func finishedTrack(_ owner: RoamLiveSessionController) -> [RoamHistoryPoint] {
+        guard owner.phase == .finished else { return [] }
+        if let points = owner.finishedRouteTrack, !points.isEmpty { return points }
+        return lastTrack
     }
 
     /// The shop the recorder marks after a recorded visit to a place the server had not listed as found.
@@ -265,6 +308,8 @@ import QuestifyCore
         let recordID: String = owner.completedHistory.map { reference in
             reference.serverSessionID > 0 ? "server:" + String(reference.serverSessionID) : String(reference.timestamp)
         } ?? ""
+        let route: L03WalkRoute? = followed.flatMap { $0.key == lastKey ? $0.route : nil }
+        let line: [L03WalkPoint] = finishedTrack(owner).map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
         return L03WalkResult(
             recordID: recordID,
             distanceKm: max(0, lastDistanceMeters) / 1000,
@@ -274,7 +319,14 @@ import QuestifyCore
             shops: settlement.sessionShops,
             tilesEver: settlement.tilesEver,
             medal: settlement.medal ?? settlement.shopMedal?.name,
-            story: settlement.routeStory
+            story: settlement.routeStory,
+            startedAt: lastStart,
+            elapsedSeconds: lastElapsed,
+            tiles: lastTiles,
+            stampCount: lastKey == nil ? nil : lastPlaceCount,
+            stamps: stamps,
+            routeName: route?.name,
+            routeDone: route.map { L03WalkRoutePassed.all($0, track: line) } ?? false
         )
     }
 
@@ -298,6 +350,9 @@ import QuestifyCore
         guard owner.phase == .paused || owner.phase == .locationDenied else { return Self.issue(owner.error) }
         let access: CLAuthorizationStatus = CLLocationManager().authorizationStatus
         if access == .denied || access == .restricted { return .locationOff }
+        if CLLocationManager().accuracyAuthorization == .reducedAccuracy, owner.phase == .locationDenied || !pausedWithoutFault {
+            return .locationApproximate
+        }
         if owner.phase == .paused, pausedWithoutFault { return .none }
         return Self.issue(owner.error)
     }
@@ -415,7 +470,7 @@ import QuestifyCore
 
     func finish() async {
         guard let owner = controller else { return }
-        if let record = owner.record { keep(record) }
+        if let record = owner.record { keep(record, owner) }
         await owner.finish()
         changed()
     }
@@ -432,7 +487,16 @@ import QuestifyCore
         await owner.retryNearbyRead()
     }
 
+    /// A sample or a read may be running (the recorder takes one every 3 s): the check-in waits for it instead of being
+    /// dropped as failed. Not longer than ten seconds.
+    private func waitUntilFree(_ owner: RoamLiveSessionController) async {
+        for _ in 0..<100 where owner.busy {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+    }
+
     func visit(placeID: String) async -> L03WalkVisitResult {
+        if let owner = controller { await waitUntilFree(owner) }
         if placeID.hasPrefix(Self.registeredPrefix) {
             guard let owner = controller, let raw = Int(placeID.dropFirst(Self.registeredPrefix.count)),
                   let shop = owner.registeredShops.first(where: { $0.id == raw }) else { return .failed }
@@ -458,6 +522,17 @@ import QuestifyCore
             return .tooFar(meters: owner.gapMeters(place, shop: shop))
         }
         return .failed
+    }
+
+    var canSharePicture: Bool {
+        guard let owner = controller, owner.phase == .finished, let kept = owner.completedHistory else { return false }
+        return kept.timestamp > 0
+    }
+
+    func sharePicture() -> AnyView? {
+        guard canSharePicture, let kept = controller?.completedHistory else { return nil }
+        // The same card 存成图片 of 本次漫游 opens.
+        return AnyView(L04RecordPictureSheet(session: session, timestamp: kept.timestamp))
     }
 
     func discoverySeen() {
@@ -500,8 +575,10 @@ extension L03RoamWalkLive: L03RoamMapSurface {
     func walkMap(_ scene: L03WalkMapScene, onPlace: @escaping @MainActor (String) -> Void) -> AnyView {
         let record: RoamLiveRecord? = controller?.record
         let fog: FogPresentation? = RoamLiveFogProjection.make(record: record, owner: record?.clientSessionKey).map { FogPresentation($0) }
-        return AnyView(L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
-                                      identity: session?.roamTileMemoryReader.identity, onPlace: onPlace))
+        let map = L03WalkRealMap(scene: scene, fog: fog, memory: L03FogMemoryLive.shared,
+                                 identity: session?.roamTileMemoryReader.identity, onPlace: onPlace)
+        // roam-start and the city map show the earlier walks' ground too (the walk page starts the same read itself).
+        return AnyView(map.task { [weak self] in L03FogMemoryLive.shared.load(session: self?.session) })
     }
 }
 
@@ -543,7 +620,7 @@ private struct L03WalkRealMap: View {
                             Annotation(place.name, coordinate: Self.coordinate(point), anchor: .center) {
                                 L03WalkRealPin(place: place)
                             }
-                            .annotationTitles(.hidden)
+                            .annotationTitles(scene.names ? .automatic : .hidden)
                             .tag(place.id)
                         }
                     }
@@ -554,6 +631,9 @@ private struct L03WalkRealMap: View {
                 .safeAreaPadding(scene.free.insets)
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
+                .onAppear { aim() }
+                .onChange(of: scene.route) { _, _ in aim() }
+                .onChange(of: scene.recenter) { _, _ in position = .userLocation(fallback: .automatic) }
                 .overlay {
                     L03FogMemoryOverlay(today: fog, proxy: proxy, size: geometry.size, cameraRevision: cameraRevision,
                                         memory: memory, identity: identity)
@@ -566,7 +646,14 @@ private struct L03WalkRealMap: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        .allowsHitTesting(!scene.fitsRoute)
         .accessibilityIdentifier("roam.session.map")
+    }
+
+    /// A map card frames what it draws; without a line it stays at the player.
+    private func aim() {
+        guard scene.fitsRoute else { return }
+        position = scene.hasContent ? .automatic : .userLocation(fallback: .automatic)
     }
 
     private static func coordinate(_ point: L03WalkPoint) -> CLLocationCoordinate2D {
