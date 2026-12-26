@@ -166,7 +166,7 @@ struct HistoryPage: View {
                 live = unique
                 runs = L04HistoryLive.runs(unique)
                 showMore(from: value.nextBefore)
-                withAnimation(CheinMotion.push) { mode = "normal" }
+                withAnimation(CheinMotion.push) { mode = value.listState }
             }
         case .empty:
             live = []

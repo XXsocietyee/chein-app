@@ -42,6 +42,21 @@ class PassportLive1226(unittest.TestCase):
         self.assertIn("l04MoreHistory(before: before)", more)
         self.assertIn("guard nextBefore == before", more)
 
+    def test_the_native_passport_and_history_replace_the_old_screens(self):
+        # The old hub and history open only where the live flag is off; every lane and link asks these three places.
+        route = read("CheinUI/Sources/CheinRoute/CheinRoute.swift")
+        native = part(route, "nativeWhenLive: Set<String> = [", "\n    ]")
+        for page in ("roam-passport", "roam-history", "roam-start", "roam-map", "roam"):
+            self.assertIn(f'"{page}"', native)
+        self.assertIn("if CheinData.liveFlag, nativeWhenLive.contains(id) { return nil }", route)
+        links = read("App/MPParityDeepLinkEntry.swift")
+        self.assertIn('"subpackageRoam/history/index": Row(page: "roam-history")', links)
+        self.assertIn('"pages/roam/index": .roam', links)
+
+    def test_the_history_says_when_this_phones_records_are_unread(self):
+        self.assertIn("error is RoamExperienceFailure { localUnread = true }", self.adapter)
+        self.assertIn("mode = value.listState", self.history)
+
     def test_a_failed_return_keeps_the_passport(self):
         failed = part(self.passport, "case .failed:", "case .loading:")
         self.assertRegex(failed, r'if live != nil && mode == "normal" \{\s*if refreshing')

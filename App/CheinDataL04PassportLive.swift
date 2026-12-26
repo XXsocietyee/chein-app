@@ -87,12 +87,16 @@ import L04Passport
             if case .failure(let error) = local { return .failed(message: Self.describe(error)) }
             runs = records.map(Self.run)
         }
+        // Stored records this phone cannot read (`RoamExperienceFailure`); an interrupted session says nothing about them.
+        var localUnread = false
+        if case .failure(let error) = local, error is RoamExperienceFailure { localUnread = true }
         var inProgress = false
         if let status = try? reader.localWalkStatus() {
             inProgress = status == .unfinished || status == .finishPending
         }
         runs.sort { $0.recordedAtMs > $1.recordedAtMs }
-        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress, nextBefore: nextBefore))
+        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress, nextBefore: nextBefore,
+                                      localUnread: localUnread))
     }
 
     func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> {

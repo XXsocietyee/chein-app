@@ -80,3 +80,10 @@ private func record(share: String?, places: [L04LiveRecordPlace] = [], medals: [
     #expect(PassportPage.knowsGrowth(newcomer))
     #expect(PassportPage.knowsWeek(nil))
 }
+
+/// The server list with this phone's records unread shows 本机补充记录暂时无法读取 over the rows.
+@Test func historySaysWhenThisPhonesRecordsAreUnread() {
+    let runs = [walk("server:2", 2_000)]
+    #expect(L04LiveHistory(runs: runs, walkInProgress: false).listState == "normal")
+    #expect(L04LiveHistory(runs: runs, walkInProgress: false, localUnread: true).listState == "local")
+}

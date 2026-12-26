@@ -152,11 +152,18 @@ public struct L04LiveHistory: Sendable, Equatable {
     public var walkInProgress: Bool
     /// The server's cursor when older walks are left unread; nil once the last page was read.
     public var nextBefore: String?
+    /// The server walks were read, this phone's own records were not: the page says so (`local`).
+    public var localUnread: Bool
 
-    public init(runs: [L04LiveRun], walkInProgress: Bool, nextBefore: String? = nil) {
+    public init(runs: [L04LiveRun], walkInProgress: Bool, nextBefore: String? = nil, localUnread: Bool = false) {
         self.runs = runs
         self.walkInProgress = walkInProgress
         self.nextBefore = nextBefore
+        self.localUnread = localUnread
+    }
+
+    /// The page state of a read that lists walks.
+    var listState: String { localUnread ? "local" : "normal"
     }
 }
 
