@@ -121,6 +121,7 @@ public struct IMExpandedService {
             return .sent(message)
         }
     }
+    public var canReadSent: Bool { writesEnabled && enabledPaths?.contains("api/im/send-receipt") ?? true }
     public func readSent(_ intent: IMOutgoingIntent, token: String) async throws -> MessagingMessage? {
         // These new media paths use their independently granted original readers.
         switch intent.payload {

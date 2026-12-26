@@ -460,9 +460,10 @@ private func waitUntil(_ condition: () -> Bool) async {
 @Test func aFailedMessageCanBeSentAgainOrRemoved() async {
     let data = FakeChatData()
     data.latestPages = [page([])]
-    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed)]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: "内容违规")]
     let (store, box) = await openStore(data)
     #expect(await store.send("x") == .failed)
+    #expect(store.refusal(store.pending[0].localID) == "内容违规")
     #expect(store.pending.map(\.state) == [.failed])
     #expect(box.messages.last?.failed == true)
     #expect(store.unconfirmed.isEmpty)
