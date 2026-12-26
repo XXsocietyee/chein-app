@@ -180,7 +180,7 @@ struct PostFeedPage: View {
             shares: -1,
             verified: post.verified,
             photos: post.photoURLs.count,
-            play: nil,
+            play: Self.topicPlay(row),
             mine: post.mine
         )
         card.photoURLs = post.photoURLs
@@ -189,6 +189,21 @@ struct PostFeedPage: View {
         card.authorID = post.authorID.flatMap { $0 > 0 ? $0 : nil }
         card.liveLiked = post.liked
         return card
+    }
+
+    /// MP cy-post-card reference card: the theme a post refers to (`sportTopicId`, `sportName`). Nil without an id or a
+    /// name (the theme was taken down): the card stays a plain post.
+    static func topicPlay(_ row: L01FeedRow) -> L01Fixtures.FeedPlay? {
+        guard row.topicID != nil, let title = row.topicTitle, !title.isEmpty else { return nil }
+        return L01Fixtures.FeedPlay(
+            kind: CheinCopy(zh: "主题", en: "Theme"),
+            title: CheinCopy(zh: title, en: title),
+            sub: CheinCopy(zh: "", en: ""),
+            aria: CheinCopy(zh: "主题 \(title)", en: "Theme \(title)"),
+            actions: [],
+            host: nil,
+            hostTitle: nil
+        )
     }
 
     /// `keepOnFailure`: a pull to refresh keeps the feed on screen when the new read fails (the pull says 帖文加载失败).
@@ -933,11 +948,14 @@ struct L01ThreadCard: View {
         .accessibilityAddTraits(.isLink)
     }
 
-    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编.
+    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编. A live post's theme (MP `onPostReference`) is
+    /// the header alone, with the theme's own cover, and opens that theme; the three sample actions have no live
+    /// counterpart on the card.
     private func playCard(_ play: L01Fixtures.FeedPlay) -> some View {
         let isTopic = play.kind.zh == "主题"
         let detail = isTopic ? "topic-detail" : "template-detail"
         let thumb = card.bPlayPicture ?? L01Pictures.cover("topic-anomaly-coordinate")
+        let liveTopic: Int? = card.liveID == nil ? nil : row?.topicID
         let acts: [(CheinCopy, String, Bool)] = [
             (CheinCopy(zh: "试玩", en: "Try it"), detail, false),
             (CheinCopy(zh: "看看模板", en: "Browse templates"), "template-detail", false),
@@ -945,10 +963,22 @@ struct L01ThreadCard: View {
         ]
         return VStack(spacing: 0) {
             Button {
-                session.consumeTap { session.open(detail) }
+                session.consumeTap {
+                    if let liveTopic {
+                        session.open("topic-detail", params: ["id": String(liveTopic)])
+                    } else {
+                        session.open(detail)
+                    }
+                }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-                    CheinPicture(thumb)
+                    Group {
+                        if card.liveID != nil {
+                            L01LivePicture(.live(url: row?.topicCover), sample: "", symbol: "map")
+                        } else {
+                            CheinPicture(thumb)
+                        }
+                    }
                         .frame(width: L01FeedSize.playThumb, height: L01FeedSize.playThumb)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
@@ -960,10 +990,12 @@ struct L01ThreadCard: View {
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .multilineTextAlignment(.leading)
-                        L01Text(play.sub)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .multilineTextAlignment(.leading)
+                        if !play.sub.zh.isEmpty {
+                            L01Text(play.sub)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .multilineTextAlignment(.leading)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -971,31 +1003,34 @@ struct L01ThreadCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L01FeedRowPress())
-            L01ClubsHairline()
-            HStack(spacing: 0) {
-                ForEach(acts.indices, id: \.self) { i in
-                    if i > 0 {
-                        Rectangle()
-                            .fill(CheinColor.secondaryFill.opacity(0.45))
-                            .frame(width: 1)
-                            .accessibilityHidden(true)
+            .accessibilityAddTraits(liveTopic == nil ? [] : .isLink)
+            if liveTopic == nil {
+                L01ClubsHairline()
+                HStack(spacing: 0) {
+                    ForEach(acts.indices, id: \.self) { i in
+                        if i > 0 {
+                            Rectangle()
+                                .fill(CheinColor.secondaryFill.opacity(0.45))
+                                .frame(width: 1)
+                                .accessibilityHidden(true)
+                        }
+                        Button {
+                            session.consumeTap { session.open(acts[i].1) }
+                        } label: {
+                            Text(acts[i].0.text(lang))
+                                .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, CheinRadius.xs / 2)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(L01FeedRowPress())
                     }
-                    Button {
-                        session.consumeTap { session.open(acts[i].1) }
-                    } label: {
-                        Text(acts[i].0.text(lang))
-                            .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, CheinRadius.xs / 2)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L01FeedRowPress())
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .background(CheinColor.textPrimary.opacity(0.05))
         .clipShape(CheinRadius.continuous(CheinRadius.s))

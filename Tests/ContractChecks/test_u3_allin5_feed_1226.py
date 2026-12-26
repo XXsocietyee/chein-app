@@ -112,5 +112,20 @@ class FollowTests(unittest.TestCase):
         self.assertIn("card.liveID == nil || onFollow != nil", src)
 
 
+class ThemeCardTests(unittest.TestCase):
+    """(4) the theme card of a post opens the theme (MP onPostReference → pages/topic/index?id=)."""
+
+    def test_rows_carry_the_theme_and_the_card_opens_it(self):
+        live = read(LIVE)
+        self.assertIn("topicID: post.sportTopicID, topicTitle: nonempty(post.referenceTitle)", live)
+        self.assertIn("topicID: post.navigableTopicID", live)
+        src = read(PAGE)
+        self.assertIn("play: Self.topicPlay(row)", src)
+        card = body(src, "private func playCard(")
+        self.assertIn('session.open("topic-detail", params: ["id": String(liveTopic)])', card)
+        self.assertIn("L01LivePicture(.live(url: row?.topicCover)", card)
+        self.assertIn("if liveTopic == nil {", card)
+
+
 if __name__ == "__main__":
     unittest.main()

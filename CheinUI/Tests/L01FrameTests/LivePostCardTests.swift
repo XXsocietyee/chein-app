@@ -89,3 +89,15 @@ private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: In
     #expect(PostFeedPage.card(L01FeedRow(post: livePost(mine: true), followsAuthor: false)).follow == nil)
     #expect(PostFeedPage.card(L01FeedRow(post: livePost(authorID: nil), followsAuthor: false)).follow == nil)
 }
+
+/// MP onPostReference: a post that refers to a theme shows its card; without an id or a name it stays a plain post.
+@MainActor
+@Test func liveCardShowsTheThemeItRefersTo() {
+    let post = livePost()
+    let card = PostFeedPage.card(L01FeedRow(post: post, topicID: 55, topicTitle: "老城寻宝"))
+    #expect(card.play?.title.zh == "老城寻宝")
+    #expect(card.play?.kind.zh == "主题")
+    #expect(card.play?.host == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 55)).play == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 0, topicTitle: "老城寻宝")).play == nil)
+}
