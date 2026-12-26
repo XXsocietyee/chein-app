@@ -50,14 +50,16 @@ class ReplayPolicyHoldsTheConditions(unittest.TestCase):
     def test_a_consents_and_permission_writes(self):
         start = self.policy.index('static let permissionOrLegalMarkers')
         markers = self.policy[start:self.policy.index('static let signUpOrderOrCancelMarkers')]
-        for marker in ('"/api/compliance/"', '"/api/roam/presence-visibility"', '"/api/roam/reveal"'):
+        for marker in ('"compliance/"', '"roam/presence-visibility"', '"roam/reveal"'):
             self.assertIn(marker, markers)
+        self.assertIn('permissionOrLegalMarkers.contains(where: { lower.hasPrefix("/api/" + $0) })', self.policy)
         may = body_of(self.policy, 'public static func mayQueue')
         self.assertIn('statesPermissionOrLegalChoice(path)', may)
 
     def test_d_sign_ups_orders_and_cancellations(self):
-        for marker in ('"/api/registration/"', '"/api/club/join"', '"/api/club/quit"'):
+        for marker in ('"registration/"', '"club/join"', '"club/quit"'):
             self.assertIn(marker, self.policy)
+        self.assertIn('signUpOrderOrCancelMarkers.contains(where: { lower.hasPrefix("/api/" + $0) })', self.policy)
         self.assertIn('isMoneyOrCashSensitiveWrite(path)', self.policy)
         self.assertIn('maxAge: TimeInterval = 24 * 60 * 60', self.policy)
         self.assertIn('return .otherAccount', self.policy)
