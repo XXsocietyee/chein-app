@@ -261,6 +261,7 @@ struct L19LiveStopSheet: View {
                     if !station.story.isEmpty {
                         L19Text(text: station.story)
                     }
+                    if let scope, let facts = stopTask?.l19StopFacts(scope: scope, stationID: stationID) { facts }
                     // play-session.js stop sheet: 开始导航 under the story while the player is still on the way.
                     if station.awaitsWalk, station.place != nil || sampleNavigates {
                         L19LiveNavButton(place: station.place)
@@ -300,6 +301,8 @@ struct L19LiveStopSheet: View {
     private static let nextStep = CheinCopy(zh: "到达本站后再试，或使用现场的码", en: "Try again at this stop, or use the code on site")
 
     private var data: L19GamesData? { CheinData.resolve(L19GamesData.self) }
+    private var stopTask: L19StopTaskData? { CheinData.resolve(L19StopTaskData.self) }
+    private var scope: L19PlayScope? { model.livePlay?.scope }
 
     private func awaitsArrival(_ station: L19PlayStation) -> Bool {
         station.task == .arrive || (station.needsArrival && !station.arrived)
@@ -391,6 +394,11 @@ struct L19LiveStopSheet: View {
             L19Text(text: Self.nextStep.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 .accessibilityIdentifier("play.live.nextStep")
         }
+        let startRefused = model.liveNotice.map { Self.refusesStart($0) } ?? false
+        if arrives, let scope,
+           let another = stopTask?.l19AnotherStart(scope: scope, stationID: station.id, refused: startRefused, changed: { readAgain() }) {
+            another
+        }
     }
 
     /// A refusal that names no way on. The other lines already say what to do, or are no refusal (not confirmed yet).
@@ -398,6 +406,11 @@ struct L19LiveStopSheet: View {
         let complete = [L19LiveCopy.pending, L19Copy.networkBlip, L19LiveCopy.accuracyLow, L19LiveCopy.locationOff,
                         L19LiveCopy.scanRequired, L19LiveCopy.noCamera]
         return notice.failed && !complete.contains(notice.text)
+    }
+
+    /// The arrival did not count: too far, not precise enough, no position. A lost or waiting reply is no refusal.
+    static func refusesStart(_ notice: L19LiveNotice) -> Bool {
+        notice.failed && ![L19LiveCopy.pending, L19Copy.networkBlip].contains(notice.text)
     }
 
     private var busy: Bool { model.liveBusy != nil }
@@ -419,6 +432,7 @@ struct L19LiveStopSheet: View {
             if !station.passed.isEmpty {
                 L19Text(text: station.passed, color: CheinColor.textSecondary)
             }
+            CheinButton(L19LiveCopy.goOn.text(lang), haptic: .light, identifier: "play.live.goOn") { model.liveStop = nil }
         } else if station.locked {
             L19Banner(text: station.lockReason ?? L19LiveCopy.locked.text(lang), tone: CheinColor.textSecondary, icon: "lock")
         } else if station.closed {
@@ -493,6 +507,7 @@ struct L19LiveStopSheet: View {
             if !station.question.isEmpty {
                 L19Text(text: station.question, style: .body, weight: .semibold)
             }
+            if let scope, let media = stopTask?.l19StopQuestion(scope: scope, stationID: station.id) { media }
             if station.options.isEmpty {
                 CheinTextField(L19LiveCopy.yourAnswer.text(lang), text: $answer, submitLabel: .send, onSubmit: { sendAnswer(station) })
                     .accessibilityIdentifier("play.live.answerField")
@@ -506,6 +521,7 @@ struct L19LiveStopSheet: View {
                     }
                 }
             }
+            if let scope, let note = stopTask?.l19AnswerNote(scope: scope, stationID: station.id) { note }
         }
     }
 
