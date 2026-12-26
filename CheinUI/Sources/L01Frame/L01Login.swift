@@ -353,15 +353,18 @@ public struct L01SignInForm: View {
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
                 // QA-315: at accessibility sizes Apple sign-in and the legal line scroll here; only the main button stays pinned.
-                CheinFormDockSlot()
+                if link == nil {
+                    CheinFormDockSlot()
+                } else if typeSize.isAccessibilitySize {
+                    L01PhoneLinkButtons { dock }
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 2)
             .padding(.bottom, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { CheinFlowGlow() }
-        .cheinFormDock { dock }
+        .modifier(L01FormGround(linking: link != nil, dock: { dock }))
         .safeAreaInset(edge: .top, spacing: 0) { if link == nil, !pushed { topBar } }
         .toolbar {
             // Pushed: the system bar has the back, so ? stands beside it there (pictures 30: it had a row of its own).

@@ -89,6 +89,7 @@ public struct L01PhoneLinkForm: View {
     private let answer: (Answer) -> Void
     @StateObject private var session = L01PhoneLinkForm.frameSession()
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSheetDepth) private var depth
 
     public enum Answer: Sendable { case join, pay, contact, cancel }
 
@@ -127,6 +128,8 @@ public struct L01PhoneLinkForm: View {
             unconfirmed: unconfirmed, error: error, cooldown: cooldown, send: send, submit: submit
         )
         .environmentObject(session)
+        // The profile's sheet and the checkout's sheet: the fields take the kit's fill for a sheet.
+        .environment(\.cheinSheetDepth, max(1, depth))
         .alert(
             ask.map { L01PhoneLinkCopy.title($0).text(lang) } ?? "",
             // The answer decides when it closes, so a button can never be mistaken for a cancel.
@@ -152,6 +155,48 @@ public struct L01PhoneLinkForm: View {
             Button(L01PhoneLinkCopy.contact.text(lang)) { answer(.contact) }
         }
         Button(L01PhoneLinkCopy.cancel.text(lang), role: .cancel) { answer(.cancel) }
+    }
+}
+
+/// The ground and the buttons of the form. Sign-in: the glow and the kit's dock. Linking a phone: the flat sheet
+/// (proto `.lk`: #1C1C1E, no glow), and the buttons fade into that ground, not into the page's black.
+struct L01FormGround<Dock: View>: ViewModifier {
+    let linking: Bool
+    @ViewBuilder let dock: () -> Dock
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if linking {
+            content
+                .background { CheinPresentationSurface().ignoresSafeArea() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { pinned }
+        } else {
+            content
+                .background { CheinFlowGlow() }
+                .cheinFormDock(dock)
+        }
+    }
+
+    /// At the accessibility sizes the buttons follow the last field in the page (`L01PhoneLinkButtons`).
+    @ViewBuilder private var pinned: some View {
+        if !typeSize.isAccessibilitySize {
+            VStack(spacing: CheinFormMetrics.buttonGap) { dock() }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinFormMetrics.dockTop)
+                .padding(.bottom, CheinFormMetrics.dockBottom)
+                .cheinBottomFade(overlapping: CheinFormMetrics.dockTop, ground: CheinColor.surface)
+        }
+    }
+}
+
+/// The link form's buttons inside the page, at the accessibility sizes.
+struct L01PhoneLinkButtons<Dock: View>: View {
+    @ViewBuilder let dock: () -> Dock
+
+    var body: some View {
+        VStack(spacing: CheinFormMetrics.buttonGap) { dock() }
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinFormMetrics.dockTop)
     }
 }
 
