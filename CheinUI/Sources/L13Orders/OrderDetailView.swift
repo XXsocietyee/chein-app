@@ -770,8 +770,9 @@ struct L13OrderDetailPage: View {
                     if statusKnown {
                         kv(L13Copy.invoiceStatus, label.text(lang), first: true, dot: tone)
                     }
-                    // The invoice number and request rows below point at sample invoices (i1 / i2 / i5); a live
-                    // order has no invoice id on it yet, so it shows the status and, when it can apply, 去申请.
+                    // Samples point at sample invoices (i1 / i2 / i5). Live, the rows come from the order read
+                    // (`invoiceApplicationId`, `invoiceNo`), as the MP order detail: 发票号 when issued, 查看申请 while
+                    // issuing or issued, none while on hold.
                     let sampleRows = session.data == nil
                     switch mode {
                     case .issued:
@@ -782,6 +783,13 @@ struct L13OrderDetailPage: View {
                             kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
                                 session.go("invoice-detail", params: ["id": "i2"])
                             }
+                        } else {
+                            if let number = order.invoiceNo {
+                                kv(L13Copy.invoiceNo, number) {
+                                    session.copyOutcome(number, L13Copy.invoiceCopied)
+                                }
+                            }
+                            liveRequestRow
                         }
                     case .can:
                         kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent, first: !statusKnown) {
@@ -793,6 +801,8 @@ struct L13OrderDetailPage: View {
                             kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
                                 session.go("invoice-detail", params: ["id": "i1"])
                             }
+                        } else {
+                            liveRequestRow
                         }
                     case .paused:
                         if sampleRows {
@@ -809,6 +819,16 @@ struct L13OrderDetailPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    /// Live 查看申请: the order's own invoice request (`invoiceApplicationId`), only when the read named one.
+    @ViewBuilder
+    private var liveRequestRow: some View {
+        if let application = order.invoiceApplicationID {
+            kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
+                session.go("invoice-detail", params: ["id": application])
+            }
         }
     }
 

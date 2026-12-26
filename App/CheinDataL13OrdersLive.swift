@@ -618,7 +618,7 @@ enum L13LiveMap {
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
         let reason: CheinCopy? = nil
-        return L13Order(
+        var built = L13Order(
             id: String(row.id),
             title: text(row.title),
             mode: mode,
@@ -644,6 +644,29 @@ enum L13LiveMap {
             play: playParams(row),
             clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil },
             statusTag: statusTag(row.historyTagKey(now: now)))
+        if let invoice = invoice(row) {
+            built.invoice = invoice.status
+            built.invoiceApplicationID = invoice.applicationID
+            built.invoiceNo = invoice.number
+        }
+        return built
+    }
+
+    /// The order's own invoice request from `api/registration/info` (server `RegistrationQueryApplication` fills
+    /// `invoiceStatus` / `invoiceApplicationId` / `invoiceNo` from the caller's active invoice line). As the MP order
+    /// detail `loadInvoice`: a status other than NONE counts only with its request id; NONE, REJECTED, CANCELLED or a
+    /// missing id leave the block to the apply rule (`invoicesOpen`), so an issued invoice never reads 去申请.
+    static func invoice(_ row: ProfileOrder) -> (status: L13InvoiceStatus, applicationID: String, number: String?)? {
+        guard let state = row.invoiceState, let id = row.invoiceApplicationID, id > 0 else { return nil }
+        let status: L13InvoiceStatus
+        switch state {
+        case .notApplied: return nil
+        case .issuing: status = .issuing
+        case .issued: status = .issued
+        case .paused: status = .paused
+        }
+        let number: String? = state == .issued ? row.invoiceNo : nil
+        return (status, String(id), number)
     }
 
     /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone

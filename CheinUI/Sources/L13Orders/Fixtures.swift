@@ -128,6 +128,11 @@ public struct L13Order: Identifiable, Sendable {
     var coverURL: String?
     /// Live only: the server's invoice status for this order. Nil derives it from the order status.
     var invoice: L13InvoiceStatus?
+    /// Live only: the server's invoice request for this order (`invoiceApplicationId`, digits), set together with
+    /// `invoice`; 查看申请 opens it. Nil in samples and when the order has no request.
+    public var invoiceApplicationID: String? = nil
+    /// Live only: the issued invoice number (`invoiceNo`); nil hides the 发票号 row.
+    public var invoiceNo: String? = nil
     /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
     /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
     var play: [String: String]
