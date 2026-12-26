@@ -64,6 +64,37 @@ enum PlayLiveTeamWords {
     }
 }
 
+/// The run map of `PlayExperienceView`: the page holds the team trail, so the dots follow each sync wherever its run panel
+/// is scrolled, and go when sharing ends. The trail starts with a city orientation run of an activity and ends with the
+/// page; `TeamTrailSection` below shows the same trail (`teamTrailOnPage`), so there is one sync loop.
+@MainActor struct TeamTrailRunMap: ViewModifier {
+    let model: PlayExperienceCoordinator
+    @Binding var teams: [TeamTrailTeam]
+    @Environment(\.playerGapService) private var service
+    @State private var trail = TeamTrailHost()
+
+    private var activityID: Int? {
+        guard model.gameplayMode == .cityOrientation, case .activity(let id) = model.scope, id > 0 else { return nil }
+        return id
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.teamTrailOnPage, trail)
+            .background { PlayLiveVisitMark(opened: {}, closed: { [trail] in trail.end() }) }
+            .modifier(TeamTrailHosting(host: trail))
+            .onChange(of: activityID, initial: true) { _, id in
+                // The mode is known only after the first read; a later read changes nothing (one visit, one run).
+                guard let id else { return }
+                trail.start(service: service, activityID: id, done: { [weak model] in
+                    guard let snapshot = model?.snapshot else { return 0 }
+                    return snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+                })
+            }
+            .onChange(of: trail.shownTeams, initial: true) { _, shown in teams = shown }
+    }
+}
+
 /// Open for exactly as long as the page exists. Not onAppear / onDisappear: those also fire when a full page covers this
 /// one or another tab is shown, and the run is not left then (as `L19CityVisitMark`).
 private struct PlayLiveVisitMark: UIViewRepresentable {
