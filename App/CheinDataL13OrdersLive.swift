@@ -633,7 +633,9 @@ enum L13LiveMap {
             number: row.registrationNo ?? String(row.id),
             ticket: text(row.ticketName ?? row.party?.text),
             org: text(row.organizerName ?? row.club?.name),
-            team: false,
+            // MP scene-member-order-detail `startOrderTeam`: 叫上队友 only while the server's team rule holds
+            // (`teamOpen`: event order, registered, not completed, teamMode 1 or 2).
+            team: row.teamOpen,
             free: free,
             reason: reason,
             transactionID: row.detailFacts.transactionID,

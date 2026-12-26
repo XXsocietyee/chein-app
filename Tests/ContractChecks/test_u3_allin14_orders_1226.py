@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LIVE = 'App/CheinDataL13OrdersLive.swift'
 DETAIL = 'CheinUI/Sources/L13Orders/OrderDetailView.swift'
 FIXTURES = 'CheinUI/Sources/L13Orders/Fixtures.swift'
+SCREEN = 'CheinUI/Sources/L13Orders/Screen.swift'
 
 
 def read(path):
@@ -65,6 +66,21 @@ class InvoiceFromTheRegistrationRead(unittest.TestCase):
         fixtures = code_only(read(FIXTURES))
         self.assertIn('public var invoiceApplicationID: String? = nil', fixtures)
         self.assertIn('public var invoiceNo: String? = nil', fixtures)
+
+
+class TeamUpFromTheOrder(unittest.TestCase):
+    """(2) 叫上队友 on a live order follows `ProfileOrder.teamOpen`, and the sheet hands 仅邀请可加入 to team-create."""
+
+    def test_live_order_team_follows_team_open(self):
+        order = body_of(code_only(read(LIVE)), 'static func order(_ row: ProfileOrder')
+        self.assertIn('team: row.teamOpen,', order)
+        self.assertNotIn('team: false', order)
+
+    def test_sheet_passes_invite_only(self):
+        screen = code_only(read(SCREEN))
+        sheet = body_of(screen, 'private var teamSheet')
+        self.assertIn('"inviteOnly": session.inviteOnly ? "1" : "0"', sheet)
+        self.assertIn('"size": String(count)', sheet)
 
 
 if __name__ == '__main__':
