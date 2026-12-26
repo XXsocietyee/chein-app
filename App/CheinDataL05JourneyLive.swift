@@ -219,10 +219,8 @@ import L05Journey
         guard reader.isConfigured else { return .failed(message: "unavailable") }
         let cards: [ObjectCard]
         do {
-            cards = try await reader.list(category: Self.coreCategory(category)).cards
-        } catch let partial as ObjectCardTotalUnknown {
-            // A withheld total still lists the cards (not an empty album).
-            cards = partial.cards
+            // Every page of the category: the pile has no 读取更多, so the list must come whole.
+            cards = try await reader.everyCard(category: Self.coreCategory(category))
         } catch {
             return .failed(message: Self.issue(error))
         }

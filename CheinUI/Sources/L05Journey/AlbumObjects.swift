@@ -281,7 +281,7 @@ enum L05AlbPileSpots {
     private static let rows = 6
     private static let step: CGFloat = 70
 
-    /// Height the pile grows by for more than 24 objects: the server sends up to 40, and the later rows lay above the
+    /// Height the pile grows by for more than 24 objects: the app reads up to 200, and the later rows lay above the
     /// clipped top, where nobody could see or open them. Gathered objects need no more room.
     static func extra(count: Int, gathered: Bool) -> CGFloat {
         guard !gathered else { return 0 }

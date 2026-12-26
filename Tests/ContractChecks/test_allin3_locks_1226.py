@@ -103,5 +103,21 @@ class RoamToolsAccount(unittest.TestCase):
         self.assertEqual(self.pages.count("guard epoch == accountEpoch else { return }"), 6)
 
 
+class ObjectCardPages(unittest.TestCase):
+    def test_the_page_number_is_sent(self) -> None:
+        text = source("Core/ObjectCardReading.swift")
+        self.assertIn('"pageNum=\\(page)&pageSize=\\(Self.pageSize)&category=\\(encodedCategory)"', text)
+        self.assertEqual(text.count("func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection"), 4)
+
+    def test_the_collection_page_reads_every_page(self) -> None:
+        live = source("App/CheinDataL05JourneyLive.swift")
+        self.assertIn("reader.everyCard(category: Self.coreCategory(category))", live)
+        self.assertNotIn("reader.list(category:", live)
+
+    def test_the_goals_are_read_to_their_end(self) -> None:
+        # Fixed in the base (allin2-01): this holds it.
+        self.assertIn("while coordinator.phase == .ready, coordinator.hasMore, pages < Self.goalPages", source("App/CheinDataL04PassportLive.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

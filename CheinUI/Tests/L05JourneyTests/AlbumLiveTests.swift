@@ -84,6 +84,7 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     }
     #expect(L05AlbPileSpots.extra(count: 24, gathered: false) == 0)
     #expect(L05AlbPileSpots.extra(count: 40, gathered: false) == 280)
+    #expect(L05AlbPileSpots.extra(count: 200, gathered: false) == 3080)
     #expect(L05AlbPileSpots.extra(count: 40, gathered: true) == 0)
     #expect(L05AlbPileSpots.spot(0, count: 7, gathered: false).y == 400)
     #expect(L05AlbPileSpots.delay(39) == L05AlbPileSpots.delay(12))
