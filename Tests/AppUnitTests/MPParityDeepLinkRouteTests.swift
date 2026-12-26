@@ -356,6 +356,30 @@ import XCTest
 /// links-native-1224: links, share links, scanned codes and taps ask one table (`NotificationTapPage.page`). A reviewed
 /// link opens the native page with only digits ids; a path with no native page keeps the reviewed sheet (nil).
 @MainActor final class LinkPageTableTests: XCTestCase {
+    /// QA-554: a shop code opens its member's native page; one with only the shop's number stays in the sheet, which says so.
+    func testAShopCodeOpensTheMemberPage() throws {
+        let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
+        let request = NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.ownerMemberID(owner)))
+        XCTAssertEqual(request?.page, "member-profile")
+        XCTAssertEqual(request?.params, ["id": "41"])
+        let row = try XCTUnwrap(PublicMerchantRowID(7))
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.legacyMerchantRowID(row))))
+    }
+
+    /// QA-553: a venue door code opens the native pages; the door sheet stays only without a destination.
+    func testAVenueDoorOpensTheNativePages() {
+        let event = NativeSessionLinkPage.request(DoorDestination.activityPlay(activityID: 3, topicID: 2))
+        XCTAssertEqual(event?.page, "play-session")
+        XCTAssertEqual(event?.params, ["activityId": "3"])
+        let play = NativeSessionLinkPage.request(DoorDestination.topicSelfPlay(topicID: 2))
+        XCTAssertEqual(play?.page, "play-session")
+        XCTAssertEqual(play?.params, ["topicId": "2"])
+        let theme = NativeSessionLinkPage.request(DoorDestination.topicDetail(topicID: 2))
+        XCTAssertEqual(theme?.page, "topic-detail")
+        XCTAssertEqual(theme?.params, ["id": "2"])
+        XCTAssertNil(NativeSessionLinkPage.request(DoorDestination.home))
+    }
+
     /// What a `chein://mp/<path>` link opens through `NativeSessionLinkPage`; nil keeps the reviewed sheet.
     private func link(_ path: String) -> (String, [String: String])? {
         guard let url = URL(string: "chein://mp/" + path), let parsed = MiniProgramPageLink(cheinURL: url),
@@ -620,14 +644,46 @@ import XCTest
             XCTAssertTrue(link(path).map { $0 == ("club-mine", [:]) } ?? false, path)
             XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
         }
-        // 扫码核销 keeps the reviewed page; a bare detail link has nothing to open.
-        XCTAssertNil(link("pages/club/detail/index?id=41&scan=1"))
+        // 扫码核销 opens the club too (QA-524); a bare detail link has nothing to open.
+        XCTAssertTrue(link("pages/club/detail/index?id=41&scan=1").map { $0 == ("club-detail", ["id": "41"]) } ?? false)
         XCTAssertNil(link("pages/club/detail/index"))
         XCTAssertTrue(tap("pages/club/detail/index") == ("home", [:]))
         for bad in Self.badIDs {
             XCTAssertNil(NotificationTapPage.clubDetail(["id": bad, "owner": "1"]), bad)
             XCTAssertTrue(tap("pages/club/detail/index?id=\(bad)&owner=1") == ("home", [:]), bad)
         }
+    }
+
+    /// QA-1226: these links still opened old club and publishing screens. The native page takes each of them now.
+    func testOldClubAndPublishingLinksOpenTheNativePages() {
+        let cases: [(String, String, [String: String])] = [
+            ("pages/club/governance/index?clubId=41", "club-detail", ["id": "41"]),
+            ("pages/club/governance/index", "club-mine", [:]),
+            ("pages/publish/fabu/index", "publish-topic", [:]),
+            ("pages/publish/fabu/index?mode=1", "publish-topic", [:]),
+            ("pages/publish/fabu/index?id=41", "my-projects", [:]),
+            // A member template's number is not a library template's.
+            ("pages/templatedetail/templatedetail?id=41&scope=my", "my-projects", [:]),
+            // QA-527: the old theme page's director board never loaded.
+            ("pages/club/topic-detail/index?topicId=3&clubId=7", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?id=3", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?clubId=7", "club-detail", ["id": "7"]),
+            ("pages/club/topic-detail/index", "club-mine", [:]),
+            // QA-528: the old template page was blank.
+            ("pages/publish/temp/index", "template-editor", [:]),
+            ("pages/publish/temp/index?from=fabu", "template-editor", [:]),
+            ("pages/publish/temp/index?scope=my", "template-editor", [:]),
+            ("pages/publish/temp/index?id=41", "my-projects", [:]),
+            ("pages/publish/temp/index?id=41&scope=my", "my-projects", [:]),
+        ]
+        for (path, page, params) in cases {
+            XCTAssertTrue(link(path).map { $0 == (page, params) } ?? false, path)
+            XCTAssertTrue(tap(path) == (page, params), path)
+        }
+        // About one member, or the merchant side: the reviewed screen stays.
+        XCTAssertNil(link("pages/club/governance/index?clubId=41&targetId=7"))
+        XCTAssertNil(link("pages/publish/fabu/index?scope=MERCHANT"))
+        XCTAssertNil(link("pages/publish/temp/index?scope=MERCHANT"))
     }
 
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
