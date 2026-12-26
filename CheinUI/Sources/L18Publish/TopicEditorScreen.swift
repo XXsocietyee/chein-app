@@ -4694,8 +4694,9 @@ struct TopicEditorScreen: View {
     }
 
     private func liveMenuRow<Items: View>(icon: String?, title: CheinCopy, value: CheinCopy, @ViewBuilder items: () -> Items) -> some View {
-        Menu {
-            items()
+        let content: Items = items()
+        return Menu {
+            content
         } label: {
             staticRow(icon: icon, title: title) {
                 L18Label(copy: value, style: .body, color: CheinColor.textPrimary, align: .trailing)
