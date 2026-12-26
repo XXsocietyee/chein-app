@@ -40,5 +40,15 @@ class OneEnglishTermForWithdraw(unittest.TestCase):
         self.assertIn('CheinCopy(zh: "撤回", en: "Withdraw")', read("ChatView.swift"))
 
 
+class ChannelReplyLineAtTheLargestText(unittest.TestCase):
+    def test_name_and_quote_stack_and_wrap(self):
+        src = read("ChatDiscord.swift")
+        reply = src.split("func dcReply(_ id: String) -> some View {")[1].split("func dcStatus")[0]
+        big = reply.split("if typeSize.isAccessibilitySize {")[1].split("} else {")[0]
+        self.assertIn("VStack(alignment: .leading, spacing: 0)", big)
+        self.assertNotIn(".fixedSize()", big)
+        self.assertEqual(big.count(".lineLimit(2)"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
