@@ -228,7 +228,7 @@ public struct CheinPaperSegmented: View {
                         RoundedRectangle(cornerRadius: CheinPaperSegmentedMetric.thumbRadius, style: .continuous)
                             .fill(thumbFill)
                             .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
-                            .matchedGeometryEffect(id: "chein.paper.segmented.thumb", in: thumb)
+                            .matchedGeometryEffect(id: thumbID(index), in: thumb)
                     }
                 }
                 .padding(.vertical, CheinPaperSegmentedMetric.overhang)
@@ -239,6 +239,12 @@ public struct CheinPaperSegmented: View {
         .padding(.vertical, -CheinPaperSegmentedMetric.overhang)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
         .accessibilityShowsLargeContentViewer { Text(titles[index]) }
+    }
+
+    /// One id lets the thumb travel between the segments. Reduce Motion: one id per segment, so it fades in its place.
+    private func thumbID(_ index: Int) -> String {
+        let id = "chein.paper.segmented.thumb"
+        return reduceMotion ? id + String(index) : id
     }
 
     /// `.thumb` `#636366` on the player side, `#FFFFFF` (the light card) on the merchant side.
@@ -427,13 +433,13 @@ public struct CheinDockButtonStyle: ButtonStyle {
     }
 }
 
-/// One line; at accessibility sizes the label takes a second line before it is cut off.
+/// One line; at accessibility sizes the label takes the lines it needs and is never cut off.
 private struct CheinDockLines: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         content
-            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .multilineTextAlignment(.center)
             .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
     }

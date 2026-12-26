@@ -632,8 +632,11 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
     @Environment(\.cheinRequestDismiss) private var requestDismiss
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var restY: CGFloat?
     @State private var collapsed = false
+    /// The height the sheet can show now (it shrinks while the keyboard is up).
+    @State private var visibleHeight: CGFloat?
 
     private static var space: String { "chein.tall" }
 
@@ -668,6 +671,16 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
             // QA-150: inside a stack an absent dock takes no height.
             VStack(spacing: 0) {
                 if hasDock { dockBlock }
+            }
+        }
+        .background {
+            if typeSize.isAccessibilitySize, hasDock {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { visibleHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in visibleHeight = height }
+                }
+                .accessibilityHidden(true)
             }
         }
     }
@@ -744,7 +757,21 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
         .padding(.bottom, CheinPresentationStyle.titleBottom)
     }
 
-    private var dockBlock: some View {
+    /// At the accessibility sizes the dock takes at most the share of the sheet that `cheinFormDock` gives a boxed dock
+    /// and scrolls by itself, so the content above keeps its room.
+    private var dockMaxHeight: CGFloat {
+        let placement = CheinFormDockRule.placement(
+            isAccessibilitySize: true,
+            hasSlot: false,
+            canSplit: false,
+            visibleHeight: visibleHeight,
+            mainHeight: nil
+        )
+        guard case .boxed(let height) = placement else { return .infinity }
+        return max(0, height - CheinPresentationStyle.dockGap - CheinPresentationStyle.dockBottom)
+    }
+
+    private var dockStack: some View {
         VStack(spacing: CheinPresentationStyle.dockGap) {
             if let legal {
                 legal
@@ -755,12 +782,29 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
             }
             dock
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinPresentationStyle.dockGap)
-        .padding(.bottom, CheinPresentationStyle.dockBottom)
-        // K3: the kit fade on the sheet's own ground. Its band is part of the inset, so the last row scrolls clear of
-        // it (the old 22 pt gradient hung above the bar and over the last row).
-        .cheinBottomFade(overlapping: CheinPresentationStyle.dockGap, ground: CheinColor.surface)
+    }
+
+    @ViewBuilder private var fittedDock: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .vertical) {
+                dockStack
+                ScrollView { dockStack }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+            .modifier(CheinFormDockCapModifier(maxHeight: dockMaxHeight))
+        } else {
+            dockStack
+        }
+    }
+
+    private var dockBlock: some View {
+        fittedDock
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinPresentationStyle.dockGap)
+            .padding(.bottom, CheinPresentationStyle.dockBottom)
+            // K3: the kit fade on the sheet's own ground. Its band is part of the inset, so the last row scrolls clear of
+            // it (the old 22 pt gradient hung above the bar and over the last row).
+            .cheinBottomFade(overlapping: CheinPresentationStyle.dockGap, ground: CheinColor.surface)
     }
 }
 

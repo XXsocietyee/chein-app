@@ -236,39 +236,48 @@ public struct CheinRow: View {
     }
 
     public var body: some View {
-        Button(action: { action?() }) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
-                    // Beside the title there is no room for a value at accessibility sizes.
-                    if typeSize.isAccessibilitySize { valueText }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
-                if !typeSize.isAccessibilitySize {
-                    Spacer(minLength: 8)
-                    valueText
-                }
-                if action != nil {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+        } else {
+            // Nothing to press: the disabled button only draws its shade, VoiceOver reads one plain text, not "dimmed".
+            Button(action: {}) { row }
+                .buttonStyle(.plain)
+                .disabled(true)
+                .accessibilityRepresentation { row.accessibilityElement(children: .combine) }
         }
-        .buttonStyle(.plain)
-        .disabled(action == nil)
+    }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { valueText }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 8)
+                valueText
+            }
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, CheinSpace.side)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder private var valueText: some View {

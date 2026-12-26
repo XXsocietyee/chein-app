@@ -204,6 +204,7 @@ private struct CheinButtonBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var fullHeight: CGFloat = CheinFormMetrics.buttonHeight
 
     private var palette: CheinPalette { CheinPalette.resolved(environmentPalette, scheme: scheme) }
@@ -234,15 +235,23 @@ private struct CheinButtonBody: View {
         }
     }
 
+    /// What `padding` lacks at the accessibility sizes, where a title of several lines must stay inside the round ends.
+    private var roundEnds: CGFloat {
+        guard kind != .text, typeSize.isAccessibilitySize else { return 0 }
+        return max(0, CheinFormMetrics.fieldInset - padding.leading)
+    }
+
     var body: some View {
         label
             .font(.chein(fullWidth ? .body : .subhead, weight: .semibold))
             .foregroundStyle(ink)
             .tint(ink)
             .padding(kind == .text && !fullWidth ? EdgeInsets() : padding)
+            .padding(.horizontal, roundEnds)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? fullHeight : nil)
             .background(fill, in: Capsule(style: .continuous))
-            .contentShape(Capsule(style: .continuous))
+            // A button without a full width is drawn 20 to 34 pt tall: its target reaches past it, the layout stays.
+            .contentShape(CheinHitArea())
             // U10: disabled keeps the enabled colours and draws the whole button at `CheinButton.disabledOpacity`.
             .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed, pressed: 0.82))

@@ -1482,7 +1482,7 @@ private struct CheinFormDockCap: Layout {
     }
 }
 
-private struct CheinFormDockCapModifier: ViewModifier {
+struct CheinFormDockCapModifier: ViewModifier {
     let maxHeight: CGFloat
 
     func body(content: Content) -> some View {
