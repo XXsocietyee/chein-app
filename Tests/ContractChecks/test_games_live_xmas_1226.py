@@ -1,0 +1,52 @@
+"""games-1226: the Christmas hunt on the live play page. The tree book stands only in a run whose server read is the hunt
+and its trees open the page's own stop sheet. Source contract only; it does not compile Swift."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = 'CheinUI/Sources/L19Games/'
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def func(source, name):
+    start = source.index('func ' + name + '(')
+    return source[start:source.index('\n    }\n', start)]
+
+
+class GamesLiveXmas1226(unittest.TestCase):
+    def setUp(self):
+        self.tools = read('App/PlayLiveTools.swift')
+        self.xmas = read('App/PlayLiveXmasTools.swift')
+
+    def test_the_hunt_is_what_the_server_read_says(self):
+        self.assertIn('snapshot.result.themeFacts.look?.isXmas == true', func(self.xmas, 'isOn'))
+        self.assertIn('guard PlayLiveXmasHunt.isOn(snapshot) else { return nil }', func(self.tools, 'treeBookTool'))
+
+    def test_the_book_asks_nothing_and_shows_only_what_the_player_may_see(self):
+        for word in ['await ', 'URLSession', 'XmasHuntCatalogSource', '.load()']:
+            self.assertNotIn(word, self.xmas, word)
+        trees = func(self.xmas, 'trees')
+        self.assertIn('snapshot.visibleNodes', trees)
+        self.assertIn('node.addressHidden == true ? nil', trees)
+        self.assertIn('node.imgHidden == true ? nil', trees)
+
+    def test_the_next_tree_opens_its_stop_on_the_page(self):
+        self.assertIn('trees.first { !$0.lit && !$0.locked }', func(self.xmas, 'next'))
+        self.assertIn('@Environment(\\.l19OpenStop) private var openStop', self.xmas)
+        self.assertIn('{ openStop(next.id) }', self.xmas)
+
+    def test_no_forbidden_word(self):
+        self.assertNotIn('阿姨', self.xmas)
+
+    def test_the_file_is_in_the_project(self):
+        project = read('Questify.xcodeproj/project.pbxproj')
+        self.assertEqual(project.count('"path" = "App/PlayLiveXmasTools.swift";'), 1)
+        for ident in ['5F1A7E26C0DE1226B0000001', '5F1A7E26C0DE1226B0000002']:
+            self.assertIn('\t\t\t\t"%s",\n' % ident, project)
+
+
+if __name__ == '__main__':
+    unittest.main()

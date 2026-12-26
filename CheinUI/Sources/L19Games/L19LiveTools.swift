@@ -10,6 +10,8 @@ import SwiftUI
 public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
+    /// 树册 of a Christmas hunt.
+    case treeBook
     case clues
     case backpack
     case teamBackpack
