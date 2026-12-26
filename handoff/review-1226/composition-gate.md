@@ -16,7 +16,7 @@ Order of `guardedSend` (Release, China, production gates and player writes on):
 2. :2696-2706 narrowed merchant scopes (only when that scope is the transport's own).
 3. :2708 `ReleaseReviewedRouteAdmission.admitsSignedInRoute` (`Core/ReleaseReviewedRouteAdmission.swift:36-126`, 228-272):
    signed-in, own token, role player/club/merchant → sent with no further check.
-4. :2714 guest community reads (five `@Anonymous` routes, no Authorization).
+4. :2714 guest community reads (five anonymous-annotated routes, no Authorization).
 5. **Early query gate :2772** — a request with a query string is refused (`notConfigured`) unless one of the listed
    routes claims it, or `admitsPlayerWriteQuery` (:2608-2616: `api/v1/community/*`, `api/friend/*`, theme state,
    media attribution, orient receipt, creator editor reads, any play-grant path, creator feedback/tickets, external game,
