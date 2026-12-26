@@ -284,8 +284,7 @@ final class UGCContentSafetyServiceTests: XCTestCase {
             XCTAssertEqual(body["reasonCode"] as? String, "OTHER")
             XCTAssertEqual(body["policyVersion"] as? String, UGCReportReasonOption.fallbackPolicyVersion)
             let description = try XCTUnwrap(body["description"] as? String)
-            XCTAssertEqual(description.count, 500)
-            XCTAssertTrue(description.hasPrefix("其他 - 字"))
+            XCTAssertEqual(description, "其他 - " + longDetails, "the whole text, never cut")
             let evidence = try XCTUnwrap(body["evidenceAssetIds"] as? [Any])
             XCTAssertTrue(evidence.isEmpty)
             let requestID = try XCTUnwrap(body["requestId"] as? String)
@@ -314,6 +313,27 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertEqual(modBody["reason"] as? String, "人身攻击或骚扰 - 补充")
         XCTAssertEqual(transport.requests.last?.url?.path, "/api/mod-owned-report")
         XCTAssertNil(modBody["policyVersion"])
+    }
+
+    func testAReportTextIsSentWholeOrNotAtAll() async throws {
+        let limit = UGCContentSafetyHTTPService.reportTextLimit
+        XCTAssertEqual(limit, 2000)
+        let transport = UGCRecordingTransport(#"{"code":200,"data":{"id":1}}"#)
+        let api = try service(transport)
+        // The note fits only without the label: the note alone, whole.
+        let full = String(repeating: "字", count: limit)
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: full,
+                                       policyVersion: "", token: token)
+        XCTAssertEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["description"] as? String, full)
+        // One more: nothing is sent.
+        do {
+            _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: full + "字",
+                                           policyVersion: "", token: token)
+            XCTFail("a text over the limit is not sent")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .serverRejected("说明最多 2000 字"))
+        }
+        XCTAssertEqual(transport.requests.count, 1)
     }
 
     func testReportRejectsASignedOutCallerAnEmptyReasonAndAZeroIdentifier() async throws {

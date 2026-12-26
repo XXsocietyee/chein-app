@@ -592,12 +592,15 @@ fileprivate struct L16RepTextArea: View {
     let radius: CGFloat
     /// QA-256: false drops the required ` *` (a live report's note is optional).
     var required: Bool = true
+    /// False keeps a text over `limit` as it is; the page then says so and does not send it.
+    var cuts: Bool = true
     @FocusState private var focused: Bool
     /// The label's line above the text; it grows with the label.
     @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = CheinSpace.titleToContent
 
-    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true) {
+    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true, cuts: Bool = true) {
         self.required = required
+        self.cuts = cuts
         self.label = label
         self.placeholder = placeholder
         self._text = text
@@ -644,7 +647,7 @@ fileprivate struct L16RepTextArea: View {
         .background(focused ? CheinColor.textPrimary.opacity(0.11) : fill, in: CheinRadius.continuous(radius))
         .animation(CheinMotion.glass, value: focused)
         .onChange(of: text) { _, newValue in
-            if newValue.count > limit {
+            if cuts, newValue.count > limit {
                 text = String(newValue.prefix(limit))
             }
         }
@@ -1017,7 +1020,13 @@ struct ReportPage: View {
         liveTarget != nil ? L16Library.serverReasons : L16Library.reportReasons
     }
 
+    /// report-sheet `checkDescription`: the trimmed note is over the server's limit.
+    private var noteTooLong: Bool {
+        detail.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > CheinSafety.reportNoteLimit
+    }
+
     private var formReady: Bool {
+        if noteTooLong { return false }
         // QA-256: a live report's note is optional (the reason is the report); the preview keeps the 5-character rule.
         if liveTarget != nil { return true }
         return detail.trimmingCharacters(in: .whitespacesAndNewlines).count >= 5
@@ -1237,11 +1246,12 @@ struct ReportPage: View {
                     label: CheinCopy(zh: "具体说明", en: "Details"),
                     placeholder: CheinCopy(zh: "写一下具体发生了什么，便于平台核实", en: "Describe what happened so we can verify").text(lang),
                     text: $detail,
-                    limit: 300,
+                    limit: CheinSafety.reportNoteLimit,
                     minHeight: CheinSpace.fieldHeight + CheinSpace.titleToContent,
                     fill: CheinColor.surface,
                     radius: CheinRadius.card,
-                    required: liveTarget == nil
+                    required: liveTarget == nil,
+                    cuts: false
                 )
                 .onChange(of: detail) { _, _ in
                     if fieldError { withAnimation(CheinMotion.glass) { fieldError = false } }
@@ -1250,7 +1260,7 @@ struct ReportPage: View {
                     Text(shown.0)
                         .foregroundStyle(shown.1 ? CheinColor.destructive : CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(detail.count)/300")
+                    Text(verbatim: "\(detail.utf16.count)/\(CheinSafety.reportNoteLimit)")
                         .foregroundStyle(shown.1 ? CheinColor.destructive : CheinColor.textTertiary)
                         .monospacedDigit()
                 }
@@ -1383,6 +1393,10 @@ struct ReportPage: View {
     }
 
     private var formHint: (String, Bool) {
+        if noteTooLong {
+            let limit = CheinSafety.reportNoteLimit
+            return (CheinCopy(zh: "说明最多 \(limit) 字", en: "Up to \(limit) characters").text(lang), true)
+        }
         if fieldError {
             return (CheinCopy(zh: "请至少写 5 个字说明", en: "Write at least 5 characters").text(lang), true)
         }

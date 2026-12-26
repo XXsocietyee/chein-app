@@ -245,7 +245,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         let trimmedReason = reason.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedReason.isEmpty else { throw UGCContentSafetyError.invalidTarget }
         let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
-        let reasonText = trimmedDetails.isEmpty ? trimmedReason : "\(trimmedReason) - \(trimmedDetails)"
+        let reasonText = Self.joined(trimmedReason, trimmedDetails)
 
         let request: URLRequest
         switch target {
@@ -255,7 +255,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: targetType.rawValue,
                 targetID: targetID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -266,7 +266,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: UGCCommunityTargetType.member.rawValue,
                 targetID: memberID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -277,7 +277,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: UGCCommunityTargetType.activity.rawValue,
                 targetID: activityID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -411,6 +411,25 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         if (200..<300).contains(status), code == nil { throw UGCContentSafetyError.notConfirmed }
     }
 
+    /// The server's limit of a report text (`CommunityTrustServiceImpl.submitReport`, Java `String.length()`), in
+    /// UTF-16 units. `CheinSafety.reportNoteLimit` is the same number for the pages.
+    public static let reportTextLimit = 2000
+
+    private static func joined(_ label: String, _ note: String) -> String {
+        note.isEmpty ? label : "\(label) - \(note)"
+    }
+
+    /// The report text, whole or not at all. The label stands before the note while both fit; a note that fits only
+    /// alone goes alone, as the mini-program sends it (`reasonCode` names the reason). A longer one is not sent.
+    public static func reportText(label: String, note: String) throws -> String {
+        let whole: String = joined(label, note)
+        if whole.utf16.count <= reportTextLimit { return whole }
+        guard !note.isEmpty, note.utf16.count <= reportTextLimit else {
+            throw UGCContentSafetyError.serverRejected("说明最多 \(reportTextLimit) 字")
+        }
+        return note
+    }
+
     private func makeCommunityReportRequest(
         targetType: String,
         targetID: Int,
@@ -425,7 +444,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             "targetId": targetID,
             "reasonCode": reason.code,
             "policyVersion": policyVersion.isEmpty ? UGCReportReasonOption.fallbackPolicyVersion : policyVersion,
-            "description": String(details.prefix(500)),
+            "description": details,
             "evidenceAssetIds": [Int](),
             "requestId": requestID
         ]
