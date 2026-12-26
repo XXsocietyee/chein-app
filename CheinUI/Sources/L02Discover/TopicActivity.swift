@@ -160,11 +160,11 @@ struct L02TopicList: View {
         if L02Live.data != nil {
             // LATE L02-2: after a failed next page the count is not the full one, so it is not shown.
             guard let rows = liveTopics, current != "loading", !liveMore, !liveMoreFailed else { return "" }
-            return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
+            return lang == .en ? (rows.count == 1 ? "1 theme" : "\(rows.count) themes") : "\(rows.count) 个主题"
         }
         let city = session.city.short(lang)
         guard current != "loading", !liveMore else { return city }
-        return lang == .en ? "\(city) · \(source.count) themes" : "\(city) · \(source.count) 个主题"
+        return lang == .en ? "\(city) · " + L02Format.en(source.count, "theme") : "\(city) · \(source.count) 个主题"
     }
 
     private var head: some View {
