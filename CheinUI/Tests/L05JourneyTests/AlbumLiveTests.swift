@@ -72,6 +72,12 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(live.remote == nil)
 }
 
+/// The live stamp finder paints no sample city photo before the player's own shot.
+@Test func theLiveFinderHasNoSamplePhoto() {
+    #expect(L05AlbStampArt.picture(samples: false) == nil)
+    #expect(L05AlbStampArt.picture(samples: true) != nil)
+}
+
 /// The server sends up to 40 cards: each lies inside the pile. Up to 24 the prototype's places do not move.
 @Test func everyCardLiesInsideThePile() {
     for count in 1...40 {

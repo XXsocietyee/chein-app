@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // Shared pieces of the 收集册 pages (p3-badge-wall / p3-stamp-album / p3-object-cards / p3-badge-3d / p3-stamp-camera).
 // Prototype: proto/pages/roam-journey/p3.js + the §ahbar / §mono / §perf / §medal3d / skeleton CSS in _base.js / proto.css.
@@ -442,11 +443,17 @@ struct L05AlbPerf: View {
     }
 }
 
-/// The camera's live view: `.§cam` paints `RJ.covers[3]` (city-camera.jpg) `center/cover`.
+/// The camera's view before a shot: `.§cam` paints `RJ.covers[3]` (city-camera.jpg) `center/cover`. Live: the plain dark
+/// finder of 今日城市签 in the same frame, never a stock photo that looks like the player's own.
 struct L05AlbStampArt: View {
-    var picture: String = L05Pic.cover(3)
+    /// Nil: no photo to paint.
+    static func picture(samples: Bool) -> String? { samples ? L05Pic.cover(3) : nil }
 
     var body: some View {
-        CheinPicture(picture)
+        if let picture = Self.picture(samples: CheinData.samplesAllowed) {
+            CheinPicture(picture)
+        } else {
+            CheinCityStamp.ground
+        }
     }
 }
