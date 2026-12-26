@@ -142,6 +142,8 @@ struct L05Screen<Content: View>: View {
     var overImage: Bool = false
     var hidesNav: Bool = false
     var trailing: L05BarAction? = nil
+    /// A page with steps of its own: the bar's back goes one step back instead of leaving. The page hides the system back.
+    var stepBack: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -180,7 +182,9 @@ struct L05Screen<Content: View>: View {
             .navigationTitle(showsTitle ? title.text(lang) : "")
             .l05TitleMode(large: showsLargeTitle)
             .toolbar {
-                if drawsBack {
+                if let stepBack {
+                    ToolbarItem(placement: .l05Lead) { CheinBackButton(action: stepBack) }
+                } else if drawsBack {
                     ToolbarItem(placement: .l05Lead) {
                         L05Back(overImage: overImage) { l05.back() }
                     }
