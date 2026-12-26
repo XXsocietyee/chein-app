@@ -76,6 +76,13 @@ import FoundationNetworking
         let loading = Task { await model.load() }
         await held(tools); tools.identity = nil; tools.release(); await loading.value
         XCTAssertFalse(model.isBusy); XCTAssertTrue(model.items.isEmpty)
+        tools.identity = tools.fixture.identity
+        await model.load(); XCTAssertEqual(model.items.count, 2)
+        let item = try XCTUnwrap(model.items.first { $0.state == .open })
+        tools.hold = "capsule"
+        let opening = Task { await model.open(item) }
+        await held(tools); tools.identity = nil; tools.release(); await opening.value
+        XCTAssertFalse(model.isBusy); XCTAssertNil(model.opened); XCTAssertTrue(model.items.isEmpty)
     }
     func testSuspendRetiresUnsubmittedReviewButNeverTouchesExistingPendingPayload() async throws {
         let tools = PrivateLifetimeTools(), capsule = RoamCapsuleCoordinator(tools: tools), goal = RoamGoalsCoordinator(tools: tools)

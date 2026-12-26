@@ -76,7 +76,7 @@ class TimeCapsule(unittest.TestCase):
         self.assertNotIn("guard ticket == generation, live()", capsule)
         self.assertNotIn("!(error is CancellationError)", capsule)
         self.assertEqual(capsule.count("!roamReadWasCancelled(error)"), 3)
-        self.assertGreaterEqual(capsule.count("phase = restingPhase; return"), 10)
+        self.assertGreaterEqual(capsule.count("rest(); return"), 10)
 
 
 class RoamToolsAccount(unittest.TestCase):
