@@ -153,6 +153,41 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
         }
     }
 
+    /// allin2-08: one section failed: it is marked, the page stays, and its retry reads only that section.
+    @Test func aFailedSectionIsMarkedAndReadAgainAlone() async {
+        await scripted { data, model in
+            data.sections = [.recommended: .failed(message: ""), .upcoming: .empty]
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(model.phase == "normal")
+            #expect(model.sectionFailed == [.recommended])
+            data.sections = [:]
+            data.askedCities = []
+            await model.retrySections([.recommended])
+            #expect(data.askedCities == ["recommended 上海"])
+            #expect(model.sectionFailed.isEmpty && model.content.reco.map(\.id) == ["1"])
+        }
+    }
+
+    /// allin2-08: a pull keeps the rows of a section that failed and answers false, so the page says it once.
+    @Test func aPullKeepsTheRowsOfAFailedSectionAndSaysSo() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            data.sections = [.nearby: .failed(message: "")]
+            let came = await model.refresh(city: "上海市", lang: .zh, owner: 7)
+            #expect(came == false)
+            #expect(model.sectionFailed.isEmpty && !model.content.nearby.isEmpty)
+        }
+    }
+
+    /// allin2-08: nothing came back and no city was asked for: the page's own error box, as before.
+    @Test func allSectionsFailedIsTheErrorBox() async {
+        await scripted { data, model in
+            data.sections = [.recommended: .failed(message: ""), .nearby: .empty, .upcoming: .failed(message: "")]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.phase == "error")
+        }
+    }
+
     @Test func anotherAccountNeverSeesTheCountsOfTheFirst() async {
         await scripted { data, model in
             await model.load(city: nil, lang: .zh, owner: 7)

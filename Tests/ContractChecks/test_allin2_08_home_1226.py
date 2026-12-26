@@ -59,6 +59,12 @@ class AllinHomeSecondPass(unittest.TestCase):
         self.assertIn("data.l01HomeSection(.upcoming, city: keyword)", home)
         self.assertIn("ForEach(Array(content.nearbyRows.enumerated())", home)
 
+    def test_a_section_that_failed_says_so_in_its_place(self):
+        home = frame("L01HomeA1.swift")
+        self.assertIn("if unread {\n                sectionLine([.recommended])", home)
+        self.assertIn("if unread { sectionLine([.nearby, .upcoming]) }", home)
+        self.assertIn("Button { Task { await model.retrySections(sections) } }", home)
+
 
 if __name__ == "__main__":
     unittest.main()
