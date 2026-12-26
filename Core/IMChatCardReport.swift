@@ -48,6 +48,15 @@ public enum IMSystemCardTarget {
         case couponWallet
     }
 
+    /// A live-chat card target. Its own type, so no switch over `Open` changes.
+    public enum LiveOpen: Equatable {
+        case activity(Int)
+        case topic(Int)
+        case post(Int)
+        /// The player's ticket wallet (an event cancelled by its organizer).
+        case ticketWallet
+    }
+
     public struct Action: Equatable {
         public let open: Open?
         public let bcID: Int?
@@ -109,6 +118,37 @@ public enum IMSystemCardTarget {
         }
         if card.keys.contains("action"), (card["action"] as? String) != path + "?id=" + String(id) { return nil }
         return bizType == "TOPIC" ? .topic(id) : .squarePost(id)
+    }
+
+    /// Where a system notice or card in the live chat leads (server-notices-1226 rows 1, 2, 6, 10). Only the system
+    /// sender (0) counts, and only an id the server itself put there:
+    /// - type 1 `ACTIVITY_CANCELLED` (TeamGroupServiceImpl cancel): the event is taken down, its text says 「我的票夹」,
+    ///   so it opens the ticket wallet, never the closed event;
+    /// - type 1 `CLUB_CAMPAIGN` with `activityId`, `campaignId` and `clubId`: that event (`activityNoticeOpen`);
+    /// - type 3 `result.bizType` `COMMUNITY_POST` / `TOPIC` (review results, organizer notices): the post / theme
+    ///   (`reviewOriginal`, MP 查看当前原单; that page reads its current state itself);
+    /// - type 3 organizer notice `ACTIVITY` (OrganizerMoneyNotice: `result` without `taskId`): that event. An
+    ///   `ACTIVITY` review result (AuditTaskServiceImpl, with `taskId`) may be a refused, not public event: nothing.
+    /// Anything else, a missing or malformed id included, opens nothing.
+    public static func liveOpen(senderID: Int?, messageType: Int?, extraJSON: String?) -> LiveOpen? {
+        guard senderID == 0, let messageType, let extraJSON, let object = jsonObject(extraJSON) else { return nil }
+        if messageType == 1 {
+            guard case .activity(let id)? = activityNoticeOpen(senderID: "0", messageType: "1", extraJSON: extraJSON) else { return nil }
+            return (object["type"] as? String) == "ACTIVITY_CANCELLED" ? .ticketWallet : .activity(id)
+        }
+        guard messageType == 3 else { return nil }
+        switch reviewOriginal(senderID: "0", messageType: "3", card: object) {
+        case .topic(let id)?: return .topic(id)
+        case .squarePost(let id)?: return .post(id)
+        default: break
+        }
+        if let kind = object["cardType"] as? String, !kind.isEmpty, kind != "generic" { return nil }
+        guard let result = object["result"] as? [String: Any], result["taskId"] == nil,
+              (result["bizType"] as? String) == "ACTIVITY" else { return nil }
+        if let flag = result["bizId"] as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() { return nil }
+        guard let id = positiveID(string(result["bizId"])) else { return nil }
+        if object.keys.contains("action"), (object["action"] as? String) != "/pages/activity/detail/index?id=" + String(id) { return nil }
+        return .activity(id)
     }
 
     public static func openURL(_ action: Any?) -> Open? {

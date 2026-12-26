@@ -577,18 +577,23 @@ struct ClubMinePage: View {
         return L08LiveMap.copy(city)
     }
 
-    private func loadLive(quiet: Bool = false) async {
+    /// `returned`: the page is shown again after a club's own page (joined or left there): a failed read says nothing.
+    private func loadLive(quiet: Bool = false, returned: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "signed-out"
             return
         }
         if !quiet { phase = "loading" }
-        if case .loaded(.closed) = await data.createEligibility() { createClosed = true } else { createClosed = false }
+        let eligibility = await data.createEligibility()
+        // A page opened over this one cancels the read: that is no failure, the return reads again.
+        guard !Task.isCancelled else { return }
+        if case .loaded(.closed) = eligibility { createClosed = true } else { createClosed = false }
         let result: CheinLoad<L08LiveClubHome> = await data.clubHome()
+        guard !Task.isCancelled else { return }
         // Pull to refresh: a connection or server failure keeps the clubs on screen when the read fails.
         if quiet, case .failed(let message) = result, L08Refresh.keeps(message), home != nil {
-            session.say(L08Refresh.failed)
+            if !returned { session.say(L08Refresh.failed) }
             return
         }
         switch result {
@@ -632,9 +637,11 @@ struct ClubMinePage: View {
         }
         .l08RsPushes($pushed)
         .task {
-            guard data != nil, !liveStarted else { return }
+            guard data != nil else { return }
+            // The task runs again when a page opened from here is closed: the clubs may have changed there.
+            let first: Bool = !liveStarted
             liveStarted = true
-            await loadLive()
+            if first || home == nil { await loadLive() } else { await loadLive(quiet: true, returned: true) }
         }
     }
 
@@ -892,7 +899,8 @@ struct ClubBadgesPage: View {
             }
             phase = "error"
         case .loading:
-            phase = "loading"
+            // Another read of this board is already running and will answer: badges on screen stay.
+            if liveBoard == nil { phase = "loading" }
         }
     }
 
@@ -988,6 +996,18 @@ struct ClubBadgesPage: View {
     }
 
     @ViewBuilder private var list: some View {
+        if !stale, let board = liveBoard, board.unconfirmed {
+            L08RsErrorNote(
+                title: CheinCopy(zh: "上次操作的结果未确认", en: "Last result not confirmed"),
+                detail: board.canManage
+                    ? CheinCopy(zh: "请先核对下面的勋章和成员，再继续", en: "Check the badges and members first")
+                    : CheinCopy(zh: "请稍后刷新查看", en: "Refresh in a few minutes"),
+                action: CheinCopy(zh: "刷新", en: "Refresh")
+            ) {
+                Task { @MainActor in await loadLive() }
+            }
+            .transition(.opacity)
+        }
         if stale {
             L08RsErrorNote(
                 title: CheinCopy(zh: "列表没刷新成功", en: "List didn't refresh"),
@@ -1878,7 +1898,7 @@ struct ClubEnrollPage: View {
             if let capacity = ticket.capacity, capacity > 0 {
                 count = CheinCopy(zh: "\(ticket.signups) / \(capacity)", en: "\(ticket.signups) / \(capacity)")
             } else {
-                count = CheinCopy(zh: "\(ticket.signups) 人", en: "\(ticket.signups) people")
+                count = CheinCopy(zh: "\(ticket.signups) 人", en: "\(cheinCount(ticket.signups, "person", "people"))")
             }
             let regs: [L08RsReg] = ticket.registrants.map { person in
                 avatars[person.id] = person.avatarURL
@@ -1903,6 +1923,10 @@ struct ClubJoinRequestsPage: View {
     @State private var rows: [L08JoinRequest]
     @State private var phase: String
     @State private var leaving: [String: CGFloat] = [:]
+    /// Live: rows whose review write is out; they take no second tap until it answers.
+    @State private var sending: Set<String> = []
+    /// Live: rows whose answer was lost. They may already be handled, so they take no tap until the list is read again.
+    @State private var unsure: Set<String> = []
     @State private var rejecting: L08JoinRequest?
     @State private var rejectNote = ""
     @State private var pop: L08Dialog?
@@ -1948,6 +1972,7 @@ struct ClubJoinRequestsPage: View {
                                when: L08LiveText.requestTime(request.when) ?? L08LiveMap.copy(""),
                                note: L08LiveMap.copy(request.note), mutual: L08LiveMap.copy(""), avatar: request.avatarURL)
             }
+            unsure = []
             phase = "normal"
         case .empty:
             rows = []
@@ -1968,6 +1993,7 @@ struct ClubJoinRequestsPage: View {
     private func liveReview(_ ids: [String], approve: Bool, reason: String?) {
         guard let data, let club = liveClubID else { return }
         let dx: CGFloat = approve ? CheinSpace.sectionTop + CheinRadius.s - 2 : -(CheinSpace.sectionTop + CheinRadius.s - 2)
+        sending.formUnion(ids)
         Task { @MainActor in
             var done: [String] = []
             for id in ids {
@@ -1975,12 +2001,17 @@ struct ClubJoinRequestsPage: View {
                 if result == .done {
                     done.append(id)
                 } else {
-                    failedName = rows.first(where: { $0.id == id })?.name.zh
-                    withAnimation(CheinMotion.push) { phase = "action-failed" }
+                    // An answer that never came is not a refusal: only the toast (结果未确认), no 请重试 banner.
+                    if L08JoinReview.showsFailure(result) {
+                        failedName = rows.first(where: { $0.id == id })?.name.zh
+                        withAnimation(CheinMotion.push) { phase = "action-failed" }
+                    }
+                    if case .unknown = result { unsure.insert(id) }
                     session.say(L08MembersCopy.writeFailed(result))
                     break
                 }
             }
+            sending.subtract(ids)
             if !done.isEmpty {
                 if done.count == ids.count, phase == "action-failed" { phase = "normal" }
                 leave(done, dx: dx)
@@ -1991,7 +2022,7 @@ struct ClubJoinRequestsPage: View {
         }
     }
 
-    private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
+    private var pending: Int { rows.filter { leaving[$0.id] == nil && !sending.contains($0.id) && !unsure.contains($0.id) }.count }
     /// `.banner.err` 未能通过「小满」，请重试 — live names the failed applicant, or none when it is unknown.
     private var failedCopy: CheinCopy {
         guard data != nil else { return CheinCopy(zh: "未能通过「小满」，请重试", en: "Couldn't approve Xiao Man. Try again.") }
@@ -2079,6 +2110,8 @@ struct ClubJoinRequestsPage: View {
         .l08Pop($pop)
         .sheet(item: $rejecting, onDismiss: { rejectNote = "" }) { row in
             rejectSheet(row)
+                // A typed reason: Close and swipe-down ask before it is lost.
+                .cheinDirtyGuard(Binding<Bool>(get: { !rejectNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }, set: { _ in }))
                 .cheinPresentation(.medium)
         }
     }
@@ -2147,7 +2180,7 @@ struct ClubJoinRequestsPage: View {
 
     /// `.cell.jr-row`: 44 pt avatar, name + time, quoted note or 没有留言, mutual line, and a column of 拒绝 / 通过.
     private func requestRow(_ row: L08JoinRequest) -> some View {
-        let busy = leaving[row.id] != nil
+        let busy = leaving[row.id] != nil || sending.contains(row.id) || unsure.contains(row.id)
         // At accessibility sizes 拒绝 / 通过 go in a row under the text instead of squeezing the name and note.
         let ax: Bool = typeSize.isAccessibilitySize
         let outer: AnyLayout = ax
@@ -2187,7 +2220,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     private func askApprove(_ row: L08JoinRequest) {
-        guard leaving[row.id] == nil else { return }
+        guard leaving[row.id] == nil, !sending.contains(row.id) else { return }
         let named = row.name.zh == "城瘾玩家" || row.name.zh == "城瘾用户"
         let when = row.when.zh.trimmingCharacters(in: .whitespacesAndNewlines)
         let timeZH = named && !when.isEmpty ? "申请于 \(when)。" : ""
@@ -2206,7 +2239,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     private func approve(_ row: L08JoinRequest) {
-        guard leaving[row.id] == nil else { return }
+        guard leaving[row.id] == nil, !sending.contains(row.id) else { return }
         if data != nil {
             liveReview([row.id], approve: true, reason: nil)
             return
@@ -2229,7 +2262,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     private func approveAll() {
-        let ids = rows.map(\.id).filter { leaving[$0] == nil }
+        let ids = rows.map(\.id).filter { leaving[$0] == nil && !sending.contains($0) && !unsure.contains($0) }
         guard !ids.isEmpty else { return }
         if data != nil {
             liveReview(ids, approve: true, reason: nil)
@@ -2240,7 +2273,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     private func confirmDecline() {
-        guard let row = rejecting else { return }
+        guard let row = rejecting, !sending.contains(row.id) else { return }
         let text = rejectNote.trimmingCharacters(in: .whitespacesAndNewlines)
         rejecting = nil
         rejectNote = ""
@@ -2264,6 +2297,17 @@ struct ClubJoinRequestsPage: View {
                 for id in ids { leaving[id] = nil }
                 if rows.isEmpty { phase = "all-done" }
             }
+        }
+    }
+}
+
+/// club-join-requests: which review answers show the `action-failed` banner (未能处理…请重试).
+enum L08JoinReview {
+    /// A refusal or a write that was not sent; never a lost answer (`.unknown`), which may have gone through.
+    static func showsFailure(_ result: L08WriteResult) -> Bool {
+        switch result {
+        case .done, .unknown: return false
+        case .signedOut, .rejected, .notSent: return true
         }
     }
 }

@@ -1,0 +1,48 @@
+appId: invalid.example.questify.ios
+name: "App 4 - roam and passport pages open"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# Changed by #1592, #1601 and #1602. Give location access by hand first; the flow does not answer the system question.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "roam-passport"
+      TEXT: "漫游护照"
+      SHOT: "app4-roam-passport"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "roam-history"
+      TEXT: "漫游记录"
+      SHOT: "app4-roam-history"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "tools-monthly-recap"
+      TEXT: "月度回顾"
+      SHOT: "app4-monthly-recap"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "tools-goals"
+      TEXT: "探索目标"
+      SHOT: "app4-goals"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "official-routes"
+      TEXT: "官方线路"
+      SHOT: "app4-official-routes"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "roam-nearby"
+      TEXT: "附近.*"
+      SHOT: "app4-roam-nearby"

@@ -731,6 +731,9 @@ public struct AccountMarketingReadIntent {
             let latest = try await self.service.latest(.roamLocation, session: session)
             try self.fence(session, stamp)
             self.state.roamConsent = Self.isCurrentRoamAgree(latest) ? .agreed : .notAgreed
+            // Agreed again since the last withdrawal (another phone): that withdrawal is over. A kept `.complete` made the
+            // next 撤回 send nothing and still report success.
+            if self.state.roamConsent == .agreed { self.state.roamCleanup = .idle }
         }
     }
     /// Explicit settings Agree: records `privacy_policy` / `roam_location` / `AGREE`.

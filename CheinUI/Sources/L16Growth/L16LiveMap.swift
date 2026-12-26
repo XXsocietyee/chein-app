@@ -1,5 +1,6 @@
 import Foundation
 import CheinDesign
+import CheinRoute
 
 /// Maps the live value types (L16GrowthData.swift) into the lane's prototype types so every page keeps its layout.
 enum L16LiveMap {
@@ -41,7 +42,9 @@ enum L16LiveMap {
             rarity: groupTitle(live.group),
             about: same(live.about ?? ""),
             condition: same(live.condition ?? ""),
-            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 }
+            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 },
+            key: "\(index).\(live.code)",
+            pin: CheinBadgePin.path(code: live.code, locked: live.earnedAt == nil)
         )
     }
 
@@ -55,6 +58,16 @@ enum L16LiveMap {
             buckets[title.zh]?.append(badge(item, index: i))
         }
         return order.map { title in L16BadgeGroup(title: title, items: buckets[title.zh] ?? []) }
+    }
+
+    // MARK: growth
+
+    /// 新玩家: the points record and the finished themes were both read and hold nothing yet. A part that could not be
+    /// read is not a zero, and neither is a distance already walked.
+    static func isNewPlayer(_ live: L16LiveGrowth) -> Bool {
+        guard live.badgeCount != nil, let done = live.completedTopics else { return false }
+        return done == 0 && live.badges.isEmpty && (live.experience ?? 0) == 0 && (live.points ?? 0) == 0
+            && (live.mileageKm ?? 0) == 0
     }
 
     // MARK: leaderboard
@@ -94,7 +107,8 @@ enum L16LiveMap {
         case "CLOSED":
             return (CheinCopy(zh: "已关闭", en: "Closed"), .secondary, CheinCopy(zh: "本次举报已关闭", en: "This report is closed"))
         case "APPEALED":
-            return (CheinCopy(zh: "复核中", en: "Under review"), .warning, CheinCopy(zh: "平台正在复核处理结论", en: "The platform is reviewing the decision"))
+            // trust.js `report-detail` appealing: 申诉中 and its line.
+            return (CheinCopy(zh: "申诉中", en: "Appeal in progress"), .warning, CheinCopy(zh: "申诉已受理，平台会重新调查", en: "Appeal accepted; the platform will investigate again"))
         default:
             return (CheinCopy(zh: "处理中", en: "In progress"), .secondary, CheinCopy(zh: "平台正在处理", en: "The platform is handling it"))
         }
@@ -105,15 +119,15 @@ enum L16LiveMap {
         return L16Report(
             id: live.id,
             target: target(live.targetKey),
-            reason: live.reason.map(same) ?? CheinCopy(zh: "其他", en: "Other"),
+            // No words for the reason (its list could not be read, or is a newer one): none, never a made-up 其他.
+            reason: live.reason.map(same) ?? same(""),
             stage: s.0,
             tone: s.1,
             hint: s.2,
             created: live.created ?? "",
-            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "预计 \($0) 前给出结论", en: "Decision expected by \($0)") },
+            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \($0)") },
             decided: live.decided,
-            // The app's report reader has no appeal write; the 申诉 action stays off for live reports.
-            appealable: false,
+            appealable: live.appealable,
             decision: live.decision.map(same),
             desc: live.description.map(same),
             due: live.decided ? nil : live.eta.flatMap(L16ReportDate.due)
@@ -150,7 +164,7 @@ enum L16LiveMap {
     static func invitePerson(_ live: L16LiveInvitee) -> L16InvitePerson {
         let name = live.name ?? ""
         let shown = name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : same(name)
-        let when = live.joinedAt.map { same(String($0.prefix(16))) } ?? same("")
+        let when = live.joinedAt.map { same(String($0.prefix(16)).replacingOccurrences(of: "T", with: " ")) } ?? same("")
         let picture = live.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
         switch live.reward {
         case .earned(let points):
@@ -159,11 +173,11 @@ enum L16LiveMap {
                                    reward: same("+\(points)"), muted: false, key: live.id, avatarURL: picture)
         case .pendingFirstPurchase:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
-                                   status: CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending"),
+                                   status: CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · first purchase pending"),
                                    reward: CheinCopy(zh: "待解锁", en: "Locked"), muted: true, key: live.id, avatarURL: picture)
         case .notSynced:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
-                                   status: CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way"),
+                                   status: CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · reward on its way"),
                                    reward: CheinCopy(zh: "发放中", en: "Paying out"), muted: true, key: live.id,
                                    avatarURL: picture, syncing: true)
         }

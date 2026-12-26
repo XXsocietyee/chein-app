@@ -1,4 +1,5 @@
 import SwiftUI
+import L11Checkout
 
 /// Host cancel-and-refund panel and confirmation sheet for `pages/activity/detail`
 /// (`subpackageMember/components/cy/scene-play-activity-detail` + `utils/danger-actions.js`).
@@ -65,10 +66,17 @@ import SwiftUI
                 phase = .cancelled(msg)
                 return true
             case .rejected(let msg):
-                submitError = msg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? msg : appLocalized("i18nR3.cancelFailed", locale: .current)
+                // The server's sentence only on the Chinese page and only when L11ServerSentence allows it.
+                let chinese: Bool = Locale.current.language.languageCode?.identifier == "zh"
+                let sentence: String? = chinese ? L11ServerSentence.usable(msg) : nil
+                submitError = sentence ?? appLocalized("i18nR3.cancelFailed", locale: .current)
                 return false
             }
         } catch is CancellationError {
+            return false
+        } catch ActivityHostCancelFailure.busy {
+            // Nothing was sent: an earlier cancel of this event has not answered yet.
+            submitError = PlayCloseCopy.text("上一次取消还在处理，请稍候", "An earlier cancel is still on its way. Please wait", .current)
             return false
         } catch {
             submitError = appLocalized("i18nR3.cancelFailed", locale: .current)
@@ -137,6 +145,11 @@ import SwiftUI
         appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
     }
 
+    /// A server sentence as this page may show it: Chinese page only, short Chinese, no "exception"/"error".
+    private func serverSentence(_ server: String?) -> String? {
+        c.isChinese ? L11ServerSentence.usable(server) : nil
+    }
+
     init(detail: ActivityDetail, access: any ActivityHostCancelAccess, onCompleted: @escaping () async -> Void) {
         self.detail = detail
         self.onCompleted = onCompleted
@@ -155,8 +168,7 @@ import SwiftUI
                     }
                 case .blocked(let msg):
                     Section {
-                        let shown = msg.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : c.tr($0) }
-                            ?? s("activity.hostCancel.blockedFallback")
+                        let shown = serverSentence(msg) ?? s("activity.hostCancel.blockedFallback")
                         // MP scene-play-activity-detail/index.wxml:124: cy-error 暂不能取消这场活动 · sub cancelError · 重新检查.
                         ContentUnavailableView {
                             Label {
@@ -197,7 +209,7 @@ import SwiftUI
                     Section {
                         Label { Text(verbatim: s("activity.hostCancel.cancelledTitle")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
                             .font(.headline)
-                        Text(verbatim: ActivityHostCancelRules.completionNotice(serverMessage: serverMsg).map { c.tr($0) }
+                        Text(verbatim: serverSentence(ActivityHostCancelRules.completionNotice(serverMessage: serverMsg))
                                 ?? s("activity.hostCancel.cancelledNotice"))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -120,7 +120,8 @@ enum L08ManageLive {
         owner && !live ? ownerSampleFolds : []
     }
 
-    /// 成员与活动概况: the project count is the live theme list; plays, completions and the rate have no reader.
+    /// 成员与活动概况: the sample cells. Live, the project count is the theme list and plays, completions and the rate
+    /// come from `L08ClubNumbersCells` (owner only, where `L08ClubNumbersData` is live).
     static func overviewStats(live: Bool) -> [String] {
         live ? ["projects"] : ["projects", "plays", "completions", "rate"]
     }
@@ -163,6 +164,12 @@ enum L08ManageLive {
         live
             ? themeRoute(id: id, clubID: clubID, live: true)
             : L08ManageRoute(page: "club-topic-detail", params: ["topicId": id, "clubId": clubID])
+    }
+
+    /// A live manager's 项目 row: the theme console with the club it belongs to. L10 opens the console where its live
+    /// reader is available and the theme page otherwise (players never get this route).
+    static func consoleRoute(id: String, clubID: String) -> L08ManageRoute {
+        L08ManageRoute(page: "club-topic-detail", params: ["topicId": id, "clubId": clubID])
     }
 
     /// A 项目 row's picture: the live cover when there is one, otherwise the shared stand-in (never a blank card).

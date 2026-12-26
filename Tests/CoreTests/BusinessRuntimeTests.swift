@@ -127,6 +127,14 @@ import FoundationNetworking
         XCTAssertTrue(transport.requests.isEmpty)
         _ = try await client.execute(.createStamp(pictureURL: "https://images.example.com/a.jpg", caption: "", idempotencyKey: UUID().uuidString))
         XCTAssertEqual(transport.requests.count, 1); XCTAssertEqual(transport.requests[0].url?.path, "/business/api/roam/stamp/create")
+        // allin3-02: a refusal keeps its code and the server's sentence; a `msg` that is no text is no sentence.
+        for (body, expected) in [(#"{"code":500,"msg":"今天已经存过了"}"#, RetainedImageFailure.rejected(500, "今天已经存过了")),
+                                 (#"{"code":400,"msg":7}"#, .rejected(400, nil)), (#"{"code":401}"#, .rejected(401, nil))] as [(String, RetainedImageFailure)] {
+            transport.reply = { _ in Data(body.utf8) }
+            do {
+                _ = try await client.execute(.createStamp(pictureURL: "https://images.example.com/a.jpg", caption: "", idempotencyKey: UUID().uuidString)); XCTFail()
+            } catch { XCTAssertEqual(error as? RetainedImageFailure, expected) }
+        }
     }
 }
 @MainActor private final class BusinessRuntimeRecorder: HTTPTransport {

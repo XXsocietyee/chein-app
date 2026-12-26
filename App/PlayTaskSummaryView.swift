@@ -94,7 +94,7 @@ enum PlayTaskStatusCardMapper {
     ) -> CYTaskStatusState {
         let copy = CoreLoopCopy(locale: locale)
         if snapshot.isLocked(node) {
-            let reason = snapshot.lockReason(node) ?? copy.t("完成前置点位后解锁", "Complete prerequisite stop to unlock")
+            let reason = PlayServerText.lockReason(node, in: snapshot, locale: locale) ?? copy.t("完成前置点位后解锁", "Complete prerequisite stop to unlock")
             let prereqTitle = node.unlockAfterNodeID.flatMap { id in
                 snapshot.visibleNodes.first(where: { $0.id == id })?.name
             }
@@ -161,7 +161,9 @@ enum PlayTaskStatusCardMapper {
             let fallback = refusal.answerWrong
                 ? copy.t("答案还没咬合，再看看四周……", "That answer doesn't fit yet. Look around again…")
                 : copy.t("这次提交没有生效，可以重新提交。", "This submission didn't go through. You can submit again.")
-            return .retryableFailure(requestId: nil, detail: refusal.message ?? fallback, onQueryOriginalReceipt: nil, onRetry: onOpen)
+            // A text the author wrote for a wrong answer stays as written; another refusal has our own line outside Chinese.
+            let sent = refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: copy.locale)
+            return .retryableFailure(requestId: nil, detail: sent ?? fallback, onQueryOriginalReceipt: nil, onRetry: onOpen)
         case .conflict:
             return .retryableFailure(
                 requestId: nil,

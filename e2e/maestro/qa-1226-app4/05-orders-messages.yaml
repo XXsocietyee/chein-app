@@ -1,0 +1,48 @@
+appId: invalid.example.questify.ios
+name: "App 4 - orders, tickets, participation and saved open"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# Changed by #1591 and #1632. 发票 is left out: it shows only where invoices are open for the account.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "order-list"
+      TEXT: "我的订单"
+      SHOT: "app4-orders"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "ticket-wallet"
+      TEXT: "票夹"
+      SHOT: "app4-ticket-wallet"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "participation-list"
+      TEXT: "我的参与"
+      SHOT: "app4-participation"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "my-likes"
+      TEXT: "我的收藏"
+      SHOT: "app4-saved"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "im-list"
+      TEXT: "消息"
+      SHOT: "app4-messages"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "topic-list"
+      TEXT: "推荐主题"
+      SHOT: "app4-topic-list"

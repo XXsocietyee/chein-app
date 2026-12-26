@@ -28,7 +28,10 @@ class OwnTicketAndSystemChat(unittest.TestCase):
 
     def test_a_real_system_chat_opens_at_the_newest_message(self):
         src = read("CheinUI/Sources/L06Messages/ChatView.swift")
-        self.assertIn('var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }', src)
+        # QA-566 (allin7 dialogs): the rule moved into `opensAtEnd(system:live:phase:empty:)`; a chat without messages
+        # opens at the top, a real system chat with messages still at its newest one.
+        self.assertIn('Self.opensAtEnd(system: isSystem, live: live.isOn, phase: model.phase, empty: model.messages.isEmpty)', src)
+        self.assertIn('return !(system && !live || phase == "empty")', src)
         self.assertIn('.defaultScrollAnchor(opensAtEnd ? .bottom : .top)', src)
 
     def test_a_chat_being_read_is_not_called_unavailable(self):

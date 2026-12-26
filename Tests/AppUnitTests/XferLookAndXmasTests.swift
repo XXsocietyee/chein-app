@@ -249,3 +249,118 @@ import CoreLocation
         XCTAssertEqual(XmasHuntFixtures.city.localized(for: Locale(identifier: "zh-Hans")).name, "示例城")
     }
 }
+
+/// games-1226 P (S-03, D-07, D-05): play data of one member never shows to the next member on the same phone.
+@MainActor final class PlayMemberDataTests: XCTestCase {
+    private let tree = 9_910_101
+    private let sharedKey = "cy_xmas_cards_v1"
+    private var suite = ""
+    private var defaults: UserDefaults!
+
+    override func setUp() async throws {
+        suite = "play-member-data-\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    private func run(_ member: String, session: Int?) throws -> NR2XmasCardRun {
+        try XCTUnwrap(NR2XmasCardRun(member: member, topicID: tree, sessionID: session))
+    }
+
+    private func finale(_ card: NR2XmasCardMemory.Card?) -> PlayXmasFinale {
+        PlayXmasFinale.make(topicID: tree, topicName: nil, nodes: [], stored: card)
+    }
+
+    func testTwoMembersOnOnePhoneNeverShareACard() throws {
+        for session in [77, nil] as [Int?] {
+            let memory = NR2XmasCardMemory(defaults: defaults)
+            let a = try run("test:1", session: session), b = try run("test:2", session: session)
+            let first = try XCTUnwrap(memory.card(a))
+            memory.save(a, finale: finale(first))
+            let second = try XCTUnwrap(memory.card(b))
+            memory.save(b, finale: finale(second))
+            XCTAssertNotEqual(first.code, second.code)
+
+            // The app starts again: each member still has their own card.
+            let later = NR2XmasCardMemory(defaults: defaults)
+            XCTAssertEqual(later.card(a)?.no, first.no)
+            XCTAssertEqual(later.card(a)?.code, first.code)
+            XCTAssertEqual(later.card(b)?.code, second.code)
+        }
+    }
+
+    func testTheNumberIsStableFromTheFirstDrawing() throws {
+        let memory = NR2XmasCardMemory(defaults: defaults)
+        for session in [78, nil] as [Int?] {
+            let mine = try run("test:1", session: session)
+            let first = finale(memory.card(mine)), redraw = finale(memory.card(mine))
+            XCTAssertNotNil(first.serial)
+            XCTAssertEqual(first, redraw)
+            memory.save(mine, finale: redraw)
+            XCTAssertEqual(finale(memory.card(mine)), first)
+        }
+    }
+
+    func testAnOldCardWithASessionMovesOnceAndOldRowsWithoutOneGo() throws {
+        defaults.set([
+            ["runKey": "\(tree):77", "no": "No.10001", "code": "AAAA-BBBB", "date": "2026.12.24"],
+            ["runKey": "\(tree):", "no": "No.10002", "code": "CCCC-DDDD", "date": "2026.12.24"],
+            ["runKey": "\(tree):88", "no": "No.10003", "code": "EEEE-FFFF", "date": "2026.12.25"],
+        ], forKey: sharedKey)
+        let memory = NR2XmasCardMemory(defaults: defaults)
+        XCTAssertNotEqual(memory.card(try run("test:2", session: nil))?.code, "CCCC-DDDD")
+        let moved = memory.card(try run("test:1", session: 77))
+        XCTAssertEqual(moved?.no, "No.10001")
+        XCTAssertEqual(moved?.date, "2026.12.24")
+        // The other run still waits for its own member; the moved row and the row without a session are gone.
+        let left = defaults.array(forKey: sharedKey) as? [[String: String]]
+        XCTAssertEqual(left?.map { $0["runKey"] }, ["\(tree):88"])
+        XCTAssertNotEqual(memory.card(try run("test:2", session: 77))?.code, "AAAA-BBBB")
+        XCTAssertEqual(NR2XmasCardMemory(defaults: defaults).card(try run("test:1", session: 77))?.code, "AAAA-BBBB")
+        XCTAssertEqual(memory.card(try run("test:2", session: 88))?.code, "EEEE-FFFF")
+        XCTAssertNil(defaults.object(forKey: sharedKey))
+    }
+
+    func testNoMemberAndNoCarolCard() {
+        XCTAssertNil(NR2XmasCardRun(member: nil, topicID: tree, sessionID: 77))
+        XCTAssertNil(NR2XmasCardRun(member: " ", topicID: tree, sessionID: 77))
+        let carol = NR2XmasCardRun(member: "test:1", topicID: 9_920_001, sessionID: 77)
+        XCTAssertNotNil(carol)
+        XCTAssertNil(carol.flatMap { NR2XmasCardMemory(defaults: defaults).card($0) })
+    }
+
+    func testStoryAudioConsentIsPerMember() throws {
+        let box = try XCTUnwrap(defaults)
+        box.set(true, forKey: NR2StoryAudioConsent.storageKey) // the old answer, given by nobody knows whom
+        XCTAssertFalse(NR2StoryAudioConsent.given(member: "test:1", defaults: box))
+        XCTAssertFalse(NR2StoryAudioConsent.given(member: nil, defaults: box))
+        NR2StoryAudioConsent.remember(member: "test:1", defaults: box)
+        XCTAssertTrue(NR2StoryAudioConsent.given(member: "test:1", defaults: box))
+        XCTAssertFalse(NR2StoryAudioConsent.given(member: "test:2", defaults: box))
+        NR2StoryAudioConsent.remember(member: nil, defaults: box)
+        XCTAssertFalse(NR2StoryAudioConsent.given(member: nil, defaults: box))
+        XCTAssertNil(box.object(forKey: NR2StoryAudioConsent.storageKey))
+    }
+
+    func testReviewDaysAreCountedInBeijingOnEveryPhone() throws {
+        let phone = NSTimeZone.default
+        defer { NSTimeZone.default = phone }
+        // 2026-12-25 23:30 and 2026-12-26 00:30 in Beijing; both are the 25th in New York.
+        let before = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-25T15:30:00Z"))
+        let after = before.addingTimeInterval(3600)
+        for id in ["America/New_York", "Asia/Shanghai", "Pacific/Auckland"] {
+            NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: id))
+            let review = try XCTUnwrap(PlayCircleView.review("2026-12-20 10:00:00", now: before))
+            XCTAssertEqual(review.remaining, 25, id)
+            XCTAssertEqual(PlayCircleView.review("2026-12-20", now: after)?.remaining, 24, id)
+            XCTAssertEqual(LocaleDisplay.day(review.day, locale: Locale(identifier: "zh-Hans"), timeZone: BeijingServerTime.beijing),
+                           "2026-12-20", id)
+        }
+        XCTAssertNil(PlayCircleView.review(nil))
+        XCTAssertNil(PlayCircleView.review("soon"))
+        XCTAssertEqual(PlayCircleView.review("2026-01-01", now: after)?.remaining, 0)
+    }
+}

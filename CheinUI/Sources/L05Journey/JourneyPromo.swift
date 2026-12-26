@@ -6,10 +6,14 @@ struct JourneyPromoPage: View {
     @Environment(\.l05) private var l05
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    @State private var successes = 0
+    @State private var warnings = 0
     /// Live summary (nil = prototype samples).
     @State private var summary: L05JourneyPromoLive?
     /// The invitation a live 有效 row shares: its title and its own link. Nil: the prototype share.
     @State private var sharing: (title: CheinCopy, link: String)?
+    /// Counts the reads: only the newest one draws (an answer for the account before may still arrive).
+    @State private var reads = 0
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
@@ -31,20 +35,37 @@ struct JourneyPromoPage: View {
         .overlay {
             L05SheetStack(covers: $covers) { _ in
                 if let sharing {
-                    L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }
+                    L05ShareSheet(name: sharing.title, link: sharing.link) { said($0) }
                 } else {
-                    L05ShareSheet { toast = $0 }
+                    L05ShareSheet { said($0) }
                 }
             }
         }
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
+        .cheinHaptic(.success, trigger: successes)
+        .cheinHaptic(.warning, trigger: warnings)
         .task { await load() }
+        .onChange(of: accountEpoch) { _, _ in
+            Task { await load() }
+        }
     }
+
+    /// What the share sheet did (copied).
+    private func said(_ outcome: CheinCopy) {
+        toast = outcome
+        successes += 1
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
 
     /// Pull to refresh: the shown summary stays while reading; a failed read keeps it and says so once.
     private func refresh() async {
         guard let data = L05JourneyLive.data, data.l05IsSignedIn else { return }
-        switch await data.l05Promo() {
+        reads += 1
+        let read = reads
+        let answer = await data.l05Promo()
+        guard read == reads, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             summary = value
             state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
@@ -55,6 +76,7 @@ struct JourneyPromoPage: View {
             let failed: String = L05JourneyLive.failedState(message)
             if failed == "error" {
                 toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+                warnings += 1
             } else {
                 state = failed == "no-permission" ? "error" : failed
             }
@@ -66,24 +88,42 @@ struct JourneyPromoPage: View {
     /// Live: `affiliate/summary`. Signed out or 401 → `signed-out`; links alone still read 暂无可核实记录 (MP `hasRecords`).
     private func load() async {
         guard let data = L05JourneyLive.data else { return }
+        reads += 1
+        let read = reads
+        // Before the sign-in: nobody signs in for a page that cannot be read here.
+        guard !L05JourneyLive.runsClosed else {
+            summary = nil
+            state = "unavailable"
+            return
+        }
         guard data.l05IsSignedIn else {
+            summary = nil
             state = "signed-out"
             return
         }
         state = "loading"
-        switch await data.l05Promo() {
+        let answer = await data.l05Promo()
+        // Left the page while reading: it reads again when it comes back.
+        guard read == reads, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             summary = value
             state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
         case .empty:
             state = "empty"
         case .failed(let message):
-            // journey-promo has no `no-permission` state: show the error box instead of a blank page.
-            let failed: String = L05JourneyLive.failedState(message)
-            state = failed == "no-permission" ? "error" : failed
+            state = Self.failedState(message)
         case .loading:
             state = "loading"
         }
+    }
+
+    /// journey-promo has no `no-permission` state: the error box instead of a blank page. A build without the read has
+    /// no retry.
+    static func failedState(_ message: String) -> String {
+        if message == L05JourneyLive.unavailable { return "unavailable" }
+        let failed: String = L05JourneyLive.failedState(message)
+        return failed == "no-permission" ? "error" : failed
     }
 
     private func retry() {
@@ -101,6 +141,11 @@ struct JourneyPromoPage: View {
         case "paid": return CheinCopy(zh: "已标记付款", en: "Marked paid")
         default: return CheinCopy(zh: "已冲销", en: "Reversed")
         }
+    }
+
+    /// 12月20日 过期 / Expires Dec 20.
+    private static func expiry(_ raw: String?) -> CheinCopy? {
+        L05Day.copy(raw).map { CheinCopy(zh: $0.zh + " 过期", en: "Expires " + $0.en) }
     }
 
     private static func countText(_ value: Int?) -> CheinCopy {
@@ -152,7 +197,7 @@ struct JourneyPromoPage: View {
                     }
                     if let held = value.heldOrders {
                         L05Cell(
-                            title: CheinCopy(zh: "待核算", en: "Pending"),
+                            title: CheinCopy(zh: "待核算", en: "Awaiting calculation"),
                             value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) pending")
                         )
                     }
@@ -181,7 +226,7 @@ struct JourneyPromoPage: View {
                             let title: CheinCopy = link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme")
                             L05Cell(
                                 title: title,
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid"),
                                 chevron: true
                             ) {
@@ -192,13 +237,13 @@ struct JourneyPromoPage: View {
                             // No link of its own: the row shows its state only.
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid")
                             )
                         } else {
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "已失效", en: "Expired")
                             )
                         }
@@ -226,6 +271,8 @@ struct JourneyPromoPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                 l05.back()
             }
+        case "unavailable":
+            L05Unavailable()
         case "empty":
             L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
         default:
@@ -249,7 +296,7 @@ struct JourneyPromoPage: View {
                     value: CheinCopy(zh: "¥ 12.00", en: "¥ 12.00"),
                     strong: true
                 )
-                L05Cell(title: CheinCopy(zh: "待核算", en: "Pending"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
+                L05Cell(title: CheinCopy(zh: "待核算", en: "Awaiting calculation"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
             PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Sales"))
             PromoGroup {
@@ -275,28 +322,28 @@ struct JourneyPromoPage: View {
     }
 }
 
-/// The promo list card: rows 8 pt apart inside a 6 pt inset (reference rows sit 70 pt apart).
+/// The promo list card (`.group{padding:6px 0}`); a row with a second line is 70 pt high by its own padding.
 private struct PromoGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs) { content() }
-            .padding(.vertical, CheinRadius.xs / 2 + 2)
+        VStack(spacing: 0) { content() }
+            .padding(.vertical, 6)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
     }
 }
 
-/// The promo group heading (成交 / 我的邀请链接): 15 pt semibold secondary, 30 pt above, aligned just inside the card.
+/// The promo group heading (成交 / 我的邀请链接): 15 pt semibold secondary, 30 pt above, 32 pt from the edge, 12 pt over its card.
 private struct PromoGroupTitle: View {
     let title: CheinCopy
 
     var body: some View {
         L05Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+            .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.s + 2)
+            .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
     }
 }

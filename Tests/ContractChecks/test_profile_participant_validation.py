@@ -1,5 +1,6 @@
 """Focused source contracts only. These do not execute Swift or the iOS interface."""
 import json
+import re
 from pathlib import Path
 import unittest
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,7 +68,18 @@ class ProfileParticipantValidationTests(unittest.TestCase):
         self.assertIn('confirmation = try coordinator.prepare(.save(draft), expectedIdentity: identity)', self.app)
     def test_does_not_add_visible_data_fields(self):
         # US launch r1: the phone entry is the shared +86/+1 PhoneCountryField.
-        self.assertEqual(self.app.count('TextField(') + self.app.count('PhoneCountryField('), 2)
+        # rev-forms (4b33e93a9): the name is a CYRevolutField; the phone is either the editable PhoneCountryField or,
+        # for a bound phone, the same field read-only. Still only two data fields: name and phone.
+        self.assertEqual(self.app.count('TextField(') + self.app.count('PhoneCountryField(') + self.app.count('CYRevolutField('), 3)
+        self.assertEqual(self.app.count('PhoneCountryField('), 1)
+        self.assertEqual(self.app.count('TextField('), 0)
+        self.assertIn('CYRevolutField(\n                        label: appLocalized("profile.participants.name", locale: locale),\n                        text: $model.draft.fullName,', self.app)
+        self.assertIn('if let boundPhone, !ownPhone {', self.app)
+        bound = self.app.split('if let boundPhone, !ownPhone {', 1)[1].split('} else {', 1)
+        self.assertIn('text: .constant(boundPhone.text)\n                        )\n                        .disabled(true)', bound[0])
+        self.assertEqual(bound[0].count('CYRevolutField('), 1)
+        self.assertTrue(bound[1].lstrip().startswith('// US launch r1: +86 / +1 picker') and 'PhoneCountryField(' in bound[1][:300])
+        self.assertEqual(set(re.findall(r'\$model\.draft\.([A-Za-z]+)', self.app)), {'fullName', 'mobilePhone'})
         self.assertNotIn('text: $model.draft.province', self.app)
         self.assertNotIn('UIPasteboard', self.app)
     def test_fragment_three_bilingual_keys(self):

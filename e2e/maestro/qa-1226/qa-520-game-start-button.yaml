@@ -1,0 +1,129 @@
+appId: invalid.example.questify.ios
+name: QA-520 every repaired game kind shows its start button and one tap starts it
+tags:
+  - qa-1226
+  - qa-520
+env:
+  TEST_HOST: ${TEST_HOST}
+  ACTIVITY_ID: ${ACTIVITY_ID}
+  NODE_REACTION: ${NODE_REACTION}
+  NODE_COUNTDOWN: ${NODE_COUNTDOWN}
+  NODE_STOPWATCH: ${NODE_STOPWATCH}
+  NODE_TYPEIN: ${NODE_TYPEIN}
+  NODE_BALLSHAKE: ${NODE_BALLSHAKE}
+  NODE_QUIETHOLD: ${NODE_QUIETHOLD}
+  NODE_COMPASS: ${NODE_COMPASS}
+  NODE_SHOUT: ${NODE_SHOUT}
+---
+# QA-520 (PR #1305, commit 532bfd25f). Not run on any device yet.
+# The repair moved the clock / sensor modifiers and the bottom start button of the timed kits (reaction, countdown,
+# stopwatch, typeIn) and the sensor kits (ballShake, quietHold, compass, shout) from their first list section onto
+# the whole game screen (App/NativeR2/Games/NativeGameScreenHost.swift `nativeGameHost`).
+#
+# BEFORE
+#   - Simulator signed in to the TEST server. The flow never signs in or out and never clears the app.
+#   - ${ACTIVITY_ID}: an event whose play run this account may start (ticket or registration already held, no payment).
+#   - NODE_<KIND>: in that run, one stop per kind whose game has NO kicker line (server `kicker` empty) — that is the
+#     case the repair fixes. A stop whose game is already finished shows no start button: use fresh stops.
+#   - Part A needs nothing on the server (design fixture).
+#
+# WRITES TO THE SERVER
+#   Part A: none.
+#   Part B: one tap per kind on its start control = START_CHALLENGE (countdown after the review sheet's 确认).
+#   quietHold and shout then listen and send their result by themselves (SUBMIT) — they count as one attempt each.
+#   The LAST WRITE is the shout start in the last block (marked). Delete blocks to skip a kind.
+#
+# PASS  per kind: picture 01 shows the start control (id START_ID); picture 02 shows the run started (AFTER_ID).
+#       Sensor kits on a simulator: picture 01 shows the button; picture 02-greyed is expected (no sensor) and is
+#       recorded as "shown, start not provable on a simulator".
+# FAIL  no start control after 15 s (picture 01 missing / wait failed), or the tap changes nothing in 20 s.
+#
+# LEAVES BEHIND  one started attempt per kind in the run of ${ACTIVITY_ID} (stopwatch / typeIn / reaction / countdown
+#   runs are left unfinished; quietHold / shout leave one judged attempt each).
+
+# ---------- Part A: design fixture, no server ----------
+# shots-game-compass mounts the real PlayKitScreen on a compass segment with no kicker
+# (App/DesignFixtures/ParityShotsFixtures.swift:52,150). Its transport is a local stub.
+# The app still builds and restores the real session for a design fixture (App/QuestifyApp.swift:106), so the TEST host
+# is passed here too: without it the restore would ask the default host, and its 401 could end the tester's sign-in.
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--design-fixture": "shots-game-compass"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- extendedWaitUntil:
+    visible:
+      id: "playkit.sensor.calibrate"
+    timeout: 20000
+- assertVisible:
+    id: "playkit.sensor.calibrate"
+    text: "开始"
+- takeScreenshot: qa520-A-fixture-compass-start-shown
+
+# ---------- Part B: live run, one block per kind ----------
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: reaction
+      NODE_ID: ${NODE_REACTION}
+      # The stage itself is the button (no bottom button before a result).
+      START_ID: playkit.reaction.target
+      # No id changes: PASS is judged on picture 02 (stage left 点一下开始 and turned to waiting / 点).
+      AFTER_ID: playkit.reaction.target
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: countdown
+      NODE_ID: ${NODE_COUNTDOWN}
+      START_ID: playkit.challenge.start
+      AFTER_ID: playkit.countdown.running
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: stopwatch
+      NODE_ID: ${NODE_STOPWATCH}
+      START_ID: playkit.challenge.start
+      # count-in 3-2-1 first (playkit.challenge.countIn), unless Reduce Motion is on
+      AFTER_ID: playkit.challenge.countIn
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: typeIn
+      NODE_ID: ${NODE_TYPEIN}
+      START_ID: playkit.challenge.start
+      # 打完提交 while the run goes (after the 正在连接… count-in)
+      AFTER_ID: playkit.challenge.measure
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: ballShake
+      NODE_ID: ${NODE_BALLSHAKE}
+      START_ID: playkit.sensor.calibrate
+      AFTER_ID: playkit.sensor.running
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: compass
+      NODE_ID: ${NODE_COMPASS}
+      START_ID: playkit.sensor.calibrate
+      # The kit's own container: PASS is judged on picture 02 (开始 gone while the compass reads).
+      AFTER_ID: playkit.sensor.compass
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: quietHold
+      NODE_ID: ${NODE_QUIETHOLD}
+      START_ID: playkit.sensor.calibrate
+      AFTER_ID: playkit.sensor.preparing
+# >>> LAST WRITE: the shout block. Stop before it to leave shout untouched. <<<
+- runFlow:
+    file: subflows/qa-520-one-kind.yaml
+    env:
+      KIND: shout
+      NODE_ID: ${NODE_SHOUT}
+      START_ID: playkit.sensor.calibrate
+      AFTER_ID: playkit.sensor.preparing

@@ -1,0 +1,66 @@
+appId: invalid.example.questify.ios
+name: "App 4 - the main tabs open"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# The four tabs of the dock and the player's own page (avatar), then 频道 behind the avatar.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow: subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab.home"
+    timeout: 30000
+- tapOn:
+    id: "tab.home"
+- extendedWaitUntil:
+    visible:
+      id: "home.search"
+    timeout: 20000
+- assertVisible:
+    id: "home.notifications"
+- takeScreenshot: app4-tab-home
+- tapOn:
+    id: "tab.roam"
+- extendedWaitUntil:
+    visible:
+      id: "roam.startPin"
+    timeout: 20000
+- assertVisible: "附近活动"
+- takeScreenshot: app4-tab-roam
+- tapOn:
+    id: "tab.clubs"
+- extendedWaitUntil:
+    visible: "俱乐部"
+    timeout: 20000
+- takeScreenshot: app4-tab-clubs
+- tapOn:
+    id: "tab.posts"
+- extendedWaitUntil:
+    visible:
+      id: "posts.compose"
+    timeout: 20000
+# The composer is only looked at, never opened.
+- takeScreenshot: app4-tab-posts
+- tapOn:
+    id: "dock.avatar"
+- extendedWaitUntil:
+    visible:
+      id: "me.settings"
+    timeout: 20000
+- assertVisible: "票夹"
+- takeScreenshot: app4-tab-me
+- extendedWaitUntil:
+    visible:
+      id: "dock.channel"
+    timeout: 8000
+- tapOn:
+    id: "dock.channel"
+- extendedWaitUntil:
+    visible: "消息"
+    timeout: 20000
+- takeScreenshot: app4-tab-channel

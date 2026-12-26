@@ -42,6 +42,24 @@ enum L18TopicPass {
         return (day.string(from: startOfDay) + " 00:00", day.string(from: later) + " 23:59")
     }
 
+    /// Today's date in China time, the calendars' today (the server reads the dates as China time).
+    static func today(now: Date = Date()) -> (y: Int, m: Int, d: Int) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = chinaTime
+        let parts: DateComponents = calendar.dateComponents([.year, .month, .day], from: now)
+        return (parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
+    }
+
+    /// The day `days` after the given one.
+    static func day(_ y: Int, _ m: Int, _ d: Int, plus days: Int) -> (y: Int, m: Int, d: Int) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = chinaTime
+        guard let start = calendar.date(from: DateComponents(year: y, month: m, day: d)),
+              let later = calendar.date(byAdding: .day, value: days, to: start) else { return (y, m, d) }
+        let parts: DateComponents = calendar.dateComponents([.year, .month, .day], from: later)
+        return (parts.year ?? y, parts.month ?? m, parts.day ?? d)
+    }
+
     /// The end of sale (`saleEndAt`) is the route's end: true when that lies after `now`. `yyyy-MM-dd` means the end
     /// of that day.
     static func saleEndIsAhead(end: String, now: Date) -> Bool {

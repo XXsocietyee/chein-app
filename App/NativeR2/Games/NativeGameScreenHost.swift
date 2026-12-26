@@ -22,7 +22,7 @@ enum NativeGameKits {
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
                                                      .jigsaw, .scratchCard, .compare, .barter, .mixer]
     /// G1-playkit-c: kits whose MP component writes straight from the tap (`nativeWriteDirect`, no confirm sheet).
-    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .quietHold, .shout,
+    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .countdown, .quietHold, .shout,
                                                            .scan, .random, .sort, .slowTask]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
@@ -66,6 +66,58 @@ extension PlayKitScreen {
     }
 
     var nativeGameContainer: some View {
+        nativeGameHost
+        .onChange(of: nativeTerminal != nil) { ended, now in
+            // A retry after the terminal page starts with a fresh timed or sensor kit.
+            if ended, !now { childReset = UUID() }
+        }
+        // MP play-stage: a timed kit counts in 3-2-1 before play.
+        .overlay { NativeGameCountInOverlay(active: presentation != .inline && model.state?.deadlineAt != nil && nativeTerminal == nil && !projection.complete) }
+        // Success haptic, verdict bounce and the island now live in the shell (G-007).
+        .refreshable {
+            if model.pending == nil && model.isCurrent && model.phase != "submitting" { await model.refreshAuthoritative() }
+        }
+        .onChange(of: nativeResultIdentity) { _, next in
+            guard next != nil, nativeExpectResult, presentation != .inline else { return }
+            nativeExpectResult = false
+            nativeResultShown = true
+        }
+    }
+
+    /// The timed and sensor kits run a clock, a sensor and the bottom button for as long as the screen is open, so they wrap
+    /// the shell and hand it their rows (QA-520). Every other kit is only rows inside it.
+    @ViewBuilder private var nativeGameHost: some View {
+        switch kind {
+        case .reaction, .countdown, .stopwatch, .typeIn:
+            NativeGameTimedKit(kind: kind, segment: raw, enabled: enabled, active: nativeKitActive,
+                onDirty: { dirty = true }, requestReview: nativePrepare,
+                revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
+                publish: { nativeChildSubmit = $0 },
+                r5: model.state?.config["outcomeRulesVersion"].integer == 1,
+                r5Deadline: model.state?.deadlineAt != nil,
+                container: { rows in AnyView(nativeGameShell(rows: rows)) })
+                .modifier(NativeGameKitSkin(name: nativeSkin))
+                .id(nativeKitIdentity)
+        case .ballShake, .quietHold, .compass, .shout:
+            NativeGameSensorKit(kind: kind, segment: raw, enabled: enabled, active: nativeKitActive,
+                onDirty: { dirty = true }, requestReview: nativePrepare,
+                revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
+                makeSensorProvider: makeSensorProvider,
+                reportFailure: { (denied: Bool) in nativeReportSensorFailure(denied: denied) },
+                challenge: model.state?.challenge ?? .null, sharedChallenge: model.state?.ownerType == 2,
+                publish: { nativeChildSubmit = $0 },
+                container: { rows in AnyView(nativeGameShell(rows: rows)) })
+                .modifier(NativeGameKitSkin(name: nativeSkin))
+                .id(nativeKitIdentity)
+        default: nativeGameShell(rows: nil)
+        }
+    }
+
+    private var nativeKitActive: Bool { model.isCurrent && raw.object != nil && nativeTerminal == nil }
+    /// A new kit after a reset, and once its server segment is there (its start values come from it).
+    private var nativeKitIdentity: String { "\(childReset)|\(raw.object != nil)" }
+
+    private func nativeGameShell(rows: AnyView?) -> some View {
         NativeGameShell(
             title: nativeGameTitle,
             style: presentation == .inline ? .embedded : .list,
@@ -92,22 +144,11 @@ extension PlayKitScreen {
                 nativeStatusSections
                 if let terminal = nativeTerminal { nativeTerminalSection(terminal) }
                 else if model.isCurrent && raw.object != nil {
-                    nativeControls
+                    if let rows { rows } else { nativeControls }
                     if cooldownBlocksSubmit { Section { cooldownNotice } }
                 }
             },
             outcome: { nativeOutcome })
-        // MP play-stage: a timed kit counts in 3-2-1 before play.
-        .overlay { NativeGameCountInOverlay(active: presentation != .inline && model.state?.deadlineAt != nil && nativeTerminal == nil && !projection.complete) }
-        // Success haptic, verdict bounce and the island now live in the shell (G-007).
-        .refreshable {
-            if model.pending == nil && model.isCurrent && model.phase != "submitting" { await model.refreshAuthoritative() }
-        }
-        .onChange(of: nativeResultIdentity) { _, next in
-            guard next != nil, nativeExpectResult, presentation != .inline else { return }
-            nativeExpectResult = false
-            nativeResultShown = true
-        }
     }
 
     /// The server verdict the shell celebrates (G-007) and shows in the result sheet. The accusation reads its own ending.
@@ -299,7 +340,7 @@ extension PlayKitScreen {
         }
         // MP slowtask / timewindow draw their own eyebrow + title inside the card (with the glyph / day count),
         // so the shell header leaves both out for them instead of drawing the title twice.
-        if !nativeKitOwnsHeading {
+        if !nativeKitOwnsHeading, nativeHeaderHasContent {
         Section {
             VStack(alignment: .leading, spacing: CYDS.Space.x3) {
                 if let eyebrow = raw["eyebrow"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !eyebrow.isEmpty, eyebrow != projection.title {
@@ -385,6 +426,14 @@ extension PlayKitScreen {
             .listRowSeparator(.hidden)
         }
         }
+    }
+
+    /// QA-520: a stop without a title or any line of its own shows no empty header card.
+    private var nativeHeaderHasContent: Bool {
+        func filled(_ key: String) -> Bool { !(raw[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return kind == .scan || nativeDefaultEyebrow != nil || answerSource != nil || filled("eyebrow")
+            || (!projection.title.isEmpty && !nativeQAHidesHeaderTitle) || nativeHeaderTextKeys.contains(where: filled)
+            || (model.state?.deadlineAt != nil && raw["writable"].bool != false && nativeTerminal == nil)
     }
 
     var nativeKitOwnsHeading: Bool { kind == .slowTask || kind == .timeWindow }
@@ -515,23 +564,8 @@ extension PlayKitScreen {
             Section { NativeStepsHostView(advanced: model, segment: raw) }
         case .timeWindow:
             Section { NativeTimeWindowHostView(advanced: model, segment: raw) }
-        case .reaction, .countdown, .stopwatch, .typeIn:
-            NativeGameTimedKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,
-                onDirty: { dirty = true }, requestReview: nativePrepare,
-                revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
-                publish: { nativeChildSubmit = $0 },
-                r5: model.state?.config["outcomeRulesVersion"].integer == 1,
-                r5Deadline: model.state?.deadlineAt != nil)
-                .id(childReset)
-        case .ballShake, .quietHold, .compass, .shout:
-            NativeGameSensorKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,
-                onDirty: { dirty = true }, requestReview: nativePrepare,
-                revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
-                makeSensorProvider: makeSensorProvider,
-                reportFailure: { (denied: Bool) in nativeReportSensorFailure(denied: denied) },
-                challenge: model.state?.challenge ?? .null, sharedChallenge: model.state?.ownerType == 2,
-                publish: { nativeChildSubmit = $0 })
-                .id(childReset)
+        // Drawn by `nativeGameHost`: these kits wrap the shell.
+        case .reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout: EmptyView()
         default: nativeControlsB
         }
     }

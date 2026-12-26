@@ -13,6 +13,13 @@ final class PlayKitSpatialTests: XCTestCase {
     func testPlaneRequiresAnAuthoritativelyAcceptedScan() {
         XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment(scanned:false),approval:planeApproval)) { XCTAssertEqual($0 as? PlayKitSpatialError,.unvalidatedScan) }
     }
+    func testAnotherReplyKindNeverStartsAR() {
+        guard case .object(var fields)=segment() else { return XCTFail() }
+        for kind in ["TEXT","VOICE","IMAGE"] {
+            fields["kind"] = .string(kind)
+            XCTAssertThrowsError(try PlayKitSpatialRequest(segment:.object(fields),approval:planeApproval)) { XCTAssertEqual($0 as? PlayKitSpatialError,.unvalidatedScan) }
+        }
+    }
     func testModeCannotEnableItselfFromServerData() {
         XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment(mode:"MARKER"),approval:planeApproval)) { XCTAssertEqual($0 as? PlayKitSpatialError,.disabled) }
         XCTAssertThrowsError(try PlayKitSpatialRequest(segment:segment(mode:"GEO"),approval:planeApproval)) { XCTAssertEqual($0 as? PlayKitSpatialError,.unsupportedMode) }

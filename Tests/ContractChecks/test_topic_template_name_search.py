@@ -33,8 +33,12 @@ class TopicTemplateNameSearchContracts(unittest.TestCase):
         self.assertIn('shelfChipRow(SearchDiscoveryFilterParity.gameTags', view)
         self.assertIn('let shown = SearchDiscoveryFilterParity.topics(catalog, matching: tags.selection)', view)
         self.assertIn('AppCompositionRoot(deployment: .unconfigured)', view)
-        entrance = view.split('@ViewBuilder private var templateShelfSearch:', 1)[1].split('private func filterChip', 1)[0]
-        for forbidden in ['URLSession', 'httpMethod', 'POST', 'discoveryPlayTemplates']:
+        # ef6a83235 removed filterChip, which ended this slice; the entrance is the templateShelfSearch property
+        # itself plus the no-session fallback page it opens.
+        entrance = view.split('@ViewBuilder private var templateShelfSearch:', 1)[1].split('\n    }\n', 1)[0]
+        entrance += view.split('@MainActor private struct TemplateShelfSearchWithoutSession: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('SessionGlobalSearchView()', entrance)
+        for forbidden in ['URLSession', 'httpMethod', 'POST', 'discoveryPlayTemplates', '.task', 'await ']:
             self.assertNotIn(forbidden, entrance)
         self.assertNotIn('requestedKeyword', view)
         self.assertIn('discoveryPlayTemplates(keyword: "", packType: .single)', view)

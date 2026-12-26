@@ -738,6 +738,7 @@ public enum JourneyReportRead {
             return .failed
         case .settle:
             if envelope.reasonCode == "RUN_NOT_FOUND" { return .gone }
+            if envelope.code == "403" || envelope.httpStatus == 403 { return .denied(envelope.message) }
             return .failed
         }
     }
@@ -750,17 +751,19 @@ public enum JourneyReportRead {
     }
 }
 
-/// Seats page: no session is the login state. 403 stays denied. Every other non-OK read is a reload failure.
+/// Seats page: no session, or a 401 from the server, is the login state. 403 is denied, 404 is a registration the
+/// server does not know. Every other non-OK read is a reload failure.
 public enum JourneySeatsSessionGate {
-    public enum Phase: Equatable, Sendable { case auth, denied, failed, ready }
+    public enum Phase: Equatable, Sendable { case auth, denied, missing, failed, ready }
 
     public static func phase(hasValidSession: Bool, envelope: JourneyEnvelope?) -> Phase {
         guard hasValidSession else { return .auth }
-        guard let envelope, envelope.ok, envelope.dataJSON != nil else {
-            if envelope?.code == "403" || envelope?.httpStatus == 403 { return .denied }
-            return .failed
-        }
-        return .ready
+        guard let envelope else { return .failed }
+        if envelope.code == "401" || envelope.httpStatus == 401 { return .auth }
+        if envelope.code == "403" || envelope.httpStatus == 403 { return .denied }
+        if envelope.unconfirmed { return .failed }
+        if envelope.code == "404" || envelope.httpStatus == 404 { return .missing }
+        return envelope.ok && envelope.dataJSON != nil ? .ready : .failed
     }
 }
 

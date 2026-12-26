@@ -105,6 +105,28 @@ import Testing
     #expect(!upload.zh.contains("503") && !upload.zh.contains("失败"))
 }
 
+// all-in 6 reasons, QA-541: a refusal is not the network. The server's sentence on the Chinese page when a player may
+// read it, else our own line; English always our own line; another failure a neutral line.
+@Test func aRefusedPostSaysWhyAndNotTheNetwork() {
+    let refused = L06PostComposeFailure.refused("今日发帖次数已达上限")
+    #expect(L06PostComposeFailure(message: refused.message) == refused)
+    #expect(L06PostComposeFailure(message: L06PostComposeFailure.refused(nil).message) == .refused(nil))
+    #expect(L06PostComposeFailure(message: L06PostComposeFailure.other.message) == .other)
+    #expect(L06PostComposeFailure(message: "") == nil)
+    #expect(L06PostComposeFailure(message: "第 1/3 张图片上传失败") == nil)
+    let line = U3PostEditorLayout.failedText(refused)
+    #expect(line.zh == "今日发帖次数已达上限")
+    #expect(line.en == "The post wasn't accepted. Edit it and try again.")
+    let own = CheinCopy(zh: "发布未通过，请修改后再试", en: "The post wasn't accepted. Edit it and try again.")
+    #expect(U3PostEditorLayout.failedText(.refused(nil)) == own)
+    #expect(U3PostEditorLayout.failedText(.refused("Post rejected")) == own)
+    #expect(U3PostEditorLayout.failedText(.refused("java.lang.IllegalStateException: 内容违规")) == own)
+    #expect(U3PostEditorLayout.failedText(.refused(String(repeating: "长", count: 81))) == own)
+    let other = U3PostEditorLayout.failedText(.other)
+    #expect(other.zh == "发布失败，请稍后再试")
+    #expect(!other.zh.contains("网络") && !line.zh.contains("网络"))
+}
+
 // Review 12-23 (3): FOLLOWERS is the people who follow me (squareWorkspace.policy.FOLLOWERS = 关注者 / Followers).
 @Test func theFollowersChoiceNamesTheFollowers() {
     #expect(U3PostAudience.followers.title.zh == "仅关注者")

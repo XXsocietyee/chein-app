@@ -13,11 +13,26 @@ def read(path):
 class W207TopicParity(unittest.TestCase):
     def test_existing_identifiers_and_read_call_are_kept(self):
         view = read('App/TopicDetailView.swift')
-        for exact in ['.accessibilityIdentifier("topic.chapter.\\(chapter.id)")', 'accessibilityIdentifier("topic.lockedChapters")',
+        for exact in ['accessibilityIdentifier("topic.lockedChapters")',
                       'accessibilityIdentifier("topic.detail.content")', 'accessibilityIdentifier("contextSelfPlay.open")',
-                      'try await reader.topicDetail(id: id)', 'TopicXcxTabs(proxy: proxy, productType: value.productType)', '.id(TopicXcxTab.nodes.anchor)',
-                      'TopicXcxRouteSection(topic: value).id(TopicXcxTab.route.anchor)']:
+                      'try await reader.topicDetail(id: id)', '.id(TopicXcxTab.nodes.anchor)']:
             self.assertIn(exact, view)
+        # Topic detail redesign (a7216a802): chapters are cards whose identifier keeps topic.chapter.<id> (a locked
+        # chapter adds .locked).
+        self.assertIn('.accessibilityIdentifier(chapter.locked ? "topic.chapter.\\(chapter.id).locked" : "topic.chapter.\\(chapter.id)")', view)
+        # TopicXcxTabs became a CYTextTabBar of three CYTabBarItem: the third is 地点 for free exploration
+        # (productType 2), else 路线; the selection switches the matching tab body.
+        bar = view.split('private func topicTabBar(_ value: TopicDetail) -> some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('CYTabBarItem(TopicXcxTab.details, "topicXcx.tab.details")', bar)
+        self.assertIn('CYTabBarItem(TopicXcxTab.nodes, "pp7.topicDetail.tab.story")', bar)
+        self.assertIn('TopicXcxTab.route,\n                        value.productType == 2 ? "topicXcx.tab.places" : "topicXcx.tab.route"', bar)
+        self.assertIn('selection: $tab', bar)
+        self.assertIn('topicTabBar(value)', view)
+        self.assertRegex(view, r'switch tab \{\n\s*case \.details:\n\s*detailsTabBody\(value, covers: covers\)\n\s*case \.route:\n\s*routeTabBody\(value\)\n\s*case \.nodes:\n\s*storyTabBody\(value\)')
+        # The route section reads the same route pins and is still anchored as the route tab.
+        route = view.split('private func routeTabBody(_ value: TopicDetail) -> some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('TopicXcxRouteSection.mapPins(value)', route)
+        self.assertTrue(route.rstrip().endswith('.id(TopicXcxTab.route.anchor)'), route[-200:])
         self.assertIn('api/topic/info-to-user', read('Core/TopicService.swift'))
 
     def test_records_are_read_only_and_session_scoped(self):

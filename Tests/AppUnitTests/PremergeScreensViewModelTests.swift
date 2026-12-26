@@ -267,6 +267,32 @@ final class PremergeScreensViewModelTests: XCTestCase {
         currentSession = nil
     }
 
+    /// games-1226: a Chinese page keeps the server's reason; an English page shows our own line instead of Chinese.
+    func testServerReasonStaysInChineseAndGivesWayInEnglish() throws {
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
+        XCTAssertEqual(PlayServerText.shown(" 队长还没放行 ", locale: zh), "队长还没放行")
+        XCTAssertNil(PlayServerText.shown("队长还没放行", locale: en))
+        XCTAssertEqual(PlayServerText.shown("Wait for the leader", locale: en), "Wait for the leader")
+        XCTAssertNil(PlayServerText.shown("  ", locale: zh))
+        func lock(_ stop: String, _ locale: Locale) throws -> String? {
+            let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"nodes":[\#(stop)]}"#.utf8))
+            let snapshot = try PlaySnapshot(scope: .topic(71), result: result)
+            return PlayServerText.lockReason(result.nodes[0], in: snapshot, locale: locale)
+        }
+        let closed = #"{"nodeId":2,"locked":true,"lockReason":"队长还没放行"}"#
+        XCTAssertEqual(try lock(closed, zh), "队长还没放行")
+        XCTAssertEqual(try lock(closed, en), "Complete prerequisite stop to unlock")
+        XCTAssertEqual(try lock(#"{"nodeId":2,"locked":true,"weatherLocked":true,"lockReason":"仅在降雨天气解锁"}"#, en), "Waiting for weather condition")
+        XCTAssertNil(try lock(#"{"nodeId":2,"locked":true}"#, en))
+        let wire = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"{"code":400,"msg":"队长还没放行","intentTerminal":true}"#.utf8))
+        let refusal = try XCTUnwrap(PlayCommandRefusal(envelope: wire))
+        guard case .retryableFailure(_, let detail, _, _) = PlayTaskStatusCardMapper.recoveryState(
+            .failed(nodeID: 2, refusal: refusal), copy: CoreLoopCopy(locale: en), onOpen: {}, onRefresh: {}) else {
+            return XCTFail("Expected .retryableFailure")
+        }
+        XCTAssertEqual(detail, "This submission didn't go through. You can submit again.")
+    }
+
     // QA-096: a wrong answer shows no request number and no check-first text; an unknown result still asks to check.
     func testPlayTaskCardWrongAnswerHasNoRequestNumberAndUnknownStillChecksFirst() throws {
         let zh = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
@@ -390,5 +416,26 @@ final class PremergeScreensViewModelTests: XCTestCase {
         access.previewHandler = { _ in throw URLError(.cannotConnectToHost) }
         await model.loadPreview()
         XCTAssertEqual(model.phase, .networkError)
+    }
+
+    /// u3 allin2 signupsheet: an earlier cancel still on its way (`.busy`, nothing sent) has its own line, not
+    /// the generic failure; a refusal with English or exception text never shows it.
+    func testActivityHostCancelModelSaysBusyAndFiltersTheRefusal() async {
+        let access = StubHostCancelAccess()
+        let model = ActivityHostCancelModel(activityID: 101, access: access)
+        await model.loadPreview()
+        model.reason = "天气原因延期改期"
+        access.cancelHandler = { _, _ in throw ActivityHostCancelFailure.busy }
+        let busyOK = await model.submit()
+        XCTAssertFalse(busyOK)
+        let busyLine: String = PlayCloseCopy.text("上一次取消还在处理，请稍候", "An earlier cancel is still on its way. Please wait", .current)
+        XCTAssertEqual(model.submitError, busyLine)
+        XCTAssertNotEqual(model.submitError, appLocalized("i18nR3.cancelFailed", locale: .current))
+        XCTAssertFalse(model.busy)
+
+        access.cancelHandler = { _, _ in .rejected("java.lang.IllegalStateException") }
+        let rejectedOK = await model.submit()
+        XCTAssertFalse(rejectedOK)
+        XCTAssertEqual(model.submitError, appLocalized("i18nR3.cancelFailed", locale: .current))
     }
 }

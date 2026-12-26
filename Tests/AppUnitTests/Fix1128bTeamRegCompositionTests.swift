@@ -2,6 +2,7 @@ import XCTest
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import L10Teams
 @testable import Questify
 
 /// fix/1128b-team-reg: each gap builds the shipped Release composition (`RegionalLaunchConfiguration.shippedComposition`,
@@ -36,6 +37,39 @@ import FoundationNetworking
         let rejected = await writer.submitReceipt(key: "team-5", path: "api/team/command", fields: ["action": "disband", "targetId": "5"])
         XCTAssertEqual(rejected.terminal, .rejected(200))
         XCTAssertEqual(rejected.message, "暂时无法加入该队伍")
+    }
+
+    /// 队伍详情 · 入队申请: the page's own sender, both requests admitted by the shipped composition.
+    func testTheTeamPageReadsAndAnswersApplicantsInRelease() async throws {
+        let recorder = Fix1128bRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = composition.transport()
+        transport.current = {
+            .init(epoch: player.session.epoch, accountID: player.session.accountID, role: player.role, token: player.session.token)
+        }
+        let api = try XCTUnwrap(composition.reviewed?.regional.apiConfiguration)
+        let sender = L10TeamApplicantsSender(baseURL: api.baseURL, token: player.session.token,
+                                             accountID: player.session.accountID, transport: transport)
+        recorder.payload = #"{"code":200,"data":[{"memberId":9,"memberName":"Lin","memberAvatar":"","applyMessage":"hi"}]}"#
+        let rows = await sender.applicants(teamID: 4)
+        XCTAssertEqual(rows?.map(\.memberID.rawValue), [9])
+        recorder.payload = #"{"code":200,"data":null}"#
+        let broken = await sender.applicants(teamID: 4)
+        XCTAssertNil(broken, "an answer without a list is a failed read, never 暂无申请")
+
+        let answer = L10TeamApplicantAnswer(accountID: player.session.accountID, teamID: 4, memberID: 9, approve: true)
+        let id = L10TeamApplicantsSender.newRequestID()
+        recorder.payload = #"{"code":200,"data":{"requestId":"r","state":"APPLIED"}}"#
+        let done = await sender.send(answer, requestID: id)
+        XCTAssertEqual(done, .done)
+        XCTAssertEqual(recorder.paths, ["api/team/applications", "api/team/applications", "api/team/command"])
+        recorder.payload = #"{"code":200,"data":{"requestId":"r","state":"REJECTED","message":"队伍已满","errorCode":"TEAM_FULL"}}"#
+        let refused = await sender.send(answer, requestID: id)
+        XCTAssertEqual(refused, .rejected(message: "队伍已满", code: "TEAM_FULL"))
+        recorder.payload = #"{"code":200}"#
+        let lost = await sender.send(answer, requestID: id)
+        XCTAssertEqual(lost, .unknown)
     }
 
     func testGap6SignedOutHasNoTeamWrites() {

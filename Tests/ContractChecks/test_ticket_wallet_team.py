@@ -10,7 +10,8 @@ class TicketWalletTeamContracts(unittest.TestCase):
   cls.context=cls.ui.split('struct TicketWalletTeamContext:',1)[1].split('@MainActor struct TicketWalletTeamEntryState',1)[0]
   cls.model=cls.ui.split('@MainActor @Observable final class TicketWalletTeamModel',1)[1].split('@MainActor struct TicketWalletTeamView:',1)[0]
  def test_existing_host_factory_only_flows_to_fresh_ticket_section(self):
-  self.assertIn('lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator)',self.wallet)
+  # The detail call gained the hero transition arguments; the host factory still flows straight into the detail.
+  self.assertIn('TicketWalletDetailView(id: id, reader: reader, lifecycleCoordinator: orderLifecycleCoordinator, makeTeamCoordinator: makeTeamCoordinator, heroNamespace: walletHero, heroID: id)',self.wallet)
   self.assertIn('var makeTeamCoordinator: (() -> TeamCoordinator)? = nil',self.detail)
   self.assertLess(self.detail.index('else if let ticket = model.value(owner: key), ticket.id == id {'),self.detail.index('TicketWalletTeamEntrySection('))
  def test_ticket_owner_requires_positive_explicit_type_and_rejects_conflicting_ids(self):
@@ -81,7 +82,12 @@ class TicketWalletTeamContracts(unittest.TestCase):
   fragment=json.loads((ROOT/'Resources/TicketWalletTeamLocalizations.fragment.json').read_text())
   rendered=re.sub(r'\.accessibilityIdentifier\("[^\"]*"\)','',self.ui)
   keys=set(re.findall(r'"(ticketTeam\.[A-Za-z]+)"',rendered))
-  self.assertEqual(keys,set(fragment))
+  # The redesigned team view (pages/team/detail look) uses the shared team.page.* copy for these eight; the fragment
+  # still carries them. Every rendered key must be in the fragment, and nothing else may be left over.
+  retired={'ticketTeam.title','ticketTeam.empty','ticketTeam.emptyHint','ticketTeam.choose','ticketTeam.detail',
+           'ticketTeam.loading','ticketTeam.manage','ticketTeam.readOnly'}
+  self.assertFalse(keys & retired)
+  self.assertEqual(keys | retired,set(fragment))
   for value in fragment.values():self.assertEqual(set(value['localizations']),{'en','zh-Hans'})
  def test_real_workflow_tests_are_authored_for_matching_membership_lifetime_and_no_writes(self):
   tests=(ROOT/'Tests/AppUnitTests/TicketWalletTeamTests.swift').read_text()

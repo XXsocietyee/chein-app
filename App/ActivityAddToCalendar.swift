@@ -11,6 +11,8 @@ struct ActivityCalendarDraft: Equatable {
     let start: Date
     let end: Date
     let location: String?
+    /// The place's zone when the server sent one (`event.timeZone`); nil keeps the system's default.
+    var timeZone: TimeZone? = nil
 
     static func make(summary: ActivitySummary, now: Date = Date()) -> ActivityCalendarDraft? {
         guard E1ActivityState.of(start: summary.startDate, end: summary.endDate, now: now) == .upcoming else { return nil }
@@ -19,15 +21,15 @@ struct ActivityCalendarDraft: Equatable {
             guard let raw, !raw.isEmpty else { return nil }
             return HomeFeedDate.parse(raw, sourceTimeZone: CheinZone.beijing)
         }
-        guard let start = parse(summary.startDate) else { return nil }
+        guard let start = PlaceTimeLive.calendarMoment(summary.placeTime, utc: summary.placeTime.startAtUtc) ?? parse(summary.startDate) else { return nil }
         let end: Date
-        if let parsedEnd = parse(summary.endDate), parsedEnd > start {
+        if let parsedEnd = PlaceTimeLive.calendarMoment(summary.placeTime, utc: summary.placeTime.endAtUtc) ?? parse(summary.endDate), parsedEnd > start {
             end = parsedEnd
         } else {
             end = start.addingTimeInterval(3600)
         }
         let location = ActivityPresentation.nonempty(summary.addressName) ?? ActivityPresentation.nonempty(summary.address)
-        return ActivityCalendarDraft(title: title, start: start, end: end, location: location)
+        return ActivityCalendarDraft(title: title, start: start, end: end, location: location, timeZone: PlaceTimeLive.zone(summary.placeTime))
     }
 }
 
@@ -67,6 +69,7 @@ struct ActivityAddToCalendarButton: View {
         event.startDate = draft.start
         event.endDate = draft.end
         event.location = draft.location
+        if let zone = draft.timeZone { event.timeZone = zone }
         let controller = EKEventEditViewController()
         controller.eventStore = store
         controller.event = event

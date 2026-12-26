@@ -150,6 +150,14 @@ public struct L03CheckInEvidence: Equatable, Sendable {
 
 public enum L03CheckInFailure: Equatable, Sendable {
     case locationDenied, locationUnavailable, rejected(String), network, signIn
+    /// The server refused the uploaded photo (its words): only a new photo can help.
+    case photoRejected(String)
+}
+
+/// Sending a failed check-in again.
+enum L03CheckInAgain {
+    /// An open attempt (the pending journal) takes only a 重新核验; a fresh check-in would be refused without a word.
+    static func reusesOpenAttempt(_ snapshot: L03ProgressSnapshot) -> Bool { snapshot.pending }
 }
 
 public enum L03CheckInReceipt: Equatable, Sendable {
@@ -298,8 +306,28 @@ public struct L03ExtrasSnapshot: Equatable, Sendable {
 
     open func load() {}
     open func publish(stars: Int, text: String) {}
+    /// The player's own review can be deleted here (`api/comment/delete`).
+    open var canDeleteReviews: Bool { false }
+    /// 删除我的评价: `.done` only when the server accepted it; the review is then gone from `snapshot`.
+    open func delete(_ review: L03LiveReview) async -> CheinSafetyResult { .failed(message: nil) }
     /// The review card (its ⋯ 屏蔽 / 举报 is the module's), hidden by the app when the author is blocked. The base keeps it.
     open func review(_ review: L03LiveReview, card: AnyView) -> AnyView { card }
+}
+
+/// 删除我的评价 on the live place page.
+enum L03OwnReview {
+    /// The trash stands only on the player's own review, with the server's id to delete.
+    static func deletable(_ review: L03LiveReview, viewerID: Int?, open: Bool) -> Bool {
+        guard open, let viewerID, viewerID > 0, review.memberID == viewerID else { return false }
+        return (Int(review.id) ?? 0) > 0
+    }
+
+    /// The line after it: 评价已删除 only when the server accepted it.
+    static func reply(_ result: CheinSafetyResult) -> CheinCopy {
+        guard result != .done else { return L03Text.deleted }
+        let text = CheinSafety.failureText(result)
+        return CheinCopy(zh: text.zh, en: text.en)
+    }
 }
 
 // MARK: The parts provider
@@ -370,11 +398,10 @@ enum L03PartsCopy {
     static let answerTitle = CheinCopy(zh: "完成互动", en: "Finish the interaction")
     static let answerHint = CheinCopy(zh: "输入答案 / 暗号", en: "Enter the answer / code word")
     static let code = CheinCopy(zh: "出示据点核销码", en: "Show redemption code")
-    static let featured = CheinCopy(zh: "招牌主推", en: "Featured")
+    static let featured = CheinCopy(zh: "招牌", en: "Signature")
     static let openActivity = CheinCopy(zh: "查看活动详情", en: "View event details")
     static let openWallet = CheinCopy(zh: "查看我的券夹", en: "View my coupon wallet")
     static let brandStory = CheinCopy(zh: "品牌故事", en: "Brand story")
-    static let hours = CheinCopy(zh: "营业时间", en: "Business hours")
     static let open = CheinCopy(zh: "营业中", en: "Open")
     static let closed = CheinCopy(zh: "已打烊", en: "Closed")
     static let paid = CheinCopy(zh: "收费承接", en: "Paid hosting")

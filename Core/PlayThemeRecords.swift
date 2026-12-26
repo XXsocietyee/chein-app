@@ -183,6 +183,8 @@ public protocol PlayThemeRecordsReading: AnyObject {
     public enum Issue: Equatable {
         /// 游玩记录暂未加载，请稍后重试 (read failure)
         case historyFailed
+        /// 刷新失败，请重试: a pull failed and the rows read before it are still shown.
+        case refreshFailed
         /// 本局结果暂未加载，请稍后重试
         case cardFailed
         /// 本队结果暂未加载，请刷新后重试
@@ -210,6 +212,34 @@ public protocol PlayThemeRecordsReading: AnyObject {
         await loadMore()
     }
 
+    /// A pull on the list. The first page takes the place of the rows once it is read; a failed read keeps them.
+    public func refresh() async {
+        guard !rows.isEmpty else { await open(); return }
+        guard let reader, isAvailable else { return }
+        epoch &+= 1
+        let request = epoch
+        busy = true; issue = nil
+        defer { if request == epoch { busy = false } }
+        do {
+            let page = try await reader.history(topicID: topicID, beforeSessionID: nil)
+            guard request == epoch else { return }
+            rows = []; rawRows = [:]
+            append(page)
+        } catch {
+            guard request == epoch, !Task.isCancelled else { return }
+            issue = Self.refused(error) ? .refused : .refreshFailed
+        }
+    }
+
+    private func append(_ page: [PlayWireValue]) {
+        var seen = Set(rows.map(\.sessionID))
+        for raw in page {
+            guard let row = PlayThemeHistoryRow(raw), seen.insert(row.sessionID).inserted else { continue }
+            rows.append(row); rawRows[row.sessionID] = raw
+        }
+        hasMore = page.count == PlayExperienceService.themeHistoryPageSize
+    }
+
     public func loadMore() async {
         guard let reader, isAvailable, !busy, hasMore else { return }
         let request = epoch
@@ -218,12 +248,7 @@ public protocol PlayThemeRecordsReading: AnyObject {
         do {
             let page = try await reader.history(topicID: topicID, beforeSessionID: rows.last?.sessionID)
             guard request == epoch else { return }
-            var seen = Set(rows.map(\.sessionID))
-            for raw in page {
-                guard let row = PlayThemeHistoryRow(raw), seen.insert(row.sessionID).inserted else { continue }
-                rows.append(row); rawRows[row.sessionID] = raw
-            }
-            hasMore = page.count == PlayExperienceService.themeHistoryPageSize
+            append(page)
         } catch {
             guard request == epoch else { return }
             issue = Self.refused(error) ? .refused : .historyFailed

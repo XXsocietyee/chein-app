@@ -208,8 +208,15 @@ public struct PlayCompletionReview: Equatable {
     public var routeNotice: PlayRouteNotice? { PlayRouteNotice(route: snapshot?.route) }
     /// Cast fields from the latest accepted nodes read. Cleared with the snapshot.
     public private(set) var castPayload: PlayWireValue = .null
-    /// L33: the snapshot on screen is the last good read kept through an offline reload (read-only, never writable).
+    /// L33: the snapshot on screen is the last good read kept after a failed reload (read-only, never writable).
     public private(set) var showsLastGoodRead = false
+    /// Why the last good read is still shown: true without a connection, false when the server or its reply failed.
+    public private(set) var lastGoodReadOffline = false
+    /// This run is being read again and its last content stays on screen until the answer comes.
+    public var isRereading: Bool { phase == .loading && snapshot != nil }
+    /// The run's content may be drawn: a current read, or the last one while it is read again or after a failed read.
+    /// For display only. Writes, media and device work keep `canWrite` / `hasCurrentMediaSnapshot`.
+    public var hasDisplayableRun: Bool { hasCurrentMediaSnapshot || (snapshot != nil && (phase == .loading || showsLastGoodRead)) }
     public private(set) var leaderOutcomeUnknown = false
     /// The latest applied team-progress read failed; the last applied lead stays as read.
     public private(set) var leadReadFailed = false
@@ -249,6 +256,21 @@ public struct PlayCompletionReview: Equatable {
     private let interactionOwner = UUID()
     private var generation: UInt64 = 0
     private var advancedReadyNodeIDs: Set<Int> = []
+    /// Stops whose special game the server opens only after the arrival (theme state, `disabledReason` NOT_ARRIVED).
+    private var arrivalFirstNodeIDs: Set<Int> = []
+    /// MP pages/play/index.js `_questAwaitsArrival`: such a stop takes the arrival first, then its special game.
+    public func noteArrivalFirst(nodeID: Int, _ wanted: Bool) {
+        if wanted { arrivalFirstNodeIDs.insert(nodeID) } else { arrivalFirstNodeIDs.remove(nodeID) }
+    }
+    /// Only an arrival, and only at a stop whose own task is the arrival (MP `arrivesHere`: vm 0 and 5).
+    private func arrivesFirst(_ node: PlayNode, evidence: PlayCompletionEvidence?) -> Bool {
+        guard arrivalFirstNodeIDs.contains(node.id), node.arrived != true, let snapshot,
+              PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) == .arrive else { return false }
+        switch evidence {
+        case nil, .location?, .stationArrival?, .scan?: return true
+        default: return false
+        }
+    }
     private var hintUnknownNodes: Set<Int> = []
     private var unknownHintRequests: [String: [Int: Int]] = [:]
     /// MP sound-prefs.js `member`: the account the two sound switches are stored under on this device.
@@ -316,7 +338,7 @@ public struct PlayCompletionReview: Equatable {
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
         generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false
-        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
+        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false
@@ -330,7 +352,7 @@ public struct PlayCompletionReview: Equatable {
     }
     /// Read authority only; audio never grants gameplay completion authority.
     public var hasCurrentMediaSnapshot: Bool {
-        snapshot != nil && loadedSession != nil && loadedSession == currentSession() && (phase == .ready || phase == .unknown)
+        snapshot != nil && loadedSession != nil && loadedSession == currentSession() && (phase == .ready || phase == .unknown) && !showsLastGoodRead
     }
     /// A read-only projection must not enable completion, hint or leader controls.
     public var canWrite: Bool { !service.enabled.isDisjoint(with: [.classicCompletion, .hints, .leader, .thoughtClaims]) && phase == .ready && !unresolved && !thoughtSyncInFlight && pendingThoughtKeys.isEmpty && loadedSession != nil && loadedSession == currentSession() && !offlineCached }
@@ -349,14 +371,16 @@ public struct PlayCompletionReview: Equatable {
     public func load() async {
         guard phase != .submitting else { return }
         generation &+= 1; let request = generation
-        // L33: a reload that cannot reach the server (underpass, metro) keeps the last good read of the same session on screen.
-        let lastGood = loadedSession != nil && loadedSession == currentSession() ? storedSnapshot.map { (loadedSession, $0, castPayload, extras) } : nil
-        phase = .loading; issue = nil; snapshot = nil; castPayload = .null; extras = [:]; cachedCompletion = nil; retryReadbackVerified = false
-        storyArchive = nil; storyArchiveSource = nil; offlineCached = false; showsLastGoodRead = false
-        guard let session = currentSession(), scope.isValid else { phase = .failed; issue = .staleSession; return }
+        // The same session reads its run again: the last content stays on screen until the answer replaces it. Phase
+        // `.loading` closes every write, and the new generation retires every earlier context. Anyone else's content goes now.
+        let keepsRun = loadedSession != nil && loadedSession == currentSession() && storedSnapshot != nil
+        if !keepsRun { clearRead() }
+        phase = .loading; issue = nil; cachedCompletion = nil; retryReadbackVerified = false
+        storyArchive = nil; storyArchiveSource = nil; offlineCached = false; showsLastGoodRead = false; lastGoodReadOffline = false
+        guard let session = currentSession(), scope.isValid else { clearRead(); phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
             reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
-            advancedReadyNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
+            advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
             hintUnknownNodes = Set((unknownHintRequests[PlayRunStorageKey.make(session: session, scope: scope)] ?? [:]).keys)
             leaderOutcomeUnknown = unknownLeaderKeys.contains(PlayRunStorageKey.make(session: session, scope: scope))
             authorityOwner = session
@@ -364,7 +388,6 @@ public struct PlayCompletionReview: Equatable {
             compatibility = nil; contentVersion = nil
             pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncInFlight = false; thoughtSyncPhase = .idle; thoughtSyncNonce = UUID()
         }
-        loadedSession = nil
         do {
             let key = PlayRunStorageKey.make(session: session, scope: scope)
             var pending = try await recovery.read(key)
@@ -422,7 +445,7 @@ public struct PlayCompletionReview: Equatable {
             let mode = PlayGameplayMode(serverValue: snapshot.result.mode)
             if authorityMode != mode {
                 reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false
-                advancedReadyNodeIDs = []
+                advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []
             }
             authorityMode = mode
             if mode == .cityOrientation { nodesOfflineCache?.write(rawNodes, key: key) }
@@ -463,17 +486,42 @@ public struct PlayCompletionReview: Equatable {
             if case PlayExperienceError.rejected(402, _) = error { expired = true } else { expired = false }
             fail(error, session: session, generation: request)
             guard generation == request, currentSession() == session else { return }
+            // A refusal closes the run on this phone at once. Every other failure leaves the last read, read-only.
+            let kept = keepsRun && loadedSession == session && storedSnapshot != nil && !Self.closesRun(error)
+            if kept { showsLastGoodRead = true; lastGoodReadOffline = offline } else { clearRead() }
             if expired {
                 let topicID: Int? = { if case .topic(let id) = scope { return id }; return nil }()
                 await loadExpiredStory(session: session, topicID: topicID, topicName: nil, generation: request)
             } else if offline {
                 if showCachedNodes(session: session, generation: request) { return }
-                await showCachedStory(session: session, generation: request)
-                // Read-only: phase stays .failed, so canWrite / media authority stay off until a real readback succeeds.
-                if phase == .failed, storyArchive == nil, let lastGood, lastGood.0 == session, generation == request, currentSession() == session {
-                    loadedSession = session; snapshot = lastGood.1; castPayload = lastGood.2; extras = lastGood.3; showsLastGoodRead = true
-                }
+                // The kept run already says more than its story copy.
+                if !kept { await showCachedStory(session: session, generation: request) }
             }
+        }
+    }
+    /// 再玩一次 started another run. The finished one leaves the screen at once, with its receipts and its clock; then the
+    /// usual reads bring the new run. Nothing is sent, and the journals stay for their own checks.
+    public func loadNewRun() async {
+        guard phase != .submitting else { return }
+        clearRead()
+        authorityOwner = nil // `load` drops everything kept per run for a new owner.
+        answerCosts = [:]; answerCooldowns = [:]; milestone = nil
+        runAttempt?.retire(); runAttempt = nil; runTask?.cancel(); runTask = nil; runTaskID = UUID()
+        pausedLease = nil; pausedOwner = nil; clock.restore(nil)
+        await load()
+        if gameplayMode == .cityOrientation { await restoreRun() }
+    }
+    /// What a nodes read put on screen. The run clock, the journals and the receipts are not touched here.
+    private func clearRead() {
+        loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false; lastGoodReadOffline = false
+    }
+    /// The server refused this read (no pass, no access, ended, gone), or this build may not read the run. Its reply
+    /// code 500 also carries refusals, so it closes the run too. Only a busy server or no readable reply keeps it.
+    private static func closesRun(_ error: Error) -> Bool {
+        switch error as? PlayExperienceError {
+        case .rejected(let code, _)?: return ![408, 429, 502, 503, 504].contains(code)
+        case .disabled?, .unsupported?, .unauthorized?: return true
+        default: return false
         }
     }
     public func claimVisibleThoughts(chapterID: Int) async {
@@ -547,7 +595,7 @@ public struct PlayCompletionReview: Equatable {
             task = merchantTask
         } else {
             guard gameplayMode == .cityOrientation else { throw PlayExperienceError.unsupported }
-            guard !node.hasAdvancedPrerequisite || advancedReadyNodeIDs.contains(nodeID) else { throw PlayExperienceError.invalidAction }
+            guard !node.hasAdvancedPrerequisite || advancedReadyNodeIDs.contains(nodeID) || arrivesFirst(node, evidence: evidence) else { throw PlayExperienceError.invalidAction }
             task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         }
         switch (task, evidence) {
@@ -602,8 +650,9 @@ public struct PlayCompletionReview: Equatable {
     public func reviewRefusal(nodeID: Int, evidence: PlayCompletionEvidence? = nil) -> PlayReviewRefusal? {
         guard service.enabled.contains(.classicCompletion) else { return .disabled }
         guard let snapshot, loadedSession != nil else { return unresolved ? .unresolved : .sessionUnavailable }
+        let arrivesFirst = snapshot.visibleNodes.first { $0.id == nodeID }.map { self.arrivesFirst($0, evidence: evidence) } ?? false
         if let refusal = PlayReviewRefusal.station(nodeID: nodeID, in: snapshot, mode: gameplayMode,
-                                                  advancedReady: advancedReadyNodeIDs.contains(nodeID)) { return refusal }
+                                                  advancedReady: advancedReadyNodeIDs.contains(nodeID) || arrivesFirst) { return refusal }
         if unresolved { return .unresolved }
         guard canWrite else { return .busy }
         if case .answer(let text, _)? = evidence { return PlayReviewRefusal.answer(text, nodeID: nodeID, in: snapshot) }
@@ -1241,7 +1290,7 @@ public struct PlayCompletionReview: Equatable {
         chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
         generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
-        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
+        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }
     private func landed(_ review: PlayCompletionIntent, snapshot: PlaySnapshot) -> Bool {
@@ -1311,7 +1360,7 @@ public struct PlayCompletionReview: Equatable {
         self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
         chapterStories = document.chapterStories; corridorBeats = document.corridorBeats
         compatibility = document.compatibility; contentVersion = document.contentVersion
-        offlineCached = true; issue = nil
+        offlineCached = true; showsLastGoodRead = false; lastGoodReadOffline = false; issue = nil
         phase = unresolved ? .unknown : .ready
         return true
     }

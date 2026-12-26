@@ -37,7 +37,20 @@ public struct HomeFeedService {
         }
         return HomeFeedPage(items: items, number: number, size: query.pageSize, total: total)
     }
+    /// The 首页 city ("上海", without 市) for the `section` reads made inside `$homeCity.withValue`. Nil, as for every
+    /// other screen that reads these sections: the platform list and the open activities.
+    @TaskLocal public static var homeCity: String?
+    /// MP utils/index/home-city-lists.js: 推荐主题 are the five best of the city's first thirty themes, 附近 its first six.
+    static let cityPoolSize = 30
+    static let recommendedCount = 5
+    static let nearbyCount = 6
+
     public func section(_ section: HomeFeedSection, token: String?) async throws -> [HomeFeedItem] {
+        if section != .upcoming, let city = Self.homeCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+            let size = section == .nearby ? Self.nearbyCount : Self.cityPoolSize
+            let rows = try await cityTopics(city, pageSize: size, token: token)
+            return (section == .nearby ? rows : Self.topRated(rows)).map(HomeFeedItem.topic)
+        }
         switch section {
         case .recommended:
             return try await topics.list(query: TopicQuery(recommend: true, pageSize: 5), token: token).rows.map(HomeFeedItem.topic)
@@ -49,19 +62,44 @@ public struct HomeFeedService {
             return try await activities(fields: ["is_my": "2", "status": "2", "sort_type": "2", "pageNum": "1", "pageSize": "4"], token: token).map(HomeFeedItem.activity)
         }
     }
+    /// Best rating first, then the recommended themes, then the order of the server. A rating counts only when somebody
+    /// gave one (`ratingTotal` > 0).
+    static func topRated(_ topics: [TopicSummary]) -> [TopicSummary] {
+        func rating(_ topic: TopicSummary) -> Double {
+            guard let total = topic.feedFacts.ratingTotal, total > 0,
+                  let value = topic.feedFacts.averageRating, value.isFinite else { return 0 }
+            return max(0, value)
+        }
+        func rank(_ row: (offset: Int, element: TopicSummary)) -> (Double, Int, Int) {
+            (rating(row.element), row.element.isRecommend, -row.offset)
+        }
+        return topics.enumerated()
+            .sorted { rank($0) > rank($1) }
+            .prefix(recommendedCount).map(\.element)
+    }
+    /// The themes of the city; for a city without themes the same read once more without it. A read that failed throws.
+    private func cityTopics(_ city: String, pageSize: Int, token: String?) async throws -> [TopicSummary] {
+        let found = try await topics.list(query: TopicQuery(pageSize: pageSize, cityKeyword: city), token: token).rows
+        guard found.isEmpty else { return found }
+        return try await topics.list(query: TopicQuery(pageSize: pageSize), token: token).rows
+    }
     private func activities(fields: [String: String], token: String?) async throws -> [ActivitySummary] {
         try await activityList(fields: fields, token: token).rows
     }
-    private func activityList(fields: [String: String], token: String?) async throws -> ActivityListResponse {
-        let key = InFlightReadKey.fields(method: "POST", path: "api/activity/list", fields: fields, token: token)
+    private func list(_ path: String, fields: [String: String], token: String?) async throws -> Data {
+        let key = InFlightReadKey.fields(method: "POST", path: path, fields: fields, token: token)
         let response = try await reads.join(key) {
-            let request = try AuthRequestBuilder.makeFormRequest(url: self.configuration.baseURL.appendingPathComponent("api/activity/list"), fields: fields, token: token)
+            let request = try AuthRequestBuilder.makeFormRequest(url: self.configuration.baseURL.appendingPathComponent(path), fields: fields, token: token)
             let (data, status) = try await self.transport.send(request)
             return InFlightHTTPBody(data: data, status: status)
         }
         let (data, status) = (response.data, response.status)
         if status == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
+        return data
+    }
+    private func activityList(fields: [String: String], token: String?) async throws -> ActivityListResponse {
+        let data = try await list("api/activity/list", fields: fields, token: token)
         do { return try await PlayerFeedJSON.perform { try JSONDecoder().decode(ActivityListResponse.self, from: data) } }
         catch let error as APIError { throw error }
         catch { throw APIError.malformedResponse }
