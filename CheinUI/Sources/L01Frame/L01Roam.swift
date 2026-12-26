@@ -214,7 +214,7 @@ struct RoamPage: View {
                     } else if shown == "passport-error" {
                         passportError
                             .transition(.opacity)
-                    } else if shown == "passport-loading" {
+                    } else if shown == "passport-loading" || (live != nil && shown == "loading") {
                         // ui-1 A2 loading: placeholder figures, today's letter, redacted totals.
                         RoamPassportPane(live: live != nil, passport: livePassport, loading: true)
                             .transition(.opacity)
@@ -407,6 +407,8 @@ struct RoamPage: View {
             CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
                 taps += 1
                 if live != nil {
+                    // The band shows it is reading again; the same error left standing looked like a dead button.
+                    live = .loading
                     reloads += 1
                 } else {
                     session.setState("roam", "normal")
