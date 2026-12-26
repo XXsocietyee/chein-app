@@ -122,5 +122,10 @@ class RowValue(unittest.TestCase):
         self.assertIn(".accessibilityHidden(true)", chevron[:chevron.index(".frame(minHeight")])
 
 
+class PaperRowValue(RowValue):
+    def test_row(self):
+        self.assertStacks(part("CheinDesign/CheinPaper.swift", "public struct CheinPaperRow<"), "trailing", " trailing }")
+
+
 if __name__ == "__main__":
     unittest.main()

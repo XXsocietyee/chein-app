@@ -559,6 +559,7 @@ public struct CheinPaperRow<Lead: View, Trailing: View>: View {
     private let action: (() -> Void)?
     private let lead: Lead
     private let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(
         _ title: String,
@@ -596,9 +597,12 @@ public struct CheinPaperRow<Lead: View, Trailing: View>: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { trailing }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !typeSize.isAccessibilitySize { trailing }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
