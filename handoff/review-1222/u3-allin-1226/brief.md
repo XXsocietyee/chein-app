@@ -42,3 +42,22 @@ You own one area of the iOS app (list at the end). Find what is still wrong for 
 | themes | `ui/u3-allin-themes-1226` | `ui/batch-1222-b32` | info-guide info-detail template-detail topic-preview topic-template-detail template-shelf topic-detail topic-tickets my-templates | `CheinUI/Sources/L17Topics`, `App/CheinDataL17*` |
 
 A page of your list that is drawn in another folder: report it, and repair it only if no other area names that folder.
+
+## Second group: logic below the pages, and tests
+Same rules, except the files. The page agents above work in `CheinUI/Sources/L…` and `App/CheinData…` at the same time: read those files, never change them. Page wishes go into the PR text.
+
+What to look for in the logic areas, with a repaired example in `git show origin/ui/u3-qa523-1225` (a chat message the server refused was kept as "not confirmed" and blocked every later message):
+- a clear refusal by the server (HTTP 200 with another code) kept as "unknown", so a lock or a stored journal entry blocks the player, perhaps even after a restart. Free it only when the server's own answer or a receipt read proves that nothing happened. No answer (timeout, lost connection, HTTP 5xx) stays unknown;
+- a state nobody can leave, a retry that can never succeed, a second request sent for the same thing;
+- a refusal that loses the server's sentence before the page can show it;
+- account change, cancel and leaving the page while a request runs.
+Write a Core test for each repaired case by name (what was sent, what came back, what the player can do next).
+
+| Area | Branch | Start from and PR base | Task | Files |
+| --- | --- | --- | --- | --- |
+| locks | `ui/u3-allin-locks-1226` | `ui/batch-1222-b32` | follow, start a chat, like, comment, report, block, mute, vote | `Core/Social*`, `Core/SquareCommunityActionAccess.swift`, `Core/SquareReport*`, `Core/SquareDeletionFlow.swift`, `Core/GroupPoll*`, `Core/IMConversationSafety.swift`, `Core/CommunityTrustPlayerService.swift`, `Core/ProfileFollowList*` |
+| signup | `ui/u3-allin-signup-1226` | `ui/batch-1222-b32` | sign up for an event, waiting list, cancel an own event, read an event. Payment stays closed | `Core/Registration*`, `Core/ActivityHostCancel.swift`, `Core/ActivityService.swift`, `Core/ActivityDetail.swift`, `Core/ActivityReviews.swift`, `Core/ActivityPeople.swift` |
+| ordercore | `ui/u3-allin-ordercore-1226` | `ui/batch-1222-b32` | read, cancel and refund an order, tickets, coupons, invoices, points, withdrawals | `Core/Order*`, `Core/OwnedOrderRead.swift`, `Core/BundleRefund*`, `Core/BundleOrder*`, `Core/TicketWallet*`, `Core/TicketEntryRefusal.swift`, `Core/Invoice*`, `Core/PointsHistory*`, `Core/Withdrawal*`, `Core/BankWithdrawal*`, `Core/Wallet*`, `Core/ProfileOwnedCoupon*` |
+| links | `ui/u3-allin-links-1226` | `ui/batch-1222-b32` | every web link, scanned code and tapped notification ends on an existing, open page with the right id; an unknown, foreign or closed one says so and never opens an empty page; signed out keeps the target for after the sign-in | `Core/CheinDeepLink.swift`, `Core/AppUniversalLinkRouter.swift`, `Core/UniversalLinkParser.swift`, `Core/InboundLinkCatalog*`, `Core/MiniProgramPageLink.swift`, `Core/ScanPayload.swift`, `App/AppSession+DeepLink.swift`, `App/MPParityDeepLinkEntry.swift`, `App/DeepLinkSafetyIntake.swift` |
+| themecheckout | `ui/u3-allin-themecheckout-1226` | `ui/u3-qa522-1225` | buying or getting a theme play: all four points of "Order of work" for this page and its sheets | `App/TopicPurchaseCheckoutView.swift`, `App/TopicCheckoutLinkModel.swift`, `App/TopicPurchaseRevealMount.swift`, `App/PaymentProviderReturnSheet.swift`, `Core/TopicPurchaseCheckout.swift`, `Core/TopicCheckoutPhoneLink.swift` |
+| tests | `ui/u3-allin-tests-1226` | `ui/batch-1222-b32` | missing tests for existing behaviour of the pages in L11, L12, L14 and L02: each load state, a refusal with and without a reason, no double request, what every button opens. No test that only repeats the source text. A test that shows a fault goes into the PR text with file and line, not into a repair. At most 60 tests | new files only: `CheinUI/Tests/L02DiscoverTests/AllIn1226Tests.swift` and the same name in `L11CheckoutTests`, `L12PassesTests`, `L14WalletTests` |
