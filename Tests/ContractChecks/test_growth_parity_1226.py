@@ -110,6 +110,10 @@ class Complaint(unittest.TestCase):
         self.assertIn("topic >= 0 && writtenLength >= 5", self.page)
         self.assertIn('zh: "请至少写 5 个字"', self.page)
 
+    def test_the_whole_complaint_and_note_can_be_read(self) -> None:
+        self.assertIn("message: fullText(row),", block(self.page, "private func historyMenu("))
+        self.assertIn("lines: opens ? 1 : 20)", block(self.page, "private func historyRow("))
+
     def test_a_failed_read_says_what_the_server_said(self) -> None:
         self.assertIn('readFailure = refused ? "" : message', self.page)
         self.assertIn("L16LiveMap.message(readFailure, fallback: L16Network.detail)", self.page)

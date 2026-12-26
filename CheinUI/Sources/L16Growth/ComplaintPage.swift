@@ -340,6 +340,16 @@ struct ComplaintPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// What the row cuts at one line, in full: the complaint, then the platform's note (index.wxml shows both).
+    private func fullText(_ row: ComplaintItem) -> String {
+        var parts = [row.reason.text(lang)]
+        if Self.hasNote(row) {
+            let label = CheinCopy(zh: "处理说明：", en: "Resolution note: ").text(lang)
+            parts.append(label + row.note.text(lang))
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消. A pending complaint has no note yet, so it offers no copy.
     private func historyMenu(_ row: ComplaintItem) -> some View {
         let note: String = row.note.text(lang)
@@ -361,6 +371,7 @@ struct ComplaintPage: View {
         }
         return CheinActionsHost(
             row.topic.text(lang),
+            message: fullText(row),
             actions: actions,
             cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
             onClose: { historyItem = nil }
@@ -588,8 +599,8 @@ struct ComplaintPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    // One line as drawn; at the accessibility sizes it wraps. The detail shows the full text.
-                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: 1)
+                    // One line as drawn; at the accessibility sizes it wraps. The menu, or a row without one, shows all.
+                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: opens ? 1 : 20)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if opens {
