@@ -49,5 +49,22 @@ class Nearby(unittest.TestCase):
         self.assertIn("Text(failureReason)", card)
 
 
+class PlaceCard(unittest.TestCase):
+    def test_the_sheet_is_as_tall_as_its_content(self):
+        card = read("PlaceCardSheet.swift")
+        self.assertIn(".presentationDetents([opening, .large])", card)
+        self.assertIn(".height(barHeight + contentHeight)", card)
+
+    def test_you_are_on_the_map_while_the_way_is_worked_out(self):
+        card = read("PlaceCardSheet.swift")
+        self.assertIn("showsYou: Bool { showsLine || route.phase == .loading }", card)
+        self.assertIn("(showsLine ? PlaceCardText.mapWithYou", card)
+
+    def test_the_visitor_line_has_the_colour_and_gap_of_the_html(self):
+        row = read("PlaceCardVisitors.swift")
+        self.assertIn("PlaceCardInk.people", row)
+        self.assertIn("HStackLayout(spacing: 10)", row)
+
+
 if __name__ == "__main__":
     unittest.main()
