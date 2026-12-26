@@ -130,10 +130,9 @@ import QuestifyCore
 
     // MARK: 我的游玩记录
 
-    /// The theme's records list the server's theme sessions, so without one the page would stay empty.
+    /// Only after the server listed a run: a refused or empty list would open a page with nothing on it.
     private func recordTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
-        guard let records = run.records, records.isAvailable,
-              run.backpack?.displayedBackpack?.sessionID != nil || !records.rows.isEmpty else { return nil }
+        guard let records = run.records, records.isAvailable, !records.rows.isEmpty else { return nil }
         return L19LiveTool(id: .record, title: Self.words("playx.themeRecords.title"), symbol: "star")
     }
 
@@ -162,7 +161,7 @@ import QuestifyCore
 }
 
 /// What the tools know about one run. After each read of the play it asks once what only the server can say: the theme
-/// state, the run's saved clock, and (until they have answered) the team backpack and the board. These are the reads the
+/// state, the run's saved clock, and (until they have answered) the records, the team backpack and the board. These are the reads the
 /// hosted pages make themselves, on the same coordinators.
 @MainActor @Observable final class PlayLiveToolsRun {
     let scope: PlaySessionScope
@@ -221,7 +220,14 @@ import QuestifyCore
                 if !clockRead { clockRead = true }
             }
         }
-        if let backpack { Task { await backpack.refresh() } }
+        if let backpack {
+            Task { [records] in
+                await backpack.refresh()
+                // The records list theme sessions, so a play without one is not asked.
+                guard let records, records.rows.isEmpty, backpack.displayedBackpack?.sessionID != nil else { return }
+                await records.open()
+            }
+        }
         if let teamBackpack, !teamAnswered { Task { await teamBackpack.reload() } }
         if !hasBoard {
             let orientID = Self.orientSessionID(snapshot), orientRead = OrientScoreBoardRead.make(session: session)

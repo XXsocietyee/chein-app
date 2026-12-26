@@ -50,7 +50,7 @@ class GamesLiveTools1226(unittest.TestCase):
         self.assertIn('guard !clues.isEmpty || !evidence.isEmpty else { return nil }', func(self.tools, 'cluesTool'))
         self.assertIn('bag.sessionID != nil else { return nil }', func(self.tools, 'backpackTool'))
         self.assertIn('guard run.hasTeamBackpack else { return nil }', func(self.tools, 'teamBackpackTool'))
-        self.assertIn('displayedBackpack?.sessionID != nil || !records.rows.isEmpty else { return nil }', func(self.tools, 'recordTool'))
+        self.assertIn('records.isAvailable, !records.rows.isEmpty else { return nil }', func(self.tools, 'recordTool'))
         self.assertIn('guard run.hasBoard else { return nil }', func(self.tools, 'leaderboardTool'))
         self.assertIn('run.clockRead', func(self.tools, 'runTool'))
         self.assertIn('(snapshot.result.teamID ?? 0) > 0', func(self.tools, 'look'))
