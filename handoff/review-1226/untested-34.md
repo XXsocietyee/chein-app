@@ -182,6 +182,39 @@ Covered by real tests:
 - SquareReportCoordinator (SquareReportOriginalRequestRecoveryTests).
 - UGCContentSafetyService (UGCContentSafetyServiceTests).
 
+### Area 6: themes and publishing
+
+The app-side calls here have no test that runs them: post, list and report reviews, review photos, save as template, submit to the plaza, visit-method read and save, `l18SendCountry`, and PR 1593's two new calls. Most have only string checks (`test_u3_allin5_templates2_1226.py`, `test_u3_allin13_themes_1226.py`).
+
+- **T1. 另存为模板 (Save as template) stays locked on a theme after one lost answer.** CERTAIN, P2.
+  - Where: `App/CheinDataL17TopicsLive.swift:1449-1472`, `l17SaveAsTemplate`.
+  - Case: on `outcomeUnknown` while the template count read failed or was truncated (`before == nil`), the app stores `pendingSaves[key] = -1`. Every later tap then returns `.unconfirmed` (`guard baseline >= 0, let before`) for the rest of the app run. With `baseline >= 0`, a failed fresh count gives the same result. Authors with many projects get a truncated page and are always caught.
+  - Tap path: Me → 我的项目 (My projects) → a theme → 另存为模板 → confirm.
+  - Smallest repair: when the baseline is -1 or the fresh count fails, ask the person to confirm a resend, or expire the entry.
+- **T2. A theme's like and team facts can come from the previous account.** CERTAIN, P3.
+  - Where: `App/CheinDataL17TopicsLive.swift:1178` (`l17FavoriteRead`), `:1284-1305` (`l17TeamsOffered`, `l17Teams`), `:464-467` (`l17SelfPlayOpens`).
+  - Case: these read `details[topicID]`, which is not tied to an account. After switching accounts in the same run, the heart, the "join team" link or self-play can reflect the previous account.
+  - Repair: use `viewerDetail(_:)`.
+  - Privacy for `:316-320` (`l17StopPlace`): ask in private (`App/CheinDataL17TopicsLive.swift`).
+- **T3. A review sheet that needs sign-in loses what was typed.** CERTAIN, P3.
+  - Where: `CheinUI/Sources/L17Topics/TopicReviews.swift:764-768`.
+  - Case: when `l17PostReview` answers `.signIn` (also when the session is gone), the sheet closes. The typed text, stars and uploaded photos are lost, although the sheet's own comment promises they are kept.
+- **T4. A first review page where every author is blocked says "no reviews yet".** CERTAIN, P3.
+  - Where: `App/CheinDataL17TopicsLive.swift:268`.
+  - Case: if every row on page 1 is from a blocked author, the result is `.empty` although more pages exist. The list says no one has reviewed while the header count says N.
+- **T5. PR 1593, 开始游玩 (Start playing) can end silently or with a wrong network line.** CERTAIN, P3.
+  - Where: `CheinUI/Sources/L17Topics/Topics.swift` `startLive`.
+  - Case: with a nil `serverID`/`params` the tap ends silently. With a topic mismatch it shows 网络异常 (network error) although nothing was sent.
+
+Covered by real tests:
+- ProjectEditContract (ProjectEditTests).
+- TopicTemplateUseService refusal (K60TemplateAuthoringContractTests).
+- `l18RetryZone`, `l18StoredTheme` and the local copy (L18TopicSendLiveTests).
+- Template branch and minutes (L18TemplateEditTests, L18TemplateSaveTests).
+- PlayThemeRecords (PlayThemeRecordsPaginationTests).
+- L17ReviewRules and L17TopicActionRules, pure rules only (TopicReviewsTests, TopicPlayerActionsTests).
+- PR 1593: L17PrepLive and L17PrepRules (TopicPrepTests).
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
