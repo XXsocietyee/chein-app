@@ -1437,6 +1437,8 @@ struct ExportPage: View {
     @State private var liveRanges: [L04LiveRange] = []
     /// 准备导出 was sent and has not answered: the range is fixed until it does, and no second request starts.
     @State private var preparing = false
+    /// The part being read. It outlives the page's own task: a page shown again while it runs waits for this answer.
+    @State private var partRead: Task<L04LiveExportStep, Never>?
 
     init(state: String) {
         self.state = state
@@ -1519,7 +1521,8 @@ struct ExportPage: View {
     }
 
     private func prepareLive(_ data: L04PassportData) {
-        guard preparing == false else { return }
+        // 重试 and 准备导出 each wait 0.9 s before they send: the later of the two finds the export prepared already.
+        guard preparing == false, choosing else { return }
         if endDate <= startDate {
             session.warn()
             session.say(L04Copy.endAfterStart)
@@ -1530,6 +1533,7 @@ struct ExportPage: View {
         read = 0
         liveTotal = nil
         liveFile = nil
+        partRead = nil
         let start = startDate
         let end = endDate
         Task { @MainActor in
@@ -1774,9 +1778,13 @@ struct ExportPage: View {
             // Read chunk after chunk until the snapshot is complete or a step needs the player.
             while mode == "reading" {
                 // Not cancelled with the page: a cancelled part leaves the app's reader "reading" for good. The part is
-                // kept there, and the page goes on with the next one when it is shown again.
-                let step: L04LiveExportStep = await Task { @MainActor in await data.l04ReadExport() }.value
+                // kept there, and the page goes on with the next one when it is shown again. A page shown again before
+                // the answer takes that same answer: a second request would find the reader busy and end in 导出未完成.
+                let part = partRead ?? Task { @MainActor in await data.l04ReadExport() }
+                partRead = part
+                let step: L04LiveExportStep = await part.value
                 if Task.isCancelled { return }
+                partRead = nil
                 if case .prepared = step {
                     apply(step)
                     continue

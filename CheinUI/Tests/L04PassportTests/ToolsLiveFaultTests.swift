@@ -130,7 +130,7 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
 @Test func exportPreparesOnce() throws {
     let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
     let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
-    #expect(prepare.contains("guard preparing == false else { return }"))
+    #expect(prepare.contains("guard preparing == false, choosing else { return }"))
     #expect(prepare.contains("preparing = true"))
     #expect(prepare.contains("preparing = false"))
     #expect(page.components(separatedBy: ".disabled(preparing)").count == 3)
@@ -145,5 +145,16 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(L04ExportFlow.afterFailure("normal", total: 40) == "error")
     let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
     #expect(page.contains("if let data = liveData { prepareLive(data) } else { mode = \"normal\" }"))
-    #expect(page.contains("await Task { @MainActor in await data.l04ReadExport() }.value"))
+    #expect(page.contains("partRead ?? Task { @MainActor in await data.l04ReadExport() }"))
+}
+
+/// 导出: a page shown again while a part is read waits for that part; the answer is dropped only with a new 准备导出.
+@Test func exportReadsEachPartOnce() throws {
+    let read = try l04Source("ToolsPages.swift", from: "private func readForward()", to: "private func readLabel(")
+    let left = try #require(read.range(of: "if Task.isCancelled { return }"))
+    let taken = try #require(read.range(of: "partRead = nil"))
+    #expect(left.lowerBound < taken.lowerBound)
+    #expect(read.components(separatedBy: "l04ReadExport()").count == 2)
+    let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
+    #expect(prepare.contains("partRead = nil"))
 }
