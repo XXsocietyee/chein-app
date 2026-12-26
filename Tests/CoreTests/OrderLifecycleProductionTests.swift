@@ -477,6 +477,48 @@ import FoundationNetworking
         XCTAssertThrowsError(try journal.releaseRefused(XCTUnwrap(dispatcher.pending(orderID: 77))))
         XCTAssertEqual(http.mutations, 1)
     }
+    // Sent: one api/registration/cancel; the player leaves the page while it runs. Came back: code 500 with the
+    // server's sentence, and the order reads back unchanged. The refusal is still read (not dropped as stale), the
+    // lock goes, so on return the player can cancel again; only that one cancel was sent.
+    func testRefusedCancelAfterLeavingThePageIsStillReadBackAndFreed() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
+        let http = HTTP(detail: orderData()); http.response = #"{"code":500,"msg":"该报名状态已变化,无法取消"}"#
+        let shown = Shown()
+        http.onRequest = { request in if request.url?.path.hasSuffix("/cancel") == true { shown.value = false } }
+        let holder = Holder(try context())
+        let dispatcher = try XCTUnwrap(OrderLifecycleProductionFactory.make(configuration: configuration(.cancel),
+            api: try APIConfiguration(baseURL: context().baseURL), transport: http, journal: journal,
+            document: Document(), provider: Provider(), sharedGate: TopicSelfPlayOperationGate(), selfPlayJournal: TopicJournal(),
+            current: { holder.value }, reviewScope: { self.scope }, now: { self.date }))
+        let value = try review(.cancel)
+        do { _ = try await dispatcher.dispatch(value, visible: { shown.value }); XCTFail("refused") }
+        catch { XCTAssertEqual(error as? OrderLifecycleFailure, .response(code: 500, message: "该报名状态已变化,无法取消")) }
+        XCTAssertNil(try dispatcher.pending(orderID: 77))
+        XCTAssertEqual(http.mutations, 1)
+    }
+    // Sent: one cancel; the account changes while it runs. Came back: code 500. The other account never reads it,
+    // and the lock stays (nothing was read back).
+    func testRefusedCancelAfterAccountChangeIsNotReadAndKeepsLock() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
+        let http = HTTP(detail: orderData()); http.response = #"{"code":500,"msg":"该报名状态已变化,无法取消"}"#
+        let holder = Holder(try context())
+        let other = try context(account: 8)
+        http.onRequest = { request in if request.url?.path.hasSuffix("/cancel") == true { holder.value = other } }
+        let dispatcher = try XCTUnwrap(OrderLifecycleProductionFactory.make(configuration: configuration(.cancel),
+            api: try APIConfiguration(baseURL: context().baseURL), transport: http, journal: journal,
+            document: Document(), provider: Provider(), sharedGate: TopicSelfPlayOperationGate(), selfPlayJournal: TopicJournal(),
+            current: { holder.value }, reviewScope: { self.scope }, now: { self.date }))
+        let value = try review(.cancel)
+        do { _ = try await dispatcher.dispatch(value, visible: { true }); XCTFail("stale") }
+        catch { XCTAssertEqual(error as? OrderLifecycleFailure, .stale) }
+        XCTAssertEqual(http.mutations, 1)
+        holder.value = try context()
+        XCTAssertEqual(try dispatcher.pending(orderID: 77)?.attemptID, value.localAttemptID)
+    }
     func testPaidHistoryAfterReloginPermitsOnlySeparatelyApprovedRefund() async throws {
         defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
         ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
@@ -617,6 +659,7 @@ import FoundationNetworking
         init(value: OrderLifecycleDetail, scope: UUID) { self.value = value; self.scope = scope }
         func detail(id: Int) async throws -> OrderLifecycleDetail { value }
     }
+    @MainActor private final class Shown { var value = true }
     @MainActor private final class Holder { var value: RuntimeDependencyContext?; init(_ value: RuntimeDependencyContext?) { self.value = value } }
     @MainActor private final class Journal: OrderLifecycleJournaling {
         var value: OrderLifecycleReservation?; var afterReserve: (() -> Void)?
