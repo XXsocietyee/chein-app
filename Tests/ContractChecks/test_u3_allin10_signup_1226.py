@@ -27,5 +27,38 @@ class SignUpReturnReadsTheEvent(unittest.TestCase):
         self.assertIn("waitlistOpened = false", appear)
 
 
+SHEET = "App/RegistrationSheetView.swift"
+
+
+class ParticipantPickKeepsTheForm(unittest.TestCase):
+    """checkout › 参与人 (a pushed page): the form under it is not left, so the picked person applies on 确认."""
+
+    def lifecycle(self):
+        return read(SHEET).split("private struct RegistrationOrderAndLifecycleModifier: ViewModifier {")[1].split("private struct RegistrationSelectionHaptics")[0]
+
+    def test_the_sheet_names_its_own_pushed_pages(self):
+        sheet = read(SHEET)
+        self.assertIn("private var coveredByOwnPage: Bool { showingParticipantSheet || uncertainOrderID != nil }", sheet)
+        self.assertIn("coveredByOwnPage: coveredByOwnPage", sheet)
+        self.assertIn(".navigationDestination(isPresented: $showingParticipantSheet) { participantPickPage }", sheet)
+
+    def test_disappearing_under_its_own_page_is_no_leave(self):
+        body = self.lifecycle()
+        self.assertIn("if coveredByOwnPage { keptOpen = true } else { flow.leave() }", body)
+        self.assertNotIn(".onDisappear { flow.leave() }", body)
+
+    def test_coming_back_keeps_the_flow_for_the_same_account(self):
+        body = self.lifecycle()
+        task = body.split(".task(id: flow.identity) {")[1].split(".task(id: flow.waitlistReadKey)")[0]
+        kept = task.split("if keptOpen {")[1].split("flow.open()")[0]
+        self.assertIn("keptOpen = false", kept)
+        self.assertIn("if flow.hasCurrentSession {", kept)
+        self.assertIn("guard flow.canEdit, !flow.activity.tickets.isEmpty else { return }", kept)
+        self.assertIn("await flow.loadParticipants()", kept)
+        self.assertIn("if flow.quoteState.quoteValue == nil { await flow.requestQuote() }", kept)
+        # Another account (or no session) still opens the flow anew.
+        self.assertLess(task.index("if keptOpen {"), task.index("flow.open()"))
+
+
 if __name__ == "__main__":
     unittest.main()
