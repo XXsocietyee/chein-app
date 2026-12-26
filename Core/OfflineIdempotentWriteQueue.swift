@@ -184,21 +184,22 @@ public enum OfflineReplayPolicy {
 
     public static let maxAge: TimeInterval = 24 * 60 * 60
 
+    /// Starts of paths below `/api/`, only compared, never requested.
     static let permissionOrLegalMarkers: [String] = [
-        "/api/compliance/", "/api/consent", "/api/privacy", "/api/agreement", "/api/account/",
-        "/api/user/deregistration", "/api/roam/presence-visibility", "/api/roam/reveal", "/api/roam/location",
-        "/api/notify/subscribe", "/api/user/privacy", "/api/user/setting"
+        "compliance/", "consent", "privacy", "agreement", "account/",
+        "user/deregistration", "roam/presence-visibility", "roam/reveal", "roam/location",
+        "notify/subscribe", "user/privacy", "user/setting"
     ]
 
     static let signUpOrderOrCancelMarkers: [String] = [
-        "/api/registration/", "/api/club/join", "/api/club/quit", "/api/order", "/api/official/signup",
-        "/api/play/seat-invitations/"
+        "registration/", "club/join", "club/quit", "order", "official/signup",
+        "play/seat-invitations/"
     ]
 
     /// (a) A consent or another write that states a permission or a legal choice.
     public static func statesPermissionOrLegalChoice(_ rawPath: String) -> Bool {
         let lower: String = routePath(rawPath).lowercased()
-        if permissionOrLegalMarkers.contains(where: { lower.hasPrefix($0) }) { return true }
+        if permissionOrLegalMarkers.contains(where: { lower.hasPrefix("/api/" + $0) }) { return true }
         return lower.contains("consent") || lower.contains("agreement") || lower.contains("privacy")
     }
 
@@ -207,7 +208,7 @@ public enum OfflineReplayPolicy {
         let path: String = routePath(rawPath)
         if BackendIdempotentWriteRouteCatalog.isMoneyOrCashSensitiveWrite(path) { return true }
         let lower: String = path.lowercased()
-        if signUpOrderOrCancelMarkers.contains(where: { lower.hasPrefix($0) }) { return true }
+        if signUpOrderOrCancelMarkers.contains(where: { lower.hasPrefix("/api/" + $0) }) { return true }
         return lower.contains("/cancel") || lower.contains("/order") || lower.contains("/signup")
             || lower.contains("/sign-up") || lower.contains("/join") || lower.contains("/quit")
     }
