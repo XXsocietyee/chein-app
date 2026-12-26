@@ -45,5 +45,54 @@ class InviteShare(unittest.TestCase):
         self.assertIn("guard let id = session?.account?.id, id > 0 else { return nil }", live)
 
 
+class RoleCard(unittest.TestCase):
+    """我的角色卡 opens with a theme id and shows the card the server sends."""
+
+    def setUp(self) -> None:
+        self.page = read(L16 / "CharacterPage.swift")
+        self.chrome = read(L16 / "L16Chrome.swift")
+        self.live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+
+    def test_a_theme_id_opens_the_page_itself(self) -> None:
+        self.assertIn('case "character": characterTopic == nil ? "participation-list" : pageID', self.chrome)
+        self.assertIn("CharacterPage(state: dest.state, topicID: dest.characterTopic)", self.chrome)
+
+    def test_the_read_is_the_apps_topic_scoped_card(self) -> None:
+        body = block(self.live, "func character(topicID: String)")
+        self.assertIn("characterCardReadback(topicID: topic, activityID: nil, scope: .topic(topic))", body)
+        self.assertIn("defer { model.dismiss() }", body)
+        self.assertIn('return .failed(message: "not-open")', body)
+        self.assertIn("return Self.interrupted()", body)
+
+    def test_a_player_never_sees_the_sample_card(self) -> None:
+        self.assertIn('_phase = State(initialValue: Self.readsLive ? "loading" : state)', self.page)
+        self.assertIn("return Self.readsLive ? [] : l16CharAttrs", self.page)
+        self.assertIn("if let live { liveMomentum(live) } else { sampleMomentum }", self.page)
+        for use in ("外滩夜行计划", "午夜钟声", "老城区的眼睛"):
+            self.assertEqual(self.page.count(use), 1)
+
+    def test_every_failure_of_the_adapter_is_a_state_of_the_page(self) -> None:
+        failure = block(self.live, "static func characterFailure(")
+        blocked = block(self.page, "private var blockedStatus: L16CharStatus?")
+        refusals = self.page[self.page.index("static let refusals"):].splitlines()[0]
+        for state in ("signed-out", "session-changed", "no-permission", "unavailable", "missing-param", "upgrade"):
+            self.assertIn(f'"{state}"', failure)
+            self.assertIn(f'"{state}"', refusals)
+            self.assertIn(f'case "{state}":', blocked)
+
+    def test_reload_reads_again(self) -> None:
+        blocked = block(self.page, "private var blockedStatus: L16CharStatus?")
+        self.assertEqual(blocked.count("busy: true, action: reload)"), 3)
+        self.assertNotIn('phase = "normal"', blocked)
+        self.assertIn("if Self.readsLive { liveTick += 1 }", block(self.page, "private func reload()"))
+
+    def test_refreshed_is_said_after_the_answer(self) -> None:
+        load = block(self.page, "private func loadLive(")
+        self.assertRegex(load, r"case \.loaded\(let card\):[^}]*if says \{ bus\.say\(")
+
+    def test_the_play_button_carries_the_theme(self) -> None:
+        self.assertIn('params: ["topicId": topicID]', block(self.page, "private var play: (() -> Void)?"))
+
+
 if __name__ == "__main__":
     unittest.main()

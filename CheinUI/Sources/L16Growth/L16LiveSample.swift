@@ -2,7 +2,7 @@
 import CheinRoute
 import Foundation
 
-/// `<page>@live` in CheinHost (growth, badges, leaderboard, report, report-list, complaint, invite): the pages' REAL
+/// `<page>@live` in CheinHost (growth, badges, leaderboard, report, report-list, complaint, invite, character): the pages' REAL
 /// live view, fed by scripted answers that arrive late (0.8 s, after the page's own loading frame), so the picture
 /// shows what a signed-in player sees once the server has answered. Invented names, no real person, address or place
 /// data of a player. DEBUG only: Release never compiles it, and the app's registered provider always wins outside the
@@ -11,6 +11,8 @@ import Foundation
 enum L16LiveSample {
     /// The member a `report@live` page reports (a scripted id, not a real account).
     static let reportedMember = 4242
+    /// The theme of `character@live` (a scripted id).
+    static let characterTopic = "71"
 
     /// Called by `L16Screen` for the `live` state while samples are allowed (CheinHost, previews).
     static func install() {
@@ -88,6 +90,24 @@ private final class L16LiveSampleData: L16GrowthData {
                            joinedAt: "2026-12-03 11:02:00", reward: .earned(points: "120")),
             L16LiveInvitee(id: "6103", name: nil, avatarURL: nil, joinedAt: "2026-11-20 18:31:00", reward: .pendingFirstPurchase),
         ], total: 3, hasMore: false, rewardsReady: true))
+    }
+
+    func character(topicID: String) async -> CheinLoad<L16LiveCharacter> {
+        await L16LiveSample.late()
+        return .loaded(L16LiveCharacter(
+            topicName: "街头寻味猎人", created: true, running: true,
+            attributes: [
+                L16LiveCharacterAttribute(key: "stamina", label: "体力", value: 58, min: 0, max: 100, kind: "bar", kept: false),
+                L16LiveCharacterAttribute(key: "taste", label: "味觉", value: 4, min: 0, max: 5, kind: "stars", kept: true),
+                L16LiveCharacterAttribute(key: "clue", label: "线索", value: 9, min: 0, max: 20, kind: "number", kept: false),
+            ],
+            momentum: L16LiveCharacterMeter(label: nil, value: 3, total: 6),
+            clocks: [L16LiveCharacterMeter(label: "收摊时间", value: 2, total: 4)],
+            traits: [
+                L16LiveCharacterTrait(label: "老街熟客", about: "记得每家店的招牌菜", run: false),
+                L16LiveCharacterTrait(label: "夜市常客", about: nil, run: true),
+            ]
+        ))
     }
 
     private var reportRows: [L16LiveReport] {

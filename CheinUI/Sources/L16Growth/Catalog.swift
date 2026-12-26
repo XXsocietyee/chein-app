@@ -7,7 +7,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "character",
             title: "我的角色卡",
-            states: ["normal", "running", "template", "loading", "missing-param", "signed-out", "session-changed", "no-permission", "unavailable", "upgrade", "error"]
+            states: ["normal", "running", "template", "loading", "missing-param", "signed-out", "session-changed", "no-permission", "unavailable", "upgrade", "error", "live"]
         ),
         CheinPageSpec(
             id: "orient-score",

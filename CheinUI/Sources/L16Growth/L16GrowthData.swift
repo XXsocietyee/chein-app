@@ -2,7 +2,7 @@ import Foundation
 import CheinRoute
 
 // Live data for the L16Growth pages (badges, growth, leaderboard, video-bounty, report-list, report-detail,
-// complaint, appeal, invite). The app registers `L16GrowthLive` (App/CheinDataL16GrowthLive.swift); previews,
+// complaint, appeal, invite, character). The app registers `L16GrowthLive` (App/CheinDataL16GrowthLive.swift); previews,
 // CheinHost and tests resolve nothing and keep the prototype sample data.
 //
 // Value types carry plain strings and raw keys only (no CheinCopy, no Core types); the pages map them to copy.
@@ -122,6 +122,58 @@ public struct L16LiveInvitePage: Sendable, Equatable {
                 paidCount: Int? = nil, paidPoints: String? = nil) {
         self.invitees = invitees; self.total = total; self.hasMore = hasMore; self.rewardsReady = rewardsReady
         self.paidCount = paidCount; self.paidPoints = paidPoints
+    }
+}
+
+// MARK: character
+
+public struct L16LiveCharacterAttribute: Sendable, Equatable {
+    public let key: String
+    public let label: String
+    public let value: Int
+    public let min: Int
+    public let max: Int
+    /// "stars", "bar" or "number"; another word is drawn as a bar.
+    public let kind: String
+    /// Kept across the runs of its theme; else it starts again with every run.
+    public let kept: Bool
+    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool) {
+        self.key = key; self.label = label; self.value = value; self.min = min; self.max = max
+        self.kind = kind; self.kept = kept
+    }
+}
+
+/// Momentum (without a label) or one clock of the run.
+public struct L16LiveCharacterMeter: Sendable, Equatable {
+    public let label: String?
+    public let value: Int
+    public let total: Int
+    public init(label: String?, value: Int, total: Int) { self.label = label; self.value = value; self.total = total }
+}
+
+public struct L16LiveCharacterTrait: Sendable, Equatable {
+    public let label: String
+    public let about: String?
+    /// 本局特质 (only this run); else 侧面.
+    public let run: Bool
+    public init(label: String, about: String?, run: Bool) { self.label = label; self.about = about; self.run = run }
+}
+
+/// The player's role card of one theme (`api/play/character`).
+public struct L16LiveCharacter: Sendable, Equatable {
+    /// The theme's name; nil when it could not be read (the page then leaves the line away).
+    public let topicName: String?
+    /// False: the theme's starting card, none was made for this player yet.
+    public let created: Bool
+    public let running: Bool
+    public let attributes: [L16LiveCharacterAttribute]
+    public let momentum: L16LiveCharacterMeter?
+    public let clocks: [L16LiveCharacterMeter]
+    public let traits: [L16LiveCharacterTrait]
+    public init(topicName: String?, created: Bool, running: Bool, attributes: [L16LiveCharacterAttribute],
+                momentum: L16LiveCharacterMeter?, clocks: [L16LiveCharacterMeter], traits: [L16LiveCharacterTrait]) {
+        self.topicName = topicName; self.created = created; self.running = running; self.attributes = attributes
+        self.momentum = momentum; self.clocks = clocks; self.traits = traits
     }
 }
 
@@ -264,6 +316,9 @@ public struct L16LiveBounties: Sendable, Equatable {
     func leaderboard(total: Bool, experience: Bool) async -> CheinLoad<L16LiveBoard>
     func badgeWall() async -> CheinLoad<L16LiveBadgeWall>
     func invites(page: Int) async -> CheinLoad<L16LiveInvitePage>
+    /// The role card of one theme. Besides "signed-out", "no-permission" and "not-open" a failure can name the page's
+    /// other states: "missing-param", "session-changed", "unavailable", "upgrade".
+    func character(topicID: String) async -> CheinLoad<L16LiveCharacter>
     func reports() async -> CheinLoad<[L16LiveReport]>
     func report(id: String) async -> CheinLoad<L16LiveReport>
     func appeals() async -> CheinLoad<L16LiveAppeals>

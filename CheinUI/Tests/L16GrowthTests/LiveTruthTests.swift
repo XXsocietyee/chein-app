@@ -44,3 +44,16 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     for phase in ["normal", "pending-sync", "empty"] { #expect(InvitePage.sharesLink(phase)) }
     for phase in ["loading", "error", "signed-out", "no-permission"] { #expect(!InvitePage.sharesLink(phase)) }
 }
+
+@Test @MainActor func aRoleCardShowsTheStateTheServerNamed() {
+    let row = L16LiveCharacterAttribute(key: "a", label: "a", value: 0, min: 0, max: 5, kind: "stars", kept: true)
+    func card(created: Bool, running: Bool = false, rows: [L16LiveCharacterAttribute] = []) -> L16LiveCharacter {
+        L16LiveCharacter(topicName: nil, created: created, running: running, attributes: rows, momentum: nil, clocks: [], traits: [])
+    }
+    #expect(CharacterPage.phase(for: card(created: true)) == "normal")
+    #expect(CharacterPage.phase(for: card(created: true, running: true)) == "running")
+    #expect(CharacterPage.phase(for: card(created: false, rows: [row])) == "template")
+    #expect(CharacterPage.phase(for: card(created: false)) == "empty")
+    #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: nil, run: true)).zh == "本局特质")
+    #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: "b", run: false)).en == "Trait · b")
+}
