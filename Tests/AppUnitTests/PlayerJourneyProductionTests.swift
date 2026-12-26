@@ -117,6 +117,93 @@ private final class PathRecorder: HTTPTransport {
     }
 }
 
+/// Answers by the last part of the path; a path without an answer is a plain 200.
+private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable {
+    var answers: [String: String] = [:]
+    private(set) var tokens: [String?] = []
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        tokens.append(request.value(forHTTPHeaderField: "Authorization"))
+        let answer = answers[request.url?.lastPathComponent ?? ""] ?? #"{"code":200,"data":{}}"#
+        return (Data(answer.utf8), 200)
+    }
+}
+
+/// journey-landing on live data (12-26): an ended sign-in and a landing read before the account is back.
+@MainActor final class JourneyLandingSessionTests: XCTestCase {
+    private let valid = #"{"code":200,"data":{"state":"VALID","nextAction":"CLAIM_GIFT","product":{"topicId":12,"topicTitle":"江岸"}}}"#
+    private let ended = #"{"code":401,"msg":"登录已过期"}"#
+
+    private func source(_ transport: ScriptedJourneyTransport) throws -> JourneyLoopSource {
+        try JourneyLoopSource(configuration: APIConfiguration(baseURL: XCTUnwrap(URL(string: "https://journey.example"))),
+                              transport: transport, endpointClass: .nonProduction)
+    }
+
+    private func settled(_ model: PlayerJourneyLandingModel, _ done: (JourneyLandingPhase) -> Bool) async {
+        for _ in 0..<200 where !done(model.phase) { try? await Task.sleep(nanoseconds: 5_000_000) }
+    }
+
+    private func content(_ phase: JourneyLandingPhase) -> JourneyLandingContent? {
+        if case .ready(let content) = phase { return content }
+        return nil
+    }
+
+    func testAClaimAnswered401KeepsTheButtonAndEndsTheSignIn() async throws {
+        let transport = ScriptedJourneyTransport()
+        let link = try XCTUnwrap(JourneyLandingLink(query: ["k": "g", "t": "gift-1"]))
+        transport.answers = [try JourneyPath.last(.gift): valid, try JourneyPath.last(.giftClaim): ended]
+        var expired: [String] = []
+        let model = PlayerJourneyLandingModel(link: link, source: try source(transport), token: { "player-token" },
+                                              onSignInExpired: { expired.append($0) })
+        model.load()
+        await settled(model) { self.content($0) != nil }
+        XCTAssertEqual(content(model.phase)?.primary, .claimGift)
+        model.primary()
+        await settled(model) { _ in !expired.isEmpty }
+        XCTAssertEqual(expired, ["player-token"])
+        XCTAssertEqual(content(model.phase)?.primary, .claimGift)
+        XCTAssertEqual(content(model.phase)?.busy, false)
+        XCTAssertEqual(content(model.phase)?.claimDone, false)
+        XCTAssertNil(content(model.phase)?.actionError)
+    }
+
+    func testAReadAnswered401GoesOutAgainAsAGuest() async throws {
+        let transport = ScriptedJourneyTransport()
+        let link = try XCTUnwrap(JourneyLandingLink(query: ["k": "g", "t": "gift-1"]))
+        let gift = try JourneyPath.last(.gift)
+        transport.answers = [gift: ended]
+        var token: String? = "player-token"
+        let answer = valid
+        let model = PlayerJourneyLandingModel(link: link, source: try source(transport), token: { token }, onSignInExpired: { _ in
+            token = nil
+            transport.answers = [gift: answer]
+        })
+        model.load()
+        await settled(model) { self.content($0) != nil }
+        XCTAssertEqual(content(model.phase)?.primary, .claimGift)
+        XCTAssertEqual(transport.tokens, ["player-token", nil])
+    }
+
+    func testOnlyALandingWithoutAClaimIsReadAgainForTheAccount() {
+        var content = JourneyLandingContent(headline: .gift, inviter: nil, title: nil, seatNo: nil, facts: [], tiles: [],
+                                            activeMode: nil, primary: .claimGift)
+        XCTAssertTrue(L05InviteLandingMapping.readsAgain(.loading))
+        XCTAssertTrue(L05InviteLandingMapping.readsAgain(.failed))
+        XCTAssertTrue(L05InviteLandingMapping.readsAgain(.ready(content)))
+        content.busy = true
+        XCTAssertFalse(L05InviteLandingMapping.readsAgain(.ready(content)))
+        content.busy = false
+        content.claimDone = true
+        XCTAssertFalse(L05InviteLandingMapping.readsAgain(.ready(content)))
+    }
+}
+
+/// The last part of a journey route's path, from the parity table itself.
+private enum JourneyPath {
+    static func last(_ name: JourneyLoopSource.Journey) throws -> String {
+        try XCTUnwrap(JourneyLoopSource.journey(name).path.split(separator: "/").last.map(String.init))
+    }
+}
+
 /// r17-L05 funnel fixes (mirrors chengyin feat/r17-L05).
 @MainActor final class R17L05FunnelTests: XCTestCase {
     func testReferralViewCarriesTokenAsRef() {
