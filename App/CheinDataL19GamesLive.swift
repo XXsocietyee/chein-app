@@ -194,18 +194,10 @@ import QuestifyCore
         session.flatMap { PlayLiveTools.of($0).page(tool, scope: Self.core(scope)) }
     }
 
-    func l19SetTool(scope: L19PlayScope, tool: L19LiveToolID, on: Bool) {
-        if tool == .music { PlaySoundSettings.shared.setMusic(on) }
-    }
-
     func l19RunHost(scope: L19PlayScope) -> AnyView? {
-        guard let session else { return nil }
-        let core = Self.core(scope)
-        return AnyView(ZStack {
-            PlayLiveMusicHost(session: session, scope: core)
-            // Only an activity has a team.
-            if case .activity = scope { PlayLiveTeamHost(session: session, scope: core) }
-        })
+        // Only an activity has a team.
+        guard let session, case .activity = scope else { return nil }
+        return AnyView(PlayLiveTeamHost(session: session, scope: Self.core(scope)))
     }
 
     // MARK: Fork (ui-1 play-story)

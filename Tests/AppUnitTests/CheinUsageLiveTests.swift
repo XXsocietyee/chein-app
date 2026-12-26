@@ -72,8 +72,8 @@ import XCTest
         XCTAssertNil(usage.l19ToolPage(scope: scope, tool: .clues))
         XCTAssertNotNil(usage.l19RunHost(scope: scope))
         let games = Games()
-        L19GamesUsage(games, owner: { 7 }, record: { _ in }).l19SetTool(scope: scope, tool: .music, on: false)
-        XCTAssertEqual(games.switched, [.music])
+        L19GamesUsage(games, owner: { 7 }, record: { _ in }).l19SetTool(scope: scope, tool: .backpack, on: false)
+        XCTAssertEqual(games.switched, [.backpack])
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {
