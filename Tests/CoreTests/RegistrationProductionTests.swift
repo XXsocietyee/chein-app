@@ -321,19 +321,24 @@ private final class RegistrationProductionWire: HTTPTransport {
         XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .pending(registrationID: nil))
     }
 
-    func testNoOrderErrorCodeClearsTheJournalOnceTheOwnOrderReadAgrees() async throws {
+    func testNoOrderErrorCodeClearsTheJournalOnlyOnceTheOwnOrderReadAgrees() async throws {
         let refusal = #"{"code":409,"msg":"这条路线需要购票或通行证才能开始","errorCode":"SELF_PLAY_NOT_FREE"}"#
         let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
         let (service, grant) = try refusingService(wire, journal, create: refusal, list: #"{"code":200,"total":0,"rows":[]}"#)
         let failure = try await refusedCreate(service)
         XCTAssertTrue(failure?.provesNoOrderWritten == true)
+        XCTAssertEqual(journal.records.count, 1, "The code alone does not clear the durable record")
+        _ = try await service.ownRegistrationID(requestID: refusedRequestID, activityID: 7, accountID: 1, token: "fixture-token")
         XCTAssertTrue(journal.records.isEmpty)
         XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .none)
-        // The read is lost: the durable record stays (the coordinator frees only its own memory).
-        let lostWire = RegistrationProductionWire(), lostJournal = RegistrationProductionJournal()
-        let (lost, _) = try refusingService(lostWire, lostJournal, create: refusal, list: nil)
-        _ = try await refusedCreate(lost)
-        XCTAssertEqual(lostJournal.records.count, 1)
+    }
+
+    func testSavedUnconfirmedBecomesTheReceiptAcrossRestart() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, grant) = try refusingService(wire, journal,
+            create: #"{"code":500,"msg":"报名已保存","errorCode":"REGISTRATION_SAVED_UNCONFIRMED","retryable":true,"data":{"registrationId":88}}"#, list: nil)
+        _ = try await refusedCreate(service)
+        XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .pending(registrationID: 88))
     }
 
     func testExistingOrderErrorCodeBecomesTheReceipt() async throws {

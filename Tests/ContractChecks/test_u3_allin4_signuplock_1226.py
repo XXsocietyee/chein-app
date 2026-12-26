@@ -26,7 +26,9 @@ class RefusalKeepsTheServerFacts(unittest.TestCase):
     def test_only_server_proven_codes_free_without_a_read(self):
         contracts = read("Core/RegistrationContracts.swift")
         self.assertIn('noOrderErrorCodes: Set<String> = ["SELF_PLAY_CONTACTLESS_DISABLED", "SELF_PLAY_NOT_FREE"]', contracts)
-        self.assertIn('existingOrderErrorCodes: Set<String> = ["PENDING_ORDER_EXISTS", "ORDER_SUPERSEDED"]', contracts)
+        self.assertIn('existingOrderErrorCodes: Set<String> = ["PENDING_ORDER_EXISTS", "ORDER_SUPERSEDED", "REGISTRATION_SAVED_UNCONFIRMED"]', contracts)
+        self.assertIn('faultErrorCodes: Set<String> = ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"]', contracts)
+        self.assertIn("retryable: try? c.decode(Bool.self, forKey: .retryable)", contracts)
         rule = between(contracts, "public var provesNoOrderWritten: Bool", "public var existingOrderID")
         self.assertIn("registrationID == nil", rule)
 
@@ -53,8 +55,9 @@ class RefusalFreesOnlyOnProof(unittest.TestCase):
         freed = body.rindex("records[id]?[activityID] = nil")
         self.assertLess(refusal, read_own)
         self.assertLess(read_own, freed)
-        self.assertIn("if !refusal.provesNoOrderWritten", body)
+        self.assertNotIn("provesNoOrderWritten", body)
         self.assertIn("refusal.existingOrderID", body)
+        self.assertLess(body.index("if refusal.isServerFault"), read_own)
 
     def test_failed_read_stays_unknown(self):
         body = self.confirm()
@@ -78,7 +81,8 @@ class RefusalFreesOnlyOnProof(unittest.TestCase):
     def test_recheck_only_for_a_refusal_never_for_no_answer(self):
         coordinator = read("Core/RegistrationCoordinator.swift")
         rule = between(coordinator, "public var canRecheckRefusedCreate: Bool", "private var recheckingRefusal")
-        self.assertIn(".requestDidNotProduceUsableResponse(.business(_))", rule)
+        self.assertIn(".requestDidNotProduceUsableResponse(.business(let refusal))", rule)
+        self.assertIn("!refusal.isServerFault", rule)
         recheck = between(coordinator, "public func recheckRefusedCreate()", "private func leadToOrder")
         self.assertNotIn("service.create(", recheck)
 
@@ -106,8 +110,6 @@ class DurableJournalFollowsTheSameProof(unittest.TestCase):
         branch = between(create, "} catch let failure as RegistrationResponseFailure {", "throw failure")
         self.assertNotIn("journal.clear", branch)
         self.assertIn("pending.acknowledgedSteps = existing", branch)
-        self.assertIn("failure.provesNoOrderWritten", branch)
-        self.assertIn("await ownRegistrationID(", branch)
         own = between(production, "public func ownRegistrationID", "public func readRetainedStatus")
         self.assertLess(own.index("registration.ownRegistrationID("), own.index("try journal.clear(target.record)"))
 
@@ -131,6 +133,26 @@ class SheetShowsTheSentence(unittest.TestCase):
         unknown = between(sheet, 'Section("registration.form.outcomeUnknown") {', "case .responseReceived(_, let result):")
         self.assertIn("await flow.recheckRefusedCreate()", unknown)
         self.assertNotIn("flow.confirm()", unknown)
+
+
+class Corrections1226(unittest.TestCase):
+    """ui-3 corrections 12-26: the waitlist line keeps its ticket; the conflict line follows `serverLine`."""
+
+    def test_waitlist_refusal_is_scoped_to_its_ticket(self):
+        flow = read("Core/RegistrationUIFlow.swift")
+        getter = between(flow, "public var shownWaitlistRefusal: String? {", "return waitlistRefusal")
+        self.assertIn("waitlistRefusalScope == waitlistScope", getter)
+        self.assertIn("flow.shownWaitlistRefusal", read("App/RegistrationSheetView.swift"))
+
+    def test_conflict_line_uses_server_line(self):
+        sheet = read("App/RegistrationSheetView.swift")
+        self.assertIn("subtitle: Self.serverLine(conflict, CoreLoopCopy(locale: locale))", sheet)
+        self.assertIn("flow.createConflictMessage.flatMap({ RegistrationSheetView.serverLine(", sheet)
+
+    def test_each_doc_comment_stands_above_its_function(self):
+        sheet = read("App/RegistrationSheetView.swift")
+        head = sheet.split("static func serverLine(", 1)[0].rstrip().splitlines()[-1]
+        self.assertIn("Nil: the caller's own line.", head)
 
 
 if __name__ == "__main__":

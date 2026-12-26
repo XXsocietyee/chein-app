@@ -628,6 +628,15 @@ final class RegistrationCoordinatorTests: XCTestCase {
             XCTAssertEqual(failure.existingOrderID, 77)
             XCTAssertFalse(failure.provesNoOrderWritten)
         }
+        let saved = #"{"code":500,"msg":"报名已保存","errorCode":"REGISTRATION_SAVED_UNCONFIRMED","retryable":true,"data":{"registrationId":88}}"#
+        do {
+            _ = try JSONDecoder().decode(RegistrationCreateResponse.self, from: Data(saved.utf8))
+            XCTFail("A refusal is no result")
+        } catch let failure as RegistrationResponseFailure {
+            XCTAssertEqual(failure.retryable, true)
+            XCTAssertTrue(failure.isServerFault)
+            XCTAssertEqual(failure.existingOrderID, 88)
+        }
         let plain = #"{"code":500,"msg":"票种已售罄"}"#
         do {
             _ = try JSONDecoder().decode(RegistrationCreateResponse.self, from: Data(plain.utf8))
@@ -639,9 +648,11 @@ final class RegistrationCoordinatorTests: XCTestCase {
         }
     }
 
-    /// Sent: create. Back: 403 with a gate errorCode (`RegistrationOrderCreateGateImpl.java:66`). Next: no read, free, 报名 again.
-    func testNoOrderErrorCodeFreesWithoutReadAndKeepsSentence() async throws {
+    /// Sent: create. Back: 403 with a gate errorCode (`RegistrationOrderCreateGateImpl.java:66`). Read (ui-3 12-26: every
+    /// refusal reads first): none. Next: free, 报名 again with a new request id.
+    func testNoOrderErrorCodeFreesAfterTheOwnOrderReadAndKeepsSentence() async throws {
         let service = ControlledRegistrationService()
+        service.receipt = .success(nil)
         var made = 0
         let coordinator = try makeCoordinator(service) { made += 1; return "fixture-refused-\(made)" }
         try await loadQuote(coordinator, service)
@@ -650,7 +661,7 @@ final class RegistrationCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.creationState, .idle)
         XCTAssertNil(coordinator.retainedIntent)
         XCTAssertEqual(coordinator.createRefusal, RegistrationCreateRefusal(message: "暂不支持免填信息开始", errorCode: "SELF_PLAY_CONTACTLESS_DISABLED"))
-        XCTAssertTrue(service.receiptReads.isEmpty)
+        XCTAssertEqual(service.receiptReads.count, 1)
         XCTAssertTrue(coordinator.canConfirm)
         try await create(coordinator, service)
         XCTAssertEqual(service.creates.map(\.intent.requestID), ["fixture-refused-1", "fixture-refused-2"])
@@ -726,6 +737,38 @@ final class RegistrationCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.creationState, .idle)
         XCTAssertEqual(service.receiptReads.count, 3)
         XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// Backend `fix/signup-saved-answer-1226`: the order was saved, then the sign-up failed. Next: that order, never freed.
+    func testSavedUnconfirmedOpensTheSavedOrder() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .success(nil)
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 500, message: "报名已保存，结果确认中",
+            errorCode: "REGISTRATION_SAVED_UNCONFIRMED", registrationID: 88, retryable: true), requote: false)
+        XCTAssertEqual(coordinator.creationState, .responseReceived(requestID: "fixture-request-id",
+                                                                     result: try RegistrationCreateResult(existingRegistrationID: 88)))
+        XCTAssertTrue(service.receiptReads.isEmpty)
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable`: the server did not finish. Unknown, no read, no re-check.
+    func testServerFaultsStayUnknownWithoutRead() async throws {
+        let faults = [RegistrationResponseFailure(code: 500, message: "系统繁忙", errorCode: "INTERNAL_ERROR"),
+                      RegistrationResponseFailure(code: 503, message: "服务暂不可用", errorCode: "UPSTREAM_UNAVAILABLE"),
+                      RegistrationResponseFailure(code: 500, message: "请稍后再试", retryable: true)]
+        for fault in faults {
+            let service = ControlledRegistrationService()
+            service.receipt = .success(nil)
+            let coordinator = try makeCoordinator(service)
+            try await loadQuote(coordinator, service)
+            try await refuse(coordinator, service, fault, requote: false)
+            guard case .outcomeUnknown = coordinator.creationState else { return XCTFail("A fault is no refusal") }
+            XCTAssertFalse(coordinator.canRecheckRefusedCreate)
+            XCTAssertTrue(service.receiptReads.isEmpty)
+            XCTAssertEqual(service.creates.count, 1)
+        }
     }
 
     /// No answer (HTTP 5xx, timeout) is never re-checked and never freed.
