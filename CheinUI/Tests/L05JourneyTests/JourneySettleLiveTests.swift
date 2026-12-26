@@ -123,6 +123,16 @@ struct JourneySettleLiveTests {
         #expect(L05SettleRankBoard.podium([row("a", 1), row("b", nil), row("c", 3)]) == nil)
     }
 
+    @Test func aSharedPlaceKeepsBothPlayers() {
+        func row(_ id: String, _ place: Int?) -> L05SettleRankEntry {
+            L05SettleRankEntry(id: id, place: place, name: id, avatarURL: nil, score: "1", mine: false)
+        }
+        let tied = [row("a", 1), row("b", 2), row("c", 3), row("d", 3), row("e", 5)]
+        #expect(L05SettleRankBoard.below(tied).map(\.id) == ["d", "e"])
+        // No podium: every row is in the list.
+        #expect(L05SettleRankBoard.below([row("a", 1), row("b", 1)]).map(\.id) == ["a", "b"])
+    }
+
     // Review 12-24 (ui-1)
 
     @Test func expiredSignInKeepsThePageAndItsDraft() {

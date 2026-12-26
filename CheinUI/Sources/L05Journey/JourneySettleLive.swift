@@ -1099,7 +1099,7 @@ struct L05SettleRankBoard: View {
     @ViewBuilder
     private func everyone(_ entries: [L05SettleRankEntry]) -> some View {
         let top = Self.podium(entries)
-        let rest = top == nil ? entries : entries.filter { ![1, 2, 3].contains($0.place ?? 0) }
+        let rest = Self.below(entries)
         let me = entries.first(where: \.mine)
         VStack(spacing: 0) {
             if let top {
@@ -1126,6 +1126,13 @@ struct L05SettleRankBoard: View {
               let second = entries.first(where: { $0.place == 2 }),
               let third = entries.first(where: { $0.place == 3 }) else { return nil }
         return (first, second, third)
+    }
+
+    /// The rows under the podium: everyone who does not stand on it. A second player on the same place stays in the list.
+    static func below(_ entries: [L05SettleRankEntry]) -> [L05SettleRankEntry] {
+        guard let top = podium(entries) else { return entries }
+        let standing: Set<String> = [top.0.id, top.1.id, top.2.id]
+        return entries.filter { !standing.contains($0.id) }
     }
 
     @ViewBuilder
