@@ -62,6 +62,10 @@ public struct ClubEnrollmentTicket: Equatable, Identifiable {
     public let capacity: Int?
     public let deadline: String?
     public let teamStatus: Int?
+    /// Optional (us-event-timezone-20261224): the place's IANA zone and the deadline's UTC moment. Absent, blank or
+    /// not text: nil, and the deadline is shown as today.
+    public let timezone: String?
+    public let signupDeadlineUtc: String?
     public let registrants: [ClubEnrollmentRegistrant]
     fileprivate init(_ value: ClubGovernanceValue) throws {
         try ClubEnrollmentDecode.object(value)
@@ -71,6 +75,8 @@ public struct ClubEnrollmentTicket: Equatable, Identifiable {
         capacity = try ClubEnrollmentDecode.count(value["totalInventory"])
         deadline = try ClubEnrollmentDecode.text(value["signupDeadline"]).map { String($0.prefix(16)).replacingOccurrences(of: "T", with: " ") }
         teamStatus = try ClubEnrollmentDecode.count(value["teamStatus"])
+        timezone = ClubEnrollmentDecode.optionalText(value["timezone"])
+        signupDeadlineUtc = ClubEnrollmentDecode.optionalText(value["signupDeadlineUtc"])
         // Missing/null list is a source-supported empty list; malformed non-list is not.
         registrants = value["cmsRegistrationList"] == .null ? [] : try ClubEnrollmentDecode.rows(value["cmsRegistrationList"]).map(ClubEnrollmentRegistrant.init)
         try ClubEnrollmentDecode.unique(registrants.map(\.id))
@@ -144,6 +150,11 @@ private enum ClubEnrollmentDecode {
     static func text(_ value: ClubGovernanceValue) throws -> String? {
         if value == .null { return nil }; guard let text = value.string else { throw ClubGovernanceFailure.malformed }
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+    /// A text that never fails the row: missing, null, blank or not text is nil.
+    static func optionalText(_ value: ClubGovernanceValue) -> String? {
+        let text: String = value.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
     }
     static func rows(_ value: ClubGovernanceValue) throws -> [ClubGovernanceValue] {
         guard let rows = value.array, rows.allSatisfy({ $0.object != nil }) else { throw ClubGovernanceFailure.malformed }; return rows

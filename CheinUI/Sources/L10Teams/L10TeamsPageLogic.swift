@@ -120,10 +120,14 @@ enum L10EventLine {
         let subtitle: String?
     }
 
+    /// With the session's place zone the time is the place's (with its short name when the phone's offset differs).
     static func parts(_ session: L10TeamSessionData?, joined: Int? = nil, capacity: Int? = nil, lang: CheinLang,
-                      timeZone: TimeZone = CheinZone.eventFallback()) -> Parts? {
+                      timeZone: TimeZone = CheinZone.eventFallback(), phone: TimeZone = CheinZone.player) -> Parts? {
         guard let session, !session.isEmpty else { return nil }
-        let time: String? = session.start.map { (start: Date) -> String in when(start, lang: lang, timeZone: timeZone) }
+        let place: TimeZone? = session.placeZone
+        let time: String? = session.start.map { (start: Date) -> String in
+            when(start, lang: lang, timeZone: place ?? timeZone) + L10LiveCopy.zoneSuffix(start, place: place, phone: phone)
+        }
         let count: String? = members(joined: joined, capacity: capacity, lang: lang)
         var pieces: [String] = [session.name, time, count].compactMap { $0 }
         guard session.name != nil || time != nil, !pieces.isEmpty else { return nil }

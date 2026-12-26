@@ -38,12 +38,15 @@ public struct L09CheckinRecord: Sendable, Equatable {
     public let refunded: Bool
     /// The customer's member id, when the record carries one (查看客户).
     public let memberID: Int?
+    /// Optional (us-event-timezone-20261224): the place's `timezone` and the session's `startAtUtc`; nil when absent.
+    public let timeZoneID: String?
+    public let sessionStartUtc: String?
 
     public init(registrationID: Int, displayName: String, avatarURL: String?, phoneText: String, phoneCallable: Bool,
                 statusCode: String, statusText: String, statusTimeText: String, sessionTimeText: String, topicName: String,
                 topicID: Int?, coverURL: String?, orderNo: String, ticketText: String, orderTimeText: String,
                 paidAmountText: String, verifyTimeText: String, storeName: String, operatorName: String, railStep: Int,
-                refunded: Bool, memberID: Int?) {
+                refunded: Bool, memberID: Int?, timeZoneID: String? = nil, sessionStartUtc: String? = nil) {
         self.registrationID = registrationID
         self.displayName = displayName
         self.avatarURL = avatarURL
@@ -66,7 +69,12 @@ public struct L09CheckinRecord: Sendable, Equatable {
         self.railStep = railStep
         self.refunded = refunded
         self.memberID = memberID
+        self.timeZoneID = timeZoneID
+        self.sessionStartUtc = sessionStartUtc
     }
+
+    /// The place's zone when the server named a known one (`CheinPlaceTime.zone`); nil keeps today's times.
+    public var placeZone: TimeZone? { CheinPlaceTime.zone(timeZoneID) }
 }
 
 /// Live read for `club-checkin`.

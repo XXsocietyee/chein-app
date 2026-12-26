@@ -75,6 +75,8 @@ public struct NearbyTeam: Decodable, Equatable, Identifiable {
     public let memberAvatars: [String]
     /// MP `buildTeams` / `map-team.js:80`: team start time for the sub line; absent stays absent.
     public let startDate: NearbyServerTime?
+    /// Optional (us-event-timezone-20261224): `timezone`, `startAtUtc`, `endAtUtc`; nil when absent (keep today's text).
+    public let placeTime: PlaceTimeFields
     /// Presentation provenance only. Missing or invalid source counts are not zero.
     public let reportedJoinedCount: Int?
     public let reportedMaxMembers: Int?
@@ -100,6 +102,7 @@ public struct NearbyTeam: Decodable, Equatable, Identifiable {
         memberAvatars = Array(arrayFaces.filter { !$0.isEmpty }.prefix(3))
         let start: NearbyServerTime? = try? c.decodeIfPresent(NearbyServerTime.self, forKey: .startDate)
         startDate = start
+        placeTime = PlaceTimeFields(lenient: decoder)
         reportedJoinedCount = c.nearbyInt(.joinedCount).flatMap { $0 >= 0 ? $0 : nil }
         reportedMaxMembers = c.nearbyInt(.maxMembers).flatMap { $0 >= 0 ? $0 : nil }
         reportedPendingCount = c.nearbyInt(.pendingCount).flatMap { $0 >= 0 ? $0 : nil }

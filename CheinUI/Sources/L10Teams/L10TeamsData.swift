@@ -129,6 +129,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
     public let start: Date?
     /// The leader's own picture (`leaderAvatar`), an https address; nil when the row has none.
     public let leaderAvatar: URL?
+    /// The place's zone (`timezone` of the row, `CheinPlaceTime.zone`); nil when unknown: `start` is shown as today.
+    public let placeZone: TimeZone?
 
     public init(
         id: Int,
@@ -143,7 +145,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         activityID: Int? = nil,
         activityName: String? = nil,
         start: Date? = nil,
-        leaderAvatar: URL? = nil
+        leaderAvatar: URL? = nil,
+        placeZone: TimeZone? = nil
     ) {
         self.id = id
         self.title = title
@@ -158,6 +161,7 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.activityName = activityName
         self.start = start
         self.leaderAvatar = L10LiveURL.accepted(leaderAvatar)
+        self.placeZone = placeZone
     }
 }
 
@@ -401,12 +405,15 @@ public struct L10TeamSessionData: Sendable, Equatable {
     /// `startDate` read in the server's time zone (as /api/team/nearby); nil when missing or not a date.
     public let start: Date?
     public let placeName: String?
+    /// The place's zone (`timezone`, `CheinPlaceTime.zone`); nil when unknown: `start` is shown as today.
+    public let placeZone: TimeZone?
 
-    public init(activityID: Int?, name: String?, start: Date?, placeName: String?) {
+    public init(activityID: Int?, name: String?, start: Date?, placeName: String?, placeZone: TimeZone? = nil) {
         self.activityID = activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
         self.name = Self.clean(name)
         self.start = start
         self.placeName = Self.clean(placeName)
+        self.placeZone = placeZone
     }
 
     /// Nothing to show: no event line.
