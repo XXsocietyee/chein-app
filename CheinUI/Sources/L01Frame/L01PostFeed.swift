@@ -127,6 +127,8 @@ struct PostFeedPage: View {
     @State private var loadingMore = false
     /// A failed next page keeps the rows and offers 重试 at the end of the list.
     @State private var moreFailed = false
+    /// Counts the answers of next pages: a page without new rows is followed by the next one, not by an endless spinner.
+    @State private var moreReads = 0
     /// A first page read again (pull, account change) makes an older next-page answer stale.
     @State private var generation = 0
     /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
@@ -299,6 +301,7 @@ struct PostFeedPage: View {
         let answer: CheinLoad<L01FeedPage> = await paging.l01FeedPage(more: true)
         guard ticket == generation else { return }
         loadingMore = false
+        moreReads += 1
         switch answer {
         case .loaded(let page):
             feedRows = Self.appending(page.rows, to: feedRows)
@@ -525,7 +528,7 @@ struct PostFeedPage: View {
                 .tint(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载更多帖文", en: "Loading more posts").text(lang)))
-                .task(id: feedRows.count) { await loadMore() }
+                .task(id: moreReads) { await loadMore() }
         }
     }
 

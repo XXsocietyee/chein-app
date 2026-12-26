@@ -40,7 +40,7 @@ class NextPagesTests(unittest.TestCase):
         self.assertNotIn("feedRows = []", more)
         footer = body(src, "private var moreFooter: some View {")
         self.assertIn('CheinCopy(zh: "重试", en: "Retry")', footer)
-        self.assertIn(".task(id: feedRows.count) { await loadMore() }", footer)
+        self.assertIn(".task(id: moreReads) { await loadMore() }", footer)
 
     def test_lanes_never_give_a_row_twice(self):
         src = read(PAGE)
