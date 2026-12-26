@@ -294,12 +294,30 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
             case .unknown:
                 composeDraft = nil
                 return .unconfirmed
+            // QA-541 (F10): the server refused (HTTP 200, another code), so this text was not published. The coordinator
+            // keeps the refused draft marked as sent, and every later prepare of that draft id answers `.pending`. An
+            // edit therefore reads its post again for a fresh draft (a new id, the server's current version), so 重试
+            // sends the edited text without closing the editor. A new post gets a new draft on every prepare already.
+            case .rejected:
+                composeDraft = nil
+                if let id = draft.postID {
+                    await renewEditDraft(postID: id, lane: draft.sourceLane ?? .communityV1, coordinator: coordinator)
+                }
+                return .failed(message: "")
             default: return .failed(message: "")
             }
         } catch {
             composeReview = nil
             return .failed(message: "")
         }
+    }
+
+    /// After a refused edit: the post's own draft read again, only while the same account's workspace is current. A
+    /// failed read keeps the old draft (重试 then answers as before and the editor can be opened again).
+    private func renewEditDraft(postID: Int, lane: SquareWorkspaceLane, coordinator: SquareWorkspaceCoordinator) async {
+        guard let fresh = try? await coordinator.editableDraft(postID: postID, lane: lane) else { return }
+        guard coordinator === session?.squareWorkspace(), fresh.postID == postID else { return }
+        editDrafts[postID] = fresh
     }
 
     /// V17: what the upload actually hit, instead of a bare 发布失败 (`uploadOSS` 503 arrives as a dropped mutation).

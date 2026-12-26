@@ -62,5 +62,28 @@ class MyOwnFace(unittest.TestCase):
         self.assertIn("session?.account?.avatar", live)
 
 
+class RefusedEditCanBeSentAgain(unittest.TestCase):
+    """(2) QA-541 (F10): after a clear refusal an edit gets a fresh draft, so 重试 works without closing the editor."""
+
+    def test_rejected_confirm_renews_the_edit_draft(self):
+        live = read("App/CheinDataL06MessagesLive.swift")
+        confirm = body(live, "    func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult {")
+        rejected = confirm[confirm.index("case .rejected:"):]
+        self.assertIn("composeDraft = nil", rejected[:400])
+        self.assertIn("await renewEditDraft(postID: id, lane: draft.sourceLane ?? .communityV1, coordinator: coordinator)", rejected[:400])
+        # No answer stays not confirmed and frees nothing.
+        unknown = confirm[confirm.index("case .unknown:"):confirm.index("case .rejected:")]
+        self.assertIn("return .unconfirmed", unknown)
+        self.assertNotIn("renewEditDraft", unknown)
+        renew = body(live, "    private func renewEditDraft(")
+        self.assertIn("coordinator.editableDraft(postID: postID, lane: lane)", renew)
+        self.assertIn("coordinator === session?.squareWorkspace()", renew)
+        self.assertIn("editDrafts[postID] = fresh", renew)
+
+    def test_core_test_pins_the_basis(self):
+        tests = read("Tests/CoreTests/SquareWorkspaceTests.swift")
+        self.assertIn("func testRefusedEditCanBePreparedAgainFromAFreshDraft()", tests)
+
+
 if __name__ == "__main__":
     unittest.main()
