@@ -31,7 +31,8 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), backpackTool(run),
+                         teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -42,6 +43,7 @@ import QuestifyCore
         switch tool {
         case .run: page = runPage(runtime)
         case .clues: page = cluesPage(session, run, runtime)
+        case .casebook: page = casebookPage(session, run)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
@@ -166,7 +168,7 @@ import QuestifyCore
     }
 
     /// A row carries the title its page already has in the catalogue.
-    private static func words(_ key: String.LocalizationValue) -> CheinCopy {
+    static func words(_ key: String.LocalizationValue) -> CheinCopy {
         CheinCopy(zh: appLocalized(key, locale: Locale(identifier: "zh-Hans")), en: appLocalized(key, locale: Locale(identifier: "en")))
     }
 }
@@ -226,7 +228,7 @@ import QuestifyCore
         }
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
-        story.look(session: session, scope: scope)
+        story.look(session: session, scope: scope, topicID: topicID)
         if runtime.gameplayMode == .cityOrientation {
             Task {
                 await runtime.restoreRun()

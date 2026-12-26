@@ -11,6 +11,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
     case clues
+    /// 案件册, only for a run whose casebook holds something.
+    case casebook
     case backpack
     case teamBackpack
     case record

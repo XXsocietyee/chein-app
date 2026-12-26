@@ -10,6 +10,10 @@ import QuestifyCore
 @MainActor @Observable final class PlayLiveStoryRun {
     /// The player's own game of this activity (角色, 站点任务, 提示). Nil for a play without an activity.
     @ObservationIgnored private(set) var player: PlayPlayerGameCoordinator?
+    /// Nil while the app's journey reads are off (`AppSession.journeyNarrative`).
+    @ObservationIgnored private(set) var casebook: JourneyNarrativeCoordinator?
+    /// Remembered: the hosted page clears its document when it closes.
+    private(set) var hasCasebook = false
 
     /// The server has answered with this player's game, or a command of an earlier visit still waits for its result.
     var hasPlayerGame: Bool {
@@ -19,9 +23,35 @@ import QuestifyCore
 
     /// Once per read of the play, as `PlayLiveToolsRun.look`: asks only for what has not answered yet, with the reads
     /// the hosted pages make themselves.
-    func look(session: AppSession, scope: PlaySessionScope) {
+    func look(session: AppSession, scope: PlaySessionScope, topicID: Int?) {
         player = session.playPlayer(scope: scope)
         if let player, player.projection == nil, player.phase != "loading" { Task { await player.load() } }
+        casebook = session.journeyNarrative(scope: scope, topicID: topicID, query: .casebook)
+        if let casebook, !hasCasebook {
+            Task {
+                await casebook.load()
+                if Self.hasContent(casebook.document) { hasCasebook = true }
+            }
+        }
+    }
+
+    /// The lists `JourneyNarrativeView` draws for a casebook; with none of them its page would be the one empty line.
+    private static func hasContent(_ document: JourneyNarrativeDocument?) -> Bool {
+        guard case .casebook(let value)? = document else { return false }
+        return value.total > 0 || !value.facts.isEmpty || !value.relations.isEmpty || !value.costs.isEmpty || !value.log.isEmpty
+    }
+}
+
+extension PlayLiveTools {
+    // MARK: 案件册
+
+    func casebookTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard run.story.casebook != nil, run.story.hasCasebook else { return nil }
+        return L19LiveTool(id: .casebook, title: Self.words("journey.record.casebook"), symbol: "book.closed")
+    }
+
+    func casebookPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+        run.story.casebook.map { AnyView(JourneyNarrativeView(model: $0, imageReader: session.journeyNarrativeImageReader)) }
     }
 }
 
