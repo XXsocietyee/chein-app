@@ -15,6 +15,8 @@ struct GrowthCenterPage: View {
     /// Live growth record (L16GrowthData); nil keeps the prototype sample.
     @State private var live: L16LiveGrowth?
     @State private var liveTick = 0
+    /// Badges earned since the read before (growthcenter/index.js `_trackNewlyUnlocked`); empty: nothing to celebrate.
+    @State private var newBadges: [String] = []
 
     private var stats: [(String, CheinCopy, String, String)] {
         guard let live else {
@@ -106,10 +108,10 @@ struct GrowthCenterPage: View {
                 }
                 .padding(.top, CheinSpace.side)
                 badgesBlock.l16GrowRise(2)
-                if phase == "celebrate" {
+                if phase == "celebrate" || !newBadges.isEmpty {
                     L16PopIn {
                         L16Banner(
-                            text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night walker” lit up!").text(lang),
+                            text: newBadgeLine.text(lang),
                             systemName: "sparkles",
                             tone: CheinColor.accent
                         )
@@ -122,7 +124,21 @@ struct GrowthCenterPage: View {
         }
     }
 
+    private var newBadgeLine: CheinCopy {
+        guard !newBadges.isEmpty else { return CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge earned: Night walker") }
+        let words = CheinCopy(zh: newBadges.joined(separator: "、"), en: newBadges.joined(separator: ", "))
+        return CheinCopy(zh: "新徽章已点亮：\(words.zh)", en: "New badge earned: \(words.en)")
+    }
+
     // MARK: live data
+
+    /// The names of the badges `next` has and the read before had not. A first read earns nothing, nor does one after a
+    /// read without the growth record (no experience, so no badge list either).
+    static func newlyEarned(_ next: L16LiveGrowth, since last: L16LiveGrowth?) -> [String] {
+        guard let last, last.experience != nil else { return [] }
+        let had = Set(last.badges.map(\.code))
+        return next.badges.filter { !had.contains($0.code) }.map(\.name)
+    }
 
     private var liveNickname: String? {
         guard let name = live?.nickname, !name.isEmpty else { return nil }
@@ -144,6 +160,8 @@ struct GrowthCenterPage: View {
         guard !Task.isCancelled else { return }
         switch result {
         case .loaded(let value):
+            newBadges = Self.newlyEarned(value, since: live)
+            if !newBadges.isEmpty { burst += 1 }
             live = value
             // Points alone are progress too: the score is shown whenever the server sends one.
             phase = L16LiveMap.isNewPlayer(value) ? "empty" : "normal"
@@ -186,6 +204,7 @@ struct GrowthCenterPage: View {
             CheinRemotePicture(url: live?.avatarURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }) { _ in
                 Text(String(personName.prefix(1)))
                     .font(.chein(.title3, weight: .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(L16Ink.avatar(String(personName.prefix(1)), mine: true))
@@ -228,8 +247,17 @@ struct GrowthCenterPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs / 2)
             } else {
-                L16BigNumber(value: shownPoints, unit: CheinCopy(zh: "积分", en: "points").text(lang))
-                    .accessibilityLabel(Text("\(shownPoints) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
+                // growthcenter/index.wxml opens 积分记录 beside the score; here the score itself opens that page.
+                Button {
+                    bus.push(CheinLink.to("points-history"), lang: lang)
+                } label: {
+                    L16BigNumber(value: shownPoints, unit: CheinCopy(zh: "积分", en: "points").text(lang))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L16Press())
+                .accessibilityLabel(Text("\(shownPoints) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
+                .accessibilityHint(Text(CheinCopy(zh: "打开积分明细", en: "Opens Points history").text(lang)))
             }
         }
     }
@@ -295,6 +323,7 @@ struct GrowthCenterPage: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)
                 }
+                .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
                 .padding(.horizontal, L16Metric.rowInset)
                 .contentShape(Rectangle())
@@ -338,7 +367,7 @@ struct GrowthCenterPage: View {
                 action: CheinCopy(zh: "去探索", en: "Explore").text(lang)
             ) { bus.push(CheinLink.to("home"), lang: lang) }
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
+            LazyVGrid(columns: L16BadgeColumns.items(typeSize), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 ForEach(Array(featured.prefix(6).enumerated()), id: \.element.id) { index, badge in
                     badgeRow(badge, index: index)
                 }
@@ -489,10 +518,11 @@ struct LeaderboardPage: View {
         if L16Live.data != nil { return [] }
         return total ? L16Library.totalBoard : L16Library.weekBoard
     }
-    /// My place; nil (live) when the server sends no own rank, and the 我 row is hidden.
+    /// My place; nil (live) when the server sends no own rank, or when the list already shows me (view-model.js
+    /// `shouldPinMe`), and the 我 row is hidden.
     private var me: (rank: Int, points: Int?)? {
         if let liveBoard {
-            guard let rank = liveBoard.myRank, rank > 0 else { return nil }
+            guard let rank = liveBoard.myRank, rank > 0, !rows.contains(where: { $0.mine }) else { return nil }
             return (rank: rank, points: liveBoard.myPoints)
         }
         if L16Live.data != nil { return nil }
@@ -637,7 +667,7 @@ struct LeaderboardPage: View {
     }
 
     private var metrics: some View {
-        HStack(spacing: CheinRadius.xs) {
+        L16StackRow(spacing: CheinRadius.xs) {
             L16GrowChip(title: CheinCopy(zh: "积分", en: "Points").text(lang), isOn: !growth) {
                 withAnimation(CheinMotion.push) { growth = false }
             }
@@ -649,7 +679,8 @@ struct LeaderboardPage: View {
 
     private var board: some View {
         let all = rows
-        let hasPodium = all.count >= 3
+        // Three columns break a name letter by letter at the accessibility sizes: every place is then a row.
+        let hasPodium = all.count >= 3 && !typeSize.isAccessibilitySize
         let podium = hasPodium ? [all[1], all[0], all[2]] : []
         let ranks = [2, 1, 3]
         return VStack(spacing: 0) {
@@ -671,7 +702,7 @@ struct LeaderboardPage: View {
                 L16ListCard {
                     ForEach(Array(rest.enumerated()), id: \.offset) { offset, row in
                         if offset > 0 { L16Hairline() }
-                        rankRow(place: offset + (hasPodium ? 4 : 1), row: row)
+                        rankRow(at: offset + (hasPodium ? 4 : 1), row: row)
                             .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
                     }
                 }
@@ -699,11 +730,8 @@ struct LeaderboardPage: View {
     private func podiumColumn(_ row: L16BoardRow, rank: Int) -> some View {
         let side = rank == 1 ? CheinSpace.cta * 2 - CheinSpace.side - CheinRadius.xs / 2 : CheinSpace.fieldHeight + CheinRadius.xs * 3 / 4
         let column = VStack(spacing: CheinRadius.xs * 3 / 4) {
-                Text(row.mark)
-                    .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
-                    .foregroundStyle(L16Ink.avatarInk)
-                    .frame(width: side, height: side)
-                    .background(L16Ink.avatar(row.mark), in: Circle())
+                face(row.mark, url: row.avatarURL, size: side,
+                     font: rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
                     .overlay(alignment: .bottomTrailing) {
                         L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
@@ -743,11 +771,29 @@ struct LeaderboardPage: View {
         }
     }
 
+    /// A player's picture in the round frame of the approved page; without one the letter circle of the name.
+    private func face(_ mark: String, url: String?, mine: Bool = false, size: CGFloat, font: Font) -> some View {
+        CheinRemotePicture(url: url.flatMap { URL(string: $0) }) { _ in
+            Text(mark)
+                .font(font)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
+                .foregroundStyle(L16Ink.avatarInk)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(L16Ink.avatar(mark, mine: mine))
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    /// `at`: the place in the list, for a row without the server's own.
     @ViewBuilder
-    private func rankRow(place: Int, row: L16BoardRow) -> some View {
+    private func rankRow(at: Int, row: L16BoardRow) -> some View {
+        let place = row.rank ?? at
+        let shown = row.name.text(lang)
+        let name = row.mine ? shown + " · " + CheinCopy(zh: "我", en: "Me").text(lang) : shown
         if let id = profileID(row, sample: "u5") {
             Button { openProfile(id) } label: {
-                rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false, opens: true)
+                rankLine(place: place, name: name, mark: row.mark, url: row.avatarURL, points: score(row.points), mine: row.mine, opens: true)
                     .padding(.horizontal, L16Metric.rowInset)
                     .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: L16Metric.rowHeight)
@@ -755,7 +801,7 @@ struct LeaderboardPage: View {
             }
             .buttonStyle(L16BoardRowPress())
         } else {
-            rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false, opens: false)
+            rankLine(place: place, name: name, mark: row.mark, url: row.avatarURL, points: score(row.points), mine: row.mine, opens: false)
                 .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
@@ -784,18 +830,14 @@ struct LeaderboardPage: View {
     }
 
     /// `.r5-item` rank row: 26 pt place, 44 pt mark avatar, name, score, chevron (only on a row that opens something).
-    private func rankLine(place: Int, name: String, mark: String, points: Int?, mine: Bool, opens: Bool) -> some View {
+    private func rankLine(place: Int, name: String, mark: String, url: String? = nil, points: Int?, mine: Bool, opens: Bool) -> some View {
         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text("\(place)")
                 .font(.chein(.body, weight: .bold).monospacedDigit())
                 .foregroundStyle(mine ? CheinColor.accent : CheinColor.textSecondary)
                 .frame(minWidth: CheinSpace.titleToContent + CheinRadius.xs / 4)
                 .contentTransition(.numericText())
-            Text(mark)
-                .font(.chein(mine && lang == .en ? .caption : .body, weight: .bold))
-                .foregroundStyle(L16Ink.avatarInk)
-                .frame(width: L16Metric.tile, height: L16Metric.tile)
-                .background(L16Ink.avatar(mark, mine: mine), in: Circle())
+            face(mark, url: url, mine: mine, size: L16Metric.tile, font: .chein(mark.count > 1 ? .caption : .body, weight: .bold))
                 .accessibilityHidden(true)
             // At the accessibility sizes the score stands under the name, so neither breaks letter by letter.
             (typeSize.isAccessibilitySize

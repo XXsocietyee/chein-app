@@ -593,6 +593,8 @@ fileprivate struct L16RepTextArea: View {
     /// QA-256: false drops the required ` *` (a live report's note is optional).
     var required: Bool = true
     @FocusState private var focused: Bool
+    /// The label's line above the text; it grows with the label.
+    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = CheinSpace.titleToContent
 
     init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true) {
         self.required = required
@@ -606,7 +608,8 @@ fileprivate struct L16RepTextArea: View {
     }
 
     var body: some View {
-        let top: CGFloat = label == nil ? CheinRadius.xs : CheinSpace.titleToContent
+        let top: CGFloat = label == nil ? CheinRadius.xs : max(labelRoom, CheinSpace.titleToContent)
+        let height: CGFloat = label == nil ? minHeight : minHeight + top - CheinSpace.titleToContent
         return ZStack(alignment: .topLeading) {
             if let label {
                 (Text(label.text(lang)).foregroundStyle(CheinColor.textTertiary)
@@ -634,10 +637,10 @@ fileprivate struct L16RepTextArea: View {
                 .padding(.top, top)
                 .padding(.bottom, CheinRadius.xs)
                 .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: minHeight)
+                .frame(minHeight: height)
                 .accessibilityLabel(Text(label?.text(lang) ?? placeholder))
         }
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         .background(focused ? CheinColor.textPrimary.opacity(0.11) : fill, in: CheinRadius.continuous(radius))
         .animation(CheinMotion.glass, value: focused)
         .onChange(of: text) { _, newValue in
@@ -744,14 +747,21 @@ fileprivate struct L16RepTabs: View {
     }
 }
 
+/// One step of 处理进度: its title, its time, and the platform's own public note (report-common/view.js `desc`).
+struct L16RepNode: Equatable {
+    let title: String
+    let time: String
+    var note = ""
+}
+
 /// Prototype `R.tl`: a seal for every step that is done, an outlined square with a dot for the one that runs.
 fileprivate struct L16RepTimeline: View {
     @Environment(\.cheinLang) private var lang
-    let nodes: [(String, String)]
+    let nodes: [L16RepNode]
     /// The report has no conclusion yet: its last step is still running.
     let running: Bool
 
-    init(nodes: [(String, String)], running: Bool) {
+    init(nodes: [L16RepNode], running: Bool) {
         self.nodes = nodes
         self.running = running
     }
@@ -771,7 +781,7 @@ fileprivate struct L16RepTimeline: View {
                 }
                 .accessibilityHidden(true)
         } else {
-            L16SealTile(glyph: lang == .en ? "✓" : Self.glyph(i, title: nodes[i].0), size: tile)
+            L16SealTile(glyph: lang == .en ? "✓" : Self.glyph(i, title: nodes[i].title), size: tile)
         }
     }
 
@@ -793,14 +803,22 @@ fileprivate struct L16RepTimeline: View {
                     }
                     .frame(width: CheinSpace.titleToContent)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                        Text(nodes[i].0)
+                        Text(nodes[i].title)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(nodes[i].1)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !nodes[i].time.isEmpty {
+                            Text(nodes[i].time)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !nodes[i].note.isEmpty {
+                            Text(nodes[i].note)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, current ? 0 : CheinSpace.side)
@@ -991,7 +1009,12 @@ struct ReportPage: View {
     }
 
     private var chosen: (CheinCopy, CheinCopy, CheinCopy?)? {
-        L16Library.reportReasons.first { $0.0.zh == reason }
+        choices.first { $0.0.zh == reason }
+    }
+
+    /// A live report offers the server's reasons; the preview the approved page's.
+    private var choices: [(CheinCopy, CheinCopy, CheinCopy?)] {
+        liveTarget != nil ? L16Library.serverReasons : L16Library.reportReasons
     }
 
     private var formReady: Bool {
@@ -1141,9 +1164,9 @@ struct ReportPage: View {
                 .accessibilityHint(Text(lead.text(lang)))
             L16Arrive(index: 0) {
                 L16ListCard {
-                    ForEach(L16Library.reportReasons.indices, id: \.self) { i in
+                    ForEach(choices.indices, id: \.self) { i in
                         if i > 0 { L16Hairline() }
-                        reasonRow(L16Library.reportReasons[i])
+                        reasonRow(choices[i])
                     }
                 }
             }
@@ -1195,7 +1218,7 @@ struct ReportPage: View {
     }
 
     private var form: some View {
-        let current = chosen ?? L16Library.reportReasons[2]
+        let current = chosen ?? choices[2]
         let shown = formHint
         return VStack(alignment: .leading, spacing: 0) {
             reasonCell(current.0)
@@ -1410,12 +1433,52 @@ enum L16ReportDate {
     /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
     /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
     static func due(_ stamp: String) -> CheinCopy? {
-        let day = stamp.split(separator: " ").first.map(String.init) ?? ""
-        let parts = day.split(separator: "-").map(String.init)
-        guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
-              let month = Int(parts[1]), let date = Int(parts[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
-        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        guard let (month, date) = parts(stamp) else { return nil }
         return CheinCopy(zh: "\(month)月\(date)日 前出结论", en: "Due \(names[month - 1]) \(date)")
+    }
+
+    private static let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// Month and day of a `yyyy-MM-dd …` stamp; nil when it cannot be read.
+    private static func parts(_ stamp: String) -> (month: Int, date: Int)? {
+        let day = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).first.map(String.init) ?? ""
+        let words = day.split(separator: "-").map(String.init)
+        guard words.count == 3, words[0].count == 4, words.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
+              let month = Int(words[1]), let date = Int(words[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        return (month: month, date: date)
+    }
+
+    /// 12月12日 / Dec 12.
+    static func day(_ stamp: String) -> CheinCopy? {
+        guard let (month, date) = parts(stamp) else { return nil }
+        return CheinCopy(zh: "\(month)月\(date)日", en: "\(names[month - 1]) \(date)")
+    }
+
+    /// The clock of a `yyyy-MM-dd HH:mm…` stamp: 20:14 / 8:14 PM (TRANSLATION.md); nil without one.
+    private static func clock(_ stamp: String) -> CheinCopy? {
+        let words = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).map(String.init)
+        guard words.count == 2 else { return nil }
+        let parts = words[1].split(separator: ":").map(String.init)
+        guard parts.count >= 2, let hour = Int(parts[0]), let minute = Int(parts[1].prefix(2)),
+              (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        let two = minute < 10 ? "0\(minute)" : "\(minute)"
+        let shown = hour < 10 ? "0\(hour)" : "\(hour)"
+        let half = hour % 12 == 0 ? 12 : hour % 12
+        return CheinCopy(zh: "\(shown):\(two)", en: "\(half):\(two) \(hour < 12 ? "AM" : "PM")")
+    }
+
+    /// 12月9日 20:14 / Dec 9, 8:14 PM; nil when the stamp cannot be read.
+    static func moment(_ stamp: String) -> CheinCopy? {
+        guard let day = Self.day(stamp) else { return nil }
+        guard let clock = Self.clock(stamp) else { return day }
+        return CheinCopy(zh: "\(day.zh) \(clock.zh)", en: "\(day.en), \(clock.en)")
+    }
+
+    /// The stamp as the report pages write it: unchanged in Chinese, Dec 2, 2026, 9:14 PM in English.
+    static func full(_ stamp: String) -> CheinCopy {
+        guard let day = Self.day(stamp) else { return CheinCopy(zh: stamp, en: stamp) }
+        let date = "\(day.en), \(stamp.prefix(4))"
+        return CheinCopy(zh: stamp, en: clock(stamp).map { "\(date), \($0.en)" } ?? date)
     }
 }
 
@@ -1529,7 +1592,7 @@ struct ReportListPage: View {
         let shown = rows
         if shown.isEmpty {
             L16RepStateBox(symbol: "tray", title: tab == 2
-                ? CheinCopy(zh: "还没有已出结论的举报", en: "No reports with a ruling yet")
+                ? CheinCopy(zh: "还没有已出结论的举报", en: "No reports with a decision yet")
                 : CheinCopy(zh: "没有处理中的举报", en: "No reports in progress"))
         } else {
             VStack(spacing: 0) {
@@ -1668,8 +1731,9 @@ struct ReportDetailPage: View {
     /// A live appeal is on its way; and one whose answer never came (only the same one may go out again).
     @State private var sending = false
     @State private var unconfirmed = false
-    /// Why a live appeal was refused; empty: the page's own line.
-    @State private var refusal = CheinCopy(zh: "", en: "")
+    /// Why a live appeal was refused; without a reason the page's own line.
+    private static let notSent = CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later")
+    @State private var refusal = Self.notSent
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1720,8 +1784,10 @@ struct ReportDetailPage: View {
     }
 
     private var appealing: Bool { phase == "appealing" }
-    private var missing: String { CheinCopy(zh: "请至少写 10 个字说明异议", en: "Write at least 10 characters explaining your objection").text(lang) }
-    private var draftReady: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 }
+    private var missing: String { CheinCopy(zh: "请写下申诉理由", en: "Write your reason for the appeal").text(lang) }
+    private var draftReady: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// report-common/view.js `APPEAL_MAX`, the server's own limit.
+    private static let appealMax = 1000
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "举报进度", en: "Report progress")) {
@@ -1777,7 +1843,7 @@ struct ReportDetailPage: View {
                     L16RepTextArea(
                         placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang),
                         text: $draft,
-                        limit: 300,
+                        limit: Self.appealMax,
                         minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4,
                         fill: CheinColor.textPrimary.opacity(0.07),
                         radius: CheinRadius.m
@@ -1785,7 +1851,7 @@ struct ReportDetailPage: View {
                     .onChange(of: draft) { _, _ in
                         if !hint.isEmpty && draftReady { withAnimation(CheinMotion.glass) { hint = "" } }
                     }
-                    Text("\(draft.count)/300")
+                    Text("\(draft.count)/\(Self.appealMax)")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .monospacedDigit()
@@ -1842,7 +1908,7 @@ struct ReportDetailPage: View {
             }
         case .fail:
             L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop, fits: true) {
-                Text((refusal.zh.isEmpty ? CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later") : refusal).text(lang))
+                Text(refusal.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1854,7 +1920,7 @@ struct ReportDetailPage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: CheinRadius.s) {
+                L16StackRow(spacing: CheinRadius.s) {
                     L16RepPill(CheinCopy(zh: "稍后再看", en: "Later").text(lang), kind: .secondary, haptic: .selection, action: closeTop)
                     L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang), action: retryAppeal)
                 }
@@ -1932,13 +1998,13 @@ struct ReportDetailPage: View {
                 covers = [.unknown]
             case .rejected(let message):
                 unconfirmed = false
-                refusal = L16LiveMap.message(message, fallback: CheinCopy(zh: "", en: ""))
+                refusal = L16LiveMap.message(message, fallback: Self.notSent)
                 covers = [.fail]
             case .signedOut:
                 refusal = CheinCopy(zh: "请先登录", en: "Sign in first")
                 covers = [.fail]
             case .unavailable:
-                refusal = CheinCopy(zh: "", en: "")
+                refusal = Self.notSent
                 covers = [.fail]
             }
             // What the server holds now: the stage 申诉中, or a decision that still stands.
@@ -2097,7 +2163,7 @@ struct ReportDetailPage: View {
             if let desc = report.desc, !desc.zh.isEmpty {
                 groupTitle(CheinCopy(zh: "你的说明", en: "Your note"))
                 L16Arrive(index: 2) {
-                    quote(desc.text(lang), by: report.created)
+                    quote(desc.text(lang), by: L16ReportDate.full(report.created).text(lang))
                 }
             }
             groupTitle(CheinCopy(zh: "处理进度", en: "Progress"))
@@ -2139,6 +2205,7 @@ struct ReportDetailPage: View {
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, L16Metric.rowInset)
+                    .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: L16Metric.rowHeight)
                     .contentShape(Rectangle())
                 }
@@ -2149,34 +2216,42 @@ struct ReportDetailPage: View {
         .animation(reduceMotion ? nil : CheinMotion.pop, value: appealing)
     }
 
-    private var nodes: [(String, String)] {
-        if liveReport != nil {
-            var live: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
-            for event in liveTimeline {
-                guard let key = event.stageKey, key != "SUBMITTED" else { continue }
-                if key == "APPEALED" {
-                    live.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), event.time ?? ""))
-                    continue
-                }
-                let stage = L16LiveMap.stage(key).0
-                live.append((CheinCopy(zh: "进入「\(stage.zh)」", en: "Enter \"\(stage.en)\""), event.time ?? ""))
+    /// report-common/view.js `timelineNodes`: every event of the server with its note; one without a new stage is 进度更新.
+    static func liveNodes(_ timeline: [L16LiveReportEvent], created: String, lang: CheinLang) -> [L16RepNode] {
+        let first = timeline.first { $0.stageKey == "SUBMITTED" }
+        var nodes = [L16RepNode(title: CheinCopy(zh: "举报已提交", en: "Report submitted").text(lang), time: L16ReportDate.full(created).text(lang), note: first?.note ?? "")]
+        for event in timeline where event.stageKey != "SUBMITTED" {
+            let title: CheinCopy
+            switch event.stageKey {
+            case nil: title = CheinCopy(zh: "进度更新", en: "Progress update")
+            case "APPEALED": title = CheinCopy(zh: "已提交申诉", en: "Appeal submitted")
+            case let key?: title = entered(L16LiveMap.stage(key).0)
             }
-            return live.map { ($0.0.text(lang), $0.1) }
+            nodes.append(L16RepNode(title: title.text(lang), time: event.time.map { L16ReportDate.full($0).text(lang) } ?? "", note: event.note ?? ""))
         }
+        return nodes
+    }
+
+    static func entered(_ stage: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: "进入「\(stage.zh)」", en: "Moved to “\(stage.en)”")
+    }
+
+    private var nodes: [L16RepNode] {
+        if liveReport != nil { return Self.liveNodes(liveTimeline, created: report.created, lang: lang) }
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), acceptedStamp(report.created)))
+            list.append((Self.entered(CheinCopy(zh: "已受理", en: "Accepted")), acceptedStamp(report.created)))
         }
         if report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「调查中」", en: "Enter \"Under investigation\""), "2026-12-09 10:00"))
+            list.append((Self.entered(CheinCopy(zh: "调查中", en: "Under investigation")), "2026-12-09 10:00"))
         }
         if report.decided {
-            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Enter \"\(report.stage.en)\""), "2026-12-05 18:20"))
+            list.append((Self.entered(report.stage), "2026-12-05 18:20"))
         }
         if appealing {
             list.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), CheinCopy(zh: "刚刚", en: "Just now").text(lang)))
         }
-        return list.map { ($0.0.text(lang), $0.1) }
+        return list.map { L16RepNode(title: $0.0.text(lang), time: L16ReportDate.full($0.1).text(lang)) }
     }
 
     private func acceptedStamp(_ created: String) -> String {
@@ -2186,7 +2261,7 @@ struct ReportDetailPage: View {
 
     private func nextAppeal() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count < 10 {
+        if text.isEmpty {
             warn += 1
             withAnimation(CheinMotion.glass) { hint = missing }
             return

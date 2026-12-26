@@ -74,12 +74,40 @@ enum L16LiveMap {
 
     static func boardRows(_ live: L16LiveBoard) -> [L16BoardRow] {
         live.rows.enumerated().map { pair in
-            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points,
-                        memberID: pair.element.memberID)
+            let row = pair.element
+            let picture = row.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
+            let mine = live.myMemberID != nil && row.memberID == live.myMemberID
+            return L16BoardRow(name: same(row.name), mark: mark(row.name), tone: tone(pair.offset), points: row.points,
+                               memberID: row.memberID, avatarURL: picture, rank: row.rank, mine: mine)
         }
     }
 
     // MARK: reports
+
+    /// The server names a reason and a complaint's status in Chinese; the words it is known to send have their English.
+    static func reason(_ raw: String) -> CheinCopy {
+        let known = L16Library.serverReasons + L16Library.reportReasons
+        return known.first { $0.0.zh == raw }?.0 ?? same(raw)
+    }
+
+    /// `CoopComplaintProgressVO.getStatusText`; without one the status is not known, never 待处理.
+    static func complaintStatus(_ raw: String?) -> CheinCopy {
+        switch raw ?? "" {
+        case "", "状态待确认": return CheinCopy(zh: "状态待确认", en: "Status not confirmed")
+        case "已受理": return CheinCopy(zh: "已受理", en: "Accepted")
+        case "已先行垫付": return CheinCopy(zh: "已先行垫付", en: "Paid in advance")
+        case "处理中": return CheinCopy(zh: "处理中", en: "In progress")
+        case "已处理": return CheinCopy(zh: "已处理", en: "Handled")
+        case "已关闭": return CheinCopy(zh: "已关闭", en: "Closed")
+        default: return same(raw ?? "")
+        }
+    }
+
+    /// complaint/index.js: an event without a name is 未命名活动, never its number.
+    static func event(_ name: String?) -> CheinCopy {
+        guard let name, !name.isEmpty else { return CheinCopy(zh: "未命名活动", en: "Untitled event") }
+        return same(name)
+    }
 
     static func target(_ key: String) -> CheinCopy {
         switch key {
@@ -120,12 +148,12 @@ enum L16LiveMap {
             id: live.id,
             target: target(live.targetKey),
             // No words for the reason (its list could not be read, or is a newer one): none, never a made-up 其他.
-            reason: live.reason.map(same) ?? same(""),
+            reason: live.reason.map(reason) ?? same(""),
             stage: s.0,
             tone: s.1,
             hint: s.2,
             created: live.created ?? "",
-            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \($0)") },
+            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \(L16ReportDate.moment($0)?.en ?? $0)") },
             decided: live.decided,
             appealable: live.appealable,
             decision: live.decision.map(same),
@@ -145,15 +173,18 @@ enum L16LiveMap {
         } else {
             title = CheinCopy(zh: "计分申诉", en: "Score appeal")
         }
-        let day = live.created.map { String($0.prefix(10)) }
-        let parts = [live.topicName, day].compactMap { $0 }.filter { !$0.isEmpty }
+        // appeal-mine/view.js `dateText`: 外滩夜行 · 12月6日.
+        let day = live.created.flatMap(L16ReportDate.day)
+        let name = live.topicName.flatMap { $0.isEmpty ? nil : $0 }
+        let zh = [name, day?.zh].compactMap { $0 }.joined(separator: " · ")
+        let en = [name, day?.en].compactMap { $0 }.joined(separator: " · ")
         let result: CheinCopy?
         switch live.statusKey {
-        case "accepted": result = CheinCopy(zh: "已采纳", en: "Accepted")
+        case "accepted": result = CheinCopy(zh: "已采纳", en: "Upheld")
         case "rejected": result = CheinCopy(zh: "未采纳", en: "Not upheld")
         default: result = nil
         }
-        return L16AppealItem(id: live.id, title: title, sub: same(parts.joined(separator: " · ")),
+        return L16AppealItem(id: live.id, title: title, sub: CheinCopy(zh: zh, en: en),
                              decided: live.statusKey != "open", result: result, session: live.sessionID ?? "")
     }
 
@@ -164,7 +195,10 @@ enum L16LiveMap {
     static func invitePerson(_ live: L16LiveInvitee) -> L16InvitePerson {
         let name = live.name ?? ""
         let shown = name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : same(name)
-        let when = live.joinedAt.map { same(String($0.prefix(16)).replacingOccurrences(of: "T", with: " ")) } ?? same("")
+        let when = live.joinedAt.map { raw in
+            // A stamp that cannot be read stays as supplied.
+            L16ReportDate.moment(raw) ?? same(String(raw.prefix(16)).replacingOccurrences(of: "T", with: " "))
+        } ?? same("")
         let picture = live.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
         switch live.reward {
         case .earned(let points):
@@ -215,7 +249,12 @@ enum L16LiveMap {
 
     // MARK: messages
 
+    /// The server writes Chinese: its sentence stands on the Chinese page, and the English page keeps our line
+    /// (`CheinSafety.failureText` does the same). A sentence without Chinese characters is shown on both.
     static func message(_ raw: String, fallback: CheinCopy) -> CheinCopy {
-        raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? fallback : same(raw)
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return fallback }
+        let chinese = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        return chinese ? CheinCopy(zh: text, en: fallback.en) : same(text)
     }
 }

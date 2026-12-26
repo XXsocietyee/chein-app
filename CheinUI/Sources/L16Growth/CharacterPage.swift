@@ -38,17 +38,17 @@ extension L16CharAttr {
         self.init(
             key: item.key, label: L16LiveMap.same(item.label), symbol: "", tone: CheinColor.textSecondary,
             value: item.value, min: item.min, max: item.max, kind: stars ? "stars" : "bar",
-            scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme")
-                : CheinCopy(zh: "每局重置", en: "Resets each round"),
-            about: L16LiveMap.same(""), level: nil, live: true
+            scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across runs of the same theme")
+                : CheinCopy(zh: "每局重置", en: "Resets each run"),
+            about: L16LiveMap.same(""), level: item.level.map(L16LiveMap.same), live: true
         )
     }
 }
 
 private let l16CharAttrs: [L16CharAttr] = [
-    L16CharAttr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt.fill", tone: CheinColor.success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
-    L16CharAttr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star.fill", tone: CheinColor.warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
-    L16CharAttr(key: "clue", label: CheinCopy(zh: "线索", en: "Clues"), symbol: "magnifyingglass", tone: CheinColor.accent, value: 7, min: 0, max: 20, kind: "number", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "解谜时可以用线索换取提示。", en: "You can trade clues for hints while solving."), level: nil),
+    L16CharAttr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt.fill", tone: CheinColor.success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each run"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
+    L16CharAttr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star.fill", tone: CheinColor.warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across runs of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
+    L16CharAttr(key: "clue", label: CheinCopy(zh: "线索", en: "Clues"), symbol: "magnifyingglass", tone: CheinColor.accent, value: 7, min: 0, max: 20, kind: "number", scope: CheinCopy(zh: "每局重置", en: "Resets each run"), about: CheinCopy(zh: "解谜时可以用线索换取提示。", en: "You can trade clues for hints while solving."), level: nil),
 ]
 
 private enum L16CharSheet: Identifiable {
@@ -324,12 +324,14 @@ struct CharacterPage: View {
         let shown = attr.shown(template: template)
         let span = max(attr.max - attr.min, 1)
         let fraction = Double(shown - attr.min) / Double(span)
+        let level = attr.level?.text(lang) ?? ""
         return VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
-            HStack(alignment: .firstTextBaseline) {
+            L16StackRow(alignment: .firstTextBaseline) {
                 Text(attr.label.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(shown) / \(attr.max)")
                     .font(.chein(.body))
                     .monospacedDigit()
@@ -341,13 +343,14 @@ struct CharacterPage: View {
             } else {
                 L16Bar(fraction: fraction)
             }
-            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone)
+            // character/index.wxml: the scope, and the word of the level the value has reached.
+            L16DotStatus(word: attr.scope.text(lang), tone: attr.tone, rest: [level])
         }
         .padding(.horizontal, L16Metric.rowInset)
         .padding(.vertical, CheinSpace.side)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max)"))
+        .accessibilityLabel(Text("\(attr.label.text(lang)) \(shown) / \(attr.max) \(level)"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -408,11 +411,12 @@ struct CharacterPage: View {
 
     private func tickRow(_ title: CheinCopy, lit: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s - CheinRadius.xs / 4) {
-            HStack(alignment: .firstTextBaseline) {
+            L16StackRow(alignment: .firstTextBaseline) {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                Spacer(minLength: CheinSpace.side)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(lit) / \(total)")
                     .font(.chein(.body))
                     .monospacedDigit()
@@ -446,6 +450,7 @@ struct CharacterPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
         .accessibilityElement(children: .combine)
@@ -473,6 +478,7 @@ struct CharacterPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .accessibilityElement(children: .combine)
     }
@@ -480,6 +486,10 @@ struct CharacterPage: View {
     /// `attr`: the value as a figure, then 保留范围 and 作用 in one card (no 作用 when the server sends no words for it).
     private func attrSheet(_ attr: L16CharAttr) -> some View {
         var rows: [(name: String, value: String)] = [(name: CheinCopy(zh: "保留范围", en: "Kept").text(lang), value: attr.scope.text(lang))]
+        // `范围 min–max`: `/ max` above says it when the scale starts at 0.
+        if attr.min != 0 {
+            rows.append((name: CheinCopy(zh: "范围", en: "Range").text(lang), value: "\(attr.min)–\(attr.max)"))
+        }
         if !attr.about.zh.isEmpty {
             rows.append((name: CheinCopy(zh: "作用", en: "Effect").text(lang), value: attr.about.text(lang)))
         }
