@@ -52,7 +52,7 @@ private func review(_ id: String, text: String = "好玩") -> L17LiveReview {
 
 @Test func onlyTheServersYesIsSilentAndEveryOtherAnswerUsesOurWords() {
     #expect(L17ReviewRules.line(.posted) == nil)
-    let others: [L17ReviewWriteResult] = [.signIn, .refused, .unconfirmed, .already, .unavailable]
+    let others: [L17ReviewWriteResult] = [.signIn, .refused(reason: nil), .unconfirmed, .already, .unavailable]
     for result in others {
         let line: CheinCopy? = L17ReviewRules.line(result)
         #expect(line != nil)
@@ -73,4 +73,13 @@ private func review(_ id: String, text: String = "好玩") -> L17LiveReview {
     #expect(!L17StopMapRules.usable(latitude: 0, longitude: 121.4737))
     #expect(!L17StopMapRules.usable(latitude: 91, longitude: 121.4737))
     #expect(!L17StopMapRules.usable(latitude: .nan, longitude: 121.4737))
+}
+
+/// A refusal keeps its reason on the Chinese page; the English page asks to edit; codes and errors never show.
+@Test func aRefusedReviewSaysWhy() {
+    #expect(L17ReviewRules.refusal("内容含有不当用语").zh == "内容含有不当用语")
+    #expect(L17ReviewRules.refusal("内容含有不当用语").en == "Your review wasn't accepted. Edit it and post again.")
+    #expect(L17ReviewRules.refusal("系统异常 SQLException").zh == "评价未通过，请修改后再发布")
+    #expect(L17ReviewRules.refusal("").zh == "评价未通过，请修改后再发布")
+    #expect(L17ReviewRules.refusal(nil).zh == "评价没有发布，请稍后再试")
 }
