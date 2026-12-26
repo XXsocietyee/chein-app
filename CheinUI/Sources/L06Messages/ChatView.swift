@@ -29,6 +29,8 @@ struct L06Bubble: Identifiable, Equatable {
     var invite: L06TeamInvite? = nil
     /// A live system card: the page its server id names (`U3ChatLiveCard.target`).
     var opens: U3ChatLiveTarget? = nil
+    /// A live official notice card: its `bcId`, counted when the card is opened.
+    var noticeID: Int? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -62,6 +64,8 @@ struct L06ChatView: View {
     @StateObject var live: U3ChatLiveStore
     /// The poll form (a real group only), with the poll it opened for, taken once at the tap.
     @State var pollForm: L06ChatPollSheet?
+    /// Bumped each time the page shows, so the system chat reads its 我的举报 count again.
+    @State var reportReads = 0
     @State var sheet: L06ChatSheet?
     @State var sheetQuery = ""
     @State var jump: String?
@@ -534,9 +538,9 @@ struct L06ChatView: View {
             HStack(spacing: CheinRadius.xs) {
                 L06Label(CheinCopy(zh: "我的举报", en: "My reports"))
                 Spacer()
-                // The sample's one new update; the server sends no such count.
-                if !live.isOn {
-                    Text("1")
+                // Live: the server's count of new report updates; the sample shows its one.
+                if let count = reportBadge {
+                    Text(count > 99 ? "99+" : "\(count)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)
                         .frame(minWidth: CheinRadius.m + 4, minHeight: CheinRadius.m + 4)
@@ -555,8 +559,20 @@ struct L06ChatView: View {
         .padding(.top, CheinRadius.xs / 2)
         .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text((live.isOn ? CheinCopy(zh: "我的举报", en: "My reports") : CheinCopy(zh: "我的举报，1 条新进度", en: "My reports, 1 new update")).text(lang)))
+        .accessibilityLabel(Text(Self.reportLabel(reportBadge).text(lang)))
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The figure on 我的举报: nil = none (no new update, or the server did not say).
+    var reportBadge: Int? {
+        guard live.isOn else { return 1 }
+        guard let count = live.reportUnread, count > 0 else { return nil }
+        return count
+    }
+
+    static func reportLabel(_ count: Int?) -> CheinCopy {
+        guard let count else { return CheinCopy(zh: "我的举报", en: "My reports") }
+        return CheinCopy(zh: "我的举报，\(count) 条新进度", en: count == 1 ? "My reports, 1 new update" : "My reports, \(count) new updates")
     }
 
     // MARK: - IM rows
