@@ -3,825 +3,424 @@
  "cities": {
   "sh": {
    "name": "Shanghai",
-   "blurb": "From plane-tree lanes to the Bund riverside, collecting big trees and little shops",
-   "bestTime": "Set off at 4 PM; the lights come on at blue hour"
+   "blurb": "Two areas, Jing'an Temple and Yuyuan Road: pick one and find the trees yourself",
+   "bestTime": "Set off at 4 PM; the West Nanjing Road windows are brighter after dark"
   },
   "hk": {
    "name": "Hong Kong",
-   "blurb": "Winter towns lit across three districts, big trees all along Victoria Harbour",
+   "blurb": "Four areas from Central and Causeway Bay to Tsim Sha Tsui: pick one and find the trees yourself",
    "bestTime": "Set off at 5 PM; catch the light show after the 6 PM switch-on"
   },
   "mo": {
    "name": "Macau",
-   "blurb": "Fairy-tale trees on Portuguese squares, then giant trees at the Cotai resorts",
+   "blurb": "Three areas, from the Cotai resorts to the squares of the peninsula: pick one and find the trees yourself",
    "bestTime": "Set off at 5 PM; head to Cotai once the squares light up"
-  },
-  "hrb": {
-   "name": "Harbin",
-   "blurb": "Old domes in Christmas lights along cobbled Central Street",
-   "bestTime": "Set off at 3:30 PM; lights on at dark, 4:30 PM"
   },
   "bj": {
    "name": "Beijing",
-   "blurb": "From Wangfujing hotel lobbies to Sanlitun's gift-box buildings, tree hunting in the red-walled city",
-   "bestTime": "Set off at 4:30 PM; the old buildings light up at 5:30 PM"
+   "blurb": "Find the trees yourself around Sanlitun",
+   "bestTime": "Set off at 5 PM; Taikoo Li has a light show on the hour after dark"
   },
   "sz": {
    "name": "Shenzhen",
-   "blurb": "Three shopping districts, Houhai, Futian and Bao'an, tree hunting in the sea breeze",
-   "bestTime": "Set off at 5 PM; stroll once the lights are on after dark"
+   "blurb": "Two areas, Futian and Bao'an: pick one and find the trees yourself",
+   "bestTime": "Set off at 5 PM; go once the lights are on"
   },
   "gz": {
    "name": "Guangzhou",
-   "blurb": "From the music box on Tianhe Road to the Pearl River light festival, then old Shamian",
-   "bestTime": "Set off at 5 PM; the light festival opens at 6:30 PM"
+   "blurb": "Walk the malls around Tianhe Road and find the trees yourself",
+   "bestTime": "Set off at 4 PM; the lights along Tianhe Road are brighter after dark"
   },
   "cd": {
    "name": "Chengdu",
-   "blurb": "Two wishing-star trees on East Street, then the 18 m starlight tree on Jianshe Road",
-   "bestTime": "Set off at 5 PM; lights on at 6:30 PM"
+   "blurb": "Find the trees yourself around Chunxi Road and Taikoo Li",
+   "bestTime": "Set off at 5 PM; the star trees are brighter after dark"
   },
   "qd": {
    "name": "Qingdao",
-   "blurb": "From the red-roofed old town to the seaside lighthouse, tree hunting in the sea breeze",
-   "bestTime": "Set off at 3:30 PM; the lighthouse lights up at 5 PM"
+   "blurb": "Find the trees yourself around Hong Kong Middle Road",
+   "bestTime": "Set off at 3:30 PM; May Fourth Square lights up after dark"
   },
   "tj": {
    "name": "Tianjin",
-   "blurb": "Old buildings, European villas and the Haihe: few trees, plenty of night views",
-   "bestTime": "Set off at 4:30 PM; watch the lights come on by the Haihe"
+   "blurb": "Find the trees yourself around Binjiang Avenue and Golden Street",
+   "bestTime": "Set off at 3 PM and take your time; Golden Street lights up after dark"
   },
   "xa": {
    "name": "Xi'an",
-   "blurb": "Christmas trees on old streets at the foot of the city wall",
-   "bestTime": "Set off at 4:30 PM; after dark, from 5:40 PM"
+   "blurb": "Find the trees yourself around the South Gate and South Street",
+   "bestTime": "Set off at 4:30 PM; South Street is brighter after dark"
   }
  },
  "trees": {
-  "sh-hkri": {
+  "sh-y-1": {
+   "name": "Yuyuan Road",
+   "address": "Yuyuan Road near Jiangsu Road, Changning"
+  },
+  "sh-y-2": {
+   "name": "Yuyuan Road",
+   "address": "Yuyuan Road near Anxi Road, Changning"
+  },
+  "sh-y-3": {
+   "name": "Yuyuan Road",
+   "address": "Yuyuan Road near Dingxi Road, Changning"
+  },
+  "sh-d-1": {
+   "name": "Jing'an Temple",
+   "address": "Around 1618 West Nanjing Road, Jing'an"
+  },
+  "sh-d-2": {
+   "name": "West Nanjing Road",
+   "address": "Around 1515 West Nanjing Road, Jing'an"
+  },
+  "sh-d-3": {
    "name": "HKRI Taikoo Hui",
    "address": "789 West Nanjing Road, Jing'an"
   },
-  "sh-zhangyuan": {
-   "name": "Zhangyuan",
-   "address": "Zhangyuan West, North Maoming Rd / Weihai Rd, Jing'an"
+  "hk-a-1": {
+   "name": "Tai Kwun",
+   "address": "Around 10 Hollywood Road, Central"
   },
-  "sh-plaza66": {
-   "name": "Plaza 66",
-   "address": "1266 West Nanjing Road, Jing'an"
+  "hk-a-2": {
+   "name": "Central Market to ifc",
+   "address": "93 Queen's Road Central to 8 Finance Street, Central"
   },
-  "sh-hihi": {
-   "name": "hihi vintage",
-   "address": "858 Julu Road, Jing'an"
-  },
-  "sh-sof": {
-   "name": "Sof garden",
-   "address": "853 Julu Road, Jing'an"
-  },
-  "sh-plusone": {
-   "name": "PLUSONE",
-   "address": "794 Julu Road, Jing'an"
-  },
-  "sh-kerry": {
-   "name": "Jing An Kerry Centre",
-   "address": "1515 West Nanjing Road, Jing'an"
-  },
-  "sh-rockbund": {
-   "name": "Rockbund",
-   "address": "Yuanmingyuan Road (East Beijing Rd to South Suzhou Rd), Huangpu"
-  },
-  "sh-peninsula": {
-   "name": "The Peninsula Shanghai",
-   "address": "32 East Zhongshan No. 1 Road, Huangpu"
-  },
-  "sh-waldorf": {
-   "name": "Waldorf Astoria on the Bund",
-   "address": "2 East Zhongshan No. 1 Road, Huangpu"
-  },
-  "sh-xintiandi": {
-   "name": "Xintiandi",
-   "address": "Madang Rd / Xingye Rd, Xintiandi, Huangpu"
-  },
-  "sh-xtd-market": {
-   "name": "Xintiandi Style II",
-   "address": "Along Madang Rd / Zizhong Rd, Huangpu"
-  },
-  "sh-dongtaili": {
-   "name": "Dongtaili",
-   "address": "Around Dongtai Road, Huangpu"
-  },
-  "sh-peacehotel": {
-   "name": "Fairmont Peace Hotel",
-   "address": "20 East Nanjing Road, Huangpu"
-  },
-  "sh-bundcentral": {
-   "name": "Bund Central",
-   "address": "128 Jiujiang Road, Huangpu (East Nanjing Rd near East Zhongshan No. 1 Rd)"
-  },
-  "sh-bulgari": {
-   "name": "Bulgari Hotel Shanghai",
-   "address": "470 North Suzhou Road (33 North Henan Road), Jing'an"
-  },
-  "sh-langham-xtd": {
-   "name": "The Langham, Shanghai, Xintiandi",
-   "address": "99 Madang Road, Huangpu"
-  },
-  "sh-k11": {
-   "name": "K11 Shanghai",
-   "address": "300 Middle Huaihai Road, Huangpu"
-  },
-  "hk-statue-square": {
+  "hk-a-3": {
    "name": "Statue Square",
    "address": "Statue Square, Chater Road, Central"
   },
-  "hk-mandarin-lobby": {
-   "name": "Mandarin Oriental",
-   "address": "5 Connaught Road Central, Central"
+  "hk-b-1": {
+   "name": "Hopewell",
+   "address": "Around 183 Queen's Road East, Wan Chai"
   },
-  "hk-landmark": {
-   "name": "LANDMARK",
-   "address": "15 Queen's Road Central, Central"
-  },
-  "hk-central-market": {
-   "name": "Central Market",
-   "address": "93 Queen's Road Central, Central"
-  },
-  "hk-tai-kwun": {
-   "name": "Tai Kwun",
-   "address": "10 Hollywood Road, Central"
-  },
-  "hk-lee-tung": {
-   "name": "Lee Tung Avenue",
+  "hk-b-2": {
+   "name": "Around Lee Tung Avenue",
    "address": "Lee Tung Avenue, Wan Chai"
   },
-  "hk-times-square": {
+  "hk-b-3": {
+   "name": "Hysan Place",
+   "address": "Around 500 Hennessy Road, Causeway Bay"
+  },
+  "hk-b-4": {
    "name": "Times Square",
    "address": "1 Matheson Street, Causeway Bay"
   },
-  "hk-lee-gardens": {
-   "name": "Lee Gardens",
-   "address": "Hysan Avenue and Lan Fong Road, Causeway Bay"
+  "hk-c-1": {
+   "name": "Around Art Park, West Kowloon",
+   "address": "Around 18 Museum Drive, West Kowloon Cultural District"
   },
-  "hk-westk": {
-   "name": "Art Park, West Kowloon",
-   "address": "18 Museum Drive, West Kowloon Cultural District"
+  "hk-c-2": {
+   "name": "Austin Road to Canton Road",
+   "address": "Around 33 Canton Road, Tsim Sha Tsui"
   },
-  "hk-china-hk-city": {
-   "name": "China Hong Kong City",
-   "address": "33 Canton Road, Tsim Sha Tsui"
-  },
-  "hk-harbour-city": {
+  "hk-c-3": {
    "name": "Harbour City",
-   "address": "Outside Ocean Terminal, Canton Road, Tsim Sha Tsui"
+   "address": "3–27 Canton Road, Tsim Sha Tsui"
   },
-  "hk-tst-clocktower": {
-   "name": "Tsim Sha Tsui Clock Tower",
-   "address": "Salisbury Road, Tsim Sha Tsui"
+  "hk-d-1": {
+   "name": "The Peninsula",
+   "address": "Around 22 Salisbury Road, Tsim Sha Tsui"
   },
-  "hk-peninsula": {
-   "name": "The Peninsula Hong Kong",
-   "address": "22 Salisbury Road, Tsim Sha Tsui"
+  "hk-d-2": {
+   "name": "Nathan Road",
+   "address": "Around 132 Nathan Road, Tsim Sha Tsui"
   },
-  "hk-k11-artmall": {
+  "hk-d-3": {
+   "name": "Around TST East",
+   "address": "Around Mody Road, Tsim Sha Tsui East"
+  },
+  "hk-d-4": {
    "name": "K11 Art Mall",
    "address": "18 Hanoi Road, Tsim Sha Tsui"
   },
-  "hk-mira-place": {
-   "name": "Mira Place",
-   "address": "132 Nathan Road, Tsim Sha Tsui"
+  "mo-c-1": {
+   "name": "Around Galaxy Promenade",
+   "address": "Galaxy Promenade, Galaxy Macau, Cotai"
   },
-  "hk-tste-grape-tree": {
-   "name": "Centenary Garden, TST East",
-   "address": "Mody Road, Tsim Sha Tsui East"
-  },
-  "hk-ifc": {
-   "name": "ifc mall",
-   "address": "1/F atrium, ifc mall, 8 Finance Street, Central"
-  },
-  "hk-chater-road": {
-   "name": "Chater Road",
-   "address": "Chater Road, Central (Statue Square to LANDMARK)"
-  },
-  "hk-pacific-place": {
-   "name": "Pacific Place",
-   "address": "88 Queensway, Admiralty"
-  },
-  "hk-hopewell": {
-   "name": "Hopewell Centre",
-   "address": "3/F atrium, 183 Queen's Road East, Wan Chai"
-  },
-  "hk-hysan-place": {
-   "name": "Hysan Place",
-   "address": "500 Hennessy Road, Causeway Bay"
-  },
-  "hk-fashion-walk": {
-   "name": "Fashion Walk",
-   "address": "Great George Street, Causeway Bay"
-  },
-  "mo-felicidade": {
-   "name": "Rua da Felicidade",
-   "address": "Rua da Felicidade, Macau"
-  },
-  "mo-senado": {
-   "name": "Senado Square",
-   "address": "Largo do Senado, Macau"
-  },
-  "mo-se-cathedral": {
-   "name": "Cathedral Square",
-   "address": "Largo da Sé, Macau"
-  },
-  "mo-st-pauls": {
-   "name": "Ruins of St. Paul's Square",
-   "address": "Rua de São Paulo, Macau"
-  },
-  "mo-tap-seac": {
-   "name": "Tap Seac Square",
-   "address": "Tap Seac Square, Macau"
-  },
-  "mo-nam-van": {
-   "name": "Nam Van Lake",
-   "address": "Nam Van Lakeside, Macau"
-  },
-  "mo-mgm-praca": {
-   "name": "MGM Macau",
-   "address": "MGM Macau, Avenida Dr. Sun Yat-Sen, Macau"
-  },
-  "mo-science-center": {
-   "name": "Macao Science Center Square",
-   "address": "Macao Science Center, Avenida Dr. Sun Yat-Sen, Macau"
-  },
-  "mo-galaxy": {
-   "name": "Galaxy Macau",
+  "mo-c-2": {
+   "name": "Around Galaxy Macau",
    "address": "Galaxy Macau, Cotai"
   },
-  "mo-venetian": {
+  "mo-c-3": {
+   "name": "Around Studio City",
+   "address": "Studio City, Estrada do Istmo, Cotai"
+  },
+  "mo-c-4": {
+   "name": "Around The Parisian Macao",
+   "address": "The Parisian Macao, Cotai Strip"
+  },
+  "mo-c-5": {
    "name": "The Venetian Macao",
    "address": "The Venetian Macao, Cotai Strip"
   },
-  "mo-parisian": {
-   "name": "The Parisian Macao",
-   "address": "The Parisian Macao, Cotai Strip"
-  },
-  "mo-londoner": {
-   "name": "The Londoner Macao",
-   "address": "The Londoner Macao, Cotai Strip"
-  },
-  "mo-cod": {
-   "name": "City of Dreams",
+  "mo-d-1": {
+   "name": "Around City of Dreams",
    "address": "City of Dreams, Estrada do Istmo, Cotai"
   },
-  "mo-mgm-cotai": {
+  "mo-d-2": {
+   "name": "Around Grand Lisboa Palace",
+   "address": "Grand Lisboa Palace, Rua do Tiro, Cotai"
+  },
+  "mo-d-3": {
    "name": "MGM Cotai",
    "address": "MGM Cotai, Avenida da Nave Desportiva, Cotai"
   },
-  "mo-studio-city": {
-   "name": "Studio City",
-   "address": "Studio City, Estrada do Istmo, Cotai"
+  "mo-e-1": {
+   "name": "Around NAPE",
+   "address": "Around Avenida da Amizade, NAPE"
   },
-  "mo-nape-xmas": {
-   "name": "NAPE",
-   "address": "Rua de Cantão to Rua de Pequim, NAPE, Sé"
+  "mo-e-2": {
+   "name": "Around Tap Seac Square",
+   "address": "Tap Seac Square, Macau"
   },
-  "mo-fishermans-wharf": {
-   "name": "Macau Fisherman's Wharf",
-   "address": "Legend Square, Fisherman's Wharf, Avenida da Amizade, Sé"
+  "mo-e-3": {
+   "name": "Senado Square",
+   "address": "Largo do Senado, Macau"
   },
-  "hrb-zydj-tree": {
-   "name": "Central Street",
-   "address": "Middle of Central Street, Daoli"
+  "bj-c-1": {
+   "name": "Around Sanlitun SOHO",
+   "address": "Around 8 Gongti North Road, Chaoyang"
   },
-  "hrb-modern": {
-   "name": "Modern Hotel",
-   "address": "89 Central Street, Daoli"
+  "bj-c-2": {
+   "name": "Around Taikoo Li South",
+   "address": "South Zone, 19 Sanlitun Road, Chaoyang"
   },
-  "hrb-xiwudao": {
-   "name": "Xiwudao Street corner",
-   "address": "Central Street at Xiwudao Street, Daoli"
+  "bj-c-3": {
+   "name": "Taikoo Li Sanlitun North",
+   "address": "North Zone, 11 Sanlitun Road, Chaoyang"
   },
-  "hrb-sophia": {
-   "name": "St. Sophia Square",
-   "address": "88 Toulong Street, Daoli"
+  "sz-b-1": {
+   "name": "Around One Avenue",
+   "address": "Around 2005 Shennan Avenue, Futian"
   },
-  "hrb-duijiaoxiang": {
-   "name": "Duijiaoxiang No. 37",
-   "address": "Courtyard at 37 Xiaman Street, Daoli (next to Zhongyang Shangzuo Apartments)"
-  },
-  "bj-dfjy": {
-   "name": "Grand Hyatt Beijing",
-   "address": "Oriental Plaza, 1 East Chang'an Avenue, Dongcheng"
-  },
-  "bj-wfcentral": {
-   "name": "WF Central",
-   "address": "269 Wangfujing Street, Dongcheng"
-  },
-  "bj-dongtang": {
-   "name": "St. Joseph's Church Square, Wangfujing",
-   "address": "74 Wangfujing Street, Dongcheng"
-  },
-  "bj-waldorf": {
-   "name": "Waldorf Astoria Beijing",
-   "address": "5–15 Jinyu Hutong, Dongcheng"
-  },
-  "bj-peninsula": {
-   "name": "The Peninsula Beijing",
-   "address": "8 Jinyu Hutong, Dongcheng"
-  },
-  "bj-lijun": {
-   "name": "Legendale Hotel",
-   "address": "90–92 Jinbao Street, Dongcheng"
-  },
-  "bj-stregis": {
-   "name": "The St. Regis Beijing",
-   "address": "21 Jianguomenwai Avenue, Chaoyang"
-  },
-  "bj-friendship": {
-   "name": "Friendship Store",
-   "address": "17 Jianguomenwai Avenue, Chaoyang"
-  },
-  "bj-chinaworld": {
-   "name": "China World Hotel",
-   "address": "1 Jianguomenwai Avenue, Chaoyang"
-  },
-  "bj-cwmall": {
-   "name": "China World Mall",
-   "address": "North Zone, China World Mall, 1 Jianguomenwai Avenue, Chaoyang"
-  },
-  "bj-kerry": {
-   "name": "Kerry Centre",
-   "address": "1 Guanghua Road, Chaoyang"
-  },
-  "bj-taikooli": {
-   "name": "Taikoo Li Sanlitun",
-   "address": "North Zone, 19 Sanlitun Road, Chaoyang"
-  },
-  "bj-bulgari": {
-   "name": "Bulgari Hotel Beijing",
-   "address": "8 Xinyuan South Road, Chaoyang (by the Liangma River)"
-  },
-  "bj-ffc": {
-   "name": "Fortune Financial Center",
-   "address": "7 East Third Ring Middle Road, Chaoyang"
-  },
-  "bj-sanlitun-soho": {
-   "name": "Sanlitun SOHO",
-   "address": "Sanlitun SOHO, 8 Gongti North Road, Chaoyang"
-  },
-  "sz-sbmixc": {
-   "name": "MixC Shenzhen Bay",
-   "address": "2888 Keyuan South Road, Nanshan"
-  },
-  "sz-huoxi": {
-   "name": "Huoxi Garden",
-   "address": "1/F Hisense South Tower, 1777 Chuangye Road, Nanshan"
-  },
-  "sz-coastal": {
-   "name": "Coastal City",
-   "address": "33 Wenxin 5th Road, Nanshan"
-  },
-  "sz-cocopark": {
+  "sz-b-2": {
    "name": "Galaxy COCO Park",
    "address": "268 Fuhua 3rd Road, Futian"
   },
-  "sz-pafc": {
-   "name": "Ping An Finance Center",
-   "address": "5033 Yitian Road, Futian"
+  "sz-d-1": {
+   "name": "Around Uniwalk Qianhai",
+   "address": "Around 99 Xinhu Road, Bao'an"
   },
-  "sz-uniwalk": {
-   "name": "Uniwalk Qianhai",
-   "address": "99 Xinhu Road, Bao'an"
+  "sz-d-2": {
+   "name": "Bao'an Daqianli Mall",
+   "address": "3 Haicheng Road, Bao'an"
   },
-  "sz-haiya": {
-   "name": "Haiya Mega Mall",
-   "address": "99 Jian'an 1st Road, Bao'an"
+  "gz-c-1": {
+   "name": "Taikoo Hui to Grandview Mall",
+   "address": "383 to 228 Tianhe Road, Tianhe"
   },
-  "sz-futian-shangrila": {
-   "name": "Futian Shangri-La",
-   "address": "4088 Yitian Road, Futian"
-  },
-  "sz-oneavenue": {
-   "name": "One Avenue",
-   "address": "2005 Shennan Boulevard, Futian"
-  },
-  "gz-parccentral": {
+  "gz-c-2": {
    "name": "Parc Central",
    "address": "218 Tianhe Road, Tianhe"
   },
-  "gz-taikoohui": {
-   "name": "Taikoo Hui",
-   "address": "383 Tianhe Road, Tianhe"
+  "cd-f-1": {
+   "name": "Chunxi Road",
+   "address": "Around 1 Hongxing Road Section 3, Jinjiang"
   },
-  "gz-tiande": {
-   "name": "Tiande Plaza",
-   "address": "Around Linjiang Avenue, Tianhe"
+  "cd-f-2": {
+   "name": "Taikoo Li Chengdu",
+   "address": "8 Middle Shamao Street, Jinjiang"
   },
-  "gz-conrad": {
-   "name": "Conrad Guangzhou",
-   "address": "Tianhui Plaza, 222 Xingmin Road, Tianhe"
+  "qd-d-1": {
+   "name": "Around Hisense Plaza",
+   "address": "Around 117 Aomen Road, Shinan"
   },
-  "gz-k11": {
-   "name": "K11",
-   "address": "6 Zhujiang East Road, Tianhe"
+  "qd-d-2": {
+   "name": "Hong Kong Middle Road",
+   "address": "Around 38 Hong Kong Middle Road, Shinan"
   },
-  "gz-huacheng": {
-   "name": "Huacheng Square",
-   "address": "Huacheng Square, Zhujiang New Town, Tianhe"
+  "qd-d-3": {
+   "name": "Hong Kong Middle Road, middle section",
+   "address": "Around Hong Kong Middle Road, Shinan"
   },
-  "gz-haixinsha": {
-   "name": "Haixinsha",
-   "address": "Haixinsha Asian Games Park, Tianhe"
+  "qd-d-4": {
+   "name": "Around May Fourth Square",
+   "address": "May Fourth Square, Hong Kong Middle Road, Shinan"
   },
-  "gz-tianhecity": {
-   "name": "Teemall",
-   "address": "208 Tianhe Road, Tianhe"
-  },
-  "gz-liuyun": {
-   "name": "Liuyun Xiaoqu",
-   "address": "Liuyun Xiaoqu, Tianhe South, Tianhe"
-  },
-  "gz-mandarin": {
-   "name": "Mandarin Oriental, Guangzhou",
-   "address": "389 Tianhe Road, Tianhe (above Taikoo Hui)"
-  },
-  "cd-guanghuan": {
-   "name": "Guanghuan Shopping Park",
-   "address": "333 Dongda Road section, East Street, Jinjiang"
-  },
-  "cd-icd": {
-   "name": "ICD",
-   "address": "East Street, Jinjiang"
-  },
-  "cd-sm": {
-   "name": "SM Plaza",
-   "address": "29 East 2nd Ring Road Sec. 2, Chenghua"
-  },
-  "cd-mixc": {
-   "name": "MixC",
-   "address": "8 Shuangqing Road, Chenghua"
-  },
-  "cd-binjiang-tianjie": {
-   "name": "Longfor Binjiang Paradise Walk",
-   "address": "Plaza outside Gate 3, 266 Shanbanqiao Road, Chenghua Avenue, Chenghua"
-  },
-  "qd-yinyu": {
-   "name": "Yinyu Lane",
-   "address": "Ningyang Rd at Shoukang Rd, Shinan"
-  },
-  "qd-catholic": {
-   "name": "Zhejiang Road",
-   "address": "15 Zhejiang Road, Shinan"
-  },
-  "qd-jiangsu": {
-   "name": "Old Clock Tower, Jiangsu Road",
-   "address": "15 Jiangsu Road, Shinan"
-  },
-  "qd-jazz": {
-   "name": "Little Qingdao Jazz Town",
-   "address": "Qinyu Road, Shinan"
-  },
-  "qd-mixc": {
-   "name": "MixC Qingdao",
+  "qd-d-5": {
+   "name": "The MixC Qingdao",
    "address": "6 Shandong Road, Shinan"
   },
-  "qd-mixc-park": {
-   "name": "MixC outdoor plaza",
-   "address": "Outdoor plaza at Gates 2 and 3, 6 Shandong Road, Shinan"
+  "tj-d-1": {
+   "name": "Binjiang Avenue",
+   "address": "Binjiang Avenue at Nanjing Road, Heping"
   },
-  "qd-wintertown": {
-   "name": "Winter Town",
-   "address": "21 Taipingjiao 1st Road, Shinan"
+  "tj-d-2": {
+   "name": "Binjiang Avenue, west section",
+   "address": "Around Binjiang Avenue, Heping"
   },
-  "qd-xingxing": {
-   "name": "Yujian Milan",
-   "address": "2A Zhanshan 2nd Road, Shinan"
+  "tj-d-3": {
+   "name": "Binjiang Avenue, middle section",
+   "address": "Around Binjiang Avenue, Heping"
   },
-  "qd-sof": {
-   "name": "Sof Cafe",
-   "address": "33 Taipingjiao 1st Road (East), Shinan"
+  "tj-d-4": {
+   "name": "Binjiang Avenue, east section",
+   "address": "Around Binjiang Avenue, Heping"
   },
-  "qd-haitian-mall": {
-   "name": "Haitian MALL",
-   "address": "48 Hong Kong West Road, Shinan"
+  "tj-d-5": {
+   "name": "Around Quanyechang",
+   "address": "Heping Road at Binjiang Avenue, Heping"
   },
-  "tj-xikai": {
-   "name": "Xikai Church",
-   "address": "9 Xining Road, Heping"
+  "tj-d-6": {
+   "name": "Around Golden Street, Heping Road",
+   "address": "Around Heping Road, Heping"
   },
-  "tj-hanglung": {
+  "tj-d-7": {
    "name": "Riverside 66",
    "address": "166 Xing'an Road, Heping"
   },
-  "tj-stregis": {
-   "name": "The St. Regis Tianjin",
-   "address": "158 Zhangzizhong Road, Heping"
+  "xa-d-1": {
+   "name": "Around Defu Lane",
+   "address": "Around Defu Lane, Beilin"
   },
-  "tj-jinwan": {
-   "name": "Jinwan Plaza",
-   "address": "48 Jiefang North Road, Heping"
+  "xa-d-2": {
+   "name": "Around Xiangzi Temple Street",
+   "address": "Around Xiangzi Temple Street, Beilin"
   },
-  "tj-minyuan": {
-   "name": "Minyuan Square",
-   "address": "83 Chongqing Road, Heping"
+  "xa-d-3": {
+   "name": "Around South Street",
+   "address": "Around South Street, Beilin"
   },
-  "tj-ritz": {
-   "name": "The Ritz-Carlton, Tianjin",
-   "address": "167 Dagu North Road, Heping"
-  },
-  "tj-yifeng": {
-   "name": "Italian Style Town",
-   "address": "Marco Polo Square, Ziyou Road, Hebei"
-  },
-  "tj-fourseasons": {
-   "name": "Four Seasons Hotel Tianjin",
-   "address": "138 Chifeng Road, Heping"
-  },
-  "xa-skp": {
+  "xa-d-4": {
    "name": "SKP Xi'an",
-   "address": "261 North Chang'an Road, Beilin"
-  },
-  "xa-zhongda": {
-   "name": "Zhongda International",
-   "address": "30 South Street, Beilin"
-  },
-  "xa-xiangzimiao": {
-   "name": "Xiangzimiao Street",
-   "address": "Xiangzimiao Street, Beilin"
-  },
-  "xa-defuxiang": {
-   "name": "Defu Lane",
-   "address": "Defu Lane, Beilin"
-  },
-  "xa-nanxinjie": {
-   "name": "Old buildings on Nanxin Street",
-   "address": "1 Jixian Lane, Nanxin Street, Xincheng"
-  },
-  "xa-minleyuan": {
-   "name": "Minleyuan",
-   "address": "Between Dongxin Street and Jiefang Road, Xincheng"
-  },
-  "xa-sofitel": {
-   "name": "Sofitel Legend People's Grand Hotel",
-   "address": "319 Dongxin Street, Xincheng"
-  },
-  "xa-mixc": {
-   "name": "MixC Xi'an",
-   "address": "South Chang'an Road (next to the TV Tower), Yanta"
-  },
-  "xa-mixcworld": {
-   "name": "MixC World Xi'an",
-   "address": "1111 Yanzhan Road, Yanta"
-  },
-  "xa-renaissance": {
-   "name": "Renaissance Xi'an Hotel",
-   "address": "355 Huixin Road, Yanta"
+   "address": "261 Chang'an North Road, Beilin"
   }
  },
  "routes": {
-  "sh-a": {
-   "name": "West Nanjing Road · A line of big trees",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Zhangyuan West, W12",
-    "how": "Metro Lines 2/12/13, West Nanjing Road Station"
-   }
-  },
-  "sh-b": {
-   "name": "West Nanjing Road · The other way round (from Kerry)",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Jing An Kerry Centre South Plaza",
-    "how": "Metro Lines 1/7, Changshu Road Station"
-   }
-  },
   "sh-d": {
-   "name": "North Bund to Rockbund · Riverside market",
+   "name": "West Nanjing Road · Around Jing'an Temple",
    "fit": "Lots indoors · easy to rest",
    "start": {
-    "name": "The Peninsula Shanghai lobby",
-    "how": "Metro Line 12, International Cruise Terminal Station"
+    "name": "Jing'an Temple",
+    "how": "Metro Lines 2/7/14, Jing'an Temple Station"
    }
   },
-  "sh-e": {
-   "name": "Xintiandi · Shikumen starlight",
+  "sh-y": {
+   "name": "Yuyuan Road · Jiangsu Road to Zhongshan Park",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Xintiandi, Madang Road entrance",
-    "how": "Metro Lines 10/13, Xintiandi Station"
+    "name": "Jiangsu Road Station",
+    "how": "Metro Lines 2/11, Jiangsu Road Station, Exit 7"
    }
   },
   "hk-a": {
-   "name": "Central · Squares and old buildings",
+   "name": "Around Central",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Statue Square Garden",
-    "how": "MTR Central Station, Exit K (Chater Garden)"
+    "name": "Tai Kwun",
+    "how": "MTR Central Station, Exit D2, then the Central–Mid-Levels Escalator"
    }
   },
   "hk-b": {
-   "name": "Wan Chai to Causeway Bay · Lee Tung Avenue to Lee Gardens",
-   "fit": "Shortest walk · good with kids and grandparents",
+   "name": "Around Wan Chai and Causeway Bay",
+   "fit": "Shop as you stroll",
    "start": {
-    "name": "Times Square open-air plaza",
-    "how": "MTR Wan Chai Station, exit for Lee Tung Avenue"
+    "name": "Hopewell Mall, 3/F atrium",
+    "how": "MTR Wan Chai Station, Exit A3"
    }
   },
   "hk-c": {
-   "name": "West Kowloon to Tsim Sha Tsui · Harbourfront trees",
-   "fit": "A longer walk · fine over two days",
+   "name": "West Kowloon · Tsim Sha Tsui waterfront",
+   "fit": "Shop as you stroll",
    "start": {
     "name": "Art Park, West Kowloon Cultural District",
     "how": "MTR Austin Station, then about a 10-min walk to M+"
    }
   },
   "hk-d": {
-   "name": "Tsim Sha Tsui · Hotels and TST East starlight",
-   "fit": "A longer walk · fine over two days",
-   "start": {
-    "name": "Tsim Sha Tsui Clock Tower",
-    "how": "Star Ferry, Tsim Sha Tsui Pier"
-   }
-  },
-  "mo-a": {
-   "name": "Macau Peninsula · Heritage Christmas walk",
+   "name": "Tsim Sha Tsui · Around TST East",
    "fit": "Shop as you stroll",
    "start": {
-    "name": "Senado Square",
-    "how": "West end of Avenida de Almeida Ribeiro, San Ma Lo bus stop"
-   }
-  },
-  "mo-b": {
-   "name": "Nam Van to NAPE · Light Festival walk",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "MGM Macau Grande Praça",
-    "how": "Nam Van Lakeside, Nam Van bus stop"
+    "name": "The Peninsula Hong Kong",
+    "how": "MTR Tsim Sha Tsui Station, Exit E"
    }
   },
   "mo-c": {
-   "name": "West Cotai · Giant resort trees",
-   "fit": "Shortest walk · good with kids and grandparents",
+   "name": "West Cotai · Galaxy to The Venetian",
+   "fit": "Shop as you stroll",
    "start": {
-    "name": "Galaxy Promenade, Opal Lobby",
+    "name": "Galaxy Promenade, main avenue",
     "how": "Free hotel shuttle buses stop here"
    }
   },
   "mo-d": {
-   "name": "Old Taipa to East Cotai · Portuguese charm to ice and snow",
-   "fit": "Lots indoors · easy to rest",
+   "name": "East Cotai · City of Dreams to MGM Cotai",
+   "fit": "Shop as you stroll",
    "start": {
-    "name": "The Venetian Macao, in front of the clock tower",
-    "how": "About a 5-min walk from Rua do Cunha"
+    "name": "City of Dreams lobby",
+    "how": "LRT, Cotai East Station"
    }
   },
-  "hrb-a": {
-   "name": "Central Street · Tree hunt on the old street",
+  "mo-e": {
+   "name": "NAPE to Senado Square",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Middle of Central Street",
-    "how": "Metro Line 2, Central Street Station"
-   }
-  },
-  "bj-a": {
-   "name": "Wangfujing · Trees in hotel lobbies",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "WF Central",
-    "how": "Metro Line 1, Wangfujing Station, Exit A"
-   }
-  },
-  "bj-b": {
-   "name": "Jianwai to Guomao · Classic red-and-gold trees",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "The St. Regis Beijing lobby",
-    "how": "Metro Lines 1/2, Jianguomen Station"
+    "name": "Avenida da Amizade, NAPE",
+    "how": "NAPE bus stop"
    }
   },
   "bj-c": {
-   "name": "Sanlitun to Liangma River · Gift boxes and blue spruce",
+   "name": "Around Sanlitun",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Taikoo Li Sanlitun North, N8",
+    "name": "Sanlitun SOHO",
     "how": "Metro Line 10, Tuanjiehu Station"
    }
   },
-  "sz-a": {
-   "name": "Houhai, Nanshan · MixC light tree",
+  "sz-b": {
+   "name": "Futian · One Avenue to COCO Park",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "MixC Shenzhen Bay",
-    "how": "Metro Lines 2/11, Houhai Station"
-   }
-  },
-  "sz-b": {
-   "name": "Futian CBD · Rooftop sparkle",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Galaxy COCO Park rooftop, Futian",
-    "how": "Metro Lines 1/3, Shopping Park Station"
+    "name": "One Avenue",
+    "how": "2005 Shennan Avenue"
    }
   },
   "sz-d": {
-   "name": "Bao'an Centre · Starlight street and a gilded tree",
+   "name": "Bao'an · Uniwalk Qianhai to Daqianli",
    "fit": "Shop as you stroll",
    "start": {
     "name": "Uniwalk Qianhai, L1 Star Street",
     "how": "Metro Lines 1/5/11, Bao'an Center Station"
    }
   },
-  "gz-a": {
-   "name": "Tianhe Road · Music box and sound forest",
+  "gz-c": {
+   "name": "Around Tianhe Road",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Parc Central North Plaza",
-    "how": "Metro Lines 1/3, Tiyu Xilu Station, Exit B"
+    "name": "Taikoo Hui",
+    "how": "Metro Line 3, Shipaiqiao Station"
    }
   },
-  "gz-b": {
-   "name": "Zhujiang New Town · Golden tree and light festival",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Tiande Plaza (outdoors)",
-    "how": "Metro Line 5, Liede Station"
-   }
-  },
-  "cd-b": {
-   "name": "East Street · Two wishing-star trees",
+  "cd-f": {
+   "name": "Around Chunxi Road and Taikoo Li",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Outside Guanghuan Shopping Park",
-    "how": "Metro Line 2, Dongda Road Station, Exit G"
+    "name": "Chunxi Road pedestrian street",
+    "how": "Metro Lines 2/3, Chunxi Road Station"
    }
   },
-  "cd-d": {
-   "name": "Jianshe Road · The 18 m starlight tree",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Outside Gate 1, SM Plaza Chengdu",
-    "how": "SM Plaza bus stop, Jianshe South Road"
-   }
-  },
-  "qd-b": {
-   "name": "Below Signal Hill · Old town to the lighthouse",
-   "fit": "A longer walk · fine over two days",
-   "start": {
-    "name": "Old Clock Tower, Jiangsu Road",
-    "how": "Metro Lines 3/4, Renmin Huitang Station"
-   }
-  },
-  "qd-c": {
-   "name": "Taipingjiao · From mall trees to the sea",
+  "qd-d": {
+   "name": "Around Hong Kong Middle Road",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "MixC Qingdao, L1 atrium",
-    "how": "Metro Lines 2/3, May Fourth Square Station"
+    "name": "Hisense Plaza",
+    "how": "117 Aomen Road"
    }
   },
-  "tj-a": {
-   "name": "Golden Street to the Haihe · Mall trees",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Riverside 66, L1 atrium",
-    "how": "Metro Lines 1/3, Yingkou Road Station"
-   }
-  },
-  "tj-b": {
-   "name": "Five Avenues to Xiaobailou · Villa light trees",
+  "tj-d": {
+   "name": "Around Binjiang Avenue and Golden Street",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "Minyuan Square",
-    "how": "Metro Line 1, Xiaobailou Station"
+    "name": "Binjiang Avenue at Nanjing Road",
+    "how": "Metro Lines 1/3, Yingkoudao Station"
    }
   },
-  "tj-c": {
-   "name": "Both banks of the Haihe · Lights to Jinwan",
-   "fit": "Lots indoors · easy to rest",
-   "start": {
-    "name": "Riverside 66",
-    "how": "Bus stop at the east end of Shizilin Bridge"
-   }
-  },
-  "xa-a": {
-   "name": "South Gate · An old street between two big trees",
-   "fit": "Shop as you stroll",
-   "start": {
-    "name": "SKP Xi'an",
-    "how": "Metro Line 2, Yongningmen Station, Exit C"
-   }
-  },
-  "xa-b": {
-   "name": "East Street · Old streets to People's Grand Hotel",
-   "fit": "A longer walk · fine over two days",
-   "start": {
-    "name": "Zhongda International (South Street)",
-    "how": "Metro Lines 2/6, Bell Tower Station"
-   }
-  },
-  "xa-c": {
-   "name": "South Chang'an Road · MixC twin trees",
+  "xa-d": {
+   "name": "Around the South Gate and South Street",
    "fit": "Shortest walk · good with kids and grandparents",
    "start": {
-    "name": "MixC World Xi'an",
-    "how": "Metro Line 2, TV Tower Station"
+    "name": "Defu Lane",
+    "how": "Metro Line 2, Yongningmen Station"
    }
   }
  }

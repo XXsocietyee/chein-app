@@ -118,6 +118,25 @@ class GamesLiveXmas1226(unittest.TestCase):
                 for r in c['routes']:
                     self.assertEqual(c['id'], city[r['topicId']], r['id'])
 
+    def test_the_list_before_the_ticket_is_the_one_the_ticket_holds(self):
+        catalog = json.loads(read('Resources/XmasHuntCatalog.json'))
+        routes = {r['topicId']: (c, r) for c in catalog['cities'] for r in c['routes']}
+        self.assertEqual(set(routes), {9920001 + index * 100 for index in range(17)})
+        city, route = routes[9920101]
+        self.assertEqual((city['id'], len(route['stops'])), ('hk', 3))
+        for c in catalog['cities']:
+            trees = {t['id'] for t in c['trees']}
+            self.assertEqual(trees, {stop for r in c['routes'] for stop in r['stops']}, c['id'])
+            texts = [c['en']] + [t['en'] for t in c['trees']] + [r['en'] for r in c['routes']] + [r['start']['en'] for r in c['routes']]
+            for text in texts:
+                self.assertTrue(text.get('name'))
+                self.assertIsNone(re.search(r'[\u4e00-\u9fff]', ' '.join(text.values())), text)
+        load = func(read('App/MPGap/XmasHunt/XmasHuntEntry.swift'), 'load')
+        self.assertIn('if XmasHuntTopics.isOld(remote), let own = bundled() { return own }', load)
+
+    def test_the_desk_question_waits_for_the_closing_menu(self):
+        self.assertIn('Task { await CheinSystemPopupGate.closed(); asksDesk = true }', read('App/PlayLiveStopHelp.swift'))
+
     def test_no_forbidden_word(self):
         self.assertNotIn('阿姨', self.xmas)
 

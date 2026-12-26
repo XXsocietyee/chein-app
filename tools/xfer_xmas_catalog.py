@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """圣诞寻树 catalogue for the app (xfer-20261207 wave 2).
 
-Converts the mini-program's generated picker data (chengyin `xfer/xmas`:
+Converts the mini-program's generated picker data (chengyin `master`:
 chengyinhub-xcx/subpackageJourney/data/xmas-tree-hunt.js, made by scripts/xmas/build-xmas-topics.js)
 into the app's `XmasHuntCatalog` JSON (Resources/XmasHuntCatalog.json). The same file is the OSS copy
 (`upload/xfer-20261207/xmas/catalog.json`) that the app prefers when it is reachable.
@@ -9,7 +9,7 @@ into the app's `XmasHuntCatalog` JSON (Resources/XmasHuntCatalog.json). The same
 Coordinates stay as the mini-program has them: mainland GCJ-02, Hong Kong / Macau WGS-84 (`"datum": "gcj02"`),
 which is what MapKit draws in each place. Usage:
   python3 tools/xfer_xmas_catalog.py <path to xmas-tree-hunt.js> [out.json]
-  git -C <chengyin> show xfer/xmas:chengyinhub-xcx/subpackageJourney/data/xmas-tree-hunt.js > /tmp/x.js
+  git -C <chengyin> show origin/master:chengyinhub-xcx/subpackageJourney/data/xmas-tree-hunt.js > /tmp/x.js
   python3 tools/xfer_xmas_catalog.py --en-only [catalog.json]   # re-merge the English overlays only
 
 English (cloud-1209 xmas-en): the mini-program data is Chinese only, so the English text lives in the sidecar
@@ -77,7 +77,7 @@ for c in data['cities']:
     routes = []
     for r in c['routes']:
         line = r.get('line') or []
-        first = line[0] if line else [c['trees'][r['stops'][0]]['lng'], c['trees'][r['stops'][0]]['lat']]
+        first = r.get('start') or (line[0] if line else [c['trees'][r['stops'][0]]['lng'], c['trees'][r['stops'][0]]['lat']])
         routes.append({k: v for k, v in {
             'id': r['id'], 'name': r['name'], 'km': r['km'], 'mins': r['mins'], 'storyMins': r.get('story'),
             'colour': r.get('colour'), 'fit': r.get('fit') or None,
