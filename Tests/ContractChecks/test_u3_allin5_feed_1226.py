@@ -97,6 +97,7 @@ class FollowTests(unittest.TestCase):
         src = read(LIVE)
         follow = body(src, "func l01FollowAuthor(memberID: Int)")
         self.assertIn("coordinator.prepare(.toggleFollow", follow)
+        self.assertIn("followsAuthor: post.isFollowTheUser.map { $0 != 0 }", src)
         self.assertIn("review.snapshot.profile?.isFollowed == true", follow)
         self.assertIn("coordinator.refusal(target: target)", follow)
         self.assertIn("return .unconfirmed", follow)

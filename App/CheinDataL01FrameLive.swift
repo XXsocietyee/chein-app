@@ -146,8 +146,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return .rows(rows, hasMore: page.hasMore && page.nextCursor != nil)
     }
 
+    /// `isFollowTheUser`: the list paints 「+」 only for a literal 0 (nil: the server did not say).
     private static func feedRow(_ post: SquarePost, viewer: Int?) -> L01FeedRow {
-        L01FeedRow(post: livePost(post, viewer: viewer))
+        L01FeedRow(post: livePost(post, viewer: viewer), followsAuthor: post.isFollowTheUser.map { $0 != 0 })
     }
 
     private func readLane(_ lane: L01FeedLanes.Lane, session: AppSession, viewer: Int?) async -> FeedLaneRead {
