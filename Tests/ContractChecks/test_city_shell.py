@@ -78,7 +78,8 @@ class CityShell(unittest.TestCase):
         self.assertIn('hide(entry.web)', cover)
         self.assertIn('pause(entry.web)', cover)
         uncover = body(code(KEEPER), 'func uncover()')
-        self.assertIn('L19GamePause.resumeCall', uncover)
+        self.assertIn('goOn(entry.web)', uncover)
+        self.assertIn('L19GamePause.resumeCall', body(code(KEEPER), 'private func goOn('))
         self.assertIn('show(entry.web)', uncover)
 
     def test_the_game_is_never_rebuilt_for_the_channel(self):
@@ -195,6 +196,20 @@ class CityShell(unittest.TestCase):
         self.assertNotIn('monopoly', applies)
         self.assertNotIn('city-fog', applies)
 
+    def test_the_sample_phones_bars_stay_hidden_when_the_phone_is_turned(self):
+        bars = code('CheinUI/Sources/L19Games/L19GameBars.swift')
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        names = re.search(r'static let hidden = "([^"]+)"', bars).group(1)
+        # the game's own rule, which stops at 520 px
+        self.assertRegex(game, r'@media \(pointer:coarse\) and \(max-width:520px\)\{\s*' + re.escape(names) + r'\{visibility:hidden\}')
+        self.assertIn('visibility:hidden!important', bars)
+        self.assertIn('L19GameBars.shim', body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func attach('))
+
+    def test_voiceover_reads_the_back_button_before_the_game(self):
+        frame = body(code(SHELL), 'private var frame: some View')
+        self.assertRegex(frame, r'\.accessibilityElement\(children: \.contain\)\s*\.accessibilitySortPriority\(-1\)')
+        self.assertLess(frame.index('.accessibilitySortPriority(-1)'), frame.index('L19RunClose('))
+
     def test_the_channel_button_takes_the_place_of_the_games_own(self):
         column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
         for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96\n']:
@@ -220,7 +235,8 @@ class CityShell(unittest.TestCase):
     def test_a_page_that_loads_behind_the_channel_is_paused(self):
         finish = body(code(SHELL), 'func webView(_ webView: WKWebView, didFinish')
         self.assertIn('L19GameKeeper.shared.loaded(webView)', finish)
-        self.assertIn('entry.covered', body(code(KEEPER), 'func loaded('))
+        self.assertIn('!runs(entry)', body(code(KEEPER), 'func loaded('))
+        self.assertIn('covered: entry.covered', body(code(KEEPER), 'private func runs('))
 
     def test_the_button_puts_nothing_into_the_page(self):
         for word in ['evaluateJavaScript', 'WKUserScript', 'loadFileURL', 'proto/games']:
