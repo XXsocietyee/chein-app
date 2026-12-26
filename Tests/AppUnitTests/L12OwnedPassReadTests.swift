@@ -102,4 +102,19 @@ import L12Passes
         // A theme that does not match the owner is no theme id.
         XCTAssertNil(L12PassesLive.characterTopic(try registration(member: 5, owner: 77, topic: 78), viewerID: 5))
     }
+
+    /// u3-allin11 orderwords: participation-list carries the order page's finer word (`historyTagKey`), so an expired
+    /// unpaid order reads 已过期, a host-cancelled event 活动已取消 and a refund under review 退款审核中, as on order-list.
+    func testParticipationStateCodeIsTheOrderWord() throws {
+        func code(_ json: String) throws -> String {
+            let record = try JSONDecoder().decode(ParticipationRecord.self, from: Data(json.utf8))
+            let now = Date(timeIntervalSince1970: 1_797_084_000)
+            return L12PassesLive.recordStateCode(record, code: record.listState(now: now), now: now)
+        }
+        XCTAssertEqual(try code(#"{"id":71,"ownerType":2,"ownerId":7,"registrationStatus":4,"paymentStatus":0,"cmsActivity":{"id":7,"name":"A"}}"#), "expired")
+        XCTAssertEqual(try code(#"{"id":72,"ownerType":2,"ownerId":7,"registrationStatus":3,"paymentStatus":0,"cmsActivity":{"id":7,"name":"A"}}"#), "cancelled")
+        XCTAssertEqual(try code(#"{"id":73,"ownerType":2,"ownerId":7,"registrationStatus":2,"paymentStatus":2,"cmsActivity":{"id":7,"name":"A","cancelTime":"2026-12-10 10:00:00"}}"#), "activityCancelled")
+        XCTAssertEqual(try code(#"{"id":74,"ownerType":2,"ownerId":7,"registrationStatus":2,"paymentStatus":2,"refundApplication":{"status":0,"payoutStatus":5,"refundAmount":20},"cmsActivity":{"id":7,"name":"A"}}"#), "refundReview")
+        XCTAssertEqual(try code(#"{"id":75,"ownerType":2,"ownerId":7,"registrationStatus":99,"cmsActivity":{"id":7,"name":"A"}}"#), "unknown")
+    }
 }
