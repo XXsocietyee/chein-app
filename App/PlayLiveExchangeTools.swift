@@ -58,6 +58,24 @@ extension PlayLiveTools {
         if case .activity(let id) = run.scope { activityID = id }
         return session.characterCardReadback(topicID: topicID, activityID: activityID, scope: run.scope)
     }
+
+    // MARK: 联系主办 / 联系商家
+
+    /// Only while the server gives a number for this run. The server says whose it is: the host's, or the shop's of the
+    /// current stop. The number itself is never shown.
+    func contactTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard let contact = run.exchange.contact else { return nil }
+        return L19LiveTool(id: .contact, title: Self.contactTitle(contact),
+                           subtitle: contact.name.isEmpty ? nil : CheinCopy(zh: contact.name, en: contact.name), symbol: "phone")
+    }
+
+    func contactPage(_ run: PlayLiveToolsRun) -> AnyView? {
+        AnyView(PlayLiveContactPage(run: run.exchange))
+    }
+
+    static func contactTitle(_ contact: PlayContact) -> CheinCopy {
+        contact.merchant ? words("playTools.contact.merchant") : words("playTools.contact.host")
+    }
 }
 
 /// What these tools know about one run. `look` is called once per read of the play and asks again, because offers
@@ -67,6 +85,9 @@ extension PlayLiveTools {
     let team = PlayTeamBackpackPage()
     /// The session can open the plans of this run (its reads and its safe storage are there).
     private(set) var plansOpen = false
+    /// Who the player may call (`GET api/play/contact`). Nil when the server gives no number.
+    private(set) var contact: PlayContact?
+    @ObservationIgnored private var contactStop: Int?
     @ObservationIgnored private var tradeSeen = false
     @ObservationIgnored private var plansSeen = false
 
@@ -100,6 +121,9 @@ extension PlayLiveTools {
     /// Called while a view draws: nothing observed is written before the task runs.
     func look(session: AppSession, scope: PlaySessionScope, snapshot: PlaySnapshot) {
         let gap = PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: snapshot.result.topicID)
+        let stop = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID ?? 0
+        // As `PlayContactReader`: one read per current stop. Without a number it is asked again with the next read.
+        if stop != contactStop || contact == nil { Task { await readContact(gap, stop: stop) } }
         if case .activity(let activityID) = scope {
             Task {
                 await team.reload(gap)
@@ -107,6 +131,17 @@ extension PlayLiveTools {
                 plansOpen = session.playSharedPlanLifecycle(activityID: activityID, presentationCurrent: { true }) != nil
             }
         }
+    }
+
+    private func readContact(_ gap: PlayRuntimeGapProduction?, stop: Int) async {
+        // The shop of the stop before is not offered while the new one is asked for.
+        if stop != contactStop { contact = nil }
+        contactStop = stop
+        guard let gap, let client = gap.client() else { return }
+        let answer = await PlayContact.read(client: client, scope: gap.scope, currentNodeID: stop)
+        guard contactStop == stop else { return }
+        // A text without a digit is no number to call.
+        contact = answer.flatMap { $0.phone.contains(where: \.isNumber) ? $0 : nil }
     }
 }
 
@@ -192,4 +227,28 @@ extension PlayLiveTools {
     }
 
     var body: some View { CharacterCardReadbackView(session: session, model: card) }
+}
+
+/// `PlayToolsContactSection`, the row of the old 游玩工具: it asks first, then hands the call to the phone.
+@MainActor private struct PlayLiveContactPage: View {
+    let run: PlayLiveExchangeRun
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        List {
+            if let contact = run.contact {
+                PlayToolsContactSection(contact: contact)
+            } else {
+                CYEmptyState(systemImage: "phone",
+                             verbatimTitle: CheinCopy(zh: "现在没有可以拨打的电话", en: "No number to call right now").text(lang))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("play.live.contact.none")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYColor.bgPage)
+        .navigationTitle(Text(verbatim: (run.contact.map { PlayLiveTools.contactTitle($0) } ?? CheinCopy(zh: "联系", en: "Contact")).text(lang)))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("play.live.contact")
+    }
 }

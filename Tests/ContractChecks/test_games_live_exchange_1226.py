@@ -62,6 +62,21 @@ class GamesLiveExchange1226(unittest.TestCase):
         self.assertIn('!PlayJournal.attributes(in: snapshot).isEmpty', tool)
         self.assertIn('Self.characterCard(session, run) != nil else { return nil }', tool)
 
+    def test_contact_is_the_row_of_the_old_tools_sheet(self):
+        old = read('App/MPGap/PlayRoam/PlayToolsAndLeadSheetView.swift')
+        self.assertIn('if let contact { PlayToolsContactSection(contact: contact) }', old)
+        self.assertEqual(old.count('URL(string: "tel:" + digits)'), 1)
+        self.assertIn('PlayResolvedConfirmSheet(', struct(old, 'PlayToolsContactSection'))
+        self.assertIn('PlayToolsContactSection(contact: contact)', struct(self.exchange, 'PlayLiveContactPage'))
+        self.assertIn('guard let contact = run.exchange.contact else { return nil }', func(self.exchange, 'contactTool'))
+        self.assertIn('PlayContact.read(client: client, scope: gap.scope, currentNodeID: stop)', self.exchange)
+
+    def test_the_number_is_not_shown_or_logged(self):
+        self.assertEqual(self.exchange.count('.phone'), 1)
+        self.assertIn('$0.phone.contains(where: \\.isNumber)', self.exchange)
+        for word in ['print(', 'Logger', 'os_log', 'NSLog', 'recordUsage', '"tel:']:
+            self.assertNotIn(word, self.exchange, word)
+
 
 if __name__ == '__main__':
     unittest.main()

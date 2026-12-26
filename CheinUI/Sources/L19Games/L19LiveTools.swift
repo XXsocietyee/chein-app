@@ -21,6 +21,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case character
     case record
     case leaderboard
+    /// 联系主办 / 联系商家.
+    case contact
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { self == .run }
