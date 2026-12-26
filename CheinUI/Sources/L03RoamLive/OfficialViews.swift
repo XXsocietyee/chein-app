@@ -288,16 +288,18 @@ struct OfficialRoutePage: View {
                     L03Skeleton(rows: 2, kind: .routeCards)
                 }
             } else if shown == "error" {
-                VStack(spacing: 0) {
-                    head
-                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
-                        mode = "loading"
-                        Task {
-                            if L03Wire.data != nil {
-                                await loadLive()
-                            } else {
-                                try? await Task.sleep(for: .milliseconds(700))
-                                mode = "normal"
+                L03StatePage {
+                    VStack(spacing: 0) {
+                        head
+                        L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
+                            mode = "loading"
+                            Task {
+                                if L03Wire.data != nil {
+                                    await loadLive()
+                                } else {
+                                    try? await Task.sleep(for: .milliseconds(700))
+                                    mode = "normal"
+                                }
                             }
                         }
                     }

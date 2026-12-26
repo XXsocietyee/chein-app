@@ -362,7 +362,7 @@ struct RoamNearbyPage: View {
         liveSeq += 1
         let seq = liveSeq
         failureReason = nil
-        // A reread keeps the list open (a sent or withdrawn request, 重试).
+        // A reread keeps the list open (a request was sent or withdrawn).
         let list = expanded
         mode = "loading"
         livePlaces = nil

@@ -102,5 +102,13 @@ class Official(unittest.TestCase):
         self.assertIn('nodes.isEmpty ? "—"', read("OfficialViews.swift"))
 
 
+class PlacePhoto(unittest.TestCase):
+    def test_a_refused_camera_is_not_cut_at_the_largest_text(self):
+        page = read("L03PlaceCapture.swift")
+        stage = part(page, "private var stage: some View {\n        if typeSize", "private var finder")
+        self.assertIn("finder.fixedSize(horizontal: false, vertical: true)", stage)
+        self.assertIn("finder.aspectRatio(4 / 5, contentMode: .fit)", stage)
+
+
 if __name__ == "__main__":
     unittest.main()
