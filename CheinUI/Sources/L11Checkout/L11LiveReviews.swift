@@ -266,7 +266,7 @@ struct L11LiveReviewSheet: View {
 
     private var photoGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(Array(photos.enumerated()), id: \.element.id) { (offset: Int, photo: L11ReviewPhoto) in
+            ForEach(Array(photos.enumerated()), id: \.element.id) { offset, photo in
                 L11LiveCover(url: photo.url)
                     .aspectRatio(1, contentMode: .fit)
                     .overlay { if photo.url == nil { ProgressView().tint(CheinPaper.ink2) } }

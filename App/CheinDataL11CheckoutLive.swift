@@ -332,20 +332,24 @@ final class L11CheckoutLive: L11CheckoutData {
 
     /// `memberTemplateList` rows with a title; the id opens `template-detail` only when it is a positive public id.
     static func plays(_ rows: [ActivityAssociatedPlay]) -> [L11LivePlay] {
-        rows.enumerated().compactMap { (index: Int, row: ActivityAssociatedPlay) -> L11LivePlay? in
-            guard let title = row.title else { return nil }
-            let minutes: Int? = row.durationMinutes.flatMap { $0 > 0 ? Int($0.rounded()) : nil }
-            return L11LivePlay(id: String(index), title: title, players: nonempty(row.playersValue), minutes: minutes,
-                               templateID: row.publicTemplateID.map { String($0) })
+        var out: [L11LivePlay] = []
+        for (index, row) in rows.enumerated() {
+            guard let title = row.title else { continue }
+            let minutes: Int? = row.durationMinutes.flatMap { (value: Double) -> Int? in value > 0 ? Int(value.rounded()) : nil }
+            out.append(L11LivePlay(id: String(index), title: title, players: nonempty(row.playersValue), minutes: minutes,
+                                   templateID: row.publicTemplateID.map { String($0) }))
         }
+        return out
     }
 
     /// The preview rows of `api/activity/info`; a blocked person's rows stay out (by name: the row has no member id).
     static func reviews(_ reviews: ActivityReviews, hides: (String?) -> Bool) -> [L11LiveReview] {
-        reviews.preview.enumerated().compactMap { (index: Int, row: ActivityReview) -> L11LiveReview? in
-            guard row.contents != nil || row.rating != nil, !hides(row.authorName) else { return nil }
-            return L11LiveReview(id: String(index), author: row.authorName, when: row.createTime, rating: row.rating, text: row.contents)
+        var out: [L11LiveReview] = []
+        for (index, row) in reviews.preview.enumerated() {
+            guard row.contents != nil || row.rating != nil, !hides(row.authorName) else { continue }
+            out.append(L11LiveReview(id: String(index), author: row.authorName, when: row.createTime, rating: row.rating, text: row.contents))
         }
+        return out
     }
 
     /// QA-489, MP scene-play-activity-detail `isOwner`: the host never signs up to the own event. Nil for everyone else,

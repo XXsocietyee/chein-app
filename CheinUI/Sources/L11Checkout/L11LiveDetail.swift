@@ -237,6 +237,13 @@ struct L11LiveDetailPage: View {
         return { open(L11Dest("member-profile", params: ["id": member])) }
     }
 
+    /// 退款进度 for a viewer who signed up to the cancelled event; nil for anyone else.
+    private func ordersOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard value.hasOwnOrder else { return nil }
+        let open = go
+        return { open(L11Dest("order-list")) }
+    }
+
     /// 写评价 (MP `openComment`): signed out it signs in first; nil while the app offers no writer for this route.
     private func reviewOpener(_ value: L11LiveActivity) -> (() -> Void)? {
         guard data.reviewWriteOpen(activityID: value.id) else { return nil }
@@ -441,7 +448,7 @@ struct L11LiveDetailPage: View {
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                     .hostOpens(hostOpener(value))
-                    .ordersOpen(value.hasOwnOrder ? { openOrders() } : nil)
+                    .ordersOpen(ordersOpener(value))
                     .playsOpen({ (templateID: String) -> Void in go(L11Dest("template-detail", params: ["id": "live-" + templateID])) })
                     .reviewWrites(reviewOpener(value))
                 if cancelOpen, value.action == .hostCancel {
@@ -739,7 +746,7 @@ struct L11LiveActivityBody: View {
                 // HTML zzz-r2-1219f.js :107: 玩法, each row opens its template.
                 CheinPaperSection(t("玩法", "Play"))
                 CheinPaperList {
-                    ForEach(Array(activity.plays.enumerated()), id: \.element.id) { (index: Int, play: L11LivePlay) in
+                    ForEach(Array(activity.plays.enumerated()), id: \.element.id) { index, play in
                         CheinPaperRow(play.title, subtitle: playMeta(play), chevron: play.templateID != nil && openPlay != nil,
                                       separator: index == 0 ? nil : 70, titleWeight: .semibold, action: playAction(play)) {
                             CheinPaperLeadIcon("square.grid.2x2")
