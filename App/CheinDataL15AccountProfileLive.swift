@@ -225,6 +225,13 @@ import SwiftUI
 
     private func sendProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
+        if session.profileEditCoordinator.isLocked {
+            // 重试保存 after an unknown answer: only a fresh read can tell. If it shows the save, that one is done (with
+            // its photos), and what was typed since is saved now.
+            _ = await session.profileEditCoordinator.load()
+            guard !session.profileEditCoordinator.isLocked else { return .unknown }
+            retireMedia()
+        }
         if let model = media, mediaAccountID == accountID, !model.draft.stagedUploads.isEmpty {
             return await saveWithPhotos(model: model, name: name, intro: intro, preferenceIDs: preferenceIDs)
         }
