@@ -43,3 +43,15 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(refused.lowerBound < generic.lowerBound)
     #expect(save[refused.upperBound..<generic.lowerBound].contains("askPhotos = true"))
 }
+
+/// 月度回顾 and 那年今日: the server may send no title; the card still says what it is.
+@MainActor @Test func recordsWithoutATitleAreStillNamed() throws {
+    let named = L04LiveMemory(id: "1", topicID: "7", title: "外滩夜行", completedAt: "2025-12-26 14:00", yearsAgo: 1)
+    #expect(AnniversaryPage.title(named).zh == "外滩夜行")
+    for title in [nil, ""] {
+        let bare = L04LiveMemory(id: "2", topicID: "7", title: title, completedAt: "2025-12-26 14:00", yearsAgo: 1)
+        #expect(AnniversaryPage.title(bare).zh == "这条路线")
+    }
+    let items = try l04Source("ToolsPages.swift", from: "private var items: [(String, CheinCopy)]", to: "private var rows: some View")
+    #expect(items.contains("row.title.isEmpty ? kindCopy.text(lang) : row.title"))
+}

@@ -317,7 +317,8 @@ struct MonthlyPage: View {
                 // `.§mrrow`: the day reads `12/18`, not the full yyyy-MM-dd.
                 let parts = row.day.split(separator: "-")
                 let day = parts.count == 3 ? "\(parts[1])/\(parts[2])" : row.day
-                return (row.title, L04Copy.c("\(day) · \(kindCopy.zh)", "\(day) · \(kindCopy.en)"))
+                // A record without a title of its own is named by its kind, never an empty line.
+                return (row.title.isEmpty ? kindCopy.text(lang) : row.title, L04Copy.c("\(day) · \(kindCopy.zh)", "\(day) · \(kindCopy.en)"))
             }
         }
         switch kind {
@@ -1133,6 +1134,12 @@ struct AnniversaryPage: View {
         }
     }
 
+    /// A route without a title (missing or empty) is 这条路线, never an empty line.
+    static func title(_ item: L04LiveMemory) -> CheinCopy {
+        guard let title = item.title, !title.isEmpty else { return L04Copy.c("这条路线", "This route") }
+        return CheinCopy(zh: title, en: title)
+    }
+
     private func liveLine(_ item: L04LiveMemory) -> CheinCopy {
         L04Copy.c("\(item.completedAt) \(L04Copy.completedWord.zh)", "\(item.completedAt) \(L04Copy.completedWord.en)")
     }
@@ -1190,7 +1197,7 @@ struct AnniversaryPage: View {
                     ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
                         memory(
                             item.yearsAgo,
-                            item.title.map { CheinCopy(zh: $0, en: $0) } ?? L04Copy.c("这条路线", "This route"),
+                            Self.title(item),
                             "",
                             "",
                             line: liveLine(item),
