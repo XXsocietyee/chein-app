@@ -10,11 +10,17 @@ import SwiftUI
 public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
+    /// 旅程手记: the run's stops and their stories.
+    case journal
+    /// 入场码 of the registration the play was opened from; the sheet draws it only while the link named one.
+    case entryCode
     case team
     case lead
     case trail
     /// 树册 of a Christmas hunt.
     case treeBook
+    /// 人物表 of a play with a cast.
+    case cast
     case clues
     /// 案件册, only for a run whose casebook holds something.
     case casebook
@@ -40,9 +46,11 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case contact
     /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
     case xmasCard
+    /// 背景音乐: a switch in the list, no page.
+    case music
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
-    var leads: Bool { self == .run }
+    var leads: Bool { [.run, .journal, .entryCode].contains(self) }
 }
 
 /// One row of the tools sheet.
@@ -53,12 +61,15 @@ public struct L19LiveTool: Identifiable, Hashable, Sendable {
     public let subtitle: CheinCopy?
     /// SF Symbol.
     public let symbol: String
+    /// Set for a switch (`L19GamesData.l19SetTool`); nil for a row that pushes its page.
+    public let isOn: Bool?
 
-    public init(id: L19LiveToolID, title: CheinCopy, subtitle: CheinCopy? = nil, symbol: String) {
+    public init(id: L19LiveToolID, title: CheinCopy, subtitle: CheinCopy? = nil, symbol: String, isOn: Bool? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.symbol = symbol
+        self.isOn = isOn
     }
 }
 
@@ -82,13 +93,18 @@ enum L19LiveToolsCopy {
 @MainActor
 enum L19LiveTools {
     /// The run's tools now. Read inside a view's body, so a tool that appears or goes while the page is up redraws it.
-    static func tools(_ scope: L19PlayScope?) -> [L19LiveTool] {
+    /// 入场码 is the code of one registration, so it goes when the play was opened without one.
+    static func tools(_ scope: L19PlayScope?, registration: Int?) -> [L19LiveTool] {
         guard let scope else { return [] }
-        return CheinData.resolve(L19GamesData.self)?.l19Tools(scope: scope) ?? []
+        return CheinData.resolve(L19GamesData.self)?.l19Tools(scope: scope).filter { $0.id != .entryCode || registration != nil } ?? []
     }
 
     static func page(_ scope: L19PlayScope, _ tool: L19LiveToolID) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19ToolPage(scope: scope, tool: tool)
+    }
+
+    static func set(_ scope: L19PlayScope, _ tool: L19LiveToolID, on: Bool) {
+        CheinData.resolve(L19GamesData.self)?.l19SetTool(scope: scope, tool: tool, on: on)
     }
 }
 
@@ -173,13 +189,16 @@ struct L19LiveToolsSheet: View {
     let title: String
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l19PlayRegistration) private var registration
 
     var body: some View {
-        let tools = L19LiveTools.tools(scope)
+        let tools = L19LiveTools.tools(scope, registration: registration)
         CheinNavigationRoot {
             List {
                 group(tools.filter { $0.id.leads })
-                group(tools.filter { !$0.id.leads })
+                group(tools.filter { !$0.id.leads && $0.isOn == nil })
+                // The design's last group: the switches.
+                group(tools.filter { $0.isOn != nil })
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
@@ -209,8 +228,17 @@ struct L19LiveToolsSheet: View {
         if !tools.isEmpty {
             Section {
                 ForEach(tools) { tool in
-                    NavigationLink(value: tool.id) { L19LiveToolRow(tool: tool) }
-                        .accessibilityIdentifier("play.live.tool.\(tool.id.rawValue)")
+                    Group {
+                        if let isOn = tool.isOn {
+                            Toggle(isOn: Binding(get: { isOn }, set: { L19LiveTools.set(scope, tool.id, on: $0) })) {
+                                L19LiveToolRow(tool: tool)
+                            }
+                            .toggleStyle(.chein)
+                        } else {
+                            NavigationLink(value: tool.id) { L19LiveToolRow(tool: tool) }
+                        }
+                    }
+                    .accessibilityIdentifier("play.live.tool.\(tool.id.rawValue)")
                 }
             }
             .listRowBackground(CheinColor.raised)

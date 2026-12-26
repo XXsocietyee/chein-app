@@ -1181,7 +1181,8 @@ struct L02Square: View {
             return
         }
         guard let id = livePost?.authorID, let safety = CheinSafety.data else {
-            if livePost != nil {
+            // As the report above (QA-166): only a preview may claim a block that no server confirmed.
+            if livePost != nil || !CheinData.samplesAllowed {
                 buzz(.warning)
                 say(writeFailure(.failed(message: "")))
                 return

@@ -1,5 +1,6 @@
 import Foundation
 import CheinRoute
+import L06Messages
 
 /// Community post writes for the CheinUI lanes (帖文 feed, post-detail), over the same writers the old Square screens use:
 /// like and comment through `socialActionCoordinator.sendImmediately` (the community writer, `api/v1/community/posts/{id}/actions`
@@ -75,8 +76,10 @@ final class CheinCommunityLive: CheinCommunityData {
         let comment: SquareComment
         do {
             post = try await session.squareReader.squareDetail(route: route)
-            let page: SquareCommentPage = try await session.squareReader.squareComments(route: route, pageNumber: 1)
-            guard let found = page.items.first(where: { $0.id == commentID }) else { return .failed(message: nil) }
+            // The comment may sit on a later page of the replies (post-detail reads them page by page).
+            guard let found = try await Self.findComment(commentID, route: route, reader: session.squareReader) else {
+                return .failed(message: nil)
+            }
             comment = found
         } catch {
             return .failed(message: nil)
@@ -135,6 +138,18 @@ final class CheinCommunityLive: CheinCommunityData {
         }
     }
 
+    /// The comment with its current version, page by page until the server has no further page.
+    private static func findComment(_ commentID: Int, route: SquareContentRoute, reader: any SquareReading) async throws -> SquareComment? {
+        var pageNumber: Int = 1
+        while pageNumber <= 100 {
+            let page: SquareCommentPage = try await reader.squareComments(route: route, pageNumber: pageNumber)
+            if let found = page.items.first(where: { $0.id == commentID }) { return found }
+            guard page.hasMore else { return nil }
+            pageNumber += 1
+        }
+        return nil
+    }
+
     private func send(_ command: SocialActionCommand, postID: Int) async -> CheinSafetyResult {
         await send(command, target: .post(postID), postID: postID)
     }
@@ -166,5 +181,57 @@ final class CheinCommunityLive: CheinCommunityData {
 enum CheinCommunityLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any CheinCommunityData).self, CheinCommunityLive(session: session))
+    }
+}
+
+/// post-detail's replies after the first page (MP square/detail `onReachBottom` → `getList(page_no + 1)`), read and kept
+/// by the rules of the first page in `L06MessagesLive.postDetail`: the same reader (an old-square post from 我的收藏
+/// through the saved list's own reader, GATE B2), deleted and empty comments left out, someone else's hidden ones too.
+extension CheinCommunityLive: L06PostReplyPaging {
+    func commentPage(postID: Int, community: Bool, page: Int) async -> L06LiveCommentPage? {
+        guard postID > 0, page > 1, let session else { return nil }
+        let route = SquareContentRoute(id: postID, generation: community ? .communityV1 : .legacySquare)
+        let reader: any SquareReading = Self.commentReader(for: route, session: session)
+        let read: SquareCommentPage
+        do {
+            read = try await reader.squareComments(route: route, pageNumber: page)
+        } catch {
+            return nil
+        }
+        let viewer: Int? = session.account?.id
+        let deletion: SquareDeletionCoordinator = SquarePlayerDeletionHost.coordinator(session)
+        var comments: [L06LiveComment] = []
+        for comment in read.items {
+            guard comment.lifecycle != "DELETED" else { continue }
+            guard comment.approvalState == "VISIBLE" || comment.memberID == viewer else { continue }
+            let body: String = comment.contents ?? ""
+            guard !body.isEmpty else { continue }
+            let own: Bool = viewer != nil && (viewer ?? 0) > 0 && comment.memberID == viewer
+            let deletable: Bool = own && Self.offersDelete(comment, postID: postID, deletion: deletion)
+            comments.append(L06LiveComment(id: comment.id, authorID: comment.memberID, authorName: comment.nickname ?? "",
+                                           body: body, when: comment.createTime,
+                                           likes: comment.likeCount, liked: comment.isLiked == 1,
+                                           parentID: comment.parentID, rootID: comment.rootID,
+                                           visible: comment.lifecycle == "PUBLISHED" && comment.approvalState == "VISIBLE",
+                                           mine: own, deletable: deletable))
+        }
+        return L06LiveCommentPage(comments: comments, hasMore: read.hasMore)
+    }
+
+    /// The first page's reader rule (`L06MessagesLive.reader(for:session:)`).
+    private static func commentReader(for route: SquareContentRoute, session: AppSession) -> any SquareReading {
+        guard route.generation == .legacySquare else { return session.squareReader }
+        let favorites: ProfileFavoritesReader = session.profileFavoritesReader
+        guard let selection = favorites.selectPost(route, renderedScope: favorites.scope) else { return session.squareReader }
+        return session.makeProfileFavoriteDetailReader(selection)
+    }
+
+    /// The first page's 删除 rule (`L06MessagesLive.offersDelete`, `SquareDeletionTarget(post:comment:)`): a versioned
+    /// community comment of this post whose target the deletion writer allows.
+    private static func offersDelete(_ comment: SquareComment, postID: Int, deletion: SquareDeletionCoordinator) -> Bool {
+        guard comment.generation == .communityV1, comment.lifecycle != "DELETED", let version = comment.version else { return false }
+        guard comment.communityPostID == nil || comment.communityPostID == postID else { return false }
+        let target: SquareDeletionTarget = .comment(postID: postID, commentID: comment.id, expectedVersion: version)
+        return deletion.isAllowed(target)
     }
 }

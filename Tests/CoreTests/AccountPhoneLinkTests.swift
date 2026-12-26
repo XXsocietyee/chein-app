@@ -193,6 +193,37 @@ private let masked = "138****8001"
         XCTAssertTrue(LaunchFeatureFlags.knownKeys.contains("accountLink"))
     }
 
+    func testTheTransportCheckAdmitsOnlyTheExactRequests() throws {
+        let api = try APIConfiguration(baseURL: URL(string: "https://api.example.com/gateway")!)
+        func make(_ path: String, _ fields: [(String, String)], token: String = "token-a") throws -> URLRequest {
+            try AccountPhoneLinkService.request(baseURL: api.baseURL, path: path, fields: fields, token: token)
+        }
+        let link = try make(AccountPhoneLinkContract.linkPath, [("phone", phone), ("code", "482913")])
+        let confirm = try make(AccountPhoneLinkContract.confirmPath, [("linkTicket", "one+time/ticket=")])
+        for request in [link, confirm] {
+            XCTAssertTrue(AccountPhoneLinkContract.accepts(request, configuration: api, token: "token-a"))
+            XCTAssertFalse(AccountPhoneLinkContract.accepts(request, configuration: api, token: "token-b"), "another session")
+            XCTAssertFalse(AccountPhoneLinkContract.accepts(request, configuration: api, token: nil))
+        }
+        func changed(_ request: URLRequest, _ change: (inout URLRequest) -> Void) -> URLRequest { var copy = request; change(&copy); return copy }
+        let refused: [(String, URLRequest)] = [
+            ("extra field", changed(link) { $0.httpBody = Data("phone=\(phone)&code=482913&member=9".utf8) }),
+            ("order", changed(link) { $0.httpBody = Data("code=482913&phone=\(phone)".utf8) }),
+            ("no code", changed(link) { $0.httpBody = Data("phone=\(phone)".utf8) }),
+            ("other encoding", changed(link) { $0.httpBody = Data("phone=%31\(phone.dropFirst())&code=482913".utf8) }),
+            ("no body", changed(link) { $0.httpBody = nil }), ("GET", changed(link) { $0.httpMethod = "GET" }),
+            ("query", changed(link) { $0.url = URL(string: link.url!.absoluteString + "?a=1") }),
+            ("host", changed(link) { $0.url = URL(string: "https://other.example.com/gateway/api/account/phone/link") }),
+            ("other route", changed(link) { $0.url = api.baseURL.appendingPathComponent("api/account/phone") }),
+            ("header", changed(link) { $0.setValue("1", forHTTPHeaderField: "X-Other") }),
+            ("ticket on the link", changed(confirm) { $0.url = link.url }),
+            ("+1", try make(AccountPhoneLinkContract.linkPath, [("phone", "+14155550132"), ("code", "482913")])),
+            ("short code", try make(AccountPhoneLinkContract.linkPath, [("phone", phone), ("code", "48")])),
+            ("empty ticket", try make(AccountPhoneLinkContract.confirmPath, [("linkTicket", "")]))
+        ]
+        for (label, request) in refused { XCTAssertFalse(AccountPhoneLinkContract.accepts(request, configuration: api, token: "token-a"), label) }
+    }
+
     func testTheFlagIsOffUnlessTheServerSendsAnExactTrue() throws {
         func on(_ json: String) throws -> Bool { try LaunchFeatureFlags.decode(Data(json.utf8)).isOn(AccountPhoneLinkContract.featureFlagKey) }
         XCTAssertFalse(LaunchFeatureFlags.allOff.isOn(AccountPhoneLinkContract.featureFlagKey))

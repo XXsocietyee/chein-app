@@ -15,9 +15,20 @@ class TopicReviewChecks(unittest.TestCase):
         self.assertIn('public let reviews: TopicReviews', model)
         self.assertIn('reviews = try TopicReviews(from: decoder)', model)
         view = self.read('App/TopicDetailView.swift')
-        self.assertEqual(view.count('TopicReviewsContent(reviews: value.reviews)'), 2)  # R9-PC-BN-4: tappable empty card + plain list
-        self.assertLess(view.index('Section("topic.comments")'), view.index('TopicReviewsContent('))
-        self.assertIn('Button("context.review.title") { asSignedIn { showsReview = true } }', view)  # native r2: system button
+        # ca5d68c11 (MP card layout): TopicReviewsContent was inlined into reviewsSectionCard. The card is still
+        # titled topic.comments, reads only the loaded detail's reviews, and holds the tappable empty card and the list.
+        self.assertEqual(view.count('reviewsSectionCard(value)'), 1)
+        card = view.split('private func reviewsSectionCard(_ value: TopicDetail) -> some View {', 1)[1].split('\n    private func ', 1)[0]
+        self.assertTrue(card.lstrip().startswith('let reviews = value.reviews\n        return CYGroupedSectionCard("topic.comments") {'), card[:200])
+        empty = card.split('if reviews.preview.isEmpty {', 1)[1].split('} else {\n                    Text("topic.reviews.previewUnavailable")', 1)[0]
+        self.assertIn('if reviews.hasConfirmedNoReviews {\n                    Button { asSignedIn { showsReview = true } } label: {', empty)  # R9-PC-BN-4: tappable empty card
+        self.assertIn('.accessibilityIdentifier("topic.reviews.empty")', empty)
+        self.assertIn('ForEach(Array(reviews.preview.enumerated()), id: \.offset)', card)  # plain list
+        self.assertNotIn('reader.', card)
+        self.assertNotIn('await ', card.split('if let total = reviews.commentCount', 1)[0])
+        header = view.split('private func topicReviewSummaryHeader(_ reviews: TopicReviews) -> some View {', 1)[1].split('\n    private func ', 1)[0]
+        self.assertIn('Button { asSignedIn { showsReview = true } } label: {\n                // MP index.wxml:296 写评价.\n                Text("context.review.title")', header)
+        self.assertIn('.accessibilityLabel(Text("context.review.title"))', header)
         self.assertIn('ContextualReviewComposer(target: .topic(id)', view)
         self.assertNotIn('if value.comments.isEmpty', view)
         self.assertNotIn('if let rating = value.averageRating', view)

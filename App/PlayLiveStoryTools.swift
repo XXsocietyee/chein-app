@@ -142,3 +142,100 @@ struct PlayLiveCluesPage: View {
             }
     }
 }
+
+// MARK: 旅程手记 · 入场码 · 人物表 · 背景音乐 (play-session.js sheet `tools`)
+
+extension PlayLiveTools {
+    func journalTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard !PlayJournal.rows(in: snapshot).isEmpty || !PlayJournal.attributes(in: snapshot).isEmpty else { return nil }
+        return L19LiveTool(id: .journal, title: CheinCopy(zh: "旅程手记", en: "Journey notes"),
+                           subtitle: CheinCopy(zh: "路过的站和它们的故事", en: "Your stops and their stories"), symbol: "book")
+    }
+
+    /// The registration is the page's (`l19PlayRegistration`), so the sheet drops this row when the link named none.
+    func entryCodeTool() -> L19LiveTool? {
+        L19LiveTool(id: .entryCode, title: CheinCopy(zh: "入场码", en: "Entry code"), symbol: "qrcode")
+    }
+
+    /// Only a play whose read names a cast (MP `cast.on`).
+    func castTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard let config = run.runtime.flatMap({ CastRuntimeFacts(raw: $0.castPayload).config }), !config.cast.isEmpty else { return nil }
+        return L19LiveTool(id: .cast, title: CheinCopy(zh: "人物表", en: "Cast"),
+                           subtitle: CheinCopy(zh: "这条线上的人", en: "The people on this route"), symbol: "person.2")
+    }
+
+    /// Only a play whose own track this build may play: without one the switch would change nothing.
+    func musicTool(_ session: AppSession, _ run: PlayLiveToolsRun, _ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard PlayBackgroundMusic.playableURL(snapshot.result.topicAudioURL, approvedHosts: session.playKitArtworkHosts) != nil else { return nil }
+        return L19LiveTool(id: .music, title: CheinCopy(zh: "背景音乐", en: "Background music"),
+                           subtitle: CheinCopy(zh: "这条线自己的音乐", en: "This route's own music"), symbol: "music.note",
+                           isOn: PlaySoundSettings.shared.musicOn)
+    }
+}
+
+@MainActor struct PlayLiveJournalPage: View {
+    let model: PlayExperienceCoordinator
+
+    var body: some View {
+        PlayJournalListView(rows: model.snapshot.map(PlayJournal.rows(in:)) ?? [],
+                            attributes: model.snapshot.map(PlayJournal.attributes(in:)) ?? [])
+            .scrollContentBackground(.hidden)
+            .background(CYColor.bgPage)
+    }
+}
+
+/// The ticket wallet's own code page for the registration this play was opened from.
+@MainActor struct PlayLiveEntryCodePage: View {
+    let session: AppSession
+    @Environment(\.l19PlayRegistration) private var registration
+    /// Kept while the page is up: another coordinator would drop the code on screen.
+    @State private var model: VerificationCodeCoordinator?
+
+    var body: some View {
+        ZStack {
+            CYColor.bgPage.ignoresSafeArea()
+            if let model { VerificationCodeView(model: model) }
+        }
+        .onAppear {
+            guard model == nil, let registration else { return }
+            model = session.makeVerificationCodeCoordinator(target: .init(kind: .ticket, id: registration))
+        }
+    }
+}
+
+@MainActor struct PlayLiveCastPage: View {
+    let model: PlayExperienceCoordinator
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let facts = CastRuntimeFacts(raw: model.castPayload)
+        if let config = facts.config {
+            CastPlaybillView(config: config, profile: facts.profile, routeName: model.snapshot?.result.topicName, reopened: true) { dismiss() }
+                .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+    }
+}
+
+/// The play's own track under the live page, for as long as the page holds the run (`PlayExperienceView` does the same on
+/// its page). It follows 背景音乐 and goes down while a chapter's recording plays.
+@MainActor struct PlayLiveMusicHost: View {
+    @ObservedObject var session: AppSession
+    let scope: PlaySessionScope
+    /// Ends the music with the run, not with `onDisappear`, which also fires when a page is pushed over this one.
+    @StateObject private var lifetime = PlayBackgroundMusicLifetime()
+
+    var body: some View {
+        let runtime = session.playExperience(for: scope)
+        let url = runtime?.snapshot?.result.topicAudioURL
+        // Always there: a view that draws nothing would never run the task.
+        Color.clear
+            .task(id: PlayThemeMusicKey(url: url, enabled: PlaySoundSettings.shared.musicOn)) {
+                PlaySoundSettings.shared.sync(member: runtime?.soundMember)
+                // The page keeps its content while the play is read again, and so does the music.
+                if runtime?.phase == .loading, url == nil { return }
+                PlayBackgroundMusic.shared.startTheme(rawURL: url, enabled: PlaySoundSettings.shared.musicOn,
+                                                      approvedHosts: session.playKitArtworkHosts, owner: lifetime.id)
+            }
+            .onAppear { L19NarrationSound.changed = { PlayBackgroundMusic.shared.duck("chapterRecording", $0) } }
+    }
+}

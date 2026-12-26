@@ -395,6 +395,8 @@ public protocol L19GamesData: AnyObject {
     func l19Tools(scope: L19PlayScope) -> [L19LiveTool]
     /// A tool's own page, pushed in the tools sheet's stack; nil while the run cannot be opened.
     func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView?
+    /// The player moved a tool's switch (`L19LiveTool.isOn`).
+    func l19SetTool(scope: L19PlayScope, tool: L19LiveToolID, on: Bool)
     /// Shows nothing. Mounted behind the play page for as long as it holds this run, for reads and sharing that belong to
     /// the run and not to a tool's page; nil when the run needs none.
     func l19RunHost(scope: L19PlayScope) -> AnyView?
@@ -500,5 +502,6 @@ extension L19GamesData {
     public func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? { nil }
     public func l19Tools(scope: L19PlayScope) -> [L19LiveTool] { [] }
     public func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { nil }
+    public func l19SetTool(scope: L19PlayScope, tool: L19LiveToolID, on: Bool) {}
     public func l19RunHost(scope: L19PlayScope) -> AnyView? { nil }
 }

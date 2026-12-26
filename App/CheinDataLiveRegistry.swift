@@ -540,6 +540,7 @@ final class L11OrganizerLive: L11OrganizerData {
         case .notConfirmed?: return .applied(nil, seen: false)
         case .rejected(let message)?: return .refused(nonBlank(message))
         case .cancelled?: return .cancelled
+        case .notSent?: return .notSent
         case nil: return model.hasPendingIntent ? .unconfirmed : .notSent
         }
     }

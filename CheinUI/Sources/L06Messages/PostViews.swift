@@ -65,6 +65,12 @@ struct PostDetailView: View {
     @State private var liveCommentsOpen = false
     /// A live comment's like and reply: what is on its way to the server (a second tap on the same heart does nothing).
     @State private var commentWrites = L06CommentWrites()
+    /// Replies past the first page (MP square/detail `onReachBottom`): the next page to read, nil when none is left.
+    @State private var replyNextPage: Int?
+    @State private var replyPageLoading = false
+    @State private var replyPageFailed = false
+    /// A new read of the post starts the replies again: a next page still on its way for the old list is dropped.
+    @State private var replyPageToken = 0
     /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
     /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
     @State private var editor: L06EditorRequest?
@@ -142,6 +148,18 @@ struct PostDetailView: View {
     }
 
     private func stageShare() {
+        // 分享 from the ⋯ or hold menu: the system drops a sheet presented while that menu is still closing (QA-575).
+        if CheinSystemPopupGate.isBusy {
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
+                presentShare()
+            }
+            return
+        }
+        presentShare()
+    }
+
+    private func presentShare() {
         if livePost != nil {
             guard liveShare != nil else { return }
             liveSharing = true
@@ -487,8 +505,78 @@ struct PostDetailView: View {
                         .animation(CheinMotion.push.delay(Double(min(offset, 6)) * 0.05), value: appeared)
                         .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
+                replyPageFooter
             }
         }
+    }
+
+    /// The end of a live reply list with more on the server: reaching it reads the next page; a failed page keeps the
+    /// rows and offers 重试.
+    @ViewBuilder
+    private var replyPageFooter: some View {
+        if livePost != nil, replyNextPage != nil {
+            if replyPageLoading {
+                ProgressView()
+                    .tint(CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载更多回复", en: "Loading more replies").text(lang)))
+            } else if replyPageFailed {
+                L06PostStateBox(icon: nil, title: CheinCopy(zh: "更多回复没能加载", en: "Couldn't load more replies"),
+                                actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: { loadMoreReplies() })
+            } else {
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 1, maxHeight: 1)
+                    .onAppear { loadMoreReplies() }
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// The replies' next page through the community host (`L06PostReplyPaging`), appended under the rows already read.
+    /// One read at a time; a row already on the page is not added twice.
+    private func loadMoreReplies() {
+        guard let id = liveID, let page = replyNextPage, !replyPageLoading, let paging = replyPaging else { return }
+        replyPageLoading = true
+        replyPageFailed = false
+        let token: Int = replyPageToken
+        let versioned: Bool = context["generation"] != "legacy"
+        Task { @MainActor in
+            let read: L06LiveCommentPage? = await paging.commentPage(postID: id, community: versioned, page: page)
+            guard liveID == id, token == replyPageToken else { return }
+            replyPageLoading = false
+            guard let read else {
+                replyPageFailed = true
+                return
+            }
+            let rows: [ThreadReply] = Self.nextReplies(read.comments, after: replies)
+            replies.append(contentsOf: rows)
+            replyNextPage = Self.pageAfter(page, hasMore: read.hasMore)
+        }
+    }
+
+    /// The rows of a further page, numbered on after the rows already shown; a row already there is left out.
+    static func nextReplies(_ comments: [L06LiveComment], after shown: [ThreadReply]) -> [ThreadReply] {
+        let known: Set<String> = Set(shown.map(\.id))
+        let rows: [ThreadReply] = liveReplies(comments, startingAt: shown.count)
+        return rows.filter { !known.contains($0.id) }
+    }
+
+    /// The page to read next: nil when the server says there is none, or past the reader's last page (100).
+    static func pageAfter(_ page: Int, hasMore: Bool) -> Int? {
+        guard hasMore, page < 100 else { return nil }
+        return page + 1
+    }
+
+    /// The first read carries no "more" of its own: more is asked for only when the post counts more comments than
+    /// the first page brought.
+    static func firstNextPage(total: Int?, firstPage: Int) -> Int? {
+        guard let total, total > firstPage else { return nil }
+        return 2
+    }
+
+    private var replyPaging: (any L06PostReplyPaging)? {
+        guard livePost != nil else { return nil }
+        return community as? any L06PostReplyPaging
     }
 
     private func replyRow(_ reply: ThreadReply) -> some View {
@@ -1416,6 +1504,10 @@ struct PostDetailView: View {
             // A pull keeps the replies in place; a first read reveals them.
             if !keepShown { appeared = false }
             replies = rows
+            replyPageToken += 1
+            replyPageLoading = false
+            replyPageFailed = false
+            replyNextPage = Self.firstNextPage(total: detail.post.comments, firstPage: detail.comments.count)
             // The reply being answered is kept by its id; if a read dropped it, nothing is chosen.
             if let replyTarget, !rows.contains(where: { $0.id == replyTarget }) { self.replyTarget = nil }
             let next: String
@@ -1444,7 +1536,7 @@ struct PostDetailView: View {
     /// An answer to a comment (`parentId`, `rootId`) is kept as its own data on the comment's row (`answers`, oldest first)
     /// and drawn the way the approved page draws one (threads.js `replyOf`): a `↳ 名字：…` line under the comment's text.
     /// `text` stays the comment's own words. An answer whose comment is not on the page is a row of its own.
-    static func liveReplies(_ comments: [L06LiveComment]) -> [ThreadReply] {
+    static func liveReplies(_ comments: [L06LiveComment], startingAt start: Int = 0) -> [ThreadReply] {
         let shown: Set<Int> = Set(comments.filter { $0.parentID == nil }.map(\.id))
         var answers: [Int: [L06LiveComment]] = [:]
         var rowsOnly: [L06LiveComment] = []
@@ -1466,7 +1558,7 @@ struct PostDetailView: View {
             rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
                                     text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
                                     liked: comment.liked, authorID: "u\(comment.authorID)",
-                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible, answers: own,
+                                    age: (start + offset + 1) * 600, commentID: comment.id, visible: comment.visible, answers: own,
                                     mine: comment.mine, deletable: comment.deletable))
         }
         return rows
@@ -1921,24 +2013,25 @@ struct PostDetailView: View {
     /// 删除; someone else's 保存 / 复制链接 / 不感兴趣 / 屏蔽 / 举报 (samples), live 复制链接 / 屏蔽 / 举报. No entry twice.
     private func navMore() {
         if post.mine {
+            let deleteItem: L06MenuItem = L06MenuItem("删除", "Delete", destructive: true) {
+                if let liveID, livePost != nil {
+                    stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                        deleteLive(liveID)
+                    }
+                    return
+                }
+                stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                    posts?.remove(id: postID)
+                    session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
+                    withAnimation(CheinMotion.push) { phase = "empty" }
+                }
+            }
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
                 liveBookmarkItem,
                 session.copyLinkItem,
-                L06MenuItem("删除", "Delete", destructive: true) {
-                    if let liveID, livePost != nil {
-                        stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
-                            deleteLive(liveID)
-                        }
-                        return
-                    }
-                    stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
-                        posts?.remove(id: postID)
-                        session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
-                        withAnimation(CheinMotion.push) { phase = "empty" }
-                    }
-                }
+                offersPostDelete ? deleteItem : nil
             ].compactMap { $0 })
             return
         }
@@ -1958,6 +2051,13 @@ struct PostDetailView: View {
             L06MenuItem("屏蔽", "Block") { blockAuthor() },
             L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
         ].compactMap { $0 })
+    }
+
+    /// 删除 of one's own post. A live old-square post (`generation=legacy`) has none: `CheinCommunityData.delete` reads
+    /// and deletes the versioned community post with that id, so for an old-square post it could only fail, and the old
+    /// square's own `api/creativesquare/delete` is not admitted in Release.
+    private var offersPostDelete: Bool {
+        livePost == nil || context["generation"] != "legacy"
     }
 
     /// The viewer's ⋯ items. The viewer shows them itself, on the cover.
@@ -2004,6 +2104,14 @@ struct PostDetailView: View {
         if id == "me", let rootTab { rootTab("me", nil, nil); return }
         if CheinLink.to(id) == "post-compose" {
             session.bump(.selection)
+            // 编辑 / 引用 are menu rows: the editor sheet waits until that menu has left the screen (QA-575).
+            if CheinSystemPopupGate.isBusy {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    editor = L06EditorRequest(params: context ?? [:])
+                }
+                return
+            }
             editor = L06EditorRequest(params: context ?? [:])
             return
         }
@@ -2309,6 +2417,25 @@ public struct L06LivePostExtras: Sendable, Equatable {
         self.topicTitle = topicTitle
         self.topicCover = topicCover
     }
+}
+
+/// One further page of a live post's comments, by the first page's rules (deleted, empty and others' hidden ones left out).
+public struct L06LiveCommentPage: Sendable {
+    public let comments: [L06LiveComment]
+    /// The server has a page after this one.
+    public let hasMore: Bool
+
+    public init(comments: [L06LiveComment], hasMore: Bool) {
+        self.comments = comments
+        self.hasMore = hasMore
+    }
+}
+
+/// post-detail: the replies after the first page (MP square/detail `getList(page_no + 1)`), offered by the community host.
+@MainActor
+public protocol L06PostReplyPaging: AnyObject {
+    /// Page `page` (2 and on) of the post's comments; nil when it could not be read.
+    func commentPage(postID: Int, community: Bool, page: Int) async -> L06LiveCommentPage?
 }
 
 /// post-detail: the bookmark and the follow the old Square screen sends, offered by the host next to `L06MessagesData`.
