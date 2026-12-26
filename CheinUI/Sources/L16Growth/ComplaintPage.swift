@@ -161,6 +161,13 @@ struct ComplaintPage: View {
             : CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)")
     }
 
+    /// 继续投诉 opens the form: live only with an event to choose (without one it could never be sent), and not while
+    /// a complaint is being sent.
+    private var canFile: Bool { L16Live.data == nil || (!topics.isEmpty && phase != "submitting") }
+    private static func hasNote(_ row: ComplaintItem) -> Bool {
+        !row.note.zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missingField: String {
         if topic < 0 { return CheinCopy(zh: "先选择要投诉的活动", en: "Choose the event first").text(lang) }
@@ -318,11 +325,13 @@ struct ComplaintPage: View {
                 bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
             })
         }
-        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Follow up").text(lang)) {
-            historyItem = nil
-            didFinish = false
-            phase = "normal"
-        })
+        if canFile {
+            actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Follow up").text(lang)) {
+                historyItem = nil
+                didFinish = false
+                phase = "normal"
+            })
+        }
         return CheinActionsHost(
             row.topic.text(lang),
             actions: actions,
@@ -516,7 +525,9 @@ struct ComplaintPage: View {
 
     /// `.r5-item`: topic, then `● 已处理 · <处理说明 or 投诉内容>` on one line, chevron.
     private func historyRow(_ item: ComplaintItem) -> some View {
-        Button {
+        // A row with nothing to offer (no note to copy, no event left to complain about) only states.
+        let opens = canFile || Self.hasNote(item)
+        return Button {
             historyItem = item
         } label: {
             HStack(spacing: CheinRadius.s) {
@@ -529,10 +540,12 @@ struct ComplaintPage: View {
                     L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+                if opens {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             // Pictures 27: a note on two lines touched the card's edges; the row keeps 12 pt above and below.
             .padding(.vertical, CheinRadius.s)
@@ -541,8 +554,9 @@ struct ComplaintPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L16ComplRowPress())
+        .disabled(!opens)
         .l16Settle()
-        .accessibilityHint(Text(CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang)))
+        .accessibilityHint(Text(opens ? CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang) : ""))
         .cheinMenuSource()
     }
 

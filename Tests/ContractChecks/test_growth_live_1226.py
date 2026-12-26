@@ -45,6 +45,12 @@ class Complaint(unittest.TestCase):
         refused = self.page[self.page.index('case "no-permission":'):self.page.index('case "loading":\n')]
         self.assertIn("liveTick += 1", refused)
 
+    def test_follow_up_needs_an_event_to_choose(self) -> None:
+        self.assertIn("L16Live.data == nil || (!topics.isEmpty && phase != \"submitting\")", self.page)
+        menu = block(self.page, "private func historyMenu(")
+        self.assertRegex(menu, r"if canFile \{\s*actions\.append\(CheinPopupAction\(CheinCopy\(zh: \"对处理结果不满意，继续投诉\"")
+        self.assertIn("let opens = canFile || Self.hasNote(item)", self.page)
+
 
 if __name__ == "__main__":
     unittest.main()
