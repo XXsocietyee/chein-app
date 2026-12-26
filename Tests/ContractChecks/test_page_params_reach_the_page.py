@@ -79,6 +79,7 @@ COMPUTED = {
     ('L17Topics/Topics.swift', 'ticket-wallet'): {'focusId'},
     ('L17Topics/Topics.swift', 'pickup-teams'): {'clubId', 'id'},
     ('L19Games/L19FinishRecord.swift', 'journey-report'): PLAY,
+    ('L19Games/L19Model.swift', 'journey-report'): PLAY,
     ('L20Play/Explore.swift', 'citynode-code'): {'poiId'},
     ('L20Play/Explore.swift', 'journey-report'): PLAY,
     ('L20Play/Fid5Circle.swift', 'play-session'): {'topicId', 'registrationId', 'inviteCode'},
