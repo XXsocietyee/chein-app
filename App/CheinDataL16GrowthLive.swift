@@ -188,7 +188,8 @@ import L16Growth
                 case .notSynchronized: reward = .notSynced
                 }
                 return L16LiveInvitee(id: String(member.id), name: GrowthCenterFormatting.nonempty(member.nickname),
-                                      avatarURL: member.avatar, joinedAt: member.createdAt, reward: reward)
+                                      avatarURL: member.avatar,
+                                      joinedAt: CheinZone.wallText(member.createdAt, in: CheinZone.player), reward: reward)
             }
             let fetched = history.page.pageNumber * history.page.pageSize
             let hasMore: Bool
@@ -305,7 +306,7 @@ import L16Growth
             let items: [L16LiveAppeal] = rows.map { row in
                 L16LiveAppeal(id: row.id, kindKey: row.kind.rawValue, node: row.nodeID.map { Int($0) },
                               statusKey: row.status.rawValue, topicName: GrowthCenterFormatting.nonempty(row.title),
-                              created: row.createTime, sessionID: row.sessionID.map { String($0) })
+                              created: CheinZone.wallText(row.createTime, in: CheinZone.player), sessionID: row.sessionID.map { String($0) })
             }
             return .loaded(L16LiveAppeals(items: items, restricted: restricted))
         } catch is CancellationError {
