@@ -51,5 +51,14 @@ class RefusalKeepsOnlyAChineseSentenceTests(unittest.TestCase):
         self.assertEqual(result.count('reason(server) ??'), 2)
 
 
+class EntryCodeRefusalIsASentenceTests(unittest.TestCase):
+    """An entry-code refusal shows the server's text only when it is a sentence for people."""
+
+    def test_entry_code_filters_the_server_text(self):
+        code = body(read(LIVE), 'static func entryCode(from coordinator:', '// MARK: Coupons')
+        self.assertIn('L13LiveText.reason(message, chinese: true) ?? L13LiveText.codeFailed', code)
+        self.assertNotIn('message ?? L13LiveText.codeFailed', code)
+
+
 if __name__ == '__main__':
     unittest.main()

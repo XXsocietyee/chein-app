@@ -223,7 +223,8 @@ final class L13OrdersLive: L13OrdersData {
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
             switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
             case .alreadyUsed: return .alreadyUsed
-            case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)
+            // Only a sentence for people (Chinese, at most 80, no error words) is shown; anything else is our line.
+            case .retryable(let message): return .failed(message: L13LiveText.reason(message, chinese: true) ?? L13LiveText.codeFailed)
             }
         }
     }
