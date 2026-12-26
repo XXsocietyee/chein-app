@@ -391,7 +391,7 @@ struct OfficialInboxView: View {
                 case "loading":
                     L11Skeleton(kind: .list)
                 case "error":
-                    L11OpsError(title: CheinCopy(zh: "邀约加载失败", en: "Couldn’t load invitations"), detail: errorDetail) { retryLoad() }
+                    L11OpsError(title: CheinCopy(zh: "邀约加载失败", en: "Couldn’t load invites"), detail: errorDetail) { retryLoad() }
                 case "empty":
                     L11Status(seal: "约", title: CheinCopy(zh: "暂无待处理的活动职责", en: "No event roles to handle").text(lang))
                 case "no-access":
@@ -468,7 +468,7 @@ struct OfficialInboxView: View {
                 liveError = sentence
                 livePhase = "error"
             } else {
-                store.toast(L11ServerSentence.shown(sentence, lang, zh: "邀约加载失败", en: "Couldn’t load invitations"), haptic: .warning)
+                store.toast(L11ServerSentence.shown(sentence, lang, zh: "邀约加载失败", en: "Couldn’t load invites"), haptic: .warning)
             }
         }
     }
@@ -731,6 +731,7 @@ struct OfficialMineView: View {
     let store: L11Store
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown = ""
     @State private var confirm: L11Confirm?
     @State private var reach: L11Broadcast.ID?
@@ -761,7 +762,7 @@ struct OfficialMineView: View {
                 case "no-permission":
                     L11OpsNoAccess(title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access"))
                 case "error":
-                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts"), detail: errorDetail) {
+                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load what you published"), detail: errorDetail) {
                         if live != nil { Task { await load() } } else { shown = "normal" }
                     }
                 case "signed-out":
@@ -829,7 +830,7 @@ struct OfficialMineView: View {
                 liveError = sentence
                 livePhase = "error"
             } else {
-                store.toast(L11ServerSentence.shown(sentence, lang, zh: "发布记录加载失败", en: "Couldn’t load your posts"), haptic: .warning)
+                store.toast(L11ServerSentence.shown(sentence, lang, zh: "发布记录加载失败", en: "Couldn’t load what you published"), haptic: .warning)
             }
         }
     }
@@ -842,10 +843,14 @@ struct OfficialMineView: View {
         } else {
             L11OpsCard {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, event in
-                    CheinPaperRow(event.title, subtitle: event.meta.text(lang), separator: index == 0 ? nil : 72,
+                    // Largest text: the one-line status word joins the meta line instead of being cut at the trailing edge.
+                    CheinPaperRow(event.title, subtitle: rowLine(event.meta.text(lang), event.status.text(lang)),
+                                  separator: index == 0 ? nil : 72,
                                   action: { store.go("official-detail", params: ["id": String(event.id)]) },
                                   lead: { CheinPaperLeadIcon("calendar", tint: CheinPaper.ink, size: 44) }) {
-                        CheinPaperDot(event.status.text(lang), color: CheinPaper.ink3)
+                        if !typeSize.isAccessibilitySize {
+                            CheinPaperDot(event.status.text(lang), color: CheinPaper.ink3)
+                        }
                     }
                     // MP official-mine `_isV2`: the console entry under a contract-2 event; its publish-check decides.
                     if event.console, organizer != nil {
@@ -883,9 +888,15 @@ struct OfficialMineView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: notice.title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
                         Text(notice.line.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                        if typeSize.isAccessibilitySize {
+                            CheinPaperDot(notice.status.text(lang), tint: notice.sent ? CheinPaper.jade : CheinPaper.warn,
+                                          font: .chein(.footnote, weight: .medium))
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    CheinPaperDot(notice.status.text(lang), color: notice.sent ? CheinPaper.jade : CheinPaper.warn)
+                    if !typeSize.isAccessibilitySize {
+                        CheinPaperDot(notice.status.text(lang), color: notice.sent ? CheinPaper.jade : CheinPaper.warn)
+                    }
                 }
                 Text(verbatim: reachLine(notice, busy: busy)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -901,6 +912,11 @@ struct OfficialMineView: View {
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    /// The row's second line; at the largest text sizes it also carries the status word (see `liveEvents`).
+    private func rowLine(_ meta: String, _ status: String) -> String {
+        typeSize.isAccessibilitySize ? meta + "\n" + status : meta
     }
 
     private func reachLine(_ notice: L11OpsPublished.Notice, busy: Bool) -> String {
@@ -1591,6 +1607,7 @@ struct OfficialOrganizerLiveView: View {
     let data: any L11OrganizerData
     let rawID: String?
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @State private var phase = "loading"
     @State private var console: L11OrganizerConsole?
@@ -1684,11 +1701,15 @@ struct OfficialOrganizerLiveView: View {
         }
         let dot: CheinCopy = console.paused == true ? CheinCopy(zh: "已暂停", en: "Paused")
             : console.paused == false ? CheinCopy(zh: "正常运行", en: "Running") : CheinCopy(zh: "状态待确认", en: "Status unknown")
+        // Largest text: the one-line state word goes under the lifecycle line instead of being cut at the trailing edge.
+        let large = typeSize.isAccessibilitySize
         return L11OpsCard {
-            CheinPaperRow(title, subtitle: line, titleWeight: .semibold,
+            CheinPaperRow(title, subtitle: large ? dot.text(lang) + "\n" + line : line, titleWeight: .semibold,
                           action: { if let eventID { store.go("official-detail", params: ["id": String(eventID)]) } },
                           lead: { CheinPaperLeadIcon("calendar", size: 44) }) {
-                CheinPaperDot(dot.text(lang), color: console.paused == true ? CheinPaper.warn : console.paused == false ? CheinPaper.jade : CheinPaper.ink3)
+                if !large {
+                    CheinPaperDot(dot.text(lang), color: console.paused == true ? CheinPaper.warn : console.paused == false ? CheinPaper.jade : CheinPaper.ink3)
+                }
             }
         }
     }
