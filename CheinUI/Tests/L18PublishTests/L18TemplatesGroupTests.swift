@@ -14,6 +14,14 @@ import Testing
     #expect(!TopicMerchantApplyScreen.readsOnAppear(state: "error", live: true, loaded: false))
 }
 
+// A session that ends on 提交: signing in again keeps the typed 修改报名 form, and reads a new sign-up's target.
+@Test func merchantApplyKeepsAnEditedFormAfterSignIn() {
+    #expect(!TopicMerchantApplyScreen.readsAfterSignIn(state: "normal", live: true, editing: true, loaded: true))
+    #expect(TopicMerchantApplyScreen.readsAfterSignIn(state: "normal", live: true, editing: true, loaded: false))
+    #expect(TopicMerchantApplyScreen.readsAfterSignIn(state: "normal", live: true, editing: false, loaded: true))
+    #expect(!TopicMerchantApplyScreen.readsAfterSignIn(state: "normal", live: false, editing: false, loaded: false))
+}
+
 // topic-merchant-apply 可配合日期: a picked day goes out as the server's `yyyy-MM-dd` and reads back as the same day.
 @Test func merchantApplyDayWireRoundTrips() {
     #expect(L18TpmMonth.wire(20270105) == "2027-01-05")

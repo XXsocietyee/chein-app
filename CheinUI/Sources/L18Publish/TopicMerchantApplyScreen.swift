@@ -229,7 +229,10 @@ struct TopicMerchantApplyScreen: View {
         .cheinResumesAfterSignIn($signInResume) { next in
             live = next
             // Another account may have signed in: its own target is read (back from login nothing is read again).
-            if liveData != nil, state == "normal" { Task { @MainActor in await loadLive() } }
+            // A loaded 修改报名 form keeps what was typed; the server refuses another account's registration.
+            if Self.readsAfterSignIn(state: state, live: liveData != nil, editing: editing, loaded: liveTarget != nil) {
+                Task { @MainActor in await loadLive() }
+            }
         }
         .task(id: live) {
             guard live == "submitting" else { return }
@@ -1210,6 +1213,11 @@ struct TopicMerchantApplyScreen: View {
     /// The page reads its gate and target when it first appears, and again only while none is loaded.
     static func readsOnAppear(state: String, live: Bool, loaded: Bool) -> Bool {
         state == "normal" && live && !loaded
+    }
+
+    /// After a sign-in the target is read again, except over a loaded 修改报名 form: that read replaces its fields.
+    static func readsAfterSignIn(state: String, live: Bool, editing: Bool, loaded: Bool) -> Bool {
+        state == "normal" && live && !(editing && loaded)
     }
 
     private func goBack() {
