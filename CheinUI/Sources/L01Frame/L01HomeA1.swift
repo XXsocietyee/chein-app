@@ -93,7 +93,7 @@ struct HomePage: View {
         // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
         .task {
             guard !isSample else { return }
-            await model.load(city: cityName, lang: lang)
+            await model.appear(city: cityName, lang: lang, owner: source.account?.id)
         }
         .task {
             guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
@@ -102,13 +102,13 @@ struct HomePage: View {
         }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
-            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang) }
+            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang, owner: source.account?.id) }
         }
         // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
         // signs in, read them again instead of keeping the previous account's numbers.
-        .onChange(of: source.account?.id) { _, _ in
+        .onChange(of: source.account?.id) { _, owner in
             guard !isSample else { return }
-            Task { await model.load(city: cityName, lang: lang) }
+            Task { await model.load(city: cityName, lang: lang, owner: owner) }
         }
     }
 
@@ -614,7 +614,7 @@ struct HomePage: View {
         guard !isSample else { return }
         model.shownTab = feedTab
         // nil (cancelled or overtaken) says nothing.
-        if await model.refresh(city: cityName, lang: lang) == false { session.toast(L01HomeRefreshCopy.failed) }
+        if await model.refresh(city: cityName, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
     }
 
     private func retry() {
@@ -622,7 +622,7 @@ struct HomePage: View {
         if isSample {
             session.setState("home", "normal")
         } else {
-            Task { await model.load(city: cityName, lang: lang) }
+            Task { await model.load(city: cityName, lang: lang, owner: source.account?.id) }
         }
     }
 }
@@ -655,6 +655,9 @@ final class L01HomeModel {
     /// Counts the times `load` emptied the feeds: a feed page asked for before that never lands in the new lists, and
     /// does not keep the new read from starting.
     private var feedEpoch = 0
+    /// Whose counts and which city `content` holds.
+    private var shownOwner: Int?
+    private var shownCity: String?
     /// Where the page reads; the tests hand in a scripted provider.
     @ObservationIgnored private let source: @MainActor () -> (any L01FrameData)?
 
@@ -665,24 +668,43 @@ final class L01HomeModel {
     /// Pull to refresh (native behaviour 7): every part is read again while the page stays as it is. A read that fails
     /// keeps what is shown and answers false, so the page says 加载失败 once. From the error box it is a plain retry.
     /// nil: the read was cancelled or overtaken by a newer one (another city, page left); nothing is said then.
-    func refresh(city: String?, lang: CheinLang) async -> Bool? {
+    func refresh(city: String?, lang: CheinLang, owner: Int?) async -> Bool? {
         guard phase == "normal" else {
-            await load(city: city, lang: lang)
+            await load(city: city, lang: lang, owner: owner)
             return true
         }
-        return await load(city: city, lang: lang, keepShown: true)
+        return await load(city: city, lang: lang, owner: owner, keepShown: true)
+    }
+
+    /// The page is on screen (first time, or a page over it was closed). The same person's home of the same city stays
+    /// with its feeds, so the player finds the card again; only the sections and counts are read beside it.
+    func appear(city: String?, lang: CheinLang, owner: Int?) async {
+        guard phase == "normal", owner == shownOwner, city == shownCity else {
+            await load(city: city, lang: lang, owner: owner)
+            return
+        }
+        await load(city: city, lang: lang, owner: owner, keepShown: true, keepFeed: true)
+        if !feedRead[shownTab], !Task.isCancelled { await loadFeed(shownTab, more: false) }
     }
 
     /// `keepShown`: a pull to refresh; a section, count or the pass that did not come back keeps what was shown, and
     /// the feed of the tab shown when the feed part starts is replaced only by a page that came back.
+    /// `keepFeed`: the feeds are not read. `owner`: the signed-in account (nil for a guest); the counts and stamps of
+    /// another one leave the page at once.
     /// true: it came back; false: it failed; nil: cancelled or overtaken by a newer read.
     @discardableResult
-    func load(city: String?, lang: CheinLang, keepShown: Bool = false) async -> Bool? {
+    func load(city: String?, lang: CheinLang, owner: Int?, keepShown: Bool = false, keepFeed: Bool = false) async -> Bool? {
         generation &+= 1
         let mine = generation
         guard let data = source() else {
             phase = "error"
             return false
+        }
+        if owner != shownOwner {
+            shownOwner = owner
+            content.unread = nil
+            content.tickets = nil
+            content.pass = L01HomeContent.empty.pass
         }
         if content == .empty { phase = "loading" }
         // QA-197: on a signed-in cold launch the first reads can run before the session is ready (the provider answers
@@ -715,13 +737,15 @@ final class L01HomeModel {
         }()
         if keepShown {
             if failed { return false }
+            shownCity = city
             var sealsFailed = false
             if case .failed = sealsLoad { sealsFailed = true }
             content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
-            await refreshFeed(data: data, generation: mine)
+            if !keepFeed { await refreshFeed(data: data, generation: mine) }
             return true
         }
         content = next
+        shownCity = city
         phase = failed ? "error" : "normal"
         startFeedsOver()
         // The tab on screen reads (活动 stays selected over a reload); the other one when it is next shown.

@@ -40,7 +40,7 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
     @Test func anUnreadFeedIsNotAnEmptyOne() async {
         await scripted { data, model in
             #expect(model.feedRead == [false, false])
-            await model.load(city: nil, lang: .zh)
+            await model.load(city: nil, lang: .zh, owner: 7)
             // 主题 answered with nothing; 活动 was never asked.
             #expect(model.feeds[0].isEmpty && model.feedRead[0])
             #expect(!model.feedRead[1])
@@ -52,7 +52,7 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
         await scripted { data, model in
             data.feed = ["a1": page(["7"], more: false)]
             model.shownTab = 1
-            await model.load(city: nil, lang: .zh)
+            await model.load(city: nil, lang: .zh, owner: 7)
             #expect(data.asked == ["a1"])
             #expect(model.feeds[1].map(\.id) == ["7"])
         }
@@ -61,7 +61,7 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
     @Test func aPageOfKnownCardsReadsOnToTheNextOne() async {
         await scripted { data, model in
             data.feed = ["t1": page(["1", "2"], more: true), "t2": page(["2", "1"], more: true), "t3": page(["3"], more: false)]
-            await model.load(city: nil, lang: .zh)
+            await model.load(city: nil, lang: .zh, owner: 7)
             await model.loadFeed(0, more: true)
             #expect(data.asked == ["t1", "t2", "t3"])
             #expect(model.feeds[0].map(\.id) == ["1", "2", "3"])
@@ -72,12 +72,37 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
     @Test func aFailedFirstPageOffersARetryThatReadsItAgain() async {
         await scripted { data, model in
             data.feed = ["t1": .failed(message: "")]
-            await model.load(city: nil, lang: .zh)
+            await model.load(city: nil, lang: .zh, owner: 7)
             #expect(model.feedFailed[0] && !model.feedRead[0])
             data.feed = ["t1": page(["1"], more: false)]
             await model.retryFeed(0)
             #expect(!model.feedFailed[0])
             #expect(model.feeds[0].map(\.id) == ["1"])
+        }
+    }
+
+    @Test func comingBackKeepsTheFeedAndReadsTheCounts() async {
+        await scripted { data, model in
+            data.feed = ["t1": page(["1"], more: true), "t2": page(["2"], more: false)]
+            await model.load(city: "上海", lang: .zh, owner: 7)
+            await model.loadFeed(0, more: true)
+            data.counts = L01LiveHomeCounts(unread: 0, tickets: 1)
+            await model.appear(city: "上海", lang: .zh, owner: 7)
+            #expect(data.asked == ["t1", "t2"])
+            #expect(model.feeds[0].map(\.id) == ["1", "2"])
+            #expect(model.content.unread == 0 && model.content.tickets == 1)
+        }
+    }
+
+    @Test func anotherAccountNeverSeesTheCountsOfTheFirst() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.content.tickets == 2)
+            // The new person's counts could not be read: nothing of the old account stays.
+            data.counts = L01LiveHomeCounts(unread: nil, tickets: nil)
+            _ = await model.refresh(city: nil, lang: .zh, owner: 8)
+            #expect(model.content.unread == nil && model.content.tickets == nil)
+            #expect(!model.content.reco.isEmpty)
         }
     }
 }
