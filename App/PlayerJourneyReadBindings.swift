@@ -841,11 +841,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
         }
         if case .ready(let report) = phase {
             shareURL = PlayerJourneyShare.url(report: report, scope: scope, source: source, token: session)
-            let rankBefore = rank.scope
-            var rankMenu = rank
-            await installJourneyRankMenu(&rankMenu, scope: scope, source: source, session: session, settle: false)
-            rank = rankMenu
-            if rank.scope != rankBefore { loadRank() }
+            let menu = await journeyRankMenu(run: scope, source: source, session: session)
+            // On the board as it is now: one that answered, or another tab or period picked meanwhile, stays.
+            if rank.install(menu, settle: false) { loadRank() }
         }
         if case .ready(let report) = phase, !report.legacy, !teamsProbed {
             teamsProbed = true
@@ -1050,11 +1048,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
         }
         guard case .ready(let report) = phase else { return }
         shareURL = PlayerJourneyShare.url(report: report, scope: scope, source: source, token: session)
-        let rankBefore = rank.scope
-        var rankMenu = rank
-        await installJourneyRankMenu(&rankMenu, scope: scope, source: source, session: session, settle: true)
-        rank = rankMenu
-        if rank.scope != rankBefore { loadRank() }
+        let menu = await journeyRankMenu(run: scope, source: source, session: session)
+        // On the board as it is now: one that answered, or another tab or period picked meanwhile, stays.
+        if rank.install(menu, settle: true) { loadRank() }
         await loadFinishOffer(topicID: report.topicID ?? scope.topicID, session: session)
         // JSETTLE-3: a link without `topicName` reads it, so the overview and card do not fall back to 本局.
         // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name (once per page).
@@ -1172,9 +1168,9 @@ private extension JourneySeatsPhase {
 /// U08-05 / §23.4. Quest and world are `/api/rank/list` (quest needs the topic id; activity ids are not quest ids).
 /// Teams is `/api/orient/team/ranking` with owner type 1 topic / 2 activity. A member board inside one team
 /// (`team`, 队内) is offered for a team run per channels contract §5.
-/// JREPORT-3: choices `teamId` wins over the link. Settle keeps 全体 + 队内 and no 更多.
-private func installJourneyRankMenu(_ rank: inout JourneyRankState, scope: JourneyRunScope, source: JourneyLoopSource,
-                                    session: String, settle: Bool) async {
+/// JREPORT-3: choices `teamId` wins over the link.
+private func journeyRankMenu(run scope: JourneyRunScope, source: JourneyLoopSource,
+                             session: String) async -> (tabs: [JourneyRankScope], more: [JourneyRankScope]) {
     let activity = scope.activityID.flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
     let topic = scope.topicID.flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
     let choices: JourneyEnvelope?
@@ -1184,17 +1180,27 @@ private func installJourneyRankMenu(_ rank: inout JourneyRankState, scope: Journ
         choices = nil
     }
     let team = JourneyRankBoardContract.teamID(choicesJSON: choices?.dataJSON) ?? scope.teamID
-    let menu = PlayerJourneyProjection.rankMenu(scope, teamID: team)
-    let keepTeams = !settle && rank.tabs.contains { $0.kind == .teams }
-    var tabs = settle ? menu.tabs.filter { $0.kind == .quest || $0.kind == .team } : menu.tabs
-    if keepTeams, !tabs.contains(where: { $0.kind == .teams }) { tabs.append(JourneyRankScope(kind: .teams)) }
-    rank.tabs = tabs
-    rank.more = settle ? [] : menu.more
-    let shown = rank.tabs + rank.more
-    if let current = rank.scope, let match = shown.first(where: { $0.kind == current.kind }) {
-        rank.scope = match
-    } else {
-        rank.scope = shown.first
+    return PlayerJourneyProjection.rankMenu(scope, teamID: team)
+}
+
+extension JourneyRankState {
+    /// Puts the menu a read brought into the board. Only `tabs`, `more` and `scope` change, never `phase` or `period`:
+    /// the board may have answered during that read. True when another board is selected now, so it has to be read.
+    /// Settle keeps 全体 + 队内 and no 更多.
+    mutating func install(_ menu: (tabs: [JourneyRankScope], more: [JourneyRankScope]), settle: Bool) -> Bool {
+        let before = scope
+        let keepTeams = !settle && tabs.contains { $0.kind == .teams }
+        var next = settle ? menu.tabs.filter { $0.kind == .quest || $0.kind == .team } : menu.tabs
+        if keepTeams, !next.contains(where: { $0.kind == .teams }) { next.append(JourneyRankScope(kind: .teams)) }
+        tabs = next
+        more = settle ? [] : menu.more
+        let shown = tabs + more
+        if let current = before, let match = shown.first(where: { $0.kind == current.kind }) {
+            scope = match
+        } else {
+            scope = shown.first
+        }
+        return scope != before
     }
 }
 

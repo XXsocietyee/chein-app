@@ -231,6 +231,25 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(transport.asked.filter { $0 == "info-to-user" }.count, 2)
         XCTAssertEqual(transport.asked.filter { $0 == (try? JourneyPath.last(.choices)) }.count, 1)
     }
+
+    func testTheRankMenuNeverTouchesABoardThatAnswered() {
+        let quest = JourneyRankScope(kind: .quest, scopeID: "12")
+        let team = JourneyRankScope(kind: .team, scopeID: "7")
+        var state = JourneyRankState(tabs: [quest], more: [], scope: quest, period: .week, phase: .empty)
+        XCTAssertFalse(state.install((tabs: [quest, team], more: [JourneyRankScope(kind: .world)]), settle: true))
+        XCTAssertEqual(state.phase, .empty)
+        XCTAssertEqual(state.period, .week)
+        XCTAssertEqual(state.tabs, [quest, team])
+        XCTAssertEqual(state.more, [])
+        // The tab the player picked during the read stays; the choices' own team id is another board.
+        state.scope = JourneyRankScope(kind: .team, scopeID: "6")
+        XCTAssertTrue(state.install((tabs: [quest, team], more: []), settle: true))
+        XCTAssertEqual(state.scope, team)
+        // The report keeps the team-to-team tab that was found before.
+        state.tabs.append(JourneyRankScope(kind: .teams))
+        XCTAssertFalse(state.install((tabs: [quest, team], more: []), settle: false))
+        XCTAssertEqual(state.tabs.last?.kind, .teams)
+    }
 }
 
 /// The last part of a journey route's path, from the parity table itself.
