@@ -120,5 +120,14 @@ class MineIsLive(unittest.TestCase):
         self.assertIn('nonBlank(event.city) ?? "—"', mapping)
 
 
+class LinksOpenTheNativePages(unittest.TestCase):
+    def test_rows(self) -> None:
+        entry = read(ROOT / "App/MPParityDeepLinkEntry.swift")
+        rows = section(entry, "static let rows: [String: Row] = [", "\n    ]\n")
+        self.assertIn('"pages/activity/official-inbox/index": Row(page: "official-inbox"),', rows)
+        self.assertIn('"pages/activity/official-mine/index": Row(page: "official-mine"),', rows)
+        self.assertNotIn('"pages/activity/official-organizer/index"', rows)
+
+
 if __name__ == "__main__":
     unittest.main()
