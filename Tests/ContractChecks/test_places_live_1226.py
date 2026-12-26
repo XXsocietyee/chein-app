@@ -69,6 +69,15 @@ class PlaceDetail(unittest.TestCase):
             self.assertIn(words, app)
             self.assertIn(words, known)
 
+    def test_coming_back_keeps_the_place_and_offers_the_review(self):
+        page = read("CheinUI/Sources/L03RoamLive/POIDetailLiveView.swift")
+        load = part(page, "private func load() async {", "/// 查询当前状态")
+        self.assertIn("if case .failed = result, loadedPlace != nil { return }", load)
+        self.assertIn("if finishedNow { extras?.load() }", load)
+        shop = part(page, "private func loadMerchant() async {", "private func back()")
+        self.assertIn("if result == .failed, loadedMerchant?.id == id { return }", shop)
+        self.assertIn("if next == .done || next == .already { finished() }", read(self.PARTS))
+
 
 if __name__ == "__main__":
     unittest.main()

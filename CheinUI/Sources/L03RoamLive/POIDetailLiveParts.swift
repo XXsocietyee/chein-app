@@ -25,6 +25,8 @@ struct L03LiveProgressSection: View {
     /// Bumped by 重新核验 under the challenge card: run the check-in again on the open attempt.
     let reverifyTick: Int
     let reread: () -> Void
+    /// The check-in finished the place: 评价 may be offered now.
+    let finished: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var sheet: L03CheckInSheet?
@@ -82,6 +84,7 @@ struct L03LiveProgressSection: View {
         }
         .onChange(of: snap.receipt) { _, next in
             if next != nil { successTaps += 1 }
+            if next == .done || next == .already { finished() }
         }
         .onChange(of: snap.failure) { _, next in
             if next != nil { failTaps += 1 }
