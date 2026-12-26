@@ -211,7 +211,7 @@ struct PlayLiveXmasFinale: Identifiable {
     @State private var shown: PlayLiveXmasFinale?
 
     var body: some View {
-        CheinRow(PlayLiveXmasWords.card.text(lang), subtitle: PlayLiveXmasWords.cardDetail.text(lang), action: open)
+        CheinRow(PlayLiveXmasWords.card.text(lang), subtitle: PlayLiveXmasWords.cardDetail.text(lang)) { open() }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .accessibilityIdentifier("play.finish.xmasCard")
             .cyFullScreenCover(item: $shown) { run in
