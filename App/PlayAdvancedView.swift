@@ -65,11 +65,11 @@ import SwiftUI
             }
             // v3 §5 one primary: once the pack is ready for base, 继续 below is the primary and the draw steps back.
             CYPillButton(LocalizedStringKey(model.pending != nil ? "playx.advanced.random.drawing" : "playx.advanced.random.draw"),
-                         style: state.readyForBase ? .secondary : .primary) {
+                         style: state.readyForBase || terminal != nil ? .secondary : .primary) {
                 Task { await model.submit(kind: "random", action: "DRAW") }
             }
             .listRowBackground(Color.clear)
-            .disabled(model.pending != nil || model.phase == "unknown" || state.draws.count >= total)
+            .disabled(!model.canInteract || state.draws.count >= total)
             .accessibilityIdentifier("playx.advanced.random.draw")
         } header: {
             HStack {
@@ -78,6 +78,11 @@ import SwiftUI
                 Text("playx.advanced.random.count \(state.draws.count) \(total)").monospacedDigit()
             }
         }
+    }
+    /// The round ended without a pass and the server says what comes next (MP `terminal-result`).
+    private var terminal: PlayKitTerminalProjection? {
+        guard model.isCurrent, let state = model.state else { return nil }
+        return PlayKitTerminalProjection(state: state)
     }
     private var currentContent: some View {
         List {
@@ -147,6 +152,13 @@ import SwiftUI
                             .cyText(.label).foregroundStyle(CYColor.textSecondary)
                             .accessibilityIdentifier("playx.advanced.timedRound")
                     }
+                    // MP advanced-game: a failed or timed-out round starts again from the panel, whatever the stop holds.
+                    if let terminal, terminal.canRetry {
+                        CYPillButton(LocalizedStringKey(PlayAdvancedPackRules.retryKey(terminal))) { Task { await model.retryTerminal() } }
+                            .listRowBackground(Color.clear)
+                            .disabled(!model.canRetryTerminal)
+                            .accessibilityIdentifier("playx.advanced.retry")
+                    }
                     if state.readyForBase {
                         CYPillButton("playx.advanced.continue") {
                             let ready = model.pending == nil && model.isCurrent && model.phase == "ready"
@@ -170,7 +182,7 @@ import SwiftUI
                 if state.config["random"]["enabled"].bool == true {
                     randomCard(state)
                 }
-                ForEach(PlayKitScreenKind.present(in: state)) { kind in
+                ForEach(PlayAdvancedPackRules.screens(in: state)) { kind in
                     Section {
                         kitRow(.screen(kind), title: state.playKit[kind.rawValue]["title"].text,
                                recorded: PlayKitScreenProjection(kind: kind, segment: state.playKit[kind.rawValue]).complete)
@@ -269,11 +281,16 @@ extension PlayAdvancedView {
                 if let segment = model.state?.playKit["hangman"], segment.object != nil {
                     ScrollView {
                     PlayKitSheetStatus(model: model, kit: sheet.key)
-                    PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
-                        stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
-                        submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
-                        segment: segment, nodeID: model.state?.nodeID)
-                        .padding()
+                    if let terminal { terminalPanel(terminal) }
+                    else {
+                        PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
+                            stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
+                            submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
+                            segment: segment, nodeID: model.state?.nodeID, playKit: model.state?.playKit ?? .null,
+                            approvedHosts: approvedArtworkHosts, version: model.state?.version,
+                            answering: model.pending != nil || model.phase == "submitting", refused: model.wasRefused)
+                            .padding()
+                    }
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .nativeGameStageSurface(.page)
@@ -285,8 +302,11 @@ extension PlayAdvancedView {
                 if let segment = model.state?.playKit[kind.rawValue], segment.object != nil {
                     ScrollView {
                         PlayKitSheetStatus(model: model, kit: sheet.key)
-                        DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
-                            .padding()
+                        if let terminal { terminalPanel(terminal) }
+                        else {
+                            DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
+                                .padding()
+                        }
                     }
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
@@ -296,13 +316,15 @@ extension PlayAdvancedView {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
                     ScrollView {
                         PlayKitSheetStatus(model: model, kit: sheet.key)
-                        if NativeR2Flags.games {
+                        if let terminal {
+                            terminalPanel(terminal)
+                        } else if NativeR2Flags.games {
                             CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil },
                                             upload: albumUpload, reselect: albumFinish == nil ? nil : { albumUpload = .none; albumSourceChoice = true })
                         } else {
                             PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
                         }
-                        albumCapturePanel
+                        if terminal == nil { albumCapturePanel }
                     }
                     // On the album itself: on the page under this sheet nobody could see it. 查看重试 sends the same photo again.
                     .cyModalOverlay(isPresented: showingAlbumRetry) {
@@ -327,6 +349,10 @@ extension PlayAdvancedView {
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
         }
+    }
+
+    private func terminalPanel(_ terminal: PlayKitTerminalProjection) -> some View {
+        PlayAdvancedTerminalPanel(model: model, terminal: terminal, approvedHosts: approvedArtworkHosts, close: { openKit = nil })
     }
 
     /// r17 deduction kits through the same advanced review and offline write opt-in as hangman.
@@ -428,6 +454,40 @@ extension PlayAdvancedView {
             await model.submit(kind: PlayKitPublishedWrites.albumKind, action: PlayKitPublishedWrites.albumAction,
                                detail: PlayKitPublishedWrites.albumDetail(imageURL: accepted))
         }
+    }
+}
+
+/// Word guess, deduction and album draw outside `NativeGameShell`: the same end page as the games inside it.
+@MainActor private struct PlayAdvancedTerminalPanel: View {
+    let model: PlayAdvancedCoordinator
+    let terminal: PlayKitTerminalProjection
+    let approvedHosts: Set<String>
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
+            Label(LocalizedStringKey(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed"),
+                  systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
+                .cyText(.cardTitle)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("playkit.terminal.title")
+            if let score = terminal.score { Text("playkit.terminal.score \(score)").monospacedDigit() }
+            if let units = terminal.completedUnits { Text("playkit.terminal.units \(units)").monospacedDigit() }
+            if !terminal.feedback.isEmpty {
+                Text(verbatim: terminal.feedback).cyText(.body).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(terminal.images, id: \.self) { url in PlayKitArtwork(source: url, approvedHosts: approvedHosts) }
+            if terminal.canRetry {
+                CYPillButton(LocalizedStringKey(PlayAdvancedPackRules.retryKey(terminal))) { Task { await model.retryTerminal() } }
+                    .disabled(!model.canRetryTerminal)
+                    .accessibilityIdentifier("playkit.terminal.retry")
+            }
+            CYPillButton("playkit.terminal.close", style: terminal.canRetry ? .secondary : .primary, action: close)
+                .accessibilityIdentifier("playkit.terminal.close")
+        }
+        .foregroundStyle(CYDS.Tone.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
     }
 }
 

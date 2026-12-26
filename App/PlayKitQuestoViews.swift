@@ -24,12 +24,17 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     var nodeID: Int? = nil
     /// G5: the `playKit` root, for the `mistakeCooldownSec` fallback (MP `cooldownOf(seg, view)`).
     var playKit: PlayWireValue = .null
+    var approvedHosts: Set<String> = []
+    /// The state version, whether the last action is still out, and whether the server refused it.
+    var version: Int? = nil
+    var answering = false
+    var refused = false
     @State private var text = ""
     @State private var cooldown = PlayKitCooldownTicker()
     @State private var pool: LetterPoolState?
     @State private var typed: [Int: String] = [:]
     @State private var popped: Int?
-    @State private var sent = false
+    @State private var sent = PlayKitSentAnswer()
     @State private var wrong = false
     @State private var wrongShake = 0
     @State private var unavailable = false
@@ -137,37 +142,23 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: nodeID, kit: "hangman")
         }
         .onChange(of: projection) { _, next in
-            if next.inputMode == .pool {
-                if let fresh = LetterPoolState(hangman: next) {
-                    pool = pool.map { fresh.rebased(keeping: $0) } ?? fresh
-                }
-                if next.solved { cooldown.clear() }
-                guard sent else { return }
-                sent = false
-                UIKitHapticsDriver.ensureInstalled()
-                if !next.solved {
-                    wrong = true
-                    if !reduceMotion { wrongShake += 1 }
-                    startCooldown(next)
-                    HapticsService.shared.play(.wrongAnswer)
-                } else {
-                    HapticsService.shared.play(.rewardOrMedal)
-                }
-                return
+            if next.inputMode == .pool, let fresh = LetterPoolState(hangman: next) {
+                pool = pool.map { fresh.rebased(keeping: $0) } ?? fresh
             }
             if next.solved { cooldown.clear() }
-            // Server came back unsolved after this screen sent: the whole guess was wrong, start over.
-            guard sent else { return }
-            sent = false
+        }
+        // The version, not the board: the same wrong word twice leaves the board as it was.
+        .onChange(of: answerSignal) { _, _ in
+            guard sent.settle(version: version, answering: answering, refused: refused) == .judged else { return }
             UIKitHapticsDriver.ensureInstalled()
-            if !next.solved {
+            if projection.solved {
+                HapticsService.shared.play(.rewardOrMedal)
+            } else {
                 // MP F02: a wrong answer keeps the filled cells; only the red line shows.
                 wrong = true
                 if !reduceMotion { wrongShake += 1 }
-                startCooldown(next)
+                startCooldown()
                 HapticsService.shared.play(.wrongAnswer)
-            } else {
-                HapticsService.shared.play(.rewardOrMedal)
             }
         }
         .onDisappear { cooldown.clear() }
@@ -204,7 +195,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
 
     /// Crisp centered `.title2` prompt hero inside a sleek dark glass header with subtle `怎么填` glass pill.
     @ViewBuilder private var promptHeroHeader: some View {
-        let hasReference = !projection.solved && PlayKitReferenceImage.source(in: segment) != nil
+        let reference = projection.solved ? nil : PlayKitReferenceImage.source(in: segment, playKit: playKit)
         if !shownTitle.isEmpty || !projection.solved {
             VStack(spacing: CYSpacing.md) {
                 if !shownTitle.isEmpty {
@@ -227,8 +218,9 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                             .padding(.vertical, CYSpacing.xs)
                             .cyGlass(in: Capsule())
                             .overlay(Capsule().strokeBorder(CYNight.glassEdgeTop, lineWidth: 0.5))
-                        if hasReference, let source = PlayKitReferenceImage.source(in: segment) {
-                            PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: segment), nodeID: nodeID, kit: "hangman",
+                        if let reference {
+                            PlayKitReferenceButton(source: reference, alt: PlayKitReferenceImage.alt(in: segment),
+                                                   approvedHosts: approvedHosts, nodeID: nodeID, kit: "hangman",
                                                    title: "playkit.reference.openUnclear")
                                 .padding(.horizontal, CYSpacing.md)
                                 .padding(.vertical, CYSpacing.xs)
@@ -260,9 +252,10 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
         }
     }
 
-    /// MP: a judged wrong answer starts the cooldown (seg → playKit seconds); a solve clears it.
-    private func startCooldown(_ next: PlayKitHangmanProjection) {
-        guard !next.solved else { cooldown.clear(); return }
+    private var answerSignal: String { "\(version ?? -1)|\(answering)|\(refused)" }
+
+    /// MP: a judged wrong answer starts the cooldown (seg → playKit seconds).
+    private func startCooldown() {
         cooldown.start(PlayKitMistakeCooldownSource.seconds(segment: segment, playKit: playKit))
     }
 
@@ -373,7 +366,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
         if cooldown.active { return "playkit.cooldown.retryShort \(cooldown.left)" }
         // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
         // on a failure, so the label never sticks). Submit exists only while unsolved (`wx:if="{{!solved}}"`).
-        return LocalizedStringKey(sent && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit")
+        return LocalizedStringKey(sent.isWaiting && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit")
     }
 
     private var cta: some View {
@@ -438,7 +431,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     private func send() {
         guard enabled, !projection.solved, !overLimit, !cooldown.active, let payload = currentPayload else { return }
         guard let submit else { unavailable = true; return }
-        sent = true
+        sent.send(version: version)
         submit(payload)
     }
 }
@@ -749,6 +742,8 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     let segment: PlayWireValue
     let revision: String
     let enabled: Bool
+    /// The wait after a mistake runs: 提交 is off, the letters can still be moved.
+    var submitBlocked = false
     let onDirty: () -> Void
     let requestReview: PlayKitReviewRequest
     @State private var pool: LetterPoolState?
@@ -760,7 +755,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                 // G8: MP shows no 已去掉 N 个干扰字 line; the smaller pool speaks for itself.
                 PlayKitLetterPoolInput(state: binding, enabled: enabled, identifierPrefix: "playkit.letterPool", onEdit: onDirty)
                 PlayKitLetterPoolActions(enabled: enabled, canClear: binding.wrappedValue.hasPlacedCandidates,
-                    canSubmit: binding.wrappedValue.isComplete,
+                    canSubmit: binding.wrappedValue.isComplete && !submitBlocked,
                     identifierPrefix: "playkit.letterPool", submitIdentifier: "playkit.submit.qa",
                     clear: { pool?.clearAll(); onDirty() },
                     submit: { if let state = pool { requestReview("SUBMIT_QA", state.questionPayload, {}) } })
