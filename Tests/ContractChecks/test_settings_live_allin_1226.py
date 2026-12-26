@@ -233,5 +233,12 @@ class SupportRequestsPage(unittest.TestCase):
         self.assertIn("guard data.isSignedIn else { rows = []; next = nil; phase = .signedOut; return }", page)
 
 
+class ChatRecordTimes(unittest.TestCase):
+    def test_no_raw_time_in_the_ai_records(self):
+        live = read(ROOT / "App/CheinDataL15ChatsLive.swift")
+        self.assertIn("time: Self.time(record.sourceTime)", live)
+        self.assertNotIn("time: record.sourceTime)", live)
+
+
 if __name__ == "__main__":
     unittest.main()
