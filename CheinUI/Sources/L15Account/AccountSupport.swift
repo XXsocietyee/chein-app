@@ -1503,6 +1503,8 @@ struct AccountToggleRow: View {
                             if systemImage == "mappin" { CheinPin(style: .body) } else { Image(systemName: systemImage) }
                         }
                             .font(.chein(.body, weight: .semibold))
+                            // The tile keeps its size, so its symbol stops growing, as in `AccountRow`.
+                            .cheinBarText()
                             .foregroundStyle(Color.white)
                             .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                             .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
