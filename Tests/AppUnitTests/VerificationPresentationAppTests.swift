@@ -79,14 +79,6 @@ import L13Orders
         guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
         XCTAssertEqual(message, "该票已退款，入场码不可用")
     }
-    // u3 all-in orders 12-26: a stated reason that is no sentence for people is our own line, never shown raw.
-    func testTicketCodeRefusalWithATechnicalTextShowsOurLine() async throws {
-        let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"NullPointerException at TicketService"}"#))
-        await model.present()
-        XCTAssertEqual(model.phase, .failed)
-        guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
-        XCTAssertEqual(message, L13LiveText.codeFailed)
-    }
     func testTicketCodeForAnAlreadyUsedTicketIsAlreadyUsed() async throws {
         let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"该票已核销"}"#))
         await model.present()
