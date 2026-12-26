@@ -18,7 +18,7 @@ public enum L13CompanionSeat {
     /// 剩 N 天. `zone`: the zone the expiry is shown in, as on the other tickets (tests pass one).
     public static func ticket(invitationID: String, ownerID: String, ownerType: Int, title: String, coverURL: String,
                               usableUntil: String, now: Date = Date(),
-                              zone: TimeZone = CheinZone.eventFallback()) -> L13Ticket? {
+                              zone: TimeZone = CheinZone.eventFallback(), topicID: String? = nil) -> L13Ticket? {
         let invitation = invitationID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !invitation.isEmpty else { return nil }
         let until = sourceDate(usableUntil)
@@ -42,16 +42,20 @@ public enum L13CompanionSeat {
             locked: false,
             completed: false,
             noGame: false,
-            play: play(ownerID: ownerID, ownerType: ownerType),
+            play: play(ownerID: ownerID, ownerType: ownerType, topicID: topicID),
             coverURL: cover.hasPrefix("https://") ? cover : nil,
             seat: true)
     }
 
     /// `activityId` (ownerType 2) or `topicId` (otherwise) from `ownerId` in plain digits; anything else opens
-    /// nothing (no 开始游戏). Never a `registrationId`.
-    public static func play(ownerID: String, ownerType: Int) -> [String: String] {
+    /// nothing (no 开始游戏). An event seat also carries its theme's `topicId` when the server sends one (MP signup
+    /// `_ticketTarget`: `activityId=…&topicId=…` for `wSeat`). Never a `registrationId`.
+    public static func play(ownerID: String, ownerType: Int, topicID: String? = nil) -> [String: String] {
         guard plain(ownerID) else { return [:] }
-        return [ownerType == 2 ? "activityId" : "topicId": ownerID]
+        guard ownerType == 2 else { return ["topicId": ownerID] }
+        var params: [String: String] = ["activityId": ownerID]
+        if let topicID, plain(topicID) { params["topicId"] = topicID }
+        return params
     }
 
     /// Canonical positive digits: no sign, no space, no leading zero (as `L20JourneyReportLink.plain`).

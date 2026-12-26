@@ -73,6 +73,56 @@ public struct L13RefundReceipt: Sendable, Equatable {
     }
 }
 
+/// The finished-explore facts of one paid explore order (`api/registration/explore-completion`), only as the server
+/// states them (MP scene-member-order-detail `toCompletionView`): stamps, credited awards and the next edition.
+public struct L13Completion: Sendable, Equatable {
+    public struct Stamp: Sendable, Equatable {
+        public let id: Int
+        /// The server's chapter title; nil when it sent none (the page says 章节 n).
+        public let title: String?
+        public let collected: Bool
+        public init(id: Int, title: String?, collected: Bool) {
+            self.id = id
+            self.title = title
+            self.collected = collected
+        }
+    }
+
+    public struct Award: Sendable, Equatable {
+        public let title: String
+        /// Nil: the server sent no figure, so none is shown (never 0).
+        public let amount: Int?
+        public init(title: String, amount: Int?) {
+            self.title = title
+            self.amount = amount
+        }
+    }
+
+    public let completed: Bool
+    public let required: Int
+    public let redeemed: Int
+    public let stamps: [Stamp]
+    /// Empty while nothing is credited (`awards.credited` false or no rows).
+    public let awards: [Award]
+    /// `revisit.nextEdition.topicId`; nil when there is no next edition yet.
+    public let nextTopicID: String?
+    public let nextName: String?
+    /// `MM-DD` of `nextEdition.startDate`, as the mini-program shows it; nil when the server sent none.
+    public let nextStart: String?
+
+    public init(completed: Bool, required: Int, redeemed: Int, stamps: [Stamp], awards: [Award],
+                nextTopicID: String? = nil, nextName: String? = nil, nextStart: String? = nil) {
+        self.completed = completed
+        self.required = required
+        self.redeemed = redeemed
+        self.stamps = stamps
+        self.awards = awards
+        self.nextTopicID = nextTopicID
+        self.nextName = nextName
+        self.nextStart = nextStart
+    }
+}
+
 /// A server-issued entry code for a ticket. Codes live in memory only.
 public enum L13EntryCode: Sendable {
     case code(value: String, seconds: Int)
@@ -201,11 +251,15 @@ public protocol L13OrdersData: AnyObject {
     /// 接收活动消息 for one order's organiser. Nil when this build has no consent write (the toggle keeps its
     /// local state); a refused or unknown result shows the page's consent-failed footer.
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult?
+    /// Stamps, rewards and next edition of a paid explore order (`api/registration/explore-completion`). Nil when
+    /// the order has none, the read failed or this build has no reviewed reader: the page then shows no such block.
+    func completion(id: String) async -> L13Completion?
 }
 
 public extension L13OrdersData {
     func couponCode(id: String) -> L13CouponCodeSession? { nil }
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
+    func completion(id: String) async -> L13Completion? { nil }
     /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
     var ticketAccess: L13Access { access }
     var invoicesOpen: Bool { false }

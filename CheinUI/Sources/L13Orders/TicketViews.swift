@@ -2118,6 +2118,8 @@ struct L13TicketDetailView: View {
         defer { issuing = false }
         liveCode = nil
         let result = await data.entryCode(ticketID: ticket.id)
+        // LATE L13-1: leaving the page during the read says nothing and changes nothing (no toast on the wallet).
+        guard !Task.isCancelled else { return }
         switch result {
         case .code(let value, let seconds):
             liveCode = value

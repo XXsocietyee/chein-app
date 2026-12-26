@@ -270,7 +270,12 @@ final class L14WalletLive: L14WalletData {
             return .failed(message: L14WalletFailure.signedOut)
         }
         if more {
+            // LATE L14-1: 加载更多 while a pull reads the first page sends nothing and is no failure; the pull's
+            // answer settles the page.
+            if coordinator.phase == .loading { return .loading }
             await coordinator.loadMore()
+            // A pull that started while this page was on its way answers for the page.
+            if coordinator.phase == .loading { return .loading }
         } else {
             await coordinator.load()
         }

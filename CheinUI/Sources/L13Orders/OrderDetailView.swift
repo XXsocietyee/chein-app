@@ -148,6 +148,8 @@ struct L13OrderDetailPage: View {
     /// Set from `preloaded` and cleared by the first `.task`; every later appearance (back from refund, payment,
     /// 取消) reads the order again.
     @State private var skipsFirstRead: Bool
+    /// Live: the server's stamps, rewards and next edition of this explore order; nil shows no such block.
+    @State private var completion: L13Completion?
 
     init(state: String, order: L13Order, preloaded: Bool = false) {
         self.state = state
@@ -193,9 +195,10 @@ struct L13OrderDetailPage: View {
         .task {
             if skipsFirstRead {
                 skipsFirstRead = false
-                return
+            } else {
+                await reloadLive()
             }
-            await reloadLive()
+            await loadCompletion()
         }
         .onAppear {
             // `consent-failed` seeds the failed save (CheinHost / previews); live it comes from the save result.
@@ -268,7 +271,19 @@ struct L13OrderDetailPage: View {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         } else {
             live = next
+            await loadCompletion()
+            guard !Task.isCancelled else { return }
         }
+    }
+
+    /// MP `loadCompletion`: read for a paid order only (the app's reader also checks that it is an explore order);
+    /// a failed read keeps what is shown, leaving the page keeps nothing.
+    private func loadCompletion() async {
+        guard let data = session.data, paid else { return }
+        let id = order.id
+        let next: L13Completion? = await data.completion(id: id)
+        guard !Task.isCancelled, id == order.id else { return }
+        if let next { completion = next }
     }
 
     private func recover() {
@@ -402,6 +417,8 @@ struct L13OrderDetailPage: View {
                     benefitBlock
                     stampBlock
                     rewardBlock
+                } else if let completion {
+                    L13LiveCompletionBlocks(completion: completion)
                 }
                 nextBlock
                 // `R.note(RULE, 退款规则)`.
@@ -519,6 +536,8 @@ struct L13OrderDetailPage: View {
             return CheinCopy(zh: "开场前 24 小时内，不可自助退款", en: "Within 24 h of start — no self refund")
         case .manualRefund:
             return CheinCopy(zh: "客服核对中，结果发到站内消息", en: "Support is reviewing")
+        case .unknown:
+            return L13Copy.statusUnknownLine
         }
     }
 
@@ -887,7 +906,7 @@ struct L13OrderDetailPage: View {
     /// Live without the organiser's club there is nothing to do here (the organiser is in the header), so no section.
     @ViewBuilder
     private var nextBlock: some View {
-        if status == .completed, session.data == nil || liveClubID != nil {
+        if status == .completed, session.data == nil || liveClubID != nil || completion != nil {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
@@ -909,6 +928,15 @@ struct L13OrderDetailPage: View {
                 .padding(.vertical, CheinSpace.side)
                 if session.data == nil {
                     kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
+                } else if let completion {
+                    // MP `goNextEdition`: the next edition's theme; without one the row only says it will show here.
+                    if let topic = completion.nextTopicID, CheinRoute.canOpen("topic-detail") {
+                        kv(L13LiveCompletionCopy.next(completion), L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) {
+                            session.go("topic-detail", params: ["id": topic])
+                        }
+                    } else {
+                        kv(L13LiveCompletionCopy.noNextEdition, "")
+                    }
                 }
             }
         }
@@ -944,6 +972,20 @@ struct L13OrderDetailPage: View {
                     entryButton
                 }
             }
+        case .pendingPayment:
+            // MP order-detail `cancelOrder` (wxml:343, `api/registration/cancel`): live only, never while the
+            // payment result is being confirmed; one request per tap (处理中 while it runs).
+            if canCancelUnpaid {
+                bar {
+                    if isCancelling {
+                        L13Pill(title: L13Copy.processingShort.text(lang), role: .secondary, dimmed: true, fills: false) {}
+                            .disabled(true)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    } else {
+                        L13Pill(title: L13Copy.cancelOrder.text(lang), role: .secondary, fills: false) { cancelUnpaid() }
+                    }
+                }
+            }
         case .inProgress, .nonRefundable:
             bar { entryButton }
         case .completed:
@@ -965,6 +1007,7 @@ struct L13OrderDetailPage: View {
         switch status {
         case .notStarted, .inProgress, .nonRefundable, .manualRefund: true
         case .completed: recordParams != nil
+        case .pendingPayment: canCancelUnpaid
         default: false
         }
     }
@@ -1017,6 +1060,9 @@ struct L13OrderDetailPage: View {
             steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlaying, time: nil, phase: status == .completed ? .done : .current))
         case .notStarted, .nonRefundable:
             steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
+        case .unknown:
+            // No step the server has not stated.
+            break
         }
         return steps
     }
@@ -1102,6 +1148,33 @@ struct L13OrderDetailPage: View {
             dot: dot,
             action: action
         )
+    }
+
+    /// Live only: the samples draw no 取消订单 (the approved pictures have none on this state).
+    private var canCancelUnpaid: Bool {
+        session.data != nil && status == .pendingPayment && !isPaying
+    }
+
+    /// 取消订单 of an unpaid order: the confirm dialog of the approved `orders.js` (`cancelDialog`), then one
+    /// `cancelOrder`; done re-reads the order, a refusal keeps the server's sentence, no answer is 结果未知.
+    private func cancelUnpaid() {
+        guard let data = session.data, !isCancelling else { return }
+        session.ask(L13Dialog(
+            title: L13Copy.cancelOrderTitle,
+            message: L13Copy.cancelOrderMessage,
+            confirm: L13Copy.cancelOrder,
+            cancel: L13Copy.notNow,
+            destructive: true,
+            onConfirm: {
+                guard !cancelling else { return }
+                let id = order.id
+                cancelling = true
+                Task {
+                    _ = await session.l13Finish(await data.cancelOrder(id: id), orderID: id, success: L13Copy.cancelledToast, data: data)
+                    cancelling = false
+                }
+            }
+        ))
     }
 
     private func cancelFree() {
