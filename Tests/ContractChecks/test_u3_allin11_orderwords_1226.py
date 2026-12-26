@@ -65,7 +65,7 @@ def l12_words():
     words = {}
     for line in body.splitlines():
         line = line.strip()
-        case = re.match(r'case "([^"]+)": return (.+)$', line)
+        case = re.match(r'case ((?:"[^"]+"(?:, )?)+): return (.+)$', line)
         default = re.match(r'default: return (.+)$', line)
         target = case.group(2) if case else (default.group(1) if default else None)
         if target is None:
@@ -80,7 +80,8 @@ def l12_words():
                               read('CheinUI/Sources/L12Passes/Copy.swift'))
             assert found, constant.group(1)
             value = (found.group(1), found.group(2))
-        words[case.group(1) if case else 'default'] = value
+        for code in (re.findall(r'"([^"]+)"', case.group(1)) if case else ['default']):
+            words[code] = value
     return words
 
 
@@ -182,6 +183,65 @@ class WithdrawalState(unittest.TestCase):
     def test_figures_hide_while_a_row_is_unconfirmed(self):
         totals = code_only(body_of(read(L14_FUNDS), 'private var totals: (paid: Double, processing: Double)?'))
         self.assertIn('!rows.contains(where: { $0.status == 3 })', totals)
+
+
+class PlayStartedIsAWord(unittest.TestCase):
+    """QA-584 (ui-3 on #1530): a pass started with one tap (`playStartedAt`) reads started; money rules do not move."""
+
+    ALLOWED = {
+        'Core/ProfileOrderHistoryFilter.swift', 'Core/ParticipationParity.swift', 'Core/ProfileOrderTimeline.swift',
+        'Core/OrderLifecycleContracts.swift', 'App/OrderLifecycleView.swift',
+    }
+
+    def test_only_display_files_read_it(self):
+        readers = set()
+        for folder in ('Core', 'App', 'CheinUI/Sources'):
+            for path in (ROOT / folder).rglob('*.swift'):
+                if 'playStartedAt' in code_only(path.read_text(encoding='utf-8')):
+                    readers.add(str(path.relative_to(ROOT)))
+        self.assertEqual(readers, self.ALLOWED)
+
+    def test_history_state_still_reads_the_scan_alone(self):
+        core = read(CORE_HISTORY)
+        state = code_only(body_of(core, 'func historyState(now: Date = Date())'))
+        self.assertNotIn('playStartedAt', state)
+        self.assertNotIn('hasStartedPlay', state)
+        self.assertNotIn('startedByPlayOnly', state)
+        self.assertIn('if pass, !scanned { return .notStarted }', state)
+        self.assertIn('playStartedAt = present(try? c.decode(String.self, forKey: .playStartedAt))', core)
+
+    def test_words_read_it(self):
+        core = read(CORE_HISTORY)
+        self.assertIn('guard isSelfPlayPass, !hasStartedPlay else { return false }',
+                      code_only(body_of(core, 'public func showsUnusedPass(now: Date = Date())')))
+        tag = code_only(body_of(core, 'public func historyTagKey(now: Date = Date())'))
+        self.assertIn('if startedByPlayOnly(now: now) { return "orderLifecycle.state.inProgress" }', tag)
+        self.assertEqual(l13_tags().get('orderLifecycle.state.inProgress'), ('进行中', 'In progress'))
+        self.assertIn('case "orderLifecycle.state.inProgress"? where code == .notStarted: return "playStarted"',
+                      code_only(read(L12_LIVE)))
+        self.assertEqual(l12_words()['playStarted'], l12_words()['inProgress'])
+        self.assertIn('case "inProgress", "playStarted": return 2', code_only(body_of(read(L12_DATA), 'public var tab: Int')))
+
+    def test_money_actions_keep_the_scan_only_state(self):
+        self.assertIn('case .notStarted: return .notStarted', code_only(read(L13_LIVE)))
+        self.assertIn('order.status == .notStarted && !order.free && order.canRefund != false',
+                      read('CheinUI/Sources/L13Orders/OrderListView.swift'))
+        detail = code_only(read('CheinUI/Sources/L12Passes/ParticipationDetailScreen.swift'))
+        self.assertIn('let upcoming: Bool = value.tab == 1 || value.state == "playStarted"', detail)
+        self.assertIn('(upcoming && value.canCancel ? "cancel" : "normal")', detail)
+
+    def test_timelines_show_the_start_without_a_time(self):
+        timeline = code_only(read('Core/ProfileOrderTimeline.swift'))
+        self.assertIn('rows.append(step("play_started", "play.prep.start", .done))', timeline)
+        view = code_only(read('App/OrderLifecycleView.swift'))
+        self.assertIn('rows.append(step("play_started", Text("play.prep.start"), nil, true))', view)
+        live = code_only(body_of(read('CheinUI/Sources/L13Orders/OrderDetailView.swift'), 'private var liveTimeline'))
+        self.assertIn('if facts?.playStarted == true {', live)
+        self.assertIn('L13TimelineStep(id: "play", title: L13Copy.stepPlayingLive, time: nil, phase: .current)', live)
+        # The live step never carries the sample's 已核销 1/3.
+        self.assertNotIn('L13Copy.stepPlaying,', live)
+        self.assertNotIn('L13Copy.stepPlaying ', live)
+        self.assertIn('playStarted: row.startedByPlayOnly(now: now),\n            firstScanAt: firstScan)', code_only(read(L13_LIVE)))
 
 
 if __name__ == '__main__':

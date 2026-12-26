@@ -262,7 +262,7 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let isTopic: Bool
     public let name: String
     /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, passEnded, pendingPayment,
-    /// cancelled, activityCancelled, expired, refunding, refundReview, refunded, manualRefund, nonRefundable, unknown. The lane words it in both languages.
+    /// playStarted (a pass started with one tap), cancelled, activityCancelled, expired, refunding, refundReview, refunded, manualRefund, nonRefundable, unknown. The lane words it in both languages.
     public let state: String
     /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
     public let kind: String
@@ -296,7 +296,7 @@ public struct L12LiveRecord: Sendable, Hashable {
     public var tab: Int {
         switch state {
         case "notStarted", "passReady": return 1
-        case "inProgress": return 2
+        case "inProgress", "playStarted": return 2
         case "completed", "passEnded": return 3
         default: return 0
         }
@@ -420,7 +420,7 @@ enum L12Live {
         switch code {
         case "notStarted": return L12Copy.notStarted
         case "passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
-        case "inProgress": return L12Copy.inProgress
+        case "inProgress", "playStarted": return L12Copy.inProgress
         case "completed": return L12Copy.completed
         case "passEnded": return CheinCopy(zh: "已结束", en: "Ended")
         case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")

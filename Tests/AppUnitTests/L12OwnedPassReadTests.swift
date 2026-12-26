@@ -117,4 +117,18 @@ import L12Passes
         XCTAssertEqual(try code(#"{"id":74,"ownerType":2,"ownerId":7,"registrationStatus":2,"paymentStatus":2,"refundApplication":{"status":0,"payoutStatus":5,"refundAmount":20},"cmsActivity":{"id":7,"name":"A"}}"#), "refundReview")
         XCTAssertEqual(try code(#"{"id":75,"ownerType":2,"ownerId":7,"registrationStatus":99,"cmsActivity":{"id":7,"name":"A"}}"#), "unknown")
     }
+
+    /// QA-584: a pass started with one tap is `playStarted` (进行中, tab 进行中); its order state stays 未开始.
+    func testPlayStartedPassIsItsOwnStateCode() throws {
+        let now = Date(timeIntervalSince1970: 1_797_084_000)
+        let open = #"{"id":76,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"cmsTopic":{"id":77,"name":"T","startDate":"2026-12-01","endDate":"2027-01-31"}"#
+        func code(_ json: String) throws -> String {
+            let record = try JSONDecoder().decode(ParticipationRecord.self, from: Data(json.utf8))
+            return L12PassesLive.recordStateCode(record, code: record.listState(now: now), now: now)
+        }
+        XCTAssertEqual(try code(open + "}"), "passReady")
+        XCTAssertEqual(try code(open + #","playStartedAt":"2026-12-12 08:00:00"}"#), "playStarted")
+        XCTAssertEqual(try code(open + #","firstSuccessfulScanAt":"2026-12-12 08:00:00"}"#), "inProgress")
+        XCTAssertEqual(try code(open + #","firstSuccessfulScanAt":"2026-12-12 08:00:00","playStartedAt":"2026-12-12 09:00:00"}"#), "inProgress")
+    }
 }
