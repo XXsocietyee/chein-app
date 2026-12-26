@@ -75,6 +75,8 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
                                    unread: max(0, row.unread ?? 0), muted: row.muted ?? false,
+                                   // 12-26 requests: under 消息请求 only what the server marks RECIPIENT + PENDING (MP `isIncomingRequest`).
+                                   isRequest: kind == .direct && row.dmRequest?.isIncomingPending == true,
                                    line: Self.line(row, viewer: viewer))
     }
 
@@ -501,6 +503,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private var histories: [Int: MessagingHistory] = [:]
     /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
     private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
+    /// The message request of a conversation as the last newest page said it; absent = the server did not say.
+    private var requests: [Int: U3ChatLiveRequest] = [:]
+    /// Conversations whose 接受 / 拒绝 is waiting for the server: one request at a time.
+    private var deciding: Set<Int> = []
     /// Conversations the server refused, closed or that were deleted here: never shown from memory again until it
     /// answers with their messages. The history itself stays, a closed chat on screen still needs it (举报).
     private var refused: Set<Int> = []
@@ -538,6 +544,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         key = now
         histories = [:]
         blocks = [:]
+        requests = [:]
+        deciding = []
         refused = []
         rows = [:]
         rowsReadAt = nil
@@ -582,6 +590,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             blocks[id] = (page.blocked, page.blockedByMe)
+            if page.carriesDMRequest { requests[id] = Self.request(page.dmRequest) }
             refused.remove(id)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
@@ -794,6 +803,50 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             }
         }
         return outcome
+    }
+
+    // MARK: message requests (12-26)
+
+    static func request(_ value: MessagingDMRequest?) -> U3ChatLiveRequest {
+        guard let state = value?.state else { return U3ChatLiveRequest.none }
+        switch state {
+        case .incoming: return U3ChatLiveRequest.incoming
+        case .waiting: return U3ChatLiveRequest.waiting
+        case .none: return U3ChatLiveRequest.none
+        }
+    }
+
+    func request(conversationID id: Int) -> U3ChatLiveRequest? {
+        sync()
+        return requests[id]
+    }
+
+    /// 接受 / 拒绝 (`POST api/im/dm/request/accept|decline`), once per conversation while it runs. Only the server's
+    /// code 200 is done; the page reads the chat again for what it shows.
+    func decideRequest(accept: Bool, conversationID id: Int) async -> U3ChatLiveRequestAnswer {
+        sync()
+        guard id > 0, let session, session.account != nil else { return .signedOut }
+        guard !deciding.contains(id) else { return .unavailable }
+        deciding.insert(id)
+        defer { deciding.remove(id) }
+        let captured = accountKey
+        let answer: MessagingDMRequestAnswer = await session.messagingReader.decideDMRequest(conversationID: id, accept: accept)
+        guard still(captured) else { return .signedOut }
+        rowsReadAt = nil
+        switch answer {
+        case .done:
+            requests[id] = U3ChatLiveRequest.none
+            if !accept { forget(conversationID: id) }
+            return .done
+        case .refused(let code, let message):
+            // MP: a request that is gone or was decided elsewhere is read again (`IM_DM_REQUEST_NOT_FOUND`, `_FORBIDDEN`).
+            let changed: Bool = code == "IM_DM_REQUEST_NOT_FOUND" || code == "IM_DM_REQUEST_FORBIDDEN"
+            return .refused(reason: message, changed: changed)
+        case .notConfirmed:
+            return .notConfirmed
+        case .signedOut:
+            return .signedOut
+        }
     }
 
     func hide(conversationID id: Int) async -> U3ChatLiveOutcome {

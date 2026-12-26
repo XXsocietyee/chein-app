@@ -45,5 +45,61 @@ class NoticeClickTests(unittest.TestCase):
         self.assertIn('"POST /api/official/broadcast/{}/click"', read("Tests/ContractChecks/server-routes-master.json"))
 
 
+LIVE = "App/CheinDataL06MessagesLive.swift"
+STORE = "CheinUI/Sources/L06Messages/U3ChatLive.swift"
+CHAT = "CheinUI/Sources/L06Messages/ChatView.swift"
+CHATLIVE = "CheinUI/Sources/L06Messages/ChatLive.swift"
+
+
+class MessageRequestTests(unittest.TestCase):
+    """Wish 1 of #1429: `dmRequest` decoded, accept / decline admitted, list and chat bar connected."""
+
+    def test_both_decisions_are_exact_form_routes(self):
+        routes = signed_in_routes()
+        self.assertIn("POST /api/im/dm/request/accept", routes)
+        self.assertIn("POST /api/im/dm/request/decline", routes)
+        self.assertNotIn("POST /api/im/dm/requests", routes)
+        self.assertNotIn("POST /api/im/dm/permission", routes)
+        src = read(ADMISSION)
+        self.assertIn("if conversationForms.contains(entry) { return false }", src)
+        self.assertIn("return canonical.httpBody == body", body(src, "static func isConversationForm"))
+
+    def test_the_row_and_page_carry_the_request(self):
+        src = read(CONTRACTS)
+        self.assertIn("dmRequest = MessagingDMRequest.decode(c, forKey: .dmRequest)", src)
+        self.assertIn("carriesDMRequest = c.contains(.dmRequest)", src)
+        self.assertIn('if role == "RECIPIENT" && (status == "PENDING" || status == "DECLINED") { return .incoming }', src)
+        self.assertIn('public var isIncomingPending: Bool { role == "RECIPIENT" && status == "PENDING" }', src)
+
+    def test_the_list_groups_only_incoming_pending_requests(self):
+        self.assertIn("isRequest: kind == .direct && row.dmRequest?.isIncomingPending == true", read(LIVE))
+
+    def test_a_refusal_is_not_a_success_and_no_answer_is_not_a_failure(self):
+        src = body(read(CONTRACTS), "public static func answer(data: Data, status: Int)")
+        self.assertIn("if code == 200 { return .done }", src)
+        self.assertIn("return .notConfirmed", src)
+        live = body(read(LIVE), "func decideRequest(accept: Bool, conversationID id: Int)")
+        self.assertIn("guard !deciding.contains(id) else { return .unavailable }", live)
+        self.assertIn('code == "IM_DM_REQUEST_NOT_FOUND" || code == "IM_DM_REQUEST_FORBIDDEN"', live)
+
+    def test_one_tap_sends_one_decision(self):
+        src = body(read(STORE), "func decideRequest(accept: Bool, answered:")
+        guard = src.index("!busy, current() else { return }")
+        taken = src.index("busy = true")
+        asked = src.index("await data.decideRequest(")
+        self.assertLess(guard, taken)
+        self.assertLess(taken, asked)
+
+    def test_the_live_bar_sends_instead_of_pretending(self):
+        chat = read(CHAT)
+        self.assertIn("if live.isOn { decideLiveRequest(accept: true); return }", body(chat, "func acceptRequest()"))
+        self.assertIn("if live.isOn { decideLiveRequest(accept: false); return }", body(chat, "func deleteRequest()"))
+        self.assertIn("if live.isOn { confirmLiveBlock(); return }", body(chat, "func blockRequest()"))
+        self.assertIn(".disabled(live.isOn && live.busy)", chat)
+        decide = body(read(CHATLIVE), "func decideLiveRequest(accept: Bool)")
+        self.assertIn("CheinSafety.serverSentence(reason)", decide)
+        self.assertIn("还没收到答复，稍后再看", decide)
+
+
 if __name__ == "__main__":
     unittest.main()

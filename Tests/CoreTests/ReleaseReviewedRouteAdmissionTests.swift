@@ -38,6 +38,12 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
             if parts[1] == "/api/privacy/analytics/state", body?.isEmpty == true { request.httpBody = nil }
             // 12-26 requests: the notice click sends its one fixed body.
             if parts[1] == "/api/official/broadcast/{}/click" { request.httpBody = body ?? IMBroadcastClick.body }
+            // 12-26 requests: 接受 / 拒绝 send their one-field form.
+            if parts[1].hasPrefix("/api/im/dm/request/"), let form = IMDMRequestDecision.request(
+                baseURL: base, conversationID: 42, accept: parts[1].hasSuffix("/accept"), token: token ?? "synthetic-token") {
+                request = form
+                if token == nil { request.setValue(nil, forHTTPHeaderField: "Authorization") }
+            }
         } else {
             request.httpBody = body
         }
@@ -55,7 +61,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 56)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click (12-26)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 58)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click and the two message-request decisions (12-26)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)

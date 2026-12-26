@@ -89,6 +89,18 @@ private final class FakeChatData: U3ChatLiveData {
     func noticeOpened(broadcastID: Int) async { noticeClicks.append(broadcastID) }
     var unreadReports: Int?
     func reportUnread() async -> Int? { unreadReports }
+    var requestState: U3ChatLiveRequest?
+    func request(conversationID: Int) -> U3ChatLiveRequest? { requestState }
+    var requestAnswers: [U3ChatLiveRequestAnswer] = []
+    private(set) var decisions: [Bool] = []
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer {
+        decisions.append(accept)
+        await Task.yield()
+        let answer: U3ChatLiveRequestAnswer = requestAnswers.isEmpty ? .notConfirmed : requestAnswers.removeFirst()
+        // As the live adapter: once the server took it, the chat has no request to decide.
+        if answer == .done { requestState = U3ChatLiveRequest.none }
+        return answer
+    }
     var pollAnswers: [U3ChatLivePoll?] = []
     private(set) var pollReadCount = 0
     func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
@@ -1566,4 +1578,42 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(store.reportUnread == nil)
     #expect(L06ChatView.reportLabel(nil) == CheinCopy(zh: "我的举报", en: "My reports"))
     #expect(L06ChatView.reportLabel(2) == CheinCopy(zh: "我的举报，2 条新进度", en: "My reports, 2 new updates"))
+}
+
+// requests-1226 (#1429 wish 1): the server's request state draws the bar; one tap sends one decision; only the server's
+// code 200 takes the bar away; a refusal keeps it and its sentence; no answer reads the chat again.
+@MainActor
+@Test func aMessageRequestIsDecidedOnceAndOnlyTheServerTakesTheBarAway() async {
+    let data = FakeChatData()
+    data.requestState = .incoming
+    data.latestPages = [page([text(1, "你好")]), page([text(1, "你好")]), page([text(1, "你好")])]
+    let (store, box) = await openStore(data)
+    #expect(store.request == .incoming)
+    #expect(box.request)
+
+    var answers: [U3ChatLiveRequestAnswer] = []
+    data.requestAnswers = [.refused(reason: "消息请求状态已变化，请刷新后重试", changed: true)]
+    store.decideRequest(accept: true) { answers.append($0) }
+    store.decideRequest(accept: true) { answers.append($0) }
+    for _ in 0..<20 { await Task.yield() }
+    #expect(data.decisions == [true])
+    #expect(answers == [.refused(reason: "消息请求状态已变化，请刷新后重试", changed: true)])
+    #expect(box.request)
+    #expect(data.latestCalls.count == 2)
+
+    data.requestAnswers = [.done]
+    store.decideRequest(accept: true) { answers.append($0) }
+    for _ in 0..<20 { await Task.yield() }
+    #expect(data.decisions == [true, true])
+    #expect(answers.last == .done)
+    #expect(data.latestCalls.count == 3)
+    #expect(store.request == U3ChatLiveRequest.none)
+    #expect(!box.request)
+    #expect(box.gateSent == nil)
+
+    // The sender's side: 等待对方接受 from the server's word alone.
+    data.requestState = .waiting
+    store.push()
+    #expect(box.gateSent == true)
+    #expect(!box.request)
 }

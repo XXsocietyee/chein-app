@@ -248,6 +248,29 @@ public enum U3ChatLiveOutcome: Sendable, Equatable {
     case unavailable
 }
 
+/// The message request of a one-to-one chat as the server last read it for this person (MP `dmState`).
+public enum U3ChatLiveRequest: Sendable, Equatable {
+    /// Nothing to decide: the chat is as before.
+    case none
+    /// Received and not accepted yet: 接受 / 删除 replace the composer.
+    case incoming
+    /// Sent by this person and not accepted yet: 等待对方接受.
+    case waiting
+}
+
+/// The answer to 接受 or 删除 (拒绝) a message request.
+public enum U3ChatLiveRequestAnswer: Sendable, Equatable {
+    case done
+    /// The server refused it. `reason`: its sentence, unfiltered (the page shows it only through
+    /// `CheinSafety.serverSentence`). `changed`: the request is gone or was decided elsewhere, so the chat is read again.
+    case refused(reason: String?, changed: Bool)
+    /// No answer: the server may have applied it. Asking again is safe (both writes are idempotent there).
+    case notConfirmed
+    case signedOut
+    /// Not offered here, or a decision is already running.
+    case unavailable
+}
+
 /// A poll whose create got no answer, exactly as it was sent.
 public struct U3ChatLivePendingPoll: Sendable, Equatable {
     public let question: String
@@ -524,9 +547,15 @@ public protocol U3ChatLiveData: AnyObject {
     /// New updates of the player's own reports (`GET api/v1/community/notifications`, unread `REPORT_*` rows), for the
     /// 我的举报 entry of the system chat. nil = not read (signed out, read closed, no answer): no figure is shown.
     func reportUnread() async -> Int?
+    /// The message request of this chat as the last page read said it; nil = the server did not say (as before).
+    func request(conversationID: Int) -> U3ChatLiveRequest?
+    /// 接受 (`accept`) or 拒绝 the message request of this chat: one request (`POST api/im/dm/request/accept|decline`).
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer
 }
 
 public extension U3ChatLiveData {
+    func request(conversationID: Int) -> U3ChatLiveRequest? { nil }
+    func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer { .unavailable }
     func noticeOpened(broadcastID: Int) async {}
     func reportUnread() async -> Int? { nil }
     var viewerName: String? { nil }
@@ -767,6 +796,8 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var blockedByMe: Bool?
     /// New updates of my reports as the server last said; nil = not known, no badge.
     @Published private(set) var reportUnread: Int?
+    /// The message request as the last page read said it; nil = the server did not say.
+    @Published private(set) var request: U3ChatLiveRequest?
     @Published private(set) var muted = false
     @Published private(set) var ended = false
     /// The messages on screen are the ones held from before; the server has not answered for this visit yet.
@@ -1424,6 +1455,33 @@ final class U3ChatLiveStore: ObservableObject {
         Task { @MainActor in await data.noticeOpened(broadcastID: broadcastID) }
     }
 
+    /// 接受 or 拒绝 the message request. `busy` is taken at the tap, before anything is awaited, so a second tap sends
+    /// nothing. After the answer the page shows what the server reads back (accepted, gone or changed).
+    func decideRequest(accept: Bool, answered: @escaping @MainActor (U3ChatLiveRequestAnswer) -> Void) {
+        guard let data, kind == .direct, request == .incoming || box?.request == true, !busy, current() else { return }
+        busy = true
+        Task { @MainActor [weak self] in
+            let answer: U3ChatLiveRequestAnswer = await data.decideRequest(accept: accept, conversationID: self?.conversationID ?? 0)
+            guard let self else { return }
+            self.busy = false
+            guard self.current() else { answered(.signedOut); return }
+            var reread = false
+            switch answer {
+            case .done: reread = accept
+            case .refused(_, let changed): reread = changed
+            case .notConfirmed: reread = true
+            case .signedOut, .unavailable: reread = false
+            }
+            if answer == .done {
+                // The server took it: the bar goes at once; a re-read below shows the chat as the server keeps it.
+                self.request = U3ChatLiveRequest.none
+                self.box?.request = false
+            }
+            if reread { _ = await self.refreshLatest() }
+            answered(answer)
+        }
+    }
+
     func hide() async -> U3ChatLiveOutcome {
         guard let data, allowed.hide, !busy, current() else { return .unavailable }
         busy = true
@@ -1759,6 +1817,7 @@ final class U3ChatLiveStore: ObservableObject {
 
     /// Writes the current values into the page's chat model.
     func push() {
+        if kind == .direct, let read = data?.request(conversationID: conversationID) { request = read }
         guard let box else { return }
         box.messages = bubbles()
         box.phase = modelPhase
@@ -1772,6 +1831,11 @@ final class U3ChatLiveStore: ObservableObject {
         case .system:
             box.peer = "sys"
         case .direct:
+            // The server's request state, when it said one: 接受 / 删除 for the recipient, 等待对方接受 for the sender.
+            if let request {
+                box.request = request == .incoming
+                box.gateSent = request == .waiting ? true : nil
+            }
             if let peer = conversation?.peerID, peer > 0 {
                 box.peer = "u\(peer)"
                 if let name = conversation?.title, !name.isEmpty { U3ChatLiveNames.table["u\(peer)"] = name }

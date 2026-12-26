@@ -1547,10 +1547,12 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var composerBody: some View {
-        if kind == .direct, model.request {
+        if kind == .direct, model.request, !(live.isOn && live.blockedByMe == true) {
             L06IMRequests.Decision(name: peerName.text(lang), accept: acceptRequest, delete: deleteRequest, block: blockRequest) {
-                session.report(CheinCopy(zh: "对方", en: "them"))
+                if live.isOn { reportLive(messageID: nil) } else { session.report(CheinCopy(zh: "对方", en: "them")) }
             }
+            // One tap, one request: the bar waits for the server's answer.
+            .disabled(live.isOn && live.busy)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if kind == .direct, model.gateSent == true {
             L06IMRequests.SenderNote(sent: true)
@@ -1998,18 +2000,21 @@ struct L06ChatView: View {
     // MARK: stranger-DM request (recipient side)
 
     func acceptRequest() {
+        if live.isOn { decideLiveRequest(accept: true); return }
         withAnimation(CheinMotion.sheet) { model.request = false }
         session.toast("已接受，现在可以聊天了", "Accepted. You can chat now", haptic: .success)
     }
 
     func deleteRequest() {
         session.ask(CheinCopy(zh: "删除这条消息请求？", en: "Delete this message request?"), message: CheinCopy(zh: "对方不会收到通知。", en: "They won't be notified."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+            if live.isOn { decideLiveRequest(accept: false); return }
             session.back()
             session.toast("已删除请求", "Request deleted")
         }
     }
 
     func blockRequest() {
+        if live.isOn { confirmLiveBlock(); return }
         let person = peerName
         session.ask(CheinCopy(zh: "拉黑\(person.zh)？", en: "Block \(person.en)?"), message: CheinCopy(zh: "拉黑后，对方将无法给你发消息，也看不到你的动态。", en: "Once blocked, they can't message you or see your updates."), confirm: CheinCopy(zh: "拉黑", en: "Block")) {
             withAnimation(CheinMotion.sheet) {

@@ -505,6 +505,36 @@ extension L06ChatView {
         }
     }
 
+    // MARK: - Message requests (12-26)
+
+    /// 接受 or 删除 (拒绝) the message request of this chat. Only the server's code 200 says done; a refusal keeps its
+    /// sentence on the Chinese page; no answer is not confirmed and the bar stays as the re-read shows it.
+    func decideLiveRequest(accept: Bool) {
+        live.decideRequest(accept: accept) { answer in
+            switch answer {
+            case .done:
+                if accept {
+                    session.toast("已接受，现在可以聊天了", "Accepted. You can chat now", haptic: .success)
+                } else {
+                    // The server hides a declined request from this person's list (MP: back to the list).
+                    if live.onScreen { session.back() }
+                    session.toast("已删除请求", "Request deleted")
+                }
+            case .refused(let reason, _):
+                let own: CheinCopy = accept ? CheinCopy(zh: "没有接受，请重试", en: "Couldn't accept. Try again.")
+                    : CheinCopy(zh: "没有删除，请重试", en: "Couldn't delete it. Try again.")
+                let line: CheinCopy = CheinSafety.serverSentence(reason).map { CheinCopy(zh: $0, en: own.en) } ?? own
+                session.toast(line, haptic: .error)
+            case .notConfirmed:
+                session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
+            case .signedOut:
+                session.toast("请先登录", "Sign in first", haptic: .warning)
+            case .unavailable:
+                break
+            }
+        }
+    }
+
     /// A success line only after the server answered.
     func liveOutcome(_ outcome: U3ChatLiveOutcome, done: CheinCopy, failed: CheinCopy) {
         switch outcome {
