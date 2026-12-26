@@ -132,7 +132,9 @@ import QuestifyCore
         guard signedIn, let owner = recorder() else { return .signedOut }
         let record: RoamLiveRecord? = owner.record
         let fix: L03WalkPoint? = owner.lastFix.map { L03WalkPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
-        let route: [RoamHistoryPoint] = owner.currentRouteTrack ?? owner.finishedRouteTrack ?? []
+        // The open walk's own points, also while a sample or a write runs (`currentRouteTrack` is nil whenever the
+        // recorder is busy, so the line went away and came back with every sample).
+        let route: [RoamHistoryPoint] = record == nil ? (owner.finishedRouteTrack ?? []) : owner.track
         let track: [L03WalkPoint] = route.map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
         return L03WalkSnapshot(
             phase: Self.phase(owner.phase),

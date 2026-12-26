@@ -27,6 +27,11 @@ class WalkRecorder(unittest.TestCase):
         self.assertLess(recorder.index("session.makeRoamLiveSessionController()"), recorder.index("current !== controller"))
         self.assertIn("forgetWalk()", recorder)
 
+    def test_the_track_stays_while_the_recorder_is_busy(self):
+        # `currentRouteTrack` answers nil whenever a sample or a write runs.
+        self.assertNotIn("owner.currentRouteTrack", self.walk)
+        self.assertIn("record == nil ? (owner.finishedRouteTrack ?? []) : owner.track", self.walk)
+
 
 if __name__ == "__main__":
     unittest.main()
