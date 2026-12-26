@@ -64,6 +64,15 @@ class U3AllIn2OrderPages1226(unittest.TestCase):
         self.assertIn('if !typeSize.isAccessibilitySize, let meta = step.meta {', timeline)
         self.assertIn('.accessibilityValue(Text(stateWord(step.state).text(lang)))', timeline)
 
+    def test_large_titles_are_headers_and_stats_stack_at_ax_sizes(self):
+        l13 = read('CheinUI/Sources/L13Orders/Components.swift').split('struct L13LargeTitle: View {', 1)[1].split('struct L13Footnote', 1)[0]
+        self.assertIn('.accessibilityAddTraits(.isHeader)', l13)
+        l14 = read('CheinUI/Sources/L14Wallet/L14Chrome.swift').split('struct L14LargeTitle: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.accessibilityAddTraits(.isHeader)', l14)
+        stats = read('CheinUI/Sources/L13Orders/L13Rows.swift').split('struct L13StatRow: View {', 1)[1].split('struct L13SegmentBar', 1)[0]
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))', stats)
+        self.assertIn('if !typeSize.isAccessibilitySize, items.count < columns {', stats)
+
 
 if __name__ == '__main__':
     unittest.main()
