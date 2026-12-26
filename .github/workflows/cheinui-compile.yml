@@ -87,7 +87,7 @@ jobs:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 170 || 90 }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 300 || 90 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
@@ -114,7 +114,7 @@ jobs:
       - name: Pack the simulator app (ad-hoc signed if possible)
         id: simapp
         if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
-        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 45 || 25 }}
+        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 150 || 25 }}
         run: |
           set -uo pipefail
           products=DerivedData-App/Build/Products/Debug-iphonesimulator
