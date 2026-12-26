@@ -666,14 +666,24 @@ struct StampCameraPage: View {
         }
     }
 
-    /// Live shutter: the system camera (permission denied → `cam-denied`).
+    /// Live shutter: the system camera (permission denied → `cam-denied`, no camera → `cam-noset`).
     private func shootLive() {
         guard blocked == nil, !shooting else { return }
-        switch L05JourneyCameraAccess.current {
-        case .allowed:
+        let access = L05JourneyCameraAccess.current
+        if let fault = L05JourneyCameraAccess.fault(access) {
+            state = fault
+            return
+        }
+        guard access == .undecided else {
             picking = true
-        case .denied, .unavailable:
-            state = "cam-denied"
+            return
+        }
+        shooting = true
+        Task { @MainActor in
+            let allowed = await L05JourneyCameraAccess.ask()
+            shooting = false
+            guard liveSave.onScreen, liveFinder else { return }
+            if allowed { picking = true } else { state = "cam-denied" }
         }
     }
 
@@ -748,6 +758,7 @@ struct StampCameraPage: View {
 /// The live save of the stamp camera: it outlives the page, so a redraw or a return never starts a second one.
 private final class L05StampSave {
     var running = false
+    /// The page is on screen (an answer that comes later opens and closes nothing).
     var onScreen = true
 }
 
