@@ -64,6 +64,12 @@ class AlbumReads(unittest.TestCase):
                 self.assertLess(fence, after.index("case .loaded("))
                 self.assertIn("load(refreshing: L05AlbRead.keeps(state, read:", page)
 
+    def test_a_rename_is_not_cut_off_by_closing_the_sheet(self) -> None:
+        sheet = part(read_page("AlbumObjects"), "struct RenameSheet: View", "fileprivate enum ObjectSheet")
+        self.assertIn("if L05JourneyLive.data == nil { saveTask?.cancel() }", sheet)
+        self.assertEqual(sheet.count("if run.onScreen {"), 3)
+        self.assertIn("onLate: onToast)", read_page("AlbumObjects"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -529,16 +529,24 @@ struct ObjectDetailSheet: View {
     }
 }
 
+/// Whether the rename sheet of a running request is still open; the request outlives it.
+@MainActor final class L05AlbRenameRun {
+    var onScreen = true
+}
+
 struct RenameSheet: View {
     let object: L05Object
     var fault: CheinCopy? = nil
     var onDone: (CheinCopy) -> Void
+    /// The answer came after the sheet was closed: what it said, without closing what is open now.
+    var onLate: (CheinCopy) -> Void = { _ in }
     @Environment(\.cheinLang) private var lang
     @State private var name = ""
     @State private var note = ""
     @State private var hideFault = false
     @State private var saving = false
     @State private var saveTask: Task<Void, Never>?
+    @State private var run = L05AlbRenameRun()
     @ScaledMetric(relativeTo: .caption) private var labelInset = CheinSpace.sectionTop
     private let fieldLabel = CheinCopy(zh: "卡名", en: "Card name")
 
@@ -602,9 +610,14 @@ struct RenameSheet: View {
         // No pull down while the new name is being sent.
         .interactiveDismissDisabled(saving)
         .onAppear {
+            run.onScreen = true
             if name.isEmpty { name = object.title.text(lang) }
         }
-        .onDisappear { saveTask?.cancel() }
+        .onDisappear {
+            run.onScreen = false
+            // A live rename is not cut off: the server may have the new name already, and the card must show it.
+            if L05JourneyLive.data == nil { saveTask?.cancel() }
+        }
     }
 
     private var message: String {
@@ -625,21 +638,30 @@ struct RenameSheet: View {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
             let id = object.id
+            let run = run
+            let epoch = data.l05AccountEpoch
+            let late = onLate
             saveTask = Task { @MainActor in
                 let result = await data.l05RenameObject(id: id, title: trimmed)
-                guard !Task.isCancelled else { return }
+                // Another account signed in meanwhile: the answer is not about its cards.
+                guard epoch == data.l05AccountEpoch else { return }
                 saving = false
                 switch result {
                 case .renamed(let saved):
                     L05JourneyLiveCache.objects = L05JourneyLiveCache.objects.map { item in
                         item.id == id ? L05JourneyLive.renamed(item, title: saved) : item
                     }
-                    onDone(CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”"))
+                    let done = CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”")
+                    if run.onScreen { onDone(done) } else { late(done) }
                 case .dropped:
-                    note = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.").text(lang)
+                    let dropped = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+                    if run.onScreen { note = dropped.text(lang) } else { late(dropped) }
                 case .failed(let message):
                     let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    note = sentence.isEmpty ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later").text(lang) : sentence
+                    let refused = sentence.isEmpty
+                        ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later")
+                        : CheinCopy(zh: sentence, en: sentence)
+                    if run.onScreen { note = refused.text(lang) } else { late(refused) }
                 }
             }
             return
@@ -696,10 +718,10 @@ private struct ObjectSheetStack: View {
                 if let id = renameID, let object = L05Objects.find(id) {
                     CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {
                         L05SheetNav(title: nil, onDismiss: { sheet = .card(id) }) {
-                            RenameSheet(object: object, fault: fault) { outcome in
+                            RenameSheet(object: object, fault: fault, onDone: { outcome in
                                 sheet = nil
                                 onToast(outcome)
-                            }
+                            }, onLate: onToast)
                             .environment(\.l05DismissSheet, { sheet = .card(id) })
                         }
                     }
