@@ -142,3 +142,13 @@ Chinese and English say the same in all six usage texts; differences to the code
 - Texts that come from the server (themes, notices, reasons of a refusal).
 - The mini-program's own texts. Dice story play, Monopoly, Mist and Orienteering (finished games).
 - Which page of a lane reads a key: the test proves that the lane does, and for the publishing lane also that the page gets its parameters.
+
+## Test results
+
+| Run | Result |
+|---|---|
+| `test_qa1226_unread_route_params.py` | 6 tests, all pass |
+| Planted fault: `tab` added to the three pushes of `topic-pricing` in `Projects.swift` | fails and names the three lines |
+| With its neighbours (`test_page_params_reach_the_page`, `test_taps_and_params_1226`, `test_links_native_pages`, `test_links_ui1_1226`, `test_u3_allin_links_1226`, `test_session_and_links_allin_1226`) | 59 tests, all pass |
+| `python3 tools/ci/contract_ratchet.py 236` before the test (`c2c59fb381`) | ran 8720, failures 186, errors 50, skipped 56; failing 236 of 236 |
+| The same with the test (`0c96218fff`) | ran 8726, failures 186, errors 50, skipped 56; failing 236 of 236, the same tests as before |
