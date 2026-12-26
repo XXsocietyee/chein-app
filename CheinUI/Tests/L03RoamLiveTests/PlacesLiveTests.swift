@@ -57,3 +57,13 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     #expect(NearbySheet.fail("41").teamID == nil)
     #expect(NearbySheet.range.teamID == nil)
 }
+
+/// A route and a topic with the same number stay two rows, each opening its own page.
+@Test func routeAndTopicMayShareANumber() {
+    func row(_ name: String, topic: Bool) -> L03LiveRoute {
+        L03LiveRoute(id: "7", name: name, city: "上海", cover: "", km: 1, mins: 10, isTopic: topic)
+    }
+    let plan = L03OfficialHunt.plan([row("外滩到苏州河", topic: false), row("末日寒冬", topic: true)])
+    #expect(plan.routes.map(\.name) == ["外滩到苏州河"])
+    #expect(plan.topics.map(\.name) == ["末日寒冬"])
+}

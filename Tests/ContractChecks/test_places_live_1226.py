@@ -133,5 +133,15 @@ class RoamNearby(unittest.TestCase):
         self.assertIn("if let id = sheet?.teamID, liveTeam(id) == nil { sheet = nil }", read(self.PAGE))
 
 
+class OfficialRoutes(unittest.TestCase):
+    PAGE = "CheinUI/Sources/L03RoamLive/OfficialViews.swift"
+
+    def test_routes_and_topics_are_told_apart_by_the_row(self):
+        page = read(self.PAGE)
+        self.assertNotIn("liveTopics.contains(", page)
+        self.assertIn("liveTopics = plan.topics.map { L03Wire.official($0) }", page)
+        self.assertIn("liveRoutes = plan.routes.map { L03Wire.official($0) }", page)
+
+
 if __name__ == "__main__":
     unittest.main()

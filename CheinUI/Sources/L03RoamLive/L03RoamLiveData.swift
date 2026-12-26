@@ -42,6 +42,10 @@ enum L03OfficialHunt {
         let rows: [L03LiveRoute]
         /// Nothing at all to show: the page's empty state.
         var isEmpty: Bool { !showsHunt && rows.isEmpty }
+        /// Platform city topics: they open `topic-detail`.
+        var topics: [L03LiveRoute] { rows.filter { $0.isTopic } }
+        /// City routes: they open `official-route`.
+        var routes: [L03LiveRoute] { rows.filter { !$0.isTopic } }
     }
 
     static func plan(_ rows: [L03LiveRoute]) -> Plan {
