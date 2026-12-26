@@ -3284,7 +3284,7 @@ struct TopicEditorScreen: View {
     }
 
     private var forkQuestionBinding: Binding<String> {
-        Binding(get: { forkEdit?.text ?? "" }, set: { forkEdit?.text = String($0.prefix(200)) })
+        Binding(get: { forkEdit?.text ?? "" }, set: { forkEdit?.text = L18TopicWire.clipped($0, utf16: 200) })
     }
 
     private func forkOptionBinding(_ index: Int) -> Binding<String> {
@@ -3293,7 +3293,7 @@ struct TopicEditorScreen: View {
             return options[index].text
         }, set: { new in
             guard forkEdit?.options.indices.contains(index) == true else { return }
-            forkEdit?.options[index].text = String(new.prefix(40))
+            forkEdit?.options[index].text = L18TopicWire.clipped(new, utf16: 40)
         })
     }
 
