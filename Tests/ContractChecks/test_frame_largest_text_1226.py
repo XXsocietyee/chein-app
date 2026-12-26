@@ -30,5 +30,18 @@ class RoamBand(unittest.TestCase):
         self.assertEqual(part("L01Roam.swift", "private var activities", "private func bandCard(").count("bandRow {"), 2)
 
 
+class MeSample(unittest.TestCase):
+    def test_tiles_stand_under_each_other(self):
+        tiles = part("L01Me.swift", "private var tiles", "private var firstRoam")
+        self.assertIn("AnyLayout(VStackLayout(", tiles)
+        self.assertNotIn(" HStack(", tiles)
+
+    def test_level_card(self):
+        card = part("L01Me.swift", "struct L01MeLevelCard", "#if DEBUG")
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", card)
+        week = card[card.index("private var week"):]
+        self.assertLess(week.index(".cheinBarText()"), week.index("width: L01MeSize.day"))
+
+
 if __name__ == "__main__":
     unittest.main()
