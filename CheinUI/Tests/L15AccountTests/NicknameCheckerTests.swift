@@ -30,7 +30,7 @@ import Testing
     }
 }
 
-@MainActor private func until(_ done: () -> Bool) async {
+@MainActor private func until(_ done: @MainActor () -> Bool) async {
     for _ in 0..<2000 where !done() {
         try? await Task.sleep(for: .milliseconds(1))
     }

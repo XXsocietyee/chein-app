@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The nickname check of 编辑资料 while the player types: one question after a short pause, and only the answer to the
