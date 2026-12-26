@@ -158,7 +158,14 @@ import L11Checkout
         let command = OfficialOrganizerCommand(eventID: eventID, action: action, requestId: intent.requestId, fields: intent.fields)
         let receipt: OfficialOrganizerReceipt?
         do {
-            receipt = try await access.command(command, mode: mode)
+            let answer = try await access.command(command, mode: mode)
+            if mode == .submit, !freshSubmit, let answer, answer.state == .rejected {
+                // A refused repeat says nothing about the earlier send, which may have run: its own state decides.
+                let earlier = try await access.command(command, mode: .query)
+                receipt = earlier?.state == .rejected ? answer : earlier
+            } else {
+                receipt = answer
+            }
         } catch let failure as OfficialOrganizerFailure where Self.provesNotSent(failure) {
             // `OfficialOrganizerHTTPAccess.command` throws these before a request exists: nothing went out, so this
             // attempt is not "unknown". A first submit leaves no open request behind; an earlier send stays open.
