@@ -86,6 +86,7 @@ final class L19GameBackRelay: NSObject, WKScriptMessageHandler {
         guard L19GameBack.applies(pageID: pageID) else { return }
         controller.addUserScript(WKUserScript(source: L19GameBack.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         controller.addUserScript(WKUserScript(source: L19GameTidy.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        controller.addUserScript(WKUserScript(source: L19GameBars.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         controller.add(L19GameBackRelay(), name: L19GameBack.channel)
         // The next turn of the main queue: a SwiftUI update must not publish. The page itself answers later.
         DispatchQueue.main.async { MainActor.assumeIsolated { L19GameBackState.shared.show(L19GameChrome()) } }

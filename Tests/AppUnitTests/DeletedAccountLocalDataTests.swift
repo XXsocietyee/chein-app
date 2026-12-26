@@ -46,6 +46,13 @@ final class DeletedAccountLocalDataTests: XCTestCase {
         XCTAssertNil(try store.load("a"))
     }
 
+    func testTheOldSharedParticipantListIsRemoved() throws {
+        let defaults = try suite()
+        defaults.set("[]", forKey: DeletedAccountLocalData.sharedParticipantsKey)
+        DeletedAccountLocalData.clearCaches(defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: DeletedAccountLocalData.sharedParticipantsKey))
+    }
+
     func testWaitingHeadCountsAreRemoved() throws {
         let defaults = try suite(), key = LeadGroupOutboxStore.prefix + "7.1"
         defaults.set(Data("[]".utf8), forKey: key)

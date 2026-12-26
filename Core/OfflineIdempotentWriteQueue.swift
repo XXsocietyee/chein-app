@@ -157,6 +157,143 @@ public enum BackendIdempotentWriteRouteCatalog {
     }
 }
 
+/// allin10 offline (review 12-26, binding for 35): which writes captured offline may ever go out again.
+/// A captured write is replayed only if every condition holds:
+/// (a) it states no permission and no legal choice (consents, privacy, location sharing, agreements, account);
+/// (b) the person has not repeated or undone it since (a later capture of the same kind supersedes it);
+/// (c) it carries the request id it first had (never one the queue made up), and the server code proves that this
+///     id makes it happen once: only kinds listed in `replayablePaths`;
+/// (d) it belongs to the signed-in account, is at most 24 hours old, and is no money, sign-up, order or cancellation.
+/// After reading every path that can enter the queue (PR text), no kind meets (b) on the pages of 1.0: every page
+/// shows a pre-send failure as failed and keeps its own retry, so the person repeats it, here or in the mini-program,
+/// or lets it go. So `replayablePaths` is empty, nothing new is queued, and what is queued is dropped unsent.
+public enum OfflineReplayPolicy {
+    public enum DropReason: String, Equatable, Sendable {
+        case permissionOrLegalChoice
+        case repeatedOrUndone
+        case noServerProofOfOnce
+        case notItsFirstRequestID
+        case otherAccount
+        case olderThanOneDay
+        case moneySignUpOrderOrCancel
+    }
+
+    /// Kinds whose server code proves one effect per request id AND whose pages leave the write to the queue.
+    /// Empty on purpose (see the type's comment); a kind may be added only with its server file and line.
+    public static let replayablePaths: Set<String> = []
+
+    public static let maxAge: TimeInterval = 24 * 60 * 60
+
+    /// Starts of paths below `/api/`, only compared, never requested.
+    static let permissionOrLegalMarkers: [String] = [
+        "compliance/", "consent", "privacy", "agreement", "account/",
+        "user/deregistration", "roam/presence-visibility", "roam/reveal", "roam/location",
+        "notify/subscribe", "user/privacy", "user/setting"
+    ]
+
+    static let signUpOrderOrCancelMarkers: [String] = [
+        "registration/", "club/join", "club/quit", "order", "official/signup",
+        "play/seat-invitations/"
+    ]
+
+    /// (a) A consent or another write that states a permission or a legal choice.
+    public static func statesPermissionOrLegalChoice(_ rawPath: String) -> Bool {
+        let lower: String = routePath(rawPath).lowercased()
+        if permissionOrLegalMarkers.contains(where: { lower.hasPrefix("/api/" + $0) }) { return true }
+        return lower.contains("consent") || lower.contains("agreement") || lower.contains("privacy")
+    }
+
+    /// (d) Money, sign-ups, orders and cancellations.
+    public static func isMoneySignUpOrderOrCancel(_ rawPath: String) -> Bool {
+        let path: String = routePath(rawPath)
+        if BackendIdempotentWriteRouteCatalog.isMoneyOrCashSensitiveWrite(path) { return true }
+        let lower: String = path.lowercased()
+        if signUpOrderOrCancelMarkers.contains(where: { lower.hasPrefix("/api/" + $0) }) { return true }
+        return lower.contains("/cancel") || lower.contains("/order") || lower.contains("/signup")
+            || lower.contains("/sign-up") || lower.contains("/join") || lower.contains("/quit")
+    }
+
+    /// The `/api/…` part of a path, normalised (production serves the API below a prefix).
+    public static func routePath(_ rawPath: String) -> String {
+        ChinaReviewedRouteCapability.normalized(BackendIdempotentWriteRouteCatalog.apiRoutePath(rawPath))
+    }
+
+    /// Writes that undo or repeat each other count as one kind for (b).
+    public static func kind(of rawPath: String) -> String {
+        let path: String = routePath(rawPath)
+        let pairs: [String: String] = [
+            "/api/capsules/delete": "/api/capsules/create",
+            "/api/exploration-goals/cancel": "/api/exploration-goals/create",
+            "/api/play/help/skip": "/api/play/help/use",
+            "/api/orient/scoring/dispute": "/api/orient/scoring/appeal"
+        ]
+        return pairs[path] ?? path
+    }
+
+    /// May this request be stored for a later send at all? Needs its own valid request id (never one made up later).
+    public static func mayQueue(_ request: URLRequest) -> Bool {
+        guard let url = request.url else { return false }
+        let path: String = routePath(url.path)
+        if statesPermissionOrLegalChoice(path) { return false }
+        if isMoneySignUpOrderOrCancel(path) { return false }
+        if BackendIdempotentWriteRouteCatalog.isMoneyOrCashSensitiveRequest(request) { return false }
+        guard replayablePaths.contains(path) else { return false }
+        return OfflineIdempotentWriteQueue.presentedIdempotencyKey(on: request) != nil
+    }
+
+    /// Why `item` must not go out, or nil when it may be replayed now. `queued` is every queued item of the file,
+    /// so that a later item of the same kind and account marks the earlier one as repeated or undone.
+    public static func dropReason(
+        for item: OfflineQueuedWriteItem,
+        scope: OfflineWriteQueueScope,
+        queued: [OfflineQueuedWriteItem],
+        now: Date
+    ) -> DropReason? {
+        if statesPermissionOrLegalChoice(item.path) { return .permissionOrLegalChoice }
+        if isMoneySignUpOrderOrCancel(item.path) { return .moneySignUpOrderOrCancel }
+        if item.scopeKey != scope.storageKey { return .otherAccount }
+        let age: TimeInterval = now.timeIntervalSince(item.createdAt)
+        if age > maxAge || age < -60 { return .olderThanOneDay }
+        let itemKind: String = kind(of: item.path)
+        let superseded: Bool = queued.contains { other in
+            other.id != item.id && other.scopeKey == item.scopeKey
+                && kind(of: other.path) == itemKind && other.createdAt > item.createdAt
+        }
+        if superseded { return .repeatedOrUndone }
+        if !replayablePaths.contains(routePath(item.path)) { return .noServerProofOfOnce }
+        if storedRequestID(of: item) != item.idempotencyKey { return .notItsFirstRequestID }
+        return nil
+    }
+
+    /// The request id the stored request itself carries, read the way the server reads it.
+    static func storedRequestID(of item: OfflineQueuedWriteItem) -> String? {
+        let raw: String?
+        switch item.mechanism {
+        case .requestHeader(let name):
+            raw = item.safeHeaders.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+        case .jsonBodyKey(let field):
+            let type: String = (item.contentType ?? "").lowercased()
+            if type.contains("application/x-www-form-urlencoded") {
+                raw = formField(item.bodyData, field)
+            } else {
+                let object: [String: Any]? = (try? JSONSerialization.jsonObject(with: item.bodyData)) as? [String: Any]
+                raw = object?[field] as? String
+            }
+        case .formFieldKey(let field):
+            raw = formField(item.bodyData, field)
+        }
+        guard let raw, HTTPRequestRetrySupport.isValidRequestID(raw) else { return nil }
+        return raw
+    }
+
+    private static func formField(_ body: Data, _ field: String) -> String? {
+        let text: String = String(data: body, encoding: .utf8) ?? ""
+        var components = URLComponents()
+        components.percentEncodedQuery = text
+        return components.queryItems?.first { $0.name == field }?.value
+    }
+}
+
 public enum OfflineWriteQueueError: Error, Equatable, Sendable {
     case moneyWriteNeverAutoReplayed
     case routeNotIdempotent
@@ -495,6 +632,47 @@ public final class OfflineIdempotentWriteQueue {
             rejectedCount: scoped.filter { $0.status == .rejected }.count,
             abortedUnauthorized: abortedUnauthorized,
             succeededPaths: succeededPaths
+        )
+    }
+
+    /// allin10 offline: drops, unsent, every queued write of `scope` that `OfflineReplayPolicy` does not allow.
+    /// Entries locked as "may have reached the server" and refused ones are never sent again anyway; they stay.
+    @discardableResult
+    public func dropUnreplayable(scope: OfflineWriteQueueScope) throws -> [OfflineReplayPolicy.DropReason] {
+        let queued: [OfflineQueuedWriteItem] = items.filter { $0.scopeKey == scope.storageKey && $0.status == .queuedOffline }
+        let current: Date = now()
+        var droppedIDs: Set<UUID> = []
+        var reasons: [OfflineReplayPolicy.DropReason] = []
+        for item in queued {
+            if let reason = OfflineReplayPolicy.dropReason(for: item, scope: scope, queued: queued, now: current) {
+                droppedIDs.insert(item.id)
+                reasons.append(reason)
+            }
+        }
+        guard !droppedIDs.isEmpty else { return [] }
+        items.removeAll { droppedIDs.contains($0.id) }
+        try persist()
+        return reasons
+    }
+
+    /// The only replay the app uses: first drops what `OfflineReplayPolicy` forbids, then sends what is left once,
+    /// with its saved request id. With today's empty `replayablePaths` nothing is left, so nothing is sent.
+    public func flushReplayable(
+        scope: OfflineWriteQueueScope,
+        configuration: APIConfiguration,
+        token: String,
+        currentScope: () -> OfflineWriteQueueScope?,
+        isOnline: () -> Bool,
+        transport: any HTTPTransport
+    ) async throws -> OfflineWriteQueueFlushReport {
+        try dropUnreplayable(scope: scope)
+        return try await flushPending(
+            scope: scope,
+            configuration: configuration,
+            token: token,
+            currentScope: currentScope,
+            isOnline: isOnline,
+            transport: transport
         )
     }
 

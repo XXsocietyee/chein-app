@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Existing Team owns /my and detail; this host only passes its already-read owned rows.
@@ -62,13 +63,8 @@ import SwiftUI
                 if session.roamArea?.coordinate != point { session.roamArea = .init(coordinate: point, label: "") }
             }, destination: { item in
                 switch item {
-                case .place:
-                    return AnyView(RoamItemDetailView(item: item, reader: session.roamReader,
-                        mediaScope: session.platformConsumers.scope, makeExternalMaps: session.platformConsumers.mapsFactory,
-                        stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) },
-                        posterDestination: { [session] in AnyView(SessionRoamPosterView(node: $0).environmentObject(session)) },
-                        eventDestination: { AnyView(RoamNearbyEventsDetailHost(target: $0, session: session)) },
-                        couponWalletDestination: session.makeRoamCouponWalletDestination(reader: session.roamReader)))
+                case .place(let place):
+                    return AnyView(NearbyPlaceDetailSheet(poiID: place.id))
                 case .event(let event):
                     guard let target = RoamEventDestination(event: event) else { return AnyView(RoamStatusView(issue: .notConfigured)) }
                     return AnyView(NearbyMapEventDetailSheet(content: AnyView(RoamNearbyEventsDetailHost(target: target, session: session))))
@@ -81,6 +77,21 @@ import SwiftUI
         case .team(let id): SessionTeamDetailView(lookup: .id(id.rawValue))
         case .activity(let id): ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true)
         case .topic(let id): SessionTopicDetailView(id: id, session: session)
+        }
+    }
+}
+
+/// links-1226: a place pin opens the native poi-detail in the map's sheet (its own stack), closed like the event sheet.
+@MainActor private struct NearbyPlaceDetailSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let poiID: Int
+    var body: some View {
+        CheinSheetRoot {
+            CheinRoutedPage(id: "poi-detail", params: ["id": String(poiID)])
+                .environment(\.cheinPushedPage, true)
+                .toolbar { ToolbarItem(placement: .cancellationAction) {
+                    Button("action.close") { dismiss() }.buttonStyle(.cy(.text, fullWidth: false))
+                } }
         }
     }
 }

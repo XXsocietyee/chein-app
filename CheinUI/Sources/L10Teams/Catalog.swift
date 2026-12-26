@@ -69,6 +69,21 @@ extension L10Teams {
     static let topicPages: Set<String> = ["club-topic-detail", "club-topic-story"]
     /// The pages that read a team code (`code`) from a link: the invitation opens in its sheet over 我的队伍.
     static let codePages: Set<String> = ["team-join", "my-teams"]
+
+    /// The params a root page keeps from another lane or a link. A team link's `teamId` opens that team; the live page
+    /// reads the team itself and says so when it isn't the viewer's. Not a positive number: 我的队伍.
+    static func rootParams(_ pageID: String, _ params: [String: String]) -> [String: String] {
+        let key: String? = pageID == "team-detail" ? "teamId" : topicPages.contains(pageID) ? "topicId"
+            : codePages.contains(pageID) ? "code" : nil
+        // The 项目 console also keeps the club its theme belongs to (club-detail's manager row); the console reads
+        // the viewer's role in that club again, so the id grants nothing by itself.
+        // 创建队伍 keeps the size and visibility it starts with.
+        let extra: Set<String> = pageID == "club-topic-detail" ? ["clubId"]
+            : pageID == "team-create" ? ["size", "inviteOnly"] : []
+        return params.filter { (entry: (key: String, value: String)) -> Bool in
+            entry.key == key || extra.contains(entry.key)
+        }
+    }
 }
 
 enum L10Entry: Equatable {
@@ -83,10 +98,17 @@ enum L10Entry: Equatable {
     /// reader for the console's or the story's own data), so the live theme page opens instead (as L08 `projectRoute`
     /// does, QA-372): never 链接已失效 for a theme that exists. The theme page reads the topic itself.
     case liveTopic(Int)
+    /// Hosted live 项目 console of a club manager (`ClubThemeConsoleView`): only with the club and theme ids and where
+    /// its reader is available; otherwise `.liveTopic`, the public theme page.
+    case liveConsole(clubID: Int, topicID: Int)
 
     static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil, topicID: Int? = nil,
+                        clubID: Int? = nil, console: Bool = false,
                         registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
+        if live, console, id == "club-topic-detail", let clubID, clubID > 0, let topicID, topicID > 0 {
+            return .liveConsole(clubID: clubID, topicID: topicID)
+        }
         if live, L10Teams.topicPages.contains(id), let topicID, topicID > 0 { return .liveTopic(topicID) }
         // 找队友 has no old screen: the app always gets the native page (live, or its honest unavailable state).
         if id == "pickup-teams" { return .live("pickup-teams") }
@@ -121,7 +143,8 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
-    /// Only `topicId` of club-topic-detail / club-topic-story and `code` of team-join / my-teams cross lanes
+    /// Only `topicId` of club-topic-detail / club-topic-story, `code` of team-join / my-teams and `teamId` of team-detail
+    /// cross lanes
     /// (`L10RootParams`); every other root param is dropped.
     private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
@@ -132,8 +155,7 @@ public struct L10TeamsRoot: View {
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
-        let key: String? = L10Teams.topicPages.contains(pageID) ? "topicId" : L10Teams.codePages.contains(pageID) ? "code" : nil
-        self.rootParams = params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == key }
+        self.rootParams = L10Teams.rootParams(pageID, params)
     }
 
     public var body: some View {
@@ -161,9 +183,11 @@ public struct L10TeamsRoot: View {
     @ViewBuilder
     private func page(_ id: String, state: String, params: [String: String]) -> some View {
         let liveData: L10TeamsData? = CheinData.resolve(L10TeamsData.self)
+        let console: (any L10ThemeConsoleData)? = L10ConsoleRules.data
         switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil,
                                 teamID: params["teamId"].flatMap(Int.init),
                                 topicID: params["topicId"].flatMap(Int.init),
+                                clubID: params["clubId"].flatMap(Int.init), console: console != nil,
                                 registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
             if destination == "pickup-teams" {
@@ -195,6 +219,12 @@ public struct L10TeamsRoot: View {
             CheinRoutedPage(id: destination)
         case .liveTopic(let topicID):
             CheinRoutedPage(id: "topic-detail", params: ["id": String(topicID), "via": "session"])
+        case .liveConsole(let clubID, let topicID):
+            if let console {
+                ClubThemeConsoleView(clubID: clubID, topicID: topicID, data: console)
+            } else {
+                CheinRoutedPage(id: "topic-detail", params: ["id": String(topicID), "via": "session"])
+            }
         case .missingTeam:
             TeamDetailView(state: "missing-param")
         case .missingTopic, .missingStory:

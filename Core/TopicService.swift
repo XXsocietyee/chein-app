@@ -10,9 +10,15 @@ public struct TopicQuery: Equatable, Hashable {
     public var pageSize: Int
     /// MP `sort_type` (首页 主题 stream sends 1). Nil is omitted.
     public var sortType: String?
-    public init(keyword: String? = nil, categoryID: String? = nil, recommend: Bool = false, pageSize: Int = 10, sortType: String? = nil) {
+    /// MP `city_keyword`: themes whose address holds this Chinese city name ("上海"). Nil is omitted.
+    public var cityKeyword: String?
+    /// The server refuses a longer `city_keyword`.
+    public static let cityKeywordLimit = 50
+    public init(keyword: String? = nil, categoryID: String? = nil, recommend: Bool = false, pageSize: Int = 10, sortType: String? = nil,
+                cityKeyword: String? = nil) {
         self.keyword = keyword; self.categoryID = categoryID
         self.recommend = recommend; self.pageSize = pageSize; self.sortType = sortType
+        self.cityKeyword = cityKeyword
     }
 }
 public struct TopicPage: Equatable {
@@ -46,12 +52,14 @@ public struct TopicService {
     /// Same `POST api/topic/list` as `list`. `TopicPage` has no payload; favorites resolve needs the body.
     public func listDocument(query: TopicQuery = TopicQuery(), pageNumber: Int = 1, token: String? = nil) async throws -> TopicListDocument {
         guard pageNumber > 0, query.pageSize > 0, query.pageSize <= 100 else { throw APIError.invalidRequest }
+        if let city = query.cityKeyword, city.utf16.count > TopicQuery.cityKeywordLimit { throw APIError.invalidRequest }
         var fields = ["is_my": "0", "pageNum": String(pageNumber), "pageSize": String(query.pageSize)]
         // Nil is omitted; an explicitly supplied empty string is retained, matching Flutter.
         if let keyword = query.keyword { fields["keyword"] = keyword }
         if let categoryID = query.categoryID { fields["category_id"] = categoryID }
         if query.recommend { fields["is_recommend"] = "1" }
         if let sortType = query.sortType { fields["sort_type"] = sortType }
+        if let city = query.cityKeyword { fields["city_keyword"] = city }
         let data = try await post("api/topic/list", fields: fields, token: token)
         let envelope = try await PlayerFeedJSON.perform { () -> TopicRowsEnvelope in
             do { return try JSONDecoder().decode(TopicRowsEnvelope.self, from: data) }

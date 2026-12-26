@@ -61,6 +61,9 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 - While paused: nothing plays, nothing vibrates, no timers draining the battery. On return the game continues.
 - `CheinRoute` publishes which page is paused, so the lists can say `继续` / `Continue`. The TestFlight list in 关于 uses it
   first; the roam-tab tickets (another agent) read the same value.
+- The game on screen also stands still while the app is inactive (a phone call, another app) and goes on from the same point.
+- When iOS ends the web process of the game on screen, the app loads the game again once the player is back and says
+  `游戏已重新开始` / `Game restarted`. A second end within 60 s goes to `recover-web`.
 - The screen does not dim while a game is on screen and the app is active. It is reset on leaving, pausing and in the background.
 - References: [Apple Games, Continue Playing](https://mobbin.com/screens/f91a738a-14e9-4594-9482-b94deaffd71f),
   [SiriusXM, Pick up where you left off](https://mobbin.com/screens/0636ea3b-2c49-4f31-bf98-e676366654be). No new page.

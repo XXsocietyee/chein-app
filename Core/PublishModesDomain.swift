@@ -143,6 +143,9 @@ public struct ActivityPublishDraft: Codable, Equatable {
     public var categoryIDs: [Int] = []
     public var collaboratorMemberIDs: [Int] = []
     public var tickets: [ActivityPublishTicket] = []
+    /// IANA zone of the place, sent only while the server's `clubEventTimezone` switch is on. `start` / `end` are China
+    /// time either way. Nil: the key is left out, as before.
+    public var timezone: String?
     public init() {}
     public func wire() throws -> [String: ProjectEditJSON] {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -155,6 +158,7 @@ public struct ActivityPublishDraft: Codable, Equatable {
         // Without a play the key is left out: the server stores the event without one.
         if let playTemplateID { body["templateId"] = .number(Decimal(playTemplateID.rawValue)) }
         if let place { body["address"] = .string(place.address); body["longitude"] = .string(String(place.longitude)); body["latitude"] = .string(String(place.latitude)) }
+        if let timezone { body["timezone"] = .string(timezone) }
         return body
     }
 }

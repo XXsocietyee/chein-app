@@ -30,7 +30,8 @@ class TopicCreatorAttributionChecks(unittest.TestCase):
         hero = (ROOT / 'App/TopicXcxSections.swift').read_text()
         self.assertIn('if let club = topic.clubName { Label { Text("topicXcx.clubHost \\(club)") }', hero)
         self.assertNotIn('initiatorName', hero)
-        self.assertIn('if let publisherDestination { publisherDestination(value) }', view)
+        # Detail redesign (cd5a5c63a): the publisher destination block is now multi-line with page padding.
+        self.assertRegex(view, r'if let publisherDestination \{\n\s*publisherDestination\(value\)\n\s*\.padding\(\.horizontal, CYDS\.Space\.pageX\)\n\s*\}')
         self.assertIn('if let activities = value.activities', view)
 
     def test_separate_collaborator_review_projection_and_owner_gate_remain(self):

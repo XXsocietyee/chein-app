@@ -133,10 +133,17 @@ private let untrustedLegacyMappingRejection = #"{"code":500,"msg":"旧帖尚无�
         XCTAssertFalse(command.canRetryAfterUnknown)
 
         let wire = CommentWire(), service = SocialActionService(configuration: config, transport: wire)
-        for (status, expected) in [(409, SocialActionWriteFailure.outcomeUnknown), (200, .rejected)] {
+        // HTTP 409 is no readable answer (unknown). HTTP 200 with code 409 is a refusal and keeps the server's sentence.
+        for status in [409, 200] {
             wire.status = status
             do { _ = try await service.perform(command, snapshot: reply, identity: identity, token: "synthetic-token"); XCTFail("409 conflict accepted") }
-            catch { XCTAssertEqual(error as? SocialActionWriteFailure, expected) }
+            catch {
+                if status == 409 { XCTAssertEqual(error as? SocialActionWriteFailure, .outcomeUnknown) }
+                else {
+                    XCTAssertTrue(SocialActionRefusal.isRefusal(error))
+                    XCTAssertEqual((error as? SocialActionRefusal)?.sentence, "同一请求号不能用于不同回复")
+                }
+            }
         }
         XCTAssertEqual(wire.requests.count, 2)
     }

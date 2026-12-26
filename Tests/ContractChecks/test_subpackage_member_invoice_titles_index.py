@@ -93,8 +93,9 @@ class InvoiceTitlesPageReadyTests(unittest.TestCase):
         ]:
             self.assertIn(literal, note)
         view = self.read("App/InvoiceLaunchTitlesView.swift")
-        # native r2 me-account (da7f2c201): the empty state is the stock ContentUnavailableView, same key and table.
-        self.assertIn('ContentUnavailableView {\n                    Label { Text("noTitles", tableName: "InvoiceLaunchUI") }', view)
+        # native r2 me-account (da7f2c201), then the design system: the empty state is CYEmptyState, same key and
+        # table, drawn only for the empty phase of a loaded overview.
+        self.assertIn('if facts.phase == .empty, model.overview != nil {\n                    CYEmptyState(systemImage: "tray", "noTitles", tableName: "InvoiceLaunchUI")', view)
         self.assertIn("InvoiceLaunchStateSection", view)
         presentation = self.read("App/InvoiceLaunchPresentation.swift")
         self.assertIn('issue = "unknown"', presentation)

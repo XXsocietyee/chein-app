@@ -154,6 +154,8 @@ import UIKit
     private let tracker: SessionBackgroundLocationTracker
     private let owner: () -> AnyHashable?
     private var revoked = false
+    /// Counts `stop()`: a start still waiting for the agreement must not take the hold after the walk was paused.
+    private var stops = 0
     private var stopObservingRevocation: (() -> Void)?
 
     init(tracker: SessionBackgroundLocationTracker = .shared, owner: @escaping () -> AnyHashable?) {
@@ -166,11 +168,13 @@ import UIKit
         guard !revoked else { throw PlayExperienceError.disabled }
         if !tracker.ledger.hasOwner(Self.key) {
             // A hold starts only from the explicit start/resume gesture, in the foreground.
+            let started = stops
             guard UIApplication.shared.applicationState == .active, CLLocationManager.locationServicesEnabled(),
                   let captured = owner(), await UsageConsentLocationGate.ensure() else { throw PlayExperienceError.disabled }
             if CLLocationManager().authorizationStatus == .notDetermined {
                 guard await CYPermissionSystemPrompt.precede(.location) else { throw PlayExperienceError.disabled }
             }
+            guard stops == started else { throw CancellationError() }
             stopObservingRevocation?()
             stopObservingRevocation = tracker.ledger.observeRevocation(Self.key) { [weak self] in self?.revoked = true }
             // O5: an iOS revoke (driver failure) marks the walk revoked at once, so no stale hold is re-taken.
@@ -186,6 +190,7 @@ import UIKit
     }
 
     func stop() {
+        stops &+= 1
         revoked = false
         stopObservingRevocation?(); stopObservingRevocation = nil
         tracker.ledger.release(Self.key)

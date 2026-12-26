@@ -370,6 +370,8 @@ struct L06ChatFace: View {
     private var letter: some View {
         Text(live ? String(U3ChatLiveNames.display(id).zh.prefix(1)) : L06People.letter(id))
             .font(.chein(size >= 40 ? .subhead : .footnote, weight: .bold))
+            // The circle keeps its size, so its letter stops growing before the edge.
+            .dynamicTypeSize(...(size < 24 ? DynamicTypeSize.large : .xxxLarge))
             .foregroundStyle(CheinColor.textPrimary)
     }
 }

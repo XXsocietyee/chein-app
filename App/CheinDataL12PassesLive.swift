@@ -237,7 +237,20 @@ final class L12PassesLive: L12PassesData {
         // MP `loadCodeStatus` runs for guests too: the field shows, and 兑换 asks for sign-in.
         let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
-        return (try? await source.status(token: token)) == true
+        return await Self.redeemOpen(source, token: token) != false
+    }
+
+    /// The server's answer on redeem codes: true / false, nil when it did not answer (timeout, lost connection).
+    /// Only a refusal by the app's own gate (`ChannelRedeemRefusal`) or the server's answer reads as closed, so no
+    /// answer never shows 兑换暂不可用: the field stays and 兑换 reads 仍在确认 until the server answers.
+    static func redeemOpen(_ source: ChannelRedeemSource, token: String?) async -> Bool? {
+        do {
+            return try await source.status(token: token)
+        } catch is ChannelRedeemRefusal {
+            return false
+        } catch {
+            return nil
+        }
     }
 
     func redeemCode(_ code: String) async -> L12LiveClaim {
@@ -250,7 +263,11 @@ final class L12PassesLive: L12PassesData {
         guard let base = session.currentRuntimeDependencyContext?.baseURL,
               let configuration = try? APIConfiguration(baseURL: base) else { return .unavailable }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
-        guard (try? await source.status(token: token)) == true else { return .unavailable }
+        switch await Self.redeemOpen(source, token: token) {
+        case .some(true): break
+        case .some(false): return .unavailable
+        case .none: return .unknown
+        }
         let requestID = codeRequestIDs[trimmed] ?? source.makePlatformCodeRequestID()
         if let requestID { codeRequestIDs[trimmed] = requestID }
         do {
@@ -305,6 +322,32 @@ final class L12PassesLive: L12PassesData {
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// 我的角色卡: MP participation-detail reads the registration (`api/registration/info`), keeps its theme only when
+    /// the record is the viewer's own (`memberId`), then `_probeCharacter` (`GET api/play/character?topicId=`) shows
+    /// the row when the card is created or has attributes. A failed read on either step hides the row.
+    func characterCardTopic(recordID: String) async -> String? {
+        guard let session else { return nil }
+        guard let number = Int(recordID), number > 0, String(number) == recordID else { return nil }
+        let reader = session.playerJourneyReader
+        guard reader.isAuthenticated else { return nil }
+        let viewer: Int? = session.account?.id
+        guard let detail = try? await reader.detail(id: number) else { return nil }
+        guard let topicID = Self.characterTopic(detail, viewerID: viewer) else { return nil }
+        guard await session.probeCharacterCard(topicID: topicID) else { return nil }
+        // An account switch while the two reads ran: the card belongs to the old viewer.
+        guard session.account?.id == viewer else { return nil }
+        return String(topicID)
+    }
+
+    /// The registration's theme id (`ParticipationDetail.topicID`, the consistent owner rule), only for the viewer's
+    /// own record (MP `character.exactId(info.memberId) !== reader.id` returns no entry).
+    static func characterTopic(_ detail: ParticipationDetail, viewerID: Int?) -> Int? {
+        guard let topicID = detail.topicID, topicID > 0 else { return nil }
+        guard let member = detail.record.order.memberID, member > 0 else { return nil }
+        if let viewerID, viewerID != member { return nil }
+        return topicID
     }
 
     // MARK: Mapping
@@ -428,14 +471,36 @@ final class L12PassesLive: L12PassesData {
             sourceID: record.sourceID.map { String($0) } ?? "",
             isTopic: record.isTopic,
             name: record.name ?? order.title ?? MPText.unknown,
-            state: record.isUnusedPass(now: now) ? "passReady" : code.rawValue,
+            state: recordStateCode(record, code: code, now: now),
             kind: kind,
-            date: dateRange(order.ownerStartDate, order.ownerEndDate),
+            date: recordDates(order),
             address: record.address ?? "",
             verified: verified,
             voucher: order.registrationStatus == 2,
             cover: cover,
             canCancel: cancels)
+    }
+
+    /// One word per order state on order-list and participation-list (MP mycanyu and order both call
+    /// `summarizeOrderState`): where the order page has a finer word for a state (`L13LiveMap.statusTag`), the record
+    /// carries it too. Same rule as `ProfileOrder.historyTagKey`; anything else is the plain state.
+    static func recordStateCode(_ record: ParticipationRecord, code: OrderLifecycleState, now: Date) -> String {
+        if record.isUnusedPass(now: now) { return "passReady" }
+        switch record.history?.historyTagKey(now: now) {
+        case "orderLifecycle.state.passEnded"?: return "passEnded"
+        case "playerJourney.parity.state.activityCancelled"?: return "activityCancelled"
+        case "profile.orderParity.refundApplication.review"?: return "refundReview"
+        // QA-584: started with one tap; the order state stays `.notStarted`, so the record keeps its cancel row.
+        case "orderLifecycle.state.inProgress"? where code == .notStarted: return "playStarted"
+        default: return code.rawValue
+        }
+    }
+
+    /// The record's days at the event's place when the server sends its zone (`OrderPlaceTime`), else as sent.
+    static func recordDates(_ order: OrderLifecycleDetail) -> String {
+        let place = order.placeTime
+        return dateRange(OrderPlaceTime.wall(order.ownerStartDate, utc: place.startAtUtc, place)?.text ?? order.ownerStartDate,
+                         OrderPlaceTime.wall(order.ownerEndDate, utc: place.endAtUtc, place)?.text ?? order.ownerEndDate)
     }
 
     /// "2026-12-14 10:00:00" → "12.14", the form of HTML ticketing-a/participation.js:11 (`01.03`); a range reads

@@ -2,7 +2,29 @@ import SwiftUI
 import UIKit
 
 private let table = "PlayRecovery"
-private func recoveryText(_ key: String) -> String { String(localized: String.LocalizationValue(key), table: table) }
+
+/// A text the route's author wrote, such as a hint tag or a lock text. A Chinese page shows it as sent; any other page
+/// keeps a text without Chinese and otherwise gets nil, so the caller shows our own line. A refusal or a notice from the
+/// server goes through `PlayServerReason`, which never shows a code or a technical text.
+enum PlayServerText {
+    static func shown(_ message: String?, locale: Locale) -> String? {
+        guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if LocaleDisplay.isChinese(locale) { return text }
+        return text.range(of: "\\p{Han}", options: .regularExpression) == nil ? text : nil
+    }
+    /// Why a stop is closed: the server's reason, else our own "finish this stop first" line, which may name a stop.
+    /// A reason this page's reader cannot be shown gives way to our own line, so a closed stop never loses its reason.
+    static func lockReason(_ node: PlayNode, in snapshot: PlaySnapshot, locale: Locale) -> String? {
+        if let sent = snapshot.route?.lockReasons[node.id] ?? node.lockReason {
+            if let text = shown(sent, locale: locale) { return text }
+            guard snapshot.isLocked(node) else { return nil }
+            let copy = CoreLoopCopy(locale: locale)
+            return node.weatherLocked == true ? copy.t("等待对应天气或时段触发", "Waiting for weather condition")
+                : copy.t("完成前置点位后解锁", "Complete prerequisite stop to unlock")
+        }
+        return snapshot.lockReason(node)
+    }
+}
 
 /// U05-01/02. Why the server did not record this arrival and what can be done next. Reasons come
 /// from the stable code only; the server sentence stays in the shared issue row above. A replacement stop is
@@ -93,13 +115,14 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
 @MainActor struct PlaySubmitRecoveryRow: View {
     let state: PlaySubmitRecoveryState
     var onCheck: (() -> Void)?
+    @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             switch state {
             case .checking:
                 ProgressView { Text("submit.checking", tableName: table) }
             case .pending:
-                CYStatusChip(verbatim: recoveryText("submit.pending.chip"), tone: .warning, systemImage: "clock")
+                CYStatusChip("submit.pending.chip", tone: .warning, systemImage: "clock", tableName: table)
                 Text("submit.pending.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let onCheck {
@@ -107,18 +130,18 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
                         .listRowBackground(Color.clear).accessibilityIdentifier("playRecovery.submit.checkAgain")
                 }
             case .confirmed:
-                CYStatusChip(verbatim: recoveryText("submit.confirmed.chip"), tone: .success, systemImage: "checkmark.seal")
+                CYStatusChip("submit.confirmed.chip", tone: .success, systemImage: "checkmark.seal", tableName: table)
                 Text("submit.confirmed.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .failed(_, let refusal):
-                CYStatusChip(verbatim: recoveryText("submit.failed.chip"), tone: .danger, systemImage: "xmark.circle")
+                CYStatusChip("submit.failed.chip", tone: .danger, systemImage: "xmark.circle", tableName: table)
                 Text("submit.failed.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let message = refusal.message {
+                if let message = refusal.answerWrong ? refusal.message : PlayServerReason.sentence(refusal.message, locale: locale) {
                     Text(verbatim: message).cyText(.caption).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 }
             case .conflict:
-                CYStatusChip(verbatim: recoveryText("submit.conflict.chip"), tone: .info, systemImage: "arrow.triangle.2.circlepath")
+                CYStatusChip("submit.conflict.chip", tone: .info, systemImage: "arrow.triangle.2.circlepath", tableName: table)
                 Text("submit.conflict.body", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -232,7 +255,7 @@ enum PlayOfflinePackEnvironment {
     @Bindable var model: PlayOfflinePackModel
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Size + verification facts and the failed chip + Retry sit side by side, stacked at accessibility sizes.
+    /// The failed chip and Retry sit side by side, stacked at accessibility sizes.
     private var factLayout: AnyLayout {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
     }
@@ -260,9 +283,6 @@ enum PlayOfflinePackEnvironment {
         Section {
             LabeledContent { Text(LocalizedStringKey("pack.status." + manifest.status.rawValue), tableName: table) }
                 label: { Text("pack.identity", tableName: table) }
-            if let revision = manifest.revisionNo {
-                LabeledContent { Text(verbatim: "#" + String(revision)) } label: { Text("pack.revision", tableName: table) }
-            }
             if let synced = model.lastSyncedAt {
                 LabeledContent { Text(verbatim: LocaleDisplay.dayTime(synced, locale: locale)) } label: { Text("pack.synced", tableName: table) }
                     .accessibilityIdentifier("playRecovery.pack.synced")
@@ -286,10 +306,29 @@ enum PlayOfflinePackEnvironment {
                         .listRowBackground(Color.clear)
                         .disabled(!manifest.requiredAssets.contains(where: model.canDownload))
                         .accessibilityIdentifier("playRecovery.pack.downloadRequired")
-                    CYPillButton("pack.clear", style: .tertiary, systemImage: "trash", tableName: table) { model.clearDownloads() }
-                        .listRowBackground(Color.clear).accessibilityIdentifier("playRecovery.pack.clear")
+                    // 删除下载 only while something is stored.
+                    if hasStored {
+                        CYPillButton("pack.clear", style: .tertiary, systemImage: "trash", tableName: table) { model.clearDownloads() }
+                            .listRowBackground(Color.clear).accessibilityIdentifier("playRecovery.pack.clear")
+                    }
                 }
             }
+        }
+    }
+
+    private var hasStored: Bool {
+        model.previousCompleteIdentity != nil
+            || model.states.values.contains { if case .stored = $0 { return true }; return false }
+    }
+
+    /// The author's description, else the kind of file. Never the file's key or its MIME type.
+    private static func title(_ asset: PlayContentManifest.Asset) -> Text {
+        if let text = asset.textAlternative { return Text(verbatim: text) }
+        switch (asset.mime ?? "").split(separator: "/").first?.lowercased() ?? "" {
+        case "image": return Text("pack.kind.image", tableName: table)
+        case "audio": return Text("pack.kind.audio", tableName: table)
+        case "video": return Text("pack.kind.video", tableName: table)
+        default: return Text("pack.kind.file", tableName: table)
         }
     }
 
@@ -322,30 +361,26 @@ enum PlayOfflinePackEnvironment {
 
     @ViewBuilder private func assetRow(_ asset: PlayContentManifest.Asset) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: asset.textAlternative ?? asset.mime ?? asset.assetKey).cyText(.body)
-                .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
-            factLayout {
-                if let bytes = asset.bytes { Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)) }
-                else { Text("pack.asset.sizeUnknown", tableName: table) }
-                Text(asset.verified ? "pack.asset.serverHash" : "pack.asset.notVerified", tableName: table)
+            Self.title(asset).cyText(.body).fixedSize(horizontal: false, vertical: true)
+            if let bytes = asset.bytes {
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+                    .cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
-            .cyText(.caption).foregroundStyle(CYColor.textSecondary)
             switch model.states[asset.assetKey] ?? .notStored {
             case .notStored:
                 if asset.url == nil { Text("pack.asset.noLink", tableName: table).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
                 else {
-                    Button { Task { await model.download(asset) } } label: { Text("pack.asset.download", tableName: table) }
+                    Button { Task { await model.download(asset) } } label: { Text("pack.asset.download", tableName: table).frame(minHeight: 44).contentShape(Rectangle()) }
                         .accessibilityIdentifier("playRecovery.pack.download.\(asset.assetKey)")
                 }
             case .downloading:
                 ProgressView().accessibilityLabel(Text("pack.asset.downloading", tableName: table))
             case .stored(let row):
-                CYStatusChip(verbatim: recoveryText(row.serverVerified ? "pack.asset.storedVerified" : "pack.asset.stored"),
-                             tone: row.serverVerified ? .success : .neutral, systemImage: "arrow.down.circle.fill")
+                CYStatusChip("pack.asset.stored", tone: row.serverVerified ? .success : .neutral, systemImage: "arrow.down.circle.fill", tableName: table)
             case .failed:
                 factLayout {
-                    CYStatusChip(verbatim: recoveryText("pack.asset.failed"), tone: .danger, systemImage: "exclamationmark.circle")
-                    Button { Task { await model.download(asset) } } label: { Text("pack.asset.retry", tableName: table) }
+                    CYStatusChip("pack.asset.failed", tone: .danger, systemImage: "exclamationmark.circle", tableName: table)
+                    Button { Task { await model.download(asset) } } label: { Text("pack.asset.retry", tableName: table).frame(minHeight: 44).contentShape(Rectangle()) }
                         .accessibilityIdentifier("playRecovery.pack.retry.\(asset.assetKey)")
                 }
             }
@@ -365,7 +400,11 @@ enum PlayOfflinePackEnvironment {
             else if attempted {
                 ContentUnavailableView {
                     Label { Text("pack.unavailable", tableName: table) } icon: { Image(systemName: "arrow.down.circle") }
-                }
+                } actions: { CYStateActions {
+                    Button { model = make() } label: { Text("pack.reload", tableName: table) }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
+                        .accessibilityIdentifier("playRecovery.pack.unavailable.retry")
+                } }
                 .accessibilityIdentifier("playRecovery.pack.unavailable")
             } else {
                 // k60-states 313: first open reads the pack; skeleton instead of a bare page spinner (P42).

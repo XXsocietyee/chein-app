@@ -126,7 +126,7 @@ extension EnvironmentValues {
 /// 发给朋友 in a share sheet, beside `CheinShareTargets` and drawn like its tiles. Nothing is drawn without a request,
 /// for an item a friend could not open, or while the picker could not show a chat.
 public struct CheinShareFriendTarget: View {
-    public static let label = CheinCopy(zh: "发给朋友", en: "Send to friend")
+    public static let label = CheinCopy(zh: "发给朋友", en: "Send to friends")
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSendToChat) private var sendToChat

@@ -3,6 +3,26 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
+/// The page's pictures as 保存 would leave them: the saved ones without those taken out, and the uploads waiting.
+enum ProfileStagedPictures {
+    static func show(_ staged: L15AStagedPhotos, of saved: L15AEditableProfile, in profile: AccountProfile) -> AccountProfile {
+        var next = profile
+        let all: [String] = saved.workPictureURLs
+        next.pics = kept(staged, of: saved).map { all[$0] }
+        next.wechat = saved.hasContactQR && !staged.removesContactQR
+        next.stagedAvatar = staged.avatar
+        next.stagedWorkCount = staged.workPictures.count
+        next.stagedQR = staged.contactQR != nil
+        return next
+    }
+
+    static func kept(_ staged: L15AStagedPhotos, of saved: L15AEditableProfile) -> [Int] {
+        let all = saved.workPictureURLs.indices
+        guard let kept = staged.keptWorkPictures else { return Array(all) }
+        return kept.filter { all.contains($0) }
+    }
+}
+
 struct ProfileEditScreen: View {
     @EnvironmentObject private var hub: AccountHub
     let state: String
@@ -11,9 +31,15 @@ struct ProfileEditScreen: View {
     /// Live provider failure text for the 资料没有保存 banner (nil = prototype copy).
     @State private var liveFailure: CheinCopy?
     @State private var reloadTick = 0
+    /// The profile was read once on this visit: coming back from 编辑资料 or 裁剪 reads it again.
+    @State private var liveLoaded = false
+    /// Live: the profile as last read. Its pictures are the ones a removal starts from.
+    @State private var savedProfile: L15AEditableProfile?
     /// The server offers phone linking; previews always do.
     @State private var linkOffered = false
     @State private var linking = false
+    /// The photo library is opening or a picked photo is on its way: one at a time, and nothing is saved meanwhile.
+    @State private var sendingPhoto = false
     private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
@@ -43,7 +69,7 @@ struct ProfileEditScreen: View {
                             }
                             .padding(.horizontal, CheinSpace.side)
                             Text(hub.text(C("正在读取个人资料", "Loading profile")))
-                                .font(.chein(.footnote))
+                                .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.top, 10)
@@ -79,19 +105,26 @@ struct ProfileEditScreen: View {
             // paper ground, so there is no blurred ambient copy of the cover behind the whole page.
             .overlay(alignment: .bottom) {
                 if showsSave {
-                    CheinButton(
-                        hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
-                        enabled: phase != "submitting"
-                    ) {
-                        withAnimation(CheinMotion.glass) { phase = "submitting" }
-                    }
-                    .overlay(alignment: .trailing) {
-                        if phase == "submitting" {
-                            AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
-                                .padding(.trailing, CheinSpace.titleToContent)
-                                .allowsHitTesting(false)
+                    // QA-591: the message stands right above the button; under the last group it lay behind it.
+                    VStack(spacing: CheinSpace.cardGap) {
+                        saveStatus
+                            // Solid behind the pale success banner, so no row shows through.
+                            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        CheinButton(
+                            hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
+                            enabled: phase != "submitting" && !sendingPhoto
+                        ) {
+                            withAnimation(CheinMotion.glass) { phase = "submitting" }
+                        }
+                        .overlay(alignment: .trailing) {
+                            if phase == "submitting" {
+                                AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
+                                    .padding(.trailing, CheinSpace.titleToContent)
+                                    .allowsHitTesting(false)
+                            }
                         }
                     }
+                    .animation(CheinMotion.pop, value: phase)
                     .padding(.horizontal, CheinSpace.side)
                     .background(alignment: .top) {
                         LinearGradient(
@@ -129,6 +162,9 @@ struct ProfileEditScreen: View {
             guard phase == "submitting" else { return }
             withAnimation(CheinMotion.pop) { phase = "success" }
             hub.pulse(.success)
+        }
+        .onChange(of: hasUnsaved) { _, unsaved in
+            if unsaved, phase == "success" { phase = "normal" }
         }
         .task(id: hub.profile.uploading) {
             guard hub.profile.uploading else { return }
@@ -178,19 +214,18 @@ struct ProfileEditScreen: View {
             profile.name = value.name
             profile.intro = value.intro
             profile.phone = value.maskedPhone
-            profile.pics = value.workPictureURLs
-            profile.wechat = value.hasContactQR
-            profile.prefs = value.preferences.map { $0.name }
+            // 路线偏好 chosen here (点保存后生效) and the review notice survive the way back from 裁剪 or 编辑资料.
+            let stored: [String] = value.preferences.map { $0.name }
+            let unsaved: Bool = liveLoaded && profile.prefs != L15AProfileCache.savedPrefs
+            if !unsaved { profile.prefs = stored }
             profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
-            profile.avatarReview = false
+            profile.avatarReview = liveLoaded && profile.avatarReview
             profile.uploading = false
-            let staged: L15AStagedPhotos = data.stagedPhotos()
-            profile.stagedAvatar = staged.avatar
-            profile.stagedWorkCount = staged.workPictures.count
-            profile.stagedQR = staged.contactQR != nil
-            hub.profile = profile
+            savedProfile = value
+            hub.profile = ProfileStagedPictures.show(data.stagedPhotos(), of: value, in: profile)
             L15AProfileCache.remember(value.preferences)
-            L15AProfileCache.savedPrefs = profile.prefs
+            L15AProfileCache.savedPrefs = stored
+            liveLoaded = true
             phase = "normal"
             let options: [L15APreference] = await data.preferenceOptions()
             L15AProfileCache.remember(options)
@@ -198,7 +233,15 @@ struct ProfileEditScreen: View {
         case .loading:
             phase = "loading"
         case .empty, .failed:
-            phase = "error"
+            // Read before on this visit: the form stays, with what was chosen on it.
+            if liveLoaded {
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
+                phase = "normal"
+            } else if case .failed(let message) = result, message == "offline" {
+                phase = "offline"
+            } else {
+                phase = "error"
+            }
         }
     }
 
@@ -206,24 +249,71 @@ struct ProfileEditScreen: View {
         guard let data = L15ALive.data else { return }
         liveFailure = nil
         let ids: [Int]? = L15AProfileCache.ids(for: hub.profile.prefs)
-        let hadAvatar: Bool = hub.profile.stagedAvatar != nil
-        let hadQR: Bool = hub.profile.stagedQR
+        let prefs: [String] = hub.profile.prefs
+        let staged: L15AStagedPhotos = data.stagedPhotos()
         let result: L15AWriteResult = await data.saveProfile(name: hub.profile.name, intro: hub.profile.intro, preferenceIDs: ids)
         guard phase == "submitting" else { return }
         if result == .done {
-            if ids != nil { L15AProfileCache.savedPrefs = hub.profile.prefs }
-            // Saved uploads: the new avatar goes to review (others keep seeing the old one), the staged counts clear.
-            if hadAvatar { hub.profile.avatarReview = true }
-            if hadQR { hub.profile.wechat = true }
-            hub.profile.stagedWorkCount = 0
-            hub.profile.stagedQR = false
+            if ids != nil { L15AProfileCache.savedPrefs = prefs }
+            if !staged.isEmpty {
+                await showSavedPhotos(data)
+                guard phase == "submitting" else { return }
+            }
             withAnimation(CheinMotion.pop) { phase = "success" }
             hub.pulse(.success)
         } else {
-            liveFailure = L15ALive.copy(result)
+            let left: L15AStagedPhotos = data.stagedPhotos()
+            liveFailure = L15ALive.saveCopy(result, before: staged, after: left)
+            showStaged(left)
             withAnimation(CheinMotion.pop) { phase = "failed" }
             hub.pulse(.warning)
         }
+    }
+
+    /// The page shows what the provider still holds for 保存, never a photo it gave up.
+    private func showStaged(_ staged: L15AStagedPhotos) {
+        guard let savedProfile else { return }
+        hub.profile = ProfileStagedPictures.show(staged, of: savedProfile, in: hub.profile)
+    }
+
+    /// Photos added or taken out that wait for 保存.
+    private var hasStagedPhotos: Bool {
+        hub.profile.stagedAvatar != nil || hub.profile.stagedWorkCount > 0 || hub.profile.stagedQR || removesPhotos
+    }
+
+    private var removesPhotos: Bool {
+        guard L15ALive.data != nil, let savedProfile else { return false }
+        return hub.profile.pics.count < savedProfile.workPictureURLs.count || (savedProfile.hasContactQR && !hub.profile.wechat)
+    }
+
+    /// Something on the page is not saved yet, so 资料已保存 must not stand under it.
+    private var hasUnsaved: Bool {
+        L15ALive.data != nil && (hasStagedPhotos || hub.profile.prefs != L15AProfileCache.savedPrefs)
+    }
+
+    /// Saved uploads are the profile's pictures now, no longer staged ones: read them back. The new avatar goes to
+    /// review (others keep seeing the old one).
+    @MainActor private func showSavedPhotos(_ data: any L15AccountProfileData) async {
+        let fresh: CheinLoad<L15AEditableProfile> = await data.editableProfile()
+        var profile = hub.profile
+        if profile.stagedAvatar != nil { profile.avatarReview = true }
+        if profile.stagedQR { profile.wechat = true }
+        if case .loaded(let value) = fresh {
+            profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
+            profile.pics = value.workPictureURLs
+            profile.wechat = value.hasContactQR
+            savedProfile = value
+        } else {
+            // Saved, only not read back: what the page shows is the profile now.
+            savedProfile?.workPictureURLs = profile.pics
+            savedProfile?.hasContactQR = profile.wechat
+            // The address of a new code is not known yet; the old picture must not stand for it.
+            if profile.stagedQR || !profile.wechat { savedProfile?.contactQRURL = nil }
+        }
+        profile.stagedAvatar = nil
+        profile.stagedWorkCount = 0
+        profile.stagedQR = false
+        hub.profile = profile
     }
 
     /// Empty is a render of blank fields. The stored profile stays so leaving the page does not wipe it.
@@ -267,41 +357,48 @@ struct ProfileEditScreen: View {
                 }
             }
             profileGroup(2) {
-                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
+                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), picturesSpoken: picsSpoken, trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
                     .cheinMenuSource()
-                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat && L15ALive.data == nil ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: qrPictures, picturesSpoken: C("已上传", "Uploaded"), trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
                     .cheinMenuSource()
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
-            // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
-            if phase == "submitting" {
-                AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
-            } else if phase == "success" {
-                AccountBanner(tone: .success, text: C("资料已保存", "Profile saved"))
-            } else if phase == "failed" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("资料没有保存", "Profile not saved"),
-                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
-                    actionTitle: C("重试保存", "Retry saving")
-                ) {
-                    withAnimation(CheinMotion.glass) { phase = "submitting" }
-                    hub.pulse(.light)
-                }
-            } else if phase == "save-taken" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("资料没有保存", "Profile not saved"),
-                    detail: C("昵称已被占用，请换一个", "That nickname is taken. Please choose another"),
-                    actionTitle: C("改昵称", "Change nickname")
-                ) {
-                    hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
-                }
-            }
         }
-        .padding(.bottom, 90) // prototype clearance above sticky Save
+        // Clearance above the sticky 保存, and above its message, so the last row can always be scrolled free.
+        .padding(.bottom, showsSaveStatus ? 180 : 90)
         .animation(CheinMotion.pop, value: phase)
         .animation(CheinMotion.pop, value: hub.profile.avatarReview)
+    }
+
+    private var showsSaveStatus: Bool {
+        ["submitting", "success", "failed", "save-taken"].contains(phase)
+    }
+
+    @ViewBuilder private var saveStatus: some View {
+        if phase == "submitting" {
+            AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
+        } else if phase == "success" {
+            AccountBanner(tone: .success, text: C("资料已保存", "Profile saved"))
+        } else if phase == "failed" {
+            AccountBanner(
+                tone: .failure,
+                text: C("资料没有保存", "Profile not saved"),
+                detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
+                actionTitle: C("重试保存", "Retry saving")
+            ) {
+                withAnimation(CheinMotion.glass) { phase = "submitting" }
+                hub.pulse(.light)
+            }
+        } else if phase == "save-taken" {
+            AccountBanner(
+                tone: .failure,
+                text: C("资料没有保存", "Profile not saved"),
+                detail: C("昵称已被占用，请换一个", "That nickname is taken. Please choose another"),
+                actionTitle: C("改昵称", "Change nickname")
+            ) {
+                hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
+            }
+        }
     }
 
     // The page inserts a 14 pt spacer in addition to the shared group margin.
@@ -380,17 +477,13 @@ struct ProfileEditScreen: View {
                     .contentTransition(.opacity)
                     .animation(CheinMotion.glass, value: hub.text(displayName))
                 if phase == "avatar-rejected" {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(hub.text(C("头像已更新，图片安全复核中；未通过会被撤下", "Avatar updated and under image safety review; it will be removed if it fails")))
-                        Text(hub.text(C("头像未通过图片安全复核，正在撤下，请换一张", "Avatar failed the image safety review and is being removed — please choose another")))
-                    }
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.destructive)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(CheinRadius.s)
-                    .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
-                    .padding(.horizontal, CheinSpace.side)
+                    // `.member-review`: one 12 pt line under the name.
+                    Text(hub.text(C("头像未通过图片安全复核，正在撤下，请换一张", "Avatar failed the image safety review and is being removed — please choose another")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.destructive)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
                 } else if hub.profile.avatarReview {
                     Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -405,8 +498,8 @@ struct ProfileEditScreen: View {
                 if L15ALive.data == nil {
                     Button(action: backgroundSheet) {
                         Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, CheinSpace.side)
@@ -440,6 +533,21 @@ struct ProfileEditScreen: View {
         let count: Int = shown.stagedWorkCount
         if count > 0 { return C("新增 \(count) 张，保存后生效", "\(count) new · applies on Save") }
         return shown.pics.isEmpty ? C("未填写", "Not set") : nil
+    }
+
+    private var picsSpoken: CheinCopy {
+        let count: Int = shown.pics.count
+        let saved = C("\(count) 张", count == 1 ? "1 photo" : "\(count) photos")
+        guard shown.stagedWorkCount > 0, let added = picsTrailing else { return saved }
+        return C(saved.zh + "，" + added.zh, saved.en + ", " + added.en)
+    }
+
+    /// The saved code as its small picture; one that waits for 保存 is named in words.
+    private var qrPictures: [String] {
+        guard shown.wechat, !shown.stagedQR else { return [] }
+        guard L15ALive.data != nil else { return [AccountSample.wechatPicture] }
+        guard let url = savedProfile?.contactQRURL, !url.isEmpty else { return [] }
+        return [url]
     }
 
     private var wechatTrailing: CheinCopy? {
@@ -493,13 +601,16 @@ struct ProfileEditScreen: View {
     private func avatarSheet() {
         if L15ALive.data != nil {
             // Live: the system photo library → 裁剪 → upload, saved with 保存 (old editor: ProfileAvatarDraftSection).
-            var items: [AccountAction] = [
-                AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) }
-            ]
-            if hub.profile.stagedAvatar != nil || hub.profile.stagedWorkCount > 0 || hub.profile.stagedQR {
+            // One new avatar waits for 保存 at a time: a second one is refused until the first is saved or given up.
+            let waiting: Bool = hub.profile.stagedAvatar != nil
+            var items: [AccountAction] = []
+            if !waiting {
+                items.append(AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) })
+            }
+            if hasStagedPhotos {
                 items.append(AccountAction(title: C("放弃未保存的图片", "Discard unsaved photos"), destructive: true) { liveDiscard() })
             }
-            hub.choose(C("修改头像", "Change avatar"), items)
+            hub.choose(C("修改头像", "Change avatar"), message: waiting ? L15APhotoCache.staged : nil, items)
             return
         }
         hub.choose(C("修改头像", "Change avatar"), [
@@ -570,6 +681,7 @@ struct ProfileEditScreen: View {
             // The other account was kept: its own profile is read again. Otherwise unsaved edits stay on the page.
             if memberChanged, let data = L15ALive.data {
                 data.discardStagedPhotos()
+                liveLoaded = false
                 reloadTick += 1
             }
         case .contactSupport(let reviewOpen):
@@ -594,39 +706,81 @@ struct ProfileEditScreen: View {
     }
     private func nameSheet(probe: ProfileNickProbe = .idle) { hub.present(NameSheet(probe: probe), form: true) }
     private func picsSheet() {
-        if L15ALive.data != nil {
-            guard hub.profile.pics.count + hub.profile.stagedWorkCount < 9 else {
-                hub.say(C("最多 9 张", "Up to 9"), haptic: .warning)
-                return
-            }
-            hub.choose(C("探索作品", "Showcase"), [
-                AccountAction(title: C("上传路线照片", "Upload route photos")) { livePick(.workPicture) }
-            ])
+        if let data = L15ALive.data {
+            guard !sendingPhoto, phase != "submitting", let saved = savedProfile else { return }
+            let staged: L15AStagedPhotos = data.stagedPhotos()
+            hub.present(LivePicsSheet(
+                saved: saved.workPictureURLs,
+                uploads: staged.workPictures,
+                kept: ProfileStagedPictures.kept(staged, of: saved),
+                done: { kept, added in stagePictures(kept, added, thenAdd: false) },
+                add: { kept, added in stagePictures(kept, added, thenAdd: true) }
+            ), full: false)
             return
         }
         hub.present(PicsSheet(), full: false)
     }
     private func wechatSheet() {
-        if L15ALive.data != nil {
-            guard !hub.profile.stagedQR else {
-                hub.say(L15APhotoCache.staged, haptic: .light)
-                return
-            }
-            hub.choose(C("联系二维码", "Contact QR code"), [
-                AccountAction(title: hub.profile.wechat ? C("更换联系二维码", "Replace contact QR code") : C("上传联系二维码", "Upload contact QR code")) {
-                    livePick(.contactQR)
-                }
-            ])
+        if let data = L15ALive.data {
+            guard !sendingPhoto, phase != "submitting", let saved = savedProfile else { return }
+            hub.present(LiveQRSheet(
+                saved: hub.profile.wechat ? (saved.contactQRURL ?? "") : nil,
+                upload: data.stagedPhotos().contactQR,
+                done: { removed in stageQR(removed: removed, thenAdd: false) },
+                add: { removed in stageQR(removed: removed, thenAdd: true) }
+            ), full: false)
             return
         }
         hub.present(WeChatSheet(), full: false)
+    }
+
+    /// 完成 (or the add tile) on 探索作品: what was taken out goes with the next 保存.
+    private func stagePictures(_ kept: [Int], _ added: [Int], thenAdd: Bool) {
+        hub.dismissOverlays()
+        guard let data = L15ALive.data, let saved = savedProfile else { return }
+        let staged: L15AStagedPhotos = data.stagedPhotos()
+        let changed: Bool = kept != ProfileStagedPictures.kept(staged, of: saved) || added.count != staged.workPictures.count
+        stage(changed: changed, thenAdd: thenAdd ? .workPicture : nil) {
+            await data.stageWorkPictures(shown: saved.workPictureURLs, keeping: kept, uploads: added)
+        }
+    }
+
+    private func stageQR(removed: Bool, thenAdd: Bool) {
+        hub.dismissOverlays()
+        guard let data = L15ALive.data else { return }
+        stage(changed: removed, thenAdd: thenAdd ? .contactQR : nil) { await data.stageContactQRRemoval() }
+    }
+
+    private func stage(changed: Bool, thenAdd kind: L15AMediaKind?, _ write: @escaping @MainActor () async -> L15AWriteResult) {
+        guard let data = L15ALive.data, !sendingPhoto, phase != "submitting", changed || kind != nil else { return }
+        sendingPhoto = true
+        Task { @MainActor in
+            if changed {
+                let result: L15AWriteResult = await write()
+                guard result == .done else {
+                    sendingPhoto = false
+                    hub.say(L15ALive.copy(result), haptic: .warning)
+                    // The saved pictures are others by now: show them.
+                    if result == .notSent { reloadTick += 1 }
+                    return
+                }
+                withAnimation(CheinMotion.pop) { showStaged(data.stagedPhotos()) }
+                if kind == nil { hub.say(C("点保存后生效", "Tap Save to apply")) }
+            }
+            // The photo library opens only after the sheet has left the screen.
+            if kind != nil { try? await Task.sleep(for: .seconds(0.7)) }
+            sendingPhoto = false
+            if let kind { livePick(kind) }
+        }
     }
     private func prefsSheet() { hub.present(PrefsSheet(), full: false) }
 
     /// Live: pick from the photo library. The avatar goes on to 裁剪; 探索作品 and 联系二维码 upload as picked.
     private func livePick(_ kind: L15AMediaKind) {
-        guard let data = L15ALive.data else { return }
+        guard let data = L15ALive.data, !sendingPhoto, phase != "submitting" else { return }
+        sendingPhoto = true
         Task { @MainActor in
+            defer { sendingPhoto = false }
             let result: L15APickResult = await data.pickPhoto(kind: kind)
             switch result {
             case .picked(let photo):
@@ -639,10 +793,7 @@ struct ProfileEditScreen: View {
                 let sent: L15AWriteResult = await data.uploadPhoto(id: photo.id, crop: nil)
                 if sent == .done {
                     let staged: L15AStagedPhotos = data.stagedPhotos()
-                    withAnimation(CheinMotion.pop) {
-                        hub.profile.stagedWorkCount = staged.workPictures.count
-                        hub.profile.stagedQR = staged.contactQR != nil
-                    }
+                    withAnimation(CheinMotion.pop) { showStaged(staged) }
                     hub.say(L15APhotoCache.staged)
                 } else {
                     hub.say(L15ALive.copy(sent), haptic: .warning)
@@ -659,12 +810,12 @@ struct ProfileEditScreen: View {
 
     private func liveDiscard() {
         guard let data = L15ALive.data else { return }
-        data.discardStagedPhotos()
-        withAnimation(CheinMotion.pop) {
-            hub.profile.stagedAvatar = nil
-            hub.profile.stagedWorkCount = 0
-            hub.profile.stagedQR = false
+        guard !sendingPhoto, phase != "submitting" else {
+            hub.say(C("正在上传", "Uploading"), haptic: .warning)
+            return
         }
+        data.discardStagedPhotos()
+        withAnimation(CheinMotion.pop) { showStaged(data.stagedPhotos()) }
         hub.say(C("已放弃未保存的图片", "Unsaved photos discarded"), haptic: .light)
     }
 }
@@ -930,7 +1081,7 @@ private struct ProfileMediaGrid<Tiles: View>: View {
     @ViewBuilder let tiles: () -> Tiles
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.tight), count: 3), spacing: AccountMetrics.tight) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AccountMetrics.hair), count: 3), spacing: AccountMetrics.hair) {
             tiles()
         }
         .padding(.horizontal, CheinSpace.side)
@@ -998,7 +1149,7 @@ private struct PicsSheet: View {
                 }
             }
             Text(hub.text(C("最多 9 张，点 × 删除", "Up to 9. Tap × to delete")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1007,6 +1158,146 @@ private struct PicsSheet: View {
             guard !seeded else { return }
             seeded = true
             pics = hub.profile.pics
+        }
+    }
+}
+
+/// A square picture of 探索作品 or 联系二维码 with its × (proto .member-tile).
+private struct LiveMediaTile<Picture: View>: View {
+    @EnvironmentObject private var hub: AccountHub
+    let removeLabel: CheinCopy
+    let remove: () -> Void
+    @ViewBuilder let picture: () -> Picture
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { picture() }
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+            Button {
+                withAnimation(CheinMotion.pop) { remove() }
+                hub.pulse(.light)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    .background(CheinColor.ground.opacity(AccountMetrics.cropScrim), in: Circle())
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+            .accessibilityLabel(Text(hub.text(removeLabel)))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+    }
+}
+
+/// The dashed add tile (proto .member-tile.add).
+private struct LiveAddTile: View {
+    @EnvironmentObject private var hub: AccountHub
+    let systemImage: String
+    let title: CheinCopy
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: AccountMetrics.hair) {
+                Image(systemName: systemImage)
+                    .font(.chein(.title3, weight: .semibold))
+                Text(hub.text(title))
+                    .font(.chein(.caption))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
+            .overlay(CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        }
+        .buttonStyle(AccountPressStyle())
+    }
+}
+
+/// 探索作品 in the live app: the saved pictures and the uploads waiting, each with ×. 完成 hands the choice back.
+private struct LivePicsSheet: View {
+    @EnvironmentObject private var hub: AccountHub
+    let saved: [String]
+    let uploads: [Data]
+    let done: ([Int], [Int]) -> Void
+    let add: ([Int], [Int]) -> Void
+    @State private var kept: [Int]
+    @State private var added: [Int]
+
+    init(saved: [String], uploads: [Data], kept: [Int],
+         done: @escaping ([Int], [Int]) -> Void, add: @escaping ([Int], [Int]) -> Void) {
+        self.saved = saved
+        self.uploads = uploads
+        self.done = done
+        self.add = add
+        _kept = State(initialValue: kept)
+        _added = State(initialValue: Array(uploads.indices))
+    }
+
+    var body: some View {
+        ProfileEditor(title: C("探索作品", "Showcase"), onConfirm: { done(kept, added) }) {
+            ProfileMediaGrid {
+                ForEach(kept, id: \.self) { index in
+                    LiveMediaTile(removeLabel: C("删除这张作品图", "Delete this photo"), remove: { kept.removeAll { $0 == index } }) {
+                        L15ARemotePicture(path: saved[index])
+                    }
+                }
+                ForEach(added, id: \.self) { index in
+                    LiveMediaTile(removeLabel: C("删除这张作品图", "Delete this photo"), remove: { added.removeAll { $0 == index } }) {
+                        L15APhotoView(jpeg: uploads[index])
+                    }
+                }
+                if kept.count + added.count < 9 {
+                    LiveAddTile(systemImage: "plus", title: C("上传路线照片", "Upload route photos")) { add(kept, added) }
+                }
+            }
+            Text(hub.text(C("最多 9 张，点 × 删除", "Up to 9. Tap × to delete")))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+        }
+    }
+}
+
+/// 联系二维码 in the live app: the new one waiting for 保存, else the saved one, with ×.
+private struct LiveQRSheet: View {
+    @EnvironmentObject private var hub: AccountHub
+    /// The saved picture's address; nil = none.
+    let saved: String?
+    let upload: Data?
+    let done: (Bool) -> Void
+    let add: (Bool) -> Void
+    @State private var removed = false
+
+    var body: some View {
+        ProfileEditor(title: C("联系二维码", "Contact QR code"), onConfirm: { done(removed) }) {
+            ProfileMediaGrid {
+                if !removed, saved != nil || upload != nil {
+                    LiveMediaTile(removeLabel: C("清除联系二维码", "Remove contact QR code"), remove: { removed = true }) {
+                        if let upload {
+                            L15APhotoView(jpeg: upload)
+                        } else {
+                            L15ARemotePicture(path: saved ?? "", symbol: "qrcode")
+                        }
+                    }
+                } else {
+                    LiveAddTile(systemImage: "qrcode", title: C("上传联系二维码", "Upload contact QR code")) { add(removed) }
+                }
+            }
+            Text(hub.text(C("仅互相关注的玩家可以看到", "Visible only to players who follow each other")))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
         }
     }
 }
@@ -1074,7 +1365,7 @@ private struct WeChatSheet: View {
                 }
             }
             Text(hub.text(C("仅互相关注的玩家可以看到", "Visible only to players who follow each other")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1093,12 +1384,16 @@ private struct PrefsSheet: View {
     var target: Binding<[String]>? = nil
     @State private var selected: [String] = []
     @State private var seeded = false
+    /// Live: the server's categories. The page reads them after the profile, so they may be missing here.
+    @State private var liveOptions: [String] = L15AProfileCache.options
+    @State private var optionsFailed = false
+    @State private var optionsTick = 0
 
     /// Live category names when the provider supplied them; otherwise the prototype list.
     private var prefOptions: [String] {
         // Live: only the server's categories (a sample name has no id and would never be saved).
         guard L15ALive.data != nil else { return AccountSample.prefOptions }
-        var names = L15AProfileCache.options
+        var names = liveOptions
         for name in hub.profile.prefs where !names.contains(name) { names.append(name) }
         return names
     }
@@ -1122,8 +1417,15 @@ private struct PrefsSheet: View {
                     hub.pulse(.selection)
                 }
             }
+            if optionsFailed {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("列表加载失败", "Couldn't load list"),
+                    actionTitle: C("重试", "Retry")
+                ) { optionsTick += 1 }
+            }
             Text(hub.text(C("最多选 3 个，会用于推荐主题", "Choose up to 3. Used to recommend themes")))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
@@ -1132,6 +1434,16 @@ private struct PrefsSheet: View {
             guard !seeded else { return }
             seeded = true
             selected = target?.wrappedValue ?? hub.profile.prefs
+        }
+        .task(id: optionsTick) {
+            guard liveOptions.isEmpty, let data = L15ALive.data else { return }
+            optionsFailed = false
+            let read: [L15APreference] = await data.preferenceOptions()
+            guard !Task.isCancelled else { return }
+            L15AProfileCache.remember(read)
+            L15AProfileCache.options = read.map { $0.name }
+            liveOptions = L15AProfileCache.options
+            optionsFailed = read.isEmpty
         }
     }
 }
@@ -1148,7 +1460,7 @@ private struct FlowChips: View {
                 let on = selected.contains(title)
                 Button { tap(title) } label: {
                     Text(hub.text(C(title, ProfilePrefs.english[title] ?? title)))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.footnote, weight: .medium))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)
@@ -1166,7 +1478,7 @@ private struct FlowChips: View {
     }
 
     private func chipFill(on: Bool) -> Color {
-        on ? CheinColor.primaryFill : CheinColor.secondaryFill
+        on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha)
     }
 }
 
@@ -1177,6 +1489,8 @@ private struct ProfileLine: View {
     var detail: CheinCopy?
     var chips: [CheinCopy] = []
     var pictures: [String] = []
+    /// What VoiceOver says for `pictures`.
+    var picturesSpoken: CheinCopy? = nil
     var trailing: CheinCopy?
     var trailingEmpty: Bool = false
     /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
@@ -1197,13 +1511,14 @@ private struct ProfileLine: View {
     private var content: some View {
             // QA-387: stacked at accessibility sizes.
             AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                // `.member-intro`: 13 pt, 4 pt under the title.
+                VStack(alignment: .leading, spacing: AccountMetrics.thumbGap) {
                     AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                     if let detail {
                         Text(hub.text(detail))
-                            .font(.chein(.subhead))
+                            .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
@@ -1219,6 +1534,8 @@ private struct ProfileLine: View {
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(picturesSpoken.map { hub.text($0) } ?? ""))
                 } else if !chips.isEmpty {
                     chipWrap
                 } else if let trailing {
@@ -1245,7 +1562,7 @@ private struct ProfileLine: View {
     private var chipWrap: some View {
         ViewThatFits(in: .horizontal) {
             chipRow
-            VStack(alignment: .trailing, spacing: AccountMetrics.hair) {
+            VStack(alignment: .trailing, spacing: AccountMetrics.thumbGap) {
                 ForEach(chips.indices, id: \.self) { index in
                     chipLabel(chips[index])
                 }
@@ -1254,7 +1571,7 @@ private struct ProfileLine: View {
     }
 
     private var chipRow: some View {
-        HStack(spacing: AccountMetrics.hair) {
+        HStack(spacing: AccountMetrics.thumbGap) {
             ForEach(chips.indices, id: \.self) { index in
                 chipLabel(chips[index])
             }
@@ -1280,6 +1597,8 @@ private struct ProfileLine: View {
 /// states map onto the kit: editing → f-focused, submitting / nick-checking → f-loading, nick-error / save-taken → f-error.
 struct ProfileKitForm: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var presence = AccountPagePresence()
+    @StateObject private var checker = NicknameChecker()
     let state: String
     let params: [String: String]
     @State private var nick = ""
@@ -1290,6 +1609,8 @@ struct ProfileKitForm: View {
     @State private var original = ""
     /// The nickname the server (or the sample list) refused; the error clears as soon as the text changes.
     @State private var takenName: String?
+    /// Why the server refused `takenName`.
+    @State private var refusal = ProfileKitForm.takenCopy
     @State private var nickCap = 16
     @State private var bioCap = 60
     @State private var busy: Bool
@@ -1330,14 +1651,52 @@ struct ProfileKitForm: View {
     private var trimmed: String { nick.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var nickError: CheinCopy? {
-        if let takenName, takenName == trimmed { return Self.takenCopy }
+        if let takenName, takenName == trimmed { return refusal }
         guard !trimmed.isEmpty else { return nil }
-        if trimmed.contains(where: { "<>{}\\".contains($0) }) {
+        if usesRefusedSigns {
             return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
-        // Live: the server decides whether a nickname is taken when 保存 is tapped.
+        switch checked {
+        case .taken: return Self.takenCopy
+        case .invalid: return L15ALive.copy(.nameRefused(taken: false, message: nil))
+        case .idle, .checking, .available, .failed: break
+        }
+        // Live: the server's check above, and its last word when 保存 is tapped.
         if L15ALive.data == nil, AccountSample.takenNicknames.contains(trimmed), trimmed != original { return Self.takenCopy }
         return nil
+    }
+
+    private var usesRefusedSigns: Bool {
+        trimmed.contains(where: { "<>{}\\".contains($0) })
+    }
+
+    /// What the server said about the name in the field.
+    private var checked: NicknameChecker.State {
+        checker.name == trimmed ? checker.state : .idle
+    }
+
+    private var nicknameReads: NicknameChecker.Reads? {
+        guard let data = L15ALive.data, data.checksNicknames else { return nil }
+        return NicknameChecker.Reads(
+            check: { await data.checkNickname($0) },
+            suggest: { await data.nicknameSuggestions(for: $0, after: $1) }
+        )
+    }
+
+    private func checkNickname() {
+        let asks: Bool = trimmed != original && trimmed.count >= 2 && trimmed.count <= nickCap && !usesRefusedSigns
+        checker.typed(trimmed, reads: asks ? nicknameReads : nil)
+    }
+
+    /// No server rule stands behind the HTML's 30 天内可修改 3 次: live leaves it out.
+    private var nickHelp: String? {
+        guard L15ALive.data != nil else { return hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")) }
+        switch checked {
+        case .checking: return hub.text(C("正在检查昵称是否可用…", "Checking the nickname…"))
+        case .available: return hub.text(C("这个昵称可以用", "This nickname is available"))
+        case .failed: return hub.text(C("暂时没查到昵称是否可用，可以重试或直接保存", "Couldn't check the nickname — retry or just save"))
+        case .idle, .taken, .invalid: return nil
+        }
     }
 
     private var ready: Bool {
@@ -1365,6 +1724,10 @@ struct ProfileKitForm: View {
             }
         }
         .onAppear(perform: seed)
+        .onAppear { presence.appeared() }
+        .onDisappear { presence.left() }
+        .onDisappear { checker.stop() }
+        .onChange(of: trimmed) { _, _ in checkNickname() }
         .task { await liveLoad() }
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
             CheinSearchSheet(
@@ -1382,8 +1745,7 @@ struct ProfileKitForm: View {
         CheinTextField(
             hub.text(C("昵称", "Nickname")),
             text: $nick,
-            // No server rule stands behind the HTML's 30 天内可修改 3 次: live leaves it out.
-            helper: L15ALive.data == nil ? hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")) : nil,
+            helper: nickHelp,
             limit: nickCap,
             rule: CheinFieldRule(minLength: 2, maxLength: nickCap),
             error: nickError.map(hub.text),
@@ -1391,6 +1753,18 @@ struct ProfileKitForm: View {
             focus: $nickFocus,
             onSubmit: { bioFocus = true }
         )
+        if checked == .failed {
+            Button { checker.recheck(reads: nicknameReads) } label: {
+                Text(hub.text(C("重新检查", "Recheck")))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+        } else if checked == .taken, !checker.suggestions.isEmpty {
+            nicknameSuggestions
+        }
         CheinTextField(
             hub.text(C("个人介绍（选填）", "Bio (optional)")),
             text: $bio,
@@ -1412,6 +1786,43 @@ struct ProfileKitForm: View {
                 bioFocus = false
                 citySheet = true
             }
+        }
+    }
+
+    /// proto account.js M.inp.nick: a taken name brings free ones; 换一批 asks for others.
+    private var nicknameSuggestions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(hub.text(C("可以用这些昵称", "You can use these nicknames")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                Button {
+                    hub.pulse(.selection)
+                    Task { @MainActor in
+                        if await checker.more(reads: nicknameReads) { return }
+                        hub.say(C("加载失败，请稍后重试", "Couldn't load. Try again in a moment"), haptic: .warning)
+                    }
+                } label: {
+                    Text(hub.text(C("换一批", "Shuffle")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(AccountPressStyle())
+                .disabled(checker.suggesting)
+                .opacity(checker.suggesting ? 0.38 : 1)
+            }
+            FlowChips(titles: checker.suggestions) { pick in
+                // The server's names may be longer than the counter; one it offers is never cut.
+                nickCap = max(nickCap, pick.count)
+                checker.picked(pick)
+                nick = pick
+                hub.pulse(.selection)
+            }
+            .padding(.horizontal, -CheinSpace.side)
         }
     }
 
@@ -1482,27 +1893,25 @@ struct ProfileKitForm: View {
         Task { @MainActor in
             if let data = L15ALive.data {
                 let ids: [Int]? = L15AProfileCache.ids(for: picked)
-                let hadAvatar: Bool = hub.profile.stagedAvatar != nil
-                let hadQR: Bool = hub.profile.stagedQR
+                let staged: L15AStagedPhotos = data.stagedPhotos()
                 let result: L15AWriteResult = await data.saveProfile(name: name, intro: intro, preferenceIDs: ids)
                 busy = false
                 switch result {
                 case .done:
                     if ids != nil { L15AProfileCache.savedPrefs = picked }
-                    if hadAvatar { hub.profile.avatarReview = true }
-                    if hadQR { hub.profile.wechat = true }
+                    if staged.avatar != nil { hub.profile.avatarReview = true }
+                    if staged.contactQR != nil { hub.profile.wechat = true }
+                    // Saved, so no longer an unsaved photo; the profile page reads the new address on the way back.
+                    hub.profile.stagedAvatar = nil
                     hub.profile.stagedWorkCount = 0
                     hub.profile.stagedQR = false
                     commit(name: name, intro: intro, prefs: picked, city: home)
-                case .rejected(let message):
-                    if Self.isTaken(message) {
-                        takenName = name
-                        hub.pulse(.error)
-                    } else {
-                        hub.say(L15ALive.copy(result), haptic: .warning)
-                    }
+                case .nameRefused(let taken, _) where presence.onScreen:
+                    refuse(name, because: taken ? Self.takenCopy : L15ALive.copy(result))
+                case .rejected(let message) where presence.onScreen && Self.isTaken(message):
+                    refuse(name, because: Self.takenCopy)
                 default:
-                    hub.say(L15ALive.copy(result), haptic: .warning)
+                    hub.say(L15ALive.saveCopy(result, before: staged, after: data.stagedPhotos()), haptic: .warning)
                 }
                 return
             }
@@ -1517,6 +1926,14 @@ struct ProfileKitForm: View {
         }
     }
 
+    /// The reason stays under 昵称 until the text changes.
+    private func refuse(_ name: String, because reason: CheinCopy) {
+        refusal = reason
+        takenName = name
+        if reason == Self.takenCopy { checker.refused(name, reads: nicknameReads) }
+        hub.pulse(.error)
+    }
+
     private func commit(name: String, intro: String, prefs picked: [String], city home: String) {
         hub.profile.name = name
         hub.profile.intro = intro
@@ -1524,12 +1941,13 @@ struct ProfileKitForm: View {
         hub.profile.city = home
         original = name
         hub.say(C("已保存", "Saved"))
-        if !hub.stack.isEmpty { hub.back(haptic: false) }
+        if presence.onScreen, !hub.stack.isEmpty { hub.back(haptic: false) }
     }
 
-    /// The server's nickname-taken refusal (its own message names the nickname).
-    static func isTaken(_ message: String?) -> Bool {
+    /// A refusal whose message says that the nickname is taken (a server without `NICKNAME_TAKEN`). A message that only
+    /// names the nickname, such as one about its words, is another reason and is shown as it is.
+    nonisolated static func isTaken(_ message: String?) -> Bool {
         guard let message = message?.lowercased() else { return false }
-        return ["昵称", "占用", "已被使用", "已存在", "taken", "nickname"].contains { message.contains($0) }
+        return ["占用", "已被使用", "已存在", "taken"].contains { message.contains($0) }
     }
 }

@@ -9,3 +9,5 @@ report@live
 report-list@live
 complaint@live
 invite@live
+character@live
+report-detail@live

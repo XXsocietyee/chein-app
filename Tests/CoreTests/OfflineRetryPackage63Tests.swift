@@ -697,6 +697,146 @@ private final class DelayRecorder: @unchecked Sendable {
         }
     }
 
+    // MARK: - allin10 offline: review's conditions (a) to (d) for 35
+
+    private final class TestClock: @unchecked Sendable {
+        var now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    private static func allin10Queue(_ name: String, clock: TestClock) throws -> (OfflineIdempotentWriteQueue, URL) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("allin10-\(name)-\(UUID().uuidString).json")
+        let queue = try OfflineIdempotentWriteQueue(fileURL: url, now: { clock.now })
+        return (queue, url)
+    }
+
+    private static func allin10Flush(_ queue: OfflineIdempotentWriteQueue, scope: OfflineWriteQueueScope,
+                                     stub: StubRetryHTTPTransport) async throws -> OfflineWriteQueueFlushReport {
+        let api = try APIConfiguration(baseURL: try XCTUnwrap(URL(string: "https://8120.example.test")))
+        return try await queue.flushReplayable(
+            scope: scope,
+            configuration: api,
+            token: "Bearer tok-allin10",
+            currentScope: { scope },
+            isOnline: { true },
+            transport: stub
+        )
+    }
+
+    /// (a) A consent queued by an older build is dropped unsent; a consent or another permission write is never queued.
+    func testAllin10ConsentIsNeverQueuedAndAQueuedOneIsDroppedUnsent() async throws {
+        let clock = TestClock()
+        let (queue, url) = try Self.allin10Queue("consent", clock: clock)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let scope = try OfflineWriteQueueScope(accountID: 81, realm: "cn-e2e-test", baseURL: "https://8120.example.test")
+        let consent = try Self.fixtureRequest(path: "/api/compliance/consents",
+                                              body: #"{"scope":"location","granted":true,"requestId":"consent00001"}"#)
+        _ = try queue.enqueueOfflineWrite(consent, scope: scope)
+        XCTAssertEqual(queue.queuedItems(for: scope).count, 1)
+
+        let stub = StubRetryHTTPTransport([])
+        let report = try await Self.allin10Flush(queue, scope: scope, stub: stub)
+        XCTAssertEqual(stub.recordedRequests.count, 0)
+        XCTAssertEqual(report.succeededCount, 0)
+        XCTAssertTrue(queue.queuedItems(for: scope).isEmpty)
+
+        XCTAssertFalse(OfflineReplayPolicy.mayQueue(consent))
+        for path in ["/api/compliance/consents", "/prod-api/api/compliance/consents", "/api/roam/presence-visibility", "/api/roam/reveal"] {
+            XCTAssertTrue(OfflineReplayPolicy.statesPermissionOrLegalChoice(path), path)
+        }
+        XCTAssertFalse(OfflineReplayPolicy.statesPermissionOrLegalChoice("/api/play/feedback/submit"))
+    }
+
+    /// (b) A write the person has since repeated, or undone, is never sent.
+    func testAllin10WriteRepeatedOrUndoneIsNeverSent() async throws {
+        let clock = TestClock()
+        let (queue, url) = try Self.allin10Queue("repeat", clock: clock)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let scope = try OfflineWriteQueueScope(accountID: 82, realm: "cn-e2e-test", baseURL: "https://8120.example.test")
+        let first = try queue.enqueueOfflineWrite(
+            try Self.fixtureRequest(path: "/api/capsules/create", body: #"{"body":"one","requestId":"capsulerep0000001"}"#), scope: scope)
+        clock.now = clock.now.addingTimeInterval(60)
+        let again = try queue.enqueueOfflineWrite(
+            try Self.fixtureRequest(path: "/api/capsules/create", body: #"{"body":"one","requestId":"capsulerep0000002"}"#), scope: scope)
+        let items: [OfflineQueuedWriteItem] = queue.queuedItems(for: scope)
+        XCTAssertEqual(OfflineReplayPolicy.dropReason(for: first, scope: scope, queued: items, now: clock.now), .repeatedOrUndone)
+        XCTAssertNotEqual(OfflineReplayPolicy.dropReason(for: again, scope: scope, queued: items, now: clock.now), .repeatedOrUndone)
+
+        // An undo of the same kind supersedes too.
+        XCTAssertEqual(OfflineReplayPolicy.kind(of: "/api/exploration-goals/cancel"), OfflineReplayPolicy.kind(of: "/api/exploration-goals/create"))
+        XCTAssertEqual(OfflineReplayPolicy.kind(of: "/api/play/help/skip"), OfflineReplayPolicy.kind(of: "/api/play/help/use"))
+
+        let stub = StubRetryHTTPTransport([])
+        _ = try await Self.allin10Flush(queue, scope: scope, stub: stub)
+        XCTAssertEqual(stub.recordedRequests.count, 0)
+        XCTAssertTrue(queue.queuedItems(for: scope).isEmpty)
+    }
+
+    /// (c) Replay only with the first request id, and only for a kind the server code proves to happen once.
+    func testAllin10OnlyProvenKindsWithTheirFirstRequestIDMayBeReplayed() async throws {
+        XCTAssertTrue(OfflineReplayPolicy.replayablePaths.isEmpty, "no kind meets all four conditions on the pages of 1.0")
+        let clock = TestClock()
+        let (queue, url) = try Self.allin10Queue("proof", clock: clock)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let scope = try OfflineWriteQueueScope(accountID: 83, realm: "cn-e2e-test", baseURL: "https://8120.example.test")
+
+        // A template copy without its own id would get one made up by the queue: never stored for a later send.
+        let copyWithoutID = try Self.fixtureRequest(path: "/api/template/topic-template/use", body: #"{"id":"9"}"#)
+        XCTAssertFalse(OfflineReplayPolicy.mayQueue(copyWithoutID))
+        let feedback = try Self.fixtureRequest(path: "/api/play/feedback/submit",
+                                               body: #"{"runId":12,"content":"x","requestId":"feedback00001"}"#)
+        XCTAssertFalse(OfflineReplayPolicy.mayQueue(feedback))
+
+        let made = try queue.enqueueOfflineWrite(copyWithoutID, scope: scope)
+        XCTAssertEqual(OfflineReplayPolicy.dropReason(for: made, scope: scope, queued: [made], now: clock.now), .noServerProofOfOnce)
+
+        // The stored id is read back from the stored request itself; a body without it has no first id.
+        let bare = OfflineQueuedWriteItem(
+            id: UUID(), scopeKey: scope.storageKey, method: "POST", path: "/api/play/feedback/submit",
+            idempotencyKey: "feedback00002", mechanism: .jsonBodyKey("requestId"), contentType: "application/json",
+            bodyBase64: Data(#"{"runId":12}"#.utf8).base64EncodedString(), safeHeaders: [:], createdAt: clock.now,
+            status: .queuedOffline, attemptCount: 0, lastError: nil)
+        XCTAssertNil(OfflineReplayPolicy.storedRequestID(of: bare))
+        XCTAssertEqual(OfflineReplayPolicy.storedRequestID(of: made), made.idempotencyKey)
+
+        let stub = StubRetryHTTPTransport([])
+        _ = try await Self.allin10Flush(queue, scope: scope, stub: stub)
+        XCTAssertEqual(stub.recordedRequests.count, 0)
+        XCTAssertTrue(queue.queuedItems(for: scope).isEmpty)
+    }
+
+    /// (d) Own account only, at most 24 hours old, never money, sign-ups, orders or cancellations.
+    func testAllin10OwnAccountOneDayAndNoMoneySignUpOrderOrCancel() async throws {
+        let clock = TestClock()
+        let (queue, url) = try Self.allin10Queue("scope", clock: clock)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let mine = try OfflineWriteQueueScope(accountID: 84, realm: "cn-e2e-test", baseURL: "https://8120.example.test")
+        let theirs = try OfflineWriteQueueScope(accountID: 85, realm: "cn-e2e-test", baseURL: "https://8120.example.test")
+
+        let signUp = try queue.enqueueOfflineWrite(
+            try Self.fixtureRequest(path: "/api/registration/create", body: #"{"activityId":5,"requestId":"signup000001"}"#), scope: mine)
+        XCTAssertEqual(OfflineReplayPolicy.dropReason(for: signUp, scope: mine, queued: [signUp], now: clock.now), .moneySignUpOrderOrCancel)
+        for path in ["/api/registration/create", "/api/club/join", "/api/club/quit", "/api/order/cancel",
+                     "/api/exploration-goals/cancel", "/api/pay/create", "/prod-api/api/registration/create"] {
+            XCTAssertTrue(OfflineReplayPolicy.isMoneySignUpOrderOrCancel(path), path)
+        }
+
+        let other = try queue.enqueueOfflineWrite(
+            try Self.fixtureRequest(path: "/api/play/feedback/submit", body: #"{"runId":1,"content":"x","requestId":"theirs000001"}"#), scope: theirs)
+        XCTAssertEqual(OfflineReplayPolicy.dropReason(for: other, scope: mine, queued: [other], now: clock.now), .otherAccount)
+
+        let old = try queue.enqueueOfflineWrite(
+            try Self.fixtureRequest(path: "/api/play/feedback/submit", body: #"{"runId":2,"content":"x","requestId":"oldfeed00001"}"#), scope: mine)
+        let later: Date = clock.now.addingTimeInterval(OfflineReplayPolicy.maxAge + 60)
+        XCTAssertEqual(OfflineReplayPolicy.dropReason(for: old, scope: mine, queued: [old], now: later), .olderThanOneDay)
+
+        let stub = StubRetryHTTPTransport([])
+        _ = try await Self.allin10Flush(queue, scope: mine, stub: stub)
+        XCTAssertEqual(stub.recordedRequests.count, 0)
+        XCTAssertTrue(queue.queuedItems(for: mine).isEmpty)
+        // Another account's entries are neither sent nor dropped by this account; they go when that account signs in.
+        XCTAssertEqual(queue.queuedItems(for: theirs).map(\.idempotencyKey), ["theirs000001"])
+    }
+
     private static func fixtureRequest(path: String, body: String) throws -> URLRequest {
         let url = try XCTUnwrap(URL(string: "https://8120.example.test\(path)"))
         var request = URLRequest(url: url)

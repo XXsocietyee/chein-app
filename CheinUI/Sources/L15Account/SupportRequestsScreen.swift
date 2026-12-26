@@ -87,7 +87,7 @@ private struct SupportRequestListScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
-            .refreshable { await load(reset: true) }
+            .refreshable { await Task { @MainActor in await load(reset: true) }.value }
             .background(SupportRequestsPalette.ground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if phase != .signedOut && phase != .off { SupportRequestsWriteButton() }
@@ -95,15 +95,15 @@ private struct SupportRequestListScreen: View {
         }
         .background(SupportRequestsPalette.ground.ignoresSafeArea())
         // Runs again each time the page shows: after 提交反馈 the new request is on top.
-        .task { await load(reset: true) }
+        .task { await load(reset: false) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
     }
 
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            AccountSkeleton(kind: .blocks(4, 96))
-                .padding(.horizontal, CheinSpace.side)
+            // `.st-sup .sk`: four 88 pt cards where the requests go.
+            SupportRequestSkeleton(heights: [88, 88, 88, 88])
         case .signedOut:
             AccountStatus(
                 systemImage: "person",
@@ -155,12 +155,16 @@ private struct SupportRequestListScreen: View {
             phase = .off
             return
         }
-        guard data.isSignedIn else { phase = .signedOut; return }
+        guard data.isSignedIn else { rows = []; next = nil; phase = .signedOut; return }
         if rows.isEmpty { phase = .loading }
-        switch await data.supportRequests(cursor: 0) {
+        let read = await data.supportRequests(cursor: 0)
+        guard !Task.isCancelled else { return }
+        switch read {
         case .loaded(let page):
-            rows = page.items
-            next = page.next
+            // Back from one request: the older pages already read stay, and with them the place in the list.
+            let keepsOlder = !reset && rows.count > page.items.count
+            rows = keepsOlder ? SupportRequestsRules.merge(page.items, rows) : page.items
+            if !keepsOlder { next = page.next }
             moreFailed = false
             phase = page.items.isEmpty ? .empty : .normal
         case .signedOut: rows = []; phase = .signedOut
@@ -181,8 +185,8 @@ private struct SupportRequestListScreen: View {
         case .loaded(let page):
             rows = SupportRequestsRules.merge(rows, page.items)
             next = page.next
-        case .signedOut: phase = .signedOut
-        case .off, .missing: phase = .off
+        case .signedOut: rows = []; next = nil; phase = .signedOut
+        case .off, .missing: rows = []; next = nil; phase = .off
         case .failed: moreFailed = true
         }
     }
@@ -229,14 +233,14 @@ private struct SupportRequestCard: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .center, spacing: 8) {
+                AccountRowLayout.line(typeSize, spacing: 8).callAsFunction {
                     if let at = row.createdAt {
                         Text(SupportRequestsRules.rowTime(at, lang: hub.lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(SupportRequestsPalette.meta)
                             .monospacedDigit()
                     }
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     SupportRequestChip(status: row.status)
                 }
                 Text(row.subject)
@@ -270,16 +274,38 @@ private struct SupportRequestCard: View {
 /// `.chp`: white label for open states, grey for finished ones. The word carries the state, not the colour.
 private struct SupportRequestChip: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let status: SupportRequestStatus
 
     var body: some View {
         Text(hub.text(status.label))
             .font(.chein(.caption, weight: .semibold))
             .foregroundStyle(status.isFinished ? SupportRequestsPalette.finishedLabel : SupportRequestsPalette.onInk)
+            // One line as drawn; "More info needed" is wider than a small phone at the largest text and wraps there.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(status.isFinished ? SupportRequestsPalette.fill : SupportRequestsPalette.ink, in: Capsule())
-            .fixedSize()
+            .frame(minHeight: SupportRequestsPalette.chipHeight)
+            .background(status.isFinished ? SupportRequestsPalette.fill : SupportRequestsPalette.ink, in: RoundedRectangle(cornerRadius: SupportRequestsPalette.chipHeight / 2, style: .continuous))
+    }
+}
+
+/// `.st-sup .sk`: cards of the page's own fill and corners, 12 pt apart.
+private struct SupportRequestSkeleton: View {
+    @EnvironmentObject private var hub: AccountHub
+    let heights: [CGFloat]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(heights.indices, id: \.self) { index in
+                RoundedRectangle(cornerRadius: SupportRequestsPalette.ticketRadius, style: .continuous)
+                    .fill(SupportRequestsPalette.card)
+                    .frame(height: heights[index])
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
     }
 }
 
@@ -295,7 +321,7 @@ private struct SupportRequestDetailScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).environmentObject(hub)) }, trailingIsStatus: true)
+            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).cheinBarText().environmentObject(hub)) }, trailingIsStatus: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.bottom, CheinSpace.sectionTop)
@@ -315,9 +341,9 @@ private struct SupportRequestDetailScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            AccountSkeleton(kind: .blocks(3, 72))
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+            // The text, the steps and the two rows: 120, 60 and 104 pt.
+            SupportRequestSkeleton(heights: [120, 60, 104])
+                .padding(.top, 12)
         case .signedOut:
             AccountStatus(systemImage: "person", title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) {
                 hub.go(CheinLink.to("login"))
@@ -352,7 +378,7 @@ private struct SupportRequestDetailScreen: View {
             phase = .off
             return
         }
-        guard data.isSignedIn else { phase = .signedOut; return }
+        guard data.isSignedIn else { detail = nil; phase = .signedOut; return }
         if detail == nil { phase = .loading }
         switch await data.supportRequest(number: number) {
         case .loaded(let value): detail = value; phase = .normal
@@ -366,6 +392,7 @@ private struct SupportRequestDetailScreen: View {
 
 private struct SupportRequestBody: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let detail: SupportRequestDetail
     @State private var copied = false
 
@@ -375,6 +402,8 @@ private struct SupportRequestBody: View {
             ForEach(Array(detail.shownTexts.enumerated()), id: \.offset) { _, text in
                 Text(text)
                     .font(.chein(.title2, weight: .semibold))
+                    // 23 pt at 1.45: the lines stand 33 pt apart.
+                    .lineSpacing(5)
                     .foregroundStyle(SupportRequestsPalette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -396,28 +425,30 @@ private struct SupportRequestBody: View {
                 } label: {
                     Text(hub.text(C("类型", "Type"))).foregroundStyle(SupportRequestsPalette.ink)
                 }
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .padding(.horizontal, 14)
+                .padding(.vertical, 11)
                 .frame(minHeight: CheinSpace.cta)
                 Rectangle().fill(SupportRequestsPalette.fill).frame(height: 1).accessibilityHidden(true)
             }
             Button(action: copy) {
-                HStack(spacing: 8) {
+                AccountRowLayout.line(typeSize, spacing: 8).callAsFunction {
                     Text(hub.text(C("编号", "Number")))
                         .foregroundStyle(SupportRequestsPalette.ink)
-                    Spacer(minLength: 8)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Text(copied ? hub.text(C("已复制", "Copied")) : detail.summary.number)
                         .foregroundStyle(SupportRequestsPalette.meta)
                         .monospacedDigit()
-                        .multilineTextAlignment(.trailing)
-                    Image(systemName: "doc.on.doc")
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                    Image(systemName: "square.on.square")
                         .font(.chein(.subhead))
                         .foregroundStyle(SupportRequestsPalette.meta)
                         .accessibilityHidden(true)
                 }
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

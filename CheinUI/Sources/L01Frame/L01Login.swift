@@ -98,6 +98,8 @@ public struct L01SignInForm: View {
         let sending: Bool
         let signingIn: Bool
         let sent: Bool
+        /// The send got no answer: the code step opens, without a word about a sent code.
+        let unconfirmed: Bool
         let authenticated: Bool
         let error: String?
         let cooldown: Int
@@ -107,6 +109,7 @@ public struct L01SignInForm: View {
         let apple: AnyView?
         let legal: (Bool) -> Void
 
+        var expectsCode: Bool { sent || unconfirmed }
         var locked: Bool { !phoneEnabled || sending || signingIn || authenticated }
     }
 
@@ -141,7 +144,7 @@ public struct L01SignInForm: View {
 
     public init(
         phone: Binding<String>, code: Binding<String>, sending: Bool, signingIn: Bool,
-        sent: Bool, authenticated: Bool, error: String?, cooldown: Int, phoneEnabled: Bool = true,
+        sent: Bool, unconfirmed: Bool = false, authenticated: Bool, error: String?, cooldown: Int, phoneEnabled: Bool = true,
         region: L01PhoneRegion? = .mainlandChina, regions: [L01PhoneRegion] = [],
         choose: @escaping (_ regionID: String) -> Void = { _ in },
         password: L01PasswordOption? = nil,
@@ -154,7 +157,7 @@ public struct L01SignInForm: View {
         self.choose = choose
         hostPassword = password
         channel = Channel(
-            phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent,
+            phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent, unconfirmed: unconfirmed,
             authenticated: authenticated, error: error, cooldown: cooldown, phoneEnabled: phoneEnabled,
             send: send, submit: submit, apple: apple, legal: legal
         )
@@ -164,7 +167,7 @@ public struct L01SignInForm: View {
     /// Link use (`L01PhoneLinkForm`): mainland numbers only, no Apple button, no agreement line, no help button.
     init(
         link: L01PhoneLinkUse, phone: Binding<String>, code: Binding<String>, sending: Bool, signingIn: Bool, sent: Bool,
-        error: String?, cooldown: Int, send: @escaping () -> Void, submit: @escaping () -> Void
+        unconfirmed: Bool = false, error: String?, cooldown: Int, send: @escaping () -> Void, submit: @escaping () -> Void
     ) {
         state = "normal"
         region = .mainlandChina
@@ -172,7 +175,8 @@ public struct L01SignInForm: View {
         choose = { _ in }
         hostPassword = nil
         channel = Channel(
-            phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent, authenticated: false, error: error,
+            phone: phone, code: code, sending: sending, signingIn: signingIn, sent: sent, unconfirmed: unconfirmed,
+            authenticated: false, error: error,
             cooldown: cooldown, phoneEnabled: true, send: send, submit: submit, apple: nil, legal: { _ in }
         )
         self.link = link
@@ -203,6 +207,8 @@ public struct L01SignInForm: View {
     private var ageConfirmed: Bool { ageStep == .proceed }
     @State private var pendingAction: L01LoginAction?
     @FocusState private var codeFocus: Bool
+    /// The message on the code step when the player went back to the number: it was about the code, not the number.
+    @State private var leftCodeError: String?
     /// Step 2 (`login@code`): the 6-box code after the SMS went out.
     @State private var codeStep = false
     @State private var confirmSend = false
@@ -300,7 +306,7 @@ public struct L01SignInForm: View {
 
     /// Prototype `f-error`: the message under the active field.
     private var errorLine: String? {
-        if let error = channel?.error { return error }
+        if let error = channel?.error { return !codeStep && error == leftCodeError ? nil : error }
         if channel == nil, usesPassword, !errorCleared {
             switch state {
             case "password-error": return L01PasswordCopy.incorrect.text(lang)
@@ -326,13 +332,14 @@ public struct L01SignInForm: View {
         return CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang)
     }
 
-    /// Linking a phone has no second line (short-copy rule).
     private var headerSubtitle: String? {
         if codeStep {
             let number: String = region?.full(phone.wrappedValue) ?? ""
+            // No answer to the send: the number only, not that a code was sent.
+            if channel?.unconfirmed == true { return number }
             return CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + number
         }
-        if link != nil { return nil }
+        if link != nil { return L01PhoneLinkCopy.purpose.text(lang) }
         return CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your ticket wallet, clubs and stamps").text(lang)
     }
 
@@ -345,15 +352,18 @@ public struct L01SignInForm: View {
                 }
                 .padding(.top, CheinFormMetrics.titleToFirstField)
                 // QA-315: at accessibility sizes Apple sign-in and the legal line scroll here; only the main button stays pinned.
-                CheinFormDockSlot()
+                if link == nil {
+                    CheinFormDockSlot()
+                } else if typeSize.isAccessibilitySize {
+                    L01PhoneLinkButtons { dock }
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 2)
             .padding(.bottom, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { CheinFlowGlow() }
-        .cheinFormDock { dock }
+        .modifier(L01FormGround(linking: link != nil, dock: { dock }))
         .safeAreaInset(edge: .top, spacing: 0) { if link == nil, !pushed { topBar } }
         .toolbar {
             // Pushed: the system bar has the back, so ? stands beside it there (pictures 30: it had a row of its own).
@@ -384,7 +394,7 @@ public struct L01SignInForm: View {
             isPresented: $helpSheet,
             title: asksPassword ? L01PasswordCopy.forgot.text(lang) : codeStep ? CheinCopy(zh: "收不到验证码？", en: "No code?").text(lang)
                             : CheinCopy(zh: "为什么要手机号", en: "Why a phone number").text(lang),
-            message: asksPassword ? L01PasswordCopy.forgotHelp.text(lang) : codeStep ? CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.").text(lang)
+            message: asksPassword ? L01PasswordCopy.forgotHelp.text(lang) : codeStep ? Self.codeHelp(apple: channel == nil || channel?.apple != nil).text(lang)
                               : CheinCopy(zh: "手机号只用于登录和活动当天的联系，不会展示给其他玩家。", en: "Your number is only used to sign in and to reach you on event day. Other players never see it.").text(lang),
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
@@ -401,6 +411,7 @@ public struct L01SignInForm: View {
             }
         }
         .task {
+            leaveCodeStepWithoutNumber() // runs again each time the page comes back on screen
             // `login@f-focused`: the phone capsule focused, system keyboard up.
             guard channel == nil, state == "f-focused" else { return }
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -411,16 +422,17 @@ public struct L01SignInForm: View {
         .onChange(of: previewCode) { _, _ in errorCleared = true }
         .onChange(of: previewPassword) { _, _ in errorCleared = true }
         .onChange(of: phone.wrappedValue) { _, value in
+            leaveCodeStepWithoutNumber()
             if let text = region?.typing(value), text != value { phone.wrappedValue = text }
         }
         .onChange(of: channel?.authenticated, initial: true) { _, verified in
             if verified == true { session.finishLogin(authenticated: true) }
         }
-        .onChange(of: channel?.sent, initial: true) { old, sent in
-            guard sent == true else { return }
-            // The host's SMS went out: always move to the code step (the host page may not be the shell's `login`).
+        .onChange(of: channel?.expectsCode, initial: true) { old, expected in
+            guard expected == true else { return }
+            // The host's SMS went out, or may have: always move to the code step (the host page may not be the shell's `login`).
             codeStep = true
-            if old != true && session.currentID == "login" { codeSent() }
+            if old != true && channel?.sent == true && session.currentID == "login" { codeSent() }
         }
         .onDisappear { cancelSignIn() }
         .onChange(of: session.currentID) { _, page in
@@ -491,6 +503,14 @@ public struct L01SignInForm: View {
         }
     }
 
+    /// Apple is named only where its button is on the page.
+    nonisolated static func codeHelp(apple: Bool) -> CheinCopy {
+        guard apple else {
+            return CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送。", en: "Check blocked messages; you can resend after 60 seconds.")
+        }
+        return CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.")
+    }
+
     private static let phoneHelper = CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices")
     /// Code mode with the switch: the number's helper or error stands in one line with it.
     private var sharesPhoneLine: Bool { password != nil && !usesPassword }
@@ -534,6 +554,15 @@ public struct L01SignInForm: View {
         }
     }
 
+    /// Another number inside the minute after a text: 获取验证码 stays off and shows how long, as 重新发送 does.
+    private var waitsToSend: Bool { (cooldown > 0 && channel?.expectsCode != true) }
+
+    nonisolated static func sendTitle(wait: Int) -> CheinCopy {
+        guard wait > 0 else { return CheinCopy(zh: "获取验证码", en: "Get code") }
+        let clock = String(format: "%02d:%02d", wait / 60, wait % 60)
+        return CheinCopy(zh: "获取验证码 \(clock)", en: "Get code \(clock)")
+    }
+
     @ViewBuilder private var dock: some View {
         if codeStep {
             CheinCapsuleButton((link == nil ? CheinCopy(zh: "登录", en: "Sign in") : L01PhoneLinkCopy.link).text(lang), isLoading: signingIn) { gate(.phone) }
@@ -550,8 +579,8 @@ public struct L01SignInForm: View {
                     .disabled(!canSignIn(password))
                     .accessibilityIdentifier("auth.signIn")
             } else if region != nil {
-                CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
-                    .disabled(!phoneValid || locked || (cooldown > 0 && channel?.sent != true))
+                CheinCapsuleButton(Self.sendTitle(wait: waitsToSend ? cooldown : 0).text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
+                    .disabled(!phoneValid || locked || waitsToSend)
                     .accessibilityIdentifier("auth.sendCode")
             }
             if link == nil { appleButton }
@@ -611,8 +640,20 @@ public struct L01SignInForm: View {
     }
 
     private func backToNumber() {
+        leftCodeError = channel?.error
         code.wrappedValue = ""
         codeStep = false
+    }
+
+    /// The host drops the number when another page covers the sign-in page (a link or a notification). The code step then
+    /// has no number to sign in with or to resend to, so it goes back to the number. The link form closes with its number.
+    private func leaveCodeStepWithoutNumber() {
+        guard codeStep, link == nil, let channel else { return }
+        if Self.codeStepLostNumber(phone: channel.phone.wrappedValue, authenticated: channel.authenticated) { codeStep = false }
+    }
+
+    nonisolated static func codeStepLostNumber(phone: String, authenticated: Bool) -> Bool {
+        !authenticated && phone.isEmpty
     }
 
     /// 获取验证码 first confirms the number on the centred card (FORMS-REVOLUT §3 confirm-before-send).
@@ -621,7 +662,7 @@ public struct L01SignInForm: View {
         phoneFocus = false
         // A code is already on its way (cooldown running): back to the code step instead of a second SMS.
         if cooldown > 0 {
-            if channel?.sent == true { codeStep = true }
+            if channel?.expectsCode == true { codeStep = true }
             return
         }
         confirmSend = true
@@ -657,6 +698,7 @@ public struct L01SignInForm: View {
     }
 
     private func run(_ action: L01LoginAction) {
+        leftCodeError = nil
         switch action {
         case .send:
             guard phoneValid, !locked, cooldown <= 0, !sending else { return }
@@ -693,8 +735,8 @@ public struct L01SignInForm: View {
         if let channel {
             guard !channel.locked, channel.cooldown <= 0 else { return }
             channel.send()
-            // Same number again (e.g. after 更换手机号 without a change): `sent` stays true, so step on directly.
-            if channel.sent { codeStep = true }
+            // Same number again (e.g. after 更换手机号 without a change): `expectsCode` stays true, so step on directly.
+            if channel.expectsCode { codeStep = true }
             return
         }
         guard !codeBusy else { return }

@@ -91,14 +91,16 @@ struct L05InvLinkDots: View {
 struct L05InvRise: ViewModifier {
     var delay: Double
     var active: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var on = false
 
     func body(content: Content) -> some View {
-        content
-            .opacity(!active || on ? 1 : 0)
-            .offset(y: !active || on ? 0 : CheinSpace.side)
+        let shown = !active || on || reduceMotion
+        return content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : CheinSpace.side)
             .onAppear {
-                guard active else { return }
+                guard active, !reduceMotion else { return }
                 withAnimation(CheinMotion.push.delay(delay)) { on = true }
             }
     }
@@ -223,18 +225,19 @@ struct L05InvCTA<Content: View>: View {
     }
 }
 
-/// `.group-title` — 13 pt tertiary caption inset to the row text.
+/// `.group-title` — 15 pt semibold secondary, 32 pt from the edge, 12 pt above its group.
 struct L05InvGroupTitle: View {
     let title: CheinCopy
     /// Space above the caption (`margin-top: 22px`, minus what the group above already leaves).
     var top: CGFloat = CheinRadius.xs
 
     var body: some View {
-        L05Text(copy: title, style: .footnote, color: CheinColor.textTertiary)
+        L05Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, CheinSpace.side * 2)
             .padding(.trailing, CheinSpace.side)
             .padding(.top, top)
-            .padding(.bottom, CheinRadius.xs - 1)
+            .padding(.bottom, CheinRadius.s)
     }
 }

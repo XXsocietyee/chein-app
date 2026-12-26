@@ -29,7 +29,16 @@ class IMConversationRowActionsContracts(unittest.TestCase):
         self.assertIn('refreshRevision: UInt64 = 0', screen)
         self.assertIn('@StateObject private var model: MessagingReadScreenModel<Value>', screen)
         self.assertIn('queue(model.updateInput(reader: reader, refreshRevision: refreshRevision, appearance: appearance))', screen)
-        self.assertIn('guard queued == token, hasCurrentBinding(token) else { return }', screen)
+        # PR #110 (02f0dfc7e): a pull refresh keeps the rows, so the stale-token guard also ends a kept-row refresh
+        # line before it returns. It still returns before `queued = nil` and before any load.
+        perform = screen.split('func perform(_ token: MessagingReadScreenToken, load: () async throws -> Value) async {', 1)[1]
+        guard_block = perform.split('guard queued == token, hasCurrentBinding(token) else {', 1)
+        self.assertEqual(guard_block[0].strip(), '')
+        stale = guard_block[1].split('\n        }\n', 1)[0]
+        self.assertTrue(stale.rstrip().endswith('return'), stale)
+        self.assertNotIn('load()', stale)
+        self.assertNotIn('value = ', stale)
+        self.assertTrue(guard_block[1].split('\n        }\n', 1)[1].lstrip().startswith('queued = nil'))
         self.assertIn('value = nil; loadedInput = nil; issue = nil', screen)
         self.assertIn('value = result; loadedInput = token.input', screen)
         self.assertNotIn('await reload()', screen)

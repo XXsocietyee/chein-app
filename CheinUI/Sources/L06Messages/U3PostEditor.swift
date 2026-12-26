@@ -95,9 +95,49 @@ struct U3PostEditorLayout: Equatable, Sendable {
             : CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded")
     }
 
+    /// QA-541: the failed line when it was not the network. A refusal shows the server's sentence on the Chinese page
+    /// when a player may read it (`CheinSafety.serverSentence`), else our own line; any other failure a neutral one.
+    static func failedText(_ failure: L06PostComposeFailure) -> CheinCopy {
+        switch failure {
+        case .refused(let server):
+            let own = CheinCopy(zh: "发布未通过，请修改后再试", en: "The post wasn't accepted. Edit it and try again.")
+            guard let sentence = CheinSafety.serverSentence(server) else { return own }
+            return CheinCopy(zh: sentence, en: own.en)
+        case .other:
+            return CheinCopy(zh: "发布失败，请稍后再试", en: "Couldn't post. Try again later.")
+        }
+    }
+
     /// The bar title (新建帖文 / 编辑帖文).
     static func title(editing: Bool) -> CheinCopy {
         editing ? CheinCopy(zh: "编辑帖文", en: "Edit post") : CheinCopy(zh: "新建帖文", en: "New post")
+    }
+}
+
+/// QA-541: why a post or edit did not go out when it was not the network, carried in `.failed(message:)` of
+/// `L06PostComposePrepared` / `L06PostComposeResult` (an empty message stays the network, any other unmarked text the
+/// photos). The live adapter writes it with `message`, the editor reads it back with `init(message:)`.
+public enum L06PostComposeFailure: Equatable, Sendable {
+    /// The server answered and refused; its sentence, when it sent one.
+    case refused(String?)
+    /// Not the network and not a refusal (an unreadable answer, a read that failed for another reason).
+    case other
+
+    private static let refusedMark = "\u{1}post-refused:"
+    private static let otherMark = "\u{1}post-failed"
+
+    public var message: String {
+        switch self {
+        case .refused(let server): return Self.refusedMark + (server ?? "")
+        case .other: return Self.otherMark
+        }
+    }
+
+    public init?(message: String) {
+        if message == Self.otherMark { self = .other; return }
+        guard message.hasPrefix(Self.refusedMark) else { return nil }
+        let server: String = String(message.dropFirst(Self.refusedMark.count))
+        self = .refused(server.isEmpty ? nil : server)
     }
 }
 
@@ -283,8 +323,8 @@ struct U3PostEditorFace: View {
         if sample, let path = L06People.picture(L06People.me) {
             CheinPicture(path)
         } else {
-            // No picture: the kit's picture view with the person stand-in (the host has no address for it).
-            CheinRemotePicture(url: nil) { state in
+            // No thumbnail: the account's own picture address (QA-550), else the person stand-in.
+            CheinRemotePicture(url: L06Me.pictureURL) { state in
                 CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinPaper.card, ink: CheinPaper.ink2)
             }
         }
@@ -297,6 +337,8 @@ struct U3PostEditorFace: View {
 struct U3PostFailedLine: View {
     /// The lane said why (a picture did not upload); only whether it said so is shown, never its words.
     var reason: String?
+    /// QA-541: a refusal or another failure that was not the network; drawn instead of `reason`.
+    var failure: L06PostComposeFailure? = nil
     let retry: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -306,7 +348,7 @@ struct U3PostFailedLine: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.destructive)
                 .accessibilityHidden(true)
-            Text(U3PostEditorLayout.failedText(reason: reason).text(lang))
+            Text((failure.map { U3PostEditorLayout.failedText($0) } ?? U3PostEditorLayout.failedText(reason: reason)).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -447,7 +489,8 @@ struct U3PostIconRow: View {
             Image(systemName: systemName)
                 .font(.chein(.title3))
                 .foregroundStyle(CheinColor.textTertiary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                // At the largest text sizes the symbol outgrows 44 pt: the target grows with it (QA-563).
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())
@@ -461,6 +504,11 @@ struct U3PostIconRow: View {
 
 /// threads.js `.th2-cfoot`: 帖子选项, who can see it, n/limit, and the 发布 / 保存 capsule on the right.
 struct U3PostFoot: View {
+    /// QA-563: at the accessibility text sizes the choices scroll with the text and only n/limit and 发布 stay on the
+    /// keyboard, so the photo button and the text keep their room.
+    enum Part { case all, choices, send }
+
+    var part: Part = .all
     let layout: U3PostEditorLayout
     let audience: U3PostAudience
     let count: Int
@@ -476,20 +524,31 @@ struct U3PostFoot: View {
     private func options() { audienceShown = true }
 
     private var anchoredLeading: some View {
-        HStack(spacing: 10) { leading }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { leading }
+            VStack(alignment: .leading, spacing: 0) { leading }
+        }
             .cheinActions(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), isPresented: $audienceShown, actions: audienceActions)
     }
 
     var body: some View {
+        if part == .choices {
+            anchoredLeading
+        } else {
+            bar
+        }
+    }
+
+    private var bar: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                anchoredLeading
+                if part == .all { anchoredLeading }
                 Spacer(minLength: 0)
                 counter
                 publishButton
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if layout.options || layout.audience {
+                if part == .all, layout.options || layout.audience {
                     anchoredLeading
                 }
                 HStack(spacing: 10) {

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -18,11 +19,22 @@ import UIKit
         weak var presented: UIViewController?
         return .init(enabled: selectionApproval?() ?? nativeSelectionEnabled, present: { [weak self] picker in
             guard let self, selectionApproval?() ?? self.nativeSelectionEnabled, let controller = self.controller,
-                  controller.viewIfLoaded?.window != nil, controller.presentedViewController == nil else { return false }
-            presented = picker; controller.present(picker, animated: true); return true
+                  controller.viewIfLoaded?.window != nil, let top = Self.presenter(above: controller) else { return false }
+            presented = picker; top.present(picker, animated: true); return true
         }, dismiss: {
             presented?.dismiss(animated: true); presented = nil
         })
+    }
+    /// The page on top: a chat or an editor can itself stand in a sheet or a cover. Nil while a menu, another picker or
+    /// a closing sheet is on screen, because UIKit drops what is presented from those without a word.
+    static func presenter(above controller: UIViewController) -> UIViewController? {
+        var top = controller
+        while let next = top.presentedViewController {
+            guard !next.isBeingDismissed, !(next is UIAlertController), !(next is PHPickerViewController),
+                  !(next is UIDocumentPickerViewController) else { return nil }
+            top = next
+        }
+        return top
     }
     func imPicker(scope: IMScope, currentScope: @escaping () -> IMScope?, selectionApproval: (() -> Bool)? = nil) -> any IMImageSelecting {
         IMNativeImagePicker(picker: makePicker(selectionApproval: selectionApproval), currentScope: currentScope)

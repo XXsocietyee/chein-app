@@ -152,7 +152,7 @@ public struct SquareCommunityWriteApproval: Equatable {
         let code = (root["code"] as? Int) ?? (root["code"] as? NSNumber)?.intValue
         guard let code else { throw SocialActionWriteFailure.outcomeUnknown }
         guard code == 200, (200..<300).contains(status) else {
-            if (200..<500).contains(status) { throw SocialActionWriteFailure.rejected }
+            if (200..<500).contains(status) { throw SocialActionRefusal.failure(root["msg"] as? String) }
             throw SocialActionWriteFailure.outcomeUnknown
         }
         return SocialActionReceipt(synthetic: false)

@@ -155,3 +155,12 @@ private let kitAnswers = [0, 1, 0]
     #expect(KitCoin.card(face: "反") == 1)
     #expect(KitCoin.card(face: "?") == nil)
 }
+
+@Test @MainActor func aPageNobodyOwnsSaysItCannotOpen() {
+    let session = L20Session(pageID: "play-kit", state: "type")
+    for outcome in [nil, "已继续下一站", "已打开故事"] as [String?] {
+        session.open("l20-no-such-page", outcome: outcome)
+        #expect(session.pageID == "play-kit")
+        #expect(session.outcome == L20Open.cannotOpen)
+    }
+}

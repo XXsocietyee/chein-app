@@ -110,6 +110,21 @@ public struct L19ChapterUnlocks: Sendable, Equatable {
     }
 }
 
+extension L19PlayRead {
+    /// The chapter is open and every stop of it the player can see is done. A chapter without stops (the ending) is
+    /// finished with the run.
+    func finished(_ chapter: L19PlayChapter) -> Bool {
+        guard chapter.open else { return false }
+        let own = stations.filter { $0.chapterID == chapter.id }
+        return own.isEmpty ? availability == .completed : own.allSatisfy { $0.done && !$0.locked }
+    }
+
+    /// The newest finished chapter in the server's order.
+    var lastFinishedChapter: L19PlayChapter? {
+        chapters.last { finished($0) }
+    }
+}
+
 /// When a chapter may open by itself (owner reviews on #769 / #771): the play page (or, after the last stop, the
 /// finished page) is in front and nothing covers it or plays. A chapter page that is already open is never swapped.
 public struct L19ChapterGate: Sendable, Equatable {
@@ -159,6 +174,13 @@ enum L19ChapterCopy {
     static let locked = CheinCopy(zh: "未解锁", en: "Locked")
     static let narrated = CheinCopy(zh: "有旁白", en: "Narrated")
     static let close = CheinCopy(zh: "关闭", en: "Close")
+    static let recap = CheinCopy(zh: "本局回顾", en: "Run recap")
+
+    /// 第一章 · 已完成 / Chapter 1 · Done
+    static func done(_ number: Int, lang: CheinLang) -> String {
+        "\(mark(number, lang: lang)) · \(L19LiveCopy.done.text(lang))"
+    }
+
     private static let digits = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
 
     /// 第二章 / Chapter 2. Past ten the Chinese uses the number (第 11 章), as the app's chapter list does elsewhere.

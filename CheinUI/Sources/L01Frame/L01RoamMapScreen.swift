@@ -404,9 +404,10 @@ struct L01RoamMapScreen: View {
                 .foregroundStyle(L01RoamWalkTone.paper)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+            // White like the figures, not the grey of the HTML: grey on the grey card could not be read (review, pictures 34).
             L01Text(label)
                 .font(.chein(.caption))
-                .foregroundStyle(L01RoamWalkTone.me)
+                .foregroundStyle(L01RoamWalkTone.paper)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .bottom))

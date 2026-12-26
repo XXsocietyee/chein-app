@@ -1,15 +1,15 @@
 {
   "playkitSpatial.open": {
-    "en": "Open spatial view",
-    "zh-Hans": "打开空间视图"
+    "en": "View in AR",
+    "zh-Hans": "用 AR 查看"
   },
   "playkitSpatial.loading": {
     "en": "Preparing AR images",
     "zh-Hans": "正在准备 AR 图片"
   },
   "playkitSpatial.purpose": {
-    "en": "Use the camera for spatial placement?",
-    "zh-Hans": "使用相机进行空间放置？"
+    "en": "Use the camera for AR?",
+    "zh-Hans": "使用相机查看 AR？"
   },
   "playkitSpatial.purposeDetail": {
     "en": "Point at a real surface or the target picture to place the artwork in your camera view. Nothing from the camera is saved or uploaded, and this doesn't count as arriving or as a result.",
@@ -40,28 +40,28 @@
     "zh-Hans": "看不到？改成叠图"
   },
   "playkitSpatial.error.disabled": {
-    "en": "Spatial rendering hasn't been enabled for this session",
-    "zh-Hans": "当前会话尚未启用空间渲染"
+    "en": "AR isn't available",
+    "zh-Hans": "AR 暂不可用"
   },
   "playkitSpatial.error.unvalidatedScan": {
     "en": "Your scan needs to be verified first.",
     "zh-Hans": "请先由服务端验证扫码结果"
   },
   "playkitSpatial.error.unsupportedMode": {
-    "en": "This spatial mode is not supported",
-    "zh-Hans": "暂不支持这种空间模式"
+    "en": "AR isn't available",
+    "zh-Hans": "AR 暂不可用"
   },
   "playkitSpatial.error.unsupportedModel": {
-    "en": "This model is outside the approved GLB profile or asset origins. Use the returned image instead.",
-    "zh-Hans": "这个模型不符合已批准的 GLB 格式或资源来源要求，请改看返回的图片。"
+    "en": "AR couldn't load",
+    "zh-Hans": "AR 加载失败"
   },
   "playkitSpatial.error.assetUnavailable": {
-    "en": "Couldn't load the 3D view. The still image is shown instead.",
-    "zh-Hans": "已批准的图片未能加载，仍可使用静态图片回落。"
+    "en": "AR couldn't load",
+    "zh-Hans": "AR 加载失败"
   },
   "playkitSpatial.error.markerCalibrationRequired": {
-    "en": "The reference image needs an accepted physical-width calibration before native tracking can start",
-    "zh-Hans": "原生图像追踪开始前，需要提供并验收识别图的实际宽度"
+    "en": "AR isn't available",
+    "zh-Hans": "AR 暂不可用"
   },
   "playkitSpatial.error.permissionDenied": {
     "en": "Camera access is off. Use a picture instead.",
@@ -72,8 +72,8 @@
     "zh-Hans": "此设备未能启动或稳定追踪 AR，请使用图片回落。"
   },
   "playkitSpatial.error.interrupted": {
-    "en": "Spatial viewing was interrupted. No task result was submitted.",
-    "zh-Hans": "空间观看已中断，没有提交任务结果。"
+    "en": "AR didn't work this time. Here's the picture.",
+    "zh-Hans": "AR 没能打开，先看图片。"
   },
   "playkitSpatial.fallback.a11y": {
     "en": "Can't see it, switch to the camera overlay",

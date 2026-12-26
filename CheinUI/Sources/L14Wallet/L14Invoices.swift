@@ -370,6 +370,7 @@ private struct L14InvoiceRow: View {
 /// 订单 with a count; 撤回申请 (destructive row) and 联系客服 rows; 重新申请 docked when rejected.
 struct L14InvoiceDetail: View {
     @ObservedObject var session: L14Session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = session.route.state
@@ -415,6 +416,9 @@ struct L14InvoiceDetail: View {
         let headShown = reasonShown || titleName != nil
         let tone: L14Tone = pending ? .warn : session.invoiceTone(key)
         let word = session.t(pending ? L14Copy.withdrawPending : session.invoiceStatus(key))
+        let statusLayout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return VStack(alignment: .leading, spacing: 0) {
             if pending {
                 L14Banner(title: session.t(L14Copy.withdrawUnconfirmed), detail: session.t(L14Copy.withdrawPendingDetail), actionTitle: session.t(L14Copy.refresh), busy: session.busyKey == "refresh", compact: true) { session.refreshPending() }
@@ -424,8 +428,8 @@ struct L14InvoiceDetail: View {
 
             L14Big(value: L14Money.trim(invoice.total), label: session.t(L14Copy.invoiceAmount))
 
-            // `.tb2-ost`: the status word (dot, 15 pt semibold ink) beside one 15 pt line.
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // `.tb2-ost`: the status word (dot, 15 pt semibold ink) beside one 15 pt line; under it at AX sizes.
+            statusLayout {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(dotColor(tone))

@@ -194,8 +194,8 @@ enum L15AMemberHostSource {
     func memberPosts(id: Int, more: Bool) async -> CheinLoad<L15AMemberPosts> {
         try? await Task.sleep(for: delay)
         let rows = [
-            L15APost(id: "p1", whereWhen: "外滩夜行俱乐部 · 2 小时前", text: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", pictureURL: "fe-night.jpg"),
-            L15APost(id: "p2", whereWhen: "苏州河摄影社 · 昨天", text: "胶片计划第二站，光线刚刚好。", pictureURL: "shanghai-slice.jpg")
+            L15APost(id: "p1", whereWhen: C("外滩夜行俱乐部 · 2 小时前", "Bund Night Walk Club · 2h ago"), text: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", pictureURL: "fe-night.jpg"),
+            L15APost(id: "p2", whereWhen: C("苏州河摄影社 · 昨天", "Suzhou Creek Photo Club · Yesterday"), text: "胶片计划第二站，光线刚刚好。", pictureURL: "shanghai-slice.jpg")
         ]
         return .loaded(L15AMemberPosts(rows: rows, hasMore: false))
     }

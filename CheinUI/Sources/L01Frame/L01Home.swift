@@ -62,7 +62,8 @@ enum L01HomeCity {
     }
 }
 
-/// Small bottom sheet: current location, recent and hot cities, then 全部城市 for the full A–Z page.
+/// Small bottom sheet (`P.sheets.citySheet`, `fit: true`): Close leading and 切换城市 in the middle of the bar, current
+/// location, recent and hot cities, then 全部城市 for the full A–Z page. As tall as its content (`cheinSheetBody`).
 struct L01HomeCitySheet: View {
     @Environment(\.cheinLoginHost) private var loginHost
     @Binding var isPresented: Bool
@@ -70,6 +71,7 @@ struct L01HomeCitySheet: View {
     var located: String? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     /// Live: only a city the player chose (nil when none); the review host keeps its sample city.
@@ -90,93 +92,105 @@ struct L01HomeCitySheet: View {
         Array((loginHost.isPreview ? recentRaw : manualRecent).split(separator: ",").map(String.init).filter { $0 != cityKey }.prefix(3))
     }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: 3)
+    /// `.cs-row`: three names in a row; fewer with large text, so a name never breaks inside a word.
+    private var columns: [GridItem] {
+        let count = typeSize.isAccessibilitySize ? 1 : (typeSize >= .xLarge ? 2 : 3)
+        return Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: count)
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Spacer(minLength: 0)
-                    CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { isPresented = false }
-                }
-                L01Text(CheinCopy(zh: "切换城市", en: "Switch city"))
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, CheinSpace.side)
-                if let current {
-                    Button { pick(current.key) } label: {
-                        HStack(spacing: CheinRadius.s) {
-                            if current.located {
-                                Image(systemName: "location.fill")
-                                    .font(.chein(.body, weight: .semibold))
-                            } else {
-                                L01APin(style: .body)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(L01HomeCity.full(current.key, lang))
-                                    .font(.chein(.subhead, weight: .semibold))
-                                L01Text(current.located ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
-                                    .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                            }
-                            Spacer(minLength: 0)
-                            if cityKey == current.key || (!loginHost.isPreview && cityKey == nil) {
-                                Image(systemName: "checkmark")
-                                    .font(.chein(.body, weight: .semibold))
-                            }
-                        }
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                    }
-                    .buttonStyle(L01PressStyle(scale: 0.98))
-                }
-                if !recent.isEmpty {
-                    heading(CheinCopy(zh: "最近访问", en: "Recent"))
-                    grid(recent)
-                }
-                heading(CheinCopy(zh: "热门城市", en: "Popular cities"))
-                grid(L01HomeCity.hot)
-                L01Button(title: CheinCopy(zh: "全部城市", en: "All cities"), kind: .secondary, haptic: .light) {
-                    isPresented = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
-                        session.open("city-picker")
-                    }
-                }
-                .padding(.top, CheinSpace.side + 2)
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinSpace.titleToContent)
+        CheinSheetRoot {
+            cities
+                .cheinSheetBody()
+                .cheinSheetBar(CheinCopy(zh: "切换城市", en: "Switch city").text(lang)) { isPresented = false }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .cheinHaptic(.selection, trigger: picks)
     }
+
+    private var cities: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let current {
+                let chosen = cityKey == current.key || (!loginHost.isPreview && cityKey == nil)
+                Button { pick(current.key) } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        if current.located {
+                            Image(systemName: "location.fill")
+                                .font(.chein(.body, weight: .semibold))
+                        } else {
+                            L01APin(style: .body)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L01HomeCity.full(current.key, lang))
+                                .font(.chein(.subhead, weight: .semibold))
+                            L01Text(current.located ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textTertiary)
+                        }
+                        Spacer(minLength: 0)
+                        if chosen {
+                            Image(systemName: "checkmark")
+                                .font(.chein(.body, weight: .semibold))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinRadius.s + 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                }
+                .buttonStyle(L01PressStyle(scale: 0.98))
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+            if !recent.isEmpty {
+                heading(CheinCopy(zh: "最近访问", en: "Recent"))
+                grid(recent)
+                    .padding(.bottom, -Self.chipSlack)
+            }
+            heading(CheinCopy(zh: "热门城市", en: "Popular cities"))
+            grid(L01HomeCity.hot)
+            L01Button(title: CheinCopy(zh: "全部城市", en: "All cities"), kind: .secondary, haptic: .light) {
+                isPresented = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
+                    session.open("city-picker")
+                }
+            }
+            .padding(.top, CheinSpace.side + 2 - Self.chipSlack)
+        }
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.top, CheinRadius.s + 2)
+        .padding(.bottom, CheinSpace.titleToContent)
+    }
+
+    /// `.cs-chip` renders 36 pt high, 10 pt apart; the touch target is 44, so 4 pt of it lies above and below the capsule.
+    private static let chipHeight: CGFloat = 36
+    private static let chipSlack: CGFloat = 4
 
     private func heading(_ title: CheinCopy) -> some View {
         L01Text(title)
             .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textTertiary)
+            .accessibilityAddTraits(.isHeader)
             .padding(.top, CheinSpace.side + 2)
-            .padding(.bottom, CheinRadius.xs + 2)
+            .padding(.bottom, CheinRadius.xs + 2 - Self.chipSlack)
             .padding(.horizontal, 2)
     }
 
     private func grid(_ keys: [String]) -> some View {
-        LazyVGrid(columns: columns, spacing: CheinRadius.xs + 2) {
+        LazyVGrid(columns: columns, spacing: CheinRadius.xs + 2 - 2 * Self.chipSlack) {
             ForEach(keys, id: \.self) { key in
                 let on = key == cityKey
                 Button { pick(key) } label: {
                     Text(L01HomeCity.short(key, lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .padding(.horizontal, CheinRadius.xs)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .frame(maxWidth: .infinity, minHeight: Self.chipHeight)
                         .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L01PressStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -203,10 +217,10 @@ struct L01HomeCitySheet: View {
 
 // MARK: - shared pieces (also used by 漫游)
 
-/// `.banner` (orange) / `.banner.err` (red): icon, wrapping text, text action on the right.
+/// `.banner` (orange) / `.banner.err` (red): an icon if it has one, wrapping text, text action on the right.
 struct L01HomeNotice: View {
     let text: CheinCopy
-    var symbol: String = "exclamationmark.triangle.fill"
+    var symbol: String? = "exclamationmark.triangle.fill"
     var tone: Color = CheinColor.warning
     var actionTitle: CheinCopy? = nil
     var action: (() -> Void)? = nil
@@ -214,9 +228,11 @@ struct L01HomeNotice: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinRadius.xs) {
-            Image(systemName: symbol)
-                .font(.chein(.footnote, weight: .semibold))
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
             L01Text(text)
                 .font(.chein(.footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)
