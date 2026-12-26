@@ -254,4 +254,103 @@ private final class RegistrationProductionWire: HTTPTransport {
         XCTAssertFalse(wire.requests.contains { $0.url!.path.hasSuffix("registration/create") })
     }
 
+    // MARK: QA-533 — a refused create, its own-order read and the journal across a restart.
+
+    private let refusedRequestID = "app-6F1C2A6E-1B9B-4C33-9E0B-2B1F3E4D5A61"
+    private func refusingService(_ wire: RegistrationProductionWire, _ journal: RegistrationProductionJournal, create: String,
+                                 list: String?, receiptPath: Bool = true) throws -> (RegistrationProductionService, RegistrationProductionApproval) {
+        installReadHandler(wire)
+        let baseHandler = wire.handler
+        wire.handler = { request in
+            if request.url!.path.hasSuffix("registration/create") { return create }
+            if request.url!.path.hasSuffix("registration/list") {
+                guard let list else { throw URLError(.networkConnectionLost) }
+                return list
+            }
+            return try baseHandler(request)
+        }
+        let base = RegistrationProductionApproval.registrationPaths.union(RegistrationProductionApproval.waitlistPaths)
+        let grant = try grant(paths: receiptPath ? base.union(RegistrationProductionApproval.receiptPaths) : base)
+        let current = try session()
+        let service = RegistrationProductionService(configuration: configuration, approval: grant, transport: wire, journal: journal, current: { current }, now: { self.fixedNow })
+        return (service, grant)
+    }
+    private func refusedCreate(_ service: RegistrationProductionService) async throws -> RegistrationResponseFailure? {
+        let selection = try RegistrationQuoteRequest(ownerID: 7, ticketID: 11)
+        let quote = try await service.quote(selection, token: "fixture-token")
+        let intent = try RegistrationCreateIntent(selection: selection, quote: quote, realName: "Fixture Person", phone: "13800000000", requestID: refusedRequestID)
+        do { _ = try await service.create(intent, token: "fixture-token"); XCTFail("Refused"); return nil }
+        catch let failure as RegistrationResponseFailure { return failure }
+    }
+    private func restarted(_ grant: RegistrationProductionApproval, _ wire: RegistrationProductionWire, _ journal: RegistrationProductionJournal) throws -> RegistrationProductionService {
+        let current = try session()
+        return RegistrationProductionService(configuration: configuration, approval: grant, transport: wire, journal: journal, current: { current }, now: { self.fixedNow })
+    }
+    private func listRow(_ requestID: String, id: Int) -> String {
+        #"{"code":200,"total":1,"rows":[{"id":"# + String(id) + #","memberId":1,"ownerType":2,"ownerId":7,"requestId":""# + requestID + #""}]}"#
+    }
+
+    func testRefusedCreateWithNoOwnOrderIsFreedAlsoAfterRestart() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, grant) = try refusingService(wire, journal, create: #"{"code":500,"msg":"票种已售罄"}"#, list: #"{"code":200,"total":0,"rows":[]}"#)
+        let failure = try await refusedCreate(service)
+        XCTAssertEqual(failure?.message, "票种已售罄")
+        XCTAssertEqual(journal.records.count, 1, "A refusal alone is no proof")
+        let found = try await service.ownRegistrationID(requestID: refusedRequestID, activityID: 7, accountID: 1, token: "fixture-token")
+        XCTAssertNil(found)
+        XCTAssertTrue(journal.records.isEmpty)
+        XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .none)
+        XCTAssertEqual(wire.requests.filter { $0.url!.path.hasSuffix("registration/create") }.count, 1)
+    }
+
+    func testRefusedCreateWithOwnOrderLeadsThereAlsoAfterRestart() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, grant) = try refusingService(wire, journal, create: #"{"code":503,"msg":"支付服务暂不可用，请稍后再试"}"#,
+                                                   list: listRow(refusedRequestID, id: 61))
+        _ = try await refusedCreate(service)
+        let found = try await service.ownRegistrationID(requestID: refusedRequestID, activityID: 7, accountID: 1, token: "fixture-token")
+        XCTAssertEqual(found, 61)
+        XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .pending(registrationID: 61))
+    }
+
+    func testRefusedCreateWithFailedReadStaysLockedAfterRestart() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, grant) = try refusingService(wire, journal, create: #"{"code":500,"msg":"票种已售罄"}"#, list: nil)
+        _ = try await refusedCreate(service)
+        do { _ = try await service.ownRegistrationID(requestID: refusedRequestID, activityID: 7, accountID: 1, token: "fixture-token"); XCTFail("Lost") } catch {}
+        XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .pending(registrationID: nil))
+    }
+
+    func testNoOrderErrorCodeClearsTheJournalOnceTheOwnOrderReadAgrees() async throws {
+        let refusal = #"{"code":409,"msg":"这条路线需要购票或通行证才能开始","errorCode":"SELF_PLAY_NOT_FREE"}"#
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, grant) = try refusingService(wire, journal, create: refusal, list: #"{"code":200,"total":0,"rows":[]}"#)
+        let failure = try await refusedCreate(service)
+        XCTAssertTrue(failure?.provesNoOrderWritten == true)
+        XCTAssertTrue(journal.records.isEmpty)
+        XCTAssertEqual(try restarted(grant, wire, journal).creationLock(.init(activityID: 7, ticketID: 11)), .none)
+        // The read is lost: the durable record stays (the coordinator frees only its own memory).
+        let lostWire = RegistrationProductionWire(), lostJournal = RegistrationProductionJournal()
+        let (lost, _) = try refusingService(lostWire, lostJournal, create: refusal, list: nil)
+        _ = try await refusedCreate(lost)
+        XCTAssertEqual(lostJournal.records.count, 1)
+    }
+
+    func testExistingOrderErrorCodeBecomesTheReceipt() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, _) = try refusingService(wire, journal,
+            create: #"{"code":409,"msg":"这一场你还有一笔订单没有完成支付","errorCode":"PENDING_ORDER_EXISTS","data":{"registrationId":77}}"#, list: nil)
+        _ = try await refusedCreate(service)
+        XCTAssertEqual(try service.creationLock(.init(activityID: 7, ticketID: 11)), .pending(registrationID: 77))
+    }
+
+    func testGrantWithoutReceiptPathKeepsTheLockAndReadsNothing() async throws {
+        let wire = RegistrationProductionWire(), journal = RegistrationProductionJournal()
+        let (service, _) = try refusingService(wire, journal, create: #"{"code":500,"msg":"票种已售罄"}"#,
+                                               list: #"{"code":200,"total":0,"rows":[]}"#, receiptPath: false)
+        _ = try await refusedCreate(service)
+        do { _ = try await service.ownRegistrationID(requestID: refusedRequestID, activityID: 7, accountID: 1, token: "fixture-token"); XCTFail("No grant") } catch {}
+        XCTAssertEqual(journal.records.count, 1)
+        XCTAssertFalse(wire.requests.contains { $0.url!.path.hasSuffix("registration/list") })
+    }
 }
