@@ -529,11 +529,11 @@ enum L13Copy {
     }
 
     static func peopleTicket(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "\(count) 人票", en: "\(count) tickets")
+        CheinCopy(zh: "\(count) 人票", en: count == 1 ? "1 ticket" : "\(count) tickets")
     }
 
     static func seatTitle(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "同行席位 · \(count) 人票", en: "Companion seats · \(count) tickets")
+        CheinCopy(zh: "同行席位 · \(count) 人票", en: count == 1 ? "Companion seats · 1 ticket" : "Companion seats · \(count) tickets")
     }
 
     static func teamOf(_ count: Int) -> CheinCopy {

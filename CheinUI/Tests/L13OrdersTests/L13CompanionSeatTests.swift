@@ -358,3 +358,11 @@ private func place(_ id: String?, in rows: [String], index: Int) -> Int? {
     #expect(expiry(CheinZone.beijing) == "12.26 23:59 前有效")
     #expect(expiry(newYork) == "12.26 10:59 前有效")
 }
+
+/// orders2 (1226): English says "1 ticket", never "1 tickets".
+@Test func englishTicketCountsAgreeWithTheNumber() {
+    #expect(L13Copy.peopleTicket(1).en == "1 ticket")
+    #expect(L13Copy.peopleTicket(2).en == "2 tickets")
+    #expect(L13Copy.seatTitle(1).en == "Companion seats · 1 ticket")
+    #expect(L13Copy.peopleTicket(1).zh == "1 人票")
+}

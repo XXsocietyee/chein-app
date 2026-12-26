@@ -137,5 +137,22 @@ class LateAnswersTests(unittest.TestCase):
         self.assertIn('case .loading:\n            break', load_more)
 
 
+class EnglishCountsTests(unittest.TestCase):
+    """(8) English counts agree with the number: 1 order, 1 ticket."""
+
+    def test_order_counts(self):
+        model = read('CheinUI/Sources/L14Wallet/L14Model.swift')
+        long = body(model, 'func ordersLong(_ count: Int) -> String {', '\n    }\n')
+        self.assertIn('count == 1 ? "1 order"', long)
+        success = body(model, 'func successMessage() -> String {', '\n    }\n')
+        self.assertIn('ordersLong(successCount)', success)
+        self.assertNotIn('successCount) orders', success)
+
+    def test_ticket_counts(self):
+        copy = read('CheinUI/Sources/L13Orders/Copy.swift')
+        self.assertIn('en: count == 1 ? "1 ticket" :', copy)
+        self.assertIn('en: count == 1 ? "Companion seats · 1 ticket" :', copy)
+
+
 if __name__ == '__main__':
     unittest.main()
