@@ -114,7 +114,7 @@ jobs:
       - name: Pack the simulator app (ad-hoc signed if possible)
         id: simapp
         if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
-        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 45 || 25 }}
+        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 120 || 25 }}
         run: |
           set -uo pipefail
           products=DerivedData-App/Build/Products/Debug-iphonesimulator
