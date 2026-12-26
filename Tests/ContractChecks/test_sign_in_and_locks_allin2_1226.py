@@ -26,7 +26,7 @@ class SignInCodeStep(unittest.TestCase):
         self.assertIn('channel?.sent == true && session.currentID == "login" { codeSent() }', step)
 
     def test_an_unconfirmed_send_is_never_called_sent(self):
-        header = between(self.login, 'private var headerSubtitle: String? {', 'if link != nil { return nil }')
+        header = between(self.login, 'private var headerSubtitle: String? {', 'if link != nil { return')
         self.assertLess(header.index('unconfirmed == true { return number }'), header.index('已发送到'))
 
     def test_a_new_entry_removes_the_message_about_the_old_code(self):

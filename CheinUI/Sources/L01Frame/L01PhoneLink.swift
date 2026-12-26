@@ -24,6 +24,7 @@ public enum L01PhoneLinkAsk: Equatable, Sendable {
 
 public enum L01PhoneLinkCopy {
     static let title = CheinCopy(zh: "绑定手机号", en: "Link your phone")
+    static let purpose = CheinCopy(zh: "用于支付和找回账号", en: "For payment and account recovery")
     static let link = CheinCopy(zh: "绑定", en: "Link")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let join = CheinCopy(zh: "合并账号", en: "Merge accounts")

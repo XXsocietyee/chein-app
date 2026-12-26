@@ -332,7 +332,6 @@ public struct L01SignInForm: View {
         return CheinCopy(zh: "登录城瘾", en: "Sign in to Chein").text(lang)
     }
 
-    /// Linking a phone has no second line (short-copy rule).
     private var headerSubtitle: String? {
         if codeStep {
             let number: String = region?.full(phone.wrappedValue) ?? ""
@@ -340,7 +339,7 @@ public struct L01SignInForm: View {
             if channel?.unconfirmed == true { return number }
             return CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + number
         }
-        if link != nil { return nil }
+        if link != nil { return L01PhoneLinkCopy.purpose.text(lang) }
         return CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your ticket wallet, clubs and stamps").text(lang)
     }
 
