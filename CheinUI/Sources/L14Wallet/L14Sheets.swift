@@ -302,8 +302,40 @@ struct L14MoreMenu: View {
 /// `.ticketing-b-stage`: dots joined by a grey line; only reached dots turn green (the line never lights).
 struct L14StageTrack: View {
     let stages: [(String, Bool)]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if typeSize.isAccessibilitySize {
+            stacked
+        } else {
+            track
+        }
+    }
+
+    /// AX sizes: four caption columns break their words mid-letter, so each stage is its own row (dot, then label).
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            ForEach(stages.indices, id: \.self) { index in
+                let on: Bool = stages[index].1
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                    Circle()
+                        .fill(on ? CheinColor.success : CheinColor.secondaryFill)
+                        .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
+                        .accessibilityHidden(true)
+                    Text(stages[index].0)
+                        .font(.chein(.caption, weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, CheinRadius.xs)
+    }
+
+    private var track: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(stages.indices, id: \.self) { index in
                 let on = stages[index].1

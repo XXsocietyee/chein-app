@@ -42,6 +42,15 @@ class WalletFifteenthGroupTests(unittest.TestCase):
         self.assertNotIn("发到", line)
         self.assertNotIn("sent to", line)
 
+    def test_stage_track_stacks_at_accessibility_sizes(self) -> None:
+        sheets = read(WALLET / "L14Sheets.swift")
+        track = sheets.split("struct L14StageTrack: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("if typeSize.isAccessibilitySize {\n            stacked", track)
+        stacked = track.split("private var stacked: some View {", 1)[1].split("private var track", 1)[0]
+        self.assertIn("VStack(alignment: .leading", stacked)
+        self.assertIn(".accessibilityElement(children: .combine)", stacked)
+        self.assertIn(".accessibilityAddTraits(on ? .isSelected : [])", stacked)
+
 
 if __name__ == "__main__":
     unittest.main()
