@@ -718,7 +718,7 @@ import L04Passport
     private static func places(_ record: RoamHistoryRecord) -> [RoamHistoryPlace] { record.pois.filter { !$0.isDemoEntry } }
     private static func point(_ p: RoamHistoryPoint) -> RecordSharePoint { RecordSharePoint(lat: p.lat, lng: p.lng) }
     /// The link is offered only where it can be made: no snapshot publisher (1.0 has no approval for
-    /// `api/roam/share/snapshot`), no link choice.
+    /// `RoamShareSnapshotPublisher.path`), no link choice.
     private func imageOnly(_ record: RoamHistoryRecord) -> RecordShareImageOnly? {
         let reason: RecordShareImageOnly?
         switch RoamWalkShareImageOnly.reason(signedIn: session?.account != nil, record: record) {
