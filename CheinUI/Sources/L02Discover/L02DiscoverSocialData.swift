@@ -24,11 +24,15 @@ public struct L02LiveSquarePost: Sendable {
     public let commentsFailed: Bool
     /// Author member id, for report and block (nil when the server left it out).
     public let authorID: Int?
+    /// A legacy creativesquare post; `post-detail` then reads it with `params["generation"] = "legacy"`.
+    public let legacy: Bool
 
     public init(id: String, author: String, when: String, text: String, imageURLs: [String], likes: Int, liked: Bool,
-                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool, authorID: Int? = nil) {
+                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool, authorID: Int? = nil,
+                legacy: Bool = false) {
         self.id = id
         self.authorID = authorID
+        self.legacy = legacy
         self.author = author
         self.when = when
         self.text = text

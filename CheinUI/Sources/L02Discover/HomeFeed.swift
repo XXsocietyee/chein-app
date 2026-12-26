@@ -524,7 +524,7 @@ struct L02HomeFeed: View {
                 recoSection
                 nearSection
                 if !loading {
-                    seasonSection
+                    if !isLive || L02HFSeason.showing(Date()) { seasonSection }
                     makeSection
                 }
                 feedSection
@@ -797,7 +797,7 @@ struct L02HomeFeed: View {
     }
 
     private var makeRows: [CheinSealRowModel] {
-        var rows = [
+        var rows: [CheinSealRowModel] = [
             CheinSealRowModel(
                 id: "make.publish",
                 lead: .icon("doc.badge.plus", tint: CheinSealTone.seal),
@@ -806,14 +806,18 @@ struct L02HomeFeed: View {
             ) {
                 // `{ tab: 'publish' }`: the 发布 tab's root page is the template library (proto P.roots).
                 if let rootTab { rootTab("template", nil, nil) } else { session.open(CheinLink.to("template")) }
-            },
-            CheinSealRowModel(
+            }
+        ]
+        // u3-allin2-1226: live, 创建俱乐部 follows the club-hosting gate of Settings and the Clubs ＋ menu; samples keep it.
+        let clubOpen: Bool = L02Live.data?.l02ClubHostingOpen ?? true
+        if clubOpen {
+            rows.append(CheinSealRowModel(
                 id: "make.club",
                 lead: .icon("person.2.fill", tint: CheinSealTone.tileJade),
                 title: CheinCopy(zh: "创建俱乐部", en: "Start a club").text(lang),
                 subtitle: AnyView(Text(CheinCopy(zh: "带同好走城市", en: "Walk the city with your people").text(lang)))
-            ) { session.open(CheinLink.to("club-apply")) }
-        ]
+            ) { session.open(CheinLink.to("club-apply")) })
+        }
         if merchantAccess == .preview {
             rows.append(CheinSealRowModel(
                 id: "make.merchant",
@@ -1033,6 +1037,19 @@ struct L02HomeFeed: View {
 /// Copy used in more than one place on this page.
 fileprivate enum L02HFCopy {
     static let xmasDates = CheinCopy(zh: "12月20日 – 12月26日", en: "Dec 20 – Dec 26")
+}
+
+/// u3-allin2-1226: 季节限定 has no server source. The mini-program ends its own Christmas screen on a fixed day
+/// (utils/index/home-xmas.js `isXmasOn`, local day); here the card prints 12月20日 – 12月26日, so live it is drawn
+/// through 2026-12-26 on the phone's calendar and never after, so it never advertises a finished event.
+enum L02HFSeason {
+    static let lastDay = DateComponents(year: 2026, month: 12, day: 26)
+
+    static func showing(_ now: Date, calendar: Calendar = .current) -> Bool {
+        guard let last: Date = calendar.date(from: lastDay),
+              let end: Date = calendar.date(byAdding: .day, value: 1, to: last) else { return false }
+        return now < end
+    }
 }
 
 fileprivate enum L02HFSymbol {
