@@ -93,7 +93,10 @@ import UIKit
         let level: Int? = await growthLevel ?? (account.level > 0 ? account.level : nil)
         let stamps: Int? = await stampCount
         let avatar = account.avatar.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar)
+        // Read after the waits: another account may be signed in by now, and the name may have arrived meanwhile.
+        guard let current = session.account, current.id == account.id else { return nil }
+        let name = current.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L15SettingsPassport(stamps: stamps, level: level, avatarURL: avatar.isEmpty ? nil : avatar, nickname: name.isEmpty ? nil : name)
     }
 
     private func passportLevel() async -> Int? {

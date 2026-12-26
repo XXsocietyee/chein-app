@@ -318,7 +318,7 @@ public enum CheinApp {
             // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
             Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
         }
-        CheinRoute.owns = { CheinLane.owner[$0] != nil }
+        CheinRoute.owns = { CheinLane.owner[$0] != nil || ["user-profile-self", "follow-list-followers"].contains($0) }
         CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
         #if DEBUG
         CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
@@ -328,6 +328,13 @@ public enum CheinApp {
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
+            // The own 主页 (我的 › name, QA-586): the account lane's `user-profile`, never a sample person.
+            if id == "user-profile-self", let account = CheinLane.owner["user-profile"] {
+                return AnyView(account.screen("user-profile", state: "self", params: ["self": "1"], lang: lang).cheinRoleBoundary().cheinPageMarker("user-profile"))
+            }
+            if id == "follow-list-followers", let account = CheinLane.owner["follow-list"] {
+                return AnyView(account.screen("follow-list", state: state, params: ["tab": "1"], lang: lang).cheinRoleBoundary().cheinPageMarker("follow-list"))
+            }
             guard let lane = CheinLane.owner[id] else { return nil }
             // studio2-test reads its draft by `draftID` and opens at `chapterID`; the play lane passes no other params.
             if id == "studio2-test" {
