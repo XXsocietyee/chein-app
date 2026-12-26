@@ -156,6 +156,13 @@ class PagesThatCannotOpen(unittest.TestCase):
         self.assertIn("say(L16Outside.cannotOpen, lang: lang)", chrome)
         self.assertNotIn("已打开", chrome)
 
+    def test_play_says_it_cannot_open(self) -> None:
+        chrome = read(ROOT / "CheinUI/Sources/L20Play/Chrome.swift")
+        self.assertIn('static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can\'t open this yet")', chrome)
+        body = block(chrome, "func open(_ id: String, state next: String? = nil")
+        self.assertEqual(body.count("report(L20Open.cannotOpen, haptic: .warning)"), 2)
+        self.assertNotIn("zh ??", body)
+
     def test_every_page_a_growth_button_names_has_an_owner(self) -> None:
         owned = {"member-profile"}  # CheinRoute.canOpen: the app's own page
         for path in (ROOT / "CheinUI/Sources").glob("*/*.swift"):
