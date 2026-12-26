@@ -44,6 +44,19 @@ import CoreMotion
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Name and state side by side; under each other at accessibility sizes.
+    private func rowLayout(alignment: VerticalAlignment, spacing: CGFloat) -> AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+
+    /// One read again. Requests that were sent and never settled stay on 继续核对.
+    private func reload() {
+        guard !model.busy else { return }
+        Task { await model.load(); model.markSavedRequests() }
+    }
 
     private var sheetStateKey: Int {
         if model.readFailed, model.rows.isEmpty, !model.enabled { return 0 }
@@ -67,7 +80,7 @@ import CoreMotion
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                         headerRow
-                        CYStateView.offline(locale: locale) { Task { await model.load() } }
+                        CYStateView.offline(locale: locale) { reload() }
                             .accessibilityIdentifier("playHelp.offline")
                         CYScreenOfflineWriteBanner(
                             routes: ["/api/play/help/use", "/api/play/help/skip"],
@@ -81,10 +94,13 @@ import CoreMotion
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                         headerRow
                         if model.readFailed {
-                            Text("cy.kit.offline.title")
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityIdentifier("playHelp.offline")
+                            CYSectionFailure(offline: true) {
+                                Text("cy.kit.offline.title")
+                            } actions: {
+                                Button("action.retry") { reload() }.disabled(model.busy)
+                                    .accessibilityIdentifier("playHelp.offline.retry")
+                            }
+                            .accessibilityIdentifier("playHelp.offline")
                         }
                         // ONE single dark card container holding all hint tiers + score breakdown with 0.5pt hairlines.
                         VStack(spacing: 0) {
@@ -189,13 +205,13 @@ import CoreMotion
     private func layerRow(_ row: PlayHelpRow) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Button { tap(row) } label: {
-                HStack(alignment: .top, spacing: CYSpacing.md) {
+                rowLayout(alignment: .top, spacing: CYSpacing.md) {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
                         Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
                             .foregroundStyle(row.state == .gated || row.state == .unavailable ? CYColor.textSecondary : CYColor.textPrimary)
                         // r17 #10 ladder v2: level and topic exactly as the server sends them (「去哪看 · 地点」).
-                        if let tag = row.tag { Text(verbatim: tag).cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
+                        if let tag = PlayServerText.shown(row.tag, locale: locale) { Text(verbatim: tag).cyText(.meta).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
                         if let charged = row.chargedPoints, charged > 0 {
                             Group {
                                 if let balance = row.balanceAfter { Text("playHelp.charged \(charged) \(balance)") }
@@ -223,6 +239,7 @@ import CoreMotion
                     }
                     .cyMotion(.smooth, value: model.busyLevel == row.level)
                 }
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -271,7 +288,7 @@ import CoreMotion
         case .cost: return Text("playHelp.cost \(row.cost)")
         case .unavailable: return Text("playHelp.unavailable")
         // r17 #9: server sentence (「先试一次或 60 秒后」); older servers never send `.locked`.
-        case .locked: return row.lockText.map { Text(verbatim: $0) } ?? Text("playHelp.locked")
+        case .locked: return PlayServerText.shown(row.lockText, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.locked")
         }
     }
 
@@ -279,22 +296,37 @@ import CoreMotion
         Group {
             switch problem {
             case .pending: Text("playHelp.pending")
-            case .pendingNote(let message): Text(verbatim: message)
+            case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
             case .insufficient: Text("playHelp.insufficient")
             case .refused(let message):
-                if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.refused") }
+                if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
             }
         }
-        .cyText(.meta).foregroundStyle(CYColor.dangerText)
+        // Waiting for the server is not an error.
+        .cyText(.meta).foregroundStyle(Self.isWaiting(problem) ? CYColor.textSecondary : CYColor.dangerText)
+    }
+
+    nonisolated static func isWaiting(_ problem: PlayHelpRow.Problem) -> Bool {
+        switch problem {
+        case .pending, .pendingNote: return true
+        case .insufficient, .refused: return false
+        }
+    }
+
+    nonisolated static func isWaiting(_ notice: PlayHelpLadderModel.Notice) -> Bool {
+        switch notice {
+        case .pending, .pendingNote: return true
+        case .storageUnavailable, .saveFailed, .refused: return false
+        }
     }
 
     private var headerRow: some View {
-        HStack(alignment: .center, spacing: CYDS.Space.x3) {
+        rowLayout(alignment: .center, spacing: CYDS.Space.x3) {
             Text("playHelp.title")
                 .cyText(.sheetTitle)
                 .foregroundStyle(CYDS.Tone.text)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: CYDS.Space.x2)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
             // MP play-help.wxml:9 / play-help-panel.js:7: 本局剩余免费 N 次 only when the server sent N > 0.
             if let left = model.freeLeft, left > 0 {
                 CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
@@ -314,13 +346,14 @@ import CoreMotion
 
     private func directionRow(_ open: @escaping () -> Void) -> some View {
         Button(action: open) {
-            HStack {
+            rowLayout(alignment: .center, spacing: CYSpacing.sm) {
                 Label { Text("playHelp.direction") } icon: { Image(systemName: "location.north.circle") }
                     .cyText(.body).foregroundStyle(CYColor.textPrimary)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("playHelp.direction.free").cyText(.label).foregroundStyle(CYColor.textSecondary)
             }
             .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.md)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(CYColor.bgRaised))
             .contentShape(Rectangle())
         }
@@ -365,12 +398,12 @@ import CoreMotion
             case .storageUnavailable: Text("playHelp.storageUnavailable")
             case .saveFailed: Text("playHelp.saveFailed")
             case .pending: Text("playHelp.pending")
-            case .pendingNote(let message): Text(verbatim: message)
+            case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
             case .refused(let message):
-                if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
+                if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
             }
         }
-        .cyText(.meta).foregroundStyle(CYDS.Tone.danger)
+        .cyText(.meta).foregroundStyle(Self.isWaiting(notice) ? CYDS.Tone.text2 : CYDS.Tone.danger)
         .accessibilityIdentifier("playHelp.notice")
     }
 
@@ -394,10 +427,9 @@ import CoreMotion
             if model.receiptOpen {
                 Group {
                     if model.receiptUnavailable {
-                        Text("playHelp.receipt.unavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                        PlayHelpReceiptFailure(model: model)
                             .padding(.horizontal, CYDS.Space.x4).padding(.bottom, CYDS.Space.x3)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                            .accessibilityIdentifier("playHelp.receipt.unavailable")
                     } else if let lines = model.receipt {
                         PlayHelpReceiptLines(lines: lines).padding(.horizontal, CYDS.Space.x4).padding(.bottom, CYDS.Space.x3)
                             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -452,16 +484,41 @@ import CoreMotion
 
 }
 
+/// 分数明细 did not load: the reason and 重试, which closes and opens the detail, so it is the same read again.
+@MainActor struct PlayHelpReceiptFailure: View {
+    let model: PlayHelpLadderModel
+    var body: some View {
+        CYSectionFailure(offline: true) {
+            Text("playHelp.receipt.unavailable")
+        } actions: {
+            Button("action.retry") {
+                Task {
+                    guard model.receiptOpen, model.receiptUnavailable else { return }
+                    await model.toggleReceipt()
+                    await model.toggleReceipt()
+                }
+            }
+            .accessibilityIdentifier("playHelp.receipt.retry")
+        }
+        .accessibilityIdentifier("playHelp.receipt.unavailable")
+    }
+}
+
 /// UG-07 rows: event on the left, change on the right. Solve score and points stay on separate rows;
 /// not-scored never shows 0, and a missing level list says the detail is still to come.
 @MainActor struct PlayHelpReceiptLines: View {
     let lines: [PlayHelpReceiptLine]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var lineLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             ForEach(lines) { line in
-                HStack(alignment: .firstTextBaseline) {
+                lineLayout {
                     label(line).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                    Spacer(minLength: CYSpacing.md)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.md) }
                     value(line).cyText(.label).foregroundStyle(CYColor.textPrimary).monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
@@ -515,7 +572,6 @@ import CoreMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shake = PlayHintShakeMonitor()
     @State private var tick = 0
-    @State private var fullTick = 0
     /// MP play-help.wxss:113 `rgba(229,194,122,…)`.
     private static let gold = CYThemeLookColors.hintOrb.swiftUIColor
     var body: some View {
@@ -547,13 +603,12 @@ import CoreMotion
                 .accessibilityIdentifier("playHelp.charge.orb")
                 Text(verbatim: current.prompt ?? appLocalized("playHelp.charge.prompt \(current.targetTaps)", locale: locale))
                     .cyText(.meta).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
-                Button("playHelp.charge.cancel") { stop() }
+                Button { stop() } label: { Text("playHelp.charge.cancel").frame(minWidth: 88, minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityIdentifier("playHelp.charge.cancel")
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CYSpacing.md)
-            .sensoryFeedback(.impact(weight: .light), trigger: tick)
-            .sensoryFeedback(.impact(weight: .medium), trigger: fullTick)
+            .cyHaptic(.impactLight, trigger: tick)
             .onAppear { shake.start { add() } }
             .onDisappear { shake.stop() }
             .accessibilityElement(children: .contain)
@@ -563,11 +618,13 @@ import CoreMotion
     private func add() {
         guard var current = charge else { return }
         let full = current.tap()
-        if full { fullTick += 1 } else { tick += 1 }
         if full {
+            // The section is gone in the same update, so the last tap is played here and not from its trigger.
+            CYHaptics.impactMedium.play()
             shake.stop(); charge = nil
             onFull(current.level)
         } else {
+            tick += 1
             charge = current
         }
     }
