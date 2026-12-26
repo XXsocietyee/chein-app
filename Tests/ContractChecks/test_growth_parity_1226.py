@@ -110,6 +110,11 @@ class Complaint(unittest.TestCase):
         self.assertIn("topic >= 0 && writtenLength >= 5", self.page)
         self.assertIn('zh: "请至少写 5 个字"', self.page)
 
+    def test_a_failed_read_says_what_the_server_said(self) -> None:
+        self.assertIn('readFailure = refused ? "" : message', self.page)
+        self.assertIn("L16LiveMap.message(readFailure, fallback: L16Network.detail)", self.page)
+        self.assertIn("message: controller.issueServerMessage)", read(LIVE))
+
 
 if __name__ == "__main__":
     unittest.main()

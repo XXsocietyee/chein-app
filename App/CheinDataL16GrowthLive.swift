@@ -458,7 +458,7 @@ import L16Growth
         let controller = ProfileComplaintPreparationController(reader: reader, isCurrent: { true })
         await controller.load()
         if let issue = controller.issue {
-            return .failed(message: Self.complaintFailure(issue, message: controller.issueSourceSubtitle))
+            return .failed(message: Self.complaintFailure(issue, message: controller.issueServerMessage))
         }
         guard let topics = controller.topics else { return .failed(message: "") }
         complaintTopicCache = topics

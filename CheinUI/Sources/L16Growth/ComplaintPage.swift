@@ -34,6 +34,8 @@ struct ComplaintPage: View {
     @State private var history: [ComplaintItem] = []
     /// Live: the progress could not be read, which is not the same as no complaints.
     @State private var historyFailed = false
+    /// The server's own words for a failed read of the events; empty: the network line.
+    @State private var readFailure = ""
     private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
@@ -100,7 +102,9 @@ struct ComplaintPage: View {
             liveTopics = []
             phase = "empty"
         case .failed(let message):
-            phase = ["signed-out", "no-permission", "unavailable"].contains(message) ? message : "error"
+            let refused = ["signed-out", "no-permission", "unavailable"].contains(message)
+            readFailure = refused ? "" : message
+            phase = refused ? message : "error"
         case .loading:
             break
         }
@@ -213,7 +217,7 @@ struct ComplaintPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             case "error":
-                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: L16LiveMap.message(readFailure, fallback: L16Network.detail), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "unavailable":
