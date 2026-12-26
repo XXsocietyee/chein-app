@@ -699,9 +699,8 @@ struct L08ExternalPage: View {
     @ViewBuilder private var laneFallback: some View {
         L08Scaffold(title: L08ExternalTitle.title(pageID), forceBack: true) {
             L08StateBox(
-                symbol: "arrow.right.circle",
-                title: L08ExternalTitle.title(pageID),
-                detail: CheinCopy(zh: "从俱乐部打开了这一页。", en: "Opened from a club."),
+                symbol: "info.circle",
+                title: CheinCopy(zh: "暂时无法打开", en: "Can’t open this yet"),
                 secondary: CheinCopy(zh: "返回", en: "Back"),
                 secondaryBack: true
             )
@@ -735,7 +734,8 @@ enum L08ExternalTitle {
         case "club-checkin": CheinCopy(zh: "核销", en: "Redeem")
         case "publish-template": CheinCopy(zh: "发布玩法模板", en: "Publish game")
         case "publish-topic": CheinCopy(zh: "发布主题", en: "Publish theme")
-        default: CheinCopy(zh: "已打开", en: "Opened")
+        // No name of its own: the bar stays empty (the page brings its title, or says it can't be opened).
+        default: CheinCopy(zh: "", en: "")
         }
     }
 }
