@@ -184,6 +184,8 @@ fileprivate struct L06ChannelCellIcon: View {
         // Reference `.cell .ic`: a small filled glyph centred in the 40 pt disc.
         Image(systemName: name)
             .font(.chein(.footnote, weight: .semibold))
+            // The disc keeps its size, so its glyph stops growing before the edge.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: L06ChannelMetric.cellIcon, height: L06ChannelMetric.cellIcon)
             .background(CheinColor.textPrimary.opacity(0.08), in: Circle())

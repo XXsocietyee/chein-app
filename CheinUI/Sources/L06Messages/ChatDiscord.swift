@@ -200,6 +200,8 @@ extension L06ChatView {
         return VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             Image(systemName: channelIcon(model.channelType))
                 .font(.chein(.title1, weight: .semibold))
+                // The disc keeps its size, so its glyph stops growing before the edge.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 64, height: 64)
                 .background(CheinColor.surface, in: Circle())
