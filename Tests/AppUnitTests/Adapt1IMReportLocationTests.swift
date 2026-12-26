@@ -6,13 +6,15 @@ final class Adapt1IMReportLocationTests: XCTestCase {
     private let clientID = "0123456789abcdef0123456789abcdef"
 
     private func place() throws -> IMStaticLocation {
-        try IMStaticLocation(name: "人民广场", address: "上海", latitude: 31.2304, longitude: 121.4737, datum: "WGS84")
+        try IMStaticLocation(name: "人民广场", address: "上海", latitude: 31.2304, longitude: 121.4737, datum: "GCJ02")
     }
     private func intent() throws -> IMOutgoingIntent {
         try IMOutgoingIntent(scope: adapt1Scope(), payload: .staticLocation(place()), clientMessageID: clientID)
     }
-    private func card(name: String = "人民广场", lat: Double = 31.2304) -> [String: Any] {
-        ["cardType": "location", "name": name, "address": "上海", "lat": lat, "lng": 121.4737]
+    private func card(name: String = "人民广场", lat: Double = 31.2304, system: String? = "GCJ02") -> [String: Any] {
+        var card: [String: Any] = ["cardType": "location", "name": name, "address": "上海", "lat": lat, "lng": 121.4737]
+        if let system { card["coordSystem"] = system }
+        return card
     }
 
     // MARK: report (A5)
@@ -63,10 +65,11 @@ final class Adapt1IMReportLocationTests: XCTestCase {
         XCTAssertEqual(fields["msg_type"], "3")
         XCTAssertEqual(fields["content"], "[位置]")
         let object = try JSONSerialization.jsonObject(with: Data(fields["extra_json"]!.utf8)) as! [String: Any]
-        XCTAssertEqual(Set(object.keys), ["cardType", "name", "address", "lat", "lng"])
+        XCTAssertEqual(Set(object.keys), ["cardType", "name", "address", "lat", "lng", "coordSystem"])
         XCTAssertEqual(object["cardType"] as? String, "location")
         XCTAssertEqual(object["lat"] as? Double, 31.2304)
-        XCTAssertEqual(try place().wireFields()["msg_type"], "13", "existing type-13 path is untouched")
+        XCTAssertEqual(object["coordSystem"] as? String, "GCJ02")
+        XCTAssertEqual(try place().wireFields(), fields, "the engine's own payload sends the same card")
     }
 
     func testSendStaticLocationAcceptsTheServerRebuiltCard() async throws {
@@ -75,13 +78,25 @@ final class Adapt1IMReportLocationTests: XCTestCase {
         let message = try await adapt1Adapter(transport, paths: [Adapt1IMPath.send]).sendStaticLocation(intent(), token: "tok")
         XCTAssertEqual(message.id, 101)
         XCTAssertEqual(Adapt1StaticLocationCard.read(message), try place())
-        XCTAssertNil(IMStaticLocation.read(message), "existing type-13 reader still refuses the card form")
+        XCTAssertEqual(IMStaticLocation.read(message), try place(), "the engine reads the same server card")
         let sent = transport.requests[0]
         XCTAssertEqual(sent.url?.path, "/prod-api/api/im/send")
         let fields = adapt1Fields(sent)
         XCTAssertEqual(fields["conversation_id"], "9")
         XCTAssertEqual(fields["client_message_id"], clientID)
         XCTAssertEqual(fields["msg_type"], "3")
+    }
+
+    func testStoredCardWithoutSystemIsGCJ02AndOtherSystemsAreNoPlace() throws {
+        func message(_ card: [String: Any]) throws -> MessagingMessage {
+            let body = Adapt1Fixture.sendEnvelope(clientMessageID: clientID, content: "[位置] 人民广场", card: card)
+            struct Envelope: Decodable { let data: MessagingMessage }
+            return try JSONDecoder().decode(Envelope.self, from: Data(body.utf8)).data
+        }
+        XCTAssertEqual(IMStaticLocation.read(try message(card(system: nil)))?.datum, "GCJ02", "mini-program cards name no system")
+        XCTAssertEqual(IMStaticLocation.read(try message(card(system: "WGS84")))?.datum, "WGS84")
+        XCTAssertNil(IMStaticLocation.read(try message(card(system: "BD09"))))
+        XCTAssertNil(try? IMStaticLocation(name: "人民广场", address: "", latitude: 31, longitude: 121, datum: "BD09"))
     }
 
     func testSendStaticLocationMismatchesAreUnknownOutcome() async throws {

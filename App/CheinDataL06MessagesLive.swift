@@ -1153,11 +1153,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard id > 0, kind != .system, let session, session.account != nil,
               let owner = session.imExpandedCoordinator(for: id), owner.isCurrent, owner.writer.isConfigured else { return .none }
         let picture = owner.writer.canSendOrdinaryImage && session.imImageUploadCoordinator(for: id)?.isConfigured == true
-        // A team's chat never sends routes (the game's clues and places stay in the game). No places at all: MapKit
-        // search answers in GCJ-02 in mainland China, the engine's static location needs WGS84, and the app has only
-        // WGS84 → GCJ-02 (MapCoordinateObservation.projected(to:)).
+        // A team's chat never sends routes or places (the game's clues and places stay in the game). A place goes out
+        // as the server's location card in GCJ-02 (IMStaticLocation); it is offered only while the engine may send it
+        // and read its receipt, so an unanswered place can be checked and is never sent twice. In Release neither
+        // `.imStaticLocationSend` nor `.imStaticLocationReceipt` is issued yet (ReviewedPlayerWriteLeases
+        // `sessionDependencies`), so 位置 stays hidden there.
         let route = kind != .team && owner.writer.canSendRoute
-        return U3ChatLiveAttach(picture: picture, route: route)
+        let place = kind != .team && owner.writer.canSendStaticLocation && owner.writer.canRecoverStaticLocation
+        return U3ChatLiveAttach(picture: picture, route: route, place: place)
     }
 
     func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
@@ -1228,6 +1231,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .held:
             // A request from before this page is only checked again or let go, never sent as a new one.
             return U3ChatLiveSend(clientID: nil, result: .failed)
+        case .place(let place):
+            // The one place chosen in the sheet, as the server stores it: GCJ-02, as MapKit answers in mainland China.
+            guard owner.writer.canSendStaticLocation,
+                  let value = try? IMStaticLocation(name: place.name, address: place.address, latitude: place.point.latitude,
+                                                    longitude: place.point.longitude, datum: IMStaticLocation.gcj02),
+                  let intent = try? IMOutgoingIntent(scope: owner.scope, payload: .staticLocation(value)),
+                  owner.review(.send(intent)) else { return U3ChatLiveSend(clientID: nil, result: .failed) }
+            clientID = intent.clientMessageID
         case .route(let route):
             // As MessagingHistoryView.sendPickedRoute: the reviewed share source when the engine reads it, else the plain card.
             if owner.writer.canSendRoute && owner.writer.canReadRouteShareSource {
@@ -1266,6 +1277,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             // confirmed one stays not confirmed.
             guard refused else { return U3ChatLiveSend(clientID: clientID, result: .notConfirmed) }
             if case .route = attachment { return await send(attachment, conversationID: id) }
+            if case .place = attachment { return await send(attachment, conversationID: id) }
             return U3ChatLiveSend(clientID: clientID, result: .failed)
         case .check, .resendRefused:
             switch owner.visibleState {
@@ -1491,12 +1503,32 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         }
     }
 
+    /// A place card's point in GCJ-02, the system the server stores for chat places. A card without `coordSystem` is
+    /// GCJ-02 (the mini-program and older messages); one that says WGS84 is converted once with the app's one
+    /// converter (RuntimeLocationProjection); any other system has no point, and Maps searches by name instead.
+    static func placePoint(_ card: MessagingCard, message: MessagingMessage) -> U3ChatLivePoint? {
+        guard let lat = card.latitude, let lng = card.longitude else { return nil }
+        let declared: String = coordSystem(message) ?? IMStaticLocation.storedDefaultDatum
+        if declared == IMStaticLocation.gcj02 { return U3ChatLivePoint(latitude: lat, longitude: lng) }
+        guard declared == IMStaticLocation.wgs84, let coordinate = RoamCoordinate(latitude: lat, longitude: lng),
+              let center = try? RuntimeLocationProjection.gcj02MapCenter(.init(coordinate: coordinate, datum: .wgs84)) else { return nil }
+        return U3ChatLivePoint(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude)
+    }
+
+    /// The card's own `coordSystem`, trimmed; nil when it names none.
+    static func coordSystem(_ message: MessagingMessage) -> String? {
+        guard let bytes = message.extraJSON?.data(using: .utf8), bytes.count <= 4096,
+              let object = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
+              let value = object["coordSystem"] as? String else { return nil }
+        let trimmed: String = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private static func card(_ card: MessagingCard, message: MessagingMessage) -> U3ChatLiveCard {
         switch card.kind {
         case .location:
-            // Name and address only. card.latitude / longitude are GCJ-02 unless the card says coordSystem WGS84, which
-            // MessagingCard does not read yet; the chat passes no point on, so nothing treats them as WGS84.
-            return U3ChatLiveCard(kind: .place, title: card.title ?? "", lines: [card.address].compactMap { $0 }, topicID: nil)
+            return U3ChatLiveCard(kind: .place, title: card.title ?? "", lines: [card.address].compactMap { $0 }, topicID: nil,
+                                  point: placePoint(card, message: message))
         case .route:
             let projection = IMRouteCardProjection.read(message)
             var lines: [String] = []

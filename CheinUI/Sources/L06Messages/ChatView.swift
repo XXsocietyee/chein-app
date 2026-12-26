@@ -33,6 +33,8 @@ struct L06Bubble: Identifiable, Equatable {
     var noticeID: Int? = nil
     /// A live review result card: the task whose current record 查看生成时记录 reads (`U3ChatLiveCard.reviewTask`).
     var reviewTask: Int? = nil
+    /// A live place card's point (GCJ-02): a tap opens Maps there. nil = name and address only.
+    var point: U3ChatLivePoint? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -2141,6 +2143,11 @@ struct L06ChatView: View {
                 searchList
             case .photos:
                 photoGrid
+            case .location where live.isOn:
+                L06ChatLivePlaces { place in
+                    sheet = nil
+                    sendLivePlace(place)
+                }
             case .location:
                 L06Search(prompt: CheinCopy(zh: "搜索地点", en: "Search places"), text: $sheetQuery)
                 choiceList(filtered(L06Lists.places), icon: "mappin.and.ellipse") { place in

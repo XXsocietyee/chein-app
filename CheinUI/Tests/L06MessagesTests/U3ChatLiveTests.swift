@@ -1121,6 +1121,87 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(data.sentAttachments.isEmpty)
 }
 
+// MARK: - 位置 (allin10 chatplace2): one place from the system's search, as the server's location card
+
+private let placeSample: U3ChatLivePlace = U3ChatLivePlace(name: "人民广场", address: "上海市黄浦区",
+                                                           point: U3ChatLivePoint(latitude: 31.2304, longitude: 121.4737)!)
+
+@MainActor
+@Test func aPlaceIsOfferedOnlyWhenTheEngineCanSendAndCheckIt() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data)
+    // The adapter offers it only with both the send and the receipt (Release issues neither yet).
+    #expect(store.attach.place == false)
+    #expect(await store.sendAttachment(.place(placeSample)) == nil)
+    #expect(data.sentAttachments.isEmpty)
+
+    let team = FakeChatData()
+    team.offers = U3ChatLiveAttach(picture: true, route: true, place: true)
+    team.row = U3ChatLiveConversation(id: 7, kind: .team, title: "2 队", peerID: nil, muted: false)
+    team.latestPages = [page([])]
+    let (teamStore, _) = await openStore(team, kind: .team)
+    #expect(teamStore.attach.place == false)
+    #expect(await teamStore.sendAttachment(.place(placeSample)) == nil)
+    #expect(team.sentAttachments.isEmpty)
+}
+
+@MainActor
+@Test func anUnansweredPlaceIsCheckedNeverSentTwice() async {
+    let data = FakeChatData()
+    data.offers = U3ChatLiveAttach(picture: false, route: false, place: true)
+    data.latestPages = [page([])]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "p1", result: .notConfirmed)]
+    let (store, box) = await openStore(data)
+    #expect(store.attach.place)
+    #expect(await store.sendAttachment(.place(placeSample)) == .notConfirmed)
+    #expect(data.sentAttachments == [.place(placeSample)])
+    // Drawn as the place it is, with its point, and marked as not confirmed (再查一次), not as failed.
+    let row = box.messages.last
+    #expect(row?.kind == .location)
+    #expect(row?.text.zh == "人民广场")
+    #expect(row?.detail?.zh == "上海市黄浦区")
+    #expect(row?.point == placeSample.point)
+    let local = store.pending[0].localID
+    #expect(store.unconfirmed.contains(local))
+    // A second place waits for the first one's answer.
+    #expect(await store.sendAttachment(.place(placeSample)) == .busy)
+    #expect(data.sentAttachments.count == 1)
+    // 再查一次 asks the engine to check the same request (its receipt), never to send a new one.
+    await store.retry(local)
+    #expect(data.retriedAttachments == ["p1"])
+    #expect(data.sentAttachments.count == 1)
+}
+
+@MainActor
+@Test func aRefusedPlaceKeepsTheServersSentence() async {
+    let data = FakeChatData()
+    data.offers = U3ChatLiveAttach(picture: false, route: false, place: true)
+    data.latestPages = [page([])]
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "p2", result: .failed, reason: "位置名称包含不当内容")]
+    let (store, box) = await openStore(data)
+    #expect(await store.sendAttachment(.place(placeSample)) == .failed)
+    #expect(box.messages.last?.failed == true)
+    #expect(store.refusal(store.pending[0].localID) == "位置名称包含不当内容")
+    // An English or raw server text never shows: the page's own line instead.
+    data.attachmentAnswers = [U3ChatLiveSend(clientID: "p3", result: .failed, reason: "IllegalArgumentException")]
+    _ = store.discard(store.pending[0].localID)
+    #expect(await store.sendAttachment(.place(placeSample)) == .failed)
+    #expect(store.refusal(nil) == nil)
+}
+
+@MainActor
+@Test func aReceivedPlaceWithAPointOpensThere() {
+    let point = U3ChatLivePoint(latitude: 31.2397, longitude: 121.4998)
+    let card = U3ChatLiveCard(kind: .place, title: "外滩", lines: ["中山东一路"], topicID: nil, point: point)
+    let bubble = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 61, sender: peer, body: .card(card), sentAt: nil),
+                                        conversationID: 7, kind: .direct)
+    #expect(bubble.kind == .location)
+    #expect(bubble.point == point)
+    #expect(U3ChatLivePoint(latitude: 91, longitude: 0) == nil)
+    #expect(U3ChatLivePoint(latitude: .nan, longitude: 0) == nil)
+}
+
 @MainActor
 @Test func aRouteFollowsTheSameSendRules() async {
     let data = FakeChatData()

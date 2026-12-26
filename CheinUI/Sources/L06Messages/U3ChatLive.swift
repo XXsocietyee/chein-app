@@ -73,9 +73,8 @@ public struct U3ChatLiveSender: Sendable, Equatable {
 }
 
 /// A card carried by a message. Only what the message itself says; nothing is looked up for it.
-/// A place card carries its name and address only, never a point: location cards are GCJ-02 unless they say
-/// `coordSystem: WGS84` (the mini-program stores GCJ-02 without a label), and this page draws no map from them;
-/// 导航过去 hands Maps the name and address as a search.
+/// A place card carries its name, address and, when the message has one, its point in GCJ-02 (the adapter converts a
+/// card that says `coordSystem: WGS84`; the mini-program stores GCJ-02 without a label). A tap opens Maps there.
 /// The page a system notice or card names by its server id (server-notices-1226). Nothing else opens from a card.
 public enum U3ChatLiveTarget: Sendable, Equatable {
     case activity(Int)
@@ -104,10 +103,13 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// The review task whose current record 查看生成时记录 reads (`GET api/audit/{taskId}/detail`); nil = no such button
     /// (no task, or a card the record is not for, such as the one to the reported side).
     public let reviewTask: Int?
+    /// A place card's point, GCJ-02; nil without one.
+    public let point: U3ChatLivePoint?
 
     public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
                 target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil,
-                reviewTask: Int? = nil) {
+                reviewTask: Int? = nil, point: U3ChatLivePoint? = nil) {
+        self.point = point
         self.reviewTask = reviewTask.flatMap { $0 > 0 ? $0 : nil }
         self.kind = kind
         self.title = title
@@ -384,12 +386,39 @@ public struct U3ChatLiveRoutePage: Sendable, Equatable {
     }
 }
 
+/// A point in GCJ-02, the system the server stores for chat places (MapKit's search answers in it in mainland China;
+/// outside China both systems are the same).
+public struct U3ChatLivePoint: Sendable, Equatable {
+    public let latitude: Double
+    public let longitude: Double
+
+    /// Nil for a point that is not on the earth.
+    public init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// One place the player chose in the system's place search: its name, address and point (GCJ-02).
+public struct U3ChatLivePlace: Sendable, Equatable {
+    public let name: String
+    public let address: String
+    public let point: U3ChatLivePoint
+
+    public init(name: String, address: String, point: U3ChatLivePoint) {
+        self.name = name
+        self.address = address
+        self.point = point
+    }
+}
+
 /// Something other than text to send. A picture is the one the engine's picker returned (its bytes are only the
-/// preview on this device; the engine uploads what it holds). No place: MapKit search gives GCJ-02 in mainland China
-/// and the app has no GCJ-02 → WGS84 conversion, which the engine's static location needs.
+/// preview on this device; the engine uploads what it holds). A place is one result of the system's place search.
 public enum U3ChatLiveAttachment: Sendable, Equatable {
     case picture(Data)
     case route(U3ChatLiveRoute)
+    case place(U3ChatLivePlace)
     /// A request the engine still holds from before this page (a voice, file or place from the old screen, say):
     /// it can only be checked again or deleted, never sent as a new one.
     case held(String)
@@ -427,18 +456,21 @@ public enum U3ChatLivePick: Sendable, Equatable {
     case unavailable
 }
 
-/// What ＋ can send in this chat. A team's chat never offers routes.
+/// What ＋ can send in this chat. A team's chat never offers routes or places.
 public struct U3ChatLiveAttach: Sendable, Equatable {
     public var picture: Bool
     public var route: Bool
+    /// 位置: only while the engine may send a place and check its receipt (`canSendStaticLocation`).
+    public var place: Bool
 
-    public init(picture: Bool, route: Bool) {
+    public init(picture: Bool, route: Bool, place: Bool = false) {
         self.picture = picture
         self.route = route
+        self.place = place
     }
 
     public static let none = U3ChatLiveAttach(picture: false, route: false)
-    var any: Bool { picture || route }
+    var any: Bool { picture || route || place }
 }
 
 /// What the engine's attachment owner holds for a chat, by the client id of its request.
@@ -995,7 +1027,7 @@ final class U3ChatLiveStore: ObservableObject {
         pendingPoll = data.pendingPoll(conversationID: conversationID)
         var offers = allowed.send ? data.attach(conversationID: conversationID, kind: kind) : .none
         // A team's chat sits beside the game: nothing about places or routes goes out from here.
-        if kind == .team { offers.route = false }
+        if kind == .team { offers.route = false; offers.place = false }
         attach = offers
     }
 
@@ -1299,6 +1331,7 @@ final class U3ChatLiveStore: ObservableObject {
         switch attachment {
         case .picture: guard attach.picture else { return nil }
         case .route: guard attach.route, kind != .team else { return nil }
+        case .place: guard attach.place, kind != .team else { return nil }
         case .held: return nil
         }
         guard !pending.contains(where: { $0.state != .failed }) else { return .busy }
@@ -1791,6 +1824,11 @@ final class U3ChatLiveStore: ObservableObject {
                 bubble.kind = .route
                 bubble.text = route.title.isEmpty ? CheinCopy(zh: "路线", en: "Route") : CheinCopy(zh: route.title, en: route.title)
                 bubble.topicID = String(route.topicID)
+            case .place(let place)?:
+                bubble.kind = .location
+                bubble.text = CheinCopy(zh: place.name, en: place.name)
+                bubble.detail = place.address.isEmpty ? nil : CheinCopy(zh: place.address, en: place.address)
+                bubble.point = place.point
             case nil:
                 break
             }
@@ -1834,7 +1872,9 @@ final class U3ChatLiveStore: ObservableObject {
                 bubble.cover = card.cover
                 return bubble
             case .place:
-                return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
+                var bubble = L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
+                bubble.point = card.point
+                return bubble
             case .signup, .other:
                 var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
                 bubble.opens = card.target

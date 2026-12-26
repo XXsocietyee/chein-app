@@ -6,34 +6,21 @@ public enum Adapt1ReportOutcome: Equatable {
     case submittedUnreceipted(message: String?)
 }
 
-/// Static location carried as the card form the backend accepts (type 3, `cardType:"location"`).
-/// The backend rejects type 13 (`ImServiceImpl.java:992`) and drops `datum`/`source`/rounding fields.
+/// Static location carried as the card form the backend accepts (type 3, `cardType:"location"`), the same card as
+/// `IMStaticLocation.wireFields()`. The backend rejects type 13 (`ImServiceImpl.send`: 不支持的消息类型) and stores the
+/// declared `coordSystem`; a card without one is GCJ-02.
 public enum Adapt1StaticLocationCard {
-    public static let contentPrefix = "[位置] "
-    /// Datum is not transmitted by the card form; an App-side assumption that needs product acceptance.
-    public static let assumedDatum = "WGS84"
+    public static let contentPrefix = IMStaticLocation.contentPrefix
+    /// What a stored card without `coordSystem` is in (the mini-program and every older message).
+    public static let assumedDatum = IMStaticLocation.storedDefaultDatum
 
     public static func wireFields(for place: IMStaticLocation) throws -> [String: String] {
-        let place = try place.validated()
-        let card: [String: Any] = ["cardType": "location", "name": place.name, "address": place.address,
-                                   "lat": place.lat, "lng": place.lng]
-        let data = try JSONSerialization.data(withJSONObject: card, options: [.sortedKeys])
-        guard let raw = String(data: data, encoding: .utf8) else { throw APIError.invalidRequest }
-        return ["msg_type": "3", "content": "[位置]", "extra_json": raw]
+        try place.wireFields()
     }
 
     /// Accepts only the server-rebuilt card: type 3, `cardType == "location"`, content `"[位置] " + name`.
     public static func read(_ message: MessagingMessage) -> IMStaticLocation? {
-        guard message.isPayloadVisible, message.type == 3,
-              let bytes = message.extraJSON?.data(using: .utf8), bytes.count <= 4096,
-              let object = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
-              object["cardType"] as? String == "location",
-              let name = object["name"] as? String,
-              let lat = (object["lat"] as? NSNumber)?.doubleValue,
-              let lng = (object["lng"] as? NSNumber)?.doubleValue,
-              message.content == contentPrefix + name else { return nil }
-        let address = object["address"] as? String ?? ""
-        return try? IMStaticLocation(name: name, address: address, latitude: lat, longitude: lng, datum: assumedDatum)
+        IMStaticLocation.read(message)
     }
 }
 

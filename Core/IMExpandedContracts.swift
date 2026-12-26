@@ -220,8 +220,18 @@ public struct IMCardAction: Equatable {
 }
 
 /// User-selected static place only. No device fix, background tracking or inferred datum.
+/// Sent as the card the server accepts from players (`ImServiceImpl.sanitizeUserCard`): `msg_type 3`,
+/// `{cardType:"location", name, address, lat, lng, coordSystem}`. The server stores the declared system and never
+/// converts; a stored card without `coordSystem` is GCJ-02 (the mini-program's `wx.chooseLocation` and every older
+/// message). MapKit search answers in GCJ-02 in mainland China, and outside China both systems are the same.
 /// Legacy .location payload remains byte-compatible with its existing protected UNKNOWN record.
 public struct IMStaticLocation: Codable, Equatable {
+    public static let gcj02 = "GCJ02"
+    public static let wgs84 = "WGS84"
+    /// What the server stores for a card that names no system.
+    public static let storedDefaultDatum = gcj02
+    public static let contentPrefix = "[位置] "
+
     public let name: String
     public let address: String
     public let lat: Double
@@ -231,7 +241,7 @@ public struct IMStaticLocation: Codable, Equatable {
     public init(name: String, address: String, latitude: Double, longitude: Double, datum: String) throws {
         let name=name.trimmingCharacters(in:.whitespacesAndNewlines)
         let address=address.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard datum == "WGS84", (1...120).contains(name.utf16.count), address.utf16.count <= 300,
+        guard datum == Self.gcj02 || datum == Self.wgs84, (1...120).contains(name.utf16.count), address.utf16.count <= 300,
               latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude),
               !name.unicodeScalars.contains(where: { $0.value < 32 }),
               !address.unicodeScalars.contains(where: { $0.value < 32 }) else { throw APIError.invalidRequest }
@@ -246,18 +256,30 @@ public struct IMStaticLocation: Codable, Equatable {
         let value=try Self(name:name,address:address,latitude:lat,longitude:lng,datum:datum)
         guard value == self else { throw APIError.invalidRequest };return value
     }
+    /// The mini-program's form (`subpackageB/pages/im/chat` `sendCard`) plus the declared system.
     public func wireFields() throws -> [String:String] {
-        _ = try validated()
-        let encoder=JSONEncoder();encoder.outputFormatting=[.sortedKeys,.withoutEscapingSlashes]
-        guard let extra=String(data:try encoder.encode(self),encoding:.utf8) else { throw APIError.invalidRequest }
-        return ["msg_type":"13","content":name,"extra_json":extra]
+        let place=try validated()
+        let card: [String: Any] = ["cardType": "location", "name": place.name, "address": place.address,
+                                   "lat": place.lat, "lng": place.lng, "coordSystem": place.datum]
+        let data=try JSONSerialization.data(withJSONObject: card, options: [.sortedKeys])
+        guard let raw=String(data: data, encoding: .utf8) else { throw APIError.invalidRequest }
+        return ["msg_type":"3","content":"[位置]","extra_json":raw]
     }
+    /// The card as the server rebuilt it: type 3, `cardType` location, content `"[位置] " + name`; no `coordSystem`
+    /// means GCJ-02. Anything else (another system, a missing point) is not a place.
     public static func read(_ message: MessagingMessage) -> Self? {
-        guard message.isPayloadVisible, message.type == 13,
+        guard message.isPayloadVisible, message.type == 3,
               let bytes=message.extraJSON?.data(using:.utf8),bytes.count <= 4096,
-              let value=try? JSONDecoder().decode(Self.self,from:bytes),
-              (try? value.validated()) != nil,message.content == value.name else { return nil }
-        return value
+              let object=(try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
+              object["cardType"] as? String == "location",
+              let name=object["name"] as? String,
+              let lat=(object["lat"] as? NSNumber)?.doubleValue,
+              let lng=(object["lng"] as? NSNumber)?.doubleValue,
+              message.content == contentPrefix + name else { return nil }
+        let declared=(object["coordSystem"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let datum=declared.isEmpty ? storedDefaultDatum : declared
+        let address=object["address"] as? String ?? ""
+        return try? Self(name: name, address: address, latitude: lat, longitude: lng, datum: datum)
     }
 }
 
