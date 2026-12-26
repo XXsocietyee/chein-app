@@ -125,6 +125,8 @@ enum RoamTickets {
 struct RoamTicketRow: View {
     /// The roam root's shown state (`continue`, `teams-live`, `card-map`, `card-teams`, …).
     let state: String
+    /// Live: the walk on this phone is not finished, so the first ticket says 继续漫游 (`roam-start` resumes it).
+    var walkUnfinished = false
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,7 +147,7 @@ struct RoamTicketRow: View {
         #endif
         return RoamTickets.list(
             preview: CheinCityGames.previewBuild || Self.debugPreview,
-            continuing: state == "continue",
+            continuing: state == "continue" || walkUnfinished,
             teamsLive: state == "teams-live",
             routeCount: routes,
             paused: pausedGame.pageID

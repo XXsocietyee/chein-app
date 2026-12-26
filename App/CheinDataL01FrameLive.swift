@@ -509,6 +509,13 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
 
     // MARK: 漫游
 
+    /// MP `unfinishedRoam`: the journal `L03RoamLiveLive.walkStatus` reads; a finish on its way is not a walk to go on with.
+    var l01WalkUnfinished: Bool {
+        guard let session, session.account != nil else { return false }
+        let status: RoamLocalWalkStatus? = try? session.roamExperienceReader.localWalkStatus()
+        return status == .unfinished
+    }
+
     func l01Roam() async -> CheinLoad<L01LiveRoam> { await settled { await self.readRoam() } }
 
     private func readRoam() async -> CheinLoad<L01LiveRoam> {

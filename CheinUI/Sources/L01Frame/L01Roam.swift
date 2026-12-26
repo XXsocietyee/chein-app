@@ -35,6 +35,8 @@ struct RoamPage: View {
     /// A passport read runs with nothing shown yet (first read, 重试, just signed in).
     @State private var passportReading = false
     @State private var liveSignedIn = true
+    /// The walk on this phone is not finished; read with every read of the tab, so also when the map was closed.
+    @State private var walkUnfinished = false
     @State private var reloads = 0
     @State private var recoverBusy = false
 
@@ -102,6 +104,7 @@ struct RoamPage: View {
             return true
         }
         liveSignedIn = provider.l01IsSignedIn
+        walkUnfinished = provider.l01WalkUnfinished
         if live == nil { live = .loading }
         passportReading = liveSignedIn && livePassport == nil && !passportFailed
         let result = await provider.l01Roam()
@@ -517,7 +520,7 @@ struct RoamPage: View {
 
     /// ui-1 A1 `.tks`: the perforated ticket row (L01RoamTickets.swift). The two city games show in TestFlight builds only.
     private var modeCards: some View {
-        RoamTicketRow(state: shown)
+        RoamTicketRow(state: shown, walkUnfinished: live != nil && walkUnfinished)
     }
 
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.

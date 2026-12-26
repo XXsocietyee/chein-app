@@ -316,6 +316,9 @@ public protocol L01FrameData: AnyObject {
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
     func l01Roam() async -> CheinLoad<L01LiveRoam>
+    /// 漫游 › the first ticket: the player's walk on this phone is not finished (its local journal), so the ticket says
+    /// 继续漫游. False for a guest and while a finish is on its way.
+    var l01WalkUnfinished: Bool { get }
     /// 本月足迹: this month's recap counts and route records.
     func l01Month() async -> CheinLoad<L01LiveMonth>
     /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
@@ -357,6 +360,7 @@ public protocol L01FrameData: AnyObject {
 }
 
 public extension L01FrameData {
+    var l01WalkUnfinished: Bool { false }
     var l01HoldsExpiredPages: Bool { false }
     func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
         guard cursor == nil else { return .empty }

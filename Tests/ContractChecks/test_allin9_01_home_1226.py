@@ -43,6 +43,12 @@ class Roam(unittest.TestCase):
         self.assertIn('session.open(activity.page, params: ["id": activity.id])', roam)
         self.assertNotIn('"activity-detail"', roam)
 
+    def test_an_unfinished_walk_makes_the_first_ticket_continue(self):
+        self.assertIn('continuing: state == "continue" || walkUnfinished,', frame("L01RoamTickets.swift"))
+        self.assertIn("walkUnfinished = provider.l01WalkUnfinished", frame("L01Roam.swift"))
+        read = part(live(), "var l01WalkUnfinished: Bool {", "func l01Roam()")
+        self.assertIn("return status == .unfinished", read)
+
 
 if __name__ == "__main__":
     unittest.main()
