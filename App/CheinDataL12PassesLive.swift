@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinRoute
 import L12Passes
 
@@ -316,7 +317,8 @@ final class L12PassesLive: L12PassesData {
         }
         do {
             let detail = try await reader.detail(id: number)
-            return .loaded(Self.record(detail.record, canCancel: detail.canCancel()))
+            let score: (topicID: Int, activityID: Int)? = ParticipationOrientScoreEntry.request(detail, accountID: session.account?.id)
+            return .loaded(Self.record(detail.record, canCancel: detail.canCancel(), score: score))
         } catch is CancellationError {
             return .loading
         } catch {
@@ -339,6 +341,15 @@ final class L12PassesLive: L12PassesData {
         // An account switch while the two reads ran: the card belongs to the old viewer.
         guard session.account?.id == viewer else { return nil }
         return String(topicID)
+    }
+
+    /// 本次定向成绩: the app's score page (`OrientScoreDeepLinkScreen`, the reviewed `orient-score` deep link) for the
+    /// ids `participation(id:)` put on the record. Ids that are not plain positive digits (activity: 0 or more) draw none.
+    func orientScorePage(topicID: String, activityID: String) -> AnyView? {
+        guard let session else { return nil }
+        guard let topic = Int(topicID), topic > 0, String(topic) == topicID else { return nil }
+        guard let activity = Int(activityID), activity >= 0, String(activity) == activityID else { return nil }
+        return AnyView(OrientScoreDeepLinkScreen(session: session, topicID: topic, activityID: activity))
     }
 
     /// The registration's theme id (`ParticipationDetail.topicID`, the consistent owner rule), only for the viewer's
@@ -449,7 +460,8 @@ final class L12PassesLive: L12PassesData {
             cover: card.cover)
     }
 
-    private static func record(_ record: ParticipationRecord, canCancel: Bool) -> L12LiveRecord {
+    private static func record(_ record: ParticipationRecord, canCancel: Bool,
+                               score: (topicID: Int, activityID: Int)? = nil) -> L12LiveRecord {
         let order = record.order
         // QA-483: the order list's rule (MP `summarizeOrderState`), which knows the server's 通关.
         let now = Date()
@@ -479,7 +491,9 @@ final class L12PassesLive: L12PassesData {
             verified: verified,
             voucher: order.registrationStatus == 2,
             cover: cover,
-            canCancel: cancels)
+            canCancel: cancels,
+            scoreTopicID: score.map { String($0.topicID) } ?? "",
+            scoreActivityID: score.map { String($0.activityID) } ?? "")
     }
 
     /// One word per order state on order-list and participation-list (MP mycanyu and order both call

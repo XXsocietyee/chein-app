@@ -275,9 +275,15 @@ public struct L12LiveRecord: Sendable, Hashable {
     /// Remote cover URL; empty when the server has none.
     public let cover: String
     public let canCancel: Bool
+    /// 本次定向成绩 (MP participation-detail `scoreEntry`): the theme and activity ids of the score read, set only for the
+    /// viewer's own city-orienteering record whose registration names both (`ParticipationOrientScoreEntry.request`).
+    /// Empty hides the row. A topic record reads activity "0" (the self-play filter).
+    public let scoreTopicID: String
+    public let scoreActivityID: String
 
     public init(id: String, sourceID: String, isTopic: Bool, name: String, state: String, kind: String, date: String,
-                address: String, verified: Bool?, voucher: Bool, cover: String, canCancel: Bool) {
+                address: String, verified: Bool?, voucher: Bool, cover: String, canCancel: Bool,
+                scoreTopicID: String = "", scoreActivityID: String = "") {
         self.id = id
         self.sourceID = sourceID
         self.isTopic = isTopic
@@ -290,6 +296,14 @@ public struct L12LiveRecord: Sendable, Hashable {
         self.voucher = voucher
         self.cover = cover
         self.canCancel = canCancel
+        self.scoreTopicID = scoreTopicID
+        self.scoreActivityID = scoreActivityID
+    }
+
+    /// Ids for `orient-score`, only when the record names both; nil hides 定向成绩.
+    public var scoreParams: [String: String]? {
+        guard !scoreTopicID.isEmpty, !scoreActivityID.isEmpty else { return nil }
+        return ["topicId": scoreTopicID, "activityId": scoreActivityID]
     }
 
     /// The list tab: 1 未开始, 2 进行中, 3 已完成, 0 only under 全部.
@@ -329,6 +343,9 @@ public protocol L12PassesData: AnyObject {
     /// viewer's own role card for it exists (`GET api/play/character?topicId=`, created or with attributes); nil when
     /// the record has no theme, the card does not exist or the read failed. One call is one probe.
     func characterCardTopic(recordID: String) async -> String?
+    /// The app's orienteering score page (MP `subpackageMember/orient-score/index?topicId=&activityId=`) for the ids a
+    /// record carries (`L12LiveRecord.scoreParams`); nil where the app has none (previews, fixtures, tests).
+    func orientScorePage(topicID: String, activityID: String) -> AnyView?
 
     /// The pass sold through Apple; nil where the app has none (fixtures).
     var passShop: L12PassShop? { get }
@@ -337,6 +354,7 @@ public protocol L12PassesData: AnyObject {
 public extension L12PassesData {
     var passShop: L12PassShop? { nil }
     func characterCardTopic(recordID: String) async -> String? { nil }
+    func orientScorePage(topicID: String, activityID: String) -> AnyView? { nil }
 }
 
 // MARK: - Mapping into the lane's display types
