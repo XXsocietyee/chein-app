@@ -544,9 +544,9 @@ extension L08ClubAdminLive: L08PostTalkData {
         }
     }
 
-    func sendComment(clubID: String, postID: String, text: String) async -> L08TalkWrite {
+    func sendComment(clubID: String, postID: String, text: String, again: Bool) async -> L08TalkWrite {
         guard let post: ClubCommunityPost = Self.talkPost(postID) else { return .notSent }
-        return await talkWrite(.comment(text.trimmingCharacters(in: .whitespacesAndNewlines)), clubID: clubID, post: post, comment: nil)
+        return await talkWrite(.comment(text.trimmingCharacters(in: .whitespacesAndNewlines)), clubID: clubID, post: post, comment: nil, again: again)
     }
 
     func deleteComment(clubID: String, postID: String, commentID: String) async -> L08TalkWrite {
@@ -595,13 +595,13 @@ extension L08ClubAdminLive: L08PostTalkData {
         }
     }
 
-    func publishPost(clubID: String, draft: L08TalkDraft) async -> L08TalkWrite {
+    func publishPost(clubID: String, draft: L08TalkDraft, again: Bool) async -> L08TalkWrite {
         let ref: ClubPostRefOption? = draft.theme.map { (theme: L08TalkTheme) -> ClubPostRefOption in
             ClubPostRefOption(refType: theme.refType, refID: theme.refID, title: theme.title, subtitle: theme.subtitle)
         }
         let operation: ClubCommunityOperation = .create(content: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), images: draft.pictures,
                                                         notice: false, ref: ref)
-        return await talkWrite(operation, clubID: clubID, post: nil, comment: nil)
+        return await talkWrite(operation, clubID: clubID, post: nil, comment: nil, again: again)
     }
 
     /// A post the evidence read looks up by id (it must be on the club's first page).
@@ -610,9 +610,10 @@ extension L08ClubAdminLive: L08PostTalkData {
         return try? ClubCommunityPost(json: ["id": id])
     }
 
-    /// One write: fresh evidence, prepare, confirm. A lost answer stays locked in the coordinator's journal.
+    /// One write: fresh evidence, prepare, confirm. A lost answer stays locked in the coordinator's journal until the
+    /// person chose to send once more (`again`); a repeatable write (like, repost, delete) ends with the fresh read.
     private func talkWrite(_ operation: ClubCommunityOperation, clubID: String, post: ClubCommunityPost?,
-                           comment: ClubCommunityComment?) async -> L08TalkWrite {
+                           comment: ClubCommunityComment?, again: Bool = false) async -> L08TalkWrite {
         guard let session else { return .notSent }
         guard talkSignedIn else { return .signedOut }
         guard let id = Int(clubID), id > 0 else { return .notSent }
@@ -623,6 +624,7 @@ extension L08ClubAdminLive: L08PostTalkData {
             let community: ClubCommunitySession = try context.currentSession()
             let evidence: ClubCommunityEvidence = try await context.evidence(id, post, comment)
             guard try context.currentSession() == community else { return .notSent }
+            if again { try coordinator.releaseAfterPersonConfirmed(for: evidence) } else { try coordinator.releaseRepeatableLock(for: evidence) }
             review = try await coordinator.prepare(operation, evidence: evidence)
             guard try context.currentSession() == community else {
                 coordinator.cancel()
