@@ -447,7 +447,8 @@ struct U3PostIconRow: View {
             Image(systemName: systemName)
                 .font(.chein(.title3))
                 .foregroundStyle(CheinColor.textTertiary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                // At the largest text sizes the symbol outgrows 44 pt: the target grows with it (QA-563).
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())
@@ -461,6 +462,11 @@ struct U3PostIconRow: View {
 
 /// threads.js `.th2-cfoot`: 帖子选项, who can see it, n/limit, and the 发布 / 保存 capsule on the right.
 struct U3PostFoot: View {
+    /// QA-563: at the accessibility text sizes the choices scroll with the text and only n/limit and 发布 stay on the
+    /// keyboard, so the photo button and the text keep their room.
+    enum Part { case all, choices, send }
+
+    var part: Part = .all
     let layout: U3PostEditorLayout
     let audience: U3PostAudience
     let count: Int
@@ -476,20 +482,31 @@ struct U3PostFoot: View {
     private func options() { audienceShown = true }
 
     private var anchoredLeading: some View {
-        HStack(spacing: 10) { leading }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { leading }
+            VStack(alignment: .leading, spacing: 0) { leading }
+        }
             .cheinActions(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), isPresented: $audienceShown, actions: audienceActions)
     }
 
     var body: some View {
+        if part == .choices {
+            anchoredLeading
+        } else {
+            bar
+        }
+    }
+
+    private var bar: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                anchoredLeading
+                if part == .all { anchoredLeading }
                 Spacer(minLength: 0)
                 counter
                 publishButton
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if layout.options || layout.audience {
+                if part == .all, layout.options || layout.audience {
                     anchoredLeading
                 }
                 HStack(spacing: 10) {

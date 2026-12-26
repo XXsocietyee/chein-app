@@ -350,6 +350,7 @@ struct L06Avatar: View {
     let id: String
     var systemImage: String?
     var size: CGFloat = CheinHit.minimum
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         ZStack {
@@ -369,7 +370,8 @@ struct L06Avatar: View {
         .frame(width: size, height: size)
         // The circle keeps its size, so its letter stops growing before the edge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(Text(L06People.name(id).zh))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L06People.name(id).text(lang)))
     }
 }
 
