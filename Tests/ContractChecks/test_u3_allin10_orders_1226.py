@@ -48,5 +48,24 @@ class RefundCurrencyTests(unittest.TestCase):
         self.assertIn('if code == "USD" { return "US$" }', money)
 
 
+class MenuRowWaitsTests(unittest.TestCase):
+    """QA-575: a sheet opened from a row of a closing action sheet waits for `CheinSystemPopupGate.closed()`."""
+
+    def test_sheet_menus_wait(self):
+        src = read("CheinUI/Sources/L13Orders/Screen.swift")
+        row = body(src, "private func row(_ title: CheinCopy, _ run: @escaping () -> Void) -> L13SheetRow {")
+        self.assertIn("let fromMenu: Bool = session.sheet?.isMenu == true", row)
+        self.assertIn("guard fromMenu else { return run() }", row)
+        self.assertLess(row.index("await CheinSystemPopupGate.closed()"), row.rindex("run()"))
+
+    def test_cover_menus_wait(self):
+        src = read("CheinUI/Sources/L13Orders/TicketViews.swift")
+        host = body(src, "struct L13CoverHost: View {", "\n}\n")
+        action = host[host.index("CheinPopupAction(row.title.text(lang)) {"):]
+        action = action[:action.index("onClose:")]
+        self.assertIn("close(from: cover.id)", action)
+        self.assertLess(action.index("await CheinSystemPopupGate.closed()"), action.index("row.run()"))
+
+
 if __name__ == "__main__":
     unittest.main()
