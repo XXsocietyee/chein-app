@@ -29,6 +29,8 @@ public struct SquareWorkspaceRevisionRead {
     public private(set) var revisionPostID: Int?
     public private(set) var revisionData: Data?
     public private(set) var revisionsLoading = false
+    /// QA-541: the server's sentence when it refused the last publish or edit (`confirm`), nil otherwise.
+    public private(set) var lastRefusal: String?
     public let grants: SquareWorkspaceGrants
     private let store: SquareWorkspaceStore
     private let service: SquareWorkspaceService?
@@ -268,13 +270,16 @@ public struct SquareWorkspaceRevisionRead {
         guard AgeSessionGate.shared.enter(.studioPublishing) else { throw SquareWorkspaceFailure.disabled }
         try check(value.session)
         if value.lane == .communityV1 { guard grants.legal, acceptCurrentGuideline else { throw SquareWorkspaceFailure.disabled } }
-        let (api, token) = try connection(); busy = true; defer { busy = false }; review = nil
+        let (api, token) = try connection(); busy = true; defer { busy = false }; review = nil; lastRefusal = nil
         if let guideline = value.guideline { guard try await api.guideline(token: token) == guideline else { throw SquareWorkspaceFailure.staleReview } }
         if let original = value.original { guard try await freshDetail(api, postID: original.id, lane: value.lane, token: token) == original else { throw SquareWorkspaceFailure.staleReview } }
         try check(value.session); try pending(value.draft, lane: value.lane); usedReviews.insert(value.id)
+        // Set once the server has accepted the publish or edit itself; a refusal after that (a read-back) frees nothing.
+        var accepted = false
         do {
             if value.lane == .legacy {
                 try await api.legacyPublish(draft: value.draft, token: token)
+                accepted = true
                 if let id = value.draft.postID {
                     let fresh = try await freshDetail(api, postID: id, lane: .legacy, token: token)
                     guard fresh.authorID == session.accountID else { throw SquareWorkspaceFailure.unknown }
@@ -288,13 +293,27 @@ public struct SquareWorkspaceRevisionRead {
                 let saved = try await api.upsert(draft: value.draft, guidelineID: guidelineID, publishing: true, token: token)
                 guard saved.authorID == session.accountID, value.draft.postID == nil || saved.id == value.draft.postID else { throw SquareWorkspaceFailure.unknown }
                 let submitted = saved.lifecycle == "DRAFT" ? try await api.publish(post: saved, workflowID: value.draft.workflowID, token: token) : saved
+                accepted = true
                 let fresh = try await freshDetail(api, postID: submitted.id, token: token); try check(value.session)
                 guard fresh.authorID == session.accountID else { throw SquareWorkspaceFailure.unknown }
                 adopt(fresh)
                 status = "squareWorkspace.readback"
             }
             try pending(value.draft, lane: value.lane, receipt: status); try refreshLocal()
-        } catch { status = "squareWorkspace.unknown"; throw error }
+        } catch {
+            // QA-541: the server refused the write (HTTP 200, another code). Its sentence is kept, and the entry is no
+            // longer marked as sent, so the same draft can be sent again. The community lane's write is one
+            // transaction keyed by `post-<workflowID>`, so a refused create or publish leaves no second post behind.
+            // No answer stays unknown and keeps the entry marked.
+            if !accepted, case .rejected? = error as? SquareWorkspaceFailure, currentSession() == value.session {
+                lastRefusal = api.lastRefusalMessage
+                try? store.save(.init(draft: value.draft, lane: value.lane, pending: false, receipt: nil, updatedAt: Date()), session: value.session)
+                try? refreshLocal()
+                status = "squareWorkspace.issue"
+                throw error
+            }
+            status = "squareWorkspace.unknown"; throw error
+        }
     }
     public func saveServer(_ draft: SquareWorkspaceDraft) async throws {
         guard !busy else { throw SquareWorkspaceFailure.pending }

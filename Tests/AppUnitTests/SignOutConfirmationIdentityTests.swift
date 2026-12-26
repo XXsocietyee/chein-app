@@ -40,6 +40,12 @@ private final class ConfirmedSignOutWire: HTTPTransport {
     }
 }
 
+/// How often the sign-out clean-up of delivered notifications and the badge ran (U3PushLocalClear in the app).
+@MainActor private final class NotificationClearCount {
+    var count = 0
+    func settled() async { for _ in 0..<50 { await Task.yield() } }
+}
+
 @MainActor final class SignOutConfirmationIdentityTests: XCTestCase {
     private struct Harness {
         let root: AppCompositionRoot
@@ -49,7 +55,7 @@ private final class ConfirmedSignOutWire: HTTPTransport {
         let vault: ConfirmedSignOutVault
         let wire: ConfirmedSignOutWire
     }
-    private func harness() async throws -> Harness {
+    private func harness(clears: NotificationClearCount? = nil) async throws -> Harness {
         let suite = "signout-confirmation-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
@@ -60,7 +66,9 @@ private final class ConfirmedSignOutWire: HTTPTransport {
         let wire = ConfirmedSignOutWire(), vault = ConfirmedSignOutVault()
         let root = AppCompositionRoot(deployment: .reviewed(deployment),
             storage: .init(defaults: defaults, tokenStore: { _ in vault }), makeTransport: { wire })
-        let session = root.makeSession(); await session.bootstrap()
+        let session = root.makeSession()
+        if let clears { session.deliveredNotificationsClear = { clears.count += 1 } }
+        await session.bootstrap()
         XCTAssertEqual(session.account?.id, 7)
         return Harness(root: root, session: session, defaults: defaults, deployment: deployment, vault: vault, wire: wire)
     }
@@ -212,5 +220,41 @@ private final class ConfirmedSignOutWire: HTTPTransport {
         _ = await h.session.logout(matching: expected)
         XCTAssertEqual(try journal.pending(ownerKey: owner, targetKey: record.targetKey), record)
         XCTAssertEqual(logoutCount(h), 1)
+    }
+
+    // MARK: allin9 root (2): notifications of the account before
+
+    func testColdStartRestoreDoesNotClearNotifications() async throws {
+        let clears = NotificationClearCount()
+        _ = try await harness(clears: clears)
+        await clears.settled()
+        XCTAssertEqual(clears.count, 0, "reading the saved sign-in at a cold start is no sign-out")
+    }
+
+    func testSignOutClearsDeliveredNotificationsOnce() async throws {
+        let clears = NotificationClearCount()
+        let h = try await harness(clears: clears)
+        let expected = try XCTUnwrap(h.session.signOutConfirmation(accountID: 7))
+        let closed = await h.session.logout(matching: expected)
+        XCTAssertTrue(closed)
+        await clears.settled()
+        XCTAssertEqual(clears.count, 1)
+        await login(h, accountID: 8) // signing in after a sign-out forgets nobody else
+        await clears.settled()
+        XCTAssertEqual(clears.count, 1)
+    }
+
+    func testAccountSwitchAfterExpiryClearsButSameMemberKeeps() async throws {
+        let clears = NotificationClearCount()
+        let h = try await harness(clears: clears)
+        h.session.expireIfCurrentCredential("synthetic-7")
+        XCTAssertNil(h.session.account)
+        await login(h, accountID: 7) // the same person again: their notifications stay
+        await clears.settled()
+        XCTAssertEqual(clears.count, 0)
+        h.session.expireIfCurrentCredential("synthetic-7")
+        await login(h, accountID: 9) // another person on this phone
+        await clears.settled()
+        XCTAssertEqual(clears.count, 1)
     }
 }

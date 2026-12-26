@@ -25,6 +25,8 @@ enum L06IMRequests {
                 HStack(spacing: CheinRadius.s) {
                     Image(systemName: "tray.full")
                         .font(.chein(.title2, weight: .semibold))
+                        // The circle keeps its size, so its glyph stops growing before the edge (as the rows' faces).
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: L06IMListMetric.avatar, height: L06IMListMetric.avatar)
                         .background(CheinColor.surface, in: Circle())

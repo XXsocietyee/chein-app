@@ -18,6 +18,8 @@ struct ParticipationDetailScreen: View {
     @State private var dangerTaps = 0
     /// Live participation; nil keeps the sample record (previews, CheinHost, tests).
     @State private var feed: L12LiveRecord?
+    /// Live 我的角色卡: the theme id once this record's role card is found (one probe per record id); nil hides the row.
+    @State private var characterTopic: String?
 
     init(state: String, showsBack: Bool, recordID: String?) {
         self.state = state
@@ -70,7 +72,9 @@ struct ParticipationDetailScreen: View {
             feed = value
             // An upcoming record that can still be cancelled is the prototype's `cancel` state (未开始, the
             // 取消报名 row and the 退出与暂停规则 note).
-            live = value.tab == 3 ? "completed" : (value.tab == 1 && value.canCancel ? "cancel" : "normal")
+            // QA-584: a pass started with one tap (`playStarted`, tab 进行中) keeps the cancel row it had as 未开始.
+            let upcoming: Bool = value.tab == 1 || value.state == "playStarted"
+            live = value.tab == 3 ? "completed" : (upcoming && value.canCancel ? "cancel" : "normal")
         case .empty:
             live = "missing-param"
         case .failed:
@@ -136,10 +140,10 @@ struct ParticipationDetailScreen: View {
                                 retryTitle: L12Copy.r2TryAgain.text(lang)
                             ) {
                                 if L12Live.data != nil {
-                                    Task { @MainActor in await loadLive() }
-                                } else {
-                                    live = "normal"
+                                    return await loadLive()
                                 }
+                                live = "normal"
+                                return true
                             }
                         }
                     }
@@ -156,6 +160,13 @@ struct ParticipationDetailScreen: View {
             }
         }
         .task { await loadLive() }
+        .task(id: feed?.id) {
+            characterTopic = nil
+            guard let asked = feed?.id, let data = L12Live.data else { return }
+            let topic: String? = await data.characterCardTopic(recordID: asked)
+            guard !Task.isCancelled, feed?.id == asked else { return }
+            characterTopic = topic
+        }
         .task {
             guard live == "cancel-confirm", !askedCancel else { return }
             askedCancel = true
@@ -310,6 +321,15 @@ struct ParticipationDetailScreen: View {
                                             chevron: false)
                         }
                         .padding(.top, 10)
+                    }
+                }
+                // Live: MP participation-detail shows 我的角色卡 for the viewer's own themed record whose card exists,
+                // whatever the record's state; `character` takes the theme id.
+                if feed != nil, let topic = characterTopic {
+                    L12PaperSection(title: L12Copy.roleScore.text(lang))
+                    L12PaperList {
+                        CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang),
+                                        action: { session.open(CheinLink.to("character"), params: ["param": topic]) })
                     }
                 }
                 if !record.stops.isEmpty {
@@ -602,6 +622,8 @@ struct ParticipationDetailScreen: View {
     }
 
     private func simulateScan() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !scanBusy else { return }
         scanBusy = true
         Task { @MainActor in
@@ -609,9 +631,12 @@ struct ParticipationDetailScreen: View {
             scanBusy = false
             session.report(L12Copy.checkedIn, lang: lang, haptic: .success)
         }
+        #endif
     }
 
     private func saveEdits() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !saveBusy else { return }
         saveBusy = true
         Task { @MainActor in
@@ -619,6 +644,7 @@ struct ParticipationDetailScreen: View {
             saveBusy = false
             session.report(L12Copy.editsSaved, lang: lang, haptic: .success)
         }
+        #endif
     }
 }
 

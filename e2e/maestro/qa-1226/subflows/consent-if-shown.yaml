@@ -1,0 +1,17 @@
+appId: invalid.example.questify.ios
+---
+# The usage-consent sheet can cover a page opened at launch. Tap 同意 only if it is there.
+# Same id as e2e/maestro/subflows/dismiss-consent.yaml, but without waiting for the home tab, because
+# these flows open a page directly with --open-page.
+- extendedWaitUntil:
+    visible:
+      id: "authEntry.gate.agree"
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "authEntry.gate.agree"
+    commands:
+      - tapOn:
+          id: "authEntry.gate.agree"

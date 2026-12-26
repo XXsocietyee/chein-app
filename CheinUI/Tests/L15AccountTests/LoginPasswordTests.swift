@@ -15,9 +15,20 @@ import Testing
     #expect(LoginPasswordCopy.tooSimple == CheinCopy(zh: "密码至少 8 位，不能过于简单", en: "Use at least 8 characters and avoid common passwords"))
 }
 
+@Test func loginPasswordSaveNeedsEightCharacters() {
+    #expect(!L15LoginPasswordForm.isLongEnough("") && !L15LoginPasswordForm.isLongEnough("1234567"))
+    #expect(L15LoginPasswordForm.isLongEnough("12345678"))
+}
+
 @MainActor @Test func loginPasswordNumberIsWrittenAsOnTheCodeStep() {
-    #expect(L15LoginPasswordForm.shown("138****0000") == "+86 138 **** 0000")
-    #expect(L15LoginPasswordForm.shown("0000") == "+86 0000")
+    #expect(L15LoginPasswordForm.shown("138****0000", market: "CN") == "+86 138 **** 0000")
+    #expect(L15LoginPasswordForm.shown("0000", market: nil) == "+86 0000")
+    // A mainland number stays +86 for a US player, and a US number is +1 everywhere.
+    #expect(L15LoginPasswordForm.shown("138****0000", market: "US") == "+86 138 **** 0000")
+    #expect(L15LoginPasswordForm.shown("+86138****0000", market: "US") == "+86 138 **** 0000")
+    #expect(L15LoginPasswordForm.shown("+1415****0132", market: "CN") == "+1 415 *** 0132")
+    #expect(L15LoginPasswordForm.shown("415****0132", market: "CN") == "+1 415 *** 0132")
+    #expect(L15LoginPasswordForm.shown("0132", market: "US") == "+1 0132")
 }
 
 #if DEBUG

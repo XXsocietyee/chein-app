@@ -49,6 +49,9 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
     public var meeting: Date?
     public var poiID: Int?
     public var favourited: Bool
+    /// False when a node came without its flag (`Key.favourited`, as from the search map): the card reads it, so 收藏 is
+    /// never drawn over a saved place, where the server's toggle would take it out of the likes.
+    public var favouritedKnown: Bool = true
     /// Roam point id (`roam` param, PlaceCardVisitors.swift): only then 谁来过 can show.
     public var roamID: Int? = nil
     /// The place's zone id from the server, nil when it sent none (`Key.zone`).
@@ -90,6 +93,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
             phone: params[Key.phone], opening: params[Key.opening], photo: photo,
             meeting: params[Key.meeting].flatMap(Self.date), poiID: poi, favourited: params[Key.favourited] == "1"
         )
+        favouritedKnown = poi == nil || params[Key.favourited] != nil
         roamID = Self.roamID(params)
         zoneID = Self.clean(params[Key.zone])
     }
@@ -104,7 +108,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
         out[Key.photo] = photo?.absoluteString
         out[Key.meeting] = meeting.map { String(Int($0.timeIntervalSince1970)) }
         out[Key.poi] = poiID.map(String.init)
-        if poiID != nil { out[Key.favourited] = favourited ? "1" : "0" }
+        if poiID != nil, favouritedKnown { out[Key.favourited] = favourited ? "1" : "0" }
         out[Key.roam] = roamID.map(String.init)
         out[Key.zone] = zoneID
         return out

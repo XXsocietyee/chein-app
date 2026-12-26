@@ -247,6 +247,7 @@ struct L19StoryForkCard: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var load: CheinLoad<L19StoryForkRead> = .loading
     @State private var pick: String?
     @State private var busy = false
@@ -289,11 +290,18 @@ struct L19StoryForkCard: View {
 
     /// `.ps1-fk`: the sheet colour, corner 28, padding 12 / 14 / 16; 14 pt to the button.
     private func card(scrolls: Bool) -> some View {
-        VStack(spacing: 0) {
-            header
+        // At the accessibility sizes a long title would leave the options no room: it scrolls with them.
+        let titleScrolls = scrolls && typeSize.isAccessibilitySize
+        return VStack(spacing: 0) {
+            header(titled: !titleScrolls)
             if scrolls {
-                ScrollView { content }
-                    .scrollBounceBehavior(.basedOnSize)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if titleScrolls { titleText }
+                        content
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
             } else {
                 content
             }
@@ -313,16 +321,24 @@ struct L19StoryForkCard: View {
     }
 
     /// `.ps1-fk .hd`: Close leading (44 pt round), the title centred and bold, an empty 44 pt column trailing.
-    private var header: some View {
+    private func header(titled: Bool) -> some View {
         HStack(spacing: 0) {
             CheinGlassClose { leave(.closed) }
                 .accessibilityIdentifier("play.story.fork.close")
-            L19Text(text: title, style: .body, weight: .bold, align: .center)
-                .accessibilityAddTraits(.isHeader)
-            Color.clear
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .accessibilityHidden(true)
+            if titled {
+                titleText
+                Color.clear
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            } else {
+                Spacer(minLength: 0)
+            }
         }
+    }
+
+    private var titleText: some View {
+        L19Text(text: title, style: .body, weight: .bold, align: .center)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var title: String {
@@ -342,7 +358,11 @@ struct L19StoryForkCard: View {
                 .accessibilityIdentifier("play.story.fork.empty")
         case .failed:
             L19Empty(title: L19StoryForkCopy.loadFailed.text(lang), detail: "", actionTitle: L19StoryForkCopy.retryLoad.text(lang),
-                     icon: "wifi.exclamationmark") { Task { await reload() } }
+                     icon: "wifi.exclamationmark") {
+                // The spinner stands in at once, so a slow read is not asked for twice.
+                load = .loading
+                Task { await reload() }
+            }
                 .accessibilityIdentifier("play.story.fork.failed")
         case .loaded(let read):
             fork(read)
@@ -483,7 +503,7 @@ struct L19StoryForkCard: View {
         busy = true
         note = nil
         Task {
-            settle(await data.l19ChooseFork(scope: scope, stationID: stationID, optionID: pick))
+            await settle(await data.l19ChooseFork(scope: scope, stationID: stationID, optionID: pick))
         }
     }
 
@@ -492,40 +512,50 @@ struct L19StoryForkCard: View {
         busy = true
         note = nil
         Task {
-            settle(await data.l19RetryFork(scope: scope, stationID: stationID))
+            await settle(await data.l19RetryFork(scope: scope, stationID: stationID))
         }
     }
 
-    private func settle(_ outcome: L19StoryForkOutcome) {
-        busy = false
+    /// The card stays busy until the read that follows is in: the old step's options must never answer the next step.
+    private func settle(_ outcome: L19StoryForkOutcome) async {
         switch outcome {
         case .moved:
             // Read again: a choice that ended the branch hands over to the station page (base task); a branch that
             // goes on shows its next step. Never a closed card with nothing to do.
             moved += 1
             pick = nil
-            Task { await reload() }
+            await reload()
         case .unknown:
             note = .unknown
         case .conflict:
             note = .conflict
             pick = nil
-            Task { await reload() }
+            await reload()
         case .refused(let message):
+            await reload()
             note = .refused(message)
-            Task { await reload() }
         case .unavailable:
             note = .unavailable
         }
+        guard !leaving else { return }
+        busy = false
+        if let note { AccessibilityNotification.Announcement(text(note)).post() }
     }
 
     private func text(_ note: Note) -> String {
         switch note {
         case .unknown: return L19StoryForkCopy.unknown.text(lang)
         case .conflict: return L19StoryForkCopy.conflict.text(lang)
-        case .refused(let message): return message.isEmpty ? L19StoryForkCopy.refused.text(lang) : message
+        case .refused(let message): return Self.refusal(message, locked: locked, lang: lang)
         case .unavailable: return L19StoryForkCopy.unavailable.text(lang)
         }
+    }
+
+    /// The server's sentence on a Chinese page; the app's own line on an English page or without a sentence. While the
+    /// refused command is kept, only 重试 is offered, so the line does not ask for another choice.
+    static func refusal(_ message: String, locked: Bool, lang: CheinLang) -> String {
+        if lang != .en, !message.isEmpty { return message }
+        return (locked ? L19StoryForkCopy.refusedLocked : L19StoryForkCopy.refused).text(lang)
     }
 
     private func isError(_ note: Note) -> Bool {
@@ -578,6 +608,7 @@ enum L19StoryForkCopy {
     static let unknown = CheinCopy(zh: "结果待确认，重试不会重复选择。", en: "Not confirmed yet. Trying again won’t choose twice.")
     static let conflict = CheinCopy(zh: "故事已更新，请重新选择", en: "The story was updated. Choose again.")
     static let refused = CheinCopy(zh: "选择未成功，请重新选择", en: "Your choice didn’t go through. Choose again.")
+    static let refusedLocked = CheinCopy(zh: "选择未成功，请重试", en: "Your choice didn’t go through. Try again.")
     static let unavailable = CheinCopy(zh: "暂时无法选择", en: "Choices aren’t available right now")
     static let loadFailed = CheinCopy(zh: "岔路加载失败", en: "Couldn’t load the fork")
     static let retryLoad = CheinCopy(zh: "重试", en: "Retry")

@@ -41,6 +41,15 @@ private final class ControlledRegistrationService: RegistrationCoordinatingServi
         }
     }
 
+    /// QA-533 receipt read: nil throws `notConfigured`, as a service without the read does.
+    var receipt: Result<Int?, Error>?
+    private(set) var receiptReads: [(requestID: String, activityID: Int, accountID: Int)] = []
+    func ownRegistrationID(requestID: String, activityID: Int, accountID: Int, token: String) async throws -> Int? {
+        receiptReads.append((requestID, activityID, accountID))
+        guard let receipt else { throw APIError.notConfigured }
+        return try receipt.get()
+    }
+
     func waitFor(_ operation: Operation, count: Int) async {
         if callCount(operation) >= count { return }
         await withCheckedContinuation { waiters.append((operation, count, $0)) }
@@ -590,5 +599,208 @@ final class RegistrationCoordinatorTests: XCTestCase {
         XCTAssertEqual(action, .ignoredStale)
         XCTAssertEqual(coordinator.quoteState, .idle)
         XCTAssertFalse(coordinator.canConfirm)
+    }
+
+    // MARK: QA-533 — a refused sign-up locks only on doubt, and only its own event.
+
+    private func refuse(_ coordinator: RegistrationCoordinator, _ service: ControlledRegistrationService,
+                        _ failure: Error, requote: Bool) async throws {
+        let creates = service.creates.count, quotes = service.quotes.count
+        let task = Task { await coordinator.confirm(participant) }
+        await service.waitFor(.create, count: creates + 1)
+        service.completeCreate(creates, .failure(failure))
+        if requote {
+            await service.waitFor(.quote, count: quotes + 1)
+            service.completeQuote(quotes, .success(try quote(#"{"payAmount":0,"quoteSign":"fixture-signature-2"}"#)))
+        }
+        let action = await task.value
+        XCTAssertEqual(action, .applied)
+    }
+
+    func testRefusalDecodesErrorCodeAndExistingOrder() throws {
+        let body = #"{"code":409,"msg":"这一场你还有一笔订单没有完成支付","errorCode":"PENDING_ORDER_EXISTS","data":{"registrationId":77}}"#
+        do {
+            _ = try JSONDecoder().decode(RegistrationCreateResponse.self, from: Data(body.utf8))
+            XCTFail("A refusal is no result")
+        } catch let failure as RegistrationResponseFailure {
+            XCTAssertEqual(failure.code, 409)
+            XCTAssertEqual(failure.errorCode, "PENDING_ORDER_EXISTS")
+            XCTAssertEqual(failure.existingOrderID, 77)
+            XCTAssertFalse(failure.provesNoOrderWritten)
+        }
+        let saved = #"{"code":500,"msg":"报名已保存","errorCode":"REGISTRATION_SAVED_UNCONFIRMED","retryable":true,"data":{"registrationId":88}}"#
+        do {
+            _ = try JSONDecoder().decode(RegistrationCreateResponse.self, from: Data(saved.utf8))
+            XCTFail("A refusal is no result")
+        } catch let failure as RegistrationResponseFailure {
+            XCTAssertEqual(failure.retryable, true)
+            XCTAssertTrue(failure.isServerFault)
+            XCTAssertEqual(failure.existingOrderID, 88)
+        }
+        let plain = #"{"code":500,"msg":"票种已售罄"}"#
+        do {
+            _ = try JSONDecoder().decode(RegistrationCreateResponse.self, from: Data(plain.utf8))
+            XCTFail("A refusal is no result")
+        } catch let failure as RegistrationResponseFailure {
+            XCTAssertEqual(failure, RegistrationResponseFailure(code: 500, message: "票种已售罄"))
+            XCTAssertNil(failure.existingOrderID)
+            XCTAssertFalse(failure.provesNoOrderWritten)
+        }
+    }
+
+    /// Sent: create. Back: 403 with a gate errorCode (`RegistrationOrderCreateGateImpl.java:66`). Read (ui-3 12-26: every
+    /// refusal reads first): none. Next: free, 报名 again with a new request id.
+    func testNoOrderErrorCodeFreesAfterTheOwnOrderReadAndKeepsSentence() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .success(nil)
+        var made = 0
+        let coordinator = try makeCoordinator(service) { made += 1; return "fixture-refused-\(made)" }
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 403, message: "暂不支持免填信息开始",
+                                                                           errorCode: "SELF_PLAY_CONTACTLESS_DISABLED"), requote: true)
+        XCTAssertEqual(coordinator.creationState, .idle)
+        XCTAssertNil(coordinator.retainedIntent)
+        XCTAssertEqual(coordinator.createRefusal, RegistrationCreateRefusal(message: "暂不支持免填信息开始", errorCode: "SELF_PLAY_CONTACTLESS_DISABLED"))
+        XCTAssertEqual(service.receiptReads.count, 1)
+        XCTAssertTrue(coordinator.canConfirm)
+        try await create(coordinator, service)
+        XCTAssertEqual(service.creates.map(\.intent.requestID), ["fixture-refused-1", "fixture-refused-2"])
+    }
+
+    /// Sent: create. Back: PENDING_ORDER_EXISTS with data.registrationId. Next: that order, never a second create.
+    func testExistingOrderRefusalLeadsToThatOrder() async throws {
+        let service = ControlledRegistrationService()
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 409, message: "这一场你还有一笔订单没有完成支付",
+                                                                           errorCode: "PENDING_ORDER_EXISTS", registrationID: 77), requote: false)
+        XCTAssertEqual(coordinator.creationState, .responseReceived(requestID: "fixture-request-id",
+                                                                     result: try RegistrationCreateResult(existingRegistrationID: 77)))
+        XCTAssertTrue(service.receiptReads.isEmpty)
+        let again = await coordinator.confirm(participant)
+        XCTAssertEqual(again, .blocked(.intentAlreadySubmitted))
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// Sent: create. Back: 500 票种已售罄 (no errorCode, may come after the order). Read: none. Next: free, fresh quote.
+    func testRefusalWithoutCodeReadsOwnOrdersAndNoneFrees() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .success(nil)
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 500, message: "票种已售罄"), requote: true)
+        XCTAssertEqual(service.receiptReads.count, 1)
+        XCTAssertEqual(service.receiptReads.first?.requestID, "fixture-request-id")
+        XCTAssertEqual(service.receiptReads.first?.activityID, 7)
+        XCTAssertEqual(service.receiptReads.first?.accountID, 1)
+        XCTAssertEqual(coordinator.creationState, .idle)
+        XCTAssertEqual(coordinator.createRefusal?.message, "票种已售罄")
+        XCTAssertTrue(coordinator.canConfirm)
+    }
+
+    /// Back: 503 支付服务暂不可用 from `finishOrder`, after the order was written. Read: that order. Next: the order.
+    func testRefusalAfterOrderWrittenLeadsToTheFoundOrder() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .success(55)
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 503, message: "支付服务暂不可用，请稍后再试"), requote: false)
+        XCTAssertEqual(coordinator.creationState, .responseReceived(requestID: "fixture-request-id",
+                                                                     result: try RegistrationCreateResult(existingRegistrationID: 55)))
+        XCTAssertEqual(coordinator.createRefusal?.message, "支付服务暂不可用，请稍后再试")
+        let again = await coordinator.confirm(participant)
+        XCTAssertEqual(again, .blocked(.intentAlreadySubmitted))
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// Read fails: stays unknown, no second create; one re-check that finds nothing frees it.
+    func testFailedReceiptReadStaysUnknownUntilRecheck() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .failure(URLError(.timedOut))
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 500, message: "票种已售罄"), requote: false)
+        guard case .outcomeUnknown = coordinator.creationState else { return XCTFail("A failed read proves nothing") }
+        XCTAssertTrue(coordinator.canRecheckRefusedCreate)
+        let blocked = await coordinator.confirm(participant)
+        XCTAssertEqual(blocked, .blocked(.intentAlreadySubmitted))
+        let stillFailing = await coordinator.recheckRefusedCreate()
+        XCTAssertEqual(stillFailing, .applied)
+        guard case .outcomeUnknown = coordinator.creationState else { return XCTFail("Still no proof") }
+        service.receipt = .success(nil)
+        let quotes = service.quotes.count
+        let task = Task { await coordinator.recheckRefusedCreate() }
+        await service.waitFor(.quote, count: quotes + 1)
+        service.completeQuote(quotes, .success(try quote()))
+        let freed = await task.value
+        XCTAssertEqual(freed, .applied)
+        XCTAssertEqual(coordinator.creationState, .idle)
+        XCTAssertEqual(service.receiptReads.count, 3)
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// Backend `fix/signup-saved-answer-1226`: the order was saved, then the sign-up failed. Next: that order, never freed.
+    func testSavedUnconfirmedOpensTheSavedOrder() async throws {
+        let service = ControlledRegistrationService()
+        service.receipt = .success(nil)
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, RegistrationResponseFailure(code: 500, message: "报名已保存，结果确认中",
+            errorCode: "REGISTRATION_SAVED_UNCONFIRMED", registrationID: 88, retryable: true), requote: false)
+        XCTAssertEqual(coordinator.creationState, .responseReceived(requestID: "fixture-request-id",
+                                                                     result: try RegistrationCreateResult(existingRegistrationID: 88)))
+        XCTAssertTrue(service.receiptReads.isEmpty)
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
+    /// INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable`: the server did not finish. Unknown, no read, no re-check.
+    func testServerFaultsStayUnknownWithoutRead() async throws {
+        let faults = [RegistrationResponseFailure(code: 500, message: "系统繁忙", errorCode: "INTERNAL_ERROR"),
+                      RegistrationResponseFailure(code: 503, message: "服务暂不可用", errorCode: "UPSTREAM_UNAVAILABLE"),
+                      RegistrationResponseFailure(code: 500, message: "请稍后再试", retryable: true)]
+        for fault in faults {
+            let service = ControlledRegistrationService()
+            service.receipt = .success(nil)
+            let coordinator = try makeCoordinator(service)
+            try await loadQuote(coordinator, service)
+            try await refuse(coordinator, service, fault, requote: false)
+            guard case .outcomeUnknown = coordinator.creationState else { return XCTFail("A fault is no refusal") }
+            XCTAssertFalse(coordinator.canRecheckRefusedCreate)
+            XCTAssertTrue(service.receiptReads.isEmpty)
+            XCTAssertEqual(service.creates.count, 1)
+        }
+    }
+
+    /// No answer (HTTP 5xx, timeout) is never re-checked and never freed.
+    func testNoAnswerStaysUnknownWithoutReceiptRead() async throws {
+        for failure in [RegistrationHTTPFailure(statusCode: 502, response: nil) as Error, URLError(.networkConnectionLost)] {
+            let service = ControlledRegistrationService()
+            service.receipt = .success(nil)
+            let coordinator = try makeCoordinator(service)
+            try await loadQuote(coordinator, service)
+            try await refuse(coordinator, service, failure, requote: false)
+            guard case .outcomeUnknown = coordinator.creationState else { return XCTFail("No answer is not a refusal") }
+            XCTAssertFalse(coordinator.canRecheckRefusedCreate)
+            XCTAssertNil(coordinator.createRefusal)
+            XCTAssertTrue(service.receiptReads.isEmpty)
+        }
+    }
+
+    /// (c) An unknown sign-up of event 7 blocks event 7 only; event 8 signs up; 7 keeps its lock.
+    func testUnknownSignupBlocksOnlyItsOwnEvent() async throws {
+        let service = ControlledRegistrationService()
+        var made = 0
+        let coordinator = try makeCoordinator(service) { made += 1; return "fixture-event-\(made)" }
+        try await loadQuote(coordinator, service)
+        try await refuse(coordinator, service, URLError(.timedOut), requote: false)
+        coordinator.focus(activityID: 8)
+        XCTAssertNil(coordinator.retainedIntent)
+        XCTAssertEqual(coordinator.select(try RegistrationQuoteRequest(ownerID: 8, ticketID: 12)), .applied)
+        try await loadQuote(coordinator, service)
+        try await create(coordinator, service)
+        XCTAssertEqual(service.creates.map(\.intent.selection.ownerID), [7, 8])
+        coordinator.focus(activityID: 7)
+        XCTAssertEqual(coordinator.select(try RegistrationQuoteRequest(ownerID: 7, ticketID: 11)), .blocked(.intentAlreadySubmitted))
+        XCTAssertEqual(service.creates.count, 2)
     }
 }

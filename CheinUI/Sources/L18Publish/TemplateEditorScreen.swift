@@ -91,6 +91,9 @@ struct TemplateEditorScreen: View {
     @State private var adopting = false
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
+    /// Live: where the page goes back to once someone signs in ("normal" keeps the form as typed; "load" reads the
+    /// template again).
+    @State private var signInResume: String?
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
     private let fromStory: Bool
     @FocusState private var focus: String?
@@ -226,6 +229,13 @@ struct TemplateEditorScreen: View {
         .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
         .task { await loadOwnTemplate() }
         .onAppear(perform: restoreLocalCopy)
+        .cheinResumesAfterSignIn($signInResume) { next in
+            if next == "load" {
+                Task { @MainActor in await loadOwnTemplate(again: true) }
+            } else {
+                live = next
+            }
+        }
         .onChange(of: draft) { _, now in
             // Live: every change is kept on this device until the server confirmed the save.
             guard storyLive, restored, dirty, let account else { return }
@@ -2261,6 +2271,7 @@ struct TemplateEditorScreen: View {
                 uploadedPictures[path] = url
                 return .some(url)
             case .signedOut:
+                signInResume = "normal"
                 live = "signed-out"
                 return .none
             case .unavailable, .locked, .failed:
@@ -2400,6 +2411,7 @@ struct TemplateEditorScreen: View {
             live = "unknown"
         case .signedOut:
             outcome = nil
+            signInResume = "normal"
             live = "signed-out"
         }
     }
@@ -2614,6 +2626,7 @@ struct TemplateEditorScreen: View {
         guard let editID, again || !ownLoaded, let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
             reloading = false
+            signInResume = "load"
             live = "signed-out"
             return
         }
@@ -2629,6 +2642,7 @@ struct TemplateEditorScreen: View {
             errors = [:]
             live = "normal"
         case .signedOut:
+            signInResume = "load"
             live = "signed-out"
         case .notOwn:
             live = "load-access"
@@ -2644,6 +2658,7 @@ struct TemplateEditorScreen: View {
         guard let adoptID, again || !ownLoaded, !adopting, let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
             reloading = false
+            signInResume = "load"
             live = "signed-out"
             return
         }
@@ -2667,6 +2682,7 @@ struct TemplateEditorScreen: View {
         case .invalid:
             live = "load-invalid"
         case .signedOut:
+            signInResume = "load"
             live = "signed-out"
         case .failed:
             live = "error"
@@ -2675,7 +2691,10 @@ struct TemplateEditorScreen: View {
 
     private func liveGate() {
         guard state == "normal", live == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
-        if !data.l18SignedIn { live = "signed-out" }
+        if !data.l18SignedIn {
+            signInResume = "normal"
+            live = "signed-out"
+        }
     }
 
     private func reseed(_ new: String) {
@@ -2694,6 +2713,7 @@ struct TemplateEditorScreen: View {
         savedHour = nil
         savedMinute = nil
         reloading = false
+        signInResume = nil
         lift = nil
         undoBeats = nil
         undoRules = nil

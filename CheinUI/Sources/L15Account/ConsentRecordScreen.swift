@@ -19,6 +19,8 @@ struct ConsentRecordScreen: View {
     @State private var items: [ConsentRecordItem] = []
     @State private var next: String?
     @State private var loadingMore = false
+    /// Earlier records did not load: the footer offers 重试 instead of a spinner that waits for nothing.
+    @State private var moreFailed = false
     /// Records whose original the server said it does not have, learned from a tap.
     @State private var notKept: Set<String> = []
     @State private var openingID: String?
@@ -36,7 +38,8 @@ struct ConsentRecordScreen: View {
                 content
             }
             // Records come from the server: pull to read them again (the rows stay while reading).
-            .refreshable { await load() }
+            // Its own task: a pull whose page redraws is cancelled by the system, and the answer would be dropped.
+            .refreshable { await Task { @MainActor in await load() }.value }
         }
         .task(id: state) { await load() }
         .modifier(LaneChrome())
@@ -46,13 +49,15 @@ struct ConsentRecordScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case "signed-out":
-            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see your consent history"), actionTitle: C("登录", "Sign in")) {
+            AccountStatus(systemImage: "person", title: C("登录后查看同意记录", "Sign in to see your consent history"),
+                          detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"), actionTitle: C("登录", "Sign in")) {
                 hub.go("login")
             }
         case "loading":
             AccountSkeleton(kind: .list)
         case "error":
-            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录加载失败", "Couldn't load your consent history"), actionTitle: C("重试", "Try again")) {
+            AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录加载失败", "Couldn't load your consent history"),
+                          detail: C("网络异常，请稍后重试", "Network error. Please try again later"), actionTitle: C("重试", "Try again")) {
                 Task { @MainActor in await load(force: true) }
             }
         case "empty":
@@ -70,7 +75,7 @@ struct ConsentRecordScreen: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, CheinSpace.side)
-                    .padding(.bottom, AccountMetrics.hair)
+                    .padding(.bottom, ConsentRecordMetrics.monthBottom)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(month.items) { item in
                     row(item)
@@ -80,11 +85,27 @@ struct ConsentRecordScreen: View {
         }
         // The page margin of the settings pages (`.stp-cs` renders at 16 pt).
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.top, ConsentRecordMetrics.listTop)
+        .padding(.bottom, ConsentRecordMetrics.moreBottom)
     }
 
     @ViewBuilder private var footer: some View {
-        if next != nil || phase == "loading-more" {
+        if moreFailed, next != nil {
+            Button {
+                moreFailed = false
+                loadMore()
+            } label: {
+                Text(hub.text(C("重试", "Try again")))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+            .accessibilityHint(Text(hub.text(C("更早的记录加载失败", "Couldn't load earlier records"))))
+            .padding(.top, CheinSpace.side)
+        } else if next != nil || phase == "loading-more" {
             HStack(spacing: AccountMetrics.tight) {
                 AccountSpinner()
                 Text(hub.text(C("正在加载更早的记录", "Loading earlier records")))
@@ -92,17 +113,18 @@ struct ConsentRecordScreen: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .padding(.top, CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .padding(.top, ConsentRecordMetrics.moreTop)
             .accessibilityElement(children: .combine)
             .onAppear { loadMore() }
         } else if !items.isEmpty {
             Text(hub.text(C("没有更早的记录了", "No earlier records")))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinPaper.ink3)
+                .foregroundStyle(CheinPaper.ink2)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(.top, CheinSpace.side)
+                .frame(maxWidth: .infinity)
+                .padding(.top, ConsentRecordMetrics.moreTop)
         }
     }
 
@@ -174,9 +196,17 @@ struct ConsentRecordScreen: View {
             next = state == "loading-more" || state == "normal" ? "sample" : nil
             return
         }
-        if phase == "signed-out" { return }
+        // Records belong to an account: a guest is asked to sign in, never told there are none.
+        if L15SettingsSource.data?.isSignedIn == false {
+            items = []; next = nil; phase = "signed-out"
+            return
+        }
+        if phase == "signed-out" { phase = "loading" }
         if force || items.isEmpty { phase = "loading" }
-        switch await source.consentRecords(before: nil) {
+        moreFailed = false
+        let read = await source.consentRecords(before: nil)
+        guard !Task.isCancelled else { return }
+        switch read {
         case .notOffered:
             // The entry is hidden in this case; a deep link shows the empty page, never an error.
             items = []; next = nil; phase = "empty"
@@ -212,7 +242,8 @@ struct ConsentRecordScreen: View {
                     items += more.filter { !known.contains($0.id) }; next = cursor
                 }
             case .failed, .notOffered:
-                // Keep what is shown; the footer stays so scrolling to it tries again.
+                // Keep what is shown; the footer turns into 重试.
+                moreFailed = true
                 hub.say(C("更早的记录加载失败", "Couldn't load earlier records"), haptic: .warning)
             }
         }
@@ -243,13 +274,22 @@ struct ConsentRecordScreen: View {
     }
 }
 
+/// 同意记录 as the approved page renders it (`.stp-cs`, `.stp-more`).
+enum ConsentRecordMetrics {
+    static let listTop: CGFloat = 6
+    static let monthBottom: CGFloat = 6
+    static let moreTop: CGFloat = 18
+    static let moreBottom: CGFloat = 40
+}
+
 /// The small white page drawn in front of each row (A4 `.pg`). Decoration only.
 private struct ConsentRecordPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Capsule().fill(CheinPaper.leadWell).frame(width: 19, height: 4)
+            // `.pg:before` near black, the lines grey, on light paper.
+            Capsule().fill(CheinPaper.card).frame(width: 19, height: 4).padding(.bottom, 1)
             ForEach(0..<4, id: \.self) { index in
-                Capsule().fill(CheinColor.textSecondary.opacity(0.6)).frame(width: index == 3 ? 20 : 32, height: 2)
+                Capsule().fill(CheinPaper.ink3).frame(width: index == 3 ? 20 : 32, height: 2)
             }
             Spacer(minLength: 0)
         }
@@ -269,18 +309,14 @@ private struct ConsentRecordOriginalSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                Text(original.title)
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
                 // proto stpDoc: 原文 · 第 N 版.
                 Text(hub.text(ConsentRecordOriginal.versionLine(original.version)))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinPaper.ink2)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinPaper.ink3)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(original.content)
-                    .font(.chein(.body))
+                    .font(.chein(.footnote))
+                    .lineSpacing(3)
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -291,8 +327,8 @@ private struct ConsentRecordOriginalSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CheinSpace.side)
         }
-        // The document's own title heads the text, so the bar carries only Close.
-        .cheinSheetBar("", close: dismiss)
+        // proto stpDoc: the document's title is the title of the sheet.
+        .cheinSheetBar(original.title, close: dismiss)
     }
 }
 

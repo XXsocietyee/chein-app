@@ -81,7 +81,8 @@ extension View {
     static let dedupeKey = "story.audio"
 
     static func stateChanged(_ state: PlatformAudioState, title: String?, toggle: @escaping @MainActor () -> Void) {
-        guard IslandCenter.isEnabled else { return }
+        // allin9 root (4): the story-audio Live Activity follows the flag; `IslandCenter.show` itself waits for the window.
+        guard NativeR2Flags.island else { return }
         let name: IslandText = title.flatMap { $0.isEmpty ? nil : IslandText.verbatim($0) } ?? IslandText.key("island.media.title")
         switch state {
         case .playing, .paused:

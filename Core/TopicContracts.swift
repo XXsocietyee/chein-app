@@ -136,7 +136,8 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
             soloPlayable: solo == true, selfPlay: c.int("selfPlay"), minPeople: c.int("minPeople"),
             totalTimeSeconds: c.number("totalTime") ?? c.text("totalTime").flatMap(Double.init),
             mileage: c.number("mileage") ?? c.number("totalMileage"),
-            averageRating: c.number("averageRating") ?? c.number("avgRating") ?? c.number("rating"))
+            averageRating: c.number("averageRating") ?? c.number("avgRating") ?? c.number("rating"),
+            ratingTotal: c.int("ratingTotal"))
     }
     public var clubLabel: String? { clubName ?? merchantName ?? categoryNames.first }
     private static func present(_ raw: String?) -> String? {
@@ -152,6 +153,8 @@ public struct HomeTopicFeedFacts: Equatable, Sendable {
     public let soloPlayable: Bool
     public let selfPlay: Int?, minPeople: Int?
     public let totalTimeSeconds: Double?, mileage: Double?, averageRating: Double?
+    /// How many ratings `averageRating` stands on; nil when not sent.
+    public let ratingTotal: Int?
 
     /// `★轻松漫游` / `★★电影剧情` / `★★★深度推理` from difficulty | tier | difficultyLevel, else from the subtitle.
     public var tierLabel: String? {
@@ -356,6 +359,8 @@ public struct TopicTicket: Decodable, Equatable, Identifiable {
     public let totalInventory: Int
     /// People who share one ticket (`teamSize`, else `maxPeople`; MP `topic-motion.js buyOptions`). Nil when omitted.
     public let teamSize: Int?
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public let registrants: [TopicRegistrant]
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: TopicKey.self)
@@ -366,6 +371,7 @@ public struct TopicTicket: Decodable, Equatable, Identifiable {
         endTime = c.text("endTime")
         meetingPoint = c.text("meetingPoint")
         refundRule = c.text("refundRule")
+        placeTime = PlaceTimeFields(lenient: decoder)
         price = c.money("price")
         remaining = c.int("remainingInventory").map { min(2147483647, max(0, $0)) }
         totalInventory = c.int("totalInventory") ?? 0
@@ -486,10 +492,13 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     /// R7-PC-B1-12: topic owner `memberId`, used only to match the marketing-consent offer
     /// (MP pages/topic/index/index.js:2083-2139 `consentOwnerId`; utils/marketing-consent-entry.js:24-41). Not shown.
     public let ownerMemberID: Int?
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public init(from decoder: Decoder) throws {
         publisherAuthoritySource = try? PublisherTopicAuthoritySource(from: decoder)
         let c = try decoder.container(keyedBy: TopicKey.self)
         ownerMemberID = c.int("memberId").flatMap { $0 > 0 ? $0 : nil }
+        placeTime = PlaceTimeFields(lenient: decoder)
         let categories: [TopicCategoryRecord] = try c.list("sysCategoryList")
         // core-green r3 run 13: a whitespace-only name is blank, as in TopicSummary (no empty category chip).
         categoryNames = categories.compactMap(\.categoryName).filter {

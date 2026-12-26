@@ -38,6 +38,10 @@ import UIKit
     /// Latest device speed in m/s (nil while CoreLocation reports it as unknown). Feeds the r17-L16 heads-up layer only.
     @Published private(set) var speed: Double?
     @Published private(set) var access: Access = .notDetermined
+    /// Reading, but no position for `PlayLocationFreshness.staleAfter`. Publishing it also redraws the screens, so an old
+    /// distance goes away when the signal does.
+    @Published private(set) var signalLost = false
+    private var signalTimer: Task<Void, Never>?
     /// True while a city orientation run is active: the only time tracking may continue in the background.
     private(set) var runActive = false
     private let tracker: SessionBackgroundLocationTracker
@@ -116,7 +120,7 @@ import UIKit
             self?.fix = nil   // r17 L23 / c7-P2-3: a lost authorization clears the old reading
             self?.detach()
         })
-        if !acquired { detach() }
+        if acquired { watchSignal() } else { detach() }
     }
 
     /// Ends the session: the run ended or the play screen left.
@@ -138,6 +142,18 @@ import UIKit
         if let listenerID { tracker.removeFixListener(listenerID) }
         listenerID = nil
         stopObservingRevocation?(); stopObservingRevocation = nil
+        signalTimer?.cancel(); signalTimer = nil
+        if signalLost { signalLost = false }
+    }
+
+    private func watchSignal() {
+        if signalLost { signalLost = false }
+        signalTimer?.cancel()
+        signalTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(PlayLocationFreshness.staleAfter + 1))
+            guard !Task.isCancelled else { return }
+            self?.signalLost = true
+        }
     }
 
     private func applicationBecameActive() {
@@ -160,6 +176,7 @@ import UIKit
             let next = Fix(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude,
                            accuracyMeters: location.horizontalAccuracy, measuredAt: location.timestamp)
             fix = next
+            watchSignal()
             speed = location.speed >= 0 ? location.speed : nil
             // Walked distance follows the team-trail rule: coarse fixes and standing jitter are not steps.
             guard location.horizontalAccuracy <= TeamWalkedTrail.maxAccuracyMeters else { continue }

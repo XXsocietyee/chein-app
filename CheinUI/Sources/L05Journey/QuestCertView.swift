@@ -366,12 +366,13 @@ struct QuestCertFinish: View {
         }
         .task { await loadRun() }
         .cheinHaptic(.success, trigger: keptCount)
-        .confirmationDialog(QuestCertCopy.keepAsk.text(lang), isPresented: $confirming, titleVisibility: .visible) {
-            Button(QuestCertCopy.keep.text(lang)) { save() }
-            Button(QuestCertCopy.cancel.text(lang), role: .cancel) {}
-        } message: {
-            Text(QuestCertCopy.onlyYou.text(lang))
-        }
+        .cheinActions(
+            QuestCertCopy.keepAsk.text(lang),
+            message: QuestCertCopy.onlyYou.text(lang),
+            isPresented: $confirming,
+            actions: [CheinPopupAction(QuestCertCopy.keep.text(lang)) { save() }],
+            cancel: QuestCertCopy.cancel.text(lang)
+        )
     }
 
     private func ready(_ run: QuestCertRun) -> some View {
@@ -463,7 +464,9 @@ struct QuestCertStubs: View {
     let seed: String
 
     @State private var pulled: UUID?
+    /// The stub the removal is about. It stays after the dialog closed: its title and choice are drawn until then.
     @State private var asking: QuestCertCard?
+    @State private var askShown = false
     @State private var showing: QuestCertShowTarget?
     @State private var seeded = false
     @Environment(\.l05) private var l05
@@ -491,20 +494,30 @@ struct QuestCertStubs: View {
         }
         .onChange(of: store.account) { _, _ in
             pulled = nil
+            askShown = false
             asking = nil
             showing = nil
         }
         .navigationDestination(item: $showing) { target in
             QuestCertShow(store: store, cardID: target.id, seed: target.seed)
         }
-        .confirmationDialog(asking.map { QuestCertCopy.removeAsk(label($0).title).text(lang) } ?? "",
-                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-                            titleVisibility: .visible, presenting: asking) { card in
-            Button(QuestCertCopy.remove.text(lang), role: .destructive) { remove(card) }
-            Button(QuestCertCopy.cancel.text(lang), role: .cancel) {}
-        } message: { _ in
-            Text(QuestCertCopy.removeDetail.text(lang))
-        }
+        .cheinActions(
+            asking.map { QuestCertCopy.removeAsk(label($0).title).text(lang) },
+            message: QuestCertCopy.removeDetail.text(lang),
+            isPresented: $askShown,
+            actions: removeActions,
+            cancel: QuestCertCopy.cancel.text(lang)
+        )
+    }
+
+    private var removeActions: [CheinPopupAction] {
+        guard let card = asking else { return [] }
+        return [CheinPopupAction(QuestCertCopy.remove.text(lang), role: .destructive) { remove(card) }]
+    }
+
+    private func ask(_ card: QuestCertCard) {
+        asking = card
+        askShown = true
     }
 
     @ViewBuilder private var content: some View {
@@ -594,7 +607,7 @@ struct QuestCertStubs: View {
                     HStack(spacing: 8) {
                         Button(QuestCertCopy.show.text(lang)) { showing = QuestCertShowTarget(id: card.id, seed: "") }
                             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                        Button { asking = card } label: {
+                        Button { ask(card) } label: {
                             Image(systemName: "trash")
                                 .font(.chein(.body, weight: .semibold))
                                 .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
@@ -618,7 +631,6 @@ struct QuestCertStubs: View {
     }
 
     private func remove(_ card: QuestCertCard) {
-        asking = nil
         Task {
             switch await store.remove(card) {
             case .done:
@@ -638,7 +650,7 @@ struct QuestCertStubs: View {
         guard let first = store.cards.first else { return }
         switch seed {
         case "pulled": pulled = first.id
-        case "delete": pulled = first.id; asking = first
+        case "delete": pulled = first.id; ask(first)
         case "link-open", "link-expired", "no-link", "link-new", "link-revoked": showing = QuestCertShowTarget(id: first.id, seed: seed)
         case "stubs", "many": pulled = nil
         default: pulled = first.id

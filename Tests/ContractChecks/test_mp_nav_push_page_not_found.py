@@ -18,7 +18,9 @@ class PushPageNotFoundTests(unittest.TestCase):
         # UI-3 (12-22): the old `route(payload, fallsBackHome:)` only parked the intent (no session is installed since
         # 12-16). The table keeps the rule: a retired collection detail opens its topic, anything else 首页; a City
         # notice that named its place opens that place and the 漫游 tab, never 首页.
-        self.assertIn('PushTapRouter.pageNotFoundIntent(page: trimmed)', s)
+        self.assertIn('guard let parsed = NotificationTapPage.parsed(raw) else { return CheinOpenRequest(page: home) }', s)
+        self.assertIn('return (text: trimmed, path: c.path, query: query)', s)
+        self.assertIn('PushTapRouter.pageNotFoundIntent(page: parsed.text)', s)
         self.assertIn('return CheinOpenRequest(page: home)', s)
         self.assertIn('if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty { return CheinOpenRequest(page: roam) }', s)
         self.assertIn('if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }', s)

@@ -38,6 +38,8 @@ import XCTest
     }
 }
 
+@MainActor private final class PhaseWrites { var count = 0 }
+
 @MainActor final class PlayKitSensorStageLifecycleTests: XCTestCase {
     private enum WaitFailure: Error { case timedOut }
     private func waitUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
@@ -133,6 +135,77 @@ import XCTest
         sensor.suspendAuthorization = false; stage.begin(active: true)
         try await waitUntil { sensor.streams.count == 1 && sensor.authorizationReturns == 2 }
         XCTAssertEqual(stage.phase, .calibrating); XCTAssertEqual(sensor.prepares, 2)
+    }
+    /// The server answers the failure report with a new version; the refusal stays on screen until the next start.
+    func testTheAnswerToAFailureReportKeepsTheRefusalOnScreen() async throws {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        sensor.authorizationError = .permissionDenied
+        let stage = PlayKitSensorStageModel(kind: .shout, segment: .object(["seconds": .integer(5)]), provider: sensor, revisionIdentity: "7:1")
+        stage.begin(active: true)
+        try await waitUntil { stage.phase == .interrupted }
+        stage.updateRevision("7:2", segment: .object(["seconds": .integer(5), "canSkip": .bool(true)]))
+        XCTAssertEqual(stage.phase, .interrupted); XCTAssertEqual(stage.issue, .permissionDenied)
+        sensor.authorizationError = nil
+        stage.begin(active: true)
+        XCTAssertNil(stage.issue)
+        stage.interrupt(.interrupted)
+        XCTAssertEqual(stage.issue, .interrupted)
+    }
+    func testTheDriftReportsAnswerDoesNotEndTheCompassRun() async throws {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        let stage = compass(sensor); defer { stage.interrupt(.interrupted) }
+        let same = PlayWireValue.object(["bearing": .integer(90), "holdSeconds": .integer(1), "canSkip": .bool(true)])
+        stage.begin(active: true); try await waitUntil { sensor.streams.count == 1 }
+        stage.reportsWhileRunning()
+        stage.updateRevision("7:2", segment: same)
+        XCTAssertEqual(stage.phase, .running)
+        // Only that one answer: any other new version still ends the run.
+        stage.updateRevision("7:3", segment: same)
+        XCTAssertEqual(stage.phase, .interrupted)
+    }
+    func testTheHandTurnedDialIsTheSameRunAndIsNeverAlignedByItself() async throws {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        let stage = compass(sensor); defer { stage.interrupt(.interrupted) }
+        stage.turnHand(to: 90)
+        XCTAssertFalse(stage.byHand)
+        stage.beginByHand(active: true)
+        XCTAssertTrue(stage.byHand); XCTAssertEqual(stage.handBearing, 320); XCTAssertEqual(sensor.prepares, 0)
+        try await waitUntil { stage.compass.heading != nil }
+        XCTAssertFalse(stage.compass.aligned); XCTAssertNil(stage.payload)
+        stage.turnHand(to: 80)
+        try await waitUntil { stage.phase == .measured }
+        XCTAssertEqual(stage.payload?["bearing"], .integer(80))
+        // The server's answer to the handed-in run is not an interruption.
+        stage.updateRevision("7:2", segment: .object(["bearing": .integer(90), "holdSeconds": .integer(1)]))
+        XCTAssertEqual(stage.phase, .idle); XCTAssertNil(stage.issue); XCTAssertFalse(stage.byHand)
+    }
+    func testOnlyTheCompassIsTurnedByHand() {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        for kind in [PlayKitScreenKind.ballShake, .quietHold, .shout] {
+            let stage = PlayKitSensorStageModel(kind: kind, segment: .object([:]), provider: sensor)
+            stage.beginByHand(active: true)
+            XCTAssertEqual(stage.phase, .idle, kind.rawValue); XCTAssertFalse(stage.byHand, kind.rawValue)
+        }
+        for issue in [PlayKitSensorError.permissionDenied, .sensorUnavailable, .missingSamples] {
+            XCTAssertTrue(NativeGameSensorKit.offersHand(after: issue), issue.rawValue)
+        }
+        for issue in [PlayKitSensorError.interrupted, .configurationUnavailable] {
+            XCTAssertFalse(NativeGameSensorKit.offersHand(after: issue), issue.rawValue)
+        }
+    }
+    /// A sample that leaves the phase as it is does not write it.
+    func testASampleDoesNotWriteAnUnchangedPhase() async throws {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        let stage = compass(sensor); defer { stage.interrupt(.interrupted) }
+        stage.begin(active: true)
+        try await waitUntil { sensor.streams.count == 1 && stage.phase == .running }
+        let writes = PhaseWrites()
+        withObservationTracking { _ = stage.phase } onChange: { MainActor.assumeIsolated { writes.count += 1 } }
+        sensor.heading(200, stream: 0)
+        try await waitUntil { stage.compass.heading != nil }
+        XCTAssertEqual(stage.phase, .running); XCTAssertEqual(writes.count, 0)
+        stage.interrupt(.interrupted)
+        XCTAssertEqual(writes.count, 1)
     }
     func testInactiveEntryAndSameRevisionDoNotStartOrResetAnAttempt() {
         let sensor = StageLifecycleSensor(); defer { sensor.finish() }

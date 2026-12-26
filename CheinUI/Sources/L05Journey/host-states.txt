@@ -18,3 +18,6 @@ journey-xmas@live
 p3-badge-wall@live
 p3-stamp-album@live
 p3-object-cards@live
+journey-report@unavailable
+journey-promo@unavailable
+journey-xmas-city@live

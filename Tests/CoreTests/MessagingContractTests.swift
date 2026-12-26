@@ -122,6 +122,20 @@ final class MessagingContractTests: XCTestCase {
         XCTAssertNil(actionOnly.topicID)
         XCTAssertNil(actionOnly.broadcastID)
     }
+    /// server-notices-1226 row 3: InAppNotifyChannel's team card names its team; follow-up and task number are kept (row 7).
+    func testTeamStatusCardNamesItsTeamAndReviewCardKeepsItsFollowUp() throws {
+        let team = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"teamStatus","teamTitle":"夜行队","statusText":"收到新的入队申请"}"#, fallbackTitle: "收到新的入队申请"))
+        XCTAssertEqual(team.kind, .generic)
+        XCTAssertEqual(team.title, "收到新的入队申请")
+        XCTAssertEqual(team.subtitle, "夜行队")
+        let own = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"teamStatus","sub":"Own line","teamTitle":"夜行队"}"#, fallbackTitle: "x"))
+        XCTAssertEqual(own.subtitle, "Own line")
+        let other = try XCTUnwrap(MessagingCard.parse(#"{"title":"T","teamTitle":"夜行队"}"#, fallbackTitle: nil))
+        XCTAssertNil(other.subtitle)
+        let review = try XCTUnwrap(MessagingCard.parse(#"{"title":"审核未通过","sub":"s","result":{"taskId":77,"followUp":"请通过客服提供审核任务编号补充材料。"}}"#, fallbackTitle: nil))
+        XCTAssertEqual(review.result?.taskID, "77")
+        XCTAssertEqual(review.result?.followUp, "请通过客服提供审核任务编号补充材料。")
+    }
     func testBroadcastClickUsesTheInAppCardId() throws {
         let card = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"generic","bcId":"91","title":"Notice"}"#, fallbackTitle: nil))
         XCTAssertEqual(card.broadcastID, 91)
@@ -284,5 +298,94 @@ final class MessagingContractTests: XCTestCase {
             let empty = try row("\"type\":\(type)")
             XCTAssertNil(line(empty)); XCTAssertNil(line(empty, .en))
         }
+    }
+
+    // MARK: 12-26 requests: message requests (#1429 wish 1)
+
+    /// The list row and the page carry `dmRequest {role, status}` (chengyin `ImServiceImpl` :186, :505). Only
+    /// RECIPIENT + PENDING goes under 消息请求; a declined one still gets 接受; the requester waits; null or another
+    /// shape is no request and never drops the row.
+    func testTheMessageRequestOfARowAndAPageIsReadAsTheServerSendsIt() throws {
+        let incoming = try decode(MessagingConversation.self, #"{"conversationId":5,"type":1,"dmRequest":{"requestId":9,"conversationId":5,"role":"RECIPIENT","status":"PENDING","createTime":"2026-12-26 08:00:00"}}"#)
+        XCTAssertEqual(incoming.dmRequest, MessagingDMRequest(role: "RECIPIENT", status: "PENDING"))
+        XCTAssertEqual(incoming.dmRequest?.state, .incoming)
+        XCTAssertEqual(incoming.dmRequest?.isIncomingPending, true)
+        let declined = MessagingDMRequest(role: "RECIPIENT", status: "DECLINED")
+        XCTAssertEqual(declined.state, .incoming)
+        XCTAssertFalse(declined.isIncomingPending)
+        XCTAssertEqual(MessagingDMRequest(role: "REQUESTER", status: "PENDING").state, .waiting)
+        XCTAssertEqual(MessagingDMRequest(role: "RECIPIENT", status: "ACCEPTED").state, MessagingDMRequest.State.none)
+        XCTAssertNil(try decode(MessagingConversation.self, #"{"conversationId":5,"dmRequest":null}"#).dmRequest)
+        let odd = try decode(MessagingConversation.self, #"{"conversationId":5,"unread":2,"dmRequest":"PENDING"}"#)
+        XCTAssertNil(odd.dmRequest)
+        XCTAssertEqual(odd.unread, 2)
+
+        let page = try decode(MessagingPage.self, #"{"list":[],"hasMore":false,"dmRequest":{"role":"REQUESTER","status":"PENDING"}}"#)
+        XCTAssertTrue(page.carriesDMRequest)
+        XCTAssertEqual(page.dmRequest?.state, .waiting)
+        let none = try decode(MessagingPage.self, #"{"list":[],"hasMore":false,"dmRequest":null}"#)
+        XCTAssertTrue(none.carriesDMRequest)
+        XCTAssertNil(none.dmRequest)
+        let older = try decode(MessagingPage.self, #"{"list":[],"hasMore":false}"#)
+        XCTAssertFalse(older.carriesDMRequest)
+    }
+
+    /// 接受 / 拒绝 send the one form field the server reads (`conversation_id`) and admission takes exactly that form.
+    func testTheDecisionIsOneFormRequestTheReleaseGatesAdmit() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        TestHostOnlyRouteAdmission.testHostActive = false
+        for accept in [true, false] {
+            let request = try XCTUnwrap(IMDMRequestDecision.request(baseURL: base, conversationID: 5, accept: accept, token: "synthetic-token"))
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path.hasSuffix(accept ? "/api/im/dm/request/accept" : "/api/im/dm/request/decline"), true)
+            let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+            XCTAssertTrue(body.contains("name=\"conversation_id\"\r\n\r\n5\r\n"))
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(request, baseURL: base))
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request))
+            // No token, another field, a second field, a JSON body, or a query: refused.
+            var guest = request
+            guest.setValue(nil, forHTTPHeaderField: "Authorization")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(guest, baseURL: base))
+            let path = accept ? IMDMRequestDecision.acceptPath : IMDMRequestDecision.declinePath
+            let other = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent(path), fields: ["conversation_id": "5", "box": "x"], token: "synthetic-token")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(other, baseURL: base))
+            let renamed = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent(path), fields: ["conversationId": "5"], token: "synthetic-token")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(renamed, baseURL: base))
+            let zero = try AuthRequestBuilder.makeFormRequest(url: base.appendingPathComponent(path), fields: ["conversation_id": "0"], token: "synthetic-token")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(zero, baseURL: base))
+            var json = request
+            json.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            json.httpBody = Data(#"{"conversation_id":5}"#.utf8)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(json, baseURL: base))
+            var query = request
+            query.url = URL(string: base.appendingPathComponent(path).absoluteString + "?conversation_id=5")
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base))
+        }
+        XCTAssertNil(IMDMRequestDecision.request(baseURL: base, conversationID: 0, accept: true, token: "synthetic-token"))
+        // The list of requests itself (`dm/requests`) and the permission check are not opened by this.
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/im/dm/requests", method: "POST"))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/im/dm/permission", method: "POST"))
+    }
+
+    /// The four results: code 200 is done; a refusal keeps its code and sentence; the server's own failure, HTTP 5xx,
+    /// no body or an unreadable one is not confirmed; 401 in either place is signed out.
+    func testTheDecisionAnswerHasFourResults() {
+        func answer(_ json: String, _ status: Int = 200) -> MessagingDMRequestAnswer {
+            IMDMRequestDecision.answer(data: Data(json.utf8), status: status)
+        }
+        XCTAssertEqual(answer(#"{"code":200,"msg":"操作成功","data":null}"#), .done)
+        XCTAssertEqual(answer(#"{"code":404,"msg":"消息请求不存在","errorCode":"IM_DM_REQUEST_NOT_FOUND"}"#),
+                       .refused(errorCode: "IM_DM_REQUEST_NOT_FOUND", message: "消息请求不存在"))
+        XCTAssertEqual(answer(#"{"code":409,"msg":"已接受的会话不能再拒绝，可以拉黑或删除会话","errorCode":"IM_DM_REQUEST_FORBIDDEN"}"#),
+                       .refused(errorCode: "IM_DM_REQUEST_FORBIDDEN", message: "已接受的会话不能再拒绝，可以拉黑或删除会话"))
+        XCTAssertEqual(answer(#"{"code":500,"msg":"操作失败，请稍后重试"}"#), .notConfirmed)
+        XCTAssertEqual(answer(#"{"code":400,"msg":"x","errorCode":"INTERNAL_ERROR"}"#), .notConfirmed)
+        XCTAssertEqual(answer(#"{"code":400,"msg":"x","retryable":true}"#), .notConfirmed)
+        XCTAssertEqual(answer(#"{"code":401,"msg":"请先登录","errorCode":"IM_LOGIN_REQUIRED"}"#), .signedOut)
+        XCTAssertEqual(answer("", 401), .signedOut)
+        XCTAssertEqual(answer("", 502), .notConfirmed)
+        XCTAssertEqual(answer("<html>"), .notConfirmed)
+        XCTAssertEqual(answer(#"{"msg":"no code"}"#), .notConfirmed)
+        XCTAssertEqual(answer(#"{"code":403,"msg":"forbidden"}"#, 403), .refused(errorCode: nil, message: "forbidden"))
     }
 }

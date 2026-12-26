@@ -86,12 +86,10 @@ public struct PlayToolsAndLeadSheetView: View {
     public var leadUnlockReady = true
     public var leadTicketScan: AnyView? = nil
     public var leadGroupCodeDestination: (() -> AnyView)? = nil
-    @State private var confirmCall = false
     @State private var broadcastAsk = false
     @State private var broadcastText = ""
     @State private var broadcastBusy = false
     @State private var broadcastNote: String?
-    @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -198,7 +196,7 @@ public struct PlayToolsAndLeadSheetView: View {
         NavigationStack {
             Form {
                 leadSection
-                contactSection
+                if let contact { PlayToolsContactSection(contact: contact) }
                 if let recordsDestination {
                     Section {
                         NavigationLink { recordsDestination() } label: {
@@ -508,7 +506,6 @@ public struct PlayToolsAndLeadSheetView: View {
                 if let broadcastNote {
                     Text(verbatim: broadcastNote).font(.footnote).foregroundStyle(.secondary)
                         .cyTextSwap(value: broadcastNote)
-                        .cyFeedback(.success, trigger: broadcastNote)
                 }
             }
             .cyShimmer(active: broadcastBusy)
@@ -531,42 +528,11 @@ public struct PlayToolsAndLeadSheetView: View {
         broadcastBusy = true
         Task {
             let note = await onTeamBroadcast(text)
+            // The line can be a refusal too, so it is read out and gets no success haptic.
             broadcastNote = note
             broadcastBusy = false
+            AccessibilityNotification.Announcement(note).post()
         }
-    }
-
-    /// MP `callPlayContact`: confirm with the name (else 商家 / 主办), then dial; no number on screen.
-    @ViewBuilder private var contactSection: some View {
-        if let contact {
-            Section {
-                Button { confirmCall = true } label: {
-                    Label(LocalizedStringKey(contact.merchant ? "playTools.contact.merchant" : "playTools.contact.host"), systemImage: "phone")
-                }
-                .accessibilityIdentifier("playTools.contact")
-            }
-            // G11: the call confirm is a sheet with pinned buttons (was a system alert); same copy.
-            .modifier(PlayResolvedConfirmSheet(
-                isPresented: $confirmCall,
-                title: appLocalized("playTools.contact.prompt \(contactCallee(contact))", locale: locale),
-                confirmTitle: appLocalized("playTools.contact.call", locale: locale),
-                cancelTitle: appLocalized("playx.cancel", locale: locale),
-                isDestructive: false,
-                identifier: "playTools.contact.call",
-                onConfirm: { dial(contact) }
-            ))
-        }
-    }
-
-    private func contactCallee(_ contact: PlayContact) -> String {
-        if !contact.name.isEmpty { return contact.name }
-        return appLocalized(contact.merchant ? "playTools.contact.merchantName" : "playTools.contact.hostName", locale: locale)
-    }
-
-    private func dial(_ contact: PlayContact) {
-        let digits = contact.phone.filter { $0.isNumber || $0 == "+" }
-        guard !digits.isEmpty, let url = URL(string: "tel:" + digits) else { return }
-        openURL(url)
     }
 
     @ViewBuilder private var leadSection: some View {
@@ -832,5 +798,44 @@ public struct PlayToolsRights: Equatable {
     public init(total: Int, redeemed: Int) {
         self.total = total
         self.redeemed = redeemed
+    }
+}
+
+/// MP `callPlayContact`: confirm with the name (else 商家 / 主办), then dial; no number on screen. Its own view, so the
+/// live play page's tools show the same row.
+struct PlayToolsContactSection: View {
+    let contact: PlayContact
+    @State private var confirmCall = false
+    @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Section {
+            Button { confirmCall = true } label: {
+                Label(LocalizedStringKey(contact.merchant ? "playTools.contact.merchant" : "playTools.contact.host"), systemImage: "phone")
+            }
+            .accessibilityIdentifier("playTools.contact")
+        }
+        // G11: the call confirm is a sheet with pinned buttons (was a system alert); same copy.
+        .modifier(PlayResolvedConfirmSheet(
+            isPresented: $confirmCall,
+            title: appLocalized("playTools.contact.prompt \(contactCallee(contact))", locale: locale),
+            confirmTitle: appLocalized("playTools.contact.call", locale: locale),
+            cancelTitle: appLocalized("playx.cancel", locale: locale),
+            isDestructive: false,
+            identifier: "playTools.contact.call",
+            onConfirm: { dial(contact) }
+        ))
+    }
+
+    private func contactCallee(_ contact: PlayContact) -> String {
+        if !contact.name.isEmpty { return contact.name }
+        return appLocalized(contact.merchant ? "playTools.contact.merchantName" : "playTools.contact.hostName", locale: locale)
+    }
+
+    private func dial(_ contact: PlayContact) {
+        let digits = contact.phone.filter { $0.isNumber || $0 == "+" }
+        guard !digits.isEmpty, let url = URL(string: "tel:" + digits) else { return }
+        openURL(url)
     }
 }

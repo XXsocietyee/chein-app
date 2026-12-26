@@ -29,6 +29,8 @@ final class L18PublishLive: L18PublishData {
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
     /// 编辑活动: the event as it was read, by id, and a save whose answer never came.
     var l18ActivityEdits: [Int: L18ActivityEdit] = [:]
+    /// `clubEventTimezone`, read as the club series page reads it.
+    lazy var l18TimeFlags: ClubLoopFlags? = session.map { (owner: AppSession) -> ClubLoopFlags in ClubLoopFlags(session: owner) }
 
     /// 创建玩法: one template per editor visit, written to `api/template/draft` / `api/template/publish`.
     lazy var l18TemplateSaver = L18TemplateSaver(
@@ -53,6 +55,12 @@ final class L18PublishLive: L18PublishData {
     var l18SignedIn: Bool { session?.isSignedIn ?? false }
 
     var l18StorefrontCountry: String? { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
+
+    /// The server's `clubEventTimezone` switch: only then do the times mean the place's and the zone go out.
+    func l18PlaceTimes() async -> Bool {
+        guard let flags = l18TimeFlags else { return false }
+        return await flags.isOn(.clubEventTimezone)
+    }
 
     func l18ActivityAccess() async -> L18PublishAccess {
         guard let session, session.isSignedIn else { return .signedOut }
@@ -150,7 +158,7 @@ final class L18PublishLive: L18PublishData {
             // Latitude / longitude exactly as MapKit gave them; the country is the placemark's ISO code (or nil).
             let places: [L18PublishPlace] = rows.map {
                 L18PublishPlace(name: $0.place.name, address: $0.place.address, latitude: $0.place.latitude,
-                                longitude: $0.place.longitude, countryCode: $0.countryCode)
+                                longitude: $0.place.longitude, countryCode: $0.countryCode, timeZone: $0.timeZone)
             }
             return places.isEmpty ? .empty : .loaded(places)
         } catch let error as MKError where error.code == .placemarkNotFound {
@@ -176,18 +184,23 @@ final class L18PublishLive: L18PublishData {
             wire.place = try? PublishingPlace(id: "\(latitude):\(longitude)", name: place.name, address: place.address,
                                               latitude: latitude, longitude: longitude)
         }
-        wire.start = draft.start
-        wire.end = draft.end
+        // Times picked at the place go out as China time with the zone; without a zone, as today.
+        let zone: TimeZone? = CheinPlaceTime.zone(draft.timeZone)
+        func sent(_ wall: String) -> String { zone.flatMap { CheinPlaceTime.chinaWall(wall, at: $0) } ?? wall }
+        wire.start = sent(draft.start)
+        wire.end = sent(draft.end)
+        wire.timezone = zone?.identifier
         wire.playTemplateID = draft.templateID.flatMap { AuthoringPlayTemplateID(rawValue: $0) }
         wire.categoryIDs = draft.categoryIDs
         wire.collaboratorMemberIDs = draft.collaboratorIDs
+        let (start, end): (String, String) = (wire.start, wire.end)
         wire.tickets = draft.tickets.map { (row: L18ActivityTicket) -> ActivityPublishTicket in
             var ticket = ActivityPublishTicket()
             ticket.name = row.name
             ticket.price = row.price
             ticket.stock = row.stock
-            ticket.start = draft.start
-            ticket.end = draft.end
+            ticket.start = start
+            ticket.end = end
             return ticket
         }
         return wire
@@ -267,7 +280,8 @@ extension L18PublishLive {
         do {
             let source: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
             guard ActivityEditingTicket.isComplete(source) else { return .failed }
-            let seed: L18ActivitySeed = Self.l18ActivitySeed(source)
+            let placeTimes: Bool = await l18PlaceTimes()
+            let seed: L18ActivitySeed = Self.l18ActivitySeed(source, placeTimes: placeTimes)
             l18ActivityEdits[id] = L18ActivityEdit(source: source, seed: seed.draft)
             return .loaded(seed)
         } catch {
@@ -291,7 +305,7 @@ extension L18PublishLive {
         var requestID: String = "activity-edit-" + UUID().uuidString.lowercased()
         // The same form after a lost answer is the same request; a changed form is a new one.
         let again: Bool = edit.lost.map { $0.draft.inputs == wire.inputs && $0.draft.tickets == wire.tickets
-            && $0.draft.collaborators == wire.collaborators } ?? false
+            && $0.draft.collaborators == wire.collaborators && $0.draft.timezone == wire.timezone } ?? false
         if again, let lost = edit.lost { wire = lost.draft; requestID = lost.requestID }
         do {
             let outcome: PublishingWriteOutcome = try await editing.service.save(wire, requestID: requestID, again: again, session: editing.session)
@@ -321,9 +335,16 @@ extension L18PublishLive {
         }
     }
 
-    /// The form of an event as `api/activity/info` sends it (mini-program `applyExistingActivity`).
-    static func l18ActivitySeed(_ source: ActivityEditingSnapshot) -> L18ActivitySeed {
+    /// The form of an event as `api/activity/info` sends it (mini-program `applyExistingActivity`). With `placeTimes`
+    /// and the event's own `timezone`, the times are the place's (from `startAtUtc` / `endAtUtc`, else the China text).
+    static func l18ActivitySeed(_ source: ActivityEditingSnapshot, placeTimes: Bool = false) -> L18ActivitySeed {
         func trimmed(_ value: String?) -> String { (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        let zone: String? = placeTimes ? CheinPlaceTime.zone(source.raw["timezone"]?.text)?.identifier : nil
+        func wall(_ field: ActivityEditingField, utc: String) -> String {
+            let text: String = source.text(field)
+            let shown: String = zone.flatMap { CheinPlaceTime.wallText(utc: source.raw[utc]?.text, chinaText: text, timezone: $0) } ?? text
+            return String((ProjectEditValidation.dateTime(shown) ?? "").prefix(16))
+        }
         func option(_ row: ProjectEditJSON, id: String, name: String) -> L18PublishOption? {
             guard let row = row.object, let value = row[id]?.integer, value > 0 else { return nil }
             return L18PublishOption(id: value, name: trimmed(row[name]?.text))
@@ -340,16 +361,17 @@ extension L18PublishLive {
         let placeName: String = source.text(.addressName)
         let place: L18PublishPlace? = placeName.isEmpty ? nil : L18PublishPlace(
             name: placeName, address: source.text(.address),
-            latitude: Double(source.text(.latitude)), longitude: Double(source.text(.longitude)))
-        let draft = L18ActivityDraft(
+            latitude: Double(source.text(.latitude)), longitude: Double(source.text(.longitude)), timeZone: zone)
+        var draft = L18ActivityDraft(
             name: source.text(.name), about: source.text(.description), placeName: placeName,
-            start: String((ProjectEditValidation.dateTime(source.text(.startDate)) ?? "").prefix(16)),
-            end: String((ProjectEditValidation.dateTime(source.text(.endDate)) ?? "").prefix(16)),
+            start: wall(.startDate, utc: "startAtUtc"),
+            end: wall(.endDate, utc: "endAtUtc"),
             categoryIDs: categoryIDs, templateID: templateID, collaboratorIDs: partners.map(\.id),
             tickets: ActivityEditingTicket.list(source).map {
                 L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock, serverID: $0.id)
             },
             coverURL: cover.isEmpty ? nil : cover, place: place)
+        draft.timeZone = zone
         return L18ActivitySeed(draft: draft, categories: categories,
                                template: templateID.map { L18PublishOption(id: $0, name: trimmed(source.raw["templateName"]?.text)) },
                                collaborators: partners, locked: source.timeLocationLocked)
@@ -375,15 +397,23 @@ extension L18PublishLive {
             wire.set(.latitude, place.latitude.map { String($0) } ?? "")
             wire.set(.longitude, place.longitude.map { String($0) } ?? "")
         }
-        if form.start != seed.start { wire.set(.startDate, ProjectEditValidation.dateTime(form.start) ?? form.start) }
-        if form.end != seed.end { wire.set(.endDate, ProjectEditValidation.dateTime(form.end) ?? form.end) }
+        // Times picked at the place go out as China time with the zone. A new zone keeps the clock and moves the moment.
+        let zone: TimeZone? = CheinPlaceTime.zone(form.timeZone)
+        func sent(_ wall: String) -> String {
+            let china: String = zone.flatMap { CheinPlaceTime.chinaWall(wall, at: $0) } ?? wall
+            return ProjectEditValidation.dateTime(china) ?? china
+        }
+        let rezoned: Bool = zone != nil && form.timeZone != seed.timeZone
+        if form.start != seed.start || rezoned { wire.set(.startDate, sent(form.start)) }
+        if form.end != seed.end || rezoned { wire.set(.endDate, sent(form.end)) }
+        wire.timezone = zone?.identifier
         if Set(form.categoryIDs) != Set(seed.categoryIDs) {
             wire.set(.categoryIds, form.categoryIDs.map(String.init).joined(separator: ","))
         }
         if form.templateID != seed.templateID { wire.set(.templateId, form.templateID.map(String.init) ?? "") }
         let kept: [Int: ActivityEditingTicket] = Dictionary(
             ActivityEditingTicket.list(source).compactMap { ticket in ticket.id.map { ($0, ticket) } }, uniquingKeysWith: { first, _ in first })
-        if form.tickets != seed.tickets || form.start != seed.start || form.end != seed.end {
+        if form.tickets != seed.tickets || form.start != seed.start || form.end != seed.end || rezoned {
             wire.tickets = form.tickets.map { row in
                 ActivityEditingTicket(id: row.serverID, name: row.name, price: row.price, stock: row.stock,
                                       note: row.serverID.flatMap { kept[$0]?.note } ?? "")

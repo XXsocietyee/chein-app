@@ -9,15 +9,15 @@ import CheinAssets
 // - L16DotStatus    `.r5-badge` status as a coloured dot + word, inline in a subtitle line
 // - L16Ticks        `P.c7.ticks` segmented progress
 // - L16Bar          `.g5-bar` 6 pt accent bar
-// - L16ListCard     `.r5-list` grouped card (26 pt radius) with 18 pt row inset and hairlines
+// - L16ListCard     `.r5-list` grouped card (20 pt radius) with 18 pt row inset and hairlines
 // - L16GroupTitle   `.r5-gt` small grey group title above a list
 // - L16SecHeader    `.r5-sec` 22 pt bold section title with an optional trailing link + chevron
 // - L16TintTile     `.r5-im.ic` 44 pt tinted icon tile
 // - L16SealTile     `.r5-seal` seal / gold / jade / off variants
 
 enum L16Metric {
-    /// `.r5-list { border-radius: 26px }`.
-    static let listRadius: CGFloat = CheinRadius.l - CheinRadius.xs / 4
+    /// `.r5-list`, `.r5-card`, `.group`: one 20 pt radius (the forms file, loaded last, sets it over the 26 of the kit).
+    static let listRadius: CGFloat = CheinRadius.card
     /// `.r5-item { padding: 12px 18px }`.
     static let rowInset: CGFloat = CheinSpace.side + CheinRadius.xs / 4
     /// `.r5-item { min-height: 68px }`.
@@ -65,6 +65,8 @@ struct L16PillTabs: View {
     @Namespace private var thumb
     @State private var taps = 0
 
+    private var reach: CGFloat { (CheinHit.minimum - L16Metric.segHeight) / 2 + L16Metric.segInset }
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { i in
@@ -90,7 +92,10 @@ struct L16PillTabs: View {
                                     .matchedGeometryEffect(id: "l16-pill-thumb", in: thumb)
                             }
                         }
+                        // The drawn segment is 32 pt high; the target reaches 44 pt, upwards and downwards only.
+                        .padding(.vertical, reach)
                         .contentShape(Rectangle())
+                        .padding(.vertical, -reach)
                 }
                 .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? [.isSelected, .isButton] : .isButton)
@@ -111,7 +116,8 @@ struct L16Kicker: View {
     var body: some View {
         Group {
             if let action {
-                Button(action: action) { label }
+                // The drawn line is 20 pt high; the target reaches 44 pt.
+                Button(action: action) { label.contentShape(Rectangle().inset(by: -CheinRadius.s)) }
                     .buttonStyle(L16Press())
             } else {
                 label
@@ -143,7 +149,8 @@ struct L16BigNumber: View {
                 .kerning(-2)
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                // A seven-figure number at the largest text size on a 320 pt screen still shows every digit.
+                .minimumScaleFactor(0.3)
                 .contentTransition(.numericText())
             if let unit {
                 Text(unit)
@@ -169,6 +176,9 @@ struct L16StatGrid: View {
     let stats: [L16Stat]
     var size: CGFloat = 30
     var action: ((Int) -> Void)?
+    /// Which columns open something; the others are plain figures. After `action`, and callers name
+    /// `action:`, because Swift 5 gives a trailing closure to the last one.
+    var opens: (Int) -> Bool = { _ in true }
     @Environment(\.dynamicTypeSize) private var typeSize
     /// How much the text size grows a `.title` figure and a `.subheadline` unit, so the shared size fits what is drawn.
     @ScaledMetric(relativeTo: .title) private var figureScale: CGFloat = 1
@@ -202,8 +212,8 @@ struct L16StatGrid: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))) {
             ForEach(stats.indices, id: \.self) { i in
-                if let action {
-                    Button { action(i) } label: { cell(stats[i]) }
+                if let action, opens(i) {
+                    Button { action(i) } label: { cell(stats[i]).contentShape(Rectangle()) }
                         .buttonStyle(L16Press())
                 } else {
                     cell(stats[i])
@@ -348,9 +358,45 @@ struct L16GroupTitle: View {
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs + CheinRadius.xs / 4)
+            // `margin: 30px 36px 8px`: over the rows' text edge.
+            .padding(.horizontal, CheinSpace.side * 2 + CheinRadius.xs / 2)
             .padding(.top, CheinSpace.side)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// `R.kv`: name and value rows in one card (15 pt, the value medium), hairlines between; a value may take two lines.
+struct L16KVCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let rows: [(name: String, value: String)]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { i in
+                if i > 0 { L16Hairline() }
+                // At the accessibility sizes name and value stack, so neither is squeezed.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))) {
+                    Text(rows[i].name)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                    Text(rows[i].value)
+                        .font(.chein(.subhead, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+                }
+                .padding(.horizontal, L16Metric.rowInset)
+                .padding(.vertical, CheinSpace.bannerInset)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: L16Metric.listRadius, style: .continuous))
     }
 }
 
@@ -418,7 +464,12 @@ struct L16BadgeSeal: View {
     var rotation: Double = 0
 
     var body: some View {
-        if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
+        if let pin = badge.pin {
+            // The badge's own pin, as on the badge wall (the mini-program ignores the server's picture for these).
+            CheinPicture(pin, mode: .fit)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
             CheinRemotePicture(url: url, mode: .fit) { _ in seal }
                 .frame(width: size, height: size)
                 .saturation(badge.locked ? 0 : 1)

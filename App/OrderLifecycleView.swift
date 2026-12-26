@@ -347,6 +347,8 @@ import SwiftUI
 
     /// The owner's start (and end) in the app's language; nil when the order carries no readable time.
     private func whenText(_ detail: OrderLifecycleDetail) -> String? {
+        if let placed = OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate,
+                                                 detail.placeTime, locale: locale) { return placed }
         guard let start = civil(detail.ownerStartDate) else { return nil }
         guard let end = civil(detail.ownerEndDate), end != start else { return start }
         return start + " – " + end
@@ -377,7 +379,7 @@ import SwiftUI
         let free = detail.payableAmount == .zero
         return CYGroupedSectionCard(LocalizedStringKey(free ? "profile.orderP2.supportSection.free" : "profile.orderP2.supportSection")) {
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                if let deadline = civil(detail.refundDeadline) {
+                if let deadline = refundDeadline(detail) {
                     Text("orderLifecycle.refund.deadline") + Text(verbatim: " " + deadline)
                 } else {
                     Text("pp10.orderinfo.refundPolicy.default")
@@ -471,7 +473,7 @@ import SwiftUI
                     Text(verbatim: c.tr(payout.hint)).cyText(.caption).foregroundStyle(CYDS.Tone.text2)
                 }
                 OrderLifecycleField(label: "orderLifecycle.refund.reason", value: detail.refundReason)
-                OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: civil(detail.refundDeadline) ?? present(detail.refundDeadline))
+                OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: refundDeadline(detail) ?? present(detail.refundDeadline))
                 if let amount = detail.refundApplication?.amount {
                     LabeledContent("orderLifecycle.refund.amount") {
                         Text(verbatim: OrderProgressMoney.yuan(amount, locale: locale)).monospacedDigit()
@@ -653,6 +655,12 @@ import SwiftUI
         return shown
     }
 
+    /// The refund deadline at the event's place when the server sends its zone and `refundDeadlineUtc`; else Beijing.
+    private func refundDeadline(_ detail: OrderLifecycleDetail) -> String? {
+        OrderPlaceTime.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: locale)
+            ?? civil(detail.refundDeadline)
+    }
+
     private func progressSteps(_ detail: OrderLifecycleDetail) -> [OrderProgressStep] {
         let state = detail.summary().state
         func step(_ id: String, _ title: Text, _ raw: String?, _ done: Bool) -> OrderProgressStep {
@@ -675,6 +683,9 @@ import SwiftUI
                 ? Text("play.prep.start")
                 : Text("profile.orderParity.timeline.firstScan")
             rows.append(step("first_scan", scanTitle, detail.firstSuccessfulScanAt, true))
+        } else if OrderInAppRepayPolicy.isSelfPlayPass(detail.purchaseKind), civil(detail.playStartedAt) != nil {
+            // QA-584: started with one tap; `playStartedAt` is the newest run's start, so the step shows no time.
+            rows.append(step("play_started", Text("play.prep.start"), nil, true))
         }
         if state == .refunding || state == .refunded {
             let refundTime = present(detail.refundApplication?.payoutTime) ?? present(detail.refundApplication?.updateTime)
@@ -809,7 +820,9 @@ struct OrderLifecycleField: View {
                             .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
                         }
                         OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
-                        OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
+                        OrderLifecycleField(label: "orderLifecycle.refund.deadline",
+                                            value: OrderPlaceTime.wallText(review.detail.refundDeadline, utc: review.detail.placeTime.refundDeadlineUtc,
+                                                                          review.detail.placeTime) ?? review.detail.refundDeadline)
                     }
                 }
                 .padding(.vertical, CYDS.Space.x4)

@@ -33,6 +33,8 @@ enum OrientScoreReadIssue: Equatable {
     @Published private(set) var readIssue: OrientScoreReadIssue = .offline
     /// More than one round was listed, so 「选择其他对局」 is offered on a loaded score.
     @Published private(set) var canChooseOther = false
+    /// A later read got no answer: the score read before stays on the page, with one line above it.
+    @Published private(set) var rereadFailed = false
     /// Returns the chosen round's score, the rounds to choose from, or nothing.
     private let loader: (Int?) async throws -> OrientScoreLoad
     private var chosenSessionID: Int?
@@ -79,37 +81,68 @@ enum OrientScoreReadIssue: Equatable {
         choices = nil
         needsSignIn = false
         readIssue = .offline
+        rereadFailed = false
         do {
             let result = try await loader(chosenSessionID)
             guard stamp == generation else { return }
-            switch result {
-            case .score(let score):
-                loadedScore = score
-                readyFacts = OrientScorePage.facts(from: score)
-                state = .ready(OrientScorePresentation.summary(from: score))
-            case .choose(let rounds):
-                chosenSessionID = nil
-                canChooseOther = true
-                choices = rounds
-                readyFacts = nil
-                state = .empty
-            case .none:
-                readyFacts = nil
-                state = .empty
-            }
+            show(result)
         } catch is CancellationError {
             return
         } catch {
             guard stamp == generation else { return }
-            let issue = Self.readIssue(for: error)
-            readIssue = issue
-            needsSignIn = issue == .signIn
-            if issue == .missingRound {
-                readyFacts = nil
-                state = .empty
-            } else {
-                state = OrientScorePresentation.failure(for: error)
-            }
+            show(error)
+        }
+    }
+
+    /// Reads the round on the page again without taking it away: 刷新计分, a pull, the way back, and after a sent
+    /// sync, settlement or appeal. Without an answer the score stays; a refusal by the server replaces it.
+    func refresh() async {
+        guard loadedScore != nil, case .ready = state else { await load(); return }
+        generation += 1
+        let stamp = generation
+        do {
+            let result = try await loader(chosenSessionID)
+            guard stamp == generation else { return }
+            rereadFailed = false
+            show(result)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard stamp == generation, (error as? URLError)?.code != .cancelled else { return }
+            if Self.readIssue(for: error) == .offline { rereadFailed = true } else { rereadFailed = false; show(error) }
+        }
+    }
+
+    private func show(_ result: OrientScoreLoad) {
+        switch result {
+        case .score(let score):
+            loadedScore = score
+            readyFacts = OrientScorePage.facts(from: score)
+            state = .ready(OrientScorePresentation.summary(from: score))
+        case .choose(let rounds):
+            chosenSessionID = nil
+            canChooseOther = true
+            choices = rounds
+            loadedScore = nil
+            readyFacts = nil
+            state = .empty
+        case .none:
+            loadedScore = nil
+            readyFacts = nil
+            state = .empty
+        }
+    }
+
+    private func show(_ error: Error) {
+        let issue = Self.readIssue(for: error)
+        readIssue = issue
+        needsSignIn = issue == .signIn
+        loadedScore = nil
+        if issue == .missingRound {
+            readyFacts = nil
+            state = .empty
+        } else {
+            state = OrientScorePresentation.failure(for: error)
         }
     }
 
@@ -138,6 +171,7 @@ enum OrientScoreReadIssue: Equatable {
     @StateObject private var model: OrientScoreModel
     @Environment(\.orientScoreSession) private var orientScoreSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
     /// PLY-25-2: lives above the ready content so a pending write survives a reload.
     @StateObject private var settlement = OrientScoreSettlementModel()
 
@@ -162,15 +196,22 @@ enum OrientScoreReadIssue: Equatable {
         // vf-member: MP cy-page-title 本局计分 is the large left title under the bare cy-nav-bar.
         .cyLargePageTitle("orientScore.title")
         .task {
-            let reader = model
-            settlement.reload = { [weak reader] in await reader?.load() }
-            await model.load()
+            let reader = model, writes = settlement, session = orientScoreSession
+            settlement.reload = { @MainActor [weak reader, weak writes, weak session] in
+                guard let reader else { return }
+                await reader.refresh()
+                // An unchanged score fires no `onChange`; a pending write is still looked up after each read.
+                writes?.attach(session: session, score: reader.loadedScore)
+            }
+            await reread()
         }
-        .cyRefreshable { await model.load() }
+        .cyRefreshable { await reread() }
         .onChange(of: model.loadedScore) { _, score in
             settlement.attach(session: orientScoreSession, score: score)
         }
     }
+
+    private func reread() async { await settlement.reload() }
 
     @ViewBuilder private var content: some View {
         switch model.page.phase {
@@ -200,6 +241,14 @@ enum OrientScoreReadIssue: Equatable {
                          actionIdentifier: "orientScore.retry") { Task { await model.load() } }
         case .ready(let facts)?:
             if case .ready(let summary) = model.state {
+                if model.rereadFailed {
+                    CYSectionFailure {
+                        Text("orientScore.page.offline", tableName: "OrphanMounts")
+                    } actions: {
+                        Button { Task { await reread() } } label: { Text("orientScore.page.reread", tableName: "OrphanMounts") }
+                    }
+                    .accessibilityIdentifier("orientScore.rereadFailed")
+                }
                 OrientScoreReadyContent(summary: summary, facts: facts, score: model.loadedScore, session: orientScoreSession,
                                         settlement: settlement)
                 // pp10 (12-10): MP orient-score/index.wxml ends with two text buttons, 刷新计分 then 选择其他对局
@@ -220,8 +269,10 @@ enum OrientScoreReadIssue: Equatable {
         case .signIn:
             CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "orientScore.signIn.title",
                          messageIdentifier: "orientScore.signIn",
-                         actionTitle: "pp10.orientScore.reread", actionIdentifier: "orientScore.signIn.action") {
-                Task { await model.load() }
+                         actionTitle: rootSignIn.isAvailable ? "orientScore.signIn.action" : "pp10.orientScore.reread",
+                         actionIdentifier: "orientScore.signIn.action") {
+                let reader = model
+                if rootSignIn.isAvailable { rootSignIn(then: { Task { await reader.load() } }) } else { Task { await reader.load() } }
             }
         case .ownAccount:
             failureState("orientScore.page.ownAccount", identifier: "orientScore.ownAccount") { Task { await model.load() } }
@@ -276,10 +327,18 @@ enum OrientScoreReadIssue: Equatable {
     var body: some View {
         Group {
             totalCard
+                // A sent appeal or dispute is read back at once, so its row says 申诉处理中 and is not sent twice.
+                .onChange(of: reviewState) { _, now in
+                    guard case .submitted = now, let settlement else { return }
+                    Task { await settlement.reload() }
+                }
             if let settlement { OrientScorePendingCardHost(model: settlement) }
             settlementCard
             if !summary.recoveries.isEmpty { recoveriesCard }
-            if session != nil, score != nil { boardCard }
+            if session != nil, score != nil {
+                // The board was read for the earlier score.
+                boardCard.onChange(of: score) { _, _ in board = nil; boardFailed = false }
+            }
             timelineCard
             reviewsCard(title: "orientScore.appeals", emptyText: "orientScore.appeals.empty", rows: summary.appeals)
             // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
@@ -469,12 +528,14 @@ enum OrientScoreReadIssue: Equatable {
     }
 
     private func boardElapsed(_ ms: Int?) -> String {
-        if let ms { return appLocalized("orientScore.board.elapsedMs \(ms)", locale: locale) }
+        // mm:ss as on the 同行者榜 of the run, not a count of milliseconds.
+        if let ms { return PlayToolsSessionStats.clock(milliseconds: ms) }
         return appLocalized("orientScore.board.elapsedUnknown", locale: locale)
     }
 
     private func loadBoard() async {
-        guard !boardLoading, let session, let score, let read = OrientScoreBoardRead.make(session: session) else {
+        guard !boardLoading else { return }
+        guard let session, let score, let read = OrientScoreBoardRead.make(session: session) else {
             boardFailed = true; return
         }
         boardLoading = true; boardFailed = false; board = nil
@@ -506,6 +567,7 @@ enum OrientScoreReadIssue: Equatable {
 
     private var timelineSection: some View {
         OrientScoreCard("orientScore.timeline") {
+            let offersAppeal = reviewSubmitter != nil
             if summary.timeline.isEmpty {
                 // MP `cy-empty size="sm"` 还没有计分记录: centred semibold body line, no art.
                 Text("orientScore.timeline.empty")
@@ -523,8 +585,8 @@ enum OrientScoreReadIssue: Equatable {
                             Text(OrientScoreFormat.withUnit(row.delta))
                         }
                         Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))")
-                        // MP wxml: reason · at, including when one side is blank.
-                        Text(verbatim: "\(row.reason) · \(timelineWhen(row))").foregroundStyle(CYDS.Tone.text2)
+                        let when = OrientScoreTimelineLine.text(reason: row.reason, when: timelineWhen(row), locale: locale)
+                        if !when.isEmpty { Text(verbatim: when).foregroundStyle(CYDS.Tone.text2) }
                         // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
                         if row.reversesEntryID != nil {
                             Text("orientScore.reversed").foregroundStyle(CYDS.Tone.text2)
@@ -532,17 +594,21 @@ enum OrientScoreReadIssue: Equatable {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: row.accessibilitySummary))
-                    // MP wxml: text button 「申诉处理中」 or 「申诉这一条」. Disabled while busy, a write is pending, or this row already has an appeal.
-                    Button { rowAppeal = row.entryID } label: {
-                        Text(LocalizedStringKey(row.appealPending ? "orientScore.appealPending" : "orientScore.review.appealEntry"))
+                    // MP wxml: 「申诉处理中」 or the text button 「申诉这一条」, disabled while a write runs or waits. Without a
+                    // way to send it there is no button.
+                    if row.appealPending {
+                        Text("orientScore.appealPending").foregroundStyle(CYDS.Tone.text2)
+                            .accessibilityIdentifier("orientScore.timeline.appealPending.\(row.entryID)")
+                    } else if offersAppeal {
+                        Button { rowAppeal = row.entryID } label: { Text("orientScore.review.appealEntry") }
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                            .disabled(appealWritesLocked)
+                            .accessibilityIdentifier("orientScore.timeline.appeal.\(row.entryID)")
                     }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                    .disabled(row.appealPending || appealWritesLocked)
-                    .accessibilityIdentifier("orientScore.timeline.appeal.\(row.entryID)")
                 }
             }
             // MP orient-score/index.wxml:76: 申诉漏记任务 closes the 计分时间线 card (only when appeal writes are offered).
-            if reviewSubmitter != nil {
+            if offersAppeal {
                 Button { requestedForm = .appeal } label: {
                     Text("orientScore.review.appealMissing")
                 }
@@ -838,6 +904,15 @@ private struct PreviewFailure: Error {}
             guard let token = access.token, AuthRequestBuilder.isValidToken(token) else { throw APIError.unauthorized }
             return try await service.leaderboard(sessionID: sessionID, token: token)
         }
+    }
+}
+
+/// The second line of a ledger row: the server's reason when it is a sentence for players, then the time. `reasonCode`
+/// is mostly a code (TASK_DONE), which nobody can read, and its sentences are Chinese.
+enum OrientScoreTimelineLine {
+    static func text(reason: String, when: String, locale: Locale) -> String {
+        let sentence = LocaleDisplay.isChinese(locale) ? PlayerSafeMessage.display(reason) : nil
+        return [sentence, when.isEmpty ? nil : when].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
