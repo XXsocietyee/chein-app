@@ -19,6 +19,8 @@ import L05Journey
     /// One source per session, as `mpParityPlayerReads()` keeps one for the old screens: its request store remembers
     /// a claim whose answer is still unknown, so the next open offers 查询领取结果 first.
     @ObservationIgnored private var source: JourneyLoopSource?
+    /// The account whose claims `source` remembers; another account gets a source of its own.
+    @ObservationIgnored private var sourceAccount: Int?
     /// The landing the page took last. A link can open the app before the saved sign-in is back: the page then read it
     /// as a guest and reads it again once the account is there (`accountChanged`).
     @ObservationIgnored private weak var opened: L05InviteLandingLive?
@@ -27,6 +29,7 @@ import L05Journey
 
     init(session: AppSession) {
         self.session = session
+        sourceAccount = session.account?.id
     }
 
     /// The account the slot is bound to; a guest has its own fixed key.
@@ -49,6 +52,13 @@ import L05Journey
         landing.put(link, owner: Self.owner(session))
         l05HandOvers += 1
         return true
+    }
+
+    /// The same person back after an expired sign-in keeps the claims whose answer is unknown; another account never
+    /// sees them (it would be offered 查询领取结果 for a claim it did not make).
+    private func keepClaims(for account: Int) {
+        if let last = sourceAccount, last != account { source = nil }
+        sourceAccount = account
     }
 
     /// Sign-out or another account: whatever a link left behind is dropped.
@@ -87,6 +97,7 @@ import L05Journey
     /// slot; a guest who signs in (or a session restored after the link arrived) keeps what the link left.
     static func accountChanged(from old: Int?, to new: Int?) {
         guard let invite = CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive else { return }
+        if let new { invite.keepClaims(for: new) }
         if old == nil, let new {
             invite.landing.pass(from: "guest", to: "account." + String(new))
             invite.opened?.accountArrived()
