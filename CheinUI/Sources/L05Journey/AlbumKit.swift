@@ -410,14 +410,21 @@ struct L05AlbSilver: View {
 /// Perforated stamp (§perf): white frame 7 pt wide with punched edges, photo inside, drop shadow 0 6 10 / .45.
 /// `.§perf`: 7 pt white perforated frame round the stamp's own photo (`object-fit:cover`).
 struct L05AlbPerf: View {
-    let picture: String
+    /// Nil: a live stamp without a picture. It shows the kit's picture stand-in, never a sample photo.
+    let picture: String?
 
     var body: some View {
         ZStack {
             CheinColor.primaryFill
-            L05JourneyPicture(path: picture)
-                .clipped()
-                .padding(CheinRadius.xs - 1)
+            Group {
+                if let picture {
+                    L05JourneyPicture(path: picture)
+                } else {
+                    CheinPicturePlaceholder(.noAddress, fill: CheinColor.surface, ink: CheinColor.textSecondary)
+                }
+            }
+            .clipped()
+            .padding(CheinRadius.xs - 1)
         }
         // Pictures 27 (p3-stamp-album@live): the Canvas mask with `blendMode = .clear` drew the photos as rays from
         // the centre. The kit's punched edge, filled even-odd, as `CheinPaperStamp` masks its pictures.

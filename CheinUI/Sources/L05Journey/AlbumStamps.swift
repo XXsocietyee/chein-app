@@ -223,7 +223,7 @@ struct StampAlbumPage: View {
                     .animation(reduce ? nil : CheinMotion.glass, value: veilOn)
                     .ignoresSafeArea()
                 VStack(spacing: CheinRadius.s) {
-                    L05AlbPerf(picture: stamp.picture)
+                    L05AlbPerf(picture: stamp.remote)
                         .frame(width: CheinSpace.rowHeight * 4 + CheinRadius.s, height: CheinSpace.rowHeight * 5 + CheinRadius.xs + 2)
                         .rotationEffect(.degrees(-3))
                     L05Text(copy: stamp.place, style: .body, weight: .bold, align: .center)
@@ -357,7 +357,7 @@ private struct L05AlbCollage: View {
                         let box = stampBox(index, scale: scale)
                         let shown = landed || reduce
                         L05HitButton(haptic: .light) { fly(stamp) } label: {
-                            L05AlbPerf(picture: stamp.picture)
+                            L05AlbPerf(picture: stamp.remote)
                                 .frame(width: box.width, height: box.height)
                         }
                         .rotationEffect(.degrees(shown ? box.turn : 0))
