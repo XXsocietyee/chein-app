@@ -227,14 +227,15 @@ private final class SquareWorkspaceFakeHTTP: HTTPTransport {
         try await c.saveServer(draft); XCTAssertTrue(t.requests.isEmpty); XCTAssertEqual(c.local.first?.draft, draft)
     }
 
-    /// all-in 5 posts, QA-541 (F10): a refused edit stays marked as sent, so the same draft answers `.pending`; the
-    /// post's draft read again (what `L06MessagesLive.renewEditDraft` does) has a new id and can be prepared again.
+    /// all-in 5 posts, QA-541 (F10); all-in 6 reasons: the server refused the edit (HTTP 200, code 409). Its sentence is
+    /// kept, the entry is no longer marked as sent, so the same draft can be prepared again, and the post's draft read
+    /// again (what `L06MessagesLive.renewEditDraft` does) has a new id and can be prepared as well.
     func testRefusedEditCanBePreparedAgainFromAFreshDraft() async throws {
         let t = SquareWorkspaceFakeHTTP()
         let guideline = #"{"code":200,"data":{"id":4,"body":"fixture"}}"#
         let post = #"{"code":200,"data":{"id":701,"authorId":81,"version":3,"lifecycle":"PUBLISHED","body":"before"}}"#
         let refused = #"{"code":409,"msg":"旧草稿缺少完整幂等回执，请从草稿箱继续"}"#
-        t.responses = [post, guideline, post, guideline, post, #"{"code":200}"#, refused, post, guideline, post]
+        t.responses = [post, guideline, post, guideline, post, #"{"code":200}"#, refused, guideline, post, post, guideline, post]
         let s = try session(); var grants = SquareWorkspaceGrants(); grants.live = true; grants.legal = true
         let c = SquareWorkspaceCoordinator(session: s, store: .init(storage: SquareWorkspaceMemoryStorage()), service: try api(t), grants: grants, currentSession: { s }, token: { "synthetic-token" })
         var first = try await c.editableDraft(postID: 701, lane: .communityV1); first.body = "edited"
@@ -242,13 +243,58 @@ private final class SquareWorkspaceFakeHTTP: HTTPTransport {
         do { try await c.confirm(review, unchangedDraft: first, acceptCurrentGuideline: true); XCTFail() } catch {
             XCTAssertEqual(error as? SquareWorkspaceFailure, .rejected(409))
         }
-        let sent = t.requests.count
-        do { _ = try await c.prepare(first, lane: .communityV1); XCTFail() } catch { XCTAssertEqual(error as? SquareWorkspaceFailure, .pending) }
-        XCTAssertEqual(t.requests.count, sent)
+        XCTAssertEqual(c.lastRefusal, "旧草稿缺少完整幂等回执，请从草稿箱继续")
+        XCTAssertEqual(c.local.first(where: { $0.id == first.id })?.pending, false)
+        XCTAssertNil(c.local.first(where: { $0.id == first.id })?.receipt)
+        XCTAssertEqual(t.requests.count, 7)
+        let same = try await c.prepare(first, lane: .communityV1)
+        XCTAssertEqual(same.draft.body, "edited")
+        XCTAssertEqual(t.requests.count, 9)
         var fresh = try await c.editableDraft(postID: 701, lane: .communityV1); fresh.body = "edited"
         XCTAssertNotEqual(fresh.id, first.id)
         let again = try await c.prepare(fresh, lane: .communityV1)
         XCTAssertEqual(again.draft.body, "edited")
-        XCTAssertEqual(t.requests.count, 10)
+        XCTAssertEqual(t.requests.count, 12)
+    }
+
+    /// all-in 6 reasons, QA-541: no answer to the edit (the connection drops) is not a refusal. The entry stays marked
+    /// as sent, no sentence is kept, and the same draft answers `.pending` without a request.
+    func testUnansweredEditStaysMarkedAndKeepsNoSentence() async throws {
+        let t = SquareWorkspaceFakeHTTP()
+        let guideline = #"{"code":200,"data":{"id":4,"body":"fixture"}}"#
+        let post = #"{"code":200,"data":{"id":701,"authorId":81,"version":3,"lifecycle":"PUBLISHED","body":"before"}}"#
+        t.responses = [post, guideline, post, guideline, post, #"{"code":200}"#]
+        let s = try session(); var grants = SquareWorkspaceGrants(); grants.live = true; grants.legal = true
+        let c = SquareWorkspaceCoordinator(session: s, store: .init(storage: SquareWorkspaceMemoryStorage()), service: try api(t), grants: grants, currentSession: { s }, token: { "synthetic-token" })
+        var first = try await c.editableDraft(postID: 701, lane: .communityV1); first.body = "edited"
+        let review = try await c.prepare(first, lane: .communityV1)
+        do { try await c.confirm(review, unchangedDraft: first, acceptCurrentGuideline: true); XCTFail() } catch {
+            XCTAssertEqual(error as? SquareWorkspaceFailure, .unknown)
+        }
+        XCTAssertNil(c.lastRefusal)
+        XCTAssertEqual(c.status, "squareWorkspace.unknown")
+        let sent = t.requests.count
+        do { _ = try await c.prepare(first, lane: .communityV1); XCTFail() } catch { XCTAssertEqual(error as? SquareWorkspaceFailure, .pending) }
+        XCTAssertEqual(t.requests.count, sent)
+    }
+
+    /// all-in 6 reasons, QA-541: the server accepted the edit and only its read-back was refused. The edit is out, so
+    /// the entry stays marked as sent and the read-back's code is no reason shown for the edit.
+    func testRefusedReadBackAfterAnAcceptedEditFreesNothing() async throws {
+        let t = SquareWorkspaceFakeHTTP()
+        let guideline = #"{"code":200,"data":{"id":4,"body":"fixture"}}"#
+        let post = #"{"code":200,"data":{"id":701,"authorId":81,"version":3,"lifecycle":"PUBLISHED","body":"before"}}"#
+        let saved = #"{"code":200,"data":{"id":701,"authorId":81,"version":4,"lifecycle":"PUBLISHED","body":"edited"}}"#
+        t.responses = [post, guideline, post, guideline, post, #"{"code":200}"#, saved, #"{"code":404,"msg":"帖子不存在"}"#]
+        let s = try session(); var grants = SquareWorkspaceGrants(); grants.live = true; grants.legal = true
+        let c = SquareWorkspaceCoordinator(session: s, store: .init(storage: SquareWorkspaceMemoryStorage()), service: try api(t), grants: grants, currentSession: { s }, token: { "synthetic-token" })
+        var first = try await c.editableDraft(postID: 701, lane: .communityV1); first.body = "edited"
+        let review = try await c.prepare(first, lane: .communityV1)
+        do { try await c.confirm(review, unchangedDraft: first, acceptCurrentGuideline: true); XCTFail() } catch {
+            XCTAssertEqual(error as? SquareWorkspaceFailure, .rejected(404))
+        }
+        XCTAssertNil(c.lastRefusal)
+        XCTAssertEqual(c.status, "squareWorkspace.unknown")
+        XCTAssertEqual(c.local.first(where: { $0.id == first.id })?.pending, true)
     }
 }

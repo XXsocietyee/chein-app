@@ -95,9 +95,49 @@ struct U3PostEditorLayout: Equatable, Sendable {
             : CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded")
     }
 
+    /// QA-541: the failed line when it was not the network. A refusal shows the server's sentence on the Chinese page
+    /// when a player may read it (`CheinSafety.serverSentence`), else our own line; any other failure a neutral one.
+    static func failedText(_ failure: L06PostComposeFailure) -> CheinCopy {
+        switch failure {
+        case .refused(let server):
+            let own = CheinCopy(zh: "发布未通过，请修改后再试", en: "The post wasn't accepted. Edit it and try again.")
+            guard let sentence = CheinSafety.serverSentence(server) else { return own }
+            return CheinCopy(zh: sentence, en: own.en)
+        case .other:
+            return CheinCopy(zh: "发布失败，请稍后再试", en: "Couldn't post. Try again later.")
+        }
+    }
+
     /// The bar title (新建帖文 / 编辑帖文).
     static func title(editing: Bool) -> CheinCopy {
         editing ? CheinCopy(zh: "编辑帖文", en: "Edit post") : CheinCopy(zh: "新建帖文", en: "New post")
+    }
+}
+
+/// QA-541: why a post or edit did not go out when it was not the network, carried in `.failed(message:)` of
+/// `L06PostComposePrepared` / `L06PostComposeResult` (an empty message stays the network, any other unmarked text the
+/// photos). The live adapter writes it with `message`, the editor reads it back with `init(message:)`.
+public enum L06PostComposeFailure: Equatable, Sendable {
+    /// The server answered and refused; its sentence, when it sent one.
+    case refused(String?)
+    /// Not the network and not a refusal (an unreadable answer, a read that failed for another reason).
+    case other
+
+    private static let refusedMark = "\u{1}post-refused:"
+    private static let otherMark = "\u{1}post-failed"
+
+    public var message: String {
+        switch self {
+        case .refused(let server): return Self.refusedMark + (server ?? "")
+        case .other: return Self.otherMark
+        }
+    }
+
+    public init?(message: String) {
+        if message == Self.otherMark { self = .other; return }
+        guard message.hasPrefix(Self.refusedMark) else { return nil }
+        let server: String = String(message.dropFirst(Self.refusedMark.count))
+        self = .refused(server.isEmpty ? nil : server)
     }
 }
 
@@ -297,6 +337,8 @@ struct U3PostEditorFace: View {
 struct U3PostFailedLine: View {
     /// The lane said why (a picture did not upload); only whether it said so is shown, never its words.
     var reason: String?
+    /// QA-541: a refusal or another failure that was not the network; drawn instead of `reason`.
+    var failure: L06PostComposeFailure? = nil
     let retry: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -306,7 +348,7 @@ struct U3PostFailedLine: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.destructive)
                 .accessibilityHidden(true)
-            Text(U3PostEditorLayout.failedText(reason: reason).text(lang))
+            Text((failure.map { U3PostEditorLayout.failedText($0) } ?? U3PostEditorLayout.failedText(reason: reason)).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
