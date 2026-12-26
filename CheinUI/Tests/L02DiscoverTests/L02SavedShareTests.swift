@@ -46,4 +46,18 @@ struct L02SavedShareTests {
         #expect(share?.link == "https://share.invalid/pages/topic/index/index?id=t1")
         #expect(share?.id != L02SavedShare.post(id: "t1", text: "x", author: "y", link: Self.base)?.id)
     }
+
+    // u3-allin14 (12-26): a saved 据点 shares its poi-detail page, and only with that link.
+    @Test func aSpotSharesItsPoiPage() {
+        let share = L02SavedShare.node(id: " 88 ", name: " 梧桐书房 ", link: Self.base)
+        #expect(share?.name == "梧桐书房")
+        #expect(share?.link == "https://share.invalid/subpackageRoam/poi-detail/index?poiId=88")
+        #expect(share?.id == "node:88")
+    }
+
+    @Test func aSpotWithoutLinkOrIdHasNoShare() {
+        #expect(L02SavedShare.node(id: "88", name: "梧桐书房", link: Self.none) == nil)
+        #expect(L02SavedShare.node(id: "m1", name: "梧桐书房", link: Self.base) == nil)
+        #expect(L02SavedShare.node(id: "0", name: "梧桐书房", link: Self.base) == nil)
+    }
 }
