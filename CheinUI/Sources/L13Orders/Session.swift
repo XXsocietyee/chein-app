@@ -90,6 +90,9 @@ final class L13Session: ObservableObject {
     /// page takes them (`l13JoinedSeats`) and stores them with its shown card in one step; a newer read replaces it.
     var seatJoin: Task<[L13Ticket]?, Never>?
     var seatGeneration = 0
+    /// 我的队伍 by ticket id, read after the tickets are on screen (`walletTeams`); empty in samples, whose tickets carry it.
+    @Published var liveTeams: [String: L13TeamRef] = [:]
+    var teamJoin: Task<Void, Never>?
     /// Counts the seat joins started, so the wallet page wakes for each (`.task(id:)`).
     @Published var seatJoinCount = 0
     @Published var liveCoupons: [L13Coupon]?

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CheinDesign
 @testable import L01Frame
 
 private func livePost(id: String = "4021", mine: Bool = false, authorID: Int? = 1217, liked: Bool = false) -> L01LivePost {
@@ -94,4 +95,31 @@ private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: In
     #expect(original.post.id == entry.post.id)
     #expect(original.id != entry.id)
     #expect(entry.id == "club-r88")
+}
+
+/// All-in 14 posts: a live theme card's 试玩 opens topic-detail on the theme; 改编 only on a template post.
+@MainActor
+@Test func liveThemeCardActs() {
+    let plain = L01ThreadCard.livePlayActs(topicID: 31, remix: false)
+    #expect(plain.count == 1)
+    #expect(plain[0].page == "topic-detail")
+    #expect(plain[0].params == ["id": "31"])
+    #expect(plain[0].remixTopic == nil)
+    let template = L01ThreadCard.livePlayActs(topicID: 31, remix: true)
+    #expect(template.count == 2)
+    #expect(template[1].primary)
+    #expect(template[1].remixTopic == 31)
+}
+
+/// All-in 14 posts: a template row needs its theme; the remix answer opens the editor only on the server's draft.
+@Test func feedRemixSteps() {
+    #expect(L01FeedRow(post: livePost(), topicID: 31, isTopicTemplate: true).isTopicTemplate)
+    #expect(!L01FeedRow(post: livePost(), isTopicTemplate: true).isTopicTemplate)
+    #expect(L01TemplateRemixStep.of(.copied(topicID: 77)) == .open(["topicId": "77"]))
+    #expect(L01TemplateRemixStep.of(.signIn) == .signIn)
+    #expect(L01TemplateRemixStep.of(.busy) == .wait)
+    #expect(L01TemplateRemixStep.of(.unconfirmed) == .say(L01TemplateRemixStep.unconfirmed))
+    #expect(L01TemplateRemixStep.of(.refused(message: "模板已下架")) == .say(CheinCopy(zh: "模板已下架", en: L01TemplateRemixStep.refused.en)))
+    #expect(L01TemplateRemixStep.of(.refused(message: "NullPointerException")) == .say(L01TemplateRemixStep.refused))
+    #expect(L01TemplateRemixStep.of(.refused(message: nil)) == .say(L01TemplateRemixStep.refused))
 }

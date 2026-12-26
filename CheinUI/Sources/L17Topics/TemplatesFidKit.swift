@@ -33,6 +33,16 @@ enum L17TplHandoff {
     }
 }
 
+/// A template's public share link on the app's share base (`CheinShareLink`), in the mini-program page form Core's
+/// `PublicContentShareLink` builds. Nil without a canonical server id or without a share base: then no 分享 is drawn.
+enum L17TplShareLink {
+    /// `PublicContentShareLink.topicTemplate(id:)`: `pages/templatedetail/topic-detail/index?id=`.
+    static func topicTemplate(id: Int, link: (String) -> String? = { CheinShareLink.link($0) }) -> String? {
+        guard id > 0 else { return nil }
+        return link("pages/templatedetail/topic-detail/index?id=\(id)")
+    }
+}
+
 /// Sheet captions only carry a String, so both languages travel joined by a unit separator.
 enum L17TplCaption {
     static let separator: Character = "\u{1F}"

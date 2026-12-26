@@ -254,7 +254,7 @@ struct IMListView: View {
     }
 
     private var pendingRequests: [L06IMListItem] {
-        guard phase != "empty" else { return [] }
+        guard phase != "empty", L06IMRequests.shown(live: live) else { return [] }
         return items.filter { !gone.contains($0.id) && $0.request }.sorted { $0.at > $1.at }
     }
 

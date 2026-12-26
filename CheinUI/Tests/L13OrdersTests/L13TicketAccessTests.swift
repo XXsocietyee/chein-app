@@ -92,6 +92,13 @@ import Testing
     func order(id: String) async -> CheinLoad<L13Order> { .empty }
     func tickets() async -> CheinLoad<[L13Ticket]> { .empty }
     func walletOwn() async -> L13WalletOwn { own }
+    /// 我的队伍 answers only when the test lets it.
+    var teams: [String: L13TeamRef] = [:]
+    var teamGate: Task<Void, Never>?
+    func walletTeams() async -> [String: L13TeamRef] {
+        await teamGate?.value
+        return teams
+    }
     func coupons() async -> CheinLoad<[L13Coupon]> { .empty }
     func coupon(id: String) async -> CheinLoad<L13Coupon> { .empty }
     func cancelOrder(id: String) async -> L13WriteResult { .needsSignIn }
@@ -205,3 +212,19 @@ private func keptStore() -> (L13KeptWalletStore, URL) {
     #expect(session.liveTickets?.isEmpty == true)
 }
 #endif
+
+/// Review of #1598: the tickets show before 我的队伍 answers, and a newer read drops the older team answer.
+@MainActor @Test func theTeamRowComesAfterTheTickets() async {
+    let data = KeptWalletData(own: L13WalletOwn(usable: [keptTicket("41")], upcoming: []))
+    data.teams = ["41": L13TeamRef(title: CheinCopy(zh: "夜行队", en: "夜行队"), count: "2/4", teamID: "9")]
+    let (gate, open) = AsyncStream<Void>.makeStream()
+    data.teamGate = Task { for await _ in gate { return } }
+    let session = L13Session(data: data)
+    #expect(await session.l13LoadTickets(data) == "normal")
+    #expect(session.liveTickets?.map(\.id) == ["41"])
+    #expect(session.liveTeams.isEmpty)
+    let first = session.teamJoin
+    open.yield()
+    await first?.value
+    #expect(session.liveTeams["41"]?.teamID == "9")
+}
