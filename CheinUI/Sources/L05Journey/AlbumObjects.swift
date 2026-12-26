@@ -638,6 +638,17 @@ struct RenameSheet: View {
         return fault.text(lang)
     }
 
+    /// The server explains a refusal in Chinese. The English page shows its own line then (as `L15ALive.serverCopy`).
+    static func refusalLine(_ message: String?) -> CheinCopy {
+        let own = CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later")
+        let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !sentence.isEmpty else { return own }
+        let chinese: Bool = sentence.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return CheinCopy(zh: sentence, en: chinese ? own.en : sentence)
+    }
+
     private func save() {
         guard !saving else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -669,10 +680,7 @@ struct RenameSheet: View {
                     let dropped = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
                     if run.onScreen { note = dropped.text(lang) } else { late(dropped) }
                 case .failed(let message):
-                    let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    let refused = sentence.isEmpty
-                        ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later")
-                        : CheinCopy(zh: sentence, en: sentence)
+                    let refused = Self.refusalLine(message)
                     if run.onScreen { note = refused.text(lang) } else { late(refused) }
                 }
             }

@@ -133,5 +133,12 @@ class ExportPreparation(unittest.TestCase):
         self.assertIn("return .cut(message: message)", walks)
 
 
+class EnglishPages(unittest.TestCase):
+    def test_no_server_sentence_is_shown_as_it_is(self) -> None:
+        for name in ("L04Passport/ToolsPages", "L04Passport/CityStampPage", "L05Journey/AlbumObjects", "L05Journey/AlbumStamps"):
+            with self.subTest(name):
+                self.assertNotRegex(source(f"CheinUI/Sources/{name}.swift"), r"CheinCopy\(zh: (message|sentence), en: \1\)")
+
+
 if __name__ == "__main__":
     unittest.main()

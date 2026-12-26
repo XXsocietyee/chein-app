@@ -92,6 +92,14 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(seen.asked == 2)
 }
 
+/// allin3-02: the server's Chinese sentence stays on the Chinese page; the English page shows its own line.
+@Test func aRefusalSpeaksThePagesLanguage() {
+    #expect(L04ServerLine.copy("已有进行中的目标").zh == "已有进行中的目标")
+    #expect(L04ServerLine.copy("已有进行中的目标").en == "Not accepted")
+    #expect(L04ServerLine.copy("Dates are invalid").en == "Dates are invalid")
+    #expect(L04ServerLine.copy(" ").zh == "未通过")
+}
+
 /// allin3-02: a read that still runs for the account before is never the answer for the next one.
 @MainActor @Test func goalsReadIsNotSharedBetweenAccounts() async {
     let reads = L04GoalsRead()

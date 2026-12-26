@@ -11,6 +11,21 @@ enum L04Pair {
     }
 }
 
+/// What the app says of a failed request: its own text in the page's language, or the server's sentence, which is Chinese.
+/// The English page shows its own line for a Chinese one (as `L15ALive.serverCopy`); the Chinese page keeps it.
+enum L04ServerLine {
+    static let notAccepted = CheinCopy(zh: "未通过", en: "Not accepted")
+
+    static func copy(_ message: String, or own: CheinCopy = notAccepted) -> CheinCopy {
+        let sentence = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sentence.isEmpty else { return own }
+        let chinese: Bool = sentence.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return CheinCopy(zh: sentence, en: chinese ? own.en : sentence)
+    }
+}
+
 struct MonthlyPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
@@ -659,7 +674,7 @@ struct GoalsPage: View {
             mode = "signed-out"
         case .failed(let message):
             session.warn()
-            session.say(CheinCopy(zh: message, en: message))
+            session.say(L04ServerLine.copy(message))
             // 以原操作重试 was refused for good: with nothing pending the button would claim a retry that sends nothing.
             let settled = mode == "pending" && liveData?.l04GoalPending == false
             if mode == "detail" || settled { mode = "normal" }
@@ -1671,7 +1686,7 @@ struct ExportPage: View {
             session.warn()
             mode = L04ExportFlow.afterFailure(mode, total: liveTotal)
             // The reason of a refused prepare (more than 366 days, for one): 重试 alone cannot tell it.
-            if mode == "error" { session.say(CheinCopy(zh: message, en: message)) }
+            if mode == "error" { session.say(L04ServerLine.copy(message)) }
         }
     }
 
