@@ -228,8 +228,10 @@ final class L13OrdersLive: L13OrdersData {
             let rows = snapshot.tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
-            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
-            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            let teams: [OwnedTeam] = await Self.walletTeams(held, session: session)
+            guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0, team: L13LiveMap.team(for: $0, in: teams)) }
+            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0, team: L13LiveMap.team(for: $0, in: teams)) }
             // A complete answer replaces the kept list, also an empty one. Half an answer (event or theme tickets missing)
             // does not: the missing half would be gone at the gate.
             if let owner, snapshot.partialFailure == nil {
@@ -244,6 +246,17 @@ final class L13OrdersLive: L13OrdersData {
             }
             return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error), kept: kept)
         }
+    }
+
+    /// 我的队伍 (MP signup `loadMyTeams`): one `/api/team/my` read for the whole wallet, through the session's team
+    /// coordinator, only when a ticket can have a team. A failed or refused read is no row, never an empty state.
+    private static func walletTeams(_ held: [TicketWalletTicket], session: AppSession) async -> [OwnedTeam] {
+        let wanted: Bool = held.contains { TicketWalletTeamContext(ticket: $0, requestedID: $0.id) != nil }
+        guard wanted, session.account != nil else { return [] }
+        let coordinator: TeamCoordinator = session.makeTeamCoordinator()
+        await coordinator.loadTeams()
+        guard coordinator.hasCurrentTeamsRead else { return [] }
+        return coordinator.currentTeams
     }
 
     /// The signed-in account and its server (the same namespace the app's per-account stores use); nil for a guest.
@@ -716,7 +729,18 @@ enum L13LiveMap {
         return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
-    @MainActor static func ticket(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> L13Ticket {
+    /// The ticket's own team, by the old wallet's rule (`TicketWalletTeamContext`: same owner type and id, team
+    /// recruiting, full or running; ended and disbanded teams open nothing); the newest one when there are several.
+    static func team(for row: TicketWalletTicket, in teams: [OwnedTeam]) -> L13TeamRef? {
+        guard let context = TicketWalletTeamContext(ticket: row, requestedID: row.id),
+              let team = teams.last(where: { context.includes($0) }) else { return nil }
+        let title: String = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var count = ""
+        if let joined = team.joinedCount, let most = team.maxMembers { count = "\(joined)/\(most)" }
+        return L13TeamRef(title: CheinCopy(zh: title, en: title), count: count, teamID: String(team.id))
+    }
+
+    @MainActor static func ticket(_ row: TicketWalletTicket, team: L13TeamRef? = nil, phone: TimeZone = CheinZone.player) -> L13Ticket {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
@@ -745,7 +769,7 @@ enum L13LiveMap {
             tag: tag,
             expiry: expiry,
             tone: activity ? .info : (explore ? .ok : .warn),
-            team: nil,
+            team: team,
             orderID: String(row.id),
             locked: row.isRefunding || row.isUpcoming,
             completed: row.clearedFlag == true,

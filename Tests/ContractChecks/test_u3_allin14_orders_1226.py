@@ -11,6 +11,7 @@ LIVE = 'App/CheinDataL13OrdersLive.swift'
 DETAIL = 'CheinUI/Sources/L13Orders/OrderDetailView.swift'
 FIXTURES = 'CheinUI/Sources/L13Orders/Fixtures.swift'
 SCREEN = 'CheinUI/Sources/L13Orders/Screen.swift'
+TICKETS = 'CheinUI/Sources/L13Orders/TicketViews.swift'
 
 
 def read(path):
@@ -81,6 +82,29 @@ class TeamUpFromTheOrder(unittest.TestCase):
         sheet = body_of(screen, 'private var teamSheet')
         self.assertIn('"inviteOnly": session.inviteOnly ? "1" : "0"', sheet)
         self.assertIn('"size": String(count)', sheet)
+
+
+class MyTeamOnTheTicket(unittest.TestCase):
+    """(4) 票夹 我的队伍: one `/api/team/my` read per wallet load, the ticket's own team opens team-detail by id."""
+
+    def test_one_team_read_for_the_wallet(self):
+        live = code_only(read(LIVE))
+        own = body_of(live, 'func walletOwn()')
+        self.assertEqual(own.count('Self.walletTeams(held, session: session)'), 1)
+        teams = body_of(live, 'private static func walletTeams')
+        self.assertEqual(teams.count('loadTeams()'), 1)
+        self.assertIn('guard coordinator.hasCurrentTeamsRead else { return [] }', teams)
+        rule = body_of(live, 'static func team(for row: TicketWalletTicket')
+        self.assertIn('TicketWalletTeamContext(ticket: row, requestedID: row.id)', rule)
+        self.assertIn('context.includes($0)', rule)
+        ticket = body_of(live, 'static func ticket(_ row: TicketWalletTicket')
+        self.assertIn('team: team,', ticket)
+        self.assertNotIn('team: nil', ticket)
+
+    def test_row_opens_the_team_by_id(self):
+        slot = body_of(code_only(read(TICKETS)), 'private var teamSlot')
+        self.assertIn('params: ["teamId": teamID]', slot)
+        self.assertIn('.accessibilityLabel(', slot)
 
 
 if __name__ == '__main__':

@@ -205,11 +205,15 @@ public struct L13OrderFacts: Sendable {
 
 public struct L13TeamRef: Sendable {
     let title: CheinCopy
+    /// `joinedCount/maxMembers`; empty when the server sent either as null (no value is drawn).
     let count: String
+    /// Live only: the team's id from `/api/team/my`; team-detail opens it. Nil in samples.
+    let teamID: String?
 
-    public init(title: CheinCopy, count: String) {
+    public init(title: CheinCopy, count: String, teamID: String? = nil) {
         self.title = title
         self.count = count
+        self.teamID = teamID
     }
 }
 

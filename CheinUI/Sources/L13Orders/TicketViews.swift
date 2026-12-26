@@ -761,14 +761,27 @@ struct L13TicketWalletView: View {
     @ViewBuilder
     private var teamSlot: some View {
         if let team = current?.team, !flipped {
+            // Live (MP signup `goMyTeam`): the team's own id opens team-detail; a title or count the server did not
+            // send draws nothing. Samples keep their title param.
+            let name: String = team.title.text(lang)
+            let named: Bool = !name.isEmpty
+            let count: String? = team.count.isEmpty ? nil : team.count
+            let spoken: String = [name, count ?? ""].filter { !$0.isEmpty }.joined(separator: lang == .en ? ", " : "，")
             CheinPlayGroup {
                 Button {
-                    session.go(CheinLink.to("team-detail"), params: ["title": team.title.zh])
+                    if let teamID = team.teamID {
+                        session.go(CheinLink.to("team-detail"), params: ["teamId": teamID])
+                    } else {
+                        session.go(CheinLink.to("team-detail"), params: ["title": team.title.zh])
+                    }
                 } label: {
-                    CheinPaperRowLabel(lead: .icon("person.2"), title: team.title.text(lang), subtitle: L13Copy.myTeam.text(lang), value: team.count)
+                    CheinPaperRowLabel(lead: .icon("person.2"), title: named ? name : L13Copy.myTeam.text(lang),
+                                       subtitle: named ? L13Copy.myTeam.text(lang) : nil, value: count)
                 }
                 .buttonStyle(CheinPaperRowStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍，\(team.title.zh)，\(team.count)", en: "Open my team, \(team.title.en), \(team.count)").text(lang)))
+                .accessibilityLabel(Text(spoken.isEmpty
+                    ? CheinCopy(zh: "打开我的队伍", en: "Open my team").text(lang)
+                    : CheinCopy(zh: "打开我的队伍，\(spoken)", en: "Open my team, \(spoken)").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
             .transition(.opacity)
