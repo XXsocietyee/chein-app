@@ -65,3 +65,12 @@ private func profile(following: Int? = nil, followers: Int? = nil, likes: Int? =
     #expect(UserProfileScreen.photoCount(2).en == "2 photos")
     #expect(UserProfileScreen.photoCount(1).zh == "1 张")
 }
+
+@Test func aMemberLinkOpensTheTabItNames() {
+    #expect(L15AMember.tab(params: ["id": "81", "tab": "about"]) == 2)
+    #expect(L15AMember.tab(params: ["id": "81", "tab": "achievements"]) == 1)
+    #expect(L15AMember.tab(params: ["id": "81", "tab": "posts"]) == 0)
+    // `projects` is a tab of the own mini-program page only; an unknown word is the first tab, as there.
+    #expect(L15AMember.tab(params: ["id": "81", "tab": "projects"]) == 0)
+    #expect(L15AMember.tab(params: ["id": "81"]) == 0)
+}

@@ -49,6 +49,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var nativePlacement: [String: String] = [:]
     @State var nativeIndex: Int?
     @State var nativeChildSubmit: NativeGameSubmit?
+    /// Counts direct sends that did not go through, so a sensor kit waiting for its start goes back to its button.
+    @State var nativeSendFailures = 0
     // G5-kits: wrong-answer micro cooldown, the last attempt count seen, and the multi-pick 重新选择 dismissal.
     @State var cooldown = PlayKitCooldownTicker()
     @State var cooldownSeenAttempts: Int?

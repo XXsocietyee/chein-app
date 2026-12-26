@@ -700,7 +700,7 @@ struct LeadMemberActionsSection: View {
                 message = appLocalized("playerGap.lead.noLocation", locale: locale); return
             }
             let reply = await service.leadArrive(activityID: activityID, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
-            message = reply.message ?? appLocalized(reply.data != nil ? "playerGap.lead.arrived" : "playerGap.lead.retry", locale: locale)
+            message = PlayServerReason.line(reply.message, own: appLocalized(reply.data != nil ? "playerGap.lead.arrived" : "playerGap.lead.retry", locale: locale), locale: locale)
             if reply.data != nil { reload() }
         }
     }
@@ -712,7 +712,7 @@ struct LeadMemberActionsSection: View {
         Task {
             defer { busy = false }
             let reply = await service.leadBroadcast(activityID: activityID, text: sent)
-            message = reply.message ?? appLocalized(reply.data != nil ? "playerGap.lead.broadcasted" : "playerGap.lead.retry", locale: locale)
+            message = PlayServerReason.line(reply.message, own: appLocalized(reply.data != nil ? "playerGap.lead.broadcasted" : "playerGap.lead.retry", locale: locale), locale: locale)
             if reply.data != nil { text = ""; reload() }
         }
     }

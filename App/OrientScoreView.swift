@@ -327,10 +327,14 @@ enum OrientScoreReadIssue: Equatable {
     var body: some View {
         Group {
             totalCard
-                // A sent appeal or dispute is read back at once, so its row says 申诉处理中 and is not sent twice.
+                // A sent appeal or dispute is read back at once, so its row says 申诉处理中 and is not sent twice. A failed one
+                // too: an earlier appeal may be the one that arrived.
                 .onChange(of: reviewState) { _, now in
-                    guard case .submitted = now, let settlement else { return }
-                    Task { await settlement.reload() }
+                    guard let settlement else { return }
+                    switch now {
+                    case .submitted, .failed: Task { await settlement.reload() }
+                    default: break
+                    }
                 }
             if let settlement { OrientScorePendingCardHost(model: settlement) }
             settlementCard
@@ -578,6 +582,7 @@ enum OrientScoreReadIssue: Equatable {
             }
             ForEach(summary.timeline) { row in
                 OrientScoreEntry {
+                    let when = OrientScoreTimelineLine.text(reason: row.reason, when: timelineWhen(row), locale: locale)
                     VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                         OrientScoreRow {
                             Text(row.dimension)
@@ -585,7 +590,6 @@ enum OrientScoreReadIssue: Equatable {
                             Text(OrientScoreFormat.withUnit(row.delta))
                         }
                         Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))")
-                        let when = OrientScoreTimelineLine.text(reason: row.reason, when: timelineWhen(row), locale: locale)
                         if !when.isEmpty { Text(verbatim: when).foregroundStyle(CYDS.Tone.text2) }
                         // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
                         if row.reversesEntryID != nil {
@@ -593,7 +597,7 @@ enum OrientScoreReadIssue: Equatable {
                         }
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: row.accessibilitySummary))
+                    .accessibilityLabel(Text(verbatim: spoken(row, line: when)))
                     // MP wxml: 「申诉处理中」 or the text button 「申诉这一条」, disabled while a write runs or waits. Without a
                     // way to send it there is no button.
                     if row.appealPending {
@@ -621,6 +625,14 @@ enum OrientScoreReadIssue: Equatable {
                 )
             }
         }
+    }
+
+    /// Everything the entry shows: score and running total, the reason and time, and 已撤销.
+    private func spoken(_ row: OrientScoreTimelineRow, line: String) -> String {
+        var parts = [row.accessibilitySummary]
+        if !line.isEmpty { parts.append(line) }
+        if row.reversesEntryID != nil { parts.append(appLocalized("orientScore.reversed", locale: locale)) }
+        return parts.joined(separator: LocaleDisplay.isChinese(locale) ? "，" : ", ")
     }
 
     /// MP `time(row.at)`: a number is the local clock `YYYY年M月D日 周X HH:mm`; any other string is shown as sent.
@@ -719,6 +731,7 @@ struct OrientScoreCard<Content: View>: View {
 struct OrientScoreRow<Label: View, Value: View>: View {
     private let label: Label
     private let value: Value
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(@ViewBuilder label: () -> Label, @ViewBuilder value: () -> Value) {
         self.label = label()
@@ -726,10 +739,18 @@ struct OrientScoreRow<Label: View, Value: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
-            label.fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            value.monospacedDigit()
+        // At accessibility sizes the value goes under the label, so neither is squeezed.
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                label.fixedSize(horizontal: false, vertical: true)
+                value.monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
+                label.fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                value.monospacedDigit()
+            }
         }
     }
 }

@@ -203,7 +203,7 @@ public final class L04PassportFixtureData: L04PassportData, CheinCityStampGateDa
     }
 
     public func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange {
-        guard let ticket else { return .noTicket }
+        guard let ticket else { return .noTicket(reason: nil) }
         return .ticket(ticket)
     }
 

@@ -94,7 +94,7 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
         self.assertIn("if showsNearbySwitch {", self.text)
         self.assertIn("livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true", self.text)
         # 12-26 (owner's review): Release refuses the read and 关闭 of 附近的人位置分享, so without an answer there is no row.
-        self.assertIn("showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }", self.text)
+        self.assertIn("L15NotInV1.nearbySharing && (L15SettingsSource.data == nil || livePrivacy?.nearby != nil)", self.text)
 
     def test_a_failed_read_keeps_the_switch_and_offers_a_new_read(self) -> None:
         load = func_body(self.text, "fileprivate func loadLive() async")

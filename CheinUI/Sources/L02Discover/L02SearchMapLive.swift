@@ -770,7 +770,7 @@ struct L02SearchMapLive: View {
         case .failed: return L02MCCopy.loadFailTap.l02(lang)
         case .offline: return L02SMCopy.offline.l02(lang)
         case .empty: return L02MCCopy.emptyArea.l02(lang)
-        case .ready: return CheinCopy(zh: "查看全部 \(places.count) 个结果", en: "View all \(places.count) results").l02(lang)
+        case .ready: return CheinCopy(zh: "查看全部 \(places.count) 个结果", en: "View all " + L02Format.en(places.count, "result")).l02(lang)
         }
     }
 
@@ -848,7 +848,7 @@ struct L02SearchMapLive: View {
 
     private var listTitle: String {
         if phase == .ready {
-            return CheinCopy(zh: "全部 \(places.count) 个结果", en: "All \(places.count) results").l02(lang)
+            return CheinCopy(zh: "全部 \(places.count) 个结果", en: "All " + L02Format.en(places.count, "result")).l02(lang)
         }
         return L02MCCopy.results.l02(lang)
     }
@@ -1160,7 +1160,7 @@ struct L02SearchMapLive: View {
                 areaDone += 1
                 // zz-discover.js: the count of the area's results.
                 let count = places.count
-                session.say(CheinCopy(zh: "这片区域有 \(count) 个结果", en: "This area has \(count) results"), lang)
+                session.say(CheinCopy(zh: "这片区域有 \(count) 个结果", en: "This area has " + L02Format.en(count, "result")), lang)
             }
         }
     }

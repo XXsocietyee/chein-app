@@ -77,7 +77,7 @@ struct JourneySeatsLivePage: View {
 
     var body: some View {
         L05Screen(
-            title: CheinCopy(zh: "开局大厅", en: "Round lobby"),
+            title: CheinCopy(zh: "开局大厅", en: "Game lobby"),
             trailing: (shownContent?.canInvite ?? false)
                 ? L05BarAction(symbol: "plus", label: CheinCopy(zh: "邀请同行", en: "Invite a companion"), action: presentInvite)
                 : nil
@@ -351,8 +351,9 @@ struct JourneySeatsLivePage: View {
             }
         case .unavailable:
             L05Unavailable()
-        case .denied:
-            L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
+        case .denied(let message):
+            // The server's reason when it sent one (报名单不存在或无权读取).
+            L05Status(symbol: "lock", title: L05ServerLine.copy(message, or: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer")), boxed: true)
         case .signedOut:
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Sign in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { lobby?.l05SignIn() }
         case .failed:
@@ -685,13 +686,11 @@ struct L05LiveSeat: View {
 struct L05SeatsModes: View {
     let modes: [L05LandingMode]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4),
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4)
-            ],
+            columns: L05LiveModePicker.columns(typeSize),
             spacing: CheinRadius.xs + CheinRadius.xs / 4
         ) {
             ForEach(modes) { mode in tile(mode) }

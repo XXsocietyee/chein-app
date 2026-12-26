@@ -1,6 +1,8 @@
 import Foundation
 import CheinRoute
+import L01Frame
 import L06Messages
+import L17Topics
 
 /// Community post writes for the CheinUI lanes (帖文 feed, post-detail), over the same writers the old Square screens use:
 /// like and comment through `socialActionCoordinator.sendImmediately` (the community writer, `api/v1/community/posts/{id}/actions`
@@ -88,12 +90,13 @@ final class CheinCommunityLive: CheinCommunityData {
               let target = SquareDeletionTarget(post: post, comment: comment) else { return .failed(message: nil) }
         let deletion = SquarePlayerDeletionHost.coordinator(session)
         guard deletion.isAllowed(target) else { return .failed(message: nil) }
+        await settleEarlierDelete(deletion, before: target)
         deletion.prepare(target)
         await deletion.confirm()
         switch deletion.phase {
         case .done(target): return .done
         case .rejected(target, let message): return .failed(message: message)
-        case .unknown(target): return .unconfirmed
+        case .unknown(target): return await settleUnknownCommentDelete(target, deletion: deletion)
         default: return .failed(message: nil)
         }
     }
@@ -110,6 +113,7 @@ final class CheinCommunityLive: CheinCommunityData {
         guard post.id == postID, post.memberID == viewer, let target = SquareDeletionTarget(post: post) else { return .failed(message: nil) }
         let deletion = SquarePlayerDeletionHost.coordinator(session)
         guard deletion.isAllowed(target) else { return .failed(message: nil) }
+        await settleEarlierDelete(deletion, before: target)
         deletion.prepare(target)
         await deletion.confirm()
         switch deletion.phase {
@@ -135,6 +139,35 @@ final class CheinCommunityLive: CheinCommunityData {
             guard gone else { return .unconfirmed }
             deletion.resolveUnknown(stillPresent: false)
             return .done
+        }
+    }
+
+    /// A comment delete with no answer, read back the same way: not in the replies any more (or the post is gone) confirms
+    /// it, still there frees the shared coordinator, a failed read keeps it unconfirmed.
+    private func settleUnknownCommentDelete(_ target: SquareDeletionTarget, deletion: SquareDeletionCoordinator) async -> CheinSafetyResult {
+        guard let session, case .comment(let postID, let commentID, _) = target else { return .unconfirmed }
+        do {
+            let found = try await Self.findComment(commentID, route: SquareContentRoute(id: postID, generation: .communityV1),
+                                                   reader: session.squareReader)
+            guard deletion.phase == .unknown(target) else { return .unconfirmed }
+            let present: Bool = found.map { $0.lifecycle != "DELETED" } ?? false
+            deletion.resolveUnknown(stillPresent: present)
+            return present ? .unconfirmed : .done
+        } catch {
+            let gone: Bool = (error as? SquareReadFailure) == .unavailable || (error as? APIError) == .httpStatus(404)
+            guard gone, deletion.phase == .unknown(target) else { return .unconfirmed }
+            deletion.resolveUnknown(stillPresent: false)
+            return .done
+        }
+    }
+
+    /// An earlier delete whose read back failed still holds the one coordinator, which would refuse every other delete
+    /// without a reason: it is read back once more before the next one.
+    private func settleEarlierDelete(_ deletion: SquareDeletionCoordinator, before target: SquareDeletionTarget) async {
+        guard case .unknown(let earlier) = deletion.phase, earlier != target else { return }
+        switch earlier {
+        case .post(let postID, _): _ = await settleUnknownDelete(postID: postID)
+        case .comment: _ = await settleUnknownCommentDelete(earlier, deletion: deletion)
         }
     }
 
@@ -173,6 +206,51 @@ final class CheinCommunityLive: CheinCommunityData {
         case .unknown: return .unconfirmed
         case .rejected: return .failed(message: refusal)
         case .notSent: return .failed(message: nil)
+        }
+    }
+}
+
+/// 改编 on a live post's theme card, feed and post-detail (MP square/detail `goRemixTemplate`, post-card `remix` →
+/// `topic-template-remix.js`): the template is copied through the app's one 用这个模板 client,
+/// `L17TopicsData.l17UseTheme` (`POST api/template/topic-template/use`), which keeps one copy and one request id per
+/// account and template and asks again with that id after no answer. No second client, no request of its own here.
+extension CheinCommunityLive: L06PostTemplateRemix, L01PostTemplateRemix {
+    private var themeUse: (any L17TopicsData)? { CheinData.resolve(L17TopicsData.self) }
+
+    var remixesTemplates: Bool { themeUse?.l17ThemeUseOpen == true }
+
+    func remixTemplate(topicID: Int) async -> L06TemplateRemixResult {
+        guard let themeUse else { return .refused(message: nil) }
+        let result: L17ThemeUseResult = await themeUse.l17UseTheme(id: topicID)
+        return CheinTemplateRemixMapping.post(result)
+    }
+
+    func remixTemplate(topicID: Int) async -> L01TemplateRemixResult {
+        guard let themeUse else { return .refused(message: nil) }
+        let result: L17ThemeUseResult = await themeUse.l17UseTheme(id: topicID)
+        return CheinTemplateRemixMapping.feed(result)
+    }
+}
+
+/// The 用这个模板 client's answer as each page's own result, case by case.
+enum CheinTemplateRemixMapping {
+    static func post(_ result: L17ThemeUseResult) -> L06TemplateRemixResult {
+        switch result {
+        case .copied(let topicID): return .copied(topicID: topicID)
+        case .signIn: return .signIn
+        case .refused(let message): return .refused(message: message)
+        case .unconfirmed: return .unconfirmed
+        case .busy: return .busy
+        }
+    }
+
+    static func feed(_ result: L17ThemeUseResult) -> L01TemplateRemixResult {
+        switch result {
+        case .copied(let topicID): return .copied(topicID: topicID)
+        case .signIn: return .signIn
+        case .refused(let message): return .refused(message: message)
+        case .unconfirmed: return .unconfirmed
+        case .busy: return .busy
         }
     }
 }

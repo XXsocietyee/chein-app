@@ -257,7 +257,7 @@ struct L03R4Stats: View {
                     Text(item.label)
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)

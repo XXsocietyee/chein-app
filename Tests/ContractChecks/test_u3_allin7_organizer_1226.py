@@ -69,7 +69,7 @@ class WaysIn(unittest.TestCase):
         detail = read(L11 / "L11LiveDetail.swift")
         probe = section(detail, "@MainActor private func probeOrganizer() async {", "\n    }\n")
         self.assertIn("let allowed = await organizer.canOrganize(eventID: number)", probe)
-        self.assertIn("organize: organizeAction(value.id))", detail)
+        self.assertIn("organize: organizeAction(value.id), refreshes: pulls)", detail)
         action = section(detail, "private func organizeAction(_ eventID: String) -> (() -> Void)? {", "\n    }\n")
         self.assertIn("guard organizes == eventID else { return nil }", action)
         self.assertIn('open(L11Dest("official-organizer", params: ["id": eventID]))', action)

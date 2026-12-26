@@ -321,7 +321,7 @@ private struct L21CabinetPage: View {
             if let shop = entry.shopName {
                 if let merchant = entry.merchantID {
                     Button {
-                        nav.open("poi-detail", params: ["id": merchant])
+                        nav.open("poi-detail", params: ["merchantId": merchant])
                     } label: {
                         HStack(spacing: 4) {
                             Text(shop)

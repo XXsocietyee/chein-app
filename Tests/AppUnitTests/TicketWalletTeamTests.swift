@@ -1,4 +1,5 @@
 import SwiftUI
+import L13Orders
 import XCTest
 @testable import Questify
 
@@ -214,6 +215,19 @@ import XCTest
         // A finished read with no team turns the row off.
         var shown = TicketWalletTeamSlot(); shown.accept(.team(try team()), for: 41); shown.accept(.noTeam, for: 41)
         XCTAssertNil(shown.team(for: 41))
+    }
+
+    /// Fourteenth group, orders (4): the L13 票夹 row 我的队伍 comes from the one `/api/team/my` read by the old wallet's
+    /// rule: same owner, team recruiting, full or running; ended or disbanded teams and another owner give no row.
+    func testL13WalletTeamRowFollowsTheOwnerRule() throws {
+        let row = try ticket()
+        XCTAssertNotNil(L13LiveMap.team(for: row, in: [try team()]))
+        XCTAssertNotNil(L13LiveMap.team(for: row, in: [try team(status: 2)]))
+        XCTAssertNil(L13LiveMap.team(for: row, in: [try team(status: 3)]))
+        XCTAssertNil(L13LiveMap.team(for: row, in: [try team(status: 4)]))
+        XCTAssertNil(L13LiveMap.team(for: row, in: [try team(owner: 10)]))
+        XCTAssertNil(L13LiveMap.team(for: row, in: [try team(type: 2)]))
+        XCTAssertNil(L13LiveMap.team(for: row, in: []))
     }
 }
 

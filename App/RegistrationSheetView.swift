@@ -2231,6 +2231,7 @@ private struct RegistrationActivityInfoRefresh: View {
 
 private struct RegistrationAmountRow: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let key: String
     let amount: Decimal?
     var deduction = false
@@ -2243,19 +2244,25 @@ private struct RegistrationAmountRow: View {
     var strong = false
     private var valueFont: Font { strong ? .cheinNumber(28, relativeTo: .title) : .chein(.body, weight: .bold) }
     /// Approved `fees` rows: label left (17 semibold ink), amount right (tabular); a deduction keeps its minus sign.
+    /// AX5: the amount goes under its label with the full width, so it never breaks inside its digits.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let layout: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
             Group {
                 if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
             }
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinPaper.ink)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             Group {
                 if listedPrice {
                     Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
                 } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
                         Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
                             .monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
                         if currencyCode == nil { Text("registration.form.currencyUnknown").font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3) }
@@ -2267,7 +2274,8 @@ private struct RegistrationAmountRow: View {
                 }
             }
             .font(valueFont)
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(stacked ? .leading : .trailing)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(minHeight: strong ? 44 : 0)
         .accessibilityElement(children: .combine)

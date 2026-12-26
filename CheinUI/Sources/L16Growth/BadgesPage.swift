@@ -101,6 +101,7 @@ enum L16BadgeWallTab: Equatable {
 /// badges · /subpackageP3/pages/badge-wall/index/index — 收集册 with 勋章 / 邮票 / 藏品 tabs.
 struct BadgesPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
     let state: String
@@ -181,9 +182,9 @@ struct BadgesPage: View {
                 )
             } else {
                 paneCard(
-                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
+                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collectibles") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
                     L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
-                    CheinCopy(zh: "查看藏品", en: "View collectible"),
+                    CheinCopy(zh: "查看藏品", en: "View collectibles"),
                     to: "roam-passport"
                 )
             }
@@ -249,7 +250,7 @@ struct BadgesPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
+                    LazyVGrid(columns: L16BadgeColumns.items(typeSize), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                         ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
                             L16Arrive(index: start(of: groupIndex) + index) {
                                 medalButton(badge, index: start(of: groupIndex) + index)
@@ -301,7 +302,7 @@ struct BadgesPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
             .contentShape(Rectangle())
@@ -316,7 +317,7 @@ struct BadgesPage: View {
     private func medalLabel(_ badge: L16Badge) -> String {
         let name = badge.name.text(lang)
         if badge.locked {
-            return lang == .en ? "\(name), not lit, \(badge.condition.en)" : "\(name)，未点亮，\(badge.condition.zh)"
+            return lang == .en ? "\(name), locked, \(badge.condition.en)" : "\(name)，未点亮，\(badge.condition.zh)"
         }
         let date = badge.earned?.text(lang) ?? ""
         return lang == .en ? "\(name), earned \(date)" : "\(name)，\(date) 获得"
@@ -466,7 +467,7 @@ struct Badge3DPage: View {
             phase = "fallback"
         }
     }
-    private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badges") }
+    private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badge") }
 
     /// The badge's name, the thing this page shares; nil (no 分享) while it loads, for a link without a badge, and for
     /// a badge without a name.
@@ -488,7 +489,7 @@ struct Badge3DPage: View {
             } else {
                 stage
                 info
-                HStack(spacing: CheinRadius.s) {
+                L16StackRow(spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
                     L16ShareButton(title: CheinCopy(zh: "分享", en: "Share"), subject: shareSubject)
                 }
@@ -682,6 +683,8 @@ private struct L16Badge3DCoin: View, Animatable {
                 .blendMode(.plusLighter)
                 .allowsHitTesting(false)
         }
+        // The coin keeps its size, so its words do too; name and day stand below it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: side, height: side)
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.25)
     }

@@ -350,9 +350,10 @@ struct Studio2PublicScreen: View {
 
     private func passTile(_ s: Studio2PublicSnapshot) -> some View {
         let left = Studio2PublicLogic.daysLeft(s.grant, now: now)
+        let leftEn: String = cheinCount(left, "day", "days")
         return Studio2PublicTile(
-            label: t("公开资格，还有 \(left) 天，\(day(s.grant.expiresAt))到期", "Public permission, \(left) days left, ends \(day(s.grant.expiresAt))"),
-            title: t("剩余 \(left) 天", "\(left) days left"),
+            label: t("公开资格，还有 \(left) 天，\(day(s.grant.expiresAt))到期", "Public permission, \(leftEn) left, ends \(day(s.grant.expiresAt))"),
+            title: t("剩余 \(left) 天", "\(leftEn) left"),
             detail: t("\(day(s.grant.expiresAt))到期", "Ends \(day(s.grant.expiresAt))")
         ) {
             ZStack {

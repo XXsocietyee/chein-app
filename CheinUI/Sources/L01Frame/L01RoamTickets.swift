@@ -50,15 +50,15 @@ enum RoamTickets {
     /// - Parameters:
     ///   - preview: `CheinCityGames.previewBuild` (TestFlight shows the two games).
     ///   - continuing: `tickets('continue')` — 开始漫游 reads 继续漫游 and resumes the walking map.
-    ///   - teamsLive: `tickets('teams-live')` — 附近 N 支队伍在组队 under 寻找组队 (prototype state only).
+    ///   - teams: 附近 N 支队伍在组队 under 寻找组队 (MP `introTeamsLive`); 0 leaves the line out.
     ///   - routeCount: number of walking routes when known; nil leaves the 城市定向 line out.
     ///   - paused: `CheinPausedGame.shared.pageID`; the game ticket it belongs to says 继续 (`resume(page:kind:sub:paused:)`).
-    static func list(preview: Bool, continuing: Bool = false, teamsLive: Bool = false, routeCount: Int? = nil, paused: String? = nil) -> [RoamTicket] {
+    static func list(preview: Bool, continuing: Bool = false, teams: Int = 0, routeCount: Int? = nil, paused: String? = nil) -> [RoamTicket] {
         var kinds: [RoamTicket.Kind] = [.roam]
         if preview { kinds += [.orienteering, .monopoly] }
         kinds += [.findTeam, .myTeams]
         return kinds.enumerated().map { index, kind in
-            let base = makeTicket(kind, number: index + 1, preview: preview, continuing: continuing, teamsLive: teamsLive, routeCount: routeCount)
+            let base = makeTicket(kind, number: index + 1, preview: preview, continuing: continuing, teams: teams, routeCount: routeCount)
             return RoamTicket(
                 kind: base.kind, number: base.number, title: base.title, sub: base.sub,
                 page: base.page, identifier: base.identifier,
@@ -76,7 +76,7 @@ enum RoamTickets {
         return CheinCopy(zh: "\(label.zh) · \(sub.zh)", en: "\(label.en) · \(sub.en)")
     }
 
-    private static func makeTicket(_ kind: RoamTicket.Kind, number: Int, preview: Bool, continuing: Bool, teamsLive: Bool, routeCount: Int?) -> RoamTicket {
+    private static func makeTicket(_ kind: RoamTicket.Kind, number: Int, preview: Bool, continuing: Bool, teams: Int, routeCount: Int?) -> RoamTicket {
         switch kind {
         case .roam:
             return RoamTicket(
@@ -101,7 +101,7 @@ enum RoamTickets {
             return RoamTicket(
                 kind: kind, number: number,
                 title: CheinCopy(zh: "寻找组队", en: "Find a team"),
-                sub: teamsLive ? CheinCopy(zh: "附近 2 支队伍在组队", en: "2 teams forming nearby") : nil,
+                sub: teams > 0 ? CheinCopy(zh: "附近 \(teams) 支队伍在组队", en: teams == 1 ? "1 team forming nearby" : "\(teams) teams forming nearby") : nil,
                 page: "roam-nearby", identifier: "roam.map")
         case .myTeams:
             return RoamTicket(
@@ -125,6 +125,10 @@ enum RoamTickets {
 struct RoamTicketRow: View {
     /// The roam root's shown state (`continue`, `teams-live`, `card-map`, `card-teams`, …).
     let state: String
+    /// Live: the walk on this phone is not finished, so the first ticket says 继续漫游 (`roam-start` resumes it).
+    var walkUnfinished = false
+    /// Live: teams that recruit around the known area.
+    var teams = 0
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,8 +149,8 @@ struct RoamTicketRow: View {
         #endif
         return RoamTickets.list(
             preview: CheinCityGames.previewBuild || Self.debugPreview,
-            continuing: state == "continue",
-            teamsLive: state == "teams-live",
+            continuing: state == "continue" || walkUnfinished,
+            teams: state == "teams-live" ? 2 : teams,
             routeCount: routes,
             paused: pausedGame.pageID
         )
@@ -317,16 +321,25 @@ private struct RoamTicketEndWatch: ViewModifier {
     }
 }
 
+/// A ticket is never wider than the row's own room: 288 pt on a 320 pt screen, where the end of a line was off the screen.
+private struct RoamTicketWidth: ViewModifier {
+    let most: CGFloat
+
+    func body(content: Content) -> some View {
+        content.containerRelativeFrame(.horizontal) { room, _ in min(room, most) }
+    }
+}
+
 /// `.tk`: white ticket, 92 pt stub, dashed tear, two notches where the stub meets the body.
 struct RoamTicketCard: View {
     let ticket: RoamTicket
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// `TK.route` 34 px.
     @ScaledMetric(relativeTo: .title2) private var routeGlyph: CGFloat = 34
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// At the accessibility sizes the ticket is wider and its words stop at the second of them: "Orienteering" fits
-    /// beside the stub then, and the ticket still fits the narrowest phone.
+    /// beside the stub then.
     private var width: CGFloat { typeSize.isAccessibilitySize ? 320 : RoamTabTokens.ticketWidth }
 
     private var cover: String? {
@@ -349,7 +362,7 @@ struct RoamTicketCard: View {
             stub
             details
         }
-        .frame(width: width)
+        .modifier(RoamTicketWidth(most: width))
         .frame(minHeight: RoamTabTokens.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(RoamTabTokens.ink)

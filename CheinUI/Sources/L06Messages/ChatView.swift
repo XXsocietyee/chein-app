@@ -404,7 +404,9 @@ struct L06ChatView: View {
             }
             .animation(CheinMotion.pop, value: atBottom)
             .onChange(of: model.messages.count) { old, new in
-                if let anchor = model.keepTop {
+                // Only rows put in front use up the held row; a newer row that arrives while the older page loads
+                // is an ordinary new row, and the hold waits for the older page.
+                if let anchor = model.keepTop, L06ChatView.olderRowsArrived(first: model.messages.first?.id, held: anchor) {
                     model.keepTop = nil
                     // Scrolled on while the older page loaded: hold the row being read, not the old first one.
                     let reading = live.isOn && !rowsOnScreen.ids.contains(anchor)

@@ -373,7 +373,7 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
         return L06LivePostExtras(bookmarked: post.generation.showsBookmark ? post.isBookmarked == 1 : nil,
                                  followsAuthor: follows, topicID: topicID,
                                  topicTitle: topicID == nil || title?.isEmpty != false ? nil : title,
-                                 topicCover: named ? post.referenceCover : nil)
+                                 topicCover: named ? post.referenceCover : nil, isTopicTemplate: post.isTopicTemplate)
     }
 
     /// GATE B2: an old-square post from 我的收藏 is read only through the saved list's own scoped reader (the old screen's

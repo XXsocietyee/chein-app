@@ -1,3 +1,4 @@
+import Foundation
 import CheinRoute
 import SwiftUI
 import CheinDesign
@@ -18,6 +19,9 @@ public enum L11LiveRead<Value: Sendable & Equatable>: Sendable, Equatable {
     case clubOnly(message: String?, clubID: String? = nil)
     /// The host cancelled it and the server sends no body (`errorCode == ACTIVITY_CANCELLED`).
     case cancelled
+    /// The same, and the server says this viewer has an order for it (`canViewOwnOrders`): 查看我的订单 opens the orders,
+    /// where the refund shows (MP `cancelledHasOwnOrder` → subpackageMember/order/order).
+    case cancelledWithOrder
     /// Offline, refused or unreadable. The page offers 重试.
     case failed
 }
@@ -100,12 +104,34 @@ public struct L11LiveTicket: Sendable, Equatable, Identifiable {
     public let left: Int?
     public let when: String?
     public let closed: Bool
+    /// The ticket's own text (`description`); nil draws nothing.
+    public let detail: String?
+    /// 报名截止 (`signupDeadline`), already worded for the page; nil draws nothing.
+    public let deadline: String?
 
-    public init(id: String, name: String, price: Double?, left: Int?, when: String?, closed: Bool) {
+    public init(id: String, name: String, price: Double?, left: Int?, when: String?, closed: Bool,
+                detail: String? = nil, deadline: String? = nil) {
         self.id = id; self.name = name; self.price = price; self.left = left; self.when = when; self.closed = closed
+        self.detail = detail; self.deadline = deadline
     }
 
     public var soldOut: Bool { left.map { $0 <= 0 } ?? false }
+}
+
+/// One linked play template of an activity (`memberTemplateList`, MP 关联玩法模板).
+public struct L11LivePlay: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    /// Players as the server words them without 人 (`4-6`); nil draws nothing.
+    public let players: String?
+    public let minutes: Int?
+    /// The public template id (`api/template/info`); nil leaves the row a label.
+    public let templateID: String?
+
+    public init(id: String, title: String, players: String?, minutes: Int?, templateID: String?) {
+        self.id = id; self.title = title; self.players = players; self.minutes = minutes
+        self.templateID = L11LiveIDs.valid(templateID)
+    }
 }
 
 public struct L11LiveActivity: Sendable, Equatable, Identifiable {
@@ -129,7 +155,18 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let about: String?
     public let host: String?
     public let hostIsShop: Bool
+    /// The host's member id (`collaboratorsList[0].memberId`, positive digits): 主理人 / 主办方 opens that player's page,
+    /// as the mini-program's `goUserInfo` does. Nil leaves the row without a tap.
+    public let hostMemberID: String?
     public let tickets: [L11LiveTicket]
+    /// Up to five review rows the server sent with the read (`commentList`), in its order.
+    public let reviews: [L11LiveReview]
+    /// 玩法: the linked play templates, in the server's order.
+    public let plays: [L11LivePlay]
+    /// The host's reason (`cancelReason`), only on a cancelled event; shown as the host wrote it.
+    public let cancelReason: String?
+    /// A signed-in viewer signed up (`isSignUp == 1`): the cancelled row leads to the orders, where the refund shows.
+    public let hasOwnOrder: Bool
     public private(set) var action: L11LiveAction
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
     public let topicID: String?
@@ -146,12 +183,16 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
-                address: String? = nil, point: CheinMapPoint? = nil) {
+                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil, reviews: [L11LiveReview] = [],
+                cancelReason: String? = nil, hasOwnOrder: Bool = false, plays: [L11LivePlay] = []) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
         self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
-        self.address = address; self.point = point
+        self.address = address; self.point = point; self.hostMemberID = L11LiveIDs.valid(hostMemberID)
+        self.reviews = reviews
+        self.cancelReason = cancelReason; self.hasOwnOrder = hasOwnOrder
+        self.plays = plays
     }
 }
 
@@ -313,6 +354,13 @@ public protocol L11CheckoutData: AnyObject {
     func claimCheckInCode(eventID: String) async -> L11LiveWriteResult
     /// 更换签到码 (`attendance-rotate`): the old code stops working, the check-in record stays.
     func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult
+    /// 写评价 is offered for this activity: the route is open and the app's review writer is set up.
+    func reviewWriteOpen(activityID: String) -> Bool
+    /// Photos can be added to a review (the upload route and uploader exist).
+    var reviewPhotosOpen: Bool { get }
+    /// 发布 (`api/comment/add`, owner type 2). After a lost answer the same request is sent again, never a second one.
+    func postReview(activityID: String, rating: Int, text: String, photos: [String]) async -> L11ReviewWriteResult
+    func uploadReviewPhoto(_ data: Data) async -> L11ReviewPhotoResult
 }
 
 public extension L11CheckoutData {

@@ -387,7 +387,8 @@ final class L08ClubsLive: L08ClubsData {
                                 pinned: post.pinned, edited: post.edited, notice: post.type == 2,
                                 authorID: (post.authorMemberID ?? post.followMemberID).flatMap { $0 > 0 ? $0 : nil },
                                 reposted: post.reposted, reposts: post.repostCount,
-                                followsAuthor: post.followsAuthor, followMemberID: post.followMemberID)
+                                followsAuthor: post.followsAuthor, followMemberID: post.followMemberID,
+                                themeID: post.navigableTopicID, themeTitle: post.sportName)
                 }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
@@ -699,7 +700,10 @@ enum L08ClubCreationCheck {
 @MainActor
 enum L08ClubsLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(L08ClubsData.self, L08ClubsLive(session: session))
+        let clubs: L08ClubsLive = L08ClubsLive(session: session)
+        CheinData.register(L08ClubsData.self, clubs)
+        // club-detail post edit / pin / delete / history, through the same coordinator as like and repost.
+        CheinData.register(L08PostManageData.self, clubs)
         // club-detail · 管理 → 活动导演台 → 选择场次 (the approved way into `club-director`).
         CheinData.register(L08DirectorEntryData.self, L08DirectorEntryLive(session: session))
         // Wave 3 (L08-admin-b): club-edit, club-ai-plan, club-group-code.
@@ -723,15 +727,15 @@ extension L08ClubsLive {
     }
 
     func setPostLike(clubID: String, postID: String, liked: Bool) async -> L08WriteResult {
-        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> ClubCommunityOperation? in
+        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> L08PostWritePlan in
             // `toggleLike` sends `liked: !fresh.liked`: only when the server is not already at the target.
-            fresh.liked == liked ? nil : .toggleLike
+            fresh.liked == liked ? .already : .send(.toggleLike)
         }
     }
 
     func setPostRepost(clubID: String, postID: String, reposted: Bool) async -> L08WriteResult {
-        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> ClubCommunityOperation? in
-            fresh.reposted == reposted ? nil : .repost(reposted)
+        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> L08PostWritePlan in
+            fresh.reposted == reposted ? .already : .send(.repost(reposted))
         }
     }
 
@@ -758,10 +762,11 @@ extension L08ClubsLive {
         return .done
     }
 
-    /// One like / repost: the exact post as the server has it now, then review and send through the coordinator.
-    /// `operation` answers nil when the server already has the wanted state (`.done` with nothing sent).
+    /// One post write: the exact post as the server has it now, then review and send through the coordinator.
+    /// `operation` says what to send for that fresh post, that the server already has it (`.done` with nothing sent),
+    /// or that the post changed since the page read it (`.notSent`, nothing sent).
     private func postWrite(clubID: String, postID: String,
-                           operation: (ClubCommunityPost) -> ClubCommunityOperation?) async -> L08WriteResult {
+                           operation: (ClubCommunityPost) -> L08PostWritePlan) async -> L08WriteResult {
         guard let session else { return .notSent(message: nil) }
         guard session.account != nil else { return .signedOut }
         guard let club = Int(clubID), club > 0, let post = Int(postID), post > 0 else { return .notSent(message: nil) }
@@ -789,7 +794,12 @@ extension L08ClubsLive {
         }
         // The fresh read shows the state a lost like or repost left: its lock ends here.
         try? coordinator.releaseRepeatableLock(for: evidence)
-        guard let write: ClubCommunityOperation = operation(fresh) else { return .done }
+        let write: ClubCommunityOperation
+        switch operation(fresh) {
+        case .already: return .done
+        case .changed: return .notSent(message: nil)
+        case .send(let next): write = next
+        }
         let review: ClubCommunityReview
         do {
             review = try await coordinator.prepare(write, evidence: evidence)
@@ -818,5 +828,75 @@ extension L08ClubsLive {
             return coordinator.outcome == .unknownLocked ? .unknown(message: nil) : .notSent(message: nil)
         }
         return .done
+    }
+}
+
+/// What one post write sends for the post as the server has it now.
+enum L08PostWritePlan {
+    case send(ClubCommunityOperation)
+    /// The server already has the wanted state.
+    case already
+    /// The post changed since the page read it: nothing is sent.
+    case changed
+}
+
+// MARK: - club-detail post management (edit, pin as notice, delete, edit history)
+
+/// Same operations and coordinator as `ClubCommunityViews` (`.update`, `.pin`, `.delete`, the `.history` read). The
+/// coordinator re-reads membership and the post before each write and decides who may send it; each control is offered
+/// only where its route is admitted on this build.
+extension L08ClubsLive: L08PostManageData {
+    func postManage(clubID: String) -> L08PostManageOpen {
+        guard let session, let id = Int(clubID), id > 0, let regional = session.regionalConfiguration else { return .closed }
+        let writes: Bool = session.clubCommunityContext.coordinator?.permitsInjectedWrites == true
+        return L08PostManageOpen(
+            edit: writes && regional.showsRoute("/api/club/post/update"),
+            pin: writes && regional.showsRoute("/api/club/post/pin"),
+            delete: writes && regional.showsRoute("/api/club/post/delete"),
+            history: regional.showsRoute("/api/club/post/history")
+        )
+    }
+
+    func editPost(clubID: String, postID: String, base: String, text: String) async -> L08WriteResult {
+        let content: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request: String = UUID().uuidString
+        return await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> L08PostWritePlan in
+            if fresh.content == content { return .already }
+            // Someone saved another text since the page read it: nothing is sent over it.
+            guard fresh.content == base.trimmingCharacters(in: .whitespacesAndNewlines) else { return .changed }
+            // Only the text changes: the pictures go back as the server has them.
+            return .send(.update(content: content, images: fresh.images, requestID: request))
+        }
+    }
+
+    func setPostPinned(clubID: String, postID: String, pinned: Bool) async -> L08WriteResult {
+        let request: String = UUID().uuidString
+        return await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> L08PostWritePlan in
+            fresh.pinned == pinned ? .already : .send(.pin(pinned, requestID: request))
+        }
+    }
+
+    func deletePost(clubID: String, postID: String) async -> L08WriteResult {
+        await postWrite(clubID: clubID, postID: postID) { (_: ClubCommunityPost) -> L08PostWritePlan in .send(.delete) }
+    }
+
+    func postHistory(clubID: String, postID: String) async -> CheinLoad<[L08LivePostRevision]> {
+        guard let session else { return .failed(message: "club.community.loadError") }
+        guard let club = Int(clubID), club > 0, let post = Int(postID), post > 0 else { return .failed(message: L08LiveFail.gone) }
+        let context: ClubCommunityContext = session.clubCommunityContext
+        do {
+            let community: ClubCommunitySession = try context.currentSession()
+            let snapshot: ClubCommunitySnapshot = try await context.service.read(.history(postID: post), session: community) {
+                guard try context.currentSession() == community else { throw ClubCommunityFailure.stale }
+            }
+            let rows: [L08LivePostRevision] = snapshot.history.map { (row: ClubCommunityRevision) -> L08LivePostRevision in
+                L08LivePostRevision(id: String(row.id), version: row.snapshotVersion, when: row.createTime, text: row.content,
+                                    pictures: row.images.count)
+            }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.community.loadError")
+        }
     }
 }

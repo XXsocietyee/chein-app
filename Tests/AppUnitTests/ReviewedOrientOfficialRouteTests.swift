@@ -188,6 +188,9 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5"])), .write)
         XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5", "scope": "MERCHANT"])), .write)
         XCTAssertEqual(kind(form("api/activity/cancel", ["id": "5", "reason": "天气原因"])), .write)
+        XCTAssertEqual(kind(post("api/orient/safety/check", #"{"topicId":12}"#)), .write)
+        XCTAssertNil(kind(post("api/orient/safety/check", #"{"topicId":0}"#)))
+        XCTAssertNil(kind(post("api/orient/safety/check", #"{"topicId":12,"x":1}"#)))
         // refused: other paths, extra/missing query, bad ids, extra body keys, wrong methods, other hosts
         XCTAssertNil(kind(get("api/orient/team/other", query: "teamId=3")))
         XCTAssertNil(kind(get("api/orient/team/detail")))

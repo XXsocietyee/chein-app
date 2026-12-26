@@ -803,4 +803,24 @@ final class RegistrationCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.select(try RegistrationQuoteRequest(ownerID: 7, ticketID: 11)), .blocked(.intentAlreadySubmitted))
         XCTAssertEqual(service.creates.count, 2)
     }
+
+    /// Review 12-26 P1: a finished sign-up of event 7 does not block event 8; while 8 is being sent it holds the focus.
+    func testFinishedSignupLeavesOtherEventsOpen() async throws {
+        let service = ControlledRegistrationService()
+        var made = 0
+        let coordinator = try makeCoordinator(service) { made += 1; return "fixture-event-\(made)" }
+        try await loadQuote(coordinator, service)
+        try await create(coordinator, service)
+        guard case .responseReceived = coordinator.creationState else { return XCTFail("Event 7 has its answer") }
+        coordinator.focus(activityID: 8)
+        XCTAssertNil(coordinator.retainedIntent)
+        XCTAssertEqual(coordinator.creationState, .idle)
+        XCTAssertEqual(coordinator.select(try RegistrationQuoteRequest(ownerID: 8, ticketID: 12)), .applied)
+        try await loadQuote(coordinator, service)
+        try await create(coordinator, service)
+        XCTAssertEqual(service.creates.map(\.intent.selection.ownerID), [7, 8])
+        coordinator.focus(activityID: 7)
+        XCTAssertEqual(coordinator.retainedIntent?.selection.ownerID, 7)
+        XCTAssertEqual(coordinator.select(try RegistrationQuoteRequest(ownerID: 7, ticketID: 11)), .blocked(.intentAlreadySubmitted))
+    }
 }

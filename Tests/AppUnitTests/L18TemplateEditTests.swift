@@ -25,6 +25,10 @@ final class L18TemplateEditTests: XCTestCase {
         case "check": form.tier = "hard"; form.passText = "找到了暗门"; form.failText = "什么也没发现"
         case "random": form.cards = ["找一扇红门", "数台阶"]
         case "estimate": form.question = "这条街有多少棵梧桐？"; form.guess = "128"
+        case "branch":
+            form.question = "门楼下，你会怎么告别？"; form.branchLead = "四点二十，钟声刚停。"; form.branchStart = "start"
+            form.branch = [L18TemplateBranchChoice(label: "挥手", ending: "轻轻告别", endingText: "她笑着走远。", optionID: "opt_1", stepID: "end_1", outcome: "COMPLETED"),
+                           L18TemplateBranchChoice(label: "约下次", ending: "下周再见", endingText: "群里多了一条约定。", optionID: "opt_2", stepID: "end_2", outcome: "COMPLETED")]
         default: break
         }
         return form
@@ -57,7 +61,7 @@ final class L18TemplateEditTests: XCTestCase {
             XCTAssertEqual(L18TemplateRead.form(fields), input, game)
             covered.append(game)
         }
-        for game in ["qaText", "qaPick", "photoCheck", "objectCard", "dice", "d20"] { XCTAssertTrue(covered.contains(game), game) }
+        for game in ["qaText", "qaPick", "photoCheck", "objectCard", "dice", "d20", "branch"] { XCTAssertTrue(covered.contains(game), game) }
     }
 
     func testAnUntouchedSaveSendsTheServersTemplate() throws {
@@ -211,6 +215,74 @@ final class L18TemplateEditTests: XCTestCase {
         XCTAssertTrue(L18TemplateRead.form(template(five)).gameLocked)
         let blank = #"{"qa":{"enabled":true,"mode":"PICK","options":[{"correct":true,"fb":"对了","id":"o1","label":"十三点"},{"correct":false,"fb":"","id":"o2","label":""}],"title":"几点？"},"schemaVersion":1}"#
         XCTAssertTrue(L18TemplateRead.form(template(blank)).gameLocked)
+    }
+
+    func testTheThirdHintIsTheBackupAnswer() throws {
+        var base = fullTemplate()
+        base["answerReveal"] = .string("1937 年")
+        let read = L18TemplateRead.form(base)
+        XCTAssertTrue(read.hints)
+        XCTAssertEqual(read.hint3, "1937 年")
+        let body = try save(base: base) { $0.hint3 = "一九三七" }
+        XCTAssertEqual(body["answerReveal"], .string("一九三七"))
+        XCTAssertEqual(body["hint1"], base["hint1"])
+        var fresh = form(for: "qaText")
+        fresh.hints = true; fresh.hint1 = "看门楣"; fresh.hint3 = "1926"
+        let mapped = L18TemplateWire.map(fresh, mode: .draft)
+        XCTAssertTrue(mapped.unsupported.isEmpty)
+        XCTAssertEqual(try payload(fresh)["answerReveal"], .string("1926"))
+    }
+
+    func testTheDurationIsReadAndOnlyAChangeIsSent() throws {
+        var base = fullTemplate()
+        base["duration"] = .number(30)
+        XCTAssertEqual(L18TemplateRead.form(base).minutes, 30)
+        XCTAssertEqual(try save(base: base) { $0.title = "钟楼 · 新" }["duration"], .number(30))
+        XCTAssertEqual(try save(base: base) { $0.minutes = 45 }["duration"], .number(45))
+        var fresh = form(for: "qaText")
+        fresh.minutes = 20
+        XCTAssertEqual(try payload(fresh)["duration"], .number(20))
+    }
+
+    // MARK: 分支剧情
+
+    private let story = #"{"branch":{"enabled":true,"startStepId":"s0","steps":[{"body":"钟声刚停。","id":"s0","options":[{"effects":[{"op":"ADD_TAG","value":"tag.wave"}],"id":"o1","label":"挥手","nextStepId":"e1","score":5},{"id":"o2","label":"约下次","nextStepId":"e2","score":8}],"terminal":false,"title":"怎么告别？"},{"body":"她笑着走远。","id":"e1","options":[],"outcomeCode":"WAVE","outcomeLabel":"挥手结局","terminal":true,"title":"轻轻告别"},{"body":"多了一条约定。","id":"e2","options":[],"outcomeCode":"PLAN","outcomeLabel":"约定结局","terminal":true,"title":"下周再见"}]},"schemaVersion":1}"#
+
+    func testABranchEditMatchesStepsByIDAndKeepsWhatTheFormDoesNotShow() throws {
+        let base = template(story)
+        let read = L18TemplateRead.form(base)
+        XCTAssertEqual(read.game, "branch")
+        XCTAssertFalse(read.gameLocked)
+        XCTAssertEqual(read.branch.map(\.stepID), ["e1", "e2"])
+        let body = try save(base: base) { form in
+            form.branch.remove(at: 0)
+            form.branch[0].endingText = "群里多了一条约定。"
+            form.branch.append(L18TemplateBranchChoice(label: "留下来", ending: "再坐一会", endingText: "茶还热着。"))
+        }
+        let branch = try XCTUnwrap(object(body["advancedConfigJson"])["branch"]?.object)
+        let steps = try XCTUnwrap(branch["steps"]?.array?.compactMap(\.object))
+        XCTAssertEqual(steps.map { $0["id"] }, [.string("s0"), .string("e2"), .string("end_1")])
+        let options = try XCTUnwrap(steps[0]["options"]?.array?.compactMap(\.object))
+        XCTAssertEqual(options.map { $0["nextStepId"] }, [.string("e2"), .string("end_1")])
+        XCTAssertEqual(options[0]["score"], .number(8))
+        XCTAssertEqual(options[1]["score"], .number(0))
+        XCTAssertEqual(steps[1]["outcomeCode"], .string("PLAN"))
+        XCTAssertEqual(steps[1]["body"], .string("群里多了一条约定。"))
+        XCTAssertEqual(steps[2]["outcomeCode"], .string("COMPLETED"))
+        XCTAssertEqual(steps[0]["body"], .string("钟声刚停。"))
+    }
+
+    func testABranchUntouchedGoesBackAsTheServerHasIt() throws {
+        let base = template(story)
+        let body = try save(base: base) { $0.title = "门楼之约" }
+        XCTAssertEqual(body["advancedConfigJson"], base["advancedConfigJson"])
+    }
+
+    func testADeeperBranchLocksTheGamePart() {
+        let deeper = story.replacingOccurrences(of: #""options":[],"outcomeCode":"WAVE""#, with: #""options":[{"id":"o3","label":"回头","nextStepId":"e2"}],"outcomeCode":"WAVE""#)
+            .replacingOccurrences(of: #""outcomeLabel":"挥手结局","terminal":true"#, with: #""outcomeLabel":"挥手结局","terminal":false"#)
+        XCTAssertNotEqual(deeper, story)
+        XCTAssertTrue(L18TemplateRead.form(template(deeper)).gameLocked)
     }
 
     func testAPhotoGameKeepsItsOwnTitleWhenTheTemplateIsRenamed() throws {
