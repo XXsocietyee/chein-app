@@ -117,7 +117,8 @@ final class L06MessagesLive: L06MessagesData {
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
                                canComment: post.viewerCanComment,
-                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF")
+                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF",
+                               photos: post.images)
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
     }
 
@@ -795,6 +796,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .unknown: return owner.refusal == nil ? .notConfirmed : .failed
         default: return .failed
         }
+    }
+
+    /// A vote or end whose answer was lost: after the read the poll's owner still holds it as unknown (nothing on the
+    /// server shows it, and nothing proves it failed).
+    func pollNotConfirmed(messageID: Int, conversationID id: Int) -> Bool {
+        sync()
+        guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return false }
+        return owner.visiblePhase == .unknown
     }
 
     /// The server's sentence for the last refused create of this chat, to show once in the form.

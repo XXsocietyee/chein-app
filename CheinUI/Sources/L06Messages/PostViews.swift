@@ -49,6 +49,8 @@ struct PostDetailView: View {
     @State private var appeared = false
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
+    /// The live post's photos (https), drawn like the sample's pictures.
+    @State private var livePhotos: [String] = []
     @State private var liveID: Int?
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
@@ -1200,6 +1202,7 @@ struct PostDetailView: View {
     private var viewerPaths: [String] { pictures(phase == "signed-out" ? legacyPost : post) }
 
     private func pictures(_ item: DetailPost) -> [String] {
+        if let livePost, livePost.id == item.id { return Array(livePhotos.prefix(item.images)) }
         if let local = posts?.post(id: item.id) { return Array(local.photos.prefix(item.images)) }
         let all = L06PostPhoto.pictures(post: item.id, phase: phase)
         return Array(all.prefix(item.images))
@@ -1355,6 +1358,7 @@ struct PostDetailView: View {
             let item: DetailPost = Self.makeLivePost(detail.post, postID: postID)
             let rows: [ThreadReply] = Self.liveReplies(detail.comments)
             livePost = item
+            livePhotos = detail.post.photos
             liveGuest = !data.isSignedIn
             liveCommentsOpen = detail.post.canComment && detail.post.commentsOpen
             likeCount = item.likes
@@ -1387,7 +1391,7 @@ struct PostDetailView: View {
         let author: String = post.mine ? "me" : "u\(post.authorID)"
         return DetailPost(id: postID, authorID: author, name: name, verified: post.verified,
                           topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinPostTime.label(post.when),
-                          text: CheinCopy(zh: post.body, en: post.body), images: 0,
+                          text: CheinCopy(zh: post.body, en: post.body), images: post.photos.count,
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
 
@@ -1489,7 +1493,9 @@ struct PostDetailView: View {
 
     private func likeLive(_ id: Int) {
         if asksSignIn() { return }
-        guard let community, !sending else {
+        // A tap while a write of this post runs sends nothing and says nothing.
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
             return
         }
@@ -1511,8 +1517,12 @@ struct PostDetailView: View {
         }
     }
 
+    /// One request per tap: a tap while it runs sends nothing. No answer is not confirmed: the text stays, the thread is
+    /// read again (a comment that arrived shows), and the writer holds this post until it is settled, so a second tap
+    /// sends no second comment.
     private func commentLive(_ id: Int, text: String) {
-        guard let community, !sending else {
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning)
             return
         }
@@ -1524,6 +1534,7 @@ struct PostDetailView: View {
             guard result == .done else {
                 let failure = CheinSafety.failureText(result)
                 session.toast(failure.zh, failure.en, haptic: .warning)
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
                 return
             }
             draft = ""

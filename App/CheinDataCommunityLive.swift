@@ -143,14 +143,21 @@ final class CheinCommunityLive: CheinCommunityData {
         guard postID > 0, let session else { return .failed(message: nil) }
         guard session.account != nil else { return .signedOut }
         let outcome = await session.socialActionCoordinator.sendImmediately(command, target: target, ownerID: owner)
-        return Self.result(outcome)
+        // A refusal keeps the server's own sentence (locks-1226); the page shows it only when it may.
+        let refusal: String? = outcome == .rejected
+            ? session.socialActionCoordinator.refusal(target: target, generation: command.requiredGeneration) : nil
+        return Self.result(outcome, refusal: refusal)
     }
 
-    static func result(_ outcome: SquareInstantActionOutcome) -> CheinSafetyResult {
+    /// No answer (timeout, lost connection, 5xx, unreadable body), or an earlier write of this target still without one
+    /// (nothing new was sent), is not confirmed: the server may have applied it. Only a refusal is a failure.
+    static func result(_ outcome: SquareInstantActionOutcome, refusal: String? = nil) -> CheinSafetyResult {
         switch outcome {
         case .confirmed: return .done
         case .signedOut: return .signedOut
-        case .notSent, .rejected, .unknown: return .failed(message: nil)
+        case .unknown: return .unconfirmed
+        case .rejected: return .failed(message: refusal)
+        case .notSent: return .failed(message: nil)
         }
     }
 }
