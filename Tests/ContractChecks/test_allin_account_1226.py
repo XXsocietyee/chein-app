@@ -242,5 +242,26 @@ class NothingWithoutAnAnswer(unittest.TestCase):
         self.assertRegex(text, r'if L15ALive\.data != nil, !choosing \{\s*hub\.go\(CheinLink\.to\("address-edit"\), params: \["id": person\.id\]\)')
 
 
+class OwnPostsAndUnblock(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = read(L15 / "UserProfileScreen.swift")
+
+    def test_own_posts_go_past_the_first_page(self) -> None:
+        self.assertIn("liveMemberID ?? (isLive ? memberData?.viewerID : nil)", self.text)
+        self.assertIn("await loadMemberPosts(id: id, data: paged, more: false)", func_body(self.text, "@MainActor private func liveLoad() async"))
+        self.assertIn("guard let id = pagedPostsID", func_body(self.text, "private func loadMoreMemberPosts("))
+        self.assertRegex(self.text, r"\} else if tab == 0, pagedPostsID != nil \{\s*pagedPosts")
+
+    def test_unblock_reads_the_follow_state_again(self) -> None:
+        self.assertIn("if isLiveMember { reloadTick += 1 }", func_body(self.text, "private func unblock()"))
+
+
+class OpenSave(unittest.TestCase):
+    def test_retry_reads_before_it_gives_up(self) -> None:
+        send = func_body(read(LIVE), "private func sendProfile(")
+        self.assertRegex(send, r"isLocked \{[^}]*coordinator\.load\(\)|isLocked \{[^}]*profileEditCoordinator\.load\(\)")
+        self.assertIn("else { return .unknown }", send)
+
+
 if __name__ == "__main__":
     unittest.main()
