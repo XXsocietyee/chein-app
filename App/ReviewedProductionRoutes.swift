@@ -240,11 +240,6 @@ enum ReviewedProductionFormMutationRoute {
         case baseURL.appendingPathComponent("api/registration/cancel").absoluteString,
              baseURL.appendingPathComponent("api/registration/cancel-refund").absoluteString:
             requiredKeys = ["id"]; positiveKey = "id"; requiredTypeField = nil
-        // all-in 6 reasons (GATE B2): 删除 on one's own old-square comment, MP square/detail `deleteComment` →
-        // `POST api/comment/delete` with the multipart field `id` only (`CreativeSquareAuthorDeleteClient.commentDeleteRequest`).
-        // chengyin `ApiCommentController.deleteComment` checks the owner itself. Not money.
-        case baseURL.appendingPathComponent("api/comment/delete").absoluteString:
-            requiredKeys = ["id"]; positiveKey = "id"; requiredTypeField = nil
         case baseURL.appendingPathComponent("api/coupon/qr-token").absoluteString,
              baseURL.appendingPathComponent("api/coupon/status").absoluteString:
             requiredKeys = ["couponHistoryId"]; positiveKey = "couponHistoryId"; requiredTypeField = nil

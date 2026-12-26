@@ -231,10 +231,10 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
     }
 
     /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
-    /// target the deletion writer allows, or one's own old-square comment (`POST api/comment/delete`, multipart `id`,
-    /// admitted by `ReviewedProductionFormMutationRoute`; the server checks the owner again).
+    /// target the deletion writer allows. An old-square comment is not offered: the server refuses
+    /// `POST api/comment/delete` for it while `community.post.legacy-writes-enabled` is off (its default), so it could only fail.
     private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
-        if comment.generation == .legacySquare { return comment.lifecycle != "DELETED" }
+        if comment.generation == .legacySquare { return false }
         guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
         return deletion.isAllowed(target)
     }

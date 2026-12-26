@@ -70,29 +70,13 @@ class RefusedPostReason(unittest.TestCase):
 
 
 class OldSquareCommentDelete(unittest.TestCase):
-    """(2) GATE B2: `POST api/comment/delete` (multipart `id`, signed in) is admitted exactly, and 删除 is offered."""
+    """The server refuses old-square writes by default (`community.post.legacy-writes-enabled`): no 删除, no route."""
 
-    def test_exact_admission(self):
-        routes = read("App/ReviewedProductionRoutes.swift")
-        form = between(routes, "enum ReviewedProductionFormMutationRoute {", "/// Handover 23 non-money paths.")
-        case = between(form, 'case baseURL.appendingPathComponent("api/comment/delete").absoluteString:', "case baseURL.appendingPathComponent(\"api/coupon/qr-token\")")
-        self.assertIn('requiredKeys = ["id"]; positiveKey = "id"; requiredTypeField = nil', case)
-        # The canonical rebuild keeps the body exact: one positive id, nothing else.
-        self.assertIn("return canonical.httpBody == body", form)
-        # The branch that runs it asks for a signed-in viewer in the China Release.
-        root = read("App/AppCompositionRoot.swift")
-        branch = between(root, "} else if ReviewedProductionFormMutationRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {", "} else if")
-        self.assertIn("captured.isSignedInContentViewer", branch)
-        self.assertIn("deployment.productionGatesEnabled", branch)
-
-    def test_delete_is_offered_and_read_back(self):
+    def test_not_offered_and_not_admitted(self):
         live = read("App/CheinDataL06MessagesLive.swift")
         offer = between(live, "private static func offersDelete(", "private static func failure(")
-        self.assertIn('if comment.generation == .legacySquare { return comment.lifecycle != "DELETED" }', offer)
-        views = read("CheinUI/Sources/L06Messages/PostViews.swift")
-        delete = between(views, "private func deleteLiveComment(_ commentID: Int) {", "/// One answer:")
-        self.assertLess(delete.index("if legacy {"), delete.index("let text = CheinSafety.failureText(result)"))
-        self.assertIn("await loadLive(postID, keepShown: true)", delete)
+        self.assertIn("if comment.generation == .legacySquare { return false }", offer)
+        self.assertNotIn("api/comment/delete", read("App/ReviewedProductionRoutes.swift"))
 
 
 class PostHeartWithoutAnswer(unittest.TestCase):
