@@ -37,6 +37,36 @@ class SignInCodeStep(unittest.TestCase):
         self.assertNotIn('resetPhoneFeedback', change)
 
 
+class PathControls(unittest.TestCase):
+    """The controls of the form that `SignInPathTests` and `AccountPhoneLinkFlowTests` walk through in Core."""
+    login = read('CheinUI/Sources/L01Frame/L01Login.swift')
+
+    def test_the_code_step_goes_on_and_back(self):
+        dock = between(self.login, 'private var dock: some View {', '} else {')
+        self.assertIn('gate(.phone)', dock)
+        self.assertIn('action: backToNumber)', dock)
+        self.assertIn('CheinResendRow(', between(self.login, 'private var codeFields: some View {', 'private var dock'))
+        back = between(self.login, 'private func backToNumber() {', '\n    }\n')
+        self.assertIn('codeStep = false', back)
+
+    def test_the_number_step_goes_on_to_an_expected_code_without_a_second_text(self):
+        ask = between(self.login, 'private func askSend() {', '\n    }\n')
+        self.assertLess(ask.index('if channel?.expectsCode == true { codeStep = true }'), ask.index('confirmSend = true'))
+        self.assertIn('return', between(ask, 'expectsCode == true { codeStep = true }', 'confirmSend = true'))
+        self.assertIn('(cooldown > 0 && channel?.expectsCode != true)', self.login)
+
+    def test_only_a_tap_sends_a_text(self):
+        # The one call of the host's `send` is in `sendCode`, which only `run(.send)` reaches, from the card or 重新发送.
+        self.assertEqual(self.login.count('channel.send()'), 1)
+        self.assertEqual(self.login.count('sendCode()'), 2)
+        self.assertEqual(self.login.count('gate(.send)'), 3)
+
+    def test_the_link_form_goes_back_one_step_at_a_time(self):
+        link = read('CheinUI/Sources/L01Frame/L01PhoneLink.swift')
+        self.assertIn('if codeStep { backToNumber() } else { link.cancel() }', link)
+        self.assertIn('unconfirmed: unconfirmed, error: error', link)
+
+
 class ProfileLocks(unittest.TestCase):
     def test_a_save_without_an_answer_is_settled_only_after_its_request_ended(self):
         source = read('Core/ProfileEditCoordinator.swift')

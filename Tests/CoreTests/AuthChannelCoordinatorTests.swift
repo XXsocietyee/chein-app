@@ -340,3 +340,97 @@ final class AuthChannelSMSCooldownClockTests: XCTestCase {
         XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: nil, now: start), 0)
     }
 }
+
+/// Every step of the phone and the Apple sign-in has a way on and a way back, and only a tap sends a text.
+@MainActor private final class SignInPathService: AuthChannelServing {
+    var sendError: Error?, loginError: Error?, accountError: Error?
+    private(set) var texts = 0, logins = 0, apples = 0
+    private func result() throws -> LoginResult {
+        if let loginError { throw loginError }
+        return LoginResult(token: "synthetic-token", account: Account(id: 7, nickname: "", avatar: "", role: "player", userType: 1, xp: 0, level: 1))
+    }
+    func sendSMSCode(phone: String) async throws { texts += 1; if let sendError { throw sendError } }
+    func loginWithPhone(phone: String, code: String) async throws -> LoginResult { logins += 1; return try result() }
+    func loginWithApple(identityToken: String) async throws -> LoginResult { apples += 1; return try result() }
+    func currentAccount(token: String) async throws -> Account {
+        if let accountError { throw accountError }
+        return Account(id: 7, nickname: "", avatar: "", role: "player", userType: 1, xp: 0, level: 1)
+    }
+}
+@MainActor final class SignInPathTests: XCTestCase {
+    private let phone = "10000000000"
+
+    func testEveryAnswerToASendHasAWayOnAndBack() async {
+        let answers: [Error?] = [nil, URLError(.timedOut), URLError(.notConnectedToInternet), APIError.businessCode(500), APIError.httpStatus(502),
+                                 APIError.httpStatus(426), AuthChannelError.rateLimited, AuthChannelError.smsDailyLimit, AuthChannelError.smsRegionUnavailable]
+        for answer in answers {
+            let service = SignInPathService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
+            service.sendError = answer
+            await coordinator.sendSMSCode(phone: phone)
+            let label = "\(String(describing: answer))"
+            XCTAssertTrue(coordinator.canStart, label); XCTAssertEqual(service.texts, 1, label)
+            XCTAssertNotEqual(coordinator.state.issue == nil, answer != nil, label)
+            // On: the code step, or another text at once or after the wait. Never a text by itself.
+            let takesCode = coordinator.state.smsSent || coordinator.state.smsUnconfirmed
+            host.now = host.now.addingTimeInterval(60)
+            XCTAssertEqual(coordinator.smsCooldownRemaining, 0, label); XCTAssertEqual(service.texts, 1, label)
+            if takesCode {
+                await coordinator.loginWithPhone(phone: phone, code: "123456")
+                XCTAssertTrue(coordinator.state.signedIn, label)
+            } else {
+                // Back: 更换手机号 leaves no message and no code step behind.
+                coordinator.resetPhoneFeedback()
+                XCTAssertNil(coordinator.state.issue, label); XCTAssertFalse(coordinator.state.requiresAppUpdate, label)
+                service.sendError = nil
+                await coordinator.sendSMSCode(phone: phone)
+                XCTAssertTrue(coordinator.state.smsSent, label); XCTAssertEqual(service.texts, 2, label)
+            }
+        }
+    }
+    func testEveryAnswerToACodeHasAWayOnAndBack() async {
+        let answers: [Error] = [AuthChannelError.codeRejected, AuthChannelError.rateLimited, AuthChannelError.accountFrozen, AuthChannelError.accountDeleted,
+                                APIError.unauthorized, APIError.businessCode(500), APIError.httpStatus(502), APIError.malformedResponse, URLError(.timedOut)]
+        for answer in answers {
+            for readFails in [false, true] {
+                let service = SignInPathService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
+                await coordinator.sendSMSCode(phone: phone)
+                if readFails { service.accountError = answer } else { service.loginError = answer }
+                await coordinator.loginWithPhone(phone: phone, code: "123456")
+                let label = "\(answer) \(readFails)"
+                XCTAssertNotNil(coordinator.state.issue, label); XCTAssertTrue(coordinator.canStart, label); XCTAssertTrue(host.commits.isEmpty, label)
+                // On: a new entry clears the message, the code step stays, the next code signs in.
+                coordinator.clearIssue()
+                XCTAssertNil(coordinator.state.issue, label); XCTAssertTrue(coordinator.state.smsSent, label)
+                service.loginError = nil; service.accountError = nil
+                await coordinator.loginWithPhone(phone: phone, code: "654321")
+                XCTAssertTrue(coordinator.state.signedIn, label); XCTAssertEqual(service.texts, 1, label)
+                // Back: leaving the page ends the step.
+                coordinator.cancel()
+                XCTAssertFalse(coordinator.state.smsSent, label); XCTAssertFalse(coordinator.state.isWorking, label)
+            }
+        }
+    }
+    func testEveryEndOfAppleSignInHasAWayOnAndBack() async throws {
+        let sheet: [AuthChannelIssue] = [.appleIncomplete, .appleFailed, .appleMissingCredential]
+        let answers: [Error] = [APIError.businessCode(500), APIError.httpStatus(502), AuthChannelError.accountFrozen, URLError(.notConnectedToInternet), CancellationError()]
+        for step in 0..<(sheet.count + answers.count) {
+            let service = SignInPathService(), host = AuthChannelHost(), coordinator = host.coordinator(service, apple: true)
+            let attempt = try XCTUnwrap(coordinator.beginAppleAuthorization())
+            if step < sheet.count {
+                coordinator.failAppleAuthorization(attempt, issue: sheet[step])
+            } else {
+                service.loginError = answers[step - sheet.count]
+                await coordinator.completeAppleAuthorization(attempt, identityToken: "synthetic.apple.token")
+            }
+            XCTAssertTrue(coordinator.canStart, "\(step)"); XCTAssertFalse(coordinator.state.signedIn, "\(step)")
+            // Back: the phone form works and does not show Apple's message.
+            await coordinator.sendSMSCode(phone: phone)
+            XCTAssertTrue(coordinator.state.smsSent, "\(step)"); XCTAssertFalse(coordinator.state.issueIsApple, "\(step)")
+            // On: Apple again.
+            service.loginError = nil
+            let next = try XCTUnwrap(coordinator.beginAppleAuthorization())
+            await coordinator.completeAppleAuthorization(next, identityToken: "synthetic.apple.token")
+            XCTAssertTrue(coordinator.state.signedIn, "\(step)")
+        }
+    }
+}
