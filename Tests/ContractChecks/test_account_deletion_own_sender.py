@@ -40,7 +40,9 @@ class AccountDeletionOwnSenderTests(unittest.TestCase):
     def test_apply_uses_the_same_sender_and_the_chosen_method(self):
         apply = body(read('App/AccountComplianceViews.swift'), 'func applyOnContract(')
         self.assertIn('guard let lane = applyLane', apply)
-        self.assertIn('method: contractApplyMethod, token: lane.token()', apply)
+        self.assertIn('method: contractApplyMethod, token: credential', apply)
+        self.assertLess(apply.index('let credential = lane.token()'), apply.index('prepareContractApplyConsent('))
+        self.assertIn('lane.token() == credential else { return }', apply)
         self.assertIn('lane.send(request)', apply)
         self.assertIsNone(re.search(r'AccountPublishContractLane\.(send|token|baseURL)', apply))
 
