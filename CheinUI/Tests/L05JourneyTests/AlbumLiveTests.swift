@@ -141,3 +141,10 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(BadgeSheet.hasDate(badge(nil)) == false)
     #expect(BadgeSheet.hasDate(badge("2026-12-10 09:00:00")))
 }
+
+/// 分享 on the 3D badge names the badge.
+@MainActor @Test func theSharedBadgeIsNamed() throws {
+    let badge = try #require(L05Badges.all.first)
+    #expect(Badge3DPage.shareName(badge).zh == "\(badge.name.zh) · 城瘾")
+    #expect(Badge3DPage.shareName(badge).en == "\(badge.name.en) · Chein")
+}

@@ -453,7 +453,7 @@ struct Badge3DPage: View {
             if share {
                 // The bar sheet: Close where the kit puts it, as on the promo and report share sheets.
                 L05DragSheet(full: false, title: CheinCopy(zh: "分享", en: "Share"), onDismiss: { share = false }) {
-                    L05ShareSheet { outcome in
+                    L05ShareSheet(name: Self.shareName(badge)) { outcome in
                         share = false
                         toast = outcome
                     }
@@ -461,6 +461,11 @@ struct Badge3DPage: View {
             }
         }
         .l05Toast($toast)
+    }
+
+    /// What 分享 carries besides the app's link: the badge, not only the app's name.
+    static func shareName(_ badge: L05Badge) -> CheinCopy {
+        CheinCopy(zh: "\(badge.name.zh) · 城瘾", en: "\(badge.name.en) · Chein")
     }
 
     /// Live without a wall in memory (signed out, another account) `L05Badges.current` would be the prototype's badges.
