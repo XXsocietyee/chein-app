@@ -96,9 +96,9 @@ struct ObjectCardsPage: View {
     private var renameFault: CheinCopy? {
         switch state {
         case "rename-fail":
-            return CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
+            return RenameSheet.refusalLine(nil)
         case "rename-net":
-            return CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+            return RenameSheet.offline
         default:
             return nil
         }
@@ -457,10 +457,10 @@ struct ObjectDetailSheet: View {
                             leave()
                             l05.open(CheinLink.to("poi-detail?id=p1"))
                         } label: {
-                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                         }
                     } else {
-                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Location"), value: object.place)
                             .accessibilityElement(children: .combine)
                     }
                 }
@@ -596,19 +596,27 @@ struct RenameSheet: View {
                         hideFault = true
                         if !note.isEmpty { note = "" }
                     }
-                HStack(alignment: .top) {
-                    Text(message)
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.destructive)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.xs)
+                // `.field .hint`: the fault with its sign, the count right behind it.
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                    if !message.isEmpty {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("\(name.count)/64")
                         .font(.chein(.caption))
                         .foregroundStyle(message.isEmpty ? CheinColor.textTertiary : CheinColor.destructive)
                         .monospacedDigit()
+                        .fixedSize()
                 }
-                .padding(.horizontal, CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.xs * 0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinRadius.xs * 0.75)
+                .padding(.top, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
@@ -637,9 +645,11 @@ struct RenameSheet: View {
         return fault.text(lang)
     }
 
+    static let offline = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+
     /// The server explains a refusal in Chinese. The English page shows its own line then (as `L15ALive.serverCopy`).
     static func refusalLine(_ message: String?) -> CheinCopy {
-        let own = CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later")
+        let own = CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Try again later")
         let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !sentence.isEmpty else { return own }
         let chinese: Bool = sentence.unicodeScalars.contains { scalar in
@@ -676,7 +686,7 @@ struct RenameSheet: View {
                     let done = CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”")
                     if run.onScreen { onDone(done) } else { late(done) }
                 case .dropped:
-                    let dropped = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.")
+                    let dropped = Self.offline
                     if run.onScreen { note = dropped.text(lang) } else { late(dropped) }
                 case .failed(let message):
                     let refused = Self.refusalLine(message)
