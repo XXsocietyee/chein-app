@@ -228,14 +228,15 @@ public enum SocialMemberActionReleaseIssuer {
             try fence(context, approval: grant, isCurrent: isCurrent)
             try journal.clear(record)
             return receipt
-        } catch SocialActionWriteFailure.rejected {
-            // locks-1226: only the write itself throws `.rejected` here: HTTP 200 with another code, the server's refusal.
-            // Free the lock only when it is proven that nothing changed; otherwise it stays unknown as before.
-            let unchanged = await refusalChangedNothing(grant.operation, member: member, before: snapshot.profile?.isFollowed,
-                                                        context: context, approval: grant, isCurrent: isCurrent)
-            guard unchanged, (try? journal.clear(record)) != nil else { throw SocialActionWriteFailure.outcomeUnknown }
-            throw SocialActionWriteFailure.rejected
         } catch {
+            // locks-1226: only the write itself throws a refusal here: HTTP 200 with another code, the server's answer.
+            // Free the lock only when it is proven that nothing changed; otherwise it stays unknown as before.
+            if SocialActionRefusal.isRefusal(error) {
+                let unchanged = await refusalChangedNothing(grant.operation, member: member, before: snapshot.profile?.isFollowed,
+                                                            context: context, approval: grant, isCurrent: isCurrent)
+                guard unchanged, (try? journal.clear(record)) != nil else { throw SocialActionWriteFailure.outcomeUnknown }
+                throw error
+            }
             // Even a server error can follow a committed side effect. Do not clear or
             // resend, and never turn a later unrelated read into an acknowledged action.
             throw SocialActionWriteFailure.outcomeUnknown

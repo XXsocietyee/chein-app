@@ -16,6 +16,7 @@ import FoundationNetworking
     var wrongConversation = false
     var writeError = false
     var writeCode = 200
+    var writeMessage: String?
     var onWrite: (() async -> Void)?
     var onRead: (() async -> Void)?
     var onReadback: (() async -> Void)?
@@ -42,6 +43,7 @@ import FoundationNetworking
         self.transport.writes += 1
         await self.onWrite?()
         if self.writeError { throw URLError(.timedOut) }
+        if self.writeCode != 200, let message = self.writeMessage { return (Data("{\"code\":\(self.writeCode),\"msg\":\"\(message)\"}".utf8), 200) }
         if self.writeCode != 200 { return (Data("{\"code\":\(self.writeCode)}".utf8), 200) }
         if path.hasSuffix("follow/action") {
             self.followed = !self.followed
@@ -187,10 +189,11 @@ import FoundationNetworking
     /// locks-1226: start chat answered HTTP 200 code 500 ("对方暂不可联系"): the server rolled back, so the player sees a
     /// refusal and may follow or try again later; no conversation read is needed.
     func testRefusedStartChatFreesLockWithoutConversationRead() async throws {
-        let f = try MemberActionFixture(); defer { f.clean() }; f.writeCode = 500
+        let f = try MemberActionFixture(); defer { f.clean() }; f.writeCode = 500; f.writeMessage = "对方暂不可联系"
         let access = f.access([try f.grant(.startChat)]); let c = SocialActionCoordinator(access: access)
         await c.confirm(try await f.review(c, command: .startChat))
         XCTAssertEqual(c.state(target: .member(82)), .rejected)
+        XCTAssertEqual(c.refusal(target: .member(82)), "对方暂不可联系")
         XCTAssertFalse(access.hasPending(target: .member(82))); XCTAssertEqual(f.transport.writes, 1)
         XCTAssertFalse(f.transport.requests.contains { $0.url?.path.hasSuffix("conversations") == true })
     }

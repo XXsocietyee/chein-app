@@ -117,6 +117,27 @@ import FoundationNetworking
         XCTAssertTrue(closedWire.requests.isEmpty)
     }
 
+    /// locks-1226: like sent, server answered code 409 「该帖文已关闭互动」: the page can show that sentence; a later like the
+    /// server confirms clears it. An English or "error" message gives no sentence, so the page shows its own line.
+    func testRefusalKeepsTheServerSentenceUntilTheNextAnswer() async throws {
+        let wire = Wire(); wire.reply = #"{"code":409,"msg":"该帖文已关闭互动"}"#
+        let reader = ReadOnlyBase(identity: .init(accountID: 7, epoch: 1, role: "player"), post: try v1Post())
+        let coordinator = SocialActionCoordinator(access: try access(wire, base: reader))
+        let refused = await coordinator.sendImmediately(.action(.like, enabled: true), target: .post(5), ownerID: UUID())
+        XCTAssertEqual(refused, .rejected)
+        XCTAssertEqual(coordinator.refusal(target: .post(5), generation: .communityV1), "该帖文已关闭互动")
+        XCTAssertEqual(wire.requests.count, 1)
+        wire.reply = #"{"code":200,"data":{}}"#
+        let confirmed = await coordinator.sendImmediately(.action(.like, enabled: true), target: .post(5), ownerID: UUID())
+        XCTAssertEqual(confirmed, .confirmed)
+        XCTAssertNil(coordinator.refusal(target: .post(5), generation: .communityV1))
+        for message in ["Internal error", "系统 error 请重试", "NullPointerException 空指针"] {
+            XCTAssertNil(SocialActionRefusal(serverMessage: message))
+            XCTAssertEqual(SocialActionRefusal.failure(message) as? SocialActionWriteFailure, .rejected)
+        }
+        XCTAssertNil(SocialActionRefusal(serverMessage: String(repeating: "长", count: 81)))
+    }
+
     func testReceiptDecoding() {
         XCTAssertNoThrow(try SquareCommunityActionAccess.receipt(data: Data(#"{"code":200}"#.utf8), status: 200))
         XCTAssertThrowsError(try SquareCommunityActionAccess.receipt(data: Data(#"{"code":403}"#.utf8), status: 200)) {
