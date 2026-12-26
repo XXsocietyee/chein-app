@@ -16,6 +16,9 @@ struct MarketGiftScreen: View {
     let token: String?
     /// Live: the server's sentence for this result; nil keeps the lane copy.
     @State private var liveHeadline: CheinCopy?
+    /// Live, after a claim: the registration the gift became, or the one theme the code unlocked (digits only).
+    @State private var claimedRegistration: String?
+    @State private var claimedTopic: String?
 
     init(state: String, showsBack: Bool, mode: String?, token: String? = nil) {
         self.state = state
@@ -204,10 +207,20 @@ struct MarketGiftScreen: View {
                 if claimed {
                     Button(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
                         if codeMode {
-                            session.open(CheinLink.to("market-library"))
+                            // MP goOrder: a code for one theme opens that theme; a collection opens the library.
+                            if let topic = claimedTopic {
+                                session.open(CheinLink.to("topic-detail"), params: ["id": topic])
+                            } else {
+                                session.open(CheinLink.to("market-library"))
+                            }
                         } else if L12Live.data != nil {
-                            // A claimed gift is a registration: it shows in 我的参与.
-                            session.open(CheinLink.to("participation-list"))
+                            // MP goOrder: the claimed gift's registration opens that order; without its id the gift
+                            // still shows in 我的参与.
+                            if let registration = claimedRegistration {
+                                session.open(CheinLink.to("order-detail"), params: ["id": registration])
+                            } else {
+                                session.open(CheinLink.to("participation-list"))
+                            }
                         } else {
                             session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
                         }
@@ -268,6 +281,13 @@ struct MarketGiftScreen: View {
         liveHeadline = nil
         switch result {
         case .claimed:
+            claimedRegistration = nil
+            claimedTopic = nil
+            live = "claimed"
+            session.report(codeMode ? L12Copy.redeemedOk : L12Copy.claimedOk, lang: lang, haptic: .success)
+        case .claimedOpening(let registrationID, let topicID):
+            claimedRegistration = L12Live.digits(registrationID)
+            claimedTopic = L12Live.digits(topicID)
             live = "claimed"
             session.report(codeMode ? L12Copy.redeemedOk : L12Copy.claimedOk, lang: lang, haptic: .success)
         case .missing:
