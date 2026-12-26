@@ -18,6 +18,9 @@ struct JourneyXmasPage: View {
     /// The live routes did not read (暂时无法查看圣诞路线).
     @State private var unavailable = false
 
+    /// Live, before the first answer: nobody knows yet whether a hunt topic is published, so no city can be opened.
+    private var reading: Bool { L05JourneyLive.data != nil && liveCities == nil }
+
     /// Hero block: `position:absolute; height:320px` from the top of the screen.
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + CheinRadius.xs / 4 }
     /// `.nav.clear` turns `hero-past` once the page scrolls 200 pt.
@@ -39,6 +42,8 @@ struct JourneyXmasPage: View {
                         Group {
                             if unavailable {
                                 unavailableBox
+                            } else if reading {
+                                L05InvSkeleton(kind: .list)
                             } else {
                                 content
                             }
