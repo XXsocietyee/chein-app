@@ -1288,9 +1288,11 @@ extension L18PublishLive {
                             merchantPool: l18MerchantPool(wire), clubLead: l18ClubLead(wire))
     }
 
-    /// 开放给商家承接 as the editor read it (`merchantStatus`); never on a merchant's own route.
+    /// 开放给商家承接 as the editor read it (`merchantStatus`); never on a merchant's own route, nor for a stored status
+    /// that is neither 0 nor 1 (it goes back as stored).
     static func l18MerchantPool(_ wire: ProjectEditDraft) -> Bool? {
-        wire.owner == .merchant ? nil : wire.openMerchantPool
+        guard wire.owner != .merchant, wire.storedMerchantStatus == nil else { return nil }
+        return wire.openMerchantPool
     }
 
     /// 邀请俱乐部带队 as stored: only on a city route without an owning club, with a stored value of 0, 1 or none.

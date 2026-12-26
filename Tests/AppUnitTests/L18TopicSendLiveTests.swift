@@ -1683,3 +1683,81 @@ private func topicThemePage(_ theme: String?) -> Data {
     #expect(L18PublishLive.l18VisitResult(.failed(.gpsCoordinatesRequired), rows: rows) == .needsPlace)
     #expect(L18PublishLive.l18VisitResult(.failed(.disabled), rows: rows) == .failed)
 }
+
+// MARK: 发布到创意广场 and 开放给商家承接 on the wire
+
+@MainActor @Test func aPlainCreateSendsThePlazaValueAsSet() throws {
+    var on: ProjectEditDraft = topicSendDraft()
+    on.publishToCreative = true
+    let sentOn: [String: ProjectEditJSON] = try ProjectEditContract.payload(on, topicID: nil, scope: .full)
+    #expect(sentOn["publishToCreative"] == .number(1))
+    var off: ProjectEditDraft = topicSendDraft()
+    off.publishToCreative = false
+    let sentOff: [String: ProjectEditJSON] = try ProjectEditContract.payload(off, topicID: nil, scope: .full)
+    #expect(sentOff["publishToCreative"] == .number(0))
+}
+
+@MainActor @Test func aCloudDraftAnEditAndADraftsSubmissionNeverSendThePlaza() throws {
+    var draft: ProjectEditDraft = topicSendDraft()
+    draft.publishToCreative = true
+    let cloud: [String: ProjectEditJSON] = try ProjectEditContract.payload(draft, topicID: nil, scope: .full, intent: .saveCloudDraft)
+    #expect(cloud["saveDraft"] == .number(1))
+    #expect(cloud["publishToCreative"] == .number(0))
+    var stored: ProjectEditDraft = topicSendDraft()
+    stored.baseRevision = "r1"
+    let baseline = ProjectEditSnapshot(topicID: 501, scope: .full, draft: stored)
+    var changed: ProjectEditDraft = stored
+    changed.publishToCreative = true
+    let edit: [String: ProjectEditJSON] = try ProjectEditContract.payload(changed, topicID: 501, scope: .full, baseline: baseline)
+    #expect(edit["publishToCreative"] == .number(0))
+    // A draft's submission carrying 1 is refused before anything is sent.
+    let submission: [String: ProjectEditJSON] = ["saveDraft": .number(0), "id": .number(501), "publishToCreative": .number(1)]
+    #expect(throws: ProjectEditError.self) { try ProjectEditStoryContract.validatePayload(submission) }
+}
+
+@MainActor @Test func aDraftKeptOnThePhoneComesBackWithItsValues() throws {
+    for value in [true, false] {
+        var draft: ProjectEditDraft = topicSendDraft()
+        draft.publishToCreative = value
+        draft.storedMerchantStatus = value ? .number(2) : nil
+        let data: Data = try JSONEncoder().encode(draft)
+        let back: ProjectEditDraft = try JSONDecoder().decode(ProjectEditDraft.self, from: data)
+        #expect(back.publishToCreative == value)
+        #expect(back.storedMerchantStatus == draft.storedMerchantStatus)
+        #expect(back == draft)
+    }
+}
+
+@MainActor @Test func anUnknownMerchantStatusGoesBackUnchangedAndHidesItsSwitch() throws {
+    var wire: ProjectEditDraft = topicSendStoredRoute()
+    wire.storedMerchantStatus = .number(2)
+    #expect(ProjectEditContract.merchantPoolWire(wire) == .number(2))
+    #expect(L18PublishLive.l18StoredTheme(wire).merchantPool == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"merchantPool":true}"#), chapterIDs: [])
+    #expect(wire.openMerchantPool == false)
+    #expect(ProjectEditContract.merchantPoolWire(wire) == .number(2))
+    var known: ProjectEditDraft = topicSendStoredRoute()
+    #expect(ProjectEditContract.merchantPoolWire(known) == .number(0))
+    known.openMerchantPool = true
+    #expect(ProjectEditContract.merchantPoolWire(known) == .number(1))
+}
+
+@MainActor @Test func theEditReadKeepsOnlyAMerchantStatusThatIsNeitherZeroNorOne() throws {
+    func read(_ status: ProjectEditJSON?) throws -> ProjectEditDraft {
+        var topic: [String: ProjectEditJSON] = ["id": .number(501), "productType": .number(1), "updateTime": .string("r1")]
+        if let status { topic["merchantStatus"] = status }
+        let response: ProjectEditJSON = .object(["code": .number(200), "data": .object([
+            "editScope": .string("FULL"), "topic": .object(topic), "chapters": .array([]), "tickets": .array([])])])
+        let data: Data = try JSONEncoder().encode(response)
+        return try ProjectEditContract.decodeEditDetail(data, expectedTopicID: 501, owner: .personal).draft
+    }
+    let odd: ProjectEditDraft = try read(.number(2))
+    #expect(odd.openMerchantPool == false)
+    #expect(odd.storedMerchantStatus == .number(2))
+    let open: ProjectEditDraft = try read(.number(1))
+    #expect(open.openMerchantPool == true)
+    #expect(open.storedMerchantStatus == nil)
+    #expect(try read(.number(0)).storedMerchantStatus == nil)
+    #expect(try read(nil).storedMerchantStatus == nil)
+    #expect(try read(.null).storedMerchantStatus == nil)
+}
