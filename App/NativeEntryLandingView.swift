@@ -104,6 +104,13 @@ struct NativeEntryPageLeaves: PreferenceKey {
                                 // AppSession received this intent once. Never re-capture/refire after account changes.
                                 await model.resolve()
                                 guard !Task.isCancelled else { return }
+                                if let resolved = model.destination, let request = NativeSessionLinkPage.request(resolved) {
+                                    // QA-553: the scan itself is recorded by now; the door opens the same native page as a
+                                    // link to it. Closing the entry closes this sheet (its hosts watch `nativeEntry`).
+                                    session.dismissNativeEntry()
+                                    QuestAppIntentInbox.shared.post(request)
+                                    return
+                                }
                                 destination = model.destination; failure = model.failure
                             }
                     }
@@ -200,12 +207,6 @@ struct NativeEntryPageLeaves: PreferenceKey {
     }
     @ViewBuilder private var doorDestination: some View {
         switch destination {
-        case .activityPlay(let activityID, _):
-            SessionPlayRuntimeView(session: session, destination: .journey(.activity(activityID)))
-        case .topicSelfPlay(let topicID):
-            SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID)))
-        case .topicDetail(let topicID):
-            SessionTopicDetailView(id: topicID, session: session)
         case .home:
             ContentUnavailableView {
                 Image(systemName: "house").accessibilityHidden(true)
@@ -224,7 +225,8 @@ struct NativeEntryPageLeaves: PreferenceKey {
                 Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
                     .buttonStyle(.cy(signsIn ? CYButtonVariant.secondary : .primary, fullWidth: false)).controlSize(.large)
             }
-        case nil:
+        // A play or a theme opens its native page (`NativeSessionLinkPage.request`), never inside this sheet.
+        case .activityPlay, .topicSelfPlay, .topicDetail, nil:
             CYSkeleton(variant: .detail, label: "door.resolving").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
