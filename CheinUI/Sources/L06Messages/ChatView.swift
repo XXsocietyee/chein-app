@@ -33,6 +33,8 @@ struct L06Bubble: Identifiable, Equatable {
     var noticeID: Int? = nil
     /// A live review result card: the task whose current record 查看生成时记录 reads (`U3ChatLiveCard.reviewTask`).
     var reviewTask: Int? = nil
+    /// A live system card's own answer buttons (`U3ChatLiveCard.buttons`).
+    var buttons: [U3ChatLiveButton] = []
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -703,7 +705,15 @@ struct L06ChatView: View {
                 if parts.count > 1 {
                     L06Label(parts[1], style: .footnote, color: L06ChatInk.secondary)
                 }
-                if !live.isOn || bubble.topicID != nil || bubble.opens != nil {
+                // MP chat `genericButtons`: a card's own buttons take the place of 查看详情, each only with a page that opens.
+                let answers: [U3ChatLiveButton] = live.isOn ? Self.openableButtons(bubble.buttons) : []
+                if !answers.isEmpty {
+                    ForEach(Array(answers.enumerated()), id: \.offset) { _, answer in
+                        CheinButton(Self.buttonTitle(answer).text(lang), kind: .secondary, haptic: .selection) {
+                            openButton(answer, bubble: bubble)
+                        }
+                    }
+                } else if !live.isOn || bubble.topicID != nil || bubble.opens != nil {
                     CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary, haptic: .selection) {
                         openCard(bubble)
                     }

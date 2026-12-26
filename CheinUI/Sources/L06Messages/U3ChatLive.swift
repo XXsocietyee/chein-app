@@ -82,6 +82,20 @@ public enum U3ChatLiveTarget: Sendable, Equatable {
     case topic(Int)
     case post(Int)
     case ticketWallet
+    /// The player's coupons: only as the target of a card's own button (MP `/subpackageMember/coupon-wallet/index`).
+    case couponWallet
+}
+
+/// One answer button of a system card (MP `genericButtons`): the server's own text and the page it opens. A button
+/// whose action names no page the app knows is not made at all.
+public struct U3ChatLiveButton: Sendable, Equatable {
+    public let title: String
+    public let target: U3ChatLiveTarget
+
+    public init(title: String, target: U3ChatLiveTarget) {
+        self.title = title
+        self.target = target
+    }
 }
 
 public struct U3ChatLiveCard: Sendable, Equatable {
@@ -104,10 +118,13 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// The review task whose current record 查看生成时记录 reads (`GET api/audit/{taskId}/detail`); nil = no such button
     /// (no task, or a card the record is not for, such as the one to the reported side).
     public let reviewTask: Int?
+    /// The card's own answer buttons, in the server's order (MP `genericButtons`); empty = none.
+    public let buttons: [U3ChatLiveButton]
 
     public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
                 target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil,
-                reviewTask: Int? = nil) {
+                reviewTask: Int? = nil, buttons: [U3ChatLiveButton] = []) {
+        self.buttons = buttons
         self.reviewTask = reviewTask.flatMap { $0 > 0 ? $0 : nil }
         self.kind = kind
         self.title = title
@@ -1314,10 +1331,12 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     /// A not confirmed or failed message, sent again with the same client message id (the engine checks first).
-    func retry(_ localID: String) async {
-        guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return }
+    /// Returns the server's answer for the page to say; nil when nothing was sent (or the account changed meanwhile).
+    @discardableResult
+    func retry(_ localID: String) async -> U3ChatLiveSendResult? {
+        guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return nil }
         // The first request (or an earlier retry) is still running: it decides. The row stays as it is.
-        guard !inFlight.contains(localID) else { return }
+        guard !inFlight.contains(localID) else { return nil }
         let row = pending[index]
         pending[index].state = .sending
         push()
@@ -1340,8 +1359,9 @@ final class U3ChatLiveStore: ObservableObject {
             // Nothing left the device the first time: this is the first real send.
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
         }
-        guard current() else { return }
+        guard current() else { return nil }
         settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason, before: row.state)
+        return answer.result
     }
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
@@ -1840,6 +1860,7 @@ final class U3ChatLiveStore: ObservableObject {
                 bubble.opens = card.target
                 bubble.noticeID = card.broadcastID
                 bubble.reviewTask = card.reviewTask
+                bubble.buttons = card.buttons
                 // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
                 if let next = nextStep(card) {
                     // The row splits its detail at the first line break, so the server's own text keeps none.
@@ -1908,11 +1929,23 @@ final class U3ChatLiveStore: ObservableObject {
         return CheinCopy(zh: "\(month)月\(day)日 \(time)", en: "\(names[max(0, min(11, month - 1))]) \(day) \(time)")
     }
 
+    /// A notice the player opened in full (MP `openNotices`) stays open when the rows are written again: every re-read
+    /// (8 s) rebuilt them, and the opened text folded back to three lines.
+    nonisolated static func keepingOpened(_ rows: [L06Bubble], from shown: [L06Bubble]) -> [L06Bubble] {
+        let opened: Set<String> = Set(shown.filter { (row: L06Bubble) -> Bool in row.expanded }.map { (row: L06Bubble) -> String in row.id })
+        guard !opened.isEmpty else { return rows }
+        var out: [L06Bubble] = rows
+        for index in out.indices where opened.contains(out[index].id) {
+            out[index].expanded = true
+        }
+        return out
+    }
+
     /// Writes the current values into the page's chat model.
     func push() {
         if kind == .direct, let read = data?.request(conversationID: conversationID) { request = read }
         guard let box else { return }
-        box.messages = bubbles()
+        box.messages = Self.keepingOpened(bubbles(), from: box.messages)
         box.phase = modelPhase
         box.liveName = title
         box.noMore = !hasMore

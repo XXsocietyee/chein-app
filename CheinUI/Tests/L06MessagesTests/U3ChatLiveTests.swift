@@ -1657,3 +1657,85 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatView.reviewFailureLine("无权查看该审批记录", retry: false) == CheinCopy(zh: "无权查看该审批记录", en: "This record can't be read."))
     #expect(L06ChatView.reviewFailureLine("java.lang.Exception", retry: true).zh == "网络异常，审核记录没有加载")
 }
+
+// allin15-chat (parity "Messages" rank 6): a system card's own buttons reach the row in the server's order, each with
+// its page; only buttons whose page opens are drawn, and a button without text says 查看详情.
+@MainActor
+@Test func aSystemCardKeepsItsOwnButtonsAndDrawsOnlyThoseThatOpen() {
+    let buttons: [U3ChatLiveButton] = [
+        U3ChatLiveButton(title: "我的优惠券", target: .couponWallet),
+        U3ChatLiveButton(title: "", target: .activity(5))
+    ]
+    let card = U3ChatLiveCard(kind: .other, title: "优惠券到账", lines: [], topicID: nil, broadcastID: 91, buttons: buttons)
+    let bubble = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 80, sender: U3ChatLiveSender(id: 0, name: "", isMe: false),
+                                                          body: .card(card), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(bubble.buttons == buttons)
+    #expect(bubble.noticeID == 91)
+    let plain = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil)
+    #expect(U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 81, sender: peer, body: .card(plain), sentAt: nil), conversationID: 1, kind: .direct).buttons.isEmpty)
+
+    #expect(L06ChatView.page(.couponWallet) == "coupon-wallet")
+    #expect(L06ChatView.page(.ticketWallet) == "ticket-wallet")
+    #expect(L06ChatView.page(.activity(5)) == "activity-detail")
+    #expect(L06ChatView.page(.topic(5)) == "topic-detail")
+    #expect(L06ChatView.page(.post(5)) == "post-detail")
+    let open: [U3ChatLiveButton] = L06ChatView.openableButtons(buttons, canOpen: { (page: String) -> Bool in page == "activity-detail" })
+    #expect(open == [buttons[1]])
+    #expect(L06ChatView.openableButtons(buttons, canOpen: { (_: String) -> Bool in false }).isEmpty)
+    #expect(L06ChatView.buttonTitle(buttons[0]) == CheinCopy(zh: "我的优惠券", en: "我的优惠券"))
+    #expect(L06ChatView.buttonTitle(buttons[1]) == CheinCopy(zh: "查看详情", en: "View details"))
+}
+
+// allin15-chat (MP chat `onNoticeToggle` / `openNotices`): a long system notice opened in full stays open when the
+// page reads the newest messages again; the others stay folded.
+@MainActor
+@Test func anOpenedNoticeStaysOpenAcrossAReread() async {
+    let system = U3ChatLiveSender(id: 0, name: "", isMe: false)
+    let long = String(repeating: "活动规则有变化，请留意。", count: 12)
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, long, from: system), text(2, "第二条", from: system, at: 60)])]
+    let (store, box) = await openStore(data, kind: .system)
+    #expect(box.messages.map(\.kind) == [.notice, .notice])
+    let first: String = box.messages[0].id
+    box.messages[0].expanded = true
+    data.latestPages = [page([text(1, long, from: system), text(2, "第二条", from: system, at: 60), text(3, "新通知", from: system, at: 120)])]
+    #expect(await store.refreshLatest())
+    #expect(box.messages.count == 3)
+    #expect(box.messages.first { $0.id == first }?.expanded == true)
+    #expect(box.messages.filter(\.expanded).count == 1)
+
+    let rows: [L06Bubble] = [L06Bubble(id: "a", author: "sys", kind: .notice, text: CheinCopy(zh: "x", en: "x"))]
+    #expect(U3ChatLiveStore.keepingOpened(rows, from: []) == rows)
+}
+
+// allin15-chat: 重新发送 and 再查一次 hand the server's answer back, so the page says it; a send whose account changes
+// before the answer says nothing and leaves no row behind.
+@MainActor
+@Test func aRetryReturnsItsAnswerAndAnAccountChangeEndsASend() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "r1", result: .failed, reason: "内容违规")]
+    data.retryAnswers = [U3ChatLiveSend(clientID: nil, result: .failed, reason: "发送太频繁"),
+                         U3ChatLiveSend(clientID: nil, result: .notConfirmed),
+                         U3ChatLiveSend(clientID: nil, result: .sent(text(12, "x", from: me)))]
+    let (store, _) = await openStore(data)
+    #expect(await store.send("x") == .failed)
+    let id = store.pending[0].localID
+    #expect(await store.retry(id) == .failed)
+    #expect(store.refusal(id) == "发送太频繁")
+    #expect(await store.retry(id) == .notConfirmed)
+    #expect(await store.retry(id) == .sent(text(12, "x", from: me)))
+    #expect(await store.retry("live-local-none") == nil)
+
+    let other = FakeChatData()
+    other.latestPages = [page([])]
+    other.holdSend = true
+    let (second, box) = await openStore(other)
+    let sending = Task { @MainActor in await second.send("在吗") }
+    await waitUntil { second.pending.first?.state == .sending }
+    other.accountKey = "a2"
+    other.release(U3ChatLiveSend(clientID: "late", result: .sent(text(13, "在吗", from: me))))
+    #expect(await sending.value == nil)
+    #expect(second.pending.isEmpty)
+    #expect(box.messages.isEmpty)
+}

@@ -279,7 +279,37 @@ extension L06ChatView {
             session.go("post-detail", context: ["post": String(id)], zoom: true)
         case .ticketWallet:
             session.go("ticket-wallet", zoom: true)
+        case .couponWallet:
+            session.go("coupon-wallet", zoom: true)
         }
+    }
+
+    /// The page id a card target opens (what `openTarget` goes to).
+    nonisolated static func page(_ target: U3ChatLiveTarget) -> String {
+        switch target {
+        case .activity: return "activity-detail"
+        case .topic: return "topic-detail"
+        case .post: return "post-detail"
+        case .ticketWallet: return "ticket-wallet"
+        case .couponWallet: return "coupon-wallet"
+        }
+    }
+
+    /// A card's buttons whose page this build opens; the others are not drawn (MP draws only buttons with a target).
+    static func openableButtons(_ buttons: [U3ChatLiveButton], canOpen: (String) -> Bool = { CheinRoute.canOpen($0) }) -> [U3ChatLiveButton] {
+        buttons.filter { (button: U3ChatLiveButton) -> Bool in canOpen(page(button.target)) }
+    }
+
+    /// The server's button text; without one the MP's own 查看详情.
+    nonisolated static func buttonTitle(_ button: U3ChatLiveButton) -> CheinCopy {
+        let text: String = button.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? CheinCopy(zh: "查看详情", en: "View details") : CheinCopy(zh: text, en: text)
+    }
+
+    /// One button of a system card: counts the notice's click as the card does (MP `_openCardTarget`), then opens.
+    func openButton(_ button: U3ChatLiveButton, bubble: L06Bubble) {
+        if let broadcast = bubble.noticeID { live.noticeOpened(broadcast) }
+        openTarget(button.target)
     }
 
     /// A picture at its place in the chat: a real one has its own proportions once it is read.
@@ -452,19 +482,30 @@ extension L06ChatView {
         }
     }
 
+    /// The answer to 重新发送 / 再查一次, which said nothing before: a refused retry turned the row red again without a
+    /// word, a closed chat or an engine still busy looked like a tap that did nothing. A refusal names this row's reason.
+    func reportRetry(_ id: String, _ result: U3ChatLiveSendResult?) {
+        if case .failed? = result {
+            session.toast(CheinCopy(zh: live.refusal(id) ?? "发送失败，点红色图标重试",
+                                    en: "Couldn't send. Tap the red icon to retry."), haptic: .error)
+            return
+        }
+        reportSend(result)
+    }
+
     /// Failed: send again, or choose the picture again when its upload failed (the engine uploads only what its picker
     /// returned). Not confirmed: check only; it may already be on the server, so it cannot be deleted here.
     func resendLive(_ id: String) {
         guard let state = live.sendState(id), state != .sending else { return }
         if state == .notConfirmed {
             session.showMenu(CheinCopy(zh: "还没确认这条消息是否发出", en: "Not confirmed yet"), items: [
-                L06MenuItem("再查一次", "Check again") { Task { @MainActor in await live.retry(id) } }
+                L06MenuItem("再查一次", "Check again") { Task { @MainActor in let answer = await live.retry(id); reportRetry(id, answer) } }
             ])
             return
         }
         let again = live.needsChoosingAgain(id)
             ? L06MenuItem("重新选择图片", "Choose again") { Task { @MainActor in reportPick(await live.chooseAgain(id)) } }
-            : L06MenuItem("重新发送", "Resend") { Task { @MainActor in await live.retry(id) } }
+            : L06MenuItem("重新发送", "Resend") { Task { @MainActor in let answer = await live.retry(id); reportRetry(id, answer) } }
         session.showMenu(CheinCopy(zh: live.refusal(id) ?? "这条消息没有发送成功", en: "This message wasn't sent"), items: [
             again,
             L06MenuItem("删除", "Delete", destructive: true) {
