@@ -366,6 +366,7 @@ public struct CheinChip: View {
                 .background(isOn ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

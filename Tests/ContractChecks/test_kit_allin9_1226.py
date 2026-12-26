@@ -172,5 +172,10 @@ class StatusWords(unittest.TestCase):
             self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", part("CheinDesign/" + name, start), start)
 
 
+class ChipSelection(unittest.TestCase):
+    def test_the_chosen_chip_is_spoken(self):
+        self.assertIn(".accessibilityAddTraits(isOn ? .isSelected : [])", part("CheinDesign/CheinComponents.swift", "public struct CheinChip"))
+
+
 if __name__ == "__main__":
     unittest.main()
