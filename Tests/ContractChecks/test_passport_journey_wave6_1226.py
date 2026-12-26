@@ -55,6 +55,13 @@ class LargestTextTests(unittest.TestCase):
         self.assertIn('.l04Wrap(.center)', share)
         self.assertIn('.padding(.horizontal, RecordShareMetric.side)', share)
 
+    def test_city_code_scrolls_and_names_the_cause(self):
+        page = code(L04 + 'L04CityCodeData.swift')
+        self.assertIn('.scrollBounceBehavior(.basedOnSize)', page)
+        self.assertIn('L04ServerLine.copy(message ?? "", or: Self.noCode)', page)
+        live = code('App/CheinDataL04CityCodeLive.swift')
+        self.assertLess(live.index('coordinator.failedOnNetwork'), live.index('.failed(coordinator.serverMessage)'))
+
 
 if __name__ == '__main__':
     unittest.main()
