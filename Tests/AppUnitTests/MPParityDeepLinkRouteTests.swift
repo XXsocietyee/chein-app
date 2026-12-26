@@ -344,12 +344,85 @@ import XCTest
 
     func testTheInboxKeepsATapUntilTheShellTakesItAndGivesItOnce() {
         let inbox = QuestAppIntentInbox()
-        let request = NotificationTapPage.request(pagePath: "subpackageMember/order/order")
-        inbox.post(request)
-        XCTAssertEqual(inbox.pending, request)
-        XCTAssertEqual(inbox.take(), request)
+        let page = NotificationTapPage.asked(pagePath: "subpackageMember/order/order")
+        inbox.post(page)
+        XCTAssertEqual(inbox.pending, page)
+        XCTAssertEqual(inbox.take(), page)
         XCTAssertNil(inbox.take())
         XCTAssertNil(inbox.pending)
+    }
+
+    /// taps-1226: a tap waits for the saved sign-in exactly as a link to the same page does. Made-up numbers.
+    func testATapWaitsForTheAccountLikeALink() {
+        typealias Step = NativeSessionLinkWait.Step
+        func step(_ path: String, restored: Bool, signedIn: Bool = false) -> Step {
+            NativeSessionLinkWait.step(NotificationTapPage.asked(pagePath: path), restored: restored, signedIn: signedIn)
+        }
+        for path in ["subpackageMember/order/order", "/subpackageB/pages/im/chat/index?conversationId=55",
+                     "subpackageMember/signup/index?focusId=41", "pages/play/index?topicId=7", "pages/shezhi/shezhi"] {
+            XCTAssertEqual(step(path, restored: false), .restore, path)
+            XCTAssertEqual(step(path, restored: true), .open, path)
+            XCTAssertEqual(step(path, restored: false, signedIn: true), .open, path)
+        }
+        // A page behind a switch that only answers for a member: a guest signs in first.
+        for path in NativeSessionLinkWait.signInFirst where path != "subpackageMember/report-detail/index" {
+            let asked = path + "?poiId=41"
+            XCTAssertEqual(step(asked, restored: false), .restore, path)
+            XCTAssertEqual(step(asked, restored: true), .signIn, path)
+            XCTAssertEqual(step(asked, restored: true, signedIn: true), .open, path)
+        }
+        // Everybody reads these, and 首页 takes what nothing else does.
+        for path in ["pages/roam/index", "pages/activity/detail/index?id=5", "pages/not/a/page/index", "https://example.com", ""] {
+            XCTAssertEqual(step(path, restored: false), .open, path)
+        }
+    }
+
+    /// taps-1226: a tap with a trade number and no order id is looked up for its owner, as a link is. Made-up numbers.
+    func testATapWithATradeNumberIsLookedUp() {
+        let path = "subpackageMember/orderinfo/orderinfo"
+        let tap = NotificationTapPage.asked(pagePath: path + "?outTradeNo=QA900001")
+        XCTAssertEqual(tap.tradeNumber, "QA900001")
+        XCTAssertEqual(tap.request.page, "order-list")
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: false, signedIn: false), .restore)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: false), .signIn)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: true), .open)
+        for other in [path, path + "?id=41", path + "?id=41&outTradeNo=QA900001", path + "?outTradeNo=x",
+                      "subpackageMember/order/order?outTradeNo=QA900001"] {
+            XCTAssertNil(NotificationTapPage.asked(pagePath: other).tradeNumber, other)
+        }
+    }
+
+    func testPushKindsWaitByThePageTheyOpen() {
+        func asked(_ info: [AnyHashable: Any], action: String? = nil) -> (String, NativeSessionLinkWait.Step) {
+            let page = NotificationTapPage.asked(userInfo: info, action: action)
+            let request = NotificationTapPage.request(userInfo: info, action: action)
+            XCTAssertEqual(page.request.page, request.page)
+            XCTAssertEqual(page.request.params, request.params)
+            return (page.request.page, NativeSessionLinkWait.step(page, restored: false, signedIn: false))
+        }
+        let start: [AnyHashable: Any] = ["aps": ["category": "event.start"], "activityId": "5", "ticketId": "9"]
+        XCTAssertTrue(asked(["aps": ["category": "im.message.reply"], "conversationId": "55"]) == ("im-chat", .restore))
+        XCTAssertTrue(asked(start) == ("activity-detail", .open))
+        XCTAssertTrue(asked(start, action: "event.start.ticket") == ("ticket-detail", .restore))
+        XCTAssertTrue(asked(["page": "subpackageMember/order/order"]) == ("order-list", .restore))
+        XCTAssertTrue(asked(["territoryId": "t-1", "page": "pages/roam/index"]) == ("roam", .open))
+        XCTAssertTrue(asked([:]) == ("home", .open))
+    }
+
+    func testSiriAndControlPagesWaitToo() {
+        let inbox = QuestAppIntentInbox()
+        let pages: [(QuestAppIntentPage, NativeSessionLinkWait.Step)] = [
+            (.roam, .open), (.stories, .restore), (.passport, .restore), (.tickets, .restore), (.teams, .restore)
+        ]
+        for (page, step) in pages {
+            inbox.post(page)
+            let asked = inbox.take()
+            XCTAssertEqual(asked?.request.page, page.pageID)
+            XCTAssertEqual(asked.map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, step, page.pageID)
+        }
+        // A code the running app scanned opens at once.
+        inbox.post(CheinOpenRequest(page: "activity-detail", params: ["id": "5"]))
+        XCTAssertEqual(inbox.take().map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, NativeSessionLinkWait.Step.open)
     }
 }
 
@@ -852,9 +925,12 @@ import XCTest
             ("pages/club/join-requests/index?clubId=41", ("club-join-requests", ["clubId": "41"])),
             ("subpackageMember/coupon-qr/index?historyId=41", ("coupon-wallet", [:])),
             ("subpackageMember/invoice-apply/index", ("invoice-apply", [:])),
-            ("subpackageMember/invoice-detail/index?id=41", ("invoice-list", [:])),
+            ("subpackageMember/invoice-detail/index?id=41", ("invoice-detail", ["id": "41"])),
+            ("subpackageMember/invoice-detail/index", ("invoice-list", [:])),
+            ("subpackageMember/invoice/index?id=41", ("invoice-detail", ["id": "41"])),
             ("subpackageMember/invoice-title-edit/index", ("invoice-title-edit", [:])),
             ("subpackageMember/report-detail/index?reportId=41", ("report-detail", ["param": "41"])),
+            ("subpackageMember/character/index?topicId=41", ("character", ["param": "41"])),
             ("subpackageMember/tixian/tixian", ("withdraw-apply", [:])),
             ("subpackageP3/pages/badge-3d/index", ("p3-badge-wall", [:])),
             ("subpackageRoam/official-route/index?id=41", ("official-route", ["id": "41"])),
