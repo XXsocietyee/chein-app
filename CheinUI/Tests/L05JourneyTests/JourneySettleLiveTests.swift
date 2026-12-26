@@ -202,6 +202,18 @@ struct JourneySettleLiveTests {
         }
     }
 
+    @Test func onlyAnUnfinishedRunCanBePulledAgain() {
+        typealias Page = JourneySettleLivePage
+        #expect(Page.waitsForResult(.notFinished))
+        // The pull stays while its own read runs.
+        #expect(Page.waitsForResult(.loading))
+        // The error has its own 重新加载; the others change nothing by reading again.
+        #expect(!Page.waitsForResult(.failed))
+        #expect(!Page.waitsForResult(.missing))
+        #expect(!Page.waitsForResult(.gone))
+        #expect(!Page.waitsForResult(.signedOut))
+    }
+
     @Test func periodOnlyForEveryone() {
         #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
         #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)

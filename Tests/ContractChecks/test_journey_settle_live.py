@@ -132,7 +132,16 @@ class JourneySettleLiveTests(unittest.TestCase):
         # The story card always has its line.
         self.assertIn('L05Text(copy: Self.storyText(content)', page)
 
-    def test_pull_to_refresh_only_on_the_board(self):
+    def test_an_unfinished_run_is_read_again(self):
+        page = code(PAGE)
+        self.assertIn('L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() }', page)
+        back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
+        self.assertIn('if live == .notFinished { reload() }', back)
+        # Never a second read beside one on its way.
+        pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('if run.l05Live == .notFinished { run.l05Load() }', pull)
+
+    def test_pull_to_refresh_only_on_the_board_and_an_unfinished_run(self):
         page = code(PAGE)
         self.assertEqual(page.count('.refreshable'), 1)
         self.assertIn('L05SettleRankRefresh(on: step == .rank)', page)

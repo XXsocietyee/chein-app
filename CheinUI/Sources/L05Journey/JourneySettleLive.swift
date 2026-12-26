@@ -17,9 +17,12 @@ struct JourneySettleLivePage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
     @State private var run: (any L05SettleRun)?
     @State private var openedEpoch: Int?
+    /// The app went to the background with this page open.
+    @State private var left = false
     @State private var step: Step = .normal
     @State private var thanksShown = false
     @State private var covers: [L05Cover] = []
@@ -104,6 +107,7 @@ struct JourneySettleLivePage: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { cta(content) }
             } else {
                 ScrollView { blockedBody }
+                    .modifier(L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() })
             }
         }
         .overlay {
@@ -137,6 +141,14 @@ struct JourneySettleLivePage: View {
             if was && !now {
                 closeShare()
                 run?.l05Load()
+            }
+        }
+        // 这一局还没结束: back from another app the result may be ready. (iOS comes back by way of `.inactive`.)
+        .onChange(of: scenePhase) { _, now in
+            if now == .background { left = true }
+            if now == .active && left {
+                left = false
+                if live == .notFinished { reload() }
             }
         }
         .onChange(of: rate) { was, now in
@@ -181,6 +193,21 @@ struct JourneySettleLivePage: View {
         } else if let ask {
             run = provider.l05OpenSettle(ask)
             run?.l05Load()
+        }
+    }
+
+    /// 这一局还没结束 can be pulled to read again; the pull stays while that read is on its way.
+    static func waitsForResult(_ live: L05SettleLive) -> Bool {
+        live == .notFinished || live == .loading
+    }
+
+    /// Pull to refresh while the run is not finished: one read, ending with its answer (at most 15 s).
+    private func refreshResult() async {
+        guard let run else { return }
+        if run.l05Live == .notFinished { run.l05Load() }
+        for _ in 0..<150 {
+            guard run.l05Live == .loading, !Task.isCancelled else { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -836,7 +863,8 @@ struct JourneySettleLivePage: View {
     }
 }
 
-/// Pull to refresh on the board step only (its list comes from the server and changes); the board stays on screen.
+/// Pull to refresh only where the server's answer changes: the board step (the board stays on screen) and a run that is
+/// not finished yet.
 private struct L05SettleRankRefresh: ViewModifier {
     let on: Bool
     let refresh: () async -> Void
