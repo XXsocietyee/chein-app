@@ -222,5 +222,16 @@ class DataCopyPage(unittest.TestCase):
         self.assertRegex(body, r"case \.ready, \.failed: return true\s*case \.signedOut, \.unavailable: return false")
 
 
+class SupportRequestsPage(unittest.TestCase):
+    def test_back_from_a_request_keeps_the_older_pages(self):
+        page = read(L15 / "SupportRequestsScreen.swift")
+        self.assertIn(".task { await load(reset: false) }", page)
+        self.assertIn("rows = keepsOlder ? SupportRequestsRules.merge(page.items, rows) : page.items", page)
+
+    def test_signed_out_drops_the_rows(self):
+        page = read(L15 / "SupportRequestsScreen.swift")
+        self.assertIn("guard data.isSignedIn else { rows = []; next = nil; phase = .signedOut; return }", page)
+
+
 if __name__ == "__main__":
     unittest.main()
