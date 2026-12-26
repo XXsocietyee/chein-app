@@ -126,6 +126,8 @@ struct TopicEditorScreen: View {
     @State private var liveCloudDraft = false
     /// The page opened on this device's copy of an own theme; 放弃 deletes that copy too.
     @State private var liveRestoredCopy = false
+    /// This device's copy of an own theme is the copy of its last cloud save: 放弃 keeps it.
+    @State private var liveCopySaved = false
     @State private var liveOffer: L18TopicSavedDraft?
     /// The account and topic whose route this page has loaded (set only after a finished read).
     @State private var liveRouteKey: String?
@@ -6642,11 +6644,13 @@ extension TopicEditorScreen {
                 sender.adopt(seed, echo: liveDraftWithIDs())
                 baseline = seeded
                 liveRestoredCopy = false
+                liveCopySaved = false
                 if let restored = L18TopicForm.restore(seed.page) {
                     form = restored
                     if seed.pageSaved {
                         // The copy of the last cloud save: opened as saved, not as a restored change (QA-491).
                         baseline = restored
+                        liveCopySaved = true
                     } else {
                         liveRestoredCopy = true
                         report(c("已恢复草稿", "Draft restored"))
@@ -6827,6 +6831,7 @@ extension TopicEditorScreen {
             livePlace = place
             liveCloudDraft = sender.cloudDraft
             liveRestoredCopy = false
+            liveCopySaved = place == .cloud
             buzz.play(.success)
             if form == snapshot {
                 form.saved = "saved"
@@ -6873,7 +6878,10 @@ extension TopicEditorScreen {
                 }
                 guard !form.realName.isEmpty, !form.idNo.isEmpty, liveConsent else {
                     // The draft stays saved (without the ID number) while the author registers.
-                    if case .saved(let place, _) = await sender.save(draft, form: form) { livePlace = place }
+                    if case .saved(let place, _) = await sender.save(draft, form: form) {
+                        livePlace = place
+                        liveCopySaved = place == .cloud
+                    }
                     return liveApplySend(.identityNeeded)
                 }
                 let registered: L18PublisherRegisterResult = await sender.register(name: form.realName, idNumber: form.idNo, consent: liveConsent)
@@ -6894,6 +6902,8 @@ extension TopicEditorScreen {
                 }
             }
         }
+        // A send may leave its change on this device: 放弃 then deletes that copy.
+        liveCopySaved = false
         liveApplySend(await sender.send(draft, form: form))
     }
 
@@ -6965,9 +6975,10 @@ extension TopicEditorScreen {
     }
 
     /// 放弃 on an own theme: a failed send or an earlier visit left the change on this device, so it goes too, and the
-    /// theme opens on the server's copy again. A draft saved to this device in this visit stays.
+    /// theme opens on the server's copy again. A draft saved to this device in this visit stays, and so does the copy of
+    /// the last cloud save (it holds what only the page keeps, such as each place's country).
     private func liveDropCopy() {
-        guard liveSend != nil, let topicID = editTopicID, livePlace != .device else { return }
+        guard liveSend != nil, let topicID = editTopicID, livePlace != .device, !liveCopySaved else { return }
         Task { @MainActor in
             await CheinData.resolve(L18PublishData.self)?.l18DiscardSavedTopicDraft(topicID: topicID)
         }
