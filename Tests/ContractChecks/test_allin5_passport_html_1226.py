@@ -63,6 +63,16 @@ class PassportHTML1226(unittest.TestCase):
         banner = part(chrome, "struct L04Banner: View", "private func tap(")
         self.assertLess(banner.index("in: Capsule())"), banner.index(".frame(minHeight: CheinHit.minimum)"))
 
+    def test_goal_form_and_goal_follow_the_html(self):
+        page = part(read("ToolsPages.swift"), "struct GoalsPage: View", "struct AnniversaryPage")
+        tab = part(page, "private func metricTab(", "private func span(")
+        self.assertIn(".fill(CheinColor.strong)", tab)
+        # 38 pt block in a 44 pt target.
+        self.assertIn("minHeight: 38)", tab)
+        self.assertLess(tab.index(".padding(.vertical, 3)"), tab.index(".contentShape(Rectangle())"))
+        self.assertEqual(page.count("L04RangeRow(title:"), 2)
+        self.assertIn(".cheinNumber(56, relativeTo: .largeTitle, weight: .black).italic()", part(page, "private func detail(", "private var form"))
+
 
 if __name__ == "__main__":
     unittest.main()
