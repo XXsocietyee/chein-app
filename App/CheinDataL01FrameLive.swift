@@ -522,20 +522,29 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         guard let session else { return .failed(message: "") }
         async let topicsRead = roamTopics(session)
         async let activitiesRead = roamNearby(session)
+        async let teamsRead = roamTeams(session)
         let topics: [DiscoveryTopicTemplate]? = await topicsRead
         let nearby: [L01LiveActivity]? = await activitiesRead
+        let teams: Int = await teamsRead
         guard topics != nil || nearby != nil else { return .failed(message: "") }
         let tickets: [L01LiveTemplate] = (topics ?? []).prefix(3).map(L01FrameLive.theme)
         var activities: [L01LiveActivity] = nearby ?? []
         // MP `_loadEntryFallback`: with no event near, the band shows public themes. A failed read is still a failure.
         if nearby?.isEmpty == true { activities = await publicThemes(session) }
-        let value = L01LiveRoam(tickets: tickets, activities: activities)
-        return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams)
+        return tickets.isEmpty && activities.isEmpty && teams == 0 ? .empty : .loaded(value)
     }
 
     private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
         guard session.isConfigured else { return nil }
         return try? await session.discoveryTopicTemplates()
+    }
+
+    /// MP `introTeamsLive`: how many teams `api/team/nearby` lists around the area already known. No area, a guest or a
+    /// read that failed: 0, so the ticket says nothing. Never asks for the location.
+    private func roamTeams(_ session: AppSession) async -> Int {
+        guard session.account != nil, let area = session.roamArea else { return 0 }
+        return await session.roamEntryTeams(area: area)?.count ?? 0
     }
 
     /// The first public themes (`api/topic/list`, as 发现 › 主题), eight as the mini-program; without a distance.

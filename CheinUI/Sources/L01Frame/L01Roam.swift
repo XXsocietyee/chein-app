@@ -520,7 +520,7 @@ struct RoamPage: View {
 
     /// ui-1 A1 `.tks`: the perforated ticket row (L01RoamTickets.swift). The two city games show in TestFlight builds only.
     private var modeCards: some View {
-        RoamTicketRow(state: shown, walkUnfinished: live != nil && walkUnfinished)
+        RoamTicketRow(state: shown, walkUnfinished: live != nil && walkUnfinished, teams: liveRoam?.teams ?? 0)
     }
 
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.

@@ -236,8 +236,11 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
 public struct L01LiveRoam: Sendable, Equatable {
     public let tickets: [L01LiveTemplate]
     public let activities: [L01LiveActivity]
+    /// Teams that recruit around the known area; 0 without an area, for a guest or when they were not read.
+    public let teams: Int
 
-    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity]) {
+    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity], teams: Int = 0) {
+        self.teams = teams
         self.tickets = tickets
         self.activities = activities
     }

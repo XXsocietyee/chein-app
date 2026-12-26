@@ -49,6 +49,11 @@ class Roam(unittest.TestCase):
         read = part(live(), "var l01WalkUnfinished: Bool {", "func l01Roam()")
         self.assertIn("return status == .unfinished", read)
 
+    def test_the_teams_nearby_are_read_only_for_a_known_area(self):
+        read = part(live(), "private func roamTeams(", "/// The first public themes")
+        self.assertIn("guard session.account != nil, let area = session.roamArea else { return 0 }", read)
+        self.assertNotIn("locate", read)
+
 
 if __name__ == "__main__":
     unittest.main()
