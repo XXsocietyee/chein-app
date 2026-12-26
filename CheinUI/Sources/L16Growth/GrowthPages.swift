@@ -246,8 +246,17 @@ struct GrowthCenterPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs / 2)
             } else {
-                L16BigNumber(value: shownPoints, unit: CheinCopy(zh: "积分", en: "points").text(lang))
-                    .accessibilityLabel(Text("\(shownPoints) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
+                // growthcenter/index.wxml opens 积分记录 beside the score; here the score itself opens that page.
+                Button {
+                    bus.push(CheinLink.to("points-history"), lang: lang)
+                } label: {
+                    L16BigNumber(value: shownPoints, unit: CheinCopy(zh: "积分", en: "points").text(lang))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L16Press())
+                .accessibilityLabel(Text("\(shownPoints) \(CheinCopy(zh: "积分", en: "points").text(lang))"))
+                .accessibilityHint(Text(CheinCopy(zh: "打开积分明细", en: "Opens Points history").text(lang)))
             }
         }
     }

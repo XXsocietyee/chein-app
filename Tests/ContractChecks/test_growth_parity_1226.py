@@ -175,6 +175,9 @@ class Growth(unittest.TestCase):
         page = read("GrowthPages.swift")
         self.page = page[:page.index("struct LeaderboardPage: View")]
 
+    def test_the_score_opens_the_points_history(self) -> None:
+        self.assertIn('bus.push(CheinLink.to("points-history"), lang: lang)', block(self.page, "private var summary: some View"))
+
     def test_a_badge_earned_since_the_last_read_is_named(self) -> None:
         load = block(self.page, "private func loadLive(")
         self.assertLess(load.index("newBadges = Self.newlyEarned(value, since: live)"), load.index("live = value"))
