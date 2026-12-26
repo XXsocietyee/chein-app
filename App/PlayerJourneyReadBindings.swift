@@ -457,11 +457,15 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private(set) var writing = false
     /// batch 28: counts finished seat reads (the native lobby tells a lost withdrawal from a landed one by the read after it).
     private(set) var reads = 0
-    /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block.
+    /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block,
+    /// and goes out again with the next seats read; one that was answered does not.
     private var head: PlayerJourneyProjection.TopicHead?
     private var tiles: [JourneyModeTile] = []
     private var me: JourneyPerson?
-    private var extrasRead = false
+    private var headRead = false
+    private var tilesRead = false
+    private var meRead = false
+    @ObservationIgnored private var extrasReading = false
 
     init(registrationID: String, source: JourneyLoopSource, token: @escaping () -> String?) {
         self.registrationID = registrationID
@@ -563,18 +567,17 @@ struct PlayerJourneySignInSheet: ViewModifier {
             if heldInvite == nil { inviteURL = nil }
             // MP seats `load()` never clears `actionError`: only a new invite / cancel does (index.js:141, :166).
             render(actionError: phase.content?.actionError)
-            if case .ready = phase, !extrasRead, let facts = self.facts {
-                extrasRead = true
-                await loadExtras(facts, session: session)
-                render(actionError: phase.content?.actionError)
-            } else if extrasRead, meStale {
-                // MP onShow `_loadMe` after the extras were read once.
-                meStale = false
-                if let profile = try? await source.playerProfile(token: session) {
-                    me = PlayerJourneyProjection.person(profile)
-                    render(actionError: phase.content?.actionError)
-                }
-            }
+            guard case .ready = phase, let facts = self.facts, !extrasReading,
+                  !(headRead && tilesRead && meRead) || meStale else { return }
+            extrasReading = true
+            // MP onShow `_loadMe`: back on the page the own name is read again.
+            if meStale { meRead = false }
+            meStale = false
+            await loadExtras(facts, session: session)
+            extrasReading = false
+            // Another read may have closed the lobby meanwhile (signed out, refused): the extras never bring it back.
+            guard phase.content != nil else { return }
+            render(actionError: phase.content?.actionError)
         } catch JourneyRefusal.invalidRequest {
             phase = .missing
         } catch {
@@ -593,17 +596,31 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func loadExtras(_ facts: PlayerJourneyProjection.SeatsFacts, session: String) async {
         if let topic = facts.topicID {
-            if let info = try? await source.topicInfo(id: topic, token: session) {
+            if !headRead, let info = try? await source.topicInfo(id: topic, token: session), Self.answered(info) {
+                headRead = true
                 head = PlayerJourneyProjection.topicHead(info)
             }
-            let activity = facts.ownerType == 2 ? facts.ownerID : nil
-            if let choices = try? await source.choices(activityID: activity, topicID: activity == nil ? topic : nil, token: session) {
-                tiles = PlayerJourneyProjection.tiles(choices)
+            if !tilesRead {
+                let activity = facts.ownerType == 2 ? facts.ownerID : nil
+                if let choices = try? await source.choices(activityID: activity, topicID: activity == nil ? topic : nil, token: session),
+                   Self.answered(choices) {
+                    tilesRead = true
+                    tiles = PlayerJourneyProjection.tiles(choices)
+                }
             }
+        } else {
+            headRead = true
+            tilesRead = true
         }
-        if let profile = try? await source.playerProfile(token: session) {
+        if !meRead, let profile = try? await source.playerProfile(token: session), Self.answered(profile) {
+            meRead = true
             me = PlayerJourneyProjection.person(profile)
         }
+    }
+
+    /// The server gave a finished answer (also a refusal). No answer, a 5xx and an ended sign-in are asked again.
+    private static func answered(_ envelope: JourneyEnvelope) -> Bool {
+        !envelope.unconfirmed && envelope.code != "401" && envelope.httpStatus != 401
     }
 
     private func render(actionError: String?) {

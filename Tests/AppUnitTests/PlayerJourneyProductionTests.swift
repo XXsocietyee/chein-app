@@ -121,7 +121,13 @@ private final class PathRecorder: HTTPTransport {
 private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable {
     var answers: [String: String] = [:]
     private(set) var tokens: [String?] = []
+    /// The last part of every path asked for, in order.
+    private(set) var asked: [String] = []
+    /// Asked before an answer goes back: an async pause for a test that changes something during a read.
+    var before: (@Sendable (String) async -> Void)?
     func send(_ request: URLRequest) async throws -> (Data, Int) {
+        asked.append(request.url?.lastPathComponent ?? "")
+        await before?(request.url?.lastPathComponent ?? "")
         tokens.append(request.value(forHTTPHeaderField: "Authorization"))
         let answer = answers[request.url?.lastPathComponent ?? ""] ?? #"{"code":200,"data":{}}"#
         return (Data(answer.utf8), 200)
@@ -194,6 +200,36 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         content.busy = false
         content.claimDone = true
         XCTAssertFalse(L05InviteLandingMapping.readsAgain(.ready(content)))
+    }
+}
+
+/// journey-seats, journey-settle and journey-report bindings (12-26).
+@MainActor extension PlayerJourneyProductionTests {
+    private static let lobby = #"{"code":200,"data":{"registrationId":15,"topicId":12,"ownerType":1,"ownerId":12,"seatCount":2,"freeSeats":1,"buyerIsCaller":true,"readOnly":false,"seats":[{"seatNo":1,"state":"BUYER"},{"seatNo":2,"state":"AVAILABLE"}]}}"#
+
+    private func seats(_ transport: ScriptedJourneyTransport) throws -> PlayerJourneySeatsModel {
+        PlayerJourneySeatsModel(registrationID: "15", source: try source(transport), token: { "player-token" })
+    }
+
+    private func seatsContent(_ model: PlayerJourneySeatsModel) -> JourneySeatsContent? {
+        if case .ready(let content) = model.phase { return content }
+        return nil
+    }
+
+    func testAFailedFirstReadOfTheSeatExtrasGoesOutAgain() async throws {
+        let transport = ScriptedJourneyTransport()
+        transport.answers = [try JourneyPath.last(.seats): Self.lobby, "info-to-user": #"{"code":503,"msg":"busy"}"#]
+        let model = try seats(transport)
+        await model.refresh()
+        XCTAssertNotNil(seatsContent(model))
+        XCTAssertNil(seatsContent(model)?.headName)
+        transport.answers["info-to-user"] = #"{"code":200,"data":{"name":"江岸"}}"#
+        await model.refresh()
+        XCTAssertEqual(seatsContent(model)?.headName, "江岸")
+        // Answered: the next read of the seats asks for it no more.
+        await model.refresh()
+        XCTAssertEqual(transport.asked.filter { $0 == "info-to-user" }.count, 2)
+        XCTAssertEqual(transport.asked.filter { $0 == (try? JourneyPath.last(.choices)) }.count, 1)
     }
 }
 
