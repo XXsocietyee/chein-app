@@ -32,6 +32,7 @@ class U3AllIn4Refund1226Locks(unittest.TestCase):
         self.assertIn('try? await readOrder(orderID)', body)
         self.assertIn('isReviewable(.cancel, detail: readback)', body)
         self.assertIn('isReviewable(.refund, detail: readback)', body)
+        self.assertIn('let untouched = action == .refund ? refundable', body)
         self.assertIn('== record', body)
         journal = between(s, 'public func releaseRefused(_ record: OrderLifecycleReservation) throws {', '\n    }\n')
         self.assertNotIn('payment', journal.replace('paymentObservedPaid', ''))
@@ -50,7 +51,8 @@ class U3AllIn4Refund1226Locks(unittest.TestCase):
                      'testOldLockIsFreedWhenAFreshReadShowsTheOrderUntouched',
                      'testOldLockStaysWhenTheOrderHasARefundApplication',
                      'testUnansweredRefundStaysLockedOnReloadAndWhileYoung',
-                     'testJournalNeverFreesAPaymentLock']:
+                     'testJournalNeverFreesAPaymentLock',
+                     'testOldRefundLockStaysWithAManualCase']:
             self.assertIn('func ' + name + '()', t)
 
 
