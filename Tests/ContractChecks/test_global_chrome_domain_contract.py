@@ -73,7 +73,6 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             "App/MerchantLedgerSettlementOverview.swift",
             "App/MerchantOnboardingView.swift",
             "App/CouponManagementView.swift",
-            "App/PublicMerchantHomeView.swift",
             "App/CityNodeRedeemView.swift",
         ):
             src = read_swift(rel)
@@ -87,6 +86,15 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
                 r"\.themeDomain\(\.player\)",
                 f"{rel} must not override merchant/coop surfaces with .player dark domain.",
             )
+
+        # ccf8dda97 (security fix, player dark theme): the public merchant home is a player page and uses the
+        # player domain; it must not be forced into the merchant light domain.
+        public_home = strip_swift_comments(read_swift("App/PublicMerchantHomeView.swift"))
+        self.assertIn(".cyDomainScreen(.player)", public_home)
+        self.assertNotRegex(
+            public_home,
+            r"\.(?:cyDomainScreen|themeDomain)\(\.merchant\b|\.cyPushedChrome\([^)]*domain:\s*\.merchant\b",
+        )
 
         # MerchantOperationsViews, MerchantEngagementViews, and MerchantContentEditor are hash-pinned by
         # submission import contracts; MerchantHomeView wraps all three pushed destinations in `.cyPushedChrome(domain: .merchant)`.
@@ -108,9 +116,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         # PublishingModesViews is hash-pinned by activity publishing wizard contracts;
         # SessionPublishingModesView wraps it with `.cyPushedChrome(domain: .topicEditor)`.
         for rel in (
-            "App/ProjectEditView.swift",
             "App/SessionPublishingModesView.swift",
-            "App/TemplateAuthoringView.swift",
             "App/StoryRuleEditorView.swift",
             "App/CreatorContentViews.swift",
         ):
@@ -120,6 +126,19 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
                 r"\.(?:cyDomainScreen|themeDomain)\(\.topicEditor\b|\.cyPushedChrome\([^)]*domain:\s*\.topicEditor\b",
                 f"{rel} must explicitly apply the .topicEditor light domain.",
             )
+
+    def test_project_and_template_editors_follow_the_surrounding_domain(self):
+        # 31ea0e6a7 (v35): the project editor's sheets use the creator authoring root, which follows the
+        # surrounding appearance, instead of forcing the light .topicEditor domain.
+        project = strip_swift_comments(read_swift("App/ProjectEditView.swift"))
+        self.assertIn("func cyCreatorLightSheet() -> some View {\n        self\n            .cyCreatorAuthoringRoot()\n    }", project)
+        self.assertGreaterEqual(project.count(".cyCreatorAuthoringRoot()"), 2)
+        self.assertNotRegex(project, r"\.themeDomain\(\.player\)")
+        # ceb424661 (QA-175): only a scope=MERCHANT template draft keeps the merchant light domain; the player
+        # template editor stays in the player domain.
+        template = strip_swift_comments(read_swift("App/TemplateAuthoringView.swift"))
+        self.assertIn('.cyPushedChrome(domain: model.coordinator.operationScope == "MERCHANT" ? .merchant : .player)', template)
+        self.assertNotRegex(template, r"\.cyPushedChrome\(domain:\s*\.merchant\)")
 
     def test_tab_bar_uses_hidden_preference_and_miniprogram_opacity(self):
         tab_bar = read_swift("App/DesignSystem/CYDomainTabBar.swift")
