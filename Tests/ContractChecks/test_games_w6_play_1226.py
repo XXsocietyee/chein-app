@@ -40,7 +40,8 @@ class StopTask(unittest.TestCase):
     def test_another_start_uses_the_runs_service_and_asks_before_desk(self):
         view = self.app.split('private struct PlayLiveAnotherStart: View {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('await service.arrive(nodeID: stop, context: context, start: request)', view)
-        self.assertIn('Button("playStart.modes.desk") { asksDesk = true }', view)
+        self.assertIn('Button("playStart.modes.desk") {', view)
+        self.assertIn('await CheinSystemPopupGate.closed(); asksDesk = true', view)
         self.assertEqual(view.count('mode: .desk'), 1)
         self.assertIn('mode: .desk', view.split('.alert(', 1)[1])
 

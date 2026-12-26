@@ -10,7 +10,9 @@ import CoreLocation
     /// Topic ids name a ticket, so a route may only carry the topic of its own area as it is sold now.
     func testBundledCatalogueOpensOnlyTopicsOfItsOwnCity() throws {
         let catalog = try XCTUnwrap(XmasHuntCatalogSource.bundled(Bundle(for: Self.self)) ?? XmasHuntCatalogSource.bundled())
-        XCTAssertFalse(catalog.topicIDs.isEmpty)
+        XCTAssertFalse(XmasHuntTopics.isOld(catalog))
+        XCTAssertEqual(Set(catalog.topicIDs), Set((0...16).map { 9_920_001 + $0 * 100 }))
+        XCTAssertEqual(catalog.route(topicID: 9_920_101).map { $0.city.trees(of: $0.route).map(\.shortName) }, ["大馆", "中环街市到IFC一带", "皇后像广场"])
         XCTAssertEqual(Set(catalog.topicIDs).count, catalog.topicIDs.count)
         XCTAssertTrue(XmasHuntTopics.all.isSuperset(of: catalog.topicIDs))
         let cities: [String: ClosedRange<Int>] = ["hk": 9_920_101...9_920_401, "mo": 9_920_501...9_920_701, "bj": 9_920_801...9_920_801,

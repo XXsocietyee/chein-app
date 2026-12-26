@@ -116,6 +116,8 @@ enum XmasHuntCatalogSource {
         if let (data, response) = try? await session.data(for: request),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty {
+            // An online copy from before 12-13 lists other stops than its tickets hold: the app's own list is newer.
+            if XmasHuntTopics.isOld(remote), let own = bundled() { return own }
             return XmasMapDatum.forDisplay(XmasHuntTopics.current(remote))
         }
         return bundled()

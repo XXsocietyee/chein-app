@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import CoreLocation
 import L19Games
@@ -477,7 +478,10 @@ extension PlayLiveStopHelp: L19StopTaskData {
                     start(try? PlayRunStartRequest(mode: .alt, altStationID: station.id, offered: stations))
                 }
             }
-            Button("playStart.modes.desk") { asksDesk = true }
+            Button("playStart.modes.desk") {
+                // The system drops an alert that opens while the menu is still closing.
+                Task { await CheinSystemPopupGate.closed(); asksDesk = true }
+            }
             Button("playx.cancel", role: .cancel) {}
         }
         .alert("playStart.modes.desk", isPresented: $asksDesk) {
