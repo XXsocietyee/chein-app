@@ -488,7 +488,7 @@ import SwiftUI
     private func keepWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
         guard accountID != nil else { return .signedOut }
         guard let model: ProfileEditModel = await mediaModel(), let snapshot = model.coordinator.snapshot,
-              Self.workPictures(snapshot) == shown,
+              Self.workPictures(snapshot).map(ProfileStoredMedia.stable) == shown.map(ProfileStoredMedia.stable),
               let subset = try? ProfileCasePictureSubset(source: snapshot.casePics, retainedIndices: keeping) else { return .notSent }
         let waiting: [ProfileAvatarReplacement] = model.draft.addedCasePictures
         var next: ProfileEditDraft = model.draft

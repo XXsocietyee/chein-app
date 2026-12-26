@@ -53,11 +53,11 @@ class ProfileCasePictureRemovalContracts(unittest.TestCase):
         self.assertLess(s.index('retireTextEdit()'),s.index('var next = draft'));self.assertNotIn('await ',s)
     def test_review_and_final_prewrite_reject_byte_exact_image_drift(self):
         s=read('Core/ProfileEditCoordinator.swift')
-        self.assertIn('!(draft.removesCasePictures || draft.casePictureSubset?.hasChanges == true) || latest.casePics.utf8.elementsEqual(original.casePics.utf8)',s)
-        self.assertIn('!value.payload.changesCasePictures || latest.casePics.utf8.elementsEqual(value.snapshot.casePics.utf8)',s)
+        self.assertIn('!(draft.removesCasePictures || draft.casePictureSubset?.hasChanges == true) || ProfileStoredMedia.same(latest.casePics, original.casePics)',s)
+        self.assertIn('!value.payload.changesCasePictures || ProfileStoredMedia.same(latest.casePics, value.snapshot.casePics)',s)
         self.assertIn('if unresolved.acknowledged && matches',s)
         self.assertIn('messageKey = "profile.edit.readbackUnconfirmed"',s)
-        self.assertIn('&& casePics == snapshot.casePics',read('Core/ProfileEditContracts.swift'))
+        self.assertIn('&& ProfileStoredMedia.same(casePics, snapshot.casePics)',read('Core/ProfileEditContracts.swift'))
     def test_sheet_clear_keep_cancel_are_local_and_need_no_reader_or_upload(self):
         s=read('App/ProfileCasePictureRemovalEditor.swift')
         for token in ['@State private var removes: Bool','_removes = State(initialValue: edit.draft.removesCasePictures)',
