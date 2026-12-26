@@ -149,7 +149,7 @@ enum L16LiveMap {
         let parts = [live.topicName, day].compactMap { $0 }.filter { !$0.isEmpty }
         let result: CheinCopy?
         switch live.statusKey {
-        case "accepted": result = CheinCopy(zh: "已采纳", en: "Accepted")
+        case "accepted": result = CheinCopy(zh: "已采纳", en: "Upheld")
         case "rejected": result = CheinCopy(zh: "未采纳", en: "Not upheld")
         default: result = nil
         }

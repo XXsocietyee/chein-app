@@ -181,9 +181,9 @@ struct BadgesPage: View {
                 )
             } else {
                 paneCard(
-                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
+                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collectibles") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
                     L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
-                    CheinCopy(zh: "查看藏品", en: "View collectible"),
+                    CheinCopy(zh: "查看藏品", en: "View collectibles"),
                     to: "roam-passport"
                 )
             }
@@ -316,7 +316,7 @@ struct BadgesPage: View {
     private func medalLabel(_ badge: L16Badge) -> String {
         let name = badge.name.text(lang)
         if badge.locked {
-            return lang == .en ? "\(name), not lit, \(badge.condition.en)" : "\(name)，未点亮，\(badge.condition.zh)"
+            return lang == .en ? "\(name), locked, \(badge.condition.en)" : "\(name)，未点亮，\(badge.condition.zh)"
         }
         let date = badge.earned?.text(lang) ?? ""
         return lang == .en ? "\(name), earned \(date)" : "\(name)，\(date) 获得"
@@ -466,7 +466,7 @@ struct Badge3DPage: View {
             phase = "fallback"
         }
     }
-    private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badges") }
+    private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badge") }
 
     /// The badge's name, the thing this page shares; nil (no 分享) while it loads, for a link without a badge, and for
     /// a badge without a name.

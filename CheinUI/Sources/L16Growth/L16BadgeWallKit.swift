@@ -204,7 +204,7 @@ struct L16BadgeWallRing: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement()
-        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges earned" : "已点亮 \(lit) 枚，共 \(total) 枚"))
         .onAppear {
             guard !shown else { return }
             withAnimation(reduceMotion ? nil : CheinMotion.push.speed(0.4).delay(0.1)) { shown = true }

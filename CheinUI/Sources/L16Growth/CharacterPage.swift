@@ -38,17 +38,17 @@ extension L16CharAttr {
         self.init(
             key: item.key, label: L16LiveMap.same(item.label), symbol: "", tone: CheinColor.textSecondary,
             value: item.value, min: item.min, max: item.max, kind: stars ? "stars" : "bar",
-            scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme")
-                : CheinCopy(zh: "每局重置", en: "Resets each round"),
+            scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across runs of the same theme")
+                : CheinCopy(zh: "每局重置", en: "Resets each run"),
             about: L16LiveMap.same(""), level: nil, live: true
         )
     }
 }
 
 private let l16CharAttrs: [L16CharAttr] = [
-    L16CharAttr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt.fill", tone: CheinColor.success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
-    L16CharAttr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star.fill", tone: CheinColor.warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
-    L16CharAttr(key: "clue", label: CheinCopy(zh: "线索", en: "Clues"), symbol: "magnifyingglass", tone: CheinColor.accent, value: 7, min: 0, max: 20, kind: "number", scope: CheinCopy(zh: "每局重置", en: "Resets each round"), about: CheinCopy(zh: "解谜时可以用线索换取提示。", en: "You can trade clues for hints while solving."), level: nil),
+    L16CharAttr(key: "stamina", label: CheinCopy(zh: "体力", en: "Stamina"), symbol: "bolt.fill", tone: CheinColor.success, value: 72, min: 0, max: 100, kind: "bar", scope: CheinCopy(zh: "每局重置", en: "Resets each run"), about: CheinCopy(zh: "走路、爬楼和夜间任务会消耗体力，补给点可以恢复。", en: "Walking, climbing stairs, and night tasks use stamina. Supply points restore it."), level: nil),
+    L16CharAttr(key: "courage", label: CheinCopy(zh: "勇气", en: "Courage"), symbol: "star.fill", tone: CheinColor.warning, value: 3, min: 0, max: 5, kind: "stars", scope: CheinCopy(zh: "同主题跨局保留", en: "Kept across runs of the same theme"), about: CheinCopy(zh: "决定你能否进入「夜行」支线。", en: "Decides whether you can enter the “Night Walk” branch."), level: CheinCopy(zh: "胆大心细", en: "Bold and careful")),
+    L16CharAttr(key: "clue", label: CheinCopy(zh: "线索", en: "Clues"), symbol: "magnifyingglass", tone: CheinColor.accent, value: 7, min: 0, max: 20, kind: "number", scope: CheinCopy(zh: "每局重置", en: "Resets each run"), about: CheinCopy(zh: "解谜时可以用线索换取提示。", en: "You can trade clues for hints while solving."), level: nil),
 ]
 
 private enum L16CharSheet: Identifiable {

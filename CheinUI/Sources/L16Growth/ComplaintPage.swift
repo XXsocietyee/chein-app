@@ -155,7 +155,7 @@ struct ComplaintPage: View {
     private let types: [CheinCopy] = [
         CheinCopy(zh: "服务与履约", en: "Service and fulfillment"),
         CheinCopy(zh: "费用与退款", en: "Fees and refunds"),
-        CheinCopy(zh: "安全与纠纷", en: "Safety & disputes"),
+        CheinCopy(zh: "安全与纠纷", en: "Safety and disputes"),
         CheinCopy(zh: "虚假宣传", en: "False advertising"),
         CheinCopy(zh: "其他", en: "Other"),
     ]

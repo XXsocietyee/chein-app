@@ -1,0 +1,49 @@
+"""Growth, trust and invitation pages: English, largest text and what the mini-program shows (ui-1 allin9, 12-26)."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+L16 = ROOT / "CheinUI/Sources/L16Growth"
+LIVE = ROOT / "App/CheinDataL16GrowthLive.swift"
+
+
+def read(name) -> str:
+    return (L16 / name if isinstance(name, str) else name).read_text(encoding="utf-8")
+
+
+def block(text: str, header: str) -> str:
+    """From `header` to the brace that closes its body."""
+    start = text.index(header)
+    depth = 0
+    for index in range(text.index("{", start), len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[start:index + 1]
+    raise AssertionError(f"no end for {header}")
+
+
+class OneEnglishWordPerTerm(unittest.TestCase):
+    """TRANSLATION.md: one game is a run, never a round; a badge is earned or locked; an answer is a decision."""
+
+    def test_words(self) -> None:
+        for path in sorted(L16.glob("*.swift")):
+            for word in re.findall(r'en: "((?:[^"\\]|\\.)*)"', path.read_text(encoding="utf-8")):
+                with self.subTest(f"{path.name}: {word}"):
+                    self.assertNotRegex(word, r"(?i)\b(rounds?|lit|ruling)\b")
+                    self.assertNotRegex(word, "[\u3000-\u9fff\uff00-\uffef]")
+
+    def test_badges_are_earned_or_locked_for_voiceover_too(self) -> None:
+        self.assertNotIn("not lit", read("BadgesPage.swift"))
+        self.assertNotIn("badges lit", read("L16BadgeWallKit.swift"))
+
+    def test_an_upheld_appeal_is_not_an_accepted_report(self) -> None:
+        for name in ("L16LiveMap.swift", "L16Data.swift", "OrientScorePage.swift"):
+            self.assertNotIn('zh: "已采纳", en: "Accepted"', read(name))
+
+    def test_collectibles_are_not_the_collection(self) -> None:
+        self.assertNotIn('zh: "藏品", en: "Collection"', read("BadgesPage.swift"))
+
+
+if __name__ == "__main__":
+    unittest.main()

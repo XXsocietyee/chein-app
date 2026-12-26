@@ -1529,7 +1529,7 @@ struct ReportListPage: View {
         let shown = rows
         if shown.isEmpty {
             L16RepStateBox(symbol: "tray", title: tab == 2
-                ? CheinCopy(zh: "还没有已出结论的举报", en: "No reports with a ruling yet")
+                ? CheinCopy(zh: "还没有已出结论的举报", en: "No reports with a decision yet")
                 : CheinCopy(zh: "没有处理中的举报", en: "No reports in progress"))
         } else {
             VStack(spacing: 0) {

@@ -175,7 +175,7 @@ struct AppealPage: View {
     private var rows: some View {
         if filtered.isEmpty {
             L16ComplStateBox(symbol: "tray", title: tab == 2
-                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a ruling yet")
+                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a decision yet")
                 : CheinCopy(zh: "没有处理中的申诉", en: "No appeals in progress"))
         } else {
             L16Arrive(index: 1) {

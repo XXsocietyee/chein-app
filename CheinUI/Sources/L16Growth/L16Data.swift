@@ -139,7 +139,7 @@ enum L16Library {
 
     static let appeals: [L16AppealItem] = [
         L16AppealItem(id: "p1", title: CheinCopy(zh: "计分申诉 · 第 3 个节点", en: "Score appeal · Stop 3"), sub: CheinCopy(zh: "外滩夜行 · 12月6日", en: "Bund Night Walk · Dec 6"), decided: false, result: nil, session: "s1"),
-        L16AppealItem(id: "p2", title: CheinCopy(zh: "成绩争议", en: "Score dispute"), sub: CheinCopy(zh: "街头寻味猎人 · 11月30日", en: "Street food hunter · Nov 30"), decided: true, result: CheinCopy(zh: "已采纳", en: "Accepted"), session: "s2"),
+        L16AppealItem(id: "p2", title: CheinCopy(zh: "成绩争议", en: "Score dispute"), sub: CheinCopy(zh: "街头寻味猎人 · 11月30日", en: "Street food hunter · Nov 30"), decided: true, result: CheinCopy(zh: "已采纳", en: "Upheld"), session: "s2"),
         L16AppealItem(id: "p3", title: CheinCopy(zh: "计分申诉 · 第 1 个节点", en: "Score appeal · Stop 1"), sub: CheinCopy(zh: "苏州河胶片计划 · 11月18日", en: "Suzhou Creek Film Project · Nov 18"), decided: true, result: CheinCopy(zh: "未采纳", en: "Not upheld"), session: "s3"),
     ]
 
