@@ -43,9 +43,12 @@ class StopSheet(unittest.TestCase):
 class HintSheet(unittest.TestCase):
     def test_every_state_has_a_title_and_a_close(self):
         panel = read('App/PlayHelpLadderPanel.swift')
-        self.assertIn('CYResizableSheet(kind: .hint, title: Text("playHelp.title"), onClose: close)', panel)
-        self.assertNotIn('showsCloseButton: false', panel)
+        self.assertIn('CYResizableSheet(kind: .hint, title: Text("playHelp.title"), showsCloseButton: showsClose, onClose: close)', panel)
         page = read('App/PlayLiveStopHelp.swift')
+        self.assertIn('showsClose: true, close: close)', page)
+        # The city orientation sheet has a Close of its own.
+        self.assertIn('var showsClose = false', panel)
+        self.assertNotIn('showsClose', read('App/NativeR2/CityOrientation/CityOrientationHintSheet.swift'))
         self.assertIn('CYSheetHeader(title: Text("playHelp.title"), style: .automatic, onClose: close)', page)
         self.assertEqual(len(re.findall(r'\bwaiting \{', page)), 2)
 

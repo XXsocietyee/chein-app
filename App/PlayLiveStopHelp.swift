@@ -140,7 +140,7 @@ import SwiftUI
         ZStack {
             if let help = stop.panel {
                 PlayHelpLadderPanel(model: help, teamPool: stop.teamPool, approvedArtworkHosts: stop.artworkHosts,
-                                    analyticsNodeID: stop.nodeID, openDirections: stop.openDirections, close: close)
+                                    analyticsNodeID: stop.nodeID, openDirections: stop.openDirections, showsClose: true, close: close)
                     .id(ObjectIdentifier(help))
             } else if stop.settled {
                 waiting {

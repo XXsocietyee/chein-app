@@ -36,6 +36,8 @@ import CoreMotion
     var analyticsKit: String? = nil
     /// r17 #10: opens Maps to the stop. Nil hides the free "can't find the place" row.
     var openDirections: (() -> Void)? = nil
+    /// Close in the header. Off where the host already draws one (the city orientation sheet's own bar).
+    var showsClose = false
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
@@ -75,7 +77,7 @@ import CoreMotion
     var body: some View {
         // S2 Light Action Drawer (Moonly/Revolut style): the kit header (title and Close), then the free-count badge,
         // ONE single dark card holding all hint tiers & receipt with 0.5pt hairlines, and borderless bottom actions.
-        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), onClose: close) {
+        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), showsCloseButton: showsClose, onClose: close) {
             Group {
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
