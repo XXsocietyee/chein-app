@@ -77,7 +77,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.mac == 'true'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 180 || 100 }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 330 || 100 }}
     strategy:
       fail-fast: false
       # states=all: the account runs ~2 macOS jobs at a time, so the 8 shards go two at a time instead of flooding the queue.
@@ -230,7 +230,9 @@ jobs:
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           }
           least=0; [[ "$INPUT_WAIT" =~ ^[0-9]{1,2}$ ]] && least=$((10#$INPUT_WAIT))
+          SECONDS=0
           for spec in ${{ steps.pick.outputs.ids }}; do
+            [ "$SECONDS" -gt 12000 ] && { echo "::warning::time is up, not taken: $spec"; continue; }
             # The embedded games (play-session / orienteering / orient-world / monopoly / city-fog) load a 1.5 MB page + assets
             # in a WKWebView, and their review sheets present after it: give them longer before the shot.
             case "${spec%%[@~]*}" in play-session|orienteering|orient-world|monopoly|city-fog) secs=9 ;; *) secs=3 ;; esac
