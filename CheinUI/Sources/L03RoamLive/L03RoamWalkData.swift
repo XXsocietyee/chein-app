@@ -63,9 +63,11 @@ public struct L03WalkPlace: Identifiable, Equatable, Sendable {
     public let unresolved: Bool
     /// The place id `poi-detail` reads (据点详情, with the challenge); nil for a registered shop, which has no place page.
     public let detailID: String?
+    /// How many people checked in at this shop (the server's total); nil without an answer or with none.
+    public let visitors: Int?
 
     public init(id: String, name: String, isShop: Bool, point: L03WalkPoint?, gapMeters: Int?, confirmed: Bool, unresolved: Bool,
-                detailID: String? = nil) {
+                detailID: String? = nil, visitors: Int? = nil) {
         self.id = id
         self.name = name
         self.isShop = isShop
@@ -74,6 +76,7 @@ public struct L03WalkPlace: Identifiable, Equatable, Sendable {
         self.confirmed = confirmed
         self.unresolved = unresolved
         self.detailID = detailID
+        self.visitors = visitors
     }
 }
 

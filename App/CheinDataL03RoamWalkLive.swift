@@ -45,6 +45,9 @@ import QuestifyCore
     /// 让附近的人看到我 is not in 1.0: the app's own gate sends no `api/roam/presence` and refuses to turn the visibility
     /// on, so the switch could only fail. Not offered: no switch, no banner, no request. Off stays possible.
     private static let nearbyPresenceOffered = false
+    /// 人来过 per place id of this walk's shops, and the shops already asked for (once per walk; a failed read shows nothing).
+    private var visitors: [String: Int] = [:]
+    private var visitorsAsked: Set<RoamPlayerExtrasService.VisitorSource> = []
     private static let purposeKey = "roamLivePurposeAcceptedV1"
 
     init(session: AppSession) {
@@ -79,6 +82,8 @@ import QuestifyCore
         startedKey = nil
         lastDistanceMeters = 0
         lastPlaceCount = 0
+        visitors = [:]
+        visitorsAsked = []
     }
 
     var purposeAccepted: Bool { UserDefaults.standard.bool(forKey: Self.purposeKey) }
@@ -130,8 +135,31 @@ import QuestifyCore
         if let owner = controller {
             if let record = owner.record { keep(record) }
             if owner.phase == .finished { settled(owner) }
+            if owner.phase == .active, observer != nil { readVisitors(owner) }
         }
         observer?()
+    }
+
+    /// `api/roam/shop/visitors` for the shops the walk lists (1 = roam place, 2 = registered shop), at most 20 of a kind
+    /// per read, the service's own limit; the rest follows with the next change.
+    private func readVisitors(_ owner: RoamLiveSessionController) {
+        typealias Source = RoamPlayerExtrasService.VisitorSource
+        let registered: [Source] = owner.registeredShops.map { Source(sourceType: 2, sourceID: $0.id) }
+        let places: [Source] = owner.places.filter { $0.type == 2 && $0.isSupported && !$0.isDemoBrowse }
+            .map { Source(sourceType: 1, sourceID: $0.id) }
+        let batch: [Source] = [registered, places].flatMap { (group: [Source]) -> ArraySlice<Source> in
+            group.filter { !visitorsAsked.contains($0) }.prefix(RoamPlayerExtrasService.visitorSourceMax)
+        }
+        guard !batch.isEmpty, let client = session?.playerCapabilityClient() else { return }
+        visitorsAsked.formUnion(batch)
+        Task { [weak self, weak owner] in
+            let rows = await RoamPlayerExtrasService(client: client).visitors(for: batch)
+            guard let self, let owner, self.controller === owner, !rows.isEmpty else { return }
+            for (source, row) in rows {
+                self.visitors[(source.sourceType == 2 ? Self.registeredPrefix : "") + String(source.sourceID)] = row.total
+            }
+            self.observer?()
+        }
     }
 
     private func keep(_ record: RoamLiveRecord) {
@@ -201,7 +229,8 @@ import QuestifyCore
                 point: point,
                 gapMeters: owner.registeredShopGap(shop),
                 confirmed: owner.registeredShopConfirmed(shop),
-                unresolved: owner.registeredShopUnresolved(shop)
+                unresolved: owner.registeredShopUnresolved(shop),
+                visitors: visitors[Self.registeredPrefix + String(shop.id)]
             )
         }
         return registered + rows.map { place in
@@ -215,7 +244,8 @@ import QuestifyCore
                 gapMeters: owner.gapMeters(place, shop: shop),
                 confirmed: owner.actionConfirmed(place, shop: shop),
                 unresolved: owner.actionUnresolved(place, shop: shop),
-                detailID: String(place.id)
+                detailID: String(place.id),
+                visitors: visitors[String(place.id)]
             )
         }
     }

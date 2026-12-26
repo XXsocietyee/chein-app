@@ -154,6 +154,13 @@ enum L03WalkPlacesRule {
         return snap.phase == .active ? L03Text.loading : L03WalkText.paused
     }
 
+    /// 商户 · 12 人来过: the count as 地点卡 words it, only when the server sent one.
+    static func line(_ place: L03WalkPlace) -> CheinCopy {
+        let kind: CheinCopy = place.isShop ? L03WalkText.shop : L03WalkText.spot
+        guard let total = place.visitors, let count = PlaceCardVisitors(faces: [], total: total)?.label else { return kind }
+        return CheinCopy(zh: kind.zh + " · " + count.zh, en: kind.en + " · " + count.en)
+    }
+
     /// The tapped pin's place while the walk still lists it; without it the sheet shows the whole list.
     static func picked(_ snap: L03WalkSnapshot, id: String?) -> L03WalkPlace? {
         guard let id else { return nil }
@@ -811,7 +818,7 @@ struct L03WalkLivePage: View {
 
     private func placeLine(_ place: L03WalkPlace) -> String {
         // V54: the distance left is its own 「还差 N 米才能打卡」 line under this one.
-        (place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang)
+        L03WalkPlacesRule.line(place).text(lang)
     }
 
     // MARK: recap (settled)

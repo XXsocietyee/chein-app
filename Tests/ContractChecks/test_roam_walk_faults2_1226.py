@@ -54,6 +54,12 @@ class Places(unittest.TestCase):
         self.assertIn("detailID: String(place.id)", walk)
         self.assertIn('chrome.go(CheinLink.to("poi-detail"), params: ["id": id])', read(PAGE))
 
+    def test_visitor_counts_are_read_once_per_shop(self):
+        walk = part(read(WALK), "private func readVisitors(", "private func keep(")
+        self.assertLess(walk.index("visitorsAsked.formUnion(batch)"), walk.index("visitors(for: batch)"))
+        self.assertIn("self.controller === owner", walk)
+        self.assertIn('"api/roam/shop/visitors"', read("App/ReviewedPlayerWriteLeases.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

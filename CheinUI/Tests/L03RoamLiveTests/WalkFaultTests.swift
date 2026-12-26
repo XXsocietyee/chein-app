@@ -49,6 +49,17 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(L03WalkPlacesRule.picked(snap, id: nil) == nil)
 }
 
+/// The visitor count stands beside the kind of place, only when the server sent one.
+@Test func aShopSaysHowManyPeopleWereThere() {
+    func shop(_ visitors: Int?) -> L03WalkPlace {
+        L03WalkPlace(id: "7", name: "A", isShop: true, point: nil, gapMeters: 0, confirmed: false, unresolved: false, visitors: visitors)
+    }
+    #expect(L03WalkPlacesRule.line(shop(12)).zh == "商户 · 12 人来过")
+    #expect(L03WalkPlacesRule.line(shop(1)).en == "Shop · 1 person was here")
+    #expect(L03WalkPlacesRule.line(shop(0)).zh == "商户")
+    #expect(L03WalkPlacesRule.line(shop(nil)).zh == "商户")
+}
+
 /// A walk whose end was confirmed is told apart from a paused one.
 @Test func anEndThatDidNotSettleIsMarked() {
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)
