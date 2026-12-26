@@ -134,6 +134,33 @@ struct PostRepliesTests {
         #expect(rows[2].text.zh == "回复不在这一页的评论")
     }
 
+    // all-in 10 posts: the replies after the first page.
+    @Test func aFurtherPageIsAddedUnderTheShownRows() {
+        let shown: [ThreadReply] = PostDetailView.liveReplies(Self.thread)
+        let next: [L06LiveComment] = [
+            L06LiveComment(id: 2, authorID: 32, authorName: "parkera16", body: "人有点多", when: "", likes: nil, liked: true),
+            L06LiveComment(id: 7, authorID: 35, authorName: "dana", body: "第二页", when: "", likes: 1, liked: false),
+            L06LiveComment(id: 8, authorID: 36, authorName: "eli", body: "回复第二页", when: "", likes: 0, liked: false,
+                           parentID: 7, rootID: 7)
+        ]
+        let rows: [ThreadReply] = PostDetailView.nextReplies(next, after: shown)
+        // A row already on the page is not added twice; the new page's answers stay on their own comment.
+        #expect(rows.map(\.id) == ["live-c7"])
+        #expect(rows[0].answers.map(\.commentID) == [8])
+        // Numbered on after the shown rows, so the newest sort keeps them under the first page.
+        let lastShown: Int = shown.map(\.age).max() ?? 0
+        #expect(rows[0].age > lastShown)
+    }
+
+    @Test func pagingStopsWhenTheServerHasNoMore() {
+        #expect(PostDetailView.pageAfter(2, hasMore: true) == 3)
+        #expect(PostDetailView.pageAfter(2, hasMore: false) == nil)
+        #expect(PostDetailView.pageAfter(100, hasMore: true) == nil)
+        #expect(PostDetailView.firstNextPage(total: 120, firstPage: 50) == 2)
+        #expect(PostDetailView.firstNextPage(total: 3, firstPage: 3) == nil)
+        #expect(PostDetailView.firstNextPage(total: nil, firstPage: 50) == nil)
+    }
+
     @Test func theCommentsCopyTextHasOnlyItsOwnWords() {
         let rows = PostDetailView.liveReplies(Self.thread)
         #expect(rows[0].text.zh == "越走越喜欢")
