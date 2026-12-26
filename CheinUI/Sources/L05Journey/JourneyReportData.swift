@@ -348,9 +348,17 @@ enum JourneyReportLiveMapping {
 
     /// The page state for a loaded head: in-progress / legacy / normal.
     static func state(_ report: JourneyReportLive) -> String {
-        if report.inProgress { return "in-progress" }
+        if unfinished(report) { return "in-progress" }
         if report.legacy { return "legacy" }
         return "normal"
+    }
+
+    /// The run has not ended: also a report opened before the play began (未开始), which stood on the finished page
+    /// with 分享 and no 刷新结果. A server state the app does not know is not guessed.
+    static func unfinished(_ report: JourneyReportLive) -> Bool {
+        if report.inProgress { return true }
+        guard !report.finished, !report.legacy else { return false }
+        return report.result == .notStarted || report.result == .inProgress
     }
 
     static func kind(_ assist: JourneyReportLiveNode.Assist?) -> CheinCopy? {
