@@ -33,6 +33,15 @@ class WalletFifteenthGroupTests(unittest.TestCase):
         self.assertIn("title: session.t(session.isLive ? L14Copy.withdraw : L14Copy.toWeChat),", funds)
         self.assertNotIn("title: session.t(L14Copy.toWeChat),", funds)
 
+    def test_live_apply_success_promises_no_e_invoice(self) -> None:
+        model = read(WALLET / "L14Model.swift")
+        success = body(model, "func successMessage() -> String {")
+        self.assertIn("t(live == nil ? L14Copy.successDetail : L14Copy.successDetailLive)", success)
+        copy = read(WALLET / "L14Copy.swift")
+        line = copy.split("static let successDetailLive = ", 1)[1].split("\n", 1)[0]
+        self.assertNotIn("发到", line)
+        self.assertNotIn("sent to", line)
+
 
 if __name__ == "__main__":
     unittest.main()

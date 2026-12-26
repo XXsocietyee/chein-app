@@ -66,6 +66,9 @@ enum L14Copy {
 
     static let submitted = CheinCopy(zh: "申请已提交", en: "Application submitted")
     static let successDetail = CheinCopy(zh: "开票单位处理后，电子发票会发到「我的发票」", en: "After the invoicing entity processes it, the e-invoice is sent to My Invoices")
+    /// Live: the server keeps only the invoice number and status (`UserInvoiceApplication`), never the e-invoice
+    /// itself, so the page says where to follow it, not that the invoice arrives there.
+    static let successDetailLive = CheinCopy(zh: "开票单位处理后，可在「我的发票」查看结果", en: "Check the result in My invoices once the invoicing entity processes it")
     static let viewRequest = CheinCopy(zh: "查看发票申请", en: "View invoice request")
     static let backToInvoices = CheinCopy(zh: "返回我的发票", en: "Back to My invoices")
     static let noTitles = CheinCopy(zh: "还没有发票抬头", en: "No invoice titles yet")

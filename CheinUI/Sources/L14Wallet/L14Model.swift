@@ -596,7 +596,7 @@ final class L14Session: ObservableObject {
         let countLine = lang == .en
             ? "\(ordersLong(successCount)) · invoice amount \(L14Money.full(successTotal))"
             : "\(ordersLong(successCount)) · 开票金额 \(L14Money.full(successTotal))"
-        return countLine + "\n" + t(L14Copy.successDetail)
+        return countLine + "\n" + t(live == nil ? L14Copy.successDetail : L14Copy.successDetailLive)
     }
 
     var invoiceWriteLocked: Bool {

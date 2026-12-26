@@ -446,6 +446,9 @@ private func allIn1226TitleSession(_ wallet: AllIn1226Wallet) async -> L14Sessio
         #expect(session.successTotal == 126)
         #expect(session.selectedOrders.isEmpty)
         #expect(session.appliedInvoiceID == "8801")
+        // Fifteenth group: the server keeps no e-invoice, so the live line never says one arrives in 我的发票.
+        #expect(session.successMessage().hasSuffix(L14Copy.successDetailLive.zh))
+        #expect(!session.successMessage().contains(L14Copy.successDetail.zh))
 
         session.openAppliedRequest()
         #expect(session.route.pageID == "invoice-detail")
