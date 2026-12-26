@@ -1,4 +1,5 @@
 import CheinDesign
+import L19Games
 import SwiftUI
 import UIKit
 #if canImport(QuestifyCore)
@@ -19,6 +20,51 @@ enum PlayLiveTeamWords {
 
     static func done(_ stops: Int) -> CheinCopy {
         CheinCopy(zh: "完成 \(stops) 站", en: "\(stops) \(stops == 1 ? "stop" : "stops") done")
+    }
+
+    /// Members the leader can let past a stop now. Nil without one.
+    static func waiting(_ members: Int) -> CheinCopy? {
+        members > 0 ? CheinCopy(zh: "\(members) 人等待放行", en: "\(members) waiting for release") : nil
+    }
+
+    static func stuck(_ member: String?, at stop: String?) -> CheinCopy {
+        CheinCopy(zh: "\(member ?? "队员")在「\(stop ?? "这一站")」等待放行", en: "\(member ?? "A teammate") is waiting for release at \(stop ?? "a stop")")
+    }
+
+    static func said(_ line: String) -> CheinCopy { CheinCopy(zh: "队长：\(line)", en: "Leader: \(line)") }
+}
+
+/// What the live page says when the team read brings something new (MP pages/play/index.js `loadTeamProgress`): a member
+/// hears the leader's message and a released chapter, the leader hears who is stuck. Each is said once per launch.
+@MainActor final class PlayLiveTeamCues {
+    private static var known: [String: PlayLiveTeamCues] = [:]
+    private var message: String?
+    private var asked: Set<String> = []
+    private var last: PlayLeadProgress?
+
+    /// One per member and activity, so opening the page again repeats nothing.
+    static func of(_ key: String) -> PlayLiveTeamCues {
+        if let cues = known[key] { return cues }
+        let created = PlayLiveTeamCues()
+        known[key] = created
+        return created
+    }
+
+    func take(_ lead: PlayLeadProgress?, stopName: (Int) -> String?) -> [CheinCopy] {
+        guard let lead, lead.exists else { return [] }
+        let previous = last
+        last = lead
+        if lead.isLeader {
+            let fresh = lead.skipRequests.filter { !asked.contains($0.id) }
+            asked.formUnion(fresh.map(\.id))
+            return fresh.map { PlayLiveTeamWords.stuck($0.nickname, at: stopName($0.nodeID)) }
+        }
+        var news: [CheinCopy] = []
+        let text = lead.broadcast?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !text.isEmpty, text != message { news.append(PlayLiveTeamWords.said(text)) }
+        message = text
+        if let cue = PlayLeadChapterHold.releaseCue(previous: previous, next: lead) { news.append(CheinCopy(zh: cue, en: cue)) }
+        return news
     }
 }
 
@@ -59,7 +105,16 @@ enum PlayLiveTeamWords {
             // The player left the run: sharing ends now, and the stop goes to the server.
             trail.end()
             if run.trail === trail { run.trail = nil }
+            L19TeamBoard.shared.clear()
         })
+        .onChange(of: model.lead, initial: true) { _, lead in
+            guard let owner = model.identity else { return }
+            let snapshot = model.snapshot
+            let news = PlayLiveTeamCues.of("\(owner)#\(activityID)").take(lead) { id in
+                snapshot?.visibleNodes.first { $0.id == id }?.playerName
+            }
+            for line in news { L19TeamBoard.shared.post(line) }
+        }
         .task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }
         .modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))
         .modifier(TeamTrailHosting(host: trail))
