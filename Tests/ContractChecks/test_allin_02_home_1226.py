@@ -41,6 +41,20 @@ class AllinHome(unittest.TestCase):
         # The list on screen keeps its controller until a first page came back.
         self.assertLess(own.index("await controller.refresh("), own.index("ownPostsFeed = controller"))
 
+    def test_the_post_feed_goes_past_its_first_page(self):
+        feed = frame("L01PostFeed.swift")
+        self.assertIn(".task(id: cursor) { await loadOlder(from: cursor) }", feed)
+        self.assertIn("olderFailed = true", feed)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {", app)
+
+    def test_the_post_feed_belongs_to_one_person(self):
+        feed = frame("L01PostFeed.swift")
+        self.assertIn('.task(id: "\\(reloads) \\(source.account?.id ?? 0)") { await load() }', feed)
+        load = feed[feed.index("private func load(restart"):feed.index("private func loadOlder(")]
+        self.assertLess(load.index("if person != shownFor {"), load.index("await provider.l01PostsPage(after: nil)"))
+        self.assertIn("person == shownFor else { return true }", load)
+
 
 if __name__ == "__main__":
     unittest.main()

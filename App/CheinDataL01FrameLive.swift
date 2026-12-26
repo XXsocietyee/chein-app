@@ -80,20 +80,37 @@ final class L01FrameLive: L01FrameData {
     }
 
     func l01Posts() async -> CheinLoad<[L01LivePost]> {
+        switch await l01PostsPage(after: nil) {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let page): return page.rows.isEmpty ? .empty : .loaded(page.rows)
+        }
+    }
+
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
         guard let session else { return .failed(message: "") }
         let reader = session.squareReader
         guard reader.isConfigured else { return .failed(message: "") }
         let page: SquareFeedPage
         do {
-            page = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: nil)
+            page = try await reader.squareFeed(query: SquareQuery(mode: .latest),
+                                               cursor: cursor.map { SquareCursor(id: $0.id, score: $0.score) })
         } catch {
             return .failed(message: session.account == nil && Self.needsSignIn(error) ? L01LiveFail.signedOut : "")
         }
         let viewer: Int? = session.account?.id
+        var seen: Set<Int> = []
         let posts: [L01LivePost] = page.items
-            .filter { !$0.showsSelfOnlyRejection }
+            .filter { !$0.showsSelfOnlyRejection && seen.insert($0.id).inserted }
             .map { L01FrameLive.livePost($0, viewer: viewer) }
-        return posts.isEmpty ? .empty : .loaded(posts)
+        // A cursor that does not move would read the same page for ever: the feed ends there.
+        var next: L01PostsCursor?
+        if page.hasMore, let raw = page.nextCursor, raw.id > 0 {
+            let found = L01PostsCursor(id: raw.id, score: raw.score)
+            if found != cursor { next = found }
+        }
+        return posts.isEmpty && next == nil ? .empty : .loaded(L01LivePostsPage(rows: posts, next: next))
     }
 
     private static func livePost(_ post: SquarePost, viewer: Int?) -> L01LivePost {

@@ -58,6 +58,28 @@ public struct L01LiveOwnPosts: Sendable, Equatable {
     }
 }
 
+/// Where the next page of 帖文 starts, as the server gave it (`nextCursor`, `nextCursorScore`).
+public struct L01PostsCursor: Sendable, Hashable {
+    public let id: Int
+    public let score: Int?
+
+    public init(id: Int, score: Int? = nil) {
+        self.id = id
+        self.score = score
+    }
+}
+
+/// One page of 帖文. `next` nil: the feed ends here.
+public struct L01LivePostsPage: Sendable, Equatable {
+    public let rows: [L01LivePost]
+    public let next: L01PostsCursor?
+
+    public init(rows: [L01LivePost], next: L01PostsCursor?) {
+        self.rows = rows
+        self.next = next
+    }
+}
+
 /// One 帖文 thread card.
 public struct L01LivePost: Sendable, Equatable, Identifiable {
     public let id: String
@@ -263,6 +285,8 @@ public protocol L01FrameData: AnyObject {
     /// 帖文: the latest square feed, first page. Guests read it too; `.failed(L01LiveFail.signedOut)` when the server
     /// refuses a guest.
     func l01Posts() async -> CheinLoad<[L01LivePost]>
+    /// 帖文, page by page: `after` nil reads the first page (as `l01Posts`), else the page the server's cursor names.
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage>
     /// 模板: topic templates (主题) and play templates (玩法).
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
@@ -303,6 +327,15 @@ public protocol L01FrameData: AnyObject {
 
 public extension L01FrameData {
     var l01HoldsExpiredPages: Bool { false }
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
+        guard cursor == nil else { return .empty }
+        switch await l01Posts() {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows): return .loaded(L01LivePostsPage(rows: rows, next: nil))
+        }
+    }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
