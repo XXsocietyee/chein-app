@@ -201,6 +201,8 @@ struct L06NewMessages: View {
     /// is no server friend list to pick strangers from. nil while loading.
     @State private var liveContacts: [L06PeopleContact]?
     @State private var liveFailed = false
+    /// Live and signed out: the conversations cannot be read, so the page asks to sign in instead of failing.
+    @State private var liveSignedOut = false
     private let live: Bool
 
     init(state: String) {
@@ -239,7 +241,13 @@ struct L06NewMessages: View {
                         peopleTopGroup
                     }
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
-                    if live && liveFailed {
+                    if live && liveSignedOut {
+                        // Same state as im-list signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`.
+                        L06PeopleEmpty(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"),
+                                       actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+                            session.go(CheinLink.to("login"))
+                        }
+                    } else if live && liveFailed {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
                                        detail: L06StateCopy.network,
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
@@ -287,6 +295,13 @@ struct L06NewMessages: View {
     /// says 刷新失败，请重试 once (the app's one wording for a failed pull).
     private func loadLive(pulled: Bool = false) async {
         guard let data = L06Live.data else { return }
+        guard data.isSignedIn else {
+            liveContacts = []
+            liveFailed = false
+            liveSignedOut = true
+            return
+        }
+        liveSignedOut = false
         if !pulled { liveFailed = false }
         switch await data.conversations() {
         case .loaded(let list):

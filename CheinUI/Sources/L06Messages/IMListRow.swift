@@ -406,6 +406,8 @@ struct L06IMListRow: View {
     }
 
     private func moveRow(_ translation: CGSize) {
+        // A live row has no swipe actions: a swipe must not mark it open, or the next tap only closes it.
+        guard !actions.isEmpty else { return }
         let dx = translation.width
         let dy = translation.height
         if axis == nil {
