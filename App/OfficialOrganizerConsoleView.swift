@@ -260,7 +260,12 @@ struct OfficialOrganizerConsoleView: View {
                 ContentUnavailableView {
                     Label { Text("activityR3.official.organizer.deniedTitle") } icon: { Image(systemName: "lock") }
                 } description: {
-                    if let reason { Text(verbatim: c.tr(reason)) } else { Text("activityR3.official.organizer.deniedDefault") }
+                    // The server's reason, unless it stays Chinese on the English page: then our own line.
+                    if let reason, c.isChinese || !L11OrganizerCheckWords.hasChinese(c.tr(reason)) {
+                        Text(verbatim: c.tr(reason))
+                    } else {
+                        Text("activityR3.official.organizer.deniedDefault")
+                    }
                 } actions: { CYStateActions {
                     Button { dismissConsole() } label: { Text("action.back") }
                         .buttonStyle(.cy(.secondary, fullWidth: false))
@@ -554,13 +559,13 @@ struct OfficialOrganizerConsoleView: View {
                     .foregroundStyle(CYDS.Tone.text)
             }
             ForEach(Array(model.check.blockers.enumerated()), id: \.offset) { _, text in
-                Label(text, systemImage: "xmark.circle")
+                Label(checkLine(text), systemImage: "xmark.circle")
                     .cyText(.meta)
                     .foregroundStyle(CYColor.dangerText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(model.check.risks.enumerated()), id: \.offset) { _, text in
-                Label { Text("activityR3.official.organizer.risk \(text)") } icon: { Image(systemName: "exclamationmark.triangle") }
+                Label { Text("activityR3.official.organizer.risk \(checkLine(text))") } icon: { Image(systemName: "exclamationmark.triangle") }
                     .cyText(.meta)
                     .foregroundStyle(CYColor.warningText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -681,10 +686,18 @@ struct OfficialOrganizerConsoleView: View {
         case .resume: return appLocalized("activityR3.official.organizer.applied.resume", locale: locale)
         }
     }
-    /// Result title is the server receipt. An empty receipt falls back to the existing applied sentence.
+    /// Result title is the server receipt. An empty receipt falls back to the existing applied sentence; so does a
+    /// Chinese receipt on the English page that the app cannot translate (no Chinese left on an English page).
     private func appliedTitle(_ action: OfficialOrganizerAction, message: String) -> String {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? appliedText(action) : trimmed
+        if trimmed.isEmpty { return appliedText(action) }
+        if c.isChinese { return trimmed }
+        let shown: String = c.tr(trimmed)
+        return L11OrganizerCheckWords.hasChinese(shown) ? appliedText(action) : shown
+    }
+    /// A publish-check line is written by the server's code: Chinese as sent, English mapped (`L11OrganizerCheckWords`).
+    private func checkLine(_ text: String) -> String {
+        c.isChinese ? text : L11OrganizerCheckWords.english(text)
     }
     /// Recovery card label: the action name, or 原操作 when the stored action is not one of the three.
     private var recoveryLabel: String {

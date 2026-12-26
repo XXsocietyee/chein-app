@@ -94,6 +94,12 @@ struct ParticipationDetailScreen: View {
         if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
+    /// Live: the hero opens its event or theme only when the record names one; else it is not a button.
+    private var canOpenSource: Bool {
+        if let feed { return !feed.sourceID.isEmpty }
+        return !record.activityID.isEmpty
+    }
+
     private func openSource() {
         if let feed, feed.isTopic {
             guard !feed.sourceID.isEmpty else { return }
@@ -283,6 +289,7 @@ struct ParticipationDetailScreen: View {
                     .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(L12LibraryPressStyle(scale: 0.99))
+                .disabled(!canOpenSource)
                 .accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))
                 if live == "modify" {
                     L12PaperList {
@@ -382,11 +389,19 @@ struct ParticipationDetailScreen: View {
 
     /// `现场与自助`: code, venue scan, edit, support, cancel (live: the code lives on the ticket; the venue scan,
     /// edit and support sheets have no live read).
+    /// 出示核销码: live only for a confirmed sign-up (`voucher`), the only kind the wallet holds; without one,
+    /// ticket-detail would open on 没找到这张票.
+    private var showsCode: Bool {
+        guard !finished else { return false }
+        guard let feed else { return true }
+        return L12ParticipationPlay.isActive(feed) && feed.voucher
+    }
+
     private var onSite: some View {
         VStack(alignment: .leading, spacing: L12Metric.none) {
             L12PaperSection(title: L12Copy.onSite.text(lang))
             L12PaperList {
-                if !finished && (feed.map(L12ParticipationPlay.isActive) ?? true) {
+                if showsCode {
                     CheinPaperA1Row(lead: .well("qrcode"), title: L12Copy.showCode.text(lang), sub: L12Copy.staffScan.text(lang), action: {
                         if feed != nil {
                             session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
@@ -401,7 +416,7 @@ struct ParticipationDetailScreen: View {
                                         action: { sheet = .editSignup })
                     }
                 }
-                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: !finished,
+                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: showsCode,
                                 action: { sheet = feed == nil ? .support : .contactNote })
                 if !finished && cancelAllowed {
                     // The same `r2-lead.ic` as the rows above it (36 pt well, 68 pt rule inset); the word stays red.
