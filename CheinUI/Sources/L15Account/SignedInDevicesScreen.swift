@@ -14,6 +14,8 @@ struct SignedInDevicesScreen: View {
         case signedOut
         /// The feature is not offered: a plain line, never an error (the settings row is hidden in that case).
         case unavailable
+        /// Read too often before the first list was here (`SESSION_DEVICES_RATE_LIMITED`).
+        case limited
         case failed
     }
 
@@ -88,6 +90,10 @@ struct SignedInDevicesScreen: View {
             L15SettingsPlainStatus(title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) { hub.go("login") }
         case .unavailable:
             L15SettingsPlainStatus(title: C("暂不可用", "Not available"))
+        case .limited:
+            L15SettingsPlainStatus(title: Self.rateLine, actionTitle: C("重试", "Retry")) {
+                Task { await load(first: true) }
+            }
         case .failed:
             L15SettingsPlainStatus(title: C("加载失败", "Couldn't load"), actionTitle: C("重试", "Retry")) {
                 Task { await load(first: true) }
@@ -401,7 +407,7 @@ struct SignedInDevicesScreen: View {
                 phase = .unavailable
             case .rateLimited:
                 // Keep what is on screen; one short line.
-                if devices.isEmpty { phase = .failed } else { setLine(Self.rateLine, error: false) }
+                if devices.isEmpty { phase = .limited } else { setLine(Self.rateLine, error: false) }
             case .failed:
                 if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }
             }

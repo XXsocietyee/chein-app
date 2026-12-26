@@ -108,5 +108,11 @@ class DeletionCodeNotSent(unittest.TestCase):
         self.assertIn('coordinator.state.error == "compliance.failed" ? nil : coordinator.state.error', send)
         self.assertIn('text(reason ?? "fixr3.deregister.smsFailed")', send)
 
+class DevicesReadTooOften(unittest.TestCase):
+    def test_a_first_list_refused_for_its_rate_says_so(self):
+        page = read(L15 / "SignedInDevicesScreen.swift")
+        self.assertIn("if devices.isEmpty { phase = .limited } else { setLine(Self.rateLine, error: false) }", page)
+        self.assertIn('L15SettingsPlainStatus(title: Self.rateLine, actionTitle: C("重试", "Retry"))', page)
+
 if __name__ == "__main__":
     unittest.main()
