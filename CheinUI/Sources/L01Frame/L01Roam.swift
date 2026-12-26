@@ -74,11 +74,10 @@ struct RoamPage: View {
             } else {
                 place = item.place
             }
-            let when = L01Live.shortTime(item.startDate)
             var activity = L01Fixtures.Activity(
                 id: item.id,
                 title: CheinCopy(zh: item.title, en: item.title),
-                when: CheinCopy(zh: when, en: when),
+                when: L01Live.startCopy(item.startDate),
                 place: CheinCopy(zh: place, en: place)
             )
             activity.cover = .live(url: item.coverURL)
@@ -1032,16 +1031,17 @@ private enum L01RoamTone {
     static let free = CheinPaper.roamGreen
 }
 
-private enum L01RoamCopy {
+enum L01RoamCopy {
     static func caption(_ activity: L01Fixtures.Activity) -> CheinCopy {
         switch activity.id {
         case "a1": return CheinCopy(zh: "今晚 19:30 · 外滩 · 2.1 km", en: "Tonight 19:30 · The Bund · 2.1 km")
         case "a2": return CheinCopy(zh: "周六 14:00 · 武康路 · 3.4 km", en: "Sat 14:00 · Wukang Road · 3.4 km")
         case "a3": return CheinCopy(zh: "周日 10:00 · 豫园 · 5.0 km", en: "Sun 10:00 · Yu Garden · 5.0 km")
         default:
-            // `.xcx-ac small`: the meeting place (with distance); the start time only when no place was sent.
-            if !activity.place.zh.isEmpty { return activity.place }
-            return activity.when
+            // `.xcx-ac small`: start time · meeting place · distance. Two dates of one event differ in the time only
+            // (MP `sessionWhen`). What was not sent is left out.
+            let parts = [activity.when, activity.place].filter { !$0.zh.isEmpty }
+            return CheinCopy(zh: parts.map(\.zh).joined(separator: " · "), en: parts.map(\.en).joined(separator: " · "))
         }
     }
 }

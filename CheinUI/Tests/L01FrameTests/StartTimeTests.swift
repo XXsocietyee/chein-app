@@ -38,3 +38,14 @@ import Testing
     #expect(opens(60).en == "Starts in 1 hour")
     #expect(opens(0).zh == "已开始")
 }
+
+/// 漫游 › 附近活动: two dates of one event are told apart by the time, before place and distance.
+@Test func aNearbyEventNamesItsTimePlaceAndDistance() {
+    func caption(_ start: String, _ place: String) -> CheinCopy {
+        L01RoamCopy.caption(L01Fixtures.Activity(id: "81", title: CheinCopy(zh: "夜行", en: "夜行"),
+                                                 when: L01Live.startCopy(start, thisYear: 2026), place: CheinCopy(zh: place, en: place)))
+    }
+    #expect(caption("2026-12-26 19:30:00", "外滩 · 1.1 km").zh == "12月26日 19:30 · 外滩 · 1.1 km")
+    #expect(caption("2026-12-26 19:30:00", "").en == "Dec 26, 19:30")
+    #expect(caption("", "外滩").en == "外滩")
+}

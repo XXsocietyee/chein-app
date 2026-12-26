@@ -31,5 +31,12 @@ class Home(unittest.TestCase):
         self.assertIn("if let opensAt = card.opensAt { return opens(opensAt).text(lang) }", frame("L01HomeA1.swift"))
 
 
+class Roam(unittest.TestCase):
+    def test_a_nearby_event_names_its_time_beside_the_place(self):
+        roam = frame("L01Roam.swift")
+        self.assertIn("when: L01Live.startCopy(item.startDate),", roam)
+        self.assertNotIn("if !activity.place.zh.isEmpty { return activity.place }", roam)
+
+
 if __name__ == "__main__":
     unittest.main()

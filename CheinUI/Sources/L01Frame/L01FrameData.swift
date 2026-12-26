@@ -208,7 +208,7 @@ public struct L01LiveTemplates: Sendable, Equatable {
 public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     public let id: String
     public let title: String
-    /// Start time as sent; the page shortens it.
+    /// Start time as sent; the page writes it (`L01Live.startCopy`).
     public let startDate: String
     public let place: String
     /// Nil when the server omits the distance.
@@ -661,15 +661,6 @@ enum L01Live {
         let dayEn = names[month - 1] + " \(day)" + (other ? ", \(year)" : "")
         guard !clock.isEmpty else { return CheinCopy(zh: dayZh, en: dayEn) }
         return CheinCopy(zh: dayZh + " " + clock, en: dayEn + ", " + clock)
-    }
-
-    /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
-    static func shortTime(_ raw: String) -> String {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 16 else { return text }
-        let start = text.index(text.startIndex, offsetBy: 5)
-        let end = text.index(text.startIndex, offsetBy: 16)
-        return String(text[start..<end])
     }
 
     static func failedCopy(_ message: String) -> (zh: String, en: String) {
