@@ -316,7 +316,11 @@ struct PoiChallengePage: View {
         )
         .padding(.top, PlayMeasure.tile - CheinRadius.s)
         .cheinHaptic(.success, trigger: retried)
-        .onDisappear { cancelRetry() }
+        .onDisappear {
+            // Live: the read itself replaces this box with the skeleton. Cancelling it here dropped its answer, and the
+            // page stayed on the skeleton for good; 返回地图 cancels it, and `load` ignores an answer for another page.
+            if data == nil { cancelRetry() }
+        }
     }
 
     private func retryFailed() {
