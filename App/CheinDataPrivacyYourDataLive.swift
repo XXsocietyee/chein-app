@@ -33,15 +33,21 @@ import SwiftUI
         guard let account = accountID else { return .onPhone(on: gate.deviceChoice ?? false) }
         await sendSignedOutChoice() // a choice from before sign-in goes first, so the row shows it
         guard let service = session.playerGapService else { return .hidden }
-        switch await service.privacyAnalyticsState() {
+        let before = gate.memberChoice(account)
+        let reply = await service.privacyAnalyticsState()
+        guard accountID == account else { return .hidden }
+        // Changed while this read was on its way: the newer choice stands, an old "on" never comes back.
+        guard gate.memberChoice(account) == before else {
+            return .ready(on: gate.mayTrack(accountID: account, baseURL: host))
+        }
+        switch reply {
         case .state(let state):
-            guard accountID == account else { return .hidden }
             gate.recordServer(state, accountID: account)
             return .ready(on: gate.mayTrack(accountID: account, baseURL: host)) // `DEFAULT` shows off: this person never chose
         case .notOffered, .loginRequired, .tryAgain:
             // A read that did not work never shows a guessed value or an error: the row is left out. With the row gone
             // nobody could turn it off, so an earlier "on" stops too (the next good read brings the member's own choice back).
-            if accountID == account, !gate.deviceUnsent { stopUntilRead(account) }
+            if !gate.deviceUnsent { stopUntilRead(account) }
             return .hidden
         }
     }
@@ -137,10 +143,13 @@ import SwiftUI
     // MARK: 我的资料副本
 
     func privacyDataCopyOffered() async -> Bool {
-        guard accountID != nil, let reader = session.g6FeatureFlagsReader() else { return false }
-        guard case .loaded(let flags) = await reader.load(token: session.token) else { return false }
-        // NOTE: LaunchFeatureFlags.knownKeys must list "personalDataCopy" (PR "Needs a decision"); until then this is false.
-        return flags.isOn("personalDataCopy")
+        guard accountID != nil else { return false }
+        // The page's own gate (switch, route, a proof this phone can give): the row never leads to 暂不支持. A read that
+        // failed keeps the row, because the page has the error state and 重试.
+        switch await MyDataCopyLive(session: session).dataCopyGate() {
+        case .ready, .failed: return true
+        case .signedOut, .unavailable: return false
+        }
     }
 
     // MARK: 同意记录

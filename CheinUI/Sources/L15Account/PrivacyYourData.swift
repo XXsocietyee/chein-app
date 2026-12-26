@@ -66,7 +66,7 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
 @MainActor public protocol PrivacyYourDataSource: AnyObject {
     func privacyUsage() async -> PrivacyUsageRead
     func privacyUsageSet(_ on: Bool) async -> PrivacyUsageWrite
-    /// `/api/config/features → personalDataCopy == true` and signed in.
+    /// Signed in, and the page 我的资料副本 has something to offer (its switch, its route, a proof this phone can give).
     func privacyDataCopyOffered() async -> Bool
     func consentRecords(before cursor: String?) async -> ConsentRecordRead
     func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead
@@ -86,6 +86,8 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
     @Published var failed = false
     @Published var copyOffered = false
     @Published var consentOffered = false
+    /// Counts the changes the person made, so a read that began earlier does not put the old value back.
+    var changes = 0
     var window = PrivacyUsageWindow()
 
     var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
@@ -104,15 +106,19 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
             failed = state == "usage-failed"
             return
         }
+        let before = changes
         async let read = source.privacyUsage()
         async let copy = source.privacyDataCopyOffered()
         async let records = source.consentRecords(before: nil)
         let (u, c, r) = await (read, copy, records)
         guard !Task.isCancelled else { return }
-        usage = u
-        switch u {
-        case .ready(let on), .onPhone(let on): usageOn = on
-        case .hidden: break
+        // A change that is being saved, or was saved since this read began, is newer than what the read says.
+        if !saving, before == changes {
+            usage = u
+            switch u {
+            case .ready(let on), .onPhone(let on): usageOn = on
+            case .hidden: break
+            }
         }
         copyOffered = c
         if case .notOffered = r { consentOffered = false } else { consentOffered = true }
@@ -196,6 +202,7 @@ struct PrivacyYourDataGroup: View {
             return
         }
         model.saving = true
+        model.changes += 1
         Task { @MainActor in
             let result = await source.privacyUsageSet(next)
             model.saving = false

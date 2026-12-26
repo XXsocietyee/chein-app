@@ -423,6 +423,8 @@ final class AccountHub: ObservableObject {
     @Published var stack: [L15Route] = []
     /// Set when another lane pushed this one: back at the root pops that page.
     var lanePop: (() -> Void)?
+    /// Opens a page of the app shell on the shell's own stack (`cheinFrameOpen`); nil in previews and lane hosts.
+    var frameOpen: ((String) -> Void)?
     @Published var toast: String?
     @Published var dialog: AccountDialog?
     @Published var actionTitle: CheinCopy?
@@ -478,6 +480,12 @@ final class AccountHub: ObservableObject {
     func go(_ pageID: String, params: [String: String] = [:], state: String = "normal") {
         dismissOverlays()
         pulse(.selection)
+        // QA-195: 登录 is the shell's page. Pushed here it built a second shell inside this stack, and a successful
+        // sign-in did not come back to the page that asked for it.
+        if let frameOpen, CheinLink.to(pageID) == CheinLink.to("login") {
+            frameOpen(CheinLink.to("login"))
+            return
+        }
         stack.append(L15Route(pageID: CheinLink.to(pageID), state: state, params: params))
     }
 
@@ -572,6 +580,7 @@ struct AccountSheetWrap<Content: View>: View {
 
 struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinFrameOpen) private var frameOpen
 
     func body(content: Content) -> some View {
         content
@@ -579,6 +588,7 @@ struct AccountChromeModifier: ViewModifier {
             .overlay { dialogLayer }
             .overlay { actionLayer }
             .overlay(alignment: .top) { toastLayer }
+            .onAppear { hub.frameOpen = frameOpen.map { open in { (id: String) in MainActor.assumeIsolated { open(id) } } } }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
             .animation(CheinMotion.sheet, value: hub.toast)
             .task(id: hub.toast) {
@@ -1470,11 +1480,16 @@ struct AccountToggleRow: View {
     let offText: CheinCopy
     /// When set, turning the switch on asks first and does not flip until that call does.
     var requestEnable: (() -> Void)? = nil
+    /// Live: the value is still being read. A spinner stands where the switch goes, so no position is claimed.
+    var reading: Bool = false
+    /// Live: a write that did not start in this row (an ask first) is still out; the row takes no new change.
+    var locked: Bool = false
     /// `M.tcell({ tint })`: icon well colour; nil is the neutral well.
     var tint: Color? = nil
     /// Live switches: the write, after the binding was set. `onText` / `offText` show only once it returns true, so the
     /// row never says 已开启 / 已关闭 before the server saved it. On false the caller restores the value and shows its error.
     var save: (@MainActor (Bool) async -> Bool)? = nil
+    @State private var saving = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -1512,8 +1527,12 @@ struct AccountToggleRow: View {
             .accessibilityHidden(true)
             ZStack {
                 // The bare kit switch (no label): the row draws its own title.
-                CheinSwitch(isOn: .constant(isOn))
-                    .allowsHitTesting(false)
+                if reading {
+                    AccountSpinner(size: CheinRadius.m + 2)
+                } else {
+                    CheinSwitch(isOn: .constant(isOn))
+                        .allowsHitTesting(false)
+                }
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
@@ -1528,9 +1547,14 @@ struct AccountToggleRow: View {
                     .exclusively(before: TapGesture().onEnded { flip() })
             )
             .accessibilityRepresentation {
-                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
-                    .toggleStyle(.chein)
-                    .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
+                if reading {
+                    Text(hub.text(title))
+                        .accessibilityValue(Text(hub.text(C("正在加载", "Loading"))))
+                } else {
+                    Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
+                        .toggleStyle(.chein)
+                        .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
+                }
             }
         }
         // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.
@@ -1544,7 +1568,7 @@ struct AccountToggleRow: View {
     }
 
     private func setPreference(_ next: Bool, velocity: CGFloat = 0) {
-        guard next != isOn else { return }
+        guard next != isOn, !reading, !locked, !saving else { return }
         if next, let requestEnable {
             requestEnable()
             return
@@ -1558,8 +1582,11 @@ struct AccountToggleRow: View {
             return
         }
         let receipt = next ? onText : offText
+        saving = true
         Task { @MainActor in
-            guard await save(next) else { return }
+            let done = await save(next)
+            saving = false
+            guard done else { return }
             hub.say(receipt, haptic: .selection)
         }
     }
