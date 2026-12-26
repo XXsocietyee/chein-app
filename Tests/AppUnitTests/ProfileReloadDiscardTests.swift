@@ -167,6 +167,7 @@ import XCTest
         XCTAssertTrue(model.coordinator.isLocked); let reads = service.readCount
         await model.requestReload()
         XCTAssertNil(model.reloadConfirmation); XCTAssertEqual(service.readCount, reads + 1)
-        XCTAssertEqual(service.saveCount, 1); XCTAssertTrue(model.coordinator.isLocked)
+        XCTAssertEqual(service.saveCount, 1); XCTAssertFalse(model.coordinator.isLocked)
+        XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saveFailed")
     }
 }

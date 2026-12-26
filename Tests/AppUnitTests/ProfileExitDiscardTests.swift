@@ -219,6 +219,7 @@ import XCTest
         assertExact(model.draft, edited); XCTAssertEqual(model.exitConfirmation?.id, review.id)
         XCTAssertEqual(model.avatarLifetimeID, lifetime); XCTAssertTrue(model.confirmExit(review))
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testReopenedEditorUsesANewModelAndKeepsUnknownWriteLock() async throws {
         let (model, service, _) = try await harness(); model.draft = edited; await model.prepare()
         service.unknownSave = true; await model.save(try XCTUnwrap(model.confirmation))
@@ -227,7 +228,7 @@ import XCTest
         let reopened = ProfileEditModel(coordinator: model.coordinator)
         await reopened.resetAndLoad()
         XCTAssertEqual(service.readCount, reads + 1); XCTAssertEqual(service.saveCount, 1)
-        XCTAssertTrue(reopened.coordinator.isLocked); XCTAssertTrue(model.coordinator.isLocked)
+        XCTAssertFalse(reopened.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saveFailed")
         XCTAssertFalse(model.canRequestExit); XCTAssertTrue(reopened.canRequestExit)
         XCTAssertTrue(reopened.requestExit())
     }

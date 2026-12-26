@@ -20,6 +20,7 @@ import XCTest
         XCTAssertEqual(io.reads, 0); XCTAssertEqual(io.writes, 0)
         XCTAssertTrue(model.showsOwnedUnknown); XCTAssertFalse(model.canMutate)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testExplicitRecheckAfterStorageRecoveryClearsFeedbackButNeverUnlocks() async {
         let io = FeedbackIO(), journal = FeedbackJournal()
         journal.marker = .init(operationID: UUID(), ownerKey: "fixture-owner", targetKey: "profile.participants")
@@ -30,8 +31,7 @@ import XCTest
         await model.readBack()
         XCTAssertNil(model.issue); XCTAssertEqual(io.reads, 1); XCTAssertEqual(io.writes, 0)
         XCTAssertEqual(model.readback, .received(.list([])))
-        XCTAssertTrue(model.showsOwnedUnknown); XCTAssertFalse(model.canMutate)
-        XCTAssertNotNil(journal.marker)
+        XCTAssertFalse(model.showsOwnedUnknown); XCTAssertNil(journal.marker)
     }
     func testPreDispatchJournalFailureIsNotMisreportedAsAccountChange() async {
         let io = FeedbackIO(), journal = FeedbackJournal(), model = self.model(io, journal)
@@ -94,7 +94,10 @@ import XCTest
         if let marker, marker.operationID != record.operationID { throw APIError.invalidRequest }
         marker = record
     }
-    func clear(_ record: OperationPendingRecord) throws { XCTFail("Inspection must never clear UNKNOWN") }
+    func clear(_ record: OperationPendingRecord) throws {
+        guard marker == record else { throw APIError.invalidRequest }
+        marker = nil
+    }
 }
 @MainActor private final class FeedbackIO: ProfileReading, ParticipantWriting {
     var identity: ProfileReadIdentity? = .init(accountID: 1, epoch: 1)
