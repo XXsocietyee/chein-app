@@ -933,6 +933,7 @@ final class OfficialHostLivePagesTests: XCTestCase {
         XCTAssertEqual(L11OrganizerLive.result(console), .notSent)
         XCTAssertNil(L11OrganizerLive.pending(console))
         XCTAssertNil(console.unconfirmedMessage)
+        XCTAssertEqual(console.outcome, .notSent)
         XCTAssertTrue(console.canStart(.schedule))
 
         access.notSent = .unauthorized

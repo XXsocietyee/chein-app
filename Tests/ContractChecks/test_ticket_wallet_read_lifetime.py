@@ -1,5 +1,6 @@
 """Bounded source contracts. They do not execute Swift or prove navigation runtime."""
 import pathlib
+import re
 import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 class TicketWalletReadLifetimeContracts(unittest.TestCase):
@@ -64,18 +65,35 @@ class TicketWalletReadLifetimeContracts(unittest.TestCase):
                 self.assertIn('@State private var ownerActionsMatch = false', view)
                 reads = head + view.split('private struct TicketWalletOwnerProbe', 1)[1].split('\n}\n', 1)[1]
             self.assertNotIn('.task(id:', reads)
+    @staticmethod
+    def refresh_bodies(view, length):
+        # A pull-to-refresh either runs inline or calls one private helper (`.refreshable { await refreshWallet() }`);
+        # in the second form the helper's body is what runs. Every .refreshable of the screen is checked.
+        bodies = []
+        for chunk in view.split('.refreshable')[1:]:
+            call = re.match(r' \{ await (\w+)\(\) \}', chunk)
+            if call:
+                bodies.append(view.split('private func %s() async {' % call.group(1), 1)[1][:length])
+            else:
+                bodies.append(chunk[:length])
+        return bodies
+
     def test_refresh_stays_inside_the_current_read_permit(self):
         for view in self.screens:
-            refresh = view.split('.refreshable', 1)[1][:420]
-            self.assertNotIn('beginPresentation', refresh)
-            self.assertIn('let current = model.presentation', refresh)
-            self.assertIn('model.accepts(current, currentOwner: key)', refresh)
-            self.assertIn('model.refresh(presentation: current, currentOwner: key)', refresh)
+            bodies = self.refresh_bodies(view, 420)
+            self.assertTrue(bodies)
+            for refresh in bodies:
+                self.assertNotIn('beginPresentation', refresh)
+                self.assertIn('let current = model.presentation', refresh)
+                self.assertIn('model.accepts(current, currentOwner: key)', refresh)
+                self.assertIn('model.refresh(presentation: current, currentOwner: key)', refresh)
         team = (ROOT / 'App/TicketWalletTeamView.swift').read_text()
-        team_refresh = team.split('.refreshable', 1)[1][:280]
-        self.assertNotIn('appear()', team_refresh)
-        self.assertIn('let current = model.presentation', team_refresh)
-        self.assertIn('model.refreshList(current)', team_refresh)
+        team_bodies = self.refresh_bodies(team, 280)
+        self.assertTrue(team_bodies)
+        for team_refresh in team_bodies:
+            self.assertNotIn('appear()', team_refresh)
+            self.assertIn('let current = model.presentation', team_refresh)
+            self.assertIn('model.refreshList(current)', team_refresh)
 
     def test_background_departure_and_key_replacement_retire_old_permits(self):
         for view in self.screens:

@@ -18,7 +18,6 @@ ROUTES = ROOT / "Core/ChinaReviewedRouteCapability.swift"
 MISSING_COPY = [
     "收藏没能加载出来",
     "看到想留着慢慢看的动态，可以点星标收藏。",
-    "收藏帖文加载失败",
     "喜欢列表加载失败",
     "分享主题",
     "收藏主题",
@@ -33,6 +32,11 @@ MISSING_COPY = [
     "转发帖文",
     # "收藏帖文" now exists: fix-parity C-S2 (square detail favourite label, square.bookmark.add).
 ]
+# Gaps the note listed that are closed since (26b9db1db, 25df4b380): the note still names them, the catalog
+# now holds them under the my-like key, and the favorites view shows them.
+CLOSED_COPY = {
+    "收藏帖文加载失败": "accountCollection.favorites.postsRefreshFailed",
+}
 MISSING_FIELDS = [
     "status",
     "link",
@@ -81,6 +85,7 @@ UNRELATED_KEYS = {
     "topic.share.mp",  # 分享主题
     "topic.favorite.add",  # 收藏主题
     "club.follow.networkFailed",  # 网络错误，请重试
+    "square.detail.remixNetwork",  # 网络错误，请重试 (square-detail remix line, PR #101)
 }
 
 
@@ -109,6 +114,14 @@ class MyLikePageReadyContract(unittest.TestCase):
         for sentence in MISSING_COPY:
             self.assertIn(sentence, note)
             self.assertNotIn(sentence, catalog)
+        document = json.loads((ROOT / "Resources/Localizable.xcstrings").read_text(encoding="utf-8"))
+        view_source = VIEW.read_text(encoding="utf-8")
+        for sentence, key in CLOSED_COPY.items():
+            self.assertIn(sentence, note)
+            self.assertIn(sentence, catalog)
+            zh = document["strings"][key]["localizations"]["zh-Hans"]["stringUnit"]["value"]
+            self.assertEqual(zh, sentence)
+            self.assertIn('PlayerCapabilityCopy.text("%s", ' % sentence, view_source)
         for field in MISSING_FIELDS:
             self.assertIn("- %s" % field, note)
         view = VIEW.read_text(encoding="utf-8")
