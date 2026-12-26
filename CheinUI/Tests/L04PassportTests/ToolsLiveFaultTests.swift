@@ -128,7 +128,7 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
 
 /// 导出: one 准备导出 at a time, and the range cannot change under the request.
 @Test func exportPreparesOnce() throws {
-    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "private enum L04DateField")
+    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
     let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
     #expect(prepare.contains("guard preparing == false else { return }"))
     #expect(prepare.contains("preparing = true"))
