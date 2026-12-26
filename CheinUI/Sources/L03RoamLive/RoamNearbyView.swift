@@ -1616,6 +1616,8 @@ struct RoamNearbyPage: View {
 /// roam-nearby copy (`roam.js` roam-nearby, mini-program discover page).
 enum L03NearbyCopy {
     static let shops = CheinCopy(zh: "商家", en: "Shops")
+    /// The badge of one shop; the chip names them all.
+    static let shop = CheinCopy(zh: "商家", en: "Shop")
     static let allShops = CheinCopy(zh: "全部商家", en: "All shops")
     static let placeKinds = [
         CheinCopy(zh: "全部地点", en: "All places"),

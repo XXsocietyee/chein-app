@@ -123,7 +123,7 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2"])
     #expect(L03NearbyPlaces.tags(rows) == ["里弄建筑", "街巷漫步"])
     #expect(L03NearbyPlaces.badge(rows[0]).zh == "里弄建筑")
-    #expect(L03NearbyPlaces.badge(rows[1]) == L03NearbyCopy.shops)
+    #expect(L03NearbyPlaces.badge(rows[1]) == L03NearbyCopy.shop)
 }
 
 /// The header counts as the HTML's `nbHeader`: places and shops only when there are any.

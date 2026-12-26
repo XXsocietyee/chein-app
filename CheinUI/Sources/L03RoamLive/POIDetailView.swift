@@ -13,10 +13,10 @@ enum L03POICopy {
     static let challengeKick = CheinCopy(zh: "地点挑战 · 到店互动", en: "Place challenge · in store")
     static let challengeTitle = CheinCopy(zh: "河边的那杯咖啡", en: "The coffee by the river")
     static let challengeLine = CheinCopy(zh: "拍照 · 观察题 · 领 5 元券", en: "Photo · observation · ¥5 coupon")
-    static let doneLine = CheinCopy(zh: "已完成 · 勋章已收进收藏", en: "Done · badge collected")
-    static let notDone = CheinCopy(zh: "未完成", en: "Not done")
+    static let doneLine = CheinCopy(zh: "已完成 · 勋章已收进收藏", en: "Completed · badge collected")
+    static let notDone = CheinCopy(zh: "未完成", en: "Not completed")
     static let pending = CheinCopy(zh: "结果待确认", en: "Result pending")
-    static let challengeDoneToast = CheinCopy(zh: "地点挑战已完成", en: "Place challenge done")
+    static let challengeDoneToast = CheinCopy(zh: "地点挑战已完成", en: "Place challenge completed")
     static let shop = CheinCopy(zh: "店铺", en: "Shop")
     static let signature = CheinCopy(zh: "招牌 · 手冲苏州河拼配", en: "Signature · Suzhou Creek pour-over")
     static let address = CheinCopy(zh: "南苏州路 1295 号", en: "1295 S Suzhou Rd")
@@ -717,7 +717,7 @@ struct POIDetailPage: View {
     private func creditButton(_ source: String) -> some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Button { credit.toggle() } label: {
-                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Source (collapse)").text(lang) : L03Text.sourceMore.text(lang))
+                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Sources · Hide").text(lang) : L03Text.sourceMore.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()

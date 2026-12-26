@@ -56,7 +56,7 @@ enum L03NearbyPlaces {
 
     /// `.xcxn-badge` / `.xcxn-chip2`: 商家, or the place's first tag.
     static func badge(_ place: L03LivePlace) -> CheinCopy {
-        if place.isShop { return L03NearbyCopy.shops }
+        if place.isShop { return L03NearbyCopy.shop }
         guard let tag = place.tags.first else { return L03POILiveCopy.cityNode }
         return CheinCopy(zh: tag, en: tag)
     }

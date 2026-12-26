@@ -856,9 +856,9 @@ struct L03LiveGallery: View {
 
 enum L03POILiveCopy {
     static let cityNode = CheinCopy(zh: "城市据点", en: "City spot")
-    static let merchant = CheinCopy(zh: "商家", en: "Merchant")
-    static let done = CheinCopy(zh: "已完成", en: "Done")
-    static let redeem = CheinCopy(zh: "已完成 · 待核销", en: "Done · to redeem")
+    static let merchant = CheinCopy(zh: "商家", en: "Shop")
+    static let done = CheinCopy(zh: "已完成", en: "Completed")
+    static let redeem = CheinCopy(zh: "已完成 · 待核销", en: "Completed · ready to redeem")
     static let challenge = CheinCopy(zh: "地点挑战", en: "Place challenge")
 }
 

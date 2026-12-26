@@ -252,7 +252,7 @@ final class L03Chrome: ObservableObject {
             openMap(only, name: name, address: address, point: point, lang: lang, apple: apple)
             return
         }
-        let title = CheinCopy(zh: "导航到\(name)", en: "Navigate to \(name)")
+        let title = CheinCopy(zh: "导航到\(name)", en: "Directions to \(name)")
         showMenu(L03Menu(title: title, items: apps.map { app in
             L03MenuItem(title: app.title, destructive: false) { [weak self] in
                 self?.openMap(app, name: name, address: address, point: point, lang: lang, apple: apple)

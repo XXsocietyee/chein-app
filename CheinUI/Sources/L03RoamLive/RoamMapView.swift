@@ -921,5 +921,5 @@ enum L03RoamMapLive {
     static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")
     static let shop = CheinCopy(zh: "商户", en: "Shop")
     static let found = CheinCopy(zh: "已发现", en: "Found")
-    static let redeem = CheinCopy(zh: "待兑换", en: "To redeem")
+    static let redeem = CheinCopy(zh: "待兑换", en: "Ready to redeem")
 }
