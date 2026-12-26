@@ -570,7 +570,10 @@ private struct NativeSessionLogin: View {
                     model.phone = value
                     model.phoneChanged()
                 }),
-                code: Binding(get: { model.code }, set: { model.code = $0 }),
+                code: Binding(get: { model.code }, set: { value in
+                    if value != model.code { model.code = value }
+                    model.codeChanged()
+                }),
                 sending: model.state.work == .sendingSMS,
                 signingIn: model.state.work == .phoneLogin || model.state.work == .passwordLogin,
                 sent: model.state.smsSent,

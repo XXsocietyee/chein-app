@@ -29,6 +29,13 @@ class SignInCodeStep(unittest.TestCase):
         header = between(self.login, 'private var headerSubtitle: String? {', 'if link != nil { return nil }')
         self.assertLess(header.index('unconfirmed == true { return number }'), header.index('已发送到'))
 
+    def test_a_new_entry_removes_the_message_about_the_old_code(self):
+        code = between(self.host, 'code: Binding(get: { model.code }', '}),')
+        self.assertIn('model.codeChanged()', code)
+        change = between(read('App/AuthChannelModel.swift'), 'func codeChanged() {', '\n    }\n')
+        self.assertIn('coordinator.clearIssue()', change)
+        self.assertNotIn('resetPhoneFeedback', change)
+
 
 if __name__ == '__main__':
     unittest.main()

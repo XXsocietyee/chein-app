@@ -119,6 +119,19 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertEqual(model.password, "", "back to the code"); XCTAssertEqual(model.phone, phone)
     }
 
+    /// The message belongs to the code that was refused, not to the next one or to the number.
+    func testTheNextCodeRemovesTheMessageAndKeepsTheNumber() async throws {
+        let (session, _, wire, _, _) = try await harness(), model = await form(session)
+        for next in ["4", ""] {
+            model.code = "123456"; model.signIn()
+            await settled(model)
+            XCTAssertNotNil(model.state.issue); XCTAssertEqual(model.code, "")
+            model.code = next; model.codeChanged()
+            XCTAssertNil(model.state.issue); XCTAssertEqual(model.phone, phone); XCTAssertEqual(model.code, next)
+        }
+        XCTAssertEqual(wire.count("/api/login/phone"), 2); XCTAssertEqual(wire.count("/api/sms/send"), 0)
+    }
+
     func testLockedAndDisabled() async throws {
         let locked = try await harness(), first = await form(locked.session)
         locked.wire.signIn = #"{"code":500,"errorCode":"PASSWORD_LOCKED","data":{"retryAfterSeconds":541}}"#
