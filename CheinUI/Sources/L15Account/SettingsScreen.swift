@@ -120,11 +120,12 @@ struct SettingsScreen: View {
                         AccountGroup(rise: 3) {
                             AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", action: language)
                                 // At the row, so the dialog points at it (QA-378).
-                                .confirmationDialog(hub.text(C("选择语言", "Choose language")), isPresented: $choosingLanguage, titleVisibility: .visible) {
-                                    Button(hub.text(C("简体中文", "简体中文"))) { choose(.zh) }
-                                    Button(hub.text(C("English", "English"))) { choose(.en) }
-                                    Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-                                }
+                                .cheinActions(
+                                    hub.text(C("选择语言", "Choose language")),
+                                    isPresented: $choosingLanguage,
+                                    actions: languageActions,
+                                    cancel: hub.text(C("取消", "Cancel"))
+                                )
                             AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", action: clearCache)
                         }
                         AccountGroup(rise: 4) {
@@ -413,6 +414,13 @@ struct SettingsScreen: View {
     private func language() {
         hub.pulse(.light)
         choosingLanguage = true
+    }
+
+    private var languageActions: [CheinPopupAction] {
+        [
+            CheinPopupAction(hub.text(C("简体中文", "简体中文"))) { choose(.zh) },
+            CheinPopupAction(hub.text(C("English", "English"))) { choose(.en) }
+        ]
     }
 
     private func choose(_ lang: CheinLang) {
