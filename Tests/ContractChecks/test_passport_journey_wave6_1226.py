@@ -105,6 +105,10 @@ class ParityTests(unittest.TestCase):
         for old, new in (('.perMember?', '.member'), ('.perTeam?', '.team'), ('.sharedWorld?', '.world')):
             self.assertIn('case %s: scope = %s' % (old, new), live)
 
+    def test_the_lobby_hands_on_its_ticket_and_the_servers_reason(self):
+        self.assertIn('query.append("registrationId=" + registration)', code('App/CheinDataL05JourneySeatsLive.swift'))
+        self.assertIn('L05ServerLine.copy(message, or: CheinCopy(zh: "席位管理仅购票人可看"', code(L05 + 'JourneySeatsLive.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
