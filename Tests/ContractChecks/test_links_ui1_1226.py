@@ -1,0 +1,42 @@
+"""links-1226 (ui-1): a mini-program or share link of the walk, place, stamp and order pages opens the native page.
+Readable without a compiler; the values themselves are tested in MPParityDeepLinkRouteTests.swift."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+ENTRY = 'App/MPParityDeepLinkEntry.swift'
+INTAKE = 'App/NativeSessionLinkIntake.swift'
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def block(source, start, end):
+    return source.split(start, 1)[1].split(end, 1)[0]
+
+
+class WalkLinkTests(unittest.TestCase):
+    def test_a_walk_by_its_number_opens_the_native_record(self):
+        entry = read(ENTRY)
+        row = block(entry, '"subpackageRoam/session/index": Row(', 'reviewedOnly: ["shareToken"]),')
+        self.assertTrue(row.startswith('page: "roam-history"'))
+        for key in ('sessionId', 'id'):
+            self.assertIn('Detail(key: "%s", page: "roam-record", param: "ts", check: .walk)' % key, row)
+        self.assertLess(row.index('"sessionId"'), row.index('"id"'))
+        self.assertIn('case .walk: return digits(raw).map { "server:" + $0 }', entry)
+        target = block(read(INTAKE), 'static func request(_ target: NativeContentTarget) -> CheinOpenRequest? {', '\n    }\n')
+        self.assertNotIn('return nil', target)
+        self.assertIn('case .roamSession: return NotificationTapPage.page(path: target.inboundPage', target)
+
+    def test_the_page_reads_that_value(self):
+        self.assertIn('case "roam-record": keys = ["ts"]', read('CheinUI/Sources/CheinApp/CheinAppRoot.swift'))
+        self.assertIn('if raw.hasPrefix("server:")', read('CheinUI/Sources/L04Passport/L04RecordLive.swift'))
+        live = read('App/CheinDataL04PassportLive.swift')
+        self.assertIn('if id.hasPrefix("server:")', live)
+        self.assertIn('CheinData.register(L04RecordData.self', live)
+
+
+if __name__ == '__main__':
+    unittest.main()

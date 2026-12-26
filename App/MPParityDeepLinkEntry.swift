@@ -327,6 +327,8 @@ enum NotificationTapPage {
             case digits
             /// A pass order number of the server (`PPO…`), by Core's own rule.
             case passOrder
+            /// A finished walk's number, handed over as roam-record names a server walk (`server:<number>`).
+            case walk
         }
     }
 
@@ -456,6 +458,13 @@ enum NotificationTapPage {
         // links-next-1224: closed while its gate is shut (the page would say so at once): 漫游.
         "subpackageRoam/citystamp/index": Row(page: "city-stamp", closed: Closed(gate: .cityStamp, parent: roam)),
         "subpackageRoam/history/index": Row(page: "roam-history"),
+        // links-1226: one finished walk (L04 roam-record reads `ts`): the server's number (`sessionId`, else `id`, as the
+        // mini-program reads them) or the start time of a walk kept on this phone. Without one, 漫游记录. A friend's
+        // shared footprint (`shareToken`) has no native page.
+        "subpackageRoam/session/index": Row(page: "roam-history", details: [
+            Detail(key: "sessionId", page: "roam-record", param: "ts", check: .walk),
+            Detail(key: "id", page: "roam-record", param: "ts", check: .walk),
+            Detail(key: "ts", page: "roam-record", param: "ts")], reviewedOnly: ["shareToken"]),
         // `ownerId` / `tab` are not passed (L10RootParams lets only a team code through); 我的队伍 opens on its own tab.
         "subpackageRoam/my-teams/index": Row(page: "my-teams"),
         "subpackageRoam/nearby/index": Row(page: "roam-nearby"),
@@ -705,6 +714,7 @@ enum NotificationTapPage {
         switch check {
         case .digits: return digits(raw)
         case .passOrder: return PlatformPassSubscriptionOrder.orderNoAllowed(raw) ? raw : nil
+        case .walk: return digits(raw).map { "server:" + $0 }
         }
     }
 

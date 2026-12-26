@@ -630,6 +630,29 @@ import XCTest
         }
     }
 
+    /// links-1226: a finished walk opens the native record, named as its page reads it; a broken number opens 漫游记录.
+    /// A friend's shared footprint has no native page and keeps the reviewed screen. Made-up numbers.
+    func testWalkLinksOpenTheNativeRecord() throws {
+        let path = "subpackageRoam/session/index"
+        for (query, record) in [("id=41", "server:41"), ("sessionId=41", "server:41"), ("sessionId=41&id=7", "server:41"),
+                                ("ts=1797732720000", "1797732720000")] {
+            XCTAssertTrue(link("\(path)?\(query)").map { $0 == ("roam-record", ["ts": record]) } ?? false, query)
+            XCTAssertTrue(tap("\(path)?\(query)") == ("roam-record", ["ts": record]), query)
+        }
+        XCTAssertTrue(link(path).map { $0 == ("roam-history", [:]) } ?? false)
+        for bad in Self.badIDs {
+            for key in ["id", "sessionId", "ts"] {
+                XCTAssertTrue(tap("\(path)?\(key)=\(bad)") == ("roam-history", [:]), "\(key)=\(bad)")
+            }
+        }
+        let target = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 41))
+        let request = try XCTUnwrap(NativeSessionLinkPage.request(target))
+        XCTAssertEqual(request.page, "roam-record")
+        XCTAssertEqual(request.params, ["ts": "server:41"])
+        let shared = try XCTUnwrap(MiniProgramPageLink(path: path, query: ["shareToken": String(repeating: "a", count: 32)]))
+        XCTAssertNil(NativeSessionLinkPage.request(shared))
+    }
+
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
     func testPassOrderLinkTakesTheServersOrderNumber() {
         let path = "subpackageMember/market/pass-order/index"

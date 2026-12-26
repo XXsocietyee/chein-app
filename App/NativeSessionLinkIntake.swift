@@ -273,7 +273,8 @@ enum NativeSessionLinkPage {
         case .template: page = "template-detail"
         // std-poi-detail-1223: a place link opens the native poi-detail (L03RootParams hands it the `id`).
         case .poi: page = "poi-detail"
-        case .roamSession: return nil
+        // links-1226: a walk by its number is a server record: the row's rule (`server:<id>` as `ts`).
+        case .roamSession: return NotificationTapPage.page(path: target.inboundPage, query: target.inboundQuery, content: false)
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
     }
