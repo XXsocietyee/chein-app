@@ -61,7 +61,7 @@ class FreeExplorePages1226(unittest.TestCase):
     def test_large_text_is_not_cut(self):
         tile = between(self.source, 'private func storeCard(', 'private func storePhoto(')
         self.assertIn('let wordsBelow = typeSize.isAccessibilitySize', tile)
-        self.assertIn('storeWords(node, isDone: isDone)', tile)
+        self.assertIn('storeWords(node, isDone: isDone, onPhoto: false)', tile)
         self.assertNotIn('lineLimit', tile + between(self.source, 'private func storeWords(', 'private static func fallbackArtwork('))
         self.assertIn('skipsPack || typeSize.isAccessibilitySize ||', self.source)
         self.assertIn('ScrollView { FreeExplorationFragmentCard(fragment: item) { fragment = nil } }', self.run)

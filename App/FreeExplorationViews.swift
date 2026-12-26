@@ -77,7 +77,7 @@ import UIKit
                 storePhoto(node: node, index: index, wordsBelow: wordsBelow)
                 if wordsBelow {
                     if let label = Self.chapterLabel(for: node, in: snapshot) { label.cyText(.micro).foregroundStyle(CYDS.Tone.text2) }
-                    storeWords(node, isDone: isDone)
+                    storeWords(node, isDone: isDone, onPhoto: false)
                     if !isDone, let open = node.openStatus, !open.isEmpty {
                         Text(verbatim: open).cyText(.micro).foregroundStyle(CYDS.Tone.text2)
                     }
@@ -190,22 +190,24 @@ import UIKit
                 }
                 .overlay(alignment: .bottomLeading) {
                     if !wordsBelow {
-                        storeWords(node, isDone: isDone).lineLimit(2).padding(CYDS.Space.x3)
+                        storeWords(node, isDone: isDone, onPhoto: true).lineLimit(2).padding(CYDS.Space.x3)
                     }
                 }
                 .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
     }
 
-    private func storeWords(_ node: PlayNode, isDone: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+    /// White only on the photo; below it the words stand on the page and follow light and dark.
+    private func storeWords(_ node: PlayNode, isDone: Bool, onPhoto: Bool) -> some View {
+        let ink = onPhoto ? CYDS.Tone.onMedia : CYDS.Tone.text
+        return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
             FreeExplorationStoreName(name: node.playerName)
                 .cyText(.cardTitle)
-                .foregroundStyle(isDone ? CYDS.Tone.text2 : CYDS.Tone.onMedia)
+                .foregroundStyle(isDone ? CYDS.Tone.text2 : ink)
             if let title = node.gameTitle, !title.isEmpty {
                 Text(verbatim: title)
                     .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
+                    .foregroundStyle(onPhoto ? ink.opacity(0.72) : CYDS.Tone.text2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
