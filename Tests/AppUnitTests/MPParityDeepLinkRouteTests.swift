@@ -640,6 +640,17 @@ import XCTest
             ("pages/publish/fabu/index?id=41", "my-projects", [:]),
             // A member template's number is not a library template's.
             ("pages/templatedetail/templatedetail?id=41&scope=my", "my-projects", [:]),
+            // QA-527: the old theme page's director board never loaded.
+            ("pages/club/topic-detail/index?topicId=3&clubId=7", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?id=3", "club-topic-detail", ["topicId": "3"]),
+            ("pages/club/topic-detail/index?clubId=7", "club-detail", ["id": "7"]),
+            ("pages/club/topic-detail/index", "club-mine", [:]),
+            // QA-528: the old template page was blank.
+            ("pages/publish/temp/index", "template-editor", [:]),
+            ("pages/publish/temp/index?from=fabu", "template-editor", [:]),
+            ("pages/publish/temp/index?scope=my", "template-editor", [:]),
+            ("pages/publish/temp/index?id=41", "my-projects", [:]),
+            ("pages/publish/temp/index?id=41&scope=my", "my-projects", [:]),
         ]
         for (path, page, params) in cases {
             XCTAssertTrue(link(path).map { $0 == (page, params) } ?? false, path)
@@ -648,6 +659,7 @@ import XCTest
         // About one member, or the merchant side: the reviewed screen stays.
         XCTAssertNil(link("pages/club/governance/index?clubId=41&targetId=7"))
         XCTAssertNil(link("pages/publish/fabu/index?scope=MERCHANT"))
+        XCTAssertNil(link("pages/publish/temp/index?scope=MERCHANT"))
     }
 
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
