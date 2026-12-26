@@ -426,7 +426,8 @@ enum L01FeedPages {
         let ids = Set(fresh.rows.map(\.id))
         guard let last = shown.lastIndex(where: { ids.contains($0.id) }) else { return ([], fresh.next) }
         let older = Array(shown[(last + 1)...])
-        return older.isEmpty ? ([], fresh.next) : (older, next)
+        if older.isEmpty { return ([], fresh.next) }
+        return (older, next)
     }
 }
 

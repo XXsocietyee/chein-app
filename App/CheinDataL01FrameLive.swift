@@ -398,7 +398,13 @@ final class L01FrameLive: L01FrameData {
     private func unreadMessages(_ session: AppSession) async -> Int? {
         let inbox: MessagingSessionReader = session.messagingReader
         guard inbox.isConfigured, let rows = try? await inbox.messagingConversations() else { return nil }
-        return rows.reduce(0) { $0 + max(0, $1.unread ?? 0) }
+        return Self.unreadTotal(rows)
+    }
+
+    /// The bell counts what 通知 lists (`L02DiscoverLive.notices`): a conversation of a kind the app does not know has no
+    /// row there, so its unread messages could never be read away.
+    static func unreadTotal(_ rows: [MessagingConversation]) -> Int {
+        rows.filter { $0.kind != .unknown }.reduce(0) { $0 + max(0, $1.unread ?? 0) }
     }
 
     private func usableTickets(_ session: AppSession) async -> Int? {
