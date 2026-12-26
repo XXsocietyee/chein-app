@@ -146,8 +146,11 @@ public struct L15LoginPasswordForm: View {
     /// A network or server error does not: 保存 is the retry.
     private var passwordRefused: Bool { passwordError == LoginPasswordCopy.tooSimple || passwordError == LoginPasswordCopy.tooLong }
 
+    /// The HTML's field has `min: 8`: 保存 stays off below that, with 至少 8 位 under the field. Counted as the app's rules count.
+    nonisolated static func isLongEnough(_ password: String) -> Bool { password.unicodeScalars.count >= 8 }
+
     private var canSave: Bool {
-        code.wrappedValue.count == 6 && !password.wrappedValue.isEmpty && !passwordRefused && !saving && !sending
+        code.wrappedValue.count == 6 && Self.isLongEnough(password.wrappedValue) && !passwordRefused && !saving && !sending
     }
 
     /// At the accessibility sizes 保存 follows the last field in the page: pinned, it stood over the foot of the password

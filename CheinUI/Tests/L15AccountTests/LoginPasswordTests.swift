@@ -15,6 +15,11 @@ import Testing
     #expect(LoginPasswordCopy.tooSimple == CheinCopy(zh: "密码至少 8 位，不能过于简单", en: "Use at least 8 characters and avoid common passwords"))
 }
 
+@Test func loginPasswordSaveNeedsEightCharacters() {
+    #expect(!L15LoginPasswordForm.isLongEnough("") && !L15LoginPasswordForm.isLongEnough("1234567"))
+    #expect(L15LoginPasswordForm.isLongEnough("12345678"))
+}
+
 @MainActor @Test func loginPasswordNumberIsWrittenAsOnTheCodeStep() {
     #expect(L15LoginPasswordForm.shown("138****0000", market: "CN") == "+86 138 **** 0000")
     #expect(L15LoginPasswordForm.shown("0000", market: nil) == "+86 0000")
