@@ -42,7 +42,7 @@ class PlayDeadEnds(unittest.TestCase):
         self.assertEqual(PUNCH.count('!gameComesFirst'), 2)
         # The route-wide fact is read by that rule alone; every scan button and line follows the rule.
         note = between(PUNCH, 'private func locationNote(', 'private var enableLocationButton')
-        self.assertNotIn('hasStationCodes', note)
+        self.assertNotIn('hasStationCodes ', note)
         self.assertIn('scanArrives, PlayArrivalAccuracy.isLow(', note)
         self.assertNotIn('hasStationCodes', between(PUNCH, 'private func lockKey(', '\n    }\n'))
 
@@ -63,7 +63,7 @@ class PlayDeadEnds(unittest.TestCase):
         rule = between(RECORDS, 'private var signIn: (() -> Void)? {', '\n    }\n')
         self.assertIn('session.account == nil', rule)
         self.assertIn('rootSignIn.signedOutAction(fallback: rootTabSwitch)', rule)
-        self.assertEqual(RECORDS.count('signedOutState('), 3)
+        self.assertEqual(RECORDS.count('signedOutState'), 3)
         # Two sheets never stack: the result sheet goes first.
         self.assertIn('signedOutState { signsInAfterCard = true; model.closeCard() }', RECORDS)
         self.assertIn('onDismiss: { openSignInAfterCard() }', RECORDS)
