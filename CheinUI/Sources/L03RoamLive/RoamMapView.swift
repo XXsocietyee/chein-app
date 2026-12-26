@@ -43,6 +43,9 @@ struct RoamMapPage: View {
     @State private var liveTopics: Set<String> = []
     @State private var livePast: [L03Past]?
     @State private var liveStarted = false
+    /// A read that failed is said in its own list with 重试, never as "no routes" / "no roams".
+    @State private var routesFailed = false
+    @State private var pastsFailed = false
     /// Live places around the roam area for the 地图内容 list (nil = not read yet).
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
     @State private var liveArea: String?
@@ -204,6 +207,12 @@ struct RoamMapPage: View {
         liveArea = data.areaLabel
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
+        guard !Task.isCancelled else {
+            // Another page opened before the answer: read again when this one is back.
+            liveStarted = false
+            return
+        }
+        routesFailed = L03StartLive.routesFailed(routeResult)
         switch routeResult {
         case .loaded(let rows):
             liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
@@ -214,16 +223,16 @@ struct RoamMapPage: View {
         switch pastResult {
         case .loaded(let rows):
             livePast = rows.map { L03Wire.past($0) }
-        case .empty, .failed, .loading:
+            pastsFailed = false
+        case .empty:
             livePast = []
+            pastsFailed = false
+        case .failed, .loading:
+            livePast = []
+            pastsFailed = true
         }
-        if !data.locationAllowed {
-            mode = "no-permission"
-        } else if case .failed = routeResult {
-            mode = "offline"
-        } else {
-            mode = "normal"
-        }
+        // Not the `offline` state: its line promises saved content, and this page keeps none.
+        mode = data.locationAllowed ? "normal" : "no-permission"
     }
 
     private var navBar: some View {
@@ -465,7 +474,11 @@ struct RoamMapPage: View {
     @ViewBuilder private var segmentRows: some View {
         if segment == 0 {
             if isLive && routes.isEmpty {
-                liveEmptyRow(L03Text.noRoutes.text(lang))
+                if routesFailed {
+                    liveFailedRow(L03Text.routeFail.text(lang))
+                } else {
+                    liveEmptyRow(L03Text.noRoutes.text(lang))
+                }
             }
             ForEach(routes) { route in
                 Button {
@@ -480,7 +493,11 @@ struct RoamMapPage: View {
             }
         } else {
             if isLive && pasts.isEmpty {
-                liveEmptyRow(L03RoamMapLive.noPast.text(lang))
+                if pastsFailed {
+                    liveFailedRow(L03RoamMapLive.pastFail.text(lang))
+                } else {
+                    liveEmptyRow(L03RoamMapLive.noPast.text(lang))
+                }
             }
             ForEach(pasts) { past in
                 Button {
@@ -563,6 +580,13 @@ struct RoamMapPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
+    }
+
+    private func liveFailedRow(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: L03Measure.tight) {
+            liveEmptyRow(text)
+            CheinButton(L03Text.retry.text(lang), kind: .secondary) { Task { await loadLive() } }
+        }
     }
 
     private func liveEmptyRow(_ text: String) -> some View {
@@ -810,6 +834,7 @@ struct RoamMapPage: View {
 
 enum L03RoamMapLive {
     static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
+    static let pastFail = CheinCopy(zh: "漫游记录加载失败", en: "Couldn't load your roams")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")
     static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No spots nearby yet")
     static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")
