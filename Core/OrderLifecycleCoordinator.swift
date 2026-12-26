@@ -32,9 +32,13 @@ public struct OrderCancellationObservation: Decodable, Equatable {
     /// Server `cashRefundAmount` (yuan) of this cancel-refund. NULL (manual review, unconfirmed) stays nil and is never
     /// shown as a figure; an odd value is nil too and never fails the answer.
     public let cashRefundAmount: Decimal?
+    /// Server `manualRefundCaseStatus` of the player's own case (`readPlayerManualRefundCase`), e.g. NO_REFUND. Nil when
+    /// not sent or not text.
+    public let manualRefundCaseStatus: String?
     /// No Boolean success aggregate. Three independent server dimensions stay independent.
     enum CodingKeys: String, CodingKey {
         case registrationId, cancellationStatus, cashRefundStatus, pointsRefundStatus, pointsUsed, pointsReturned, cashRefundAmount
+        case manualRefundCaseStatus
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,6 +50,7 @@ public struct OrderCancellationObservation: Decodable, Equatable {
         pointsReturned = try c.decodeIfPresent(Int.self, forKey: .pointsReturned)
         let cash: Decimal? = (try? c.decodeIfPresent(Decimal.self, forKey: .cashRefundAmount)) ?? nil
         cashRefundAmount = cash.flatMap { $0.isNaN || $0 < 0 ? nil : $0 }
+        manualRefundCaseStatus = (try? c.decodeIfPresent(String.self, forKey: .manualRefundCaseStatus)) ?? nil
     }
 }
 /// MP utils/cancellation-feedback.js: with the server's cancellation facts present, the player reads the server's

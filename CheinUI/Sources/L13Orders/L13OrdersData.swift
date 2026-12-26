@@ -58,14 +58,18 @@ public struct L13RefundReceipt: Sendable, Equatable {
     public let amount: Double?
     /// `data.cashRefundStatus` is SUCCESS: the money has arrived. Every other status is still on its way.
     public let arrived: Bool
-    /// `data.cashRefundStatus` is MANUAL_REVIEW: the platform checks first, nothing was refunded yet.
+    /// `data.cancellationStatus` or `data.cashRefundStatus` is MANUAL_REVIEW: the platform checks first, nothing was
+    /// refunded yet. Code 200 alone never means refunded.
     public let manualReview: Bool
+    /// The player's manual case says NO_REFUND: the platform decided that nothing is refunded.
+    public let noRefund: Bool
 
-    public init(message: String?, amount: Double?, arrived: Bool, manualReview: Bool) {
+    public init(message: String?, amount: Double?, arrived: Bool, manualReview: Bool, noRefund: Bool = false) {
         self.message = message
         self.amount = amount
         self.arrived = arrived
         self.manualReview = manualReview
+        self.noRefund = noRefund
     }
 }
 

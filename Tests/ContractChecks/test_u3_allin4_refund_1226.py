@@ -133,5 +133,20 @@ class U3AllIn4Refund1226Unsettled(unittest.TestCase):
         self.assertIn('func testUnsettledRefundAnswerIsUnknownAndKeepsTheLock()', t)
 
 
+class U3AllIn4Refund1226NotRefunded(unittest.TestCase):
+    """Code 200 is not refunded: MANUAL_REVIEW reads the case status, NO_REFUND says so."""
+
+    def test_receipt_rules(self):
+        live = read('App/CheinDataL13OrdersLive.swift')
+        receipt = between(live, 'static func receipt(', '\n    }\n')
+        self.assertIn('observation?.cancellationStatus == "MANUAL_REVIEW"', receipt)
+        self.assertIn('observation?.manualRefundCaseStatus ?? caseStatus', receipt)
+        self.assertIn('caseNow == "NO_REFUND"', receipt)
+        self.assertIn('arrived: status == "SUCCESS" && !manual && !noRefund', receipt)
+        self.assertIn('caseStatus: coordinator.detail?.manualRefundCaseStatus', live)
+        t = read('Tests/AppUnitTests/VerificationPresentationAppTests.swift')
+        self.assertIn('func testRefundReceiptCodeTwoHundredIsNotRefundedForManualReviewOrNoRefund()', t)
+
+
 if __name__ == '__main__':
     unittest.main()

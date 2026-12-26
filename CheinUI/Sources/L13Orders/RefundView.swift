@@ -443,12 +443,15 @@ struct L13RefundPage: View {
 
     /// Live: the server's `msg`, else our line for manual review, an arrived refund or one on its way.
     private var successTitle: CheinCopy {
-        session.data != nil && receipt?.manualReview == true ? L13Copy.manualReviewTitle : L13Copy.submitted
+        guard session.data != nil else { return L13Copy.submitted }
+        if receipt?.noRefund == true { return L13Copy.noRefundTitle }
+        return receipt?.manualReview == true ? L13Copy.manualReviewTitle : L13Copy.submitted
     }
 
     private var successDetail: CheinCopy {
         guard session.data != nil else { return L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points) }
         if let message = receipt?.message { return CheinCopy(zh: message, en: message) }
+        if receipt?.noRefund == true { return L13Copy.noRefundDetail }
         if receipt?.manualReview == true { return L13Copy.manualReviewDetail }
         if receipt?.arrived == true { return L13Copy.refundArrived }
         return L13Copy.refundUnderway
@@ -464,13 +467,14 @@ struct L13RefundPage: View {
             ]
         }
         let arrived = receipt?.arrived == true
+        let decided = arrived || receipt?.noRefund == true
         let amount: CheinCopy? = receipt?.amount.map { value in
             let text = L13Money.exact(value)
             return CheinCopy(zh: text, en: text)
         }
         return [
             L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: nil, phase: .done),
-            L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: nil, phase: arrived ? .done : .current),
+            L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: nil, phase: decided ? .done : .current),
             L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: amount, phase: arrived ? .done : .todo)
         ]
     }

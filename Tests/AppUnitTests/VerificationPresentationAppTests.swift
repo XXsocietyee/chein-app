@@ -150,6 +150,19 @@ import L13Orders
         let processing = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"CANCELLED","cashRefundStatus":"PROCESSING","cashRefundAmount":"20.00"}"#), message: "Refund accepted", chinese: false)
         XCTAssertEqual(processing, L13RefundReceipt(message: nil, amount: nil, arrived: false, manualReview: false))
     }
+    // Came back: code 200 with cancellationStatus MANUAL_REVIEW. Not refunded; the case status decides NO_REFUND,
+    // from the answer or else from the order read back.
+    func testRefundReceiptCodeTwoHundredIsNotRefundedForManualReviewOrNoRefund() throws {
+        func observation(_ data: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data(data.utf8))
+        }
+        let pending = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"MANUAL_REVIEW","cashRefundStatus":"SUCCESS","cashRefundAmount":20}"#), message: nil, chinese: true)
+        XCTAssertEqual(pending, L13RefundReceipt(message: nil, amount: 20, arrived: false, manualReview: true, noRefund: false))
+        let refused = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"MANUAL_REVIEW","cashRefundStatus":"MANUAL_REVIEW","cashRefundAmount":null,"manualRefundCaseStatus":"NO_REFUND"}"#), message: "人工评估结果：不予退款", chinese: true)
+        XCTAssertEqual(refused, L13RefundReceipt(message: "人工评估结果：不予退款", amount: nil, arrived: false, manualReview: false, noRefund: true))
+        let readBack = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"MANUAL_REVIEW","cashRefundStatus":"MANUAL_REVIEW"}"#), message: nil, caseStatus: "NO_REFUND", chinese: false)
+        XCTAssertTrue(readBack.noRefund); XCTAssertFalse(readBack.arrived)
+    }
     func testRefusedRefundIsRefusedAndTimeoutIsUnknown() {
         let locked = OrderLifecycleAttemptState.outcomeUnknown(localAttemptID: UUID())
         guard case .refused(let said) = L13OrdersLive.outcome(.failure, refused: true, attempt: locked, server: "已超过退款时间") else {

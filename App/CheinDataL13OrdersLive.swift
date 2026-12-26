@@ -133,10 +133,16 @@ final class L13OrdersLive: L13OrdersData {
         guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
         switch attempt {
         case .responseReceived(_, let observation):
-            if action == .refund { receipts[id] = L13LiveMap.receipt(observation, message: coordinator.serverMessage) }
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(observation, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
             return .done
         case .acknowledged:
-            if action == .refund { receipts[id] = L13LiveMap.receipt(nil, message: coordinator.serverMessage) }
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(nil, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
             return .done
         case .submitted, .outcomeUnknown, .paymentObserved:
             return .unknown
@@ -448,13 +454,19 @@ enum L13LiveMap {
     }
 
     /// The cancel-refund answer: `msg` by the sentence rule, `cashRefundAmount` only when sent, and of
-    /// `cashRefundStatus` only SUCCESS is money that arrived; MANUAL_REVIEW refunded nothing yet.
-    static func receipt(_ observation: OrderCancellationObservation?, message: String?,
+    /// `cashRefundStatus` only SUCCESS is money that arrived. Code 200 is not refunded: MANUAL_REVIEW (cancellation or
+    /// cash) refunded nothing yet, and then the case status is read (the answer's, else the order read back after);
+    /// NO_REFUND says nothing is refunded.
+    static func receipt(_ observation: OrderCancellationObservation?, message: String?, caseStatus: String? = nil,
                         chinese: Bool = L13LiveText.chinese) -> L13RefundReceipt {
         let status: String = observation?.cashRefundStatus ?? ""
+        let manual = status == "MANUAL_REVIEW" || observation?.cancellationStatus == "MANUAL_REVIEW"
         let amount: Double? = observation?.cashRefundAmount.map { number($0) }
-        return L13RefundReceipt(message: L13LiveText.reason(message, chinese: chinese), amount: amount,
-                                arrived: status == "SUCCESS", manualReview: status == "MANUAL_REVIEW")
+        let caseNow: String? = observation?.manualRefundCaseStatus ?? caseStatus
+        let noRefund = caseNow == "NO_REFUND"
+        return L13RefundReceipt(message: L13LiveText.reason(message, chinese: chinese), amount: noRefund ? nil : amount,
+                                arrived: status == "SUCCESS" && !manual && !noRefund,
+                                manualReview: manual && !noRefund, noRefund: noRefund)
     }
 
     static func status(_ state: OrderLifecycleState) -> L13OrderStatus {

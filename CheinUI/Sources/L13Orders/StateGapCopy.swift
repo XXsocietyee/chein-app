@@ -59,4 +59,6 @@ extension L13Copy {
     static let manualReviewDetail = CheinCopy(zh: "尚未退款，审核后再处理", en: "Nothing is refunded yet. The review comes first.")
     static let refundUnderway = CheinCopy(zh: "退款处理中，到账以微信通知为准", en: "Refund in progress. WeChat tells you when it arrives.")
     static let refundArrived = CheinCopy(zh: "退款已到账", en: "Refund received")
+    static let noRefundTitle = CheinCopy(zh: "评估结果：不予退款", en: "Review result: no refund")
+    static let noRefundDetail = CheinCopy(zh: "如有疑问请联系客服", en: "Contact Support if you have questions")
 }
