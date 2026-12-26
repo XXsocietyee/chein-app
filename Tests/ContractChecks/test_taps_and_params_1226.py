@@ -126,5 +126,15 @@ class RootParamTests(unittest.TestCase):
         self.assertIn(': params["param"]', self.root)
 
 
+class RoamAndMeTests(unittest.TestCase):
+    live = read('App/CheinDataL01FrameLive.swift')
+
+    def test_nearby_activities_are_read_around_a_known_area(self):
+        body = block(self.live, 'private func roamNearby(', '\n    }\n')
+        area = body.index('session.roamArea != nil, entry.isConfigured, let rows = try? await entry.entryNearby()')
+        self.assertLess(area, body.index('session.homeFeedReader'))
+        self.assertIn('row.kind == "activity"', block(self.live, 'static func nearAreaActivities(', '\n    }\n'))
+
+
 if __name__ == '__main__':
     unittest.main()
