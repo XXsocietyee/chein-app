@@ -94,8 +94,8 @@ public struct L04LiveTicket: Sendable, Equatable {
 
 public enum L04LiveStampExchange: Sendable, Equatable {
     case ticket(L04LiveTicket)
-    /// Nothing to swap yet: the line waits for the next person.
-    case noTicket
+    /// Nothing to swap: the line waits for the next person. `reason` is the server's own sentence when it sent one.
+    case noTicket(reason: String?)
     case signedOut
     case failed(message: String)
 }

@@ -92,6 +92,13 @@ class ParityTests(unittest.TestCase):
         self.assertIn('mode = liveData?.l04GoalPending == true ? "pending" : "normal"', tools)
         self.assertIn('取消后不能恢复', code(L04 + 'L04Copy.swift'))
 
+    def test_a_refused_swap_shows_the_reason_and_frees_the_line(self):
+        page = code(L04 + 'CityStampPage.swift')
+        self.assertIn('L04ServerLine.copy(emptyReason ?? "", or: L04Copy.noTicket)', page)
+        self.assertIn('L04ServerLine.copy(message, or: L04Copy.swapFailed)', page)
+        self.assertNotIn('.disabled(stampID != nil)', page)
+        self.assertIn('error as? RoamActionFailure', code('App/CheinDataL04PassportLive.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

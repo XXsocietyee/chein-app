@@ -585,16 +585,18 @@ import L04Passport
         do {
             let receipt: RoamStampExchangeReceipt = try await session.exchangeStamp(givenStampID: stampID)
             let slip = RoamStampSlip(receipt)
-            guard slip.got else { return .noTicket }
+            guard slip.got else { return .noTicket(reason: slip.reason) }
             let picture: String = RoamStampSlipPhotoPort.displayURL(slip.pictureURL)?.absoluteString ?? ""
             // `leftAt` is Beijing wall text; the stamp was left by a player, so it is shown on the phone's clock.
             return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption,
                                          leftAt: CheinZone.wallText(slip.leftAt, in: CheinZone.player)))
         } catch let api as APIError {
             if case .unauthorized = api { return .signedOut }
-            return .failed(message: Self.describe(api))
+            return .failed(message: "")
         } catch {
-            return .failed(message: Self.describe(error))
+            // The server's reason (这张票不是你的); anything else is the page's own 没换成.
+            if case .rejected(let sentence)? = error as? RoamActionFailure { return .failed(message: sentence) }
+            return .failed(message: "")
         }
     }
 
