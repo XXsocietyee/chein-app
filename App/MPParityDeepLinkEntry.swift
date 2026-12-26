@@ -359,6 +359,10 @@ enum NotificationTapPage {
         "pages/agreement/index": Row(page: "legal"),
         "pages/club/apply/index": Row(page: "club-apply"),
         "pages/club/create/index": Row(page: "club-create"),
+        // The old management page: the club itself, whose role decides what it shows. A ban, appeal or report about one
+        // member (`mode`, `targetId`, `targetType`) keeps the reviewed screen.
+        "pages/club/governance/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-detail", param: "id")],
+                                           reviewedOnly: ["mode", "targetId", "targetType"]),
         // L08 reads the club from `id` or `clubId` (`L08Screen`); without one the page loads the one owned club.
         "pages/club/enroll/index": Row(page: "club-enroll", details: [Detail(key: "clubId", page: "club-enroll", param: "clubId"),
                                                                      Detail(key: "id", page: "club-enroll", param: "clubId")]),
@@ -410,6 +414,9 @@ enum NotificationTapPage {
                                             reviewedOnly: ["scope"]),
         "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
         "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // The mini-program's publish form; `?id=` edits one of the author's own, so 我的项目 opens (as for an activity).
+        "pages/publish/fabu/index": Row(page: "publish-topic", details: [Detail(key: "id", page: "my-projects")],
+                                        reviewedOnly: ["scope"]),
         // The mini-program's quick theme publish: the same native page (the link takes no key).
         "pages/publish/simple/index": Row(page: "publish-topic"),
         // `keyword` is free text and never a param: the search page opens empty.
@@ -533,6 +540,8 @@ enum NotificationTapPage {
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // The author's own template: its number is a member template's and names another one in the library.
+        if path == "pages/templatedetail/templatedetail", query["scope"] == "my" { return CheinOpenRequest(page: "my-projects") }
         // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
         if content, let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
            let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
