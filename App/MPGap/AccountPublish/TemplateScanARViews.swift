@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import SceneKit
 import UniformTypeIdentifiers
+import L06Messages
 import UIKit
 #if canImport(QuestifyCore)
 import QuestifyCore
@@ -598,7 +599,10 @@ private enum TemplateScanConsent {
         }
         let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
         let longest = max(pixels.width, pixels.height)
-        if raw.count <= TemplateScanAR.maximumUploadBytes && longest <= PlayerContentImageUploader.maximumEdge { return (data: raw, png: true) }
+        if raw.count <= TemplateScanAR.maximumUploadBytes && longest <= PlayerContentImageUploader.maximumEdge {
+            // QA-589: the PNG's own metadata does not go out with it.
+            return L06PictureFile.safeToSend(raw, mimeType: "image/png").map { (data: $0.data, png: $0.mimeType == "image/png") }
+        }
         guard longest > 0 else { return nil }
         let scale = min(1, PlayerContentImageUploader.maximumEdge / longest)
         let target = CGSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
