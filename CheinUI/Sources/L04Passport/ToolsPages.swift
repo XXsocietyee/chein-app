@@ -567,6 +567,11 @@ struct GoalsPage: View {
     @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false
+    /// The sign-in ended under the open form (`holdForm`): what was typed stays here until the person is back.
+    @State private var keepsForm = false
+    /// The name the form was opened under (`L04GoalForm.sameOwner`).
+    @State private var formOwner: String?
+    @Environment(\.cheinMe) private var me
     /// Live goals when the app registered `L04PassportData`; nil keeps the prototype goals.
     @State private var liveGoals: [L04LiveGoal]?
     @State private var livePeriods: [L04LiveRange] = []
@@ -593,8 +598,16 @@ struct GoalsPage: View {
     private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
 
     /// The saved sign-in came back after the page opened, or another account signed in: nothing of the account before
-    /// stays, and the goals are read again.
+    /// stays, and the goals are read again. Only a form whose sign-in ended is kept, for the same person: an expired
+    /// sign-in keeps the open pages (`expiredPages`), and the frame closes this one on a real sign-out and when
+    /// somebody else signs in (`L01Session.accountChanged`).
     private func accountChanged() {
+        if liveData?.l04SignedIn != true {
+            holdForm()
+        } else if mode == "creating" || !L04GoalForm.sameOwner(formOwner, me?.nickname) {
+            // One account took the place of another while the form was open.
+            keepsForm = false
+        }
         liveGoals = nil
         goals = []
         selectedGoalID = nil
@@ -602,6 +615,20 @@ struct GoalsPage: View {
         dateField = nil
         mode = "loading"
         liveTick += 1
+    }
+
+    /// Before the page turns to 请先登录: an open form is remembered, its values stay in the page.
+    private func holdForm() {
+        if mode == "creating" { keepsForm = true }
+    }
+
+    /// The goals were read after the sign-in: the kept form opens again. A create still unconfirmed comes first (its
+    /// values were sent), and a form of another name is dropped.
+    private func reopenForm() {
+        guard keepsForm, mode == "normal" || mode == "empty" || mode == "pending" else { return }
+        keepsForm = false
+        guard mode != "pending", L04GoalForm.sameOwner(formOwner, me?.nickname) else { return }
+        mode = "creating"
     }
 
     private var periods: [(CheinCopy, String, String)] {
@@ -629,6 +656,7 @@ struct GoalsPage: View {
     private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
         guard data.l04SignedIn else {
+            holdForm()
             mode = "signed-out"
             return
         }
@@ -659,6 +687,7 @@ struct GoalsPage: View {
         case .loading:
             break
         }
+        reopenForm()
     }
 
     private func liveWrite(_ result: L04LiveWrite, done: CheinCopy) {
@@ -671,6 +700,7 @@ struct GoalsPage: View {
             session.warn()
             mode = "pending"
         case .signedOut:
+            holdForm()
             mode = "signed-out"
         case .failed(let message):
             session.warn()
@@ -1072,6 +1102,14 @@ struct GoalsPage: View {
 
     private var fab: some View {
         L04Hit(haptic: .light) {
+            formOwner = me?.nickname
+            // The goals could not be read after the sign-in: the form that waits for them opens, not an empty one.
+            if keepsForm && mode == "error" {
+                keepsForm = false
+                mode = "creating"
+                return
+            }
+            keepsForm = false
             routesMetric = true
             target = 5
             period = 1
@@ -1127,6 +1165,8 @@ struct GoalsPage: View {
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CreateGoal(routes: routes, target: goalTarget, start: start, endExclusive: end)
                 creating = false
+                // Created although the sign-in ended meanwhile: the kept form would only create it a second time.
+                if result == .done && epoch != accountEpoch { keepsForm = false }
                 // Another account signed in meanwhile: the answer is not about its goals.
                 guard epoch == accountEpoch else { return }
                 if result == .done { mode = "normal" }
@@ -1181,6 +1221,15 @@ private struct L04ScrollTop: ViewModifier {
         let result = await task.value
         if running == task { running = nil }
         return result
+    }
+}
+
+/// Whose 创建目标 form it is. The frame closes the page for another person; the name is the page's own second check.
+enum L04GoalForm {
+    /// False only for two known, different names: a name the server has not told yet is nobody else's.
+    static func sameOwner(_ before: String?, _ now: String?) -> Bool {
+        guard let before, let now, !before.isEmpty, !now.isEmpty else { return true }
+        return before == now
     }
 }
 
