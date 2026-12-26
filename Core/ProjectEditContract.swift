@@ -26,6 +26,8 @@ public enum ProjectEditContract {
             "imgUrl": .string(draft.imgUrl), "imgArr": .string(draft.imgArr),
             "categoryIds": .string(draft.categoryIDs.map(String.init).joined(separator: ",")), "scope": .string(draft.owner.rawValue)
         ]
+        // Not sent: the server keeps its own value rather than receiving an empty one.
+        if ProjectEditValidation.keepsMissingCategory(draft, baseline: baseline) { payload["categoryIds"] = nil }
         if let topicID { guard topicID > 0 else { throw ProjectEditError.invalidContract }; payload["id"] = .number(Decimal(topicID)) }
         if scope == .whitelist { guard topicID != nil else { throw ProjectEditError.invalidContract }; return payload }
         guard ProjectTopicBudgetCarryOver.allows(draft, topicID: topicID, baseline: baseline) else { throw ProjectEditError.invalidDraft }
@@ -152,9 +154,10 @@ public enum ProjectEditContract {
         d.preserved["openClubPool"] = topic["openClubPool"]
         d.baseRevision = topic["updateTime"]?.text ?? topic["createTime"]?.text ?? ""
         guard !d.baseRevision.isEmpty else { throw ProjectEditError.invalidContract }
+        // QA-481: "0" is the stored default and means no category. The route opens with an empty one.
         d.categoryIDs = try s(topic, "categoryIds").split(separator: ",").map {
-            guard let value = Int($0.trimmingCharacters(in: .whitespaces)), value > 0 else { throw ProjectEditError.invalidContract }; return value
-        }
+            guard let value = Int($0.trimmingCharacters(in: .whitespaces)), value >= 0 else { throw ProjectEditError.invalidContract }; return value
+        }.filter { $0 > 0 }
         d.collaboratorIDs = try (topic["collaboratorIds"]?.array ?? []).map { raw in
             guard let value = raw.integer, value > 0 else { throw ProjectEditError.invalidContract }; return value
         }
