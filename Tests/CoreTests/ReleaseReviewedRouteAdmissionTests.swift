@@ -61,7 +61,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 58)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click and the two message-request decisions (12-26)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 59)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click, the two message-request decisions and the review log (12-26)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -368,6 +368,25 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         // Only the click: the stats of a notice and the publisher's broadcast stay out.
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/official/broadcast/42/stats", method: "GET"))
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/official/broadcast", method: "POST", body: IMBroadcastClick.body))
+    }
+
+    /// 12-26 requests (wish 2 of #1429): the review log is one bodiless signed-in GET of a numeric task, without a query.
+    func testTheReviewLogIsOneSignedInReadWithoutQueryOrBody() throws {
+        let sent = try request("GET /api/audit/{}/detail")
+        XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("GET /api/audit/{}/detail", token: nil), baseURL: base))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("GET /api/audit/{}/detail", body: Data("{}".utf8)), baseURL: base))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("POST /api/audit/{}/detail"), baseURL: base))
+        var query = sent
+        query.url = URL(string: base.appendingPathComponent("api/audit/42/detail").absoluteString + "?bizType=1")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base))
+        var word = sent
+        word.url = base.appendingPathComponent("api/audit/abc/detail")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(word, baseURL: base))
+        // Appeals and the other audit routes are not opened by this.
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/audit/appeal", method: "POST", body: Data("{}".utf8)))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/audit/42", method: "GET"))
     }
 
     func testRowsTheServerServesAreNotMissing() {

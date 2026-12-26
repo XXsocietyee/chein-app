@@ -805,6 +805,74 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return outcome
     }
 
+    // MARK: review log (12-26)
+
+    var offersReviewLog: Bool {
+        guard let session, session.account != nil, session.regionalConfiguration?.apiConfiguration != nil else { return false }
+        return true
+    }
+
+    /// `GET api/audit/{taskId}/detail` (`IMReviewAuditDetail`), one read with the signed-in member's own token. Only the
+    /// server's code 200 with this very task is a record; 403 and 404 are not asked again (MP `isRetryableAuditError`).
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead {
+        sync()
+        guard taskID > 0, let session, session.account != nil, let token = session.token,
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              let request = try? IMReviewAuditDetail.request(baseURL: configuration.baseURL, taskID: String(taskID), token: token) else {
+            return .signedOut
+        }
+        let captured = accountKey
+        let answer: (Data, Int)
+        do {
+            answer = try await session.runtimeHTTPTransport.send(request)
+        } catch {
+            return still(captured) ? .failed(reason: nil, retry: true) : .signedOut
+        }
+        guard still(captured), session.token == token else { return .signedOut }
+        return Self.reviewRead(data: answer.0, status: answer.1, taskID: taskID, chinese: chinese)
+    }
+
+    private struct ReviewReply: Decodable {
+        struct Payload: Decodable {
+            struct Task: Decodable {
+                let id: Int64?
+                private enum CodingKeys: String, CodingKey { case id }
+                init(from decoder: Decoder) throws {
+                    let c = try decoder.container(keyedBy: CodingKeys.self)
+                    if let number = try? c.decode(Int64.self, forKey: .id) { id = number }
+                    else if let text = try? c.decode(String.self, forKey: .id) { id = Int64(text) }
+                    else { id = nil }
+                }
+            }
+            let task: Task?
+        }
+        let code: Int?
+        let msg: String?
+        let data: Payload?
+    }
+
+    static func reviewRead(data: Data, status: Int, taskID: Int, chinese: Bool) -> U3ChatLiveReviewRead {
+        if status == 401 { return .signedOut }
+        guard (200..<300).contains(status) else {
+            return .failed(reason: nil, retry: status != 403 && status != 404)
+        }
+        guard let reply = try? JSONDecoder().decode(ReviewReply.self, from: data), let code = reply.code else {
+            return .failed(reason: nil, retry: true)
+        }
+        if code == 401 { return .signedOut }
+        guard code == 200 else { return .failed(reason: reply.msg, retry: code != 403 && code != 404) }
+        // MP: a record of another task is not this card's record.
+        guard reply.data?.task?.id == Int64(taskID),
+              let record = try? IMReviewAuditDetail.record(json: data, locale: Locale(identifier: chinese ? "zh-Hans" : "en")) else {
+            return .failed(reason: nil, retry: false)
+        }
+        let status: String? = record.statusLabel.flatMap { $0 == IMReviewAuditDetail.unknown ? nil : $0 }
+        let steps: [U3ChatLiveReviewLog.Step] = record.timeline.map { step in
+            U3ChatLiveReviewLog.Step(time: step.time, label: step.label, reason: step.reason)
+        }
+        return .loaded(U3ChatLiveReviewLog(status: status, steps: steps))
+    }
+
     // MARK: message requests (12-26)
 
     static func request(_ value: MessagingDMRequest?) -> U3ChatLiveRequest {
@@ -1403,9 +1471,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
             // Row 7: what to do next and the task number the follow-up sentence asks for.
             let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
+            // 12-26 requests: 查看生成时记录 reads the task's current record, except on the cards to the reported side, whom the
+            // server answers 403 (MP audit-detail.js `NO_DETAIL_CARD_TITLES`).
+            let reviewTask: Int? = IMReviewAuditDetail.hidesDetail(cardTitle: card.title) ? nil : task
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
                                   target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task,
-                                  broadcastID: card.broadcastID)
+                                  broadcastID: card.broadcastID, reviewTask: reviewTask)
         }
     }
 

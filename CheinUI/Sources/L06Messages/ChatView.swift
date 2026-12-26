@@ -31,6 +31,8 @@ struct L06Bubble: Identifiable, Equatable {
     var opens: U3ChatLiveTarget? = nil
     /// A live official notice card: its `bcId`, counted when the card is opened.
     var noticeID: Int? = nil
+    /// A live review result card: the task whose current record 查看生成时记录 reads (`U3ChatLiveCard.reviewTask`).
+    var reviewTask: Int? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -693,6 +695,13 @@ struct L06ChatView: View {
                 if !live.isOn || bubble.topicID != nil || bubble.opens != nil {
                     CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary, haptic: .selection) {
                         openCard(bubble)
+                    }
+                }
+                // chat.js / _shared.js `openReview`: the review card's own button opens 生成时记录.
+                if live.isOn, let task = bubble.reviewTask, live.offersReviewLog {
+                    CheinButton(CheinCopy(zh: "查看生成时记录", en: "View the record").text(lang), kind: .secondary, haptic: .selection) {
+                        live.openReview(taskID: task, title: bubble.text, lines: parts, chinese: lang == .zh)
+                        sheet = .review
                     }
                 }
             }
@@ -2084,7 +2093,9 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var reviewSheet: some View {
-        if model.phase == "review-loading" {
+        if live.isOn {
+            liveReviewSheet
+        } else if model.phase == "review-loading" {
             ProgressView().tint(CheinColor.textSecondary)
             L06Label(CheinCopy(zh: "正在读取当前审核记录…", en: "Reading this review record…"), style: .footnote, color: CheinColor.textSecondary)
         } else {

@@ -101,9 +101,14 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     public let taskNumber: Int?
     /// The official notice this card belongs to (`bcId`); opening the card counts one click for it. nil = none.
     public let broadcastID: Int?
+    /// The review task whose current record 查看生成时记录 reads (`GET api/audit/{taskId}/detail`); nil = no such button
+    /// (no task, or a card the record is not for, such as the one to the reported side).
+    public let reviewTask: Int?
 
     public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
-                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil) {
+                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil,
+                reviewTask: Int? = nil) {
+        self.reviewTask = reviewTask.flatMap { $0 > 0 ? $0 : nil }
         self.kind = kind
         self.title = title
         self.lines = lines
@@ -269,6 +274,34 @@ public enum U3ChatLiveRequestAnswer: Sendable, Equatable {
     case signedOut
     /// Not offered here, or a decision is already running.
     case unavailable
+}
+
+/// The current review record of a review result card (`GET api/audit/{taskId}/detail`), as the server gave it.
+public struct U3ChatLiveReviewLog: Sendable, Equatable {
+    public struct Step: Sendable, Equatable {
+        public let time: String
+        public let label: String
+        public let reason: String?
+        public init(time: String, label: String, reason: String?) {
+            self.time = time
+            self.label = label
+            self.reason = reason
+        }
+    }
+    /// 审核未通过 and so on; nil when the server sent no status this app knows.
+    public let status: String?
+    public let steps: [Step]
+    public init(status: String?, steps: [Step]) {
+        self.status = status
+        self.steps = steps
+    }
+}
+
+public enum U3ChatLiveReviewRead: Sendable, Equatable {
+    case loaded(U3ChatLiveReviewLog)
+    /// `reason`: the server's sentence, unfiltered. `retry`: false when asking again cannot change it (403, 404).
+    case failed(reason: String?, retry: Bool)
+    case signedOut
 }
 
 /// A poll whose create got no answer, exactly as it was sent.
@@ -551,9 +584,15 @@ public protocol U3ChatLiveData: AnyObject {
     func request(conversationID: Int) -> U3ChatLiveRequest?
     /// 接受 (`accept`) or 拒绝 the message request of this chat: one request (`POST api/im/dm/request/accept|decline`).
     func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer
+    /// True when the current review record of a review card can be read here (signed in, the reader is there).
+    var offersReviewLog: Bool { get }
+    /// The current review record of task `taskID`, in the page's language (`chinese`).
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead
 }
 
 public extension U3ChatLiveData {
+    var offersReviewLog: Bool { false }
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead { .failed(reason: nil, retry: false) }
     func request(conversationID: Int) -> U3ChatLiveRequest? { nil }
     func decideRequest(accept: Bool, conversationID: Int) async -> U3ChatLiveRequestAnswer { .unavailable }
     func noticeOpened(broadcastID: Int) async {}
@@ -798,6 +837,24 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var reportUnread: Int?
     /// The message request as the last page read said it; nil = the server did not say.
     @Published private(set) var request: U3ChatLiveRequest?
+    /// The review log sheet of a review result card, while it is open.
+    @Published private(set) var review: Review?
+    private var reviewEpoch = 0
+    /// 查看生成时记录 is drawn only where the record can be read.
+    var offersReviewLog: Bool { data?.offersReviewLog == true }
+
+    struct Review: Equatable {
+        enum Phase: Equatable {
+            case loading
+            case ready(U3ChatLiveReviewLog)
+            case failed(reason: String?, retry: Bool)
+        }
+        let taskID: Int
+        /// What the card said when it was sent: its title and lines (reason, what to do next and the task number).
+        let title: CheinCopy
+        let lines: [CheinCopy]
+        var phase: Phase
+    }
     @Published private(set) var muted = false
     @Published private(set) var ended = false
     /// The messages on screen are the ones held from before; the server has not answered for this visit yet.
@@ -1482,6 +1539,41 @@ final class U3ChatLiveStore: ObservableObject {
         }
     }
 
+    /// Opens the review log of a review result card and reads its current record once; nothing is written.
+    func openReview(taskID: Int, title: CheinCopy, lines: [CheinCopy], chinese: Bool) {
+        guard let data, data.offersReviewLog, taskID > 0, current() else { return }
+        review = Review(taskID: taskID, title: title, lines: lines, phase: .loading)
+        readReview(chinese: chinese)
+    }
+
+    /// 重试 only when the server's answer can still change (not for 403 or 404).
+    func retryReview(chinese: Bool) {
+        guard let open = review, case .failed(_, true) = open.phase else { return }
+        review?.phase = .loading
+        readReview(chinese: chinese)
+    }
+
+    func closeReview() {
+        reviewEpoch += 1
+        review = nil
+    }
+
+    private func readReview(chinese: Bool) {
+        guard let data, let open = review else { return }
+        reviewEpoch += 1
+        let epoch: Int = reviewEpoch
+        let task: Int = open.taskID
+        Task { @MainActor [weak self] in
+            let read: U3ChatLiveReviewRead = await data.reviewLog(taskID: task, chinese: chinese)
+            guard let self, epoch == self.reviewEpoch, self.review?.taskID == task, self.current() else { return }
+            switch read {
+            case .loaded(let log): self.review?.phase = .ready(log)
+            case .failed(let reason, let retry): self.review?.phase = .failed(reason: reason, retry: retry)
+            case .signedOut: self.closeReview()
+            }
+        }
+    }
+
     func hide() async -> U3ChatLiveOutcome {
         guard let data, allowed.hide, !busy, current() else { return .unavailable }
         busy = true
@@ -1747,6 +1839,7 @@ final class U3ChatLiveStore: ObservableObject {
                 var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
                 bubble.opens = card.target
                 bubble.noticeID = card.broadcastID
+                bubble.reviewTask = card.reviewTask
                 // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
                 if let next = nextStep(card) {
                     // The row splits its detail at the first line break, so the server's own text keeps none.

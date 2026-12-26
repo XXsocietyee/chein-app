@@ -101,5 +101,32 @@ class MessageRequestTests(unittest.TestCase):
         self.assertIn("还没收到答复，稍后再看", decide)
 
 
+class ReviewLogTests(unittest.TestCase):
+    """Wish 2 of #1429: `GET api/audit/{taskId}/detail`, then the drawn sheet of the review result card."""
+
+    def test_one_exact_bodiless_read(self):
+        self.assertIn("GET /api/audit/{}/detail", signed_in_routes())
+        src = read(ADMISSION)
+        self.assertIn("if exactReads.contains(entry), url.query != nil { return false }", src)
+        reads = body(src, "static let bodylessReads: Set<String> = Set([", "\n    ].compactMap")
+        self.assertIn('"GET /api/audit/{}/detail"', reads)
+        self.assertNotIn("POST /api/audit/appeal", signed_in_routes())
+
+    def test_the_card_offers_the_record_only_where_the_server_answers(self):
+        live = read(LIVE)
+        self.assertIn("IMReviewAuditDetail.hidesDetail(cardTitle: card.title) ? nil : task", live)
+        read_ = body(live, "static func reviewRead(data: Data, status: Int, taskID: Int, chinese: Bool)")
+        self.assertIn("reply.data?.task?.id == Int64(taskID)", read_)
+        self.assertIn("retry: code != 403 && code != 404", read_)
+
+    def test_the_sheet_is_the_drawn_one(self):
+        chatlive = read(CHATLIVE)
+        self.assertIn('"当前审核记录"', chatlive)
+        self.assertIn('"正在读取当前审核记录…"', chatlive)
+        self.assertIn('"审核记录没有加载"', chatlive)
+        self.assertIn('"网络异常，审核记录没有加载"', chatlive)
+        self.assertIn('CheinCopy(zh: "查看生成时记录"', read(CHAT))
+
+
 if __name__ == "__main__":
     unittest.main()

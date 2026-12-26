@@ -505,6 +505,66 @@ extension L06ChatView {
         }
     }
 
+    // MARK: - Review log (12-26)
+
+    /// _shared.js `reviewLog`: what the card said when it was sent, then 当前审核记录 as the server reads it now.
+    @ViewBuilder
+    var liveReviewSheet: some View {
+        if let review = live.review {
+            L06Label(review.title, style: .body, weight: .semibold)
+            ForEach(Array(review.lines.enumerated()), id: \.offset) { _, line in
+                L06Label(line, style: .footnote, color: CheinColor.textSecondary)
+            }
+            L06Label(CheinCopy(zh: "当前审核记录", en: "Current review record"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.top, CheinRadius.s)
+                .accessibilityAddTraits(.isHeader)
+            liveReviewDetail(review.phase)
+        }
+    }
+
+    @ViewBuilder
+    func liveReviewDetail(_ phase: U3ChatLiveStore.Review.Phase) -> some View {
+        switch phase {
+        case .loading:
+            HStack(spacing: CheinRadius.xs) {
+                ProgressView().tint(CheinColor.textSecondary)
+                L06Label(CheinCopy(zh: "正在读取当前审核记录…", en: "Reading the current review record…"), style: .footnote, color: CheinColor.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+        case .failed(let reason, let retry):
+            L06Banner(text: CheinCopy(zh: "审核记录没有加载", en: "Couldn't load the review record"))
+            L06Label(Self.reviewFailureLine(reason, retry: retry), style: .footnote, color: CheinColor.destructive)
+            if retry {
+                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { live.retryReview(chinese: lang == .zh) }
+            }
+        case .ready(let log):
+            if let status = log.status {
+                L06Label(CheinCopy(zh: "当前审核状态：\(status)", en: "Current status: \(status)"), style: .footnote)
+            }
+            ForEach(Array(log.steps.enumerated()), id: \.offset) { _, step in
+                L06Label(Self.reviewStepLine(step), style: .footnote, color: CheinColor.textSecondary)
+            }
+            if log.status == nil && log.steps.isEmpty {
+                L06Label(CheinCopy(zh: "暂无审核记录", en: "No review record yet"), style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
+    }
+
+    /// The server's sentence on the Chinese page when a player may read it; else our own line.
+    nonisolated static func reviewFailureLine(_ reason: String?, retry: Bool) -> CheinCopy {
+        let own: CheinCopy = retry
+            ? CheinCopy(zh: "网络异常，审核记录没有加载", en: "Check your connection and try again.")
+            : CheinCopy(zh: "审核记录暂时无法读取", en: "This record can't be read.")
+        guard let sentence = CheinSafety.serverSentence(reason) else { return own }
+        return CheinCopy(zh: sentence, en: own.en)
+    }
+
+    nonisolated static func reviewStepLine(_ step: U3ChatLiveReviewLog.Step) -> CheinCopy {
+        let reason: String = step.reason.map { (text: String) -> String in "：" + text } ?? ""
+        let reasonEn: String = step.reason.map { (text: String) -> String in ": " + text } ?? ""
+        return CheinCopy(zh: step.time + " " + step.label + reason, en: step.time + " " + step.label + reasonEn)
+    }
+
     // MARK: - Message requests (12-26)
 
     /// 接受 or 删除 (拒绝) the message request of this chat. Only the server's code 200 says done; a refusal keeps its

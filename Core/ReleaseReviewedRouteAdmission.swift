@@ -132,6 +132,10 @@ public enum ReleaseReviewedRouteAdmission {
         // Body: `IMDMRequestDecision.request`, exactly (`conversationForms`).
         "POST /api/im/dm/request/accept",
         "POST /api/im/dm/request/decline",
+        // 12-26 requests (wish 2 of #1429): the review log of a review result card (ApiAuditController
+        // @RequestMapping("/api/audit") @GetMapping("/{taskId}/detail")). The server answers only the task's own submitter
+        // (403 otherwise). A GET with no body and no query (`bodylessReads`, `exactReads`), as `IMReviewAuditDetail` sends it.
+        "GET /api/audit/{}/detail",
     ]
 
     /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
@@ -140,6 +144,12 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/native/blacklist/list",
         "GET /api/native/blacklist/current",
         "GET /api/native/blacklist/receipt",
+        "GET /api/audit/{}/detail",
+    ].compactMap(ReleaseReviewedRouteAdmission.key))
+
+    /// 12-26 requests: reads that take no query at all.
+    static let exactReads: Set<String> = Set([
+        "GET /api/audit/{}/detail",
     ].compactMap(ReleaseReviewedRouteAdmission.key))
 
     /// Server #438 writes (`consumes = "application/json"`, `@RequestHeader("X-Audit-Log-Reason")`): the reason each route
@@ -315,6 +325,8 @@ public enum ReleaseReviewedRouteAdmission {
         if privacyAnalyticsBodyFits(entry, nil) != nil,
            request.httpBodyStream != nil || url.query != nil
             || (!(request.httpBody?.isEmpty ?? true) && request.value(forHTTPHeaderField: "Content-Type") != "application/json") { return false }
+        // 12-26 requests: a read without a query.
+        if exactReads.contains(entry), url.query != nil { return false }
         // 12-26 requests: the one-field `conversation_id` form, exactly.
         if conversationForms.contains(entry) {
             return signedInRoutes.contains(entry) && !relative.contains("..") && !relative.contains("//") && isConversationForm(request)
