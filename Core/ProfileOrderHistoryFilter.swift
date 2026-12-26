@@ -6,6 +6,9 @@ public struct ProfileOrderHistoryFacts: Decodable, Equatable {
     public let totalAmountIsZero: Bool
     public let hasRefundApplication: Bool
     public let firstSuccessfulScanAt: String?
+    /// Server `playStartedAt` (chengyin #991): a paid theme play started with one tap. It is the start of the newest run,
+    /// so only started or not is read from it, never a time to show, and no refund or cancel rule reads it.
+    public let playStarted: Bool
     public let start: String?
     public let end: String?
     /// Gap #28 (MP `utils/order-status.js`): `cmsActivity.cancelTime` (主办取消), `topicCompleted` (P-22 通关),
@@ -15,7 +18,7 @@ public struct ProfileOrderHistoryFacts: Decodable, Equatable {
     public let exploreProgress: ProfileOrderExploreProgress?
     public let serverNow: Date?
     private enum CodingKeys: String, CodingKey {
-        case totalAmount, refundApplication, firstSuccessfulScanAt, cmsActivity, cmsTopic, topicCompleted, exploreProgress, serverNow
+        case totalAmount, refundApplication, firstSuccessfulScanAt, playStartedAt, cmsActivity, cmsTopic, topicCompleted, exploreProgress, serverNow
     }
     private struct Owner: Decodable {
         let startDate: String?
@@ -52,6 +55,7 @@ public struct ProfileOrderHistoryFacts: Decodable, Equatable {
         } else {
             firstSuccessfulScanAt = nil
         }
+        playStarted = OrderLifecycleTime.date(try? c.decode(String.self, forKey: .playStartedAt)) != nil
         let owner = (try? c.decode(Owner.self, forKey: .cmsActivity)) ?? (try? c.decode(Owner.self, forKey: .cmsTopic))
         func present(_ text: String?) -> String? { text?.isEmpty == false ? text : nil }
         start = present(owner?.startDate) ?? present(owner?.startTime)
@@ -137,8 +141,8 @@ public extension ProfileOrder {
         if let end, current > end { return .completed }
         // 12. Not started.
         if let start, current < start { return .notStarted }
-        // 13. A paid pass never scanned is usable (可使用), not in progress.
-        if pass, !scanned { return .notStarted }
+        // 13. A paid pass never scanned and never started with one tap is usable (可使用), not in progress.
+        if pass, !scanned, !historyFacts.playStarted { return .notStarted }
         return .inProgress
     }
 
@@ -162,7 +166,7 @@ public extension ProfileOrder {
 
     /// Same key as not_started, with the source text 可使用. A future start stays 未开始.
     public func showsUnusedPass(now: Date = Date()) -> Bool {
-        guard isSelfPlayPass, OrderLifecycleTime.date(historyFacts.firstSuccessfulScanAt) == nil else { return false }
+        guard isSelfPlayPass, OrderLifecycleTime.date(historyFacts.firstSuccessfulScanAt) == nil, !historyFacts.playStarted else { return false }
         // U-033: the same clock as `historyState` (server read time first), so 可使用 / 未开始 never disagree.
         let current = historyFacts.serverNow ?? now
         if let start = OrderLifecycleTime.date(historyFacts.start), current < start { return false }

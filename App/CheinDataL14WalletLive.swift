@@ -298,13 +298,12 @@ final class L14WalletLive: L14WalletData {
         }
     }
 
-    /// The server's `ums_member_withdrawal.status` is 0 待审核, 1 审核通过, 2 审核失败 (balance returned), 3 已打款
-    /// (`UmsMemberWithdrawalServiceImpl.reviewWithdrawal` writes 1 or 2, `confirmPayout` 1 → 3). Core reads raw 1 as
-    /// `.succeeded` and 3 as `.unknown` (`WithdrawalHistoryRow.status(_:)`), so `.succeeded` is an approved request
-    /// whose money has not been paid yet: 处理中, never 已到账. A paid one stays 状态待确认 until Core reads 3.
+    /// The page's own code: 0 处理中, 1 已到账, 2 未成功, 3 状态待确认. Core reads the server's codes: approved but not paid is
+    /// `.processing`, only 已打款 is `.succeeded`.
     nonisolated static func withdrawalState(_ status: WithdrawalHistoryRow.Status) -> Int {
         switch status {
-        case .processing, .succeeded: return 0
+        case .processing: return 0
+        case .succeeded: return 1
         case .failed: return 2
         case .unknown: return 3
         }

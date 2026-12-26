@@ -37,6 +37,9 @@ final class ParticipationParityTests: XCTestCase {
         let started = pass + #","firstSuccessfulScanAt":"2026-12-24 18:00:00""#
         let running = try record(started + "}")
         XCTAssertEqual(running.listState(now: now), .inProgress); XCTAssertFalse(running.isUnusedPass(now: now))
+        let tapped = try record(pass + #","playStartedAt":"2026-12-24 18:00:00"}"#) // QA-584: started with one tap, no scan
+        XCTAssertEqual(tapped.listState(now: now), .inProgress); XCTAssertFalse(tapped.isUnusedPass(now: now))
+        XCTAssertEqual(tapped.participationStatus(now: now).state, .inProgress)
         XCTAssertEqual(try record(started + #","topicCompleted":true}"#).listState(now: now), .completed)
         XCTAssertEqual(try record(started + #","topicCompleted":null}"#).listState(now: now), .inProgress)
         XCTAssertEqual(try record(pass + #","serverNow":1900000000000}"#).listState(now: now), .completed) // past expiresAt by the server's clock

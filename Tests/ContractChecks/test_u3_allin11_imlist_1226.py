@@ -195,7 +195,7 @@ class TheLiveRowsDrawTheApprovedActions(unittest.TestCase):
 
     def test_delete_asks_first_and_has_no_undo_live(self):
         remove = body(self.src, "private func remove(")
-        self.assertIn('session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。"', remove)
+        self.assertIn('session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "对方再发消息时，会话和历史消息会重新显示。"', remove)
         live = remove[remove.index("if live {"): remove.index("collapse(key)\n            }")]
         self.assertIn("await writer.imListDelete(conversationID: id)", live)
         self.assertNotIn("offerUndo", live)

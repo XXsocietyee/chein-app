@@ -333,13 +333,12 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
     #expect(L13LiveMap.firstScan(old, zone: shanghai) == nil)
 }
 
-/// u3-allin11 orderwords: an approved withdrawal (server status 1, Core `.succeeded`) is not paid yet, so it reads
-/// 处理中 (0), never 已到账 (1); failed stays failed, anything Core cannot place stays unconfirmed (3), never done.
+/// u3-allin11 orderwords: an approved withdrawal (server status 1) is not paid yet, so it reads
+/// 处理中 (0); only 已打款 (server 3) is 已到账 (1); failed stays failed, anything Core cannot place stays unconfirmed (3), never done.
 @Test func anApprovedWithdrawalIsNotPaidOut() {
-    #expect(WithdrawalHistoryRow.status(1) == .succeeded)
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(0)) == 0)
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(1)) == 0)
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(2)) == 2)
-    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(3)) == 3)
+    #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(3)) == 1)
     #expect(L14WalletLive.withdrawalState(WithdrawalHistoryRow.status(nil)) == 3)
 }

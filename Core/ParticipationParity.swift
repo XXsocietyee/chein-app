@@ -5,6 +5,8 @@ import Foundation
 public struct ParticipationParityFacts: Equatable {
     public let activityCancelTime: String?
     public let firstSuccessfulScanAt: String?
+    /// Server `playStartedAt`: started with one tap. Only started or not, never a shown time.
+    public let playStarted: Bool
     public let selfPlayPass: Bool
     /// isFreeOrder: explicit zero totalAmount and payableAmount, and no non-zero point/WeChat payment.
     public let isFree: Bool
@@ -21,6 +23,7 @@ public struct ParticipationParityFacts: Equatable {
         } else {
             firstSuccessfulScanAt = moment(raw["firstSuccessfulScanAt"])
         }
+        playStarted = OrderLifecycleTime.date(ParticipationRecord.text(raw["playStartedAt"])) != nil
         selfPlayPass = Self.isSelfPlayPass(raw)
         func zero(_ value: PlayWireValue) -> Bool {
             switch value {
@@ -100,7 +103,7 @@ public extension ParticipationRecord {
         let end = OrderLifecycleTime.date(order.ownerEndDate) ?? start
         if let end, now > end { return plain(.completed) }
         if let start, now < start { return plain(.notStarted) }
-        if parity.selfPlayPass, OrderLifecycleTime.date(parity.firstSuccessfulScanAt) == nil {
+        if parity.selfPlayPass, OrderLifecycleTime.date(parity.firstSuccessfulScanAt) == nil, !parity.playStarted {
             return ParticipationStatus(state: .notStarted, activityCancelled: false, passReady: true)
         }
         return plain(.inProgress)

@@ -955,7 +955,9 @@ struct L13OrderDetailPage: View {
     @ViewBuilder
     private var footer: some View {
         switch status {
-        case .notStarted:
+        // MP `canRequestOrderRefund`: a play that is running keeps 申请退款 / 取消报名 while the server says refundable.
+        case .notStarted,
+             .inProgress where order.canRefund == true:
             // `R.cta(entry, glass)`: the glass 申请退款 / 取消报名 hugs its label on the leading side, 入场码 fills.
             bar {
                 // AX sizes: 申请退款 / 取消报名 above 入场码, so neither label breaks mid-word.

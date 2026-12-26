@@ -168,18 +168,15 @@ class WithdrawalDetailTime(unittest.TestCase):
 class WithdrawalState(unittest.TestCase):
     """(3) Server status 1 is 审核通过 (not paid), 3 is 已打款: an approved request never reads 已到账."""
 
-    def test_core_mapping_this_repair_relies_on(self):
+    def test_core_reads_only_a_paid_withdrawal_as_done(self):
         core = code_only(body_of(read(CORE_WITHDRAWAL), 'public static func status(_ raw: Int?)'))
-        # When Core reads 3 as paid (wish in the PR), `withdrawalState` must be revisited with it.
-        self.assertIn('case 1: return .succeeded', core)
-        self.assertNotIn('case 3:', core)
+        self.assertIn('case 0, 1: return .processing', core)
+        self.assertIn('case 3: return .succeeded', core)
 
-    def test_approved_is_processing(self):
+    def test_each_state_has_its_own_word(self):
         body = code_only(body_of(read(L14_LIVE), 'static func withdrawalState('))
-        self.assertIn('case .processing, .succeeded: return 0', body)
-        self.assertIn('case .failed: return 2', body)
-        self.assertIn('case .unknown: return 3', body)
-        self.assertNotIn('return 1', body)
+        for line in ['case .processing: return 0', 'case .succeeded: return 1', 'case .failed: return 2', 'case .unknown: return 3']:
+            self.assertIn(line, body)
         self.assertIn('let status: Int = Self.withdrawalState(row.status)', code_only(read(L14_LIVE)))
 
     def test_figures_hide_while_a_row_is_unconfirmed(self):

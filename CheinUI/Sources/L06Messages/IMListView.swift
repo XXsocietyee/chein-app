@@ -667,7 +667,7 @@ struct IMListView: View {
             return
         }
         if item.kind == .conv {
-            session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+            session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "对方再发消息时，会话和历史消息会重新显示。", en: "It comes back with its history when they message you again."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                 if live {
                     // Gone only after the server's answer, and without undo: the server has no way back.
                     write(key) { writer, id in await writer.imListDelete(conversationID: id) } done: {
