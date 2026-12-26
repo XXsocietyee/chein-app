@@ -68,6 +68,13 @@ final class LocaleDisplayTests: XCTestCase {
     }
 
     func testDistanceUsesMilesInTheUSAndKilometresInChina() throws {
+        #if os(Linux)
+        // The input guards and the Chinese walked total return before any Measurement formatting.
+        XCTAssertNil(LocaleDisplay.distance(meters: -1, locale: us))
+        XCTAssertNil(LocaleDisplay.distance(meters: .nan, locale: us))
+        XCTAssertEqual(LocaleDisplay.walkedKilometers(1.5, locale: zh), String(format: "%.1f km", locale: zh, 1.5))
+        throw XCTSkip("Measurement.FormatStyle is not in swift-corelibs-foundation; LocaleDisplay.distance/radius stop (preconditionFailure) on Linux")
+        #endif
         let us1600 = try XCTUnwrap(LocaleDisplay.distance(meters: 1609.344, locale: us))
         XCTAssertTrue(us1600.contains("mi"), us1600)
         let cn = try XCTUnwrap(LocaleDisplay.distance(meters: 1500, locale: zh))
@@ -86,6 +93,13 @@ final class LocaleDisplayTests: XCTestCase {
     }
 
     func testListsDurationsAndNames() throws {
+        #if os(Linux)
+        // Address joining and the duration input guard need no Darwin-only formatter.
+        XCTAssertNil(LocaleDisplay.duration(seconds: -1, locale: us))
+        XCTAssertEqual(LocaleDisplay.address(["上海市", "黄浦区", "南京东路1号"], locale: zh), "上海市黄浦区南京东路1号")
+        XCTAssertEqual(LocaleDisplay.address(["Shanghai", "Huangpu", nil, "1 Nanjing Rd E"], locale: us), "1 Nanjing Rd E, Huangpu, Shanghai")
+        throw XCTSkip("ListFormatter, DateComponentsFormatter and PersonNameComponents.FormatStyle are Darwin-only; LocaleDisplay stops (preconditionFailure) on Linux")
+        #endif
         XCTAssertEqual(LocaleDisplay.list(["Alice", "Bob", "Cara"], locale: us), "Alice, Bob, and Cara")
         XCTAssertEqual(LocaleDisplay.list(["Alice", " ", "Bob"], locale: us), "Alice and Bob")
         let duration = try XCTUnwrap(LocaleDisplay.duration(seconds: 3900, locale: us))

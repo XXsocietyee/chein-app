@@ -27,8 +27,9 @@ final class PayoutReceiverClientTests: XCTestCase {
         PayoutReceiverService(configuration: try APIConfiguration(baseURL: example),
                               transport: PayoutReceiverTransport(underlying: wire, payoutEnabled: { payout }))
     }
-    private func json(_ request: URLRequest) -> [String: AnyHashable]? {
-        request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: AnyHashable] }
+    /// Typed so it compares the same on Apple and Linux; see `ContractWireJSON`.
+    private func json(_ request: URLRequest) -> [String: ContractWireJSON]? {
+        ContractWireJSON.object(request)
     }
 
     // MARK: request shapes (TEST shapes curled from 8120, club 7001 owned by 9003, merchant 9002)

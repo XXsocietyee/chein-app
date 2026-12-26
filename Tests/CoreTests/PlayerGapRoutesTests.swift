@@ -14,6 +14,12 @@ import XCTest
         }
         var last: URLRequest { requests.last! }
         var lastJSON: [String: Any] { (try? JSONSerialization.jsonObject(with: last.httpBody ?? Data())) as? [String: Any] ?? [:] }
+        /// `pts` read with JSONDecoder. Linux JSONSerialization turns number texts over 17 characters into
+        /// NSDecimalNumber, whose Double is one ulp off; JSONDecoder reads the exact Double on every platform.
+        var lastPoints: [[Double]]? {
+            struct Body: Decodable { let pts: [[Double]] }
+            return (try? JSONDecoder().decode(Body.self, from: last.httpBody ?? Data()))?.pts
+        }
         var lastForm: String { String(data: last.httpBody ?? Data(), encoding: .utf8) ?? "" }
     }
     private let base = URL(string: "https://example.test/native")!
@@ -172,13 +178,13 @@ import XCTest
         XCTAssertTrue(firstTick)
         // O9: one coarse area (the newest point's 500 m cell centre), never the walked route.
         let area = CoarseArea.latest(of: points)
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], area.map { [[$0.centreLatitude, $0.centreLongitude]] })
+        XCTAssertEqual(stub.lastPoints, area.map { [[$0.centreLatitude, $0.centreLongitude]] })
         XCTAssertEqual(stub.lastJSON["done"] as? Int, 3)
         XCTAssertEqual(trail.teams.map(\.id), ["t1"])
         XCTAssertEqual(trail.teams.first?.initial, "F")
         let secondTick = await trail.tick(points: points, done: 3)
         XCTAssertTrue(secondTick)
-        XCTAssertEqual((stub.lastJSON["pts"] as? [[Double]])?.count, 0, "the same area is not sent twice")
+        XCTAssertEqual(stub.lastPoints?.count, 0, "the same area is not sent twice")
         // A stop is confirmed only by a data object whose share is not true.
         stub.replies["api/team/area/consent"] = ok(#"{"available":true,"share":false,"decided":false,"mutual":false,"expiresAt":null}"#)
         await trail.finish()
