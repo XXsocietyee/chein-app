@@ -209,11 +209,14 @@ struct L17Mark: View {
     let symbol: String
     /// Prototype picture (`assets/…` path); the symbol only shows when the picture is not bundled.
     var picture: String? = nil
+    /// Laid over the card: a row on a card needs it, or the tile can't be seen.
+    var tile: Color = .clear
 
     var body: some View {
         // No picture: the dark card with the symbol in ink2, never a light block on the black page.
         ZStack {
             CheinPaper.card
+            tile
             if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else {
