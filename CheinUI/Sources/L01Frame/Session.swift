@@ -435,6 +435,7 @@ final class L01Session: ObservableObject {
     /// data goes, and 我的 opens signed out. An expired sign-in takes `signInExpired()` instead. A hosted frame leaves
     /// this to the app's own frame.
     func signedOut() {
+        heldAccountID = nil
         closeSheets()
         menu = nil
         ask = nil
@@ -461,15 +462,31 @@ final class L01Session: ObservableObject {
         states["me"] = "signed-out"
     }
 
+    /// Whose pages stay open after an expired sign-in (`signInExpired`), until somebody signs in or the frame signs out.
+    private var heldAccountID: Int?
+
     /// The host's account changed. A signed-in account that became nil signs the frame out, or, when the app holds
     /// the open pages after an expiry (`pagesHeld`), only drops the account's own marks. A direct change to another
-    /// account (linking a phone number) drops the old account's likes, follows and reposts. Signing in and the
-    /// prototype's unbound account change nothing here.
+    /// account (linking a phone number) drops the old account's likes, follows and reposts. Signing in
+    /// changes nothing, except when another person signs in over held pages: those are the first person's, so they
+    /// close as on a sign-out and the new person's 我的 opens. The prototype's unbound account changes nothing here.
     func accountChanged(from old: L01AccountSource, to new: L01AccountSource, pagesHeld: Bool = false) {
         guard !hosted else { return }
         switch (old, new) {
-        case (.signedIn, .signedOut):
-            if pagesHeld { signInExpired() } else { signedOut() }
+        case (.signedIn(let before), .signedOut):
+            if pagesHeld {
+                heldAccountID = before.id
+                signInExpired()
+            } else {
+                signedOut()
+            }
+        case (.signedOut, .signedIn(let after)):
+            let owner = heldAccountID
+            heldAccountID = nil
+            guard let first = owner, first != after.id else { return }
+            outcome = nil
+            signedOut()
+            states["me"] = "normal"
         case (.signedIn(let before), .signedIn(let after)) where before.id != after.id:
             liked = []
             followed = []
