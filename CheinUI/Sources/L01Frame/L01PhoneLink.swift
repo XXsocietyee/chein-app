@@ -78,6 +78,7 @@ public struct L01PhoneLinkForm: View {
     private let sending: Bool
     private let linking: Bool
     private let sent: Bool
+    private let unconfirmed: Bool
     private let locked: Bool
     private let error: String?
     private let cooldown: Int
@@ -92,7 +93,7 @@ public struct L01PhoneLinkForm: View {
     public enum Answer: Sendable { case join, pay, contact, cancel }
 
     public init(
-        phone: Binding<String>, code: Binding<String>, sending: Bool, linking: Bool, sent: Bool, locked: Bool,
+        phone: Binding<String>, code: Binding<String>, sending: Bool, linking: Bool, sent: Bool, unconfirmed: Bool = false, locked: Bool,
         error: String?, cooldown: Int, inSheet: Bool, ask: L01PhoneLinkAsk?,
         send: @escaping () -> Void, submit: @escaping () -> Void, answer: @escaping (Answer) -> Void
     ) {
@@ -101,6 +102,7 @@ public struct L01PhoneLinkForm: View {
         self.sending = sending
         self.linking = linking
         self.sent = sent
+        self.unconfirmed = unconfirmed
         self.locked = locked
         self.error = error
         self.cooldown = cooldown
@@ -122,7 +124,7 @@ public struct L01PhoneLinkForm: View {
         L01SignInForm(
             link: L01PhoneLinkUse(inSheet: inSheet, locked: locked, cancel: { answer(.cancel) }),
             phone: phone, code: code, sending: sending, signingIn: linking, sent: sent,
-            error: error, cooldown: cooldown, send: send, submit: submit
+            unconfirmed: unconfirmed, error: error, cooldown: cooldown, send: send, submit: submit
         )
         .environmentObject(session)
         .alert(

@@ -411,6 +411,71 @@ private let masked = "138****8001"
         XCTAssertEqual(host.flow.resendRemaining(at: host.now), 0)
     }
 
+    /// The code can arrive although the answer was lost: the form takes it. A refusal or an offline phone sent nothing.
+    func testALostSendAnswerTakesTheCodeAndSaysNothingIsSent() async {
+        let cases: [(Error, Bool)] = [(URLError(.timedOut), true), (URLError(.networkConnectionLost), true), (APIError.httpStatus(502), true),
+                                      (APIError.httpStatus(426), false), (URLError(.notConnectedToInternet), false),
+                                      (APIError.businessCode(500), false), (AuthChannelError.smsDailyLimit, false)]
+        for (error, expected) in cases {
+            let host = LinkHost(); open(host)
+            host.service.sendError = error
+            await host.flow.sendCode(phone: phone)
+            XCTAssertEqual(host.flow.state.codeUnconfirmed, expected, "\(error)"); XCTAssertFalse(host.flow.state.codeSent)
+            XCTAssertEqual(host.service.sent.count, 1)
+            host.flow.phoneChanged("13800008002")
+            XCTAssertFalse(host.flow.state.codeUnconfirmed, "another number starts clean")
+        }
+    }
+
+    // MARK: every step has a way on and a way back
+
+    func testEveryPhoneLinkStepHasAWayOnAndBack() async throws {
+        let sends: [Error?] = [nil, URLError(.timedOut), URLError(.notConnectedToInternet), APIError.businessCode(500), AuthChannelError.smsDailyLimit]
+        for error in sends {
+            let host = LinkHost(); open(host)
+            host.service.sendError = error
+            await host.flow.sendCode(phone: phone)
+            let label = "send \(String(describing: error))", state = host.flow.state
+            XCTAssertFalse(state.isWorking, label); XCTAssertNil(state.outcome, label)
+            // On: the code, or another text at once or after the wait.
+            host.service.sendError = nil
+            if state.codeSent || state.codeUnconfirmed {
+                host.service.links = [.alreadyLinked]
+                await host.flow.link(phone: phone, code: "482913")
+                XCTAssertNotNil(host.flow.state.outcome, label)
+            } else {
+                host.now += AccountPhoneLinkFlow.resendSeconds
+                await host.flow.sendCode(phone: phone)
+                XCTAssertTrue(host.flow.state.codeSent, label)
+            }
+            // Back: 取消 leaves nothing behind.
+            open(host); host.flow.close()
+            XCTAssertNil(host.flow.state.issue, label); XCTAssertNil(host.flow.state.outcome, label); XCTAssertFalse(host.flow.state.codeSent, label)
+        }
+        let answers: [AccountPhoneLinkFailure] = [.wrongCode, .invalidPhone, .ticketExpired, .busy, .disabled, .rateLimited, .signInExpired, .network, .replyLost, .refused]
+        for failure in answers {
+            let host = LinkHost(); open(host)
+            host.service.links = [.failed(failure), .alreadyLinked]
+            await host.flow.link(phone: phone, code: "482913")
+            XCTAssertFalse(host.flow.state.isWorking, "\(failure)"); XCTAssertFalse(host.flow.holdsCredential, "\(failure)")
+            if host.flow.state.outcome == nil {
+                XCTAssertNotNil(host.flow.state.issue, "\(failure)")
+                host.flow.codeChanged()
+                XCTAssertNil(host.flow.state.issue, "\(failure)")
+                await host.flow.link(phone: phone, code: "482914")
+                XCTAssertEqual(host.flow.state.outcome, .linked(maskedPhone: masked, memberChanged: false), "\(failure)")
+            }
+        }
+        // The question closes with either answer.
+        let host = LinkHost(); open(host)
+        host.service.links = [.confirmNeeded(try ticket()), .confirmNeeded(try ticket())]
+        await host.flow.link(phone: phone, code: "482913"); XCTAssertNotNil(host.flow.state.question)
+        host.flow.close(); XCTAssertNil(host.flow.state.question)
+        open(host); host.service.confirms = [.failed(.network)]
+        await host.flow.link(phone: phone, code: "482913"); await host.flow.join()
+        XCTAssertNil(host.flow.state.question); XCTAssertFalse(host.flow.state.isWorking)
+    }
+
     func testClosingWhileLinkingStillSavesTheNewSession() async {
         let host = LinkHost(); open(host)
         host.service.links = [.linked(LoginResult(token: "new-token", account: member(42)))]
