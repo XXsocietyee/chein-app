@@ -48,7 +48,9 @@ import UIKit
             }
             // Every way in from outside sets `open` (links, notification taps, controls): the page never comes up behind a sheet.
             .onChange(of: open?.id) { _, request in
-                if request != nil { NativeSessionLinkSheets.clear() }
+                guard request != nil else { return }
+                dropWaiting() // links-1226: the newer page wins over a link that still waits.
+                NativeSessionLinkSheets.clear()
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
@@ -117,9 +119,11 @@ import UIKit
         }
     }
 
+    /// Drops a link that waits for the account or for its order.
     private func dropWaiting() {
-        guard let id = waiting else { return }
+        guard let id = waiting ?? lookingUp else { return }
         waiting = nil
+        lookingUp = nil
         if session.nativeEntry?.id == id { session.dismissNativeEntry() }
     }
 

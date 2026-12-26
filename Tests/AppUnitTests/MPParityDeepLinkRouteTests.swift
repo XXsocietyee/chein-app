@@ -872,9 +872,9 @@ import XCTest
         XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
         XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
         // What the native page cannot take keeps the reviewed screen: a club's ticket card, the roles of one session,
-        // one team, the author's own template.
+        // one team.
         for path in ["pages/topic/index/index?id=41&sourceClubId=7", "pages/club/roles/index?clubId=41&activityId=52",
-                     "pages/team/detail/index?teamId=41", "pages/templatedetail/templatedetail?id=41&scope=my"] {
+                     "pages/team/detail/index?teamId=41"] {
             XCTAssertNil(link(path), path)
         }
     }

@@ -83,6 +83,11 @@ class WaitingLinkTests(unittest.TestCase):
         # The account of another person never gets it: the session drops the entry itself.
         self.assertIn('if oldAccount != nil, oldAccount != account?.id { dismissNativeEntry() }', read('App/AppSession.swift'))
 
+    def test_a_newer_page_wins_over_a_link_that_waits(self):
+        opened = block(read(INTAKE), '.onChange(of: open?.id) { _, request in', '\n            }\n')
+        self.assertLess(opened.index('dropWaiting()'), opened.index('NativeSessionLinkSheets.clear()'))
+        self.assertIn('guard let id = waiting ?? lookingUp else { return }', read(INTAKE))
+
     def test_a_ticket_link_waits_for_the_saved_sign_in(self):
         intake = read(INTAKE)
         take = block(intake, 'private func takeDeepLink() {', '\n    }\n')
