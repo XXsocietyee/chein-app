@@ -113,6 +113,7 @@ enum L12Data {
     }
     static var shareURL: String? { CheinShareLink.link() }
 
+#if DEBUG
     static let products: [L12Product] = [
         L12Product(
             id: "m1",
@@ -179,36 +180,65 @@ enum L12Data {
             readyCopy: L12Copy.readyOne
         )
     ]
-
+#else
+    /// Release draws no sample: a live reader is registered at launch, and without one the lists stay empty.
+    static let products: [L12Product] = []
+#endif
     static func product(_ id: String?) -> L12Product {
-        products.first { $0.id == id } ?? products[0]
+        products.first { $0.id == id } ?? products.first ?? blankProduct
     }
 
+    /// Stands in only when no sample exists (Release without a live reader): nothing named, priced or held.
+    static let blankProduct = L12Product(
+        id: "", kind: blank, city: blank, name: blank, validity: blank, cover: 0, seats: nil, seatsArePeople: false,
+        price: "", points: nil, topics: [], canGift: false, footer: blank, place: blank, pointsCopy: nil, payCopy: blank,
+        shortPoints: nil, needCopy: nil, readyCopy: blank
+    )
+
+    static let blank = CheinCopy(zh: "", en: "")
+
+#if DEBUG
     static let orders: [L12OrderRow] = [
         L12OrderRow(id: "paid", name: L12Copy.memberName, status: L12Copy.purchasedNote, amount: "¥19.90", date: L12Copy.dec2, pageState: "normal"),
         L12OrderRow(id: "pending", name: L12Copy.nightPass, status: L12Copy.awaitingPay, amount: "¥99.00", date: L12Copy.dec10, pageState: "pending"),
         L12OrderRow(id: "refunding", name: L12Copy.riverside, status: L12Copy.refundReview, amount: "¥69.00", date: L12Copy.nov28, pageState: "refunding"),
         L12OrderRow(id: "refunded", name: L12Copy.hunterTeam, status: L12Copy.refunded, amount: "¥268.00", date: L12Copy.nov3, pageState: "refunded")
     ]
-
+#else
+    /// Release draws no sample: a live reader is registered at launch, and without one the lists stay empty.
+    static let orders: [L12OrderRow] = []
+#endif
+#if DEBUG
     static let themes: [L12Theme] = [
         L12Theme(id: "lib-1", topicID: "t1", title: L12Copy.bundPlan, city: L12Copy.shanghai, kind: 1, free: true, detail: L12Copy.nodesFive, tags: [L12Copy.orienteering], img: "fe-night.jpg"),
         L12Theme(id: "lib-2", topicID: "t2", title: L12Copy.creekFilm, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.shotsFour, tags: [L12Copy.freeExplore], img: "shanghai-slice.jpg"),
         L12Theme(id: "lib-3", topicID: "t3", title: L12Copy.heat, city: L12Copy.shanghai, kind: 1, free: false, detail: L12Copy.escapeSix, tags: [L12Copy.orienteering], img: "heat-escape.jpg"),
         L12Theme(id: "lib-4", topicID: "t1", title: L12Copy.streetFood, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.foodFour, tags: [L12Copy.freeExplore], img: "flavor-tour.jpg")
     ]
-
+#else
+    /// Release draws no sample: a live reader is registered at launch, and without one the lists stay empty.
+    static let themes: [L12Theme] = []
+#endif
     /// proto ticketing-a/participation.js `records` (c96 · c-peak · c-ark): all three finished, so 未开始 and 进行中
     /// are empty filters.
+#if DEBUG
     static let records: [L12Record] = [
         L12Record(id: "c96", activityID: "a1", name: L12Copy.xmasName, shortName: L12Copy.xmasName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.jan3, type: L12Copy.orienteering, address: L12Copy.jakcAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/cover-9914601.jpg", stops: L12Copy.xmasStops),
         L12Record(id: "c-peak", activityID: "a1", name: L12Copy.peakName, shortName: L12Copy.peakName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.noDate, type: L12Copy.orienteering, address: L12Copy.nanjingAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/xm-sh-peninsula.jpg"),
         L12Record(id: "c-ark", activityID: "a1", name: L12Copy.arkName, shortName: L12Copy.arkName, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.noDate, type: L12Copy.orienteering, address: L12Copy.tilanqiaoAddress, verify: L12Copy.redeemed, voucher: true, img: "gameplay/xm-sh.jpg")
     ]
-
+#else
+    /// Release draws no sample: a live reader is registered at launch, and without one the lists stay empty.
+    static let records: [L12Record] = []
+#endif
     static func record(_ id: String?) -> L12Record {
-        records.first { $0.id == id } ?? records[0]
+        records.first { $0.id == id } ?? records.first ?? blankRecord
     }
+
+    static let blankRecord = L12Record(
+        id: "", activityID: "", name: blank, shortName: blank, status: blank, tone: .neutral, tab: 0, date: blank,
+        type: blank, address: blank, verify: nil, voucher: false, img: ""
+    )
 
     /// 复制链接 is left out while no share base is configured.
     static var shareActions: [L12ShareAction] {

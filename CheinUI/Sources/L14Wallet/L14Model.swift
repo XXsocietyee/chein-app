@@ -149,6 +149,7 @@ enum L14Fixture {
     static let fallbackNumber = "26312000000041183572"
     static let supportName = "城瘾客服"
 
+#if DEBUG
     static let titles: [L14Title] = [
         L14Title(id: "h1", kind: .company, nameZH: L14Copy.companyName.zh, nameEN: L14Copy.companyName.en, masked: "9131********2X3X", isDefault: true),
         L14Title(id: "h2", kind: .personal, nameZH: L14Copy.explorer.zh, nameEN: L14Copy.explorer.en, masked: nil, isDefault: false)
@@ -208,6 +209,16 @@ enum L14Fixture {
         L14Withdrawal(id: "x5", time: "2026-10-15 10:02", amount: 260, status: 1),
         L14Withdrawal(id: "x6", time: "2026-09-30 21:47", amount: 150, status: 1)
     ]
+#else
+    /// Release draws no sample: a live provider is registered at launch, and without one the pages stay empty.
+    static let titles: [L14Title] = []
+    static let invoices: [L14Invoice] = []
+    static let applyGroups: [L14ApplyGroup] = []
+    static let recentPoints: [L14PointGroup] = []
+    static let olderPoints = L14PointGroup(id: "older", month: CheinCopy(zh: "", en: ""), rows: [])
+    static let withdrawals: [L14Withdrawal] = []
+    static let olderWithdrawals: [L14Withdrawal] = []
+#endif
 
     static let withdrawable = 320.0
     static let pendingSettlement = 128.5
@@ -277,6 +288,9 @@ final class L14Session: ObservableObject {
     @Published var didOpenCS = false
     /// Prototype `data-busy` waits 900ms, then applies the outcome.
     @Published var busyKey: String?
+    /// Live writes still waiting for their answer, as "cancel:<id>" / "delete:<id>". The same write for the same
+    /// id is never sent a second time while one runs (a second 撤回 or 删除 confirm sends nothing).
+    var writesInFlight: Set<String> = []
     /// True for the copy drawn under an edge swipe. It never starts timers or opens layers.
     var isPeek = false
 
@@ -677,7 +691,7 @@ final class L14Session: ObservableObject {
     func detailInvoice() -> L14Invoice? {
         if let liveDetail, liveDetail.id == route.invoiceID { return liveDetail }
         if live != nil { return nil }
-        return invoices.first { $0.id == route.invoiceID } ?? invoices.first ?? L14Fixture.invoices[0]
+        return invoices.first { $0.id == route.invoiceID } ?? invoices.first ?? L14Fixture.invoices.first
     }
 
     /// 驳回原因: the server's reason; live without one the row is not shown. Samples keep the prototype's line.
@@ -987,7 +1001,7 @@ final class L14Session: ObservableObject {
         }
         if live != nil { return nil }
         let all = L14Fixture.withdrawals + L14Fixture.olderWithdrawals
-        return all.first { $0.id == pickedWithdrawID } ?? L14Fixture.withdrawals[0]
+        return all.first { $0.id == pickedWithdrawID } ?? L14Fixture.withdrawals.first
     }
 
     func withdrawStatus(_ status: Int) -> (CheinCopy, L14Tone) {
