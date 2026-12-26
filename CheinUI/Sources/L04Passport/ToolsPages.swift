@@ -1102,14 +1102,14 @@ struct GoalsPage: View {
 
     private var fab: some View {
         L04Hit(haptic: .light) {
-            formOwner = me?.nickname
             // The goals could not be read after the sign-in: the form that waits for them opens, not an empty one.
-            if keepsForm && mode == "error" {
-                keepsForm = false
+            let waits = keepsForm && mode == "error" && L04GoalForm.sameOwner(formOwner, me?.nickname)
+            keepsForm = false
+            formOwner = me?.nickname
+            if waits {
                 mode = "creating"
                 return
             }
-            keepsForm = false
             routesMetric = true
             target = 5
             period = 1
