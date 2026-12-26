@@ -131,7 +131,9 @@ struct L05Back: View {
 struct L05BarAction {
     let symbol: String
     let label: CheinCopy
-    let action: () -> Void
+    /// A link of the server: the button is the system share of it, and `action` is not used.
+    var share: URL? = nil
+    var action: () -> Void = {}
 }
 
 struct L05Screen<Content: View>: View {
@@ -144,6 +146,23 @@ struct L05Screen<Content: View>: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var cheinPushedPage
+
+    @ViewBuilder
+    private func barButton(_ item: L05BarAction) -> some View {
+        if let link = item.share {
+            ShareLink(item: link) { barGlyph(item.symbol) }
+        } else {
+            L05HitButton(haptic: .light, action: item.action) { barGlyph(item.symbol) }
+        }
+    }
+
+    private func barGlyph(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
+    }
 
     private var showsTitle: Bool { !hidesNav && (showsLargeTitle || !overImage) }
     /// No toolbar item at all where the system back shows: an empty item can still draw a glass plate.
@@ -168,14 +187,8 @@ struct L05Screen<Content: View>: View {
                 }
                 if !hidesNav, let trailing {
                     ToolbarItem(placement: .primaryAction) {
-                        L05HitButton(haptic: .light, action: trailing.action) {
-                            Image(systemName: trailing.symbol)
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(Text(trailing.label.text(lang)))
+                        barButton(trailing)
+                            .accessibilityLabel(Text(trailing.label.text(lang)))
                     }
                 }
             }

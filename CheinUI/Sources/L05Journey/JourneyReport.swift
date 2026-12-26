@@ -278,7 +278,7 @@ struct JourneyReportPage: View {
             showsLargeTitle: false,
             overImage: hero != nil && !pastHero,
             // Live: 分享 in the bar (below) and at the bottom share the server's link; the sample share sheet is not used.
-            trailing: blocked || isLive ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
+            trailing: barAction
         ) {
             ScrollView {
                 VStack(spacing: 0) {
@@ -320,7 +320,6 @@ struct JourneyReportPage: View {
                 // with nothing behind it (journey-report@play-modules): the reference's dark fade under the bar.
                 if hero != nil && !blocked { JourneyReportTopFade() }
             }
-            .toolbar { barShareItem }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Live and finished without a share link and without a settle: no empty bar. A run of an activity
                 // without a topic has no share link, and its 结算 still opens.
@@ -764,20 +763,11 @@ struct JourneyReportPage: View {
     /// 分享 in the bar, as the approved page: the server's link of the shown report, else no button.
     private var barShare: URL? { isLive && !blocked ? report?.shareURL : nil }
 
-    @ToolbarContentBuilder
-    private var barShareItem: some ToolbarContent {
-        if let url = barShare {
-            ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: url) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
-            }
-        }
+    /// The bar's 分享: live a system share, on the sample page its sheet; none over a state without a report.
+    private var barAction: L05BarAction? {
+        let share = CheinCopy(zh: "分享", en: "Share")
+        if isLive { return barShare.map { L05BarAction(symbol: "square.and.arrow.up", label: share, share: $0) } }
+        return blocked ? nil : L05BarAction(symbol: "square.and.arrow.up", label: share, action: presentShare)
     }
 
     private var settleAsk: JourneySettleAsk? {
