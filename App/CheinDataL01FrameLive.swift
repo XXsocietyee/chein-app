@@ -10,7 +10,7 @@ import L01Frame
 /// (RoamMonthlyRecapView). Reads only; no new endpoints, no writes. Errors map to a generic failed state — server
 /// messages, tokens and ids other than the public object id never reach the lane.
 @MainActor
-final class L01FrameLive: L01FrameData {
+final class L01FrameLive: L01FrameData, L01PostFeedData {
     private weak var session: AppSession?
 
     init(session: AppSession) {
@@ -113,6 +113,86 @@ final class L01FrameLive: L01FrameData {
             mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
             liked: post.isLiked == 1
         )
+    }
+
+    // MARK: 帖文 pages
+
+    /// The merged 帖文 feed of `l01FeedPage` (MP pages/talent/list): its lanes and their cursors, for one account.
+    private var feedLanes = L01FeedLanes(club: false)
+    private var feedCommunityCursor: SquareCursor?
+    private var feedOwner: Int?
+    private var feedGeneration = 0
+
+    /// One page of a lane: rows newest first, whether the server has more, and the cursor of the next page.
+    private enum FeedLaneRead {
+        case rows([L01FeedRow], hasMore: Bool)
+        case failed(Error)
+    }
+
+    /// The community lane: `squareFeed` LATEST (the rewrite of MP `api/creativesquare/list`), from `feedCommunityCursor`.
+    private func readCommunityLane(_ session: AppSession, viewer: Int?) async -> FeedLaneRead {
+        let page: SquareFeedPage
+        do {
+            page = try await session.squareReader.squareFeed(query: SquareQuery(mode: .latest), cursor: feedCommunityCursor)
+        } catch {
+            return .failed(error)
+        }
+        let rows: [L01FeedRow] = page.items
+            .filter { !$0.showsSelfOnlyRejection }
+            .map { L01FrameLive.feedRow($0, viewer: viewer) }
+        // A page without a cursor cannot be followed: it is the last one.
+        if page.nextCursor != nil { feedCommunityCursor = page.nextCursor }
+        return .rows(rows, hasMore: page.hasMore && page.nextCursor != nil)
+    }
+
+    private static func feedRow(_ post: SquarePost, viewer: Int?) -> L01FeedRow {
+        L01FeedRow(post: livePost(post, viewer: viewer))
+    }
+
+    private func readLane(_ lane: L01FeedLanes.Lane, session: AppSession, viewer: Int?) async -> FeedLaneRead {
+        switch lane {
+        case .community: return await readCommunityLane(session, viewer: viewer)
+        case .club: return .rows([], hasMore: false)
+        }
+    }
+
+    func l01FeedPage(more: Bool) async -> CheinLoad<L01FeedPage> {
+        guard let session else { return .failed(message: "") }
+        guard session.squareReader.isConfigured else { return .failed(message: "") }
+        let viewer: Int? = session.account?.id
+        if !more || feedOwner != viewer {
+            feedGeneration += 1
+            feedLanes = L01FeedLanes(club: false)
+            feedCommunityCursor = nil
+            feedOwner = viewer
+        } else if !feedLanes.hasMore {
+            return .loaded(L01FeedPage(rows: [], hasMore: false))
+        }
+        let generation: Int = feedGeneration
+        var taken: [L01FeedRow] = []
+        // A lane that answers pages without new rows ends after a few reads instead of reading for ever.
+        var rounds = 0
+        while taken.count < L01FeedLanes.pageSize, rounds < 4 {
+            rounds += 1
+            for lane in feedLanes.lanesToFill {
+                let read: FeedLaneRead = await readLane(lane, session: session, viewer: viewer)
+                // A newer first page started meanwhile: this answer belongs to a list that is gone.
+                guard generation == feedGeneration else { return .failed(message: "") }
+                switch read {
+                case .rows(let rows, let hasMore):
+                    feedLanes.fill(lane, rows: rows, hasMore: hasMore)
+                case .failed(let error):
+                    // Rows already taken from the buffers are shown; the failed lane keeps its cursor for the next try.
+                    if !taken.isEmpty { return .loaded(L01FeedPage(rows: taken, hasMore: true)) }
+                    let refused: Bool = session.account == nil && Self.needsSignIn(error)
+                    return .failed(message: refused ? L01LiveFail.signedOut : "")
+                }
+            }
+            taken += feedLanes.take(L01FeedLanes.pageSize - taken.count)
+            if feedLanes.lanesToFill.isEmpty { break }
+        }
+        if !more && taken.isEmpty && !feedLanes.hasMore { return .empty }
+        return .loaded(L01FeedPage(rows: taken, hasMore: feedLanes.hasMore))
     }
 
     /// 主页 › 帖文 (decision 7, 12-24): the same reader as 个人主页's own posts (`L15AccountProfileLive.selfPosts`,

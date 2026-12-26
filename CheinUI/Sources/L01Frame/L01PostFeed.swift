@@ -120,6 +120,15 @@ struct PostFeedPage: View {
     @State private var live: CheinLoad<[L01LivePost]>? = L01Live.provider == nil ? nil : .loading
     @State private var reloads = 0
     @State private var reloading = false
+    /// The rows behind `live`, in the same order (MP talent/list `feed`): what a card needs beyond the post.
+    @State private var feedRows: [L01FeedRow] = []
+    /// MP `_feedHasMore`: the server has older rows; the end of the list reads them.
+    @State private var hasMore = false
+    @State private var loadingMore = false
+    /// A failed next page keeps the rows and offers 重试 at the end of the list.
+    @State private var moreFailed = false
+    /// A first page read again (pull, account change) makes an older next-page answer stale.
+    @State private var generation = 0
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
@@ -146,8 +155,14 @@ struct PostFeedPage: View {
     }
 
     static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
+        card(L01FeedRow(post: post))
+    }
+
+    /// A community row keeps `live-<post id>`; a club row is `live-club-<id>`, so the two never share a card.
+    static func card(_ row: L01FeedRow) -> L01Fixtures.FeedCard {
+        let post: L01LivePost = row.post
         var card = L01Fixtures.FeedCard(
-            id: "live-" + post.id,
+            id: "live-" + row.id,
             name: post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author),
             follow: nil,
             topic: post.topic.map { CheinCopy(zh: $0, en: $0) },
@@ -182,15 +197,90 @@ struct PostFeedPage: View {
         case .loaded, .empty: reloading = true
         case nil, .loading, .failed: live = .loading
         }
-        let result = await provider.l01Posts()
-        // Cancelled (page left): nothing to say.
-        guard !Task.isCancelled else { return true }
+        generation += 1
+        let ticket: Int = generation
+        let rows: CheinLoad<[L01FeedRow]>
+        var more = false
+        if let paging = provider as? L01PostFeedData {
+            let answer: CheinLoad<L01FeedPage> = await paging.l01FeedPage(more: false)
+            rows = Self.firstRows(answer)
+            if case .loaded(let page) = answer { more = page.hasMore }
+        } else {
+            rows = Self.rows(await provider.l01Posts())
+        }
+        // Cancelled (page left) or overtaken by a newer read: nothing to say.
+        guard !Task.isCancelled, ticket == generation else { return true }
         reloading = false
+        let result: CheinLoad<[L01LivePost]> = Self.posts(rows)
         if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
         live = result
+        if case .loaded(let shown) = rows { feedRows = shown } else { feedRows = [] }
+        hasMore = more
+        loadingMore = false
+        moreFailed = false
         switch result {
         case .loaded, .empty: return true
         case .loading, .failed: return false
+        }
+    }
+
+    static func rows(_ load: CheinLoad<[L01LivePost]>) -> CheinLoad<[L01FeedRow]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let posts): return posts.isEmpty ? .empty : .loaded(posts.map { L01FeedRow(post: $0) })
+        }
+    }
+
+    static func firstRows(_ load: CheinLoad<L01FeedPage>) -> CheinLoad<[L01FeedRow]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let page): return page.rows.isEmpty ? .empty : .loaded(page.rows)
+        }
+    }
+
+    static func posts(_ load: CheinLoad<[L01FeedRow]>) -> CheinLoad<[L01LivePost]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows): return .loaded(rows.map(\.post))
+        }
+    }
+
+    /// The rows of a next page that are not on screen yet (a row never shows twice).
+    static func appending(_ page: [L01FeedRow], to shown: [L01FeedRow]) -> [L01FeedRow] {
+        var known: Set<String> = Set(shown.map(\.id))
+        var out: [L01FeedRow] = shown
+        for row in page where known.insert(row.id).inserted {
+            out.append(row)
+        }
+        return out
+    }
+
+    /// The end of the list: the next page (MP `onReachBottom` → `loadMoreFeed`). One read at a time; an answer that
+    /// comes after a newer first page is dropped. A failure keeps the rows and offers 重试.
+    private func loadMore() async {
+        guard hasMore, !loadingMore, !reloading, let paging = L01Live.provider as? L01PostFeedData else { return }
+        guard case .loaded? = live else { return }
+        let ticket: Int = generation
+        loadingMore = true
+        moreFailed = false
+        let answer: CheinLoad<L01FeedPage> = await paging.l01FeedPage(more: true)
+        guard ticket == generation else { return }
+        loadingMore = false
+        switch answer {
+        case .loaded(let page):
+            feedRows = Self.appending(page.rows, to: feedRows)
+            live = .loaded(feedRows.map(\.post))
+            hasMore = page.hasMore
+        case .empty:
+            hasMore = false
+        case .failed, .loading:
+            moreFailed = true
         }
     }
 
@@ -289,8 +379,8 @@ struct PostFeedPage: View {
     private var feed: some View {
         // Local drafts and sample posts have no verified account ownership.
         let cards: [L01Fixtures.FeedCard]
-        if case .loaded(let posts)? = live {
-            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
+        if case .loaded? = live {
+            cards = feedRows.map { PostFeedPage.card($0) }.filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
         } else if source == .preview {
             cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
         } else if CheinData.samplesAllowed {
@@ -309,7 +399,41 @@ struct PostFeedPage: View {
                 if index < cards.count - 1 { L01ClubsHairline() }
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
+            if live != nil && (hasMore || moreFailed) { moreFooter }
             Color.clear.frame(height: CheinSpace.titleToContent)
+        }
+    }
+
+    /// The end of a list with older rows: a small spinner that reads the next page while it is on screen (again after
+    /// every page, as long as it stays visible), or after a failed page one line and 重试.
+    @ViewBuilder
+    private var moreFooter: some View {
+        if moreFailed {
+            HStack(spacing: CheinRadius.xs) {
+                L01Text(CheinCopy(zh: "加载失败", en: "Couldn't load more"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                Button {
+                    session.consumeTap { Task { await loadMore() } }
+                } label: {
+                    L01Text(CheinCopy(zh: "重试", en: "Retry"))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01PressStyle(scale: 0.95))
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction { Task { await loadMore() } }
+        } else {
+            ProgressView()
+                .controlSize(.small)
+                .tint(CheinColor.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载更多帖文", en: "Loading more posts").text(lang)))
+                .task(id: feedRows.count) { await loadMore() }
         }
     }
 
@@ -1576,4 +1700,123 @@ private struct L01FeedViewer: View {
         return nil
         #endif
     }
+}
+
+// MARK: - 帖文 rows and pages (MP pages/talent/list: club posts and community posts, 20 at a time)
+
+/// One row of the 帖文 feed. A club post and a community post may carry the same number, so `id` keeps them apart.
+public struct L01FeedRow: Sendable, Equatable, Identifiable {
+    public let post: L01LivePost
+    /// The club of a club post (MP `source: 'club'`); nil for a community post.
+    public let clubID: Int?
+    /// A repost entry of a club post (MP `itemType: 'repost'`): its own row id; `post` is the original.
+    public let repostID: Int?
+    /// The theme the post refers to (MP `sportTopicId`), its name and cover; nil when the server sent none.
+    public let topicID: Int?
+    public let topicTitle: String?
+    public let topicCover: String?
+    /// MP `isFollowTheUser`: false shows the 「+」 badge; nil when the server did not say.
+    public let followsAuthor: Bool?
+    /// The viewer reposted this club post (MP `viewerReposted`).
+    public let reposted: Bool
+    /// The time the lanes are merged by (publish time, or the repost time of a repost entry), as the server sent it.
+    public let sortTime: String
+
+    public init(post: L01LivePost, clubID: Int? = nil, repostID: Int? = nil, topicID: Int? = nil, topicTitle: String? = nil,
+                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil) {
+        self.post = post
+        self.clubID = clubID.flatMap { $0 > 0 ? $0 : nil }
+        self.repostID = repostID.flatMap { $0 > 0 ? $0 : nil }
+        self.topicID = topicID.flatMap { $0 > 0 ? $0 : nil }
+        self.topicTitle = topicTitle
+        self.topicCover = topicCover
+        self.followsAuthor = followsAuthor
+        self.reposted = reposted
+        self.sortTime = sortTime ?? post.createTime
+    }
+
+    public var id: String {
+        guard clubID != nil else { return post.id }
+        if let repostID { return "club-r\(repostID)" }
+        return "club-" + post.id
+    }
+}
+
+public struct L01FeedPage: Sendable, Equatable {
+    public let rows: [L01FeedRow]
+    public let hasMore: Bool
+
+    public init(rows: [L01FeedRow], hasMore: Bool) {
+        self.rows = rows
+        self.hasMore = hasMore
+    }
+}
+
+/// The two lanes of the 帖文 feed, as MP `utils/discover-feed.js` `createFeedMerger` merges them: each lane is read a
+/// page at a time into its own buffer; rows leave newest first; a lane that is empty but has more is read before the
+/// next row leaves, so an older row never stands above a newer one. A row id already given is never given again.
+public struct L01FeedLanes: Sendable, Equatable {
+    public enum Lane: Int, Sendable, CaseIterable {
+        case club = 0
+        case community = 1
+    }
+
+    public static let pageSize: Int = 20
+    private var buffers: [[L01FeedRow]] = [[], []]
+    private var more: [Bool]
+    private var seen: Set<String> = []
+
+    /// `club: false` (a guest, or no club read in this market): only the community lane.
+    public init(club: Bool) {
+        more = [club, true]
+    }
+
+    public var lanesToFill: [Lane] {
+        Lane.allCases.filter { buffers[$0.rawValue].isEmpty && more[$0.rawValue] }
+    }
+
+    public var hasMore: Bool {
+        Lane.allCases.contains { !buffers[$0.rawValue].isEmpty || more[$0.rawValue] }
+    }
+
+    /// A page of one lane came back. An empty page ends that lane (MP: `hasMore && rows.length`).
+    public mutating func fill(_ lane: Lane, rows: [L01FeedRow], hasMore: Bool) {
+        var fresh: [L01FeedRow] = []
+        for row in rows where seen.insert(row.id).inserted {
+            fresh.append(row)
+        }
+        buffers[lane.rawValue] += fresh
+        more[lane.rawValue] = hasMore && !rows.isEmpty
+    }
+
+    /// Up to `limit` rows, newest first; fewer when a lane must be read first (`lanesToFill`).
+    public mutating func take(_ limit: Int) -> [L01FeedRow] {
+        var out: [L01FeedRow] = []
+        while out.count < limit, lanesToFill.isEmpty {
+            var best: Int?
+            for index in buffers.indices where !buffers[index].isEmpty {
+                if let current = best {
+                    if Self.order(buffers[index][0]) > Self.order(buffers[current][0]) { best = index }
+                } else {
+                    best = index
+                }
+            }
+            guard let pick = best else { break }
+            out.append(buffers[pick].removeFirst())
+        }
+        return out
+    }
+
+    /// "yyyy-MM-dd HH:mm:ss" and "yyyy-MM-ddTHH:mm:ss" compare as the same time.
+    static func order(_ row: L01FeedRow) -> String {
+        String(row.sortTime.replacingOccurrences(of: "T", with: " ").prefix(19))
+    }
+}
+
+/// 帖文 with next pages and both lanes. A provider without it keeps the first page of `l01Posts()`.
+@MainActor
+public protocol L01PostFeedData: AnyObject {
+    /// `more: false` reads the first page again and forgets the older pages; `more: true` gives the rows after the
+    /// ones already given, never one of them again. `.failed(L01LiveFail.signedOut)` when the server refuses a guest.
+    func l01FeedPage(more: Bool) async -> CheinLoad<L01FeedPage>
 }
