@@ -172,3 +172,7 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - What it does: host-parity-shots stops opening pages at a time budget (Intel 200 of 330 min, macos-26 70 of 100); pages not opened are listed as "not taken: time", get no verdict and do not fail the blank gate; cheinui-compile gives the Intel pack step 150 min and fails a ui/batch-* run that uploaded no simulator app.
 - Question: a run that ran out of time now ends green for the pages it never shot (a warning and the summary list them). The lead decides whether that is acceptable for the pinned states.
 - Tests: Tests/ContractChecks/test_check_blank_time_budget.py and test_ci_shot_budget_and_sim_app.py pass (12 tests).
+
+## Python checks naming the changed files (1608–1613, on head and on eb92ed707)
+- 1608 (13 files) and 1612 (25 files): same failures on head and base (1608: two in test_k40_ada_behaviour; 1612: six in links/roam tests), no new red.
+- 1610, 1611, 1613: the run stopped at its 280 s limit before printing; not finished, nothing to report. The PRs' own new checks were not run separately.
