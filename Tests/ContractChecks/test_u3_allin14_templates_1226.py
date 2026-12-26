@@ -50,5 +50,27 @@ class TopicTemplateShare(unittest.TestCase):
         self.assertIn('items: L17Live.isLive ? [\n                        L17MenuItem(id: "td-share"', theme)
 
 
+class SavedNodeShare(unittest.TestCase):
+    """(4) my-likes: a saved 据点 shares like a saved theme, only with its own link."""
+
+    def test_node_share_uses_the_poi_page(self):
+        saved = code('L02Discover/SavedNotify.swift')
+        node = block(saved, 'static func node(id: String, name: String')
+        self.assertIn('guard let poiID = Int(key), poiID > 0, let address = link("subpackageRoam/poi-detail/index?poiId=\\(poiID)") else { return nil }', node)
+        self.assertIn('CheinShareLink.link($0)', node)
+        core = (ROOT / 'Core/PublicContentShareLink.swift').read_text(encoding='utf-8')
+        self.assertIn('URL(string: "\\(origin)\\(path)?poiId=\\(id)")', core)
+        # The saved node's id is the server's poiId.
+        gap = (ROOT / 'Core/PlayerGapRoutes.swift').read_text(encoding='utf-8')
+        self.assertIn('guard let id = raw["poiId"].tolerantInteger, id > 0 else { return nil }', gap)
+
+    def test_card_offers_it_only_live_with_a_link(self):
+        saved = code('L02Discover/SavedNotify.swift')
+        item = block(saved, 'private func shareItem(_ item: L02Fav) -> L02SavedShare? {')
+        self.assertIn('guard isLive else { return nil }', item)
+        self.assertIn('if item.kind == "node" { return L02SavedShare.node(id: item.id, name: item.name.text(lang)) }', item)
+        self.assertIn('private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }', saved)
+
+
 if __name__ == '__main__':
     unittest.main()
