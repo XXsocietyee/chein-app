@@ -21,30 +21,9 @@ final class L01FrameLive: L01FrameData {
     /// `AppSession.expireIfMatching` holds the pages before the account becomes nil.
     var l01HoldsExpiredPages: Bool { session?.expiredPages.isHeld ?? false }
 
-    /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
-    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
-    /// and reads again when the viewer changed during the read.
-    private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
-        guard let session else { return await read() }
-        var waits = 0
-        while !session.restorationFinished, waits < 100 {
-            if Task.isCancelled { return .loading }
-            waits += 1
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-        for _ in 0..<2 {
-            let stamp: UInt64 = session.sessionRevision, viewer: UInt64 = session.compositionViewerRevision
-            let result: CheinLoad<Value> = await read()
-            if Task.isCancelled || (session.sessionRevision == stamp && session.compositionViewerRevision == viewer) { return result }
-        }
-        return await read()
-    }
-
     // MARK: 俱乐部
 
-    func l01Clubs() async -> CheinLoad<L01LiveClubs> { await settled { await self.readClubs() } }
-
-    private func readClubs() async -> CheinLoad<L01LiveClubs> {
+    func l01Clubs() async -> CheinLoad<L01LiveClubs> {
         guard let session, session.isClubConfigured else { return .failed(message: "") }
         // QA-206: a guest browses the public directory (api/club/list is a guest read); 我加入的 / 附近 need the
         // signed-in home read, so the page asks a guest to sign in on those tabs only.
@@ -100,9 +79,7 @@ final class L01FrameLive: L01FrameData {
         error as? APIError == .unauthorized || error as? SquareReadFailure == .signInRequired
     }
 
-    func l01Posts() async -> CheinLoad<[L01LivePost]> { await settled { await self.readPosts() } }
-
-    private func readPosts() async -> CheinLoad<[L01LivePost]> {
+    func l01Posts() async -> CheinLoad<[L01LivePost]> {
         guard let session else { return .failed(message: "") }
         let reader = session.squareReader
         guard reader.isConfigured else { return .failed(message: "") }
@@ -168,6 +145,25 @@ final class L01FrameLive: L01FrameData {
     }
 
     // MARK: 模板
+
+    /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
+    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
+    /// and reads again when the viewer changed during the read.
+    private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
+        guard let session else { return await read() }
+        var waits = 0
+        while !session.restorationFinished, waits < 100 {
+            if Task.isCancelled { return .loading }
+            waits += 1
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        for _ in 0..<2 {
+            let stamp: UInt64 = session.sessionRevision, viewer: UInt64 = session.compositionViewerRevision
+            let result: CheinLoad<Value> = await read()
+            if Task.isCancelled || (session.sessionRevision == stamp && session.compositionViewerRevision == viewer) { return result }
+        }
+        return await read()
+    }
 
     func l01Templates() async -> CheinLoad<L01LiveTemplates> { await settled { await self.readTemplates() } }
 
