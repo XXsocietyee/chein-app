@@ -46,5 +46,51 @@ class SheetsFromMenuRowsWaitForTheMenu(unittest.TestCase):
         self.assertIn('L06MenuItem("分享", "Share", action: { stageShare() })', source)
 
 
+class RepliesAfterTheFirstPage(unittest.TestCase):
+    """post-detail read only page 1 of the comments and drew no way to the rest; MP square/detail reads the next page
+    on reaching the bottom (`onReachBottom` → `getList(page_no + 1)`) and offers 重试 when it fails."""
+
+    def test_the_page_reads_the_next_page_at_the_end(self):
+        source = read(L06 + "PostViews.swift")
+        footer = between(source, "private var replyPageFooter: some View {", "private func loadMoreReplies() {")
+        self.assertIn(".onAppear { loadMoreReplies() }", footer)
+        self.assertIn('CheinCopy(zh: "重试", en: "Retry"), action: { loadMoreReplies() }', footer)
+        self.assertIn("ProgressView()", footer)
+        self.assertIn("replyPageFooter", between(source, "private var replyList: some View {", "private var replyPageFooter"))
+
+    def test_one_read_at_a_time_and_none_for_an_old_list(self):
+        body = between(read(L06 + "PostViews.swift"), "private func loadMoreReplies() {", "static func nextReplies(")
+        self.assertIn("!replyPageLoading", body)
+        self.assertIn("guard liveID == id, token == replyPageToken else { return }", body)
+        # A failed page keeps the rows.
+        failed = between(body, "guard let read else {", "}")
+        self.assertIn("replyPageFailed = true", failed)
+        self.assertNotIn("replies =", failed)
+        self.assertIn("replies.append(contentsOf: rows)", body)
+
+    def test_a_new_read_starts_the_paging_again(self):
+        body = between(read(L06 + "PostViews.swift"), "private func loadLive(_ id: Int, keepShown: Bool = false) async {",
+                       "private static func makeLivePost(")
+        self.assertIn("replyPageToken += 1", body)
+        self.assertIn("replyNextPage = Self.firstNextPage(total: detail.post.comments, firstPage: detail.comments.count)", body)
+
+    def test_the_host_reads_with_the_first_pages_rules(self):
+        source = read("App/CheinDataCommunityLive.swift")
+        body = between(source, "extension CheinCommunityLive: L06PostReplyPaging {", "private static func commentReader(")
+        self.assertIn("reader.squareComments(route: route, pageNumber: page)", body)
+        self.assertIn('guard comment.lifecycle != "DELETED" else { continue }', body)
+        self.assertIn('guard comment.approvalState == "VISIBLE" || comment.memberID == viewer else { continue }', body)
+        self.assertIn("hasMore: read.hasMore", body)
+        self.assertIn("session.makeProfileFavoriteDetailReader(selection)", source)
+
+    def test_deleting_an_own_comment_finds_it_on_a_later_page(self):
+        source = read("App/CheinDataCommunityLive.swift")
+        delete = between(source, "func deleteComment(postID: Int, commentID: Int, legacy: Bool)", "func delete(postID: Int)")
+        self.assertIn("Self.findComment(commentID, route: route, reader: session.squareReader)", delete)
+        self.assertNotIn("pageNumber: 1)", delete)
+        find = between(source, "private static func findComment(", "private func send(")
+        self.assertIn("guard page.hasMore else { return nil }", find)
+
+
 if __name__ == "__main__":
     unittest.main()
