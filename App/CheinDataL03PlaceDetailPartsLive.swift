@@ -152,11 +152,16 @@ import QuestifyCore
         if next != snapshot { snapshot = next }
     }
 
+    /// The server's refusals of the photo itself (`RoamPendingCheckInJournal.prewriteRejections`): the MP's retake set
+    /// and the two about a missing or foreign address.
+    private static let photoRefusals: Set<String> = ChallengePOICoordinator.photoRejections
+        .union(["请上传拍照打卡照片", "照片地址不合法，请重新上传"])
+
     private static func failure(_ reason: RoamPOIActionModel.Failure) -> L03CheckInFailure {
         switch reason {
         case .locationDenied: return .locationDenied
         case .locationUnavailable: return .locationUnavailable
-        case .rejected(let message): return .rejected(message)
+        case .rejected(let message): return photoRefusals.contains(message) ? .photoRejected(message) : .rejected(message)
         case .network: return .network
         case .signIn: return .signIn
         }

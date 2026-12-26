@@ -253,7 +253,9 @@ import QuestifyCore
         ))
     }
 
-    func applyToTeam(id: String) async -> L03JoinResult {
+    func applyToTeam(id: String) async -> L03JoinResult { await applyToTeam(id: id, note: "") }
+
+    func applyToTeam(id: String, note: String) async -> L03JoinResult {
         guard let session, session.account != nil else { return .signIn }
         guard let raw = Int(id), raw > 0,
               let coordinator = nearbyCoordinator, nearbyOwner == session.teamViewIdentity else {
@@ -263,8 +265,8 @@ import QuestifyCore
         guard let team = coordinator.teams.first(where: { $0.id == teamID }) else { return .failed(message: "") }
         if team.viewerStatus == .none && !team.viewerHasTicket { return .needsTicket }
         let action = NearbyTeamAction.apply(teamID)
-        coordinator.prepare(action)
-        guard let review = coordinator.review else { return .failed(message: "") }
+        coordinator.prepare(action, note: note.isEmpty ? nil : note)
+        guard let review = coordinator.review else { return .failed(message: unconfirmed(coordinator)) }
         await coordinator.confirm(review)
         switch coordinator.messageKey {
         case "nearby.acknowledged", "nearby.simulated":
@@ -273,7 +275,7 @@ import QuestifyCore
             return .signIn
         default:
             if coordinator.errorCode == "TICKET_REQUIRED" { return .needsTicket }
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
     }
 
@@ -293,7 +295,7 @@ import QuestifyCore
         }
         coordinator.prepare(.withdraw(teamID))
         guard let review = coordinator.review else {
-            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: "")
+            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: unconfirmed(coordinator))
         }
         guard coordinator.canSubmit else {
             coordinator.cancelReview()
@@ -306,8 +308,14 @@ import QuestifyCore
         case "nearby.signIn":
             return .signIn
         default:
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
+    }
+
+    /// Sent, but no answer came: the page says so (`nearby.unknown`) instead of 申请发送失败 / 撤回失败. Empty when the
+    /// outcome is known.
+    private func unconfirmed(_ coordinator: NearbyTeamCoordinator) -> String {
+        coordinator.uncertain ? text("nearby.unknown") : ""
     }
 
     private static func team(_ team: NearbyTeam) -> L03LiveTeam {
@@ -345,7 +353,9 @@ import QuestifyCore
             longitude: team.longitude,
             status: status(team),
             // 去买这场的票: the team's activity, as the L10 nearby rows pass it (0 or absent = none).
-            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil }
+            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil },
+            joined: team.reportedJoinedCount,
+            seats: team.reportedMaxMembers
         )
     }
 

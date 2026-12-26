@@ -25,6 +25,8 @@ struct L03LiveProgressSection: View {
     /// Bumped by 重新核验 under the challenge card: run the check-in again on the open attempt.
     let reverifyTick: Int
     let reread: () -> Void
+    /// The check-in finished the place: 评价 may be offered now.
+    let finished: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var sheet: L03CheckInSheet?
@@ -82,9 +84,12 @@ struct L03LiveProgressSection: View {
         }
         .onChange(of: snap.receipt) { _, next in
             if next != nil { successTaps += 1 }
+            if next == .done || next == .already { finished() }
         }
         .onChange(of: snap.failure) { _, next in
             if next != nil { failTaps += 1 }
+            // 到店打卡 above the error takes a new photo too, never the refused one.
+            if case .photoRejected? = next { photo = "" }
         }
         .cheinHaptic(.success, trigger: successTaps)
         .cheinHaptic(.warning, trigger: failTaps)
@@ -161,23 +166,45 @@ struct L03LiveProgressSection: View {
         }
     }
 
+    /// While an attempt is open, a plain check-in is refused by the pending journal and 重试 did nothing: the tap goes out
+    /// as 重新核验 on that attempt.
+    private func rearm() {
+        if L03CheckInAgain.reusesOpenAttempt(snap) { progress.armReverify() }
+    }
+
     /// One short line and one action, as the old screen's failure rows: 打开设置, 重试 or 登录.
     @ViewBuilder private func failureRow(_ failure: L03CheckInFailure) -> some View {
         switch failure {
         case .locationDenied:
             errorRow(L03PartsCopy.deniedTitle.text(lang), action: L03PartsCopy.openSettings.text(lang)) { progress.openSettings() }
         case .locationUnavailable:
-            errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .rejected(let message) where rule.method == .code:
             // The server refused the scanned code: sending the same code again cannot help, so scan again.
-            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) { open(.scanner) }
-        case .rejected(let message):
-            errorRow(message, action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) {
+                rearm()
+                open(.scanner)
+            }
+        case .photoRejected(let message) where needsPhoto && progress.photoAvailable:
+            // The kept photo was refused: sending it again cannot help, so it is dropped and taken again.
+            errorRow(message, action: L03CaptureCopy.retake.text(lang)) {
+                rearm()
+                photo = ""
+                open(.photo)
+            }
+        case .rejected(let message), .photoRejected(let message):
+            errorRow(message, action: L03Text.retry.text(lang)) { again() }
         case .network:
-            errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .signIn:
             errorRow(L03PartsCopy.signInNeeded.text(lang), action: L03Text.signIn.text(lang)) { chrome.go(CheinLink.to("login")) }
         }
+    }
+
+    /// 重试: the same evidence again.
+    private func again() {
+        rearm()
+        progress.retry()
     }
 
     private func errorRow(_ title: String, action: String, run: @escaping () -> Void) -> some View {
