@@ -366,7 +366,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             let fact = try await requireService().fact(key: record.clientSessionKey); try check(token)
             try validate(fact, record: record)
             if fact.state == .finished {
-                guard fact.hasCompleteSettlement else { markClosed(record); throw RoamExperienceFailure.incompleteSettlement }
+                guard fact.hasCompleteSettlement else { markClosed(record, by: fact); throw RoamExperienceFailure.incompleteSettlement }
                 // The server settled this walk already: tiles that still wait here cannot join it any more.
                 if !record.pendingTiles.isEmpty {
                     var settled = record
@@ -380,7 +380,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
                record.pendingWrite != nil, record.pendingTiles.isEmpty, record.allTiles.isEmpty,
                record.unresolvedActions.isEmpty, record.confirmedPOIIDs.isEmpty,
                record.confirmedShops.isEmpty, record.distanceMeters == 0 {
-                markClosed(record); throw RoamLiveFailure.recoveryRequired
+                markClosed(record, by: fact); throw RoamLiveFailure.recoveryRequired
             }
             if fact.state == .notFound, let snapshot = unstartedSnapshot {
                 guard fact.sessionID == nil,
@@ -395,13 +395,18 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             }
             var draft = record
             if fact.state == .active { draft.sessionID = fact.sessionID }
-            else if record.sessionID != nil { markClosed(record); throw RoamLiveFailure.recoveryRequired }
+            else if record.sessionID != nil { markClosed(record, by: fact); throw RoamLiveFailure.recoveryRequired }
             // A keyed reveal is idempotent; keep the actual batch for an explicit resume.
             // An ACTIVE read is proof that a prior finish did not settle at read time, never automatic retry authority.
             draft.pendingWrite = nil; try persist(draft); phase = .paused
         } catch { fail(error, token: token) }
     }
-    private func markClosed(_ record: RoamLiveRecord) {
+    /// A NOT_FOUND about another walk (another key or number) proves nothing about this one: its record stays.
+    private func markClosed(_ record: RoamLiveRecord, by fact: RoamSessionFact) {
+        if fact.state == .notFound {
+            guard fact.clientSessionKey == nil || fact.clientSessionKey == record.clientSessionKey,
+                  fact.sessionID == nil || fact.sessionID == record.sessionID else { return }
+        }
         closedWalk = boundIdentity.map { ClosedWalk(identity: $0, generation: generation, record: record) }
     }
     /// The last check proved that the server cannot go on with this record. Without a way out no later walk could start.
