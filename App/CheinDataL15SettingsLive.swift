@@ -177,13 +177,19 @@ import UIKit
 
     // MARK: 关于
 
+    func settingsAboutNow() -> L15SettingsAbout? { about(filing: nil) }
+
     func settingsAbout() async -> L15SettingsAbout {
-        let info = SettingsAppInformation.current()
         let owner = session.account?.id
         var filing: String?
         if let raw = try? await session.squareReader.aigcFilingNumber(), session.account?.id == owner {
             filing = AIGCDisclosure.filingNumber(raw)
         }
+        return about(filing: filing)
+    }
+
+    private func about(filing: String?) -> L15SettingsAbout {
+        let info = SettingsAppInformation.current()
         return L15SettingsAbout(
             version: info.version,
             build: info.build,

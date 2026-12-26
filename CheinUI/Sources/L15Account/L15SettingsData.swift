@@ -305,6 +305,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
 
     // 关于
     func settingsAbout() async -> L15SettingsAbout
+    /// What the app knows without a request (version, contact, ICP); nil when it has nothing yet.
+    func settingsAboutNow() -> L15SettingsAbout?
 
     // 协议
     func settingsLegal(_ kind: L15SettingsLegalKind) async -> CheinLoad<L15SettingsLegalDocument>
@@ -365,6 +367,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
 }
 
 public extension L15SettingsData {
+    func settingsAboutNow() -> L15SettingsAbout? { nil }
     var privacyMediaOffered: Bool { true }
     func deregisterClosed() {}
     func settingsHelpAvailable(_ route: String) -> Bool { true }

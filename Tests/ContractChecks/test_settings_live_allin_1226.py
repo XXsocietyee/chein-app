@@ -145,5 +145,14 @@ class MarketingPage(unittest.TestCase):
         self.assertLess(body.index("saved.value(channel) == on"), body.index("return .saved("))
 
 
+class AboutAndLegalPages(unittest.TestCase):
+    def test_contact_does_not_wait_for_the_filing_number(self):
+        about = read(L15 / "AboutScreen.swift")
+        self.assertLess(about.index("live = data.settingsAboutNow()"), about.index("live = await data.settingsAbout()"))
+
+    def test_live_legal_page_starts_loading(self):
+        self.assertIn('case nil: return L15SettingsSource.data == nil ? state : "loading"', read(L15 / "LegalScreen.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
