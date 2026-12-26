@@ -47,8 +47,13 @@ import FoundationNetworking
         guard !Task.isCancelled, scope == captured, token() == credential else { throw RetainedImageFailure.unknown }
         guard (200..<300).contains(status), bytes.count <= 1024 * 1024 else { throw RetainedImageFailure.unknown }
         struct Status: Decodable { let code: Int }
+        // Read on its own: a `msg` that is no text must not turn a clear answer into an unknown one.
+        struct Sentence: Decodable { let msg: String? }
         guard let envelope = try? JSONDecoder().decode(Status.self, from: bytes) else { throw RetainedImageFailure.unknown }
-        if envelope.code != 200 { throw RetainedImageFailure.rejected(envelope.code, nil) }
+        if envelope.code != 200 {
+            let sentence = (try? JSONDecoder().decode(Sentence.self, from: bytes))?.msg
+            throw RetainedImageFailure.rejected(envelope.code, sentence)
+        }
         return bytes
     }
 }

@@ -84,6 +84,7 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     }
     #expect(L05AlbPileSpots.extra(count: 24, gathered: false) == 0)
     #expect(L05AlbPileSpots.extra(count: 40, gathered: false) == 280)
+    #expect(L05AlbPileSpots.extra(count: 200, gathered: false) == 3080)
     #expect(L05AlbPileSpots.extra(count: 40, gathered: true) == 0)
     #expect(L05AlbPileSpots.spot(0, count: 7, gathered: false).y == 400)
     #expect(L05AlbPileSpots.delay(39) == L05AlbPileSpots.delay(12))
@@ -111,8 +112,17 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
 /// allin2-01: a refused stamp shows the server's sentence, and without one never claims a network fault.
 @MainActor @Test func aRefusedStampSaysWhy() {
     #expect(StampCameraPage.refusalLine(" 今天已经存过了 ").zh == "今天已经存过了")
+    #expect(StampCameraPage.refusalLine("今天已经存过了").en == "Not accepted. Your photo is kept.")
     #expect(StampCameraPage.refusalLine(nil).zh == "未通过，照片已保留")
     #expect(StampCameraPage.refusalLine("").en == "Not accepted. Your photo is kept.")
+}
+
+/// allin3-02: a refused rename keeps the server's sentence on the Chinese page; the English page never shows Chinese.
+@MainActor @Test func aRefusedRenameSpeaksThePagesLanguage() {
+    #expect(RenameSheet.refusalLine(" 名称含有违规内容 ").zh == "名称含有违规内容")
+    #expect(RenameSheet.refusalLine("名称含有违规内容").en == "Couldn't rename. Try again later")
+    #expect(RenameSheet.refusalLine("Too long").en == "Too long")
+    #expect(RenameSheet.refusalLine(nil).zh == "重命名失败，请稍后重试")
 }
 
 /// allin2-01: the album counts all its stamps, not the pages read so far; without a count, the stamps shown.

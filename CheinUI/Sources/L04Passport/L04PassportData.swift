@@ -10,6 +10,10 @@ import CheinRoute
     /// False for guests: pages show their prototype `signed-out` state and the deferred sign-in.
     var l04SignedIn: Bool { get }
 
+    /// Counts the changes of the signed-in account; read in a page's body (Observation). A page opened before the
+    /// saved sign-in is back, or by the account before, reads again when it changes.
+    var l04AccountEpoch: Int { get }
+
     /// 漫游护照 totals (server summary: trips, shops, active days, distance).
     func l04Summary() async -> CheinLoad<L04LiveSummary>
 
@@ -55,6 +59,8 @@ import CheinRoute
 }
 
 extension L04PassportData {
+    /// A provider whose account never changes while a page is open (samples, fixtures, tests).
+    public var l04AccountEpoch: Int { 0 }
     /// A provider that lists every walk at once never sends a `nextBefore`, so it is never asked for more.
     public func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> { .empty }
 }

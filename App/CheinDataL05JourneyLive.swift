@@ -26,6 +26,8 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
     static func accountChanged() {
         (CheinData.resolve(L05JourneyData.self) as? L05JourneyLive)?.l05AccountEpoch += 1
+        // The roam tools of the passport have the same cold start.
+        L04PassportLive.accountChanged()
     }
 
     // MARK: journey-promo
@@ -189,10 +191,11 @@ import L05Journey
         guard session.stampCameraEnabled else { return .unavailable }
         // Same 4:5 crop, resize and metadata strip as the old camera (RoamStampPixelCrop).
         let account = session.account?.id
+        let refusal = RoamStampRefusal()
         let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: caption, make: { [weak session] in
             // Another account signed in while this save waited its turn: nothing is sent for it.
             guard let session, session.account?.id == account else { return nil }
-            return session.makeRoamStampCaptureCoordinator()
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
         }, render: { data in
             UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
         })
@@ -201,7 +204,7 @@ import L05Journey
         case .unavailable: return .unavailable
         case .noAnswer: return .noAnswer
         case .unconfirmed: return .unconfirmed
-        case .refused(let message): return .refused(message: message)
+        case .refused(let message): return .refused(message: message ?? refusal.sentence)
         case .signedOut: return .signedOut
         case .notStored: return .notStored
         }
@@ -216,10 +219,8 @@ import L05Journey
         guard reader.isConfigured else { return .failed(message: "unavailable") }
         let cards: [ObjectCard]
         do {
-            cards = try await reader.list(category: Self.coreCategory(category)).cards
-        } catch let partial as ObjectCardTotalUnknown {
-            // A withheld total still lists the cards (not an empty album).
-            cards = partial.cards
+            // Every page of the category: the pile has no 读取更多, so the list must come whole.
+            cards = try await reader.everyCard(category: Self.coreCategory(category))
         } catch {
             return .failed(message: Self.issue(error))
         }
