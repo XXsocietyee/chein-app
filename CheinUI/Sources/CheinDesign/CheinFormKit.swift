@@ -295,6 +295,7 @@ public struct CheinTextField<Trailing: View>: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let label: String
     @Binding private var text: String
@@ -426,7 +427,7 @@ public struct CheinTextField<Trailing: View>: View {
             }
             .padding(.horizontal, inset)
             .modifier(CheinFieldFill(focused: isFocused, error: shownError != nil, multiline: multiline, onTap: { focus.wrappedValue = true }))
-            .animation(CheinMotion.sheet, value: floated)
+            .animation(reduceMotion ? nil : CheinMotion.sheet, value: floated)
             .animation(CheinMotion.glass, value: isFocused && !text.isEmpty)
             .accessibilityElement(children: .contain)
 
@@ -1212,8 +1213,7 @@ public struct CheinCapsuleButton: View {
 private struct CheinCapsulePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.97))
     }
 }
 

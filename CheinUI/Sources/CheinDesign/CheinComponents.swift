@@ -147,7 +147,7 @@ private struct CheinButtonPressBody: View {
             .clipShape(Capsule())
             .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed))
-            .scaleEffect(isPressed ? 0.98 : 1)
+            .modifier(CheinPressScale(isPressed: isPressed, scale: 0.98, dims: false))
             .animation(CheinMotion.press, value: isPressed)
     }
 }

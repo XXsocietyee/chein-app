@@ -442,7 +442,7 @@ public struct CheinSealPressStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(!fade && configuration.isPressed ? 0.97 : 1)
+            .modifier(CheinPressScale(isPressed: !fade && configuration.isPressed, scale: 0.97))
             .opacity(fade && configuration.isPressed ? 0.6 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }

@@ -123,8 +123,7 @@ public struct CheinPaperGlassStyle: ButtonStyle {
                     .contentShape(Capsule())
             }
         }
-        .scaleEffect(configuration.isPressed ? 0.94 : 1)
-        .animation(CheinMotion.press, value: configuration.isPressed)
+        .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.94))
         .modifier(CheinDisabledLook())
     }
 }
@@ -423,8 +422,7 @@ public struct CheinDockButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(kind == .primary ? AnyShape(Capsule()) : AnyShape(Circle()))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -797,8 +795,7 @@ public struct CheinPaperTintedButtonStyle: ButtonStyle {
             .frame(minHeight: CheinHit.minimum)
             .background(CheinPaper.accent.opacity(0.16), in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -859,8 +856,7 @@ public struct CheinPaperCircleStyle: ButtonStyle {
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background { Circle().fill(.ultraThinMaterial).overlay(Circle().fill(fill)) }
             .contentShape(Circle())
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.94))
             .modifier(CheinDisabledLook())
     }
 }

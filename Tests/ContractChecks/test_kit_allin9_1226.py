@@ -217,5 +217,18 @@ class Toasts(unittest.TestCase):
         self.assertLess(card.index(".accessibilityHidden(true)"), card.index("Text(toast.title)"))
 
 
+class ReduceMotion(unittest.TestCase):
+    def test_every_press_scale_reads_the_setting(self):
+        for path in sorted((SOURCES / "CheinDesign").glob("*.swift")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if ".scaleEffect(" in line and "ressed" in line:
+                    self.assertIn("!reduceMotion", line, path.name)
+        self.assertIn("isPressed && reduceMotion && dims", part("CheinDesign/CheinPressStyle.swift", "struct CheinPressScale"))
+
+    def test_the_field_label_does_not_travel(self):
+        self.assertIn("reduceMotion ? nil : CheinMotion.sheet, value: floated",
+                      part("CheinDesign/CheinFormKit.swift", "public struct CheinTextField<"))
+
+
 if __name__ == "__main__":
     unittest.main()

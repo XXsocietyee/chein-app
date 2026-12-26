@@ -292,8 +292,7 @@ public struct CheinPaperCapsuleStyle: ButtonStyle {
             .background(prominent ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -312,8 +311,7 @@ public struct CheinPaperButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(prominent ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
