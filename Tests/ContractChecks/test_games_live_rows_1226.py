@@ -1,4 +1,4 @@
-"""The journal, entry code, cast and music rows of the live play page's tools. Source checks only."""
+"""The journal, entry code and cast rows of the live play page's tools. Source checks only."""
 from pathlib import Path
 import unittest
 
@@ -20,16 +20,21 @@ class LiveToolRows(unittest.TestCase):
 
     def test_a_row_exists_only_with_something_behind_it(self):
         self.assertIn('!config.cast.isEmpty else { return nil }', self.rows)
-        music = self.rows.split('func musicTool(', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('PlayBackgroundMusic.playableURL(', music)
 
-    def test_the_music_lives_with_the_run_and_goes_down_under_a_recording(self):
-        host = self.rows.split('struct PlayLiveMusicHost', 1)[1]
-        self.assertNotIn('.onDisappear', host)
-        self.assertIn('L19NarrationSound.changed =', host)
-        self.assertIn('PlayBackgroundMusic.shared.resume(owner: lifetime.id)', host)
-        self.assertIn('PlayLiveMusicHost(session: session, scope: core)', read('App/CheinDataL19GamesLive.swift'))
-        self.assertIn('base.l19SetTool(scope: scope, tool: tool, on: on)', read('App/CheinUsageLive.swift'))
+    def test_no_music_starts_by_itself_and_no_switch_offers_it(self):
+        # Owner decision 57: no background-music switch, and sound only starts from the player's own tap.
+        for path in ('App/PlayLiveStoryTools.swift', 'App/PlayLiveTools.swift', 'App/CheinDataL19GamesLive.swift',
+                     'CheinUI/Sources/L19Games/L19LiveTools.swift'):
+            source = read(path)
+            for word in ('背景音乐', 'PlayBackgroundMusic', 'PlaySoundSettings'):
+                self.assertNotIn(word, source, path)
+
+
+    def test_no_play_page_starts_a_track(self):
+        for path in ('App/PlayExperienceView.swift', 'App/PlayAdvancedView.swift', 'App/ChapterStoryView.swift'):
+            source = read(path)
+            self.assertNotIn('.startTheme(', source, path)
+            self.assertNotIn('.syncStation(', source, path)
 
 
 if __name__ == '__main__':

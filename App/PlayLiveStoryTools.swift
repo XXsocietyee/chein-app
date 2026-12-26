@@ -143,7 +143,7 @@ struct PlayLiveCluesPage: View {
     }
 }
 
-// MARK: 旅程手记 · 入场码 · 人物表 · 背景音乐 (play-session.js sheet `tools`)
+// MARK: 旅程手记 · 入场码 · 人物表 (play-session.js sheet `tools`)
 
 extension PlayLiveTools {
     func journalTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
@@ -162,14 +162,6 @@ extension PlayLiveTools {
         guard let config = run.runtime.flatMap({ CastRuntimeFacts(raw: $0.castPayload).config }), !config.cast.isEmpty else { return nil }
         return L19LiveTool(id: .cast, title: CheinCopy(zh: "人物表", en: "Cast"),
                            subtitle: CheinCopy(zh: "这条线上的人", en: "The people on this route"), symbol: "person.2")
-    }
-
-    /// Only a play whose own track this build may play: without one the switch would change nothing.
-    func musicTool(_ session: AppSession, _ run: PlayLiveToolsRun, _ snapshot: PlaySnapshot) -> L19LiveTool? {
-        guard PlayBackgroundMusic.playableURL(snapshot.result.topicAudioURL, approvedHosts: session.playKitArtworkHosts) != nil else { return nil }
-        return L19LiveTool(id: .music, title: CheinCopy(zh: "背景音乐", en: "Background music"),
-                           subtitle: CheinCopy(zh: "这条线自己的音乐", en: "This route's own music"), symbol: "music.note",
-                           isOn: PlaySoundSettings.shared.musicOn)
     }
 }
 
@@ -213,31 +205,5 @@ extension PlayLiveTools {
             CastPlaybillView(config: config, profile: facts.profile, routeName: model.snapshot?.result.topicName, reopened: true) { dismiss() }
                 .toolbarColorScheme(.dark, for: .navigationBar)
         }
-    }
-}
-
-/// The play's own track under the live page, for as long as the page holds the run (`PlayExperienceView` does the same on
-/// its page). It follows 背景音乐 and goes down while a chapter's recording plays.
-@MainActor struct PlayLiveMusicHost: View {
-    @ObservedObject var session: AppSession
-    let scope: PlaySessionScope
-    /// Ends the music with the run, not with `onDisappear`, which also fires when a page is pushed over this one.
-    @StateObject private var lifetime = PlayBackgroundMusicLifetime()
-    @Environment(\.scenePhase) private var scenePhase
-
-    var body: some View {
-        let runtime = session.playExperience(for: scope)
-        let url = runtime?.snapshot?.result.topicAudioURL
-        // Always there: a view that draws nothing would never run the task.
-        Color.clear
-            .task(id: PlayThemeMusicKey(url: url, enabled: PlaySoundSettings.shared.musicOn)) {
-                PlaySoundSettings.shared.sync(member: runtime?.soundMember)
-                // The page keeps its content while the play is read again, and so does the music.
-                if runtime?.phase == .loading, url == nil { return }
-                PlayBackgroundMusic.shared.startTheme(rawURL: url, enabled: PlaySoundSettings.shared.musicOn,
-                                                      approvedHosts: session.playKitArtworkHosts, owner: lifetime.id)
-            }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { PlayBackgroundMusic.shared.resume(owner: lifetime.id) } }
-            .onAppear { L19NarrationSound.changed = { PlayBackgroundMusic.shared.duck("chapterRecording", $0) } }
     }
 }
