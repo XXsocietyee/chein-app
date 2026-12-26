@@ -46,6 +46,7 @@ import Testing
     #expect(L19RootParams.filter("play-session", pushed) == ["topicId": "992001"])
     #expect(L19RootParams.filter("play-session", ["activityId": "7", "id": "1"]) == ["activityId": "7"])
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
+    #expect(L19RootParams.filter("play-nav", ["tn": "team", "topicId": "1"]) == ["tn": "team"])
 }
 
 /// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a

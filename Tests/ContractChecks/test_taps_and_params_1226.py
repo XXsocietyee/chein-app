@@ -114,6 +114,10 @@ class RootParamTests(unittest.TestCase):
         self.assertIn('params["when"] = time', read('CheinUI/Sources/L08Clubs/L08DirectorEntry.swift'))
         self.assertIn('let text = params["when"]', read('CheinUI/Sources/L09ClubOffice/EventOpsScreen.swift'))
 
+    def test_the_sample_navigation_draws_the_way_it_was_opened_for(self):
+        self.assertIn('if id == "play-nav" { return params.filter {', self.filter('L19RootParams'))
+        self.assertIn('tn: model.routeParams["tn"]', read('CheinUI/Sources/L19Games/L19TurnNav.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -224,6 +224,8 @@ enum L04RootParams {
 /// the finish page hands it to journey-report for its 同行席位 row; it never opens or selects a play.
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        // params-1226: play-nav (samples only) draws the way `tn` names: the shop, the station, the team or the place.
+        if id == "play-nav" { return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "tn" } }
         guard id == "play-session" else { return [:] }
         let scope = params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
         guard !scope.isEmpty else { return [:] }
