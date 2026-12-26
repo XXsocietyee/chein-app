@@ -42,5 +42,19 @@ class PoiChallenge(unittest.TestCase):
         self.assertIn("UIApplication.openSettingsURLString", photo)
 
 
+class PlaceDetail(unittest.TestCase):
+    PARTS = "CheinUI/Sources/L03RoamLive/POIDetailLiveParts.swift"
+
+    def test_a_failed_check_in_goes_out_on_the_open_attempt(self):
+        rows = part(read(self.PARTS), "@ViewBuilder private func failureRow(", "private func errorRow(")
+        # Every 重试 goes through `again()`, which arms 重新核验 while an attempt is open.
+        self.assertEqual(rows.count("progress.retry()"), 1)
+        self.assertEqual(rows.count("{ again() }"), 3)
+        self.assertIn("if L03CheckInAgain.reusesOpenAttempt(snap) { progress.armReverify() }", read(self.PARTS))
+        # The app's model refuses a plain check-in while a record is open.
+        model = part(read("App/RoamPOIActions.swift"), "private func openAttempt(", "private func applyReceipt(")
+        self.assertIn("} else if existing != nil {\n            return .blocked", model)
+
+
 if __name__ == "__main__":
     unittest.main()

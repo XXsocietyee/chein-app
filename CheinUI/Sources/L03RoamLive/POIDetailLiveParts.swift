@@ -161,23 +161,38 @@ struct L03LiveProgressSection: View {
         }
     }
 
+    /// While an attempt is open, a plain check-in is refused by the pending journal and 重试 did nothing: the tap goes out
+    /// as 重新核验 on that attempt.
+    private func rearm() {
+        if L03CheckInAgain.reusesOpenAttempt(snap) { progress.armReverify() }
+    }
+
     /// One short line and one action, as the old screen's failure rows: 打开设置, 重试 or 登录.
     @ViewBuilder private func failureRow(_ failure: L03CheckInFailure) -> some View {
         switch failure {
         case .locationDenied:
             errorRow(L03PartsCopy.deniedTitle.text(lang), action: L03PartsCopy.openSettings.text(lang)) { progress.openSettings() }
         case .locationUnavailable:
-            errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .rejected(let message) where rule.method == .code:
             // The server refused the scanned code: sending the same code again cannot help, so scan again.
-            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) { open(.scanner) }
+            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) {
+                rearm()
+                open(.scanner)
+            }
         case .rejected(let message):
-            errorRow(message, action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(message, action: L03Text.retry.text(lang)) { again() }
         case .network:
-            errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+            errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .signIn:
             errorRow(L03PartsCopy.signInNeeded.text(lang), action: L03Text.signIn.text(lang)) { chrome.go(CheinLink.to("login")) }
         }
+    }
+
+    /// 重试: the same evidence again.
+    private func again() {
+        rearm()
+        progress.retry()
     }
 
     private func errorRow(_ title: String, action: String, run: @escaping () -> Void) -> some View {
