@@ -20,9 +20,9 @@ struct PlayAdvancedTurnBlock: View {
                 if turn.nextPosition != nil {
                     LabeledContent("advancedTeam.turn.next") { nextText }.accessibilityIdentifier("advancedTeam.turn.next")
                 }
-                HStack(spacing: CYSpacing.sm) {
-                    mineChip
-                    Text("advancedTeam.turn.round \(turn.round)").cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit()
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CYSpacing.sm) { mineAndRound }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { mineAndRound }
                 }
             }
             if isLeader && !turn.order.isEmpty {
@@ -40,6 +40,11 @@ struct PlayAdvancedTurnBlock: View {
                 }.accessibilityIdentifier("advancedTeam.turn.order")
             }
         }
+    }
+
+    @ViewBuilder private var mineAndRound: some View {
+        mineChip
+        Text("advancedTeam.turn.round \(turn.round)").cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit()
     }
 
     @ViewBuilder private var nextText: some View {

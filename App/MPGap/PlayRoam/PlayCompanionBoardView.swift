@@ -18,6 +18,7 @@ struct PlayCompanionBoardView: View {
     @State private var orientBoard: OrientSessionLeaderboard?
     @State private var failure: PlayCompanionBoardFailure?
     @State private var loading = true
+    @Environment(\.locale) private var locale
 
     var body: some View {
         List {
@@ -41,7 +42,7 @@ struct PlayCompanionBoardView: View {
             // MP :2031 board.error + 重试 (index.js:3816-3823): the server's own line, else 网络不太好，榜单没拉到 /
             // 榜单结果不完整，请重新读取本局榜单 / 榜单加载失败. One state, retry inside.
             Section {
-                if case .server(let message) = failure {
+                if let message = failure.serverLine(chinese: ChannelCopy.isChinese(locale)) {
                     ContentUnavailableView {
                         Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
                     } description: {
@@ -71,7 +72,7 @@ struct PlayCompanionBoardView: View {
                     Text("playx.board.score \(board.me.score)").monospacedDigit()
                 } label: {
                     HStack(spacing: 12) {
-                        Text(verbatim: board.me.rank.map(String.init) ?? "—").font(.headline).monospacedDigit()
+                        rankText(board.me.rank)
                         Text("playx.board.me")
                     }
                 }
@@ -79,6 +80,12 @@ struct PlayCompanionBoardView: View {
                 .accessibilityIdentifier("playx.board.me")
             }
         }
+    }
+
+    /// The bare number on screen; VoiceOver hears it as a place.
+    private func rankText(_ rank: Int?) -> some View {
+        Text(verbatim: rank.map(String.init) ?? "—").font(.headline).monospacedDigit()
+            .accessibilityLabel(rank.map { Text("playTools.boardRank \($0)") } ?? Text("growth.unknownValue"))
     }
 
     private func boardRow(rank: Int?, name: String?, score: Int, first: Bool, avatar: String? = nil) -> some View {
@@ -89,7 +96,7 @@ struct PlayCompanionBoardView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Text(verbatim: rank.map(String.init) ?? "—").font(.headline).monospacedDigit()
+                rankText(rank)
                 boardAvatar(avatar)
                 if let name, !name.isEmpty { Text(verbatim: name) } else { Text("playx.board.anonymous") }
             }
@@ -143,7 +150,7 @@ struct PlayCompanionBoardView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Text(verbatim: String(row.rank)).font(.headline).monospacedDigit()
+                rankText(row.rank)
                 Text(row.mine ? LocalizedStringKey("playx.board.me") : LocalizedStringKey("playx.board.anonymous"))
                 if row.mine { Image(systemName: "person.fill").foregroundStyle(.tint).accessibilityHidden(true) }
             }
@@ -160,6 +167,7 @@ struct PlayCompanionBoardView: View {
                 loading = false
                 return
             } catch {
+                if Self.wasCancelled(error) { loading = false; return }
                 if !PlayToolsSessionStats.hidesRows(for: error) {
                     failure = PlayCompanionBoardFailure(error)
                     loading = false
@@ -172,9 +180,14 @@ struct PlayCompanionBoardView: View {
             board = try await model.readLeaderboard()
             failure = nil
         } catch {
-            failure = PlayCompanionBoardFailure(error)
+            if !Self.wasCancelled(error) { failure = PlayCompanionBoardFailure(error) }
         }
         loading = false
+    }
+
+    /// A pull that the system cancelled is not a network failure; the rows on screen stay.
+    static func wasCancelled(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
     }
 }
 
@@ -200,6 +213,12 @@ enum PlayCompanionBoardFailure: Equatable {
         default:
             self = .generic
         }
+    }
+
+    /// The server's reason in Chinese when it is a sentence for players; nil shows our own line.
+    func serverLine(chinese: Bool) -> String? {
+        guard chinese, case .server(let message) = self else { return nil }
+        return PlayerSafeMessage.display(message)
     }
 
     var titleKey: LocalizedStringKey {

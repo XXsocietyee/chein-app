@@ -20,13 +20,16 @@ import SwiftUI
                     Text(p.team.captain ? "sharedPlan.captain.yes" : "sharedPlan.captain.no")
                     Text(policyKey(p.policy)) + Text(verbatim: " · ") + Text(phaseKey(p.phase))
                     if !p.team.writable { Text("sharedPlan.readOnly").cyText(.meta) }
-                } else if model.busy {
+                } else if model.busy || model.message == nil {
                     CYSkeleton(variant: .row, label: "sharedPlan.loading")
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("sharedPlan.loading")
-                } else { Text("sharedPlan.loading") }
+                } else if model.pending == nil, !model.anotherActionPending {
+                    Text("mp.common.loadFailed").accessibilityIdentifier("sharedPlan.failed")
+                }
                 if model.busy, model.projection != nil { ProgressView() }
-                if let message = model.message { Text(LocalizedStringKey(message)).accessibilityIdentifier("sharedPlan.message") }
+                // A first read that failed changed nothing, so only the pending cases explain more.
+                if let message = model.message, model.projection != nil || model.pending != nil || model.anotherActionPending { Text(LocalizedStringKey(message)).accessibilityIdentifier("sharedPlan.message") }
                 Button(model.pending == nil ? "sharedPlan.refresh" : "sharedPlan.checkResult") { reset(); Task { await model.load() } }
                     .disabled(model.busy || !model.isCurrent).accessibilityIdentifier("sharedPlan.refresh")
                 if !model.writesEnabled { Text("sharedPlan.writesOff").cyText(.meta) }
@@ -41,7 +44,7 @@ import SwiftUI
             if let receipt = model.receipt {
                 Section("sharedPlan.section.receipt") {
                     Text(LocalizedStringKey(receipt.action.title)) + Text(verbatim: " · ") + Text(outcomeKey(receipt.outcome))
-                    if let reason = receipt.reason { Text(reason) }
+                    if ChannelCopy.isChinese(locale), let reason = PlayerSafeMessage.display(receipt.reason) { Text(verbatim: reason) }
                     if receipt.outcome == "APPLIED", receipt.action == .execute { result(receipt.result["result"], label: "sharedPlan.result.execute") }
                     else { Text("sharedPlan.receipt.note").cyText(.meta) }
                 }
@@ -86,7 +89,7 @@ import SwiftUI
                         ForEach(row.confirmed.keys.sorted(), id: \.self) { team in Text("sharedPlan.confirmedTeam \(team) \(amounts(row.confirmed[team] ?? [], p))").cyText(.meta) }
                         if row.confirmed.isEmpty { Text("sharedPlan.noneConfirmed").cyText(.meta) } // MP theme-plans.js:24
                         if let reason = row.reason { Text(reason).cyText(.meta) }
-                        if p.allows(.intent, row: row) {
+                        if model.writesEnabled, p.allows(.intent, row: row) {
                             ForEach(row.cost, id: \.itemID) { cost in
                                 LabeledContent {
                                     TextField("0–999", text: Binding(
@@ -105,19 +108,19 @@ import SwiftUI
                             Text("sharedPlan.intent.note").cyText(.meta)
                         }
                         ForEach(rowActions) { action in
-                            if p.allows(action, row: row) {
+                            if model.writesEnabled, p.allows(action, row: row) {
                                 Button(LocalizedStringKey(action.title)) { prepare(action, row: row) }.disabled(!enabled(action, p, row))
                                     .accessibilityIdentifier("sharedPlan.action.\(action.rawValue)")
                             }
                         }
-                        if row.started, row.operationNodeID != nil {
+                        if model.writesEnabled, row.started, row.operationNodeID != nil {
                             Button("sharedPlan.openTask") { Task { await model.prepareOperation(endingKey: row.endingKey) } }
                                 .disabled(!model.canInteract || !model.writesEnabled || !p.team.writable).accessibilityIdentifier("sharedPlan.operation")
                             Text("sharedPlan.openTask.note").cyText(.meta)
                         }
                     }
                 }
-                Section("sharedPlan.section.vote") {
+                if showsVote(p) { Section("sharedPlan.section.vote") {
                     if p.ownVote != .null { Text("sharedPlan.ownVote \(planName(p.ownVote["planKey"].text ?? "", p))"); Text(signatureKey(p.ownVote)) }
                     if p.ownAcceptance != .null {
                         Text("sharedPlan.ownAcceptance \(acceptanceText(p))")
@@ -126,10 +129,10 @@ import SwiftUI
                     if let vote = p.consensus[String(p.team.teamID)].text { Text("sharedPlan.consensus \(planName(vote, p))"); Text("sharedPlan.consensus.note").cyText(.meta) }
                     if p.ownRejectedAll { Text("sharedPlan.rejectedAll") }
                     ForEach(globalActions) { action in
-                        if p.allows(action) { Button(LocalizedStringKey(action.title)) { prepare(action) }.disabled(!enabled(action, p)) }
+                        if model.writesEnabled, p.allows(action) { Button(LocalizedStringKey(action.title)) { prepare(action) }.disabled(!enabled(action, p)) }
                     }
-                    if p.allows(.vote) { Button("sharedPlan.rejectRound") { prepare(.vote) }.disabled(!enabled(.vote, p)) }
-                    if p.allows(.accept) {
+                    if model.writesEnabled, p.allows(.vote) { Button("sharedPlan.rejectRound") { prepare(.vote) }.disabled(!enabled(.vote, p)) }
+                    if model.writesEnabled, p.allows(.accept) {
                         Text("sharedPlan.accept.note")
                         ForEach(p.rows.filter { $0.proposalKey != nil }) { row in
                             let key = row.proposalKey ?? ""
@@ -139,7 +142,7 @@ import SwiftUI
                         }
                         Button(LocalizedStringKey(PlaySharedPlanAction.accept.title)) { prepare(.accept) }.disabled(!enabled(.accept, p))
                     }
-                }
+                } }
                 if p.result != .null { Section("sharedPlan.section.result") { result(p.result, label: "sharedPlan.result.title") } }
             }
         }
@@ -193,6 +196,11 @@ import SwiftUI
                 .cyDomainSheet(detents: [.half, .full])
                 .themeDomain(.player)
         }
+    }
+    /// While this app can only read the plans there is no control to show, so the section needs a recorded vote.
+    private func showsVote(_ p: PlaySharedPlanProjection) -> Bool {
+        model.writesEnabled || p.ownVote != .null || p.ownAcceptance != .null || p.ownRejectedAll
+            || p.consensus[String(p.team.teamID)].text != nil
     }
     private func enabled(_ action: PlaySharedPlanAction, _ p: PlaySharedPlanProjection, _ row: PlaySharedPlanRow? = nil) -> Bool { model.canInteract && model.writesEnabled && p.allows(action, row: row) }
     private func prepare(_ action: PlaySharedPlanAction, row: PlaySharedPlanRow? = nil) {
