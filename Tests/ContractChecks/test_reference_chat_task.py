@@ -15,13 +15,29 @@ class ReferenceChatTaskContracts(unittest.TestCase):
             self.assertNotIn(forbidden, text)
         self.assertIn('typeSize.isAccessibilitySize ? 0 : 48', text)
         self.assertIn('fixedSize(horizontal: false, vertical: true)', text)
-        for file in ['MessagingHistoryView.swift', 'ShopNPCView.swift', 'MerchantNPCViews.swift']:
+        for file in ['ShopNPCView.swift', 'MerchantNPCViews.swift']:
             # The NPC page uses its own presentation-only NPCChatBubble (avatar + tail), declared in ShopNPCView.
             self.assertIn('NPCChatBubble(' if file == 'ShopNPCView.swift' else 'ChatMessageBubble(', read('App/' + file))
+        # Telegram-style chat (7125ef7fc): the history draws the shared CYTelegramMessageBubble, which must stay
+        # presentation-only with the same Dynamic Type rules (no side room at AX sizes, text grows vertically).
+        self.assertIn('CYTelegramMessageBubble(', read('App/MessagingHistoryView.swift'))
+        components = read('App/MessagingComponents.swift')
+        bubble = components.split('struct CYTelegramMessageBubble<Sender: View, Content: View>: View {', 1)[1]
+        bubble = bubble[:re.search(r'\n(?:@MainActor |private |fileprivate )*(?:struct|final class|class|enum|extension) ', bubble).start()]
+        for forbidden in ['URLSession', 'AsyncImage', 'import AVFoundation', 'Coordinator', 'MessagingMessage', 'ShopNPCMessage', 'delivered', 'readReceipt', 'Task {', 'await ']:
+            self.assertNotIn(forbidden, bubble)
+        self.assertIn('typeSize.isAccessibilitySize ? 0 : bubbleSideRoom', bubble)
+        self.assertIn('fixedSize(horizontal: false, vertical: true)', bubble)
     def test_history_preserves_authority_and_pagination_anchor(self):
         text = read('App/MessagingHistoryView.swift')
-        for token in ['message.senderID == accountID && accountID > 0', 'scrollPosition(id: $visibleMessageID, anchor: .top)', 'visibleMessageID = anchor', 'loadedIdentity == reader.identity', 'generation == request', 'MessagingMessageDetailView', 'MessageActionComposer', 'scrollDismissesKeyboard(.interactively)']:
+        for token in ['message.senderID == accountID && accountID > 0', 'scrollPosition(id: $visibleMessageID, anchor: .top)', 'visibleMessageID = anchor', 'loadedIdentity == reader.identity', 'generation == request', 'MessagingMessageDetailView', 'scrollDismissesKeyboard(.interactively)']:
             self.assertIn(token, text)
+        # Telegram-style chat (7125ef7fc): the composer is CYTelegramMessageComposer on the same MessageActionCoordinator
+        # and the same MessageComposerModel that MessageActionComposer uses.
+        self.assertIn('CYTelegramMessageComposer(\n                    coordinator: sender,', text)
+        composer = read('App/MessagingComponents.swift').split('struct CYTelegramMessageComposer: View {', 1)[1].split('var body', 1)[0]
+        self.assertIn('@StateObject private var model: MessageComposerModel', composer)
+        self.assertIn('coordinator: MessageActionCoordinator,', composer)
     def test_im_outcomes_not_mapped_to_delivery(self):
         text = read('App/MessageActionComposer.swift')
         for token in ['case .sending:', 'case .outcomeUnknown,.rejected:', 'message.send.unknown', 'message.send.accepted', 'model.draft="";confirmsRetry=false']:
