@@ -643,7 +643,7 @@ struct L08PageBody: View {
             }
         case "club-enroll": ClubEnrollPage(state: state, clubID: clubID)
         case "club-join-requests": ClubJoinRequestsPage(state: state, clubID: clubID)
-        case "club-roles": ClubRolesPage(state: state, clubID: clubID)
+        case "club-roles": ClubRolesPage(state: state, clubID: clubID, root: root, params: params)
         case "club-group-code":
             if let admin = CheinData.resolve(L08ClubAdminData.self) {
                 // A topic with no club works too: the code is issued for the theme.
