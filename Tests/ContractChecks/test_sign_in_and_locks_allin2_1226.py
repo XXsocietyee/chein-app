@@ -31,7 +31,11 @@ class SignInCodeStep(unittest.TestCase):
 
     def test_a_new_entry_removes_the_message_about_the_old_code(self):
         code = between(self.host, 'code: Binding(get: { model.code }', '}),')
-        self.assertIn('model.codeChanged()', code)
+        # The field may write the same text again by itself; that is no new entry.
+        self.assertLess(code.index('guard value != model.code else { return }'), code.index('model.codeChanged()'))
+        # The sign-in sheet's phone page is the other place that takes a code.
+        self.assertIn('.onChange(of: model.code) { _, value in if !value.isEmpty { model.codeChanged() } }',
+                      between(self.host, 'case .phone:', 'case .legal('))
         change = between(read('App/AuthChannelModel.swift'), 'func codeChanged() {', '\n    }\n')
         self.assertIn('coordinator.clearIssue()', change)
         self.assertNotIn('resetPhoneFeedback', change)
@@ -48,6 +52,10 @@ class PathControls(unittest.TestCase):
         self.assertIn('CheinResendRow(', between(self.login, 'private var codeFields: some View {', 'private var dock'))
         back = between(self.login, 'private func backToNumber() {', '\n    }\n')
         self.assertIn('codeStep = false', back)
+        # The code's message does not move under the number, and the next action shows its own.
+        self.assertIn('leftCodeError = channel?.error', back)
+        self.assertIn('!codeStep && error == leftCodeError ? nil : error', self.login)
+        self.assertIn('leftCodeError = nil', between(self.login, 'private func run(_ action: L01LoginAction) {', 'switch action'))
 
     def test_the_number_step_goes_on_to_an_expected_code_without_a_second_text(self):
         ask = between(self.login, 'private func askSend() {', '\n    }\n')

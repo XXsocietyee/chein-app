@@ -231,6 +231,8 @@ struct LoginView: View {
             AuthChannelView(embeddedModel: model, sessionSnapshot: session.authChannelSnapshot,
                             domesticPhoneVisible: session.supportsPhoneSignIn, countries: session.phoneSignInCountries,
                             passwordOffered: { await session.passwordSignInOffered() })
+                // The message was about the code before it. Signing in empties the field, that is no new entry.
+                .onChange(of: model.code) { _, value in if !value.isEmpty { model.codeChanged() } }
 #if DEBUG
                 .onAppear { recordIntegratedLoginPhase("channels_appear") }
                 .onDisappear { recordIntegratedLoginPhase("channels_disappear") }
@@ -571,7 +573,8 @@ private struct NativeSessionLogin: View {
                     model.phoneChanged()
                 }),
                 code: Binding(get: { model.code }, set: { value in
-                    if value != model.code { model.code = value }
+                    guard value != model.code else { return }
+                    model.code = value
                     model.codeChanged()
                 }),
                 sending: model.state.work == .sendingSMS,

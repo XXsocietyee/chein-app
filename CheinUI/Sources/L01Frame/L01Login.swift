@@ -207,6 +207,8 @@ public struct L01SignInForm: View {
     private var ageConfirmed: Bool { ageStep == .proceed }
     @State private var pendingAction: L01LoginAction?
     @FocusState private var codeFocus: Bool
+    /// The message on the code step when the player went back to the number: it was about the code, not the number.
+    @State private var leftCodeError: String?
     /// Step 2 (`login@code`): the 6-box code after the SMS went out.
     @State private var codeStep = false
     @State private var confirmSend = false
@@ -304,7 +306,7 @@ public struct L01SignInForm: View {
 
     /// Prototype `f-error`: the message under the active field.
     private var errorLine: String? {
-        if let error = channel?.error { return error }
+        if let error = channel?.error { return !codeStep && error == leftCodeError ? nil : error }
         if channel == nil, usesPassword, !errorCleared {
             switch state {
             case "password-error": return L01PasswordCopy.incorrect.text(lang)
@@ -619,6 +621,7 @@ public struct L01SignInForm: View {
     }
 
     private func backToNumber() {
+        leftCodeError = channel?.error
         code.wrappedValue = ""
         codeStep = false
     }
@@ -676,6 +679,7 @@ public struct L01SignInForm: View {
     }
 
     private func run(_ action: L01LoginAction) {
+        leftCodeError = nil
         switch action {
         case .send:
             guard phoneValid, !locked, cooldown <= 0, !sending else { return }
