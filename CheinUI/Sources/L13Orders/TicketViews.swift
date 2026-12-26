@@ -430,7 +430,8 @@ struct L13TicketWalletView: View {
     private var showsDeck: Bool {
         guard current != nil else { return false }
         switch live {
-        case "normal", "flipped", "qr-error", "locked": return true
+        // `offline` (QA-573): the last list the server gave this account, read only, under the offline line.
+        case "normal", "flipped", "qr-error", "locked", "offline": return true
         case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": return false
         default: return false
         }
@@ -453,6 +454,7 @@ struct L13TicketWalletView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if showsDeck {
+                            offlineLine
                             deck(height: L13PresentMetrics.deckHeight)
                                 .padding(.top, 12)
                             // ui-3 (pictures of 25): the HTML leaves about 37 pt between `1 / n` and the team row;
@@ -511,7 +513,9 @@ struct L13TicketWalletView: View {
         }
         // Coming back to a wallet that is already shown keeps the deck, its card and side while the read runs
         // (no skeleton); a failed read over it keeps the deck.
-        let shown: Bool = live == "normal" && session.liveTickets != nil
+        // QA-573: the kept list on screen (`offline`) stays too while the read runs.
+        let keptShown: Bool = live == "offline" && session.liveTickets != nil
+        let shown: Bool = live == "normal" && session.liveTickets != nil || keptShown
         // The card on screen, kept by id (a re-read can put another ticket at the same position).
         let keep: String? = shown ? current?.id : nil
         if !shown {
@@ -536,6 +540,9 @@ struct L13TicketWalletView: View {
             await seatsForFocus()
             guard !Task.isCancelled else { return }
             settleFocus()
+        } else if live == "offline", keep == nil, let focus, let found = Self.focusIndex(focus, in: tickets) {
+            // The kept list opens on the focused ticket too; the focus settles once the server answers.
+            index = found
         } else {
             keepTicket(keep)
         }
@@ -566,7 +573,7 @@ struct L13TicketWalletView: View {
     /// says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
-        let keep: String? = live == "normal" ? current?.id : nil
+        let keep: String? = (live == "normal" || live == "offline") ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
         // Leaving the page during the read says nothing and changes nothing.
         guard !Task.isCancelled else { return }
@@ -653,6 +660,7 @@ struct L13TicketWalletView: View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 if showsDeck {
+                    offlineLine
                     if current?.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
@@ -665,6 +673,16 @@ struct L13TicketWalletView: View {
             .padding(.vertical, CheinSpace.side)
         }
         .refreshable { await pullRefresh() }
+    }
+
+    /// QA-573: over the kept list, one short line with 重试 (the page's existing offline banner); nothing else changes.
+    @ViewBuilder
+    private var offlineLine: some View {
+        if live == "offline" {
+            L13ErrBanner(copy: L13Copy.offlineShort, actionTitle: L13StateCopy.tryAgain) { retryLive() }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+        }
     }
 
     private var pillShape: AnyShape {

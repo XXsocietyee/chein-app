@@ -220,16 +220,35 @@ final class L13OrdersLive: L13OrdersData {
     /// upcoming ones apart, so the seats go between them.
     func walletOwn() async -> L13WalletOwn {
         guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+        // QA-573: whose kept list this read may write or show, taken before the read (an account change during it
+        // ends the read as cancelled in `TicketWalletSessionReader`).
+        let owner: (accountID: Int, market: String)? = Self.keptOwner(session)
         do {
             let rows = try await session.ticketWalletReader.ticketWallet().tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
             let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
             let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            // Every answer replaces the kept list, also an empty one: the kept list is what the page showed last.
+            if let owner {
+                L13KeptWalletStore.shared.save(usable + upcoming, accountID: owner.accountID, market: owner.market)
+            }
             return L13WalletOwn(usable: usable, upcoming: upcoming)
         } catch {
-            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
+            // Only a missing connection shows the kept list; a refusal, 401 or 5xx never does.
+            var kept: [L13Ticket]?
+            if let owner, L13KeptWallet.isConnectionLoss(error) {
+                kept = L13KeptWalletStore.shared.load(accountID: owner.accountID, market: owner.market)
+            }
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error), kept: kept)
         }
+    }
+
+    /// The signed-in account and its server (the same namespace the app's per-account stores use); nil for a guest.
+    private static func keptOwner(_ session: AppSession) -> (accountID: Int, market: String)? {
+        guard let account = session.account, account.id > 0, session.token != nil,
+              let market = session.storageScope?.service, !market.isEmpty else { return nil }
+        return (account.id, market)
     }
 
     /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same

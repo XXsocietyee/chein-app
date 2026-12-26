@@ -283,14 +283,186 @@ public struct L13WalletOwn: Sendable {
     public let upcoming: [L13Ticket]
     /// Nil when the read came back.
     public let failure: String?
+    /// QA-573: the read failed for lack of a connection, and this is the last list the server gave this account on
+    /// this phone (`L13KeptWallet`). Nil for every other failure (a refusal, 401, 5xx) and when nothing is kept.
+    public let kept: [L13Ticket]?
 
-    public init(usable: [L13Ticket], upcoming: [L13Ticket], failure: String? = nil) {
+    public init(usable: [L13Ticket], upcoming: [L13Ticket], failure: String? = nil, kept: [L13Ticket]? = nil) {
         self.usable = usable
         self.upcoming = upcoming
         self.failure = failure
+        self.kept = failure == nil ? nil : kept
     }
 
     var holdsTickets: Bool { failure == nil && !(usable.isEmpty && upcoming.isEmpty) }
+}
+
+/// QA-573: the last 票夹 list the server gave one account, kept on the phone so a player at the gate without a
+/// signal still sees the tickets (title, time, place, state). Only for that account on that server (`accountID` and
+/// `market` are written into the file and checked on read); removed at sign-out and account deletion
+/// (`DeletedAccountLocalData.clearCaches` in the app). Never an entry code, a token, a QR picture, a phone number,
+/// a play link or an order's facts: only the fields of `Row`.
+public enum L13KeptWallet {
+    /// One kept ticket: the words the card shows, nothing to act on.
+    struct Row: Codable, Equatable {
+        let id: String
+        let titleZh: String
+        let titleEn: String
+        let placeZh: String
+        let placeEn: String
+        let stateZh: String?
+        let stateEn: String?
+        let timeZh: String?
+        let timeEn: String?
+        let tone: String
+        let locked: Bool
+        let completed: Bool
+        let noGame: Bool
+        let eventID: String?
+        let topicID: String?
+    }
+
+    struct File: Codable {
+        let version: Int
+        let accountID: Int
+        let market: String
+        let rows: [Row]
+    }
+
+    static let version: Int = 1
+
+    /// No connection at all, as the phone reports it (`URLError`): only then the kept list shows. An answer of the
+    /// server (any code, 401, 5xx, an unreadable body) is never a missing connection.
+    public static func isConnectionLoss(_ error: Error) -> Bool {
+        guard let url = error as? URLError else { return false }
+        switch url.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut:
+            return true
+        default:
+            return false
+        }
+    }
+
+    static func row(_ ticket: L13Ticket) -> Row {
+        Row(id: ticket.id, titleZh: ticket.title.zh, titleEn: ticket.title.en,
+            placeZh: ticket.subtitle.zh, placeEn: ticket.subtitle.en,
+            stateZh: ticket.tag?.zh, stateEn: ticket.tag?.en,
+            timeZh: ticket.expiry?.zh, timeEn: ticket.expiry?.en,
+            tone: toneName(ticket.tone), locked: ticket.locked, completed: ticket.completed, noGame: ticket.noGame,
+            eventID: ticket.eventID, topicID: ticket.topicID)
+    }
+
+    /// A kept ticket opens no play (no `play`), has no team and no order facts; its code is asked for fresh.
+    static func ticket(_ row: Row) -> L13Ticket {
+        let tag: CheinCopy? = row.stateZh.map { CheinCopy(zh: $0, en: row.stateEn ?? $0) }
+        let expiry: CheinCopy? = row.timeZh.map { CheinCopy(zh: $0, en: row.timeEn ?? $0) }
+        return L13Ticket(id: row.id, title: CheinCopy(zh: row.titleZh, en: row.titleEn),
+                         subtitle: CheinCopy(zh: row.placeZh, en: row.placeEn), tag: tag, expiry: expiry,
+                         tone: tone(row.tone), team: nil, orderID: row.id, locked: row.locked,
+                         completed: row.completed, noGame: row.noGame, play: [:],
+                         eventID: row.eventID, topicID: row.topicID)
+    }
+
+    private static func toneName(_ tone: L13Tone) -> String {
+        switch tone {
+        case .ok: return "ok"
+        case .warn: return "warn"
+        case .info: return "info"
+        case .mute: return "mute"
+        case .err: return "err"
+        }
+    }
+
+    private static func tone(_ name: String) -> L13Tone {
+        switch name {
+        case "ok": return .ok
+        case "warn": return .warn
+        case "info": return .info
+        case "err": return .err
+        default: return .mute
+        }
+    }
+
+    /// The file's bytes for this account's list. Companion seats are someone else's order and are never kept.
+    static func encode(_ tickets: [L13Ticket], accountID: Int, market: String) -> Data? {
+        guard accountID > 0, !market.isEmpty else { return nil }
+        let rows: [Row] = tickets.filter { !$0.seat }.map { row($0) }
+        let file = File(version: version, accountID: accountID, market: market, rows: rows)
+        return try? JSONEncoder().encode(file)
+    }
+
+    /// The list in `data`, only when it belongs to this very account and market.
+    static func decode(_ data: Data, accountID: Int, market: String) -> [L13Ticket]? {
+        guard accountID > 0, !market.isEmpty,
+              let file = try? JSONDecoder().decode(File.self, from: data),
+              file.version == version, file.accountID == accountID, file.market == market else { return nil }
+        return file.rows.map { ticket($0) }
+    }
+}
+
+/// The file store of `L13KeptWallet`: one file per account and market under Application Support, out of backups,
+/// written with complete file protection (as the private files of Core: `ProfileLocalCoverFileStore`).
+public final class L13KeptWalletStore: @unchecked Sendable {
+    public static let shared = L13KeptWalletStore(directory: FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("L13KeptWallet", isDirectory: true))
+
+    private let directory: URL?
+    private let lock = NSLock()
+
+    public init(directory: URL?) {
+        self.directory = directory
+    }
+
+    /// A successful read replaces the kept list, also with an empty one.
+    public func save(_ tickets: [L13Ticket], accountID: Int, market: String) {
+        guard let path = file(accountID: accountID, market: market),
+              let bytes = L13KeptWallet.encode(tickets, accountID: accountID, market: market) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let directory else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var root: URL = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? root.setResourceValues(values)
+            #if os(iOS)
+            try bytes.write(to: path, options: [.atomic, .completeFileProtection])
+            #else
+            try bytes.write(to: path, options: .atomic)
+            #endif
+        } catch {
+            try? FileManager.default.removeItem(at: path)
+        }
+    }
+
+    /// This account's kept list; nil when there is none or the file is another account's.
+    public func load(accountID: Int, market: String) -> [L13Ticket]? {
+        guard let path = file(accountID: accountID, market: market) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let bytes = try? Data(contentsOf: path) else { return nil }
+        return L13KeptWallet.decode(bytes, accountID: accountID, market: market)
+    }
+
+    /// Sign-out and account deletion: every kept list goes.
+    public func removeAll() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let directory else { return }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func file(accountID: Int, market: String) -> URL? {
+        guard let directory, accountID > 0, !market.isEmpty else { return nil }
+        let name: String = Data("\(market):\(accountID)".utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "=", with: "")
+        return directory.appendingPathComponent("wallet-" + name + ".json", isDirectory: false)
+    }
 }
 
 /// One read of 票夹: what the page shows, and whether the own tickets failed behind seats that still show.
@@ -414,6 +586,13 @@ extension L13Session {
             }
             seatJoinCount += 1
             return "normal"
+        }
+        // QA-573: no connection, nothing on screen yet: the last list the server gave this account, read only.
+        // An empty kept list has nothing to show at the gate: the error block with 重试 stays.
+        if own.failure != nil, let kept = own.kept, !kept.isEmpty {
+            seatRead.cancel()
+            liveTickets = kept
+            return "offline"
         }
         let seats = await seatRead.value
         guard !Task.isCancelled else { return "cancelled" }
