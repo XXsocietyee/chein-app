@@ -134,6 +134,10 @@ struct ObjectCardsPage: View {
         }
     }
 
+    private func retry() {
+        Task { await load() }
+    }
+
     /// §ahtools: category pill (white once filtered) + the 聚成一团 sparkle pill (white while gathered).
     private var tools: some View {
         HStack(spacing: CheinRadius.xs) {
@@ -195,7 +199,7 @@ struct ObjectCardsPage: View {
                     title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
                     detail: live ? nil : CheinCopy(zh: "正在返回…", en: "Going back…"),
                     actionTitle: live ? CheinCopy(zh: "重试", en: "Retry") : nil,
-                    action: live ? { Task { await load() } } : nil,
+                    action: live ? retry : nil,
                     boxed: true
                 )
             }
