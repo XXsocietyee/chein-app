@@ -190,7 +190,7 @@ private struct L05AlbBadgeWall: View {
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(1)
                 .foregroundStyle(CheinColor.textTertiary)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs + 2)
                 .padding(.bottom, CheinRadius.xs / 2)
                 .accessibilityAddTraits(.isHeader)
@@ -212,9 +212,8 @@ private struct L05AlbBadgeWall: View {
             ringFace(on: on, dot: dot)
             if typeSize.isAccessibilitySize { ringTotal }
         }
-        .padding(.leading, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.top, CheinRadius.xs * 0.75)
-        .padding(.bottom, CheinRadius.xs)
+        // `.§ring` margins 6 / 8 fold into the segments' 14 above and the 10 of 已点亮 below.
+        .padding(.leading, CheinSpace.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
     }
