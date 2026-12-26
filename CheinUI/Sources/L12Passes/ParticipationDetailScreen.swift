@@ -72,7 +72,9 @@ struct ParticipationDetailScreen: View {
             feed = value
             // An upcoming record that can still be cancelled is the prototype's `cancel` state (未开始, the
             // 取消报名 row and the 退出与暂停规则 note).
-            live = value.tab == 3 ? "completed" : (value.tab == 1 && value.canCancel ? "cancel" : "normal")
+            // QA-584: a pass started with one tap (`playStarted`, tab 进行中) keeps the cancel row it had as 未开始.
+            let upcoming: Bool = value.tab == 1 || value.state == "playStarted"
+            live = value.tab == 3 ? "completed" : (upcoming && value.canCancel ? "cancel" : "normal")
         case .empty:
             live = "missing-param"
         case .failed:
