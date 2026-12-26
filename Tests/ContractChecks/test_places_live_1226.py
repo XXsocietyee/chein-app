@@ -35,6 +35,12 @@ class PoiChallenge(unittest.TestCase):
         task = part(read(self.PAGE), '.task(id: session.params["poiId"] ?? "")', "// MARK: - Live")
         self.assertIn("L20PoiLiveRule.keepsFinished(state: session.state, loaded: live.loadedID, wanted: poiID)", task)
 
+    def test_a_refused_camera_says_so(self):
+        photo = part(read(self.LIVE), "struct L20PoiLivePhoto: View", "/// Live quiz")
+        self.assertIn("if allowed { showingCamera = true } else { cameraDenied = true }", photo)
+        self.assertEqual(photo.count("showingCamera = true"), 1)
+        self.assertIn("UIApplication.openSettingsURLString", photo)
+
 
 if __name__ == "__main__":
     unittest.main()
