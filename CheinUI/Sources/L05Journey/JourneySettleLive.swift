@@ -985,6 +985,8 @@ struct L05SettleTicket: View {
             }
             // Without a place the title stands there, so the saved or shared picture is never an empty card.
             L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
+                // The card is a picture of a fixed size: above this a longer route name ran out of it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
                 .padding(CheinSpace.side)
         }

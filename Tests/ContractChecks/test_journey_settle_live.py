@@ -160,6 +160,13 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn(': CheinPhotoSave.denied', page)
         self.assertNotIn('保存失败，请重试', page)
 
+    def test_largest_text_stays_in_the_tabs_and_the_story_card(self):
+        kit = code('CheinUI/Sources/L05Journey/ReportSettleKit.swift')
+        tabs = kit.split('struct L05RptTabs: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)', tabs)
+        story = code(PAGE).split('private var storyTicket: some View {', 1)[1]
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', story)
+
     def test_the_stub_row_has_a_tile_without_a_cover(self):
         page = read(PAGE)
         self.assertIn('L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根"', page)
