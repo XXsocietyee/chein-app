@@ -132,11 +132,6 @@ struct L11LiveDetailPage: View {
         if !isOfficial, case .read(.loaded(let value)) = activity { return value.action == .hostCancel }
         return false
     }
-    /// A free event names no refund (QA-558).
-    private var hostEventIsFree: Bool {
-        if case .read(.loaded(let value)) = activity { return value.isFree }
-        return false
-    }
 
     var body: some View {
         L11Scroll(scrollTo: cancelOpen ? L11LiveHostCancelForm.anchor : nil) {
@@ -427,7 +422,7 @@ struct L11LiveDetailPage: View {
             // The form has its own button.
             if !cancelOpen {
                 L11Dock {
-                    L11Pill(title: hostEventIsFree ? t("取消活动", "Cancel event") : t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
                         .accessibilityIdentifier("activity.hostCancel.footer")
                 }
             }
