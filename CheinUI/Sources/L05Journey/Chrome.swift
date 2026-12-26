@@ -914,6 +914,11 @@ struct L05ToastOverlay: ViewModifier {
                 }
             }
             .animation(CheinMotion.glass, value: message?.zh)
+            // As the approved page's toast: it leaves by itself. It stayed over the page's last row until it was tapped.
+            .task(id: message?.zh) {
+                guard message != nil, (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+                message = nil
+            }
     }
 }
 
