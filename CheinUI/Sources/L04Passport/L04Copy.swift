@@ -11,9 +11,9 @@ enum L04Copy {
     static let cityStamp = c("今日城市签", "Today's city fortune")
     static let codeTitle = c("核销码", "Redemption code")
     static let monthly = c("月度回顾", "Monthly recap")
-    static let goals = c("探索目标", "Exploration goal")
+    static let goals = c("探索目标", "Exploration goals")
     static let anniversary = c("那年今日", "On this day")
-    static let exportTitle = c("导出探索记录", "Export exploration records")
+    static let exportTitle = c("导出探索记录", "Export exploration log")
     static let share = c("分享", "Share")
     static let back = c("返回", "Back")
     static let close = c("关闭", "Close")
@@ -61,7 +61,7 @@ enum L04Copy {
     static let streakTitle = c("连续漫游 6 天", "6-day roam streak")
     static let streakTomorrow = c("明天再走 500 m 就是 7 天", "Walk 500 m tomorrow to make it 7 days")
     static let level = c("Lv.6", "Lv.6")
-    static let expLeft = c("还差 120 EXP", "120 EXP to go")
+    static let expLeft = c("还差 120 EXP", "120 XP to go")
     static let todayLetter = c("今天的信", "Today's letter")
     static let anyRiddle = c("三个谜，解哪个都行", "Three riddles, solve any one first")
     static let riddleSolved = c("这道谜已经解开了", "This puzzle is already solved")
@@ -350,6 +350,10 @@ enum L04Copy {
     static let sealGlyph = c("签", "签")
 
     static let routesDone = c("次路线完成", "routes completed")
+    /// The English word under a figure of one: "1 / route completed".
+    static func unit(_ copy: CheinCopy, one: String, _ count: Int?) -> CheinCopy { count == 1 ? c(copy.zh, one) : copy }
+    /// 首次地点 as the kind of one record; over a count it is `firstPlace`.
+    static let onePlace = c("首次地点", "New place")
     static let firstPlace = c("首次地点", "New places")
     static let fortune = c("城市签", "City fortune")
     static let routeKind = c("路线", "Route")
@@ -398,7 +402,7 @@ enum L04Copy {
     static let newGoal = c("定一个新目标", "Set a new goal")
     static let collapse = c("收起", "Collapse")
     static let cancelGoalTitle = c("取消此目标？", "Cancel this goal?")
-    static let cancelGoalBody = c("已有进度不会删除", "Existing progress won't be deleted")
+    static let cancelGoalBody = c("取消后不能恢复，已有进度保留", "This can't be undone. Your progress is kept")
     static let cancelGoal = c("取消目标", "Cancel goal")
     static let goalCancelled = c("目标已取消，已有进度保留", "Goal canceled. Progress is kept")
     static let notNow = c("再想想", "Not now")
@@ -420,6 +424,7 @@ enum L04Copy {
     static func goalUnitEN(_ unit: CheinCopy, _ target: Int) -> String {
         guard target == 1 else { return unit.en }
         if unit.en == routeUnit.en { return "route" }
+        if unit.en == differentRoutes.en { return "different route" }
         if unit.en == exploreDays.en { return "exploration day" }
         return unit.en
     }
@@ -438,7 +443,7 @@ enum L04Copy {
     static let last30 = c("近 30 天", "Last 30 days")
     static let thisYear = c("今年", "This year")
     static let lastYear = c("近一年", "Last 12 months")
-    static let prepareExport = c("准备导出", "Preparing export")
+    static let prepareExport = c("准备导出", "Prepare export")
     static let startReading = c("开始读取", "Start reading")
     static let chooseRange = c("重新选择范围", "Choose range again")
     static let savePhone = c("保存到手机", "Save to phone")
@@ -459,12 +464,12 @@ enum L04Copy {
     static let explorationLog = c("探索记录", "Exploration log")
     static let jsonl = c("JSONL", "JSONL")
     static func readCount(_ done: Int, _ total: Int) -> CheinCopy {
-        c("已读取 \(done) / \(total) 条", "Read \(done) / \(total) items")
+        c("已读取 \(done) / \(total) 条", "Read \(done) / \(total) \(total == 1 ? "item" : "items")")
     }
     static func logFile(_ range: CheinCopy, _ lang: CheinLang) -> String {
         lang == .en ? "Exploration log · \(range.en)" : "探索记录 · \(range.zh)"
     }
-    static func jsonlCount(_ n: Int) -> CheinCopy { c("\(n) 条 · JSONL", "\(n) items · JSONL") }
+    static func jsonlCount(_ n: Int) -> CheinCopy { c("\(n) 条 · JSONL", "\(n) \(n == 1 ? "item" : "items") · JSONL") }
 
     static let dec10 = c("12月10日 周四", "Thu, Dec 10")
     static let dec6 = c("12月6日 周日", "Sun, Dec 6")

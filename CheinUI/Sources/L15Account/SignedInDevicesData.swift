@@ -121,7 +121,7 @@ public enum SignedInDevicesModel {
 
     public static func name(_ row: SignedInDevicesRow) -> CheinCopy {
         switch row.kind {
-        case .miniProgram: CheinCopy(zh: "微信小程序", en: "WeChat mini program")
+        case .miniProgram: CheinCopy(zh: "微信小程序", en: "WeChat mini-program")
         case .app, .unknown: row.name.map { CheinCopy(zh: $0, en: $0) } ?? unknownName
         }
     }

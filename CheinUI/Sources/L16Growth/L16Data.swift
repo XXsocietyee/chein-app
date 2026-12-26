@@ -89,6 +89,12 @@ struct L16BoardRow: Identifiable {
     let points: Int
     /// Live: the member id the server sent (nil: the row opens nothing).
     var memberID: String? = nil
+    /// Live: the player's picture from the server (nil: the letter circle of the name).
+    var avatarURL: String? = nil
+    /// Live: the place the server gave (two equal scores share one); nil: the place in the list.
+    var rank: Int? = nil
+    /// Live: this row is the signed-in player.
+    var mine = false
 }
 
 enum L16Library {
@@ -139,7 +145,7 @@ enum L16Library {
 
     static let appeals: [L16AppealItem] = [
         L16AppealItem(id: "p1", title: CheinCopy(zh: "计分申诉 · 第 3 个节点", en: "Score appeal · Stop 3"), sub: CheinCopy(zh: "外滩夜行 · 12月6日", en: "Bund Night Walk · Dec 6"), decided: false, result: nil, session: "s1"),
-        L16AppealItem(id: "p2", title: CheinCopy(zh: "成绩争议", en: "Score dispute"), sub: CheinCopy(zh: "街头寻味猎人 · 11月30日", en: "Street food hunter · Nov 30"), decided: true, result: CheinCopy(zh: "已采纳", en: "Accepted"), session: "s2"),
+        L16AppealItem(id: "p2", title: CheinCopy(zh: "成绩争议", en: "Score dispute"), sub: CheinCopy(zh: "街头寻味猎人 · 11月30日", en: "Street food hunter · Nov 30"), decided: true, result: CheinCopy(zh: "已采纳", en: "Upheld"), session: "s2"),
         L16AppealItem(id: "p3", title: CheinCopy(zh: "计分申诉 · 第 1 个节点", en: "Score appeal · Stop 1"), sub: CheinCopy(zh: "苏州河胶片计划 · 11月18日", en: "Suzhou Creek Film Project · Nov 18"), decided: true, result: CheinCopy(zh: "未采纳", en: "Not upheld"), session: "s3"),
     ]
 
@@ -180,13 +186,34 @@ enum L16Library {
     static let weekMe = (rank: 8, points: 540)
     static let totalMe = (rank: 2, points: 11200)
 
+    private static let emergency = CheinCopy(zh: "如遇紧急危险，请先拨打当地报警电话，中国内地是 110。", en: "In an emergency, call the local number first: 110 in mainland China, 911 in the US.")
+    private static let none = CheinCopy(zh: "", en: "")
+
+    /// The server's reasons in its order (`CommunityReportPolicy`), as the mini-program offers them. A live report uses
+    /// these: `CheinReportReason.matching` gives each one its own code, so a danger is answered as one.
+    static let serverReasons: [(CheinCopy, CheinCopy, CheinCopy?)] = [
+        (CheinCopy(zh: "现实人身危险或违法行为", en: "Danger to a person or illegal acts"), none, emergency),
+        (CheinCopy(zh: "未成年人安全", en: "Safety of a minor"), none, emergency),
+        (CheinCopy(zh: "自伤或自杀风险", en: "Risk of self-harm or suicide"), none, emergency),
+        (CheinCopy(zh: "色情低俗内容", en: "Pornographic or vulgar content"), none, nil),
+        (CheinCopy(zh: "人身攻击或骚扰", en: "Personal attacks or harassment"), none, nil),
+        (CheinCopy(zh: "仇恨或歧视", en: "Hate or discrimination"), none, nil),
+        (CheinCopy(zh: "诈骗", en: "Fraud"), none, nil),
+        (CheinCopy(zh: "冒充他人", en: "Impersonation"), none, nil),
+        (CheinCopy(zh: "虚假信息", en: "False information"), none, nil),
+        (CheinCopy(zh: "垃圾广告或站外导流", en: "Spam or links to other platforms"), none, nil),
+        (CheinCopy(zh: "隐私泄露", en: "Privacy leak"), none, nil),
+        (CheinCopy(zh: "知识产权或内容盗用", en: "Copyright or stolen content"), none, nil),
+        (CheinCopy(zh: "其他", en: "Other"), none, nil),
+    ]
+
     static let reportReasons: [(CheinCopy, CheinCopy, CheinCopy?)] = [
         (CheinCopy(zh: "违法违规", en: "Illegal or non-compliant"), CheinCopy(zh: "涉及违法犯罪、违禁品等", en: "Involves illegal activity, prohibited items, etc."), nil),
         (CheinCopy(zh: "色情低俗", en: "Pornographic or vulgar"), CheinCopy(zh: "", en: ""), nil),
         (CheinCopy(zh: "欺诈或虚假信息", en: "Fraud or false information"), CheinCopy(zh: "虚假活动、诱导付款、冒充官方", en: "Fake events, payment scams, posing as official"), nil),
         (CheinCopy(zh: "骚扰或人身攻击", en: "Harassment or personal attacks"), CheinCopy(zh: "辱骂、威胁、恶意骚扰", en: "Abuse, threats, malicious harassment"), nil),
         (CheinCopy(zh: "侵犯权益", en: "Rights infringement"), CheinCopy(zh: "侵犯肖像、隐私、著作权", en: "Violates likeness, privacy or copyright"), nil),
-        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), CheinCopy(zh: "如遇紧急危险，请先拨打当地报警电话，中国内地是 110。", en: "In an emergency, call the local number first: 110 in mainland China, 911 in the US.")),
+        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), emergency),
         (CheinCopy(zh: "其他", en: "Other"), CheinCopy(zh: "", en: ""), nil),
     ]
 }

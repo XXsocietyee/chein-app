@@ -693,6 +693,7 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
+                .cheinBarText()
                 .padding(.horizontal, CheinHit.minimum + inset)
                 .opacity(collapsed ? 1 : 0)
                 .offset(y: collapsed || reduceMotion ? 0 : CheinPresentationStyle.inlineRise)

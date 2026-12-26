@@ -58,7 +58,7 @@ enum L03NearbyStateCopy {
 
     /// `范围 20 公里内 · 0 个` / `范围 全部距离 · 0 个`.
     static func listHeader(_ range: String, all: Bool, count: Int, lang: CheinLang) -> String {
-        if lang == .en { return all ? "Range: any distance · \(count)" : "Within \(range) · \(count)" }
+        if lang == .en { return all ? "Any distance · \(count)" : "Within \(range) · \(count)" }
         return all ? "范围 \(range) · \(count) 个" : "范围 \(range)内 · \(count) 个"
     }
 

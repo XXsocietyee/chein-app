@@ -181,19 +181,19 @@ struct L03LiveProgressSection: View {
             errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .rejected(let message) where rule.method == .code:
             // The server refused the scanned code: sending the same code again cannot help, so scan again.
-            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) {
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03CaptureCopy.scanAgain.text(lang)) {
                 rearm()
                 open(.scanner)
             }
         case .photoRejected(let message) where needsPhoto && progress.photoAvailable:
             // The kept photo was refused: sending it again cannot help, so it is dropped and taken again.
-            errorRow(message, action: L03CaptureCopy.retake.text(lang)) {
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03CaptureCopy.retake.text(lang)) {
                 rearm()
                 photo = ""
                 open(.photo)
             }
         case .rejected(let message), .photoRejected(let message):
-            errorRow(message, action: L03Text.retry.text(lang)) { again() }
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03Text.retry.text(lang)) { again() }
         case .network:
             errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .signIn:
@@ -485,6 +485,14 @@ struct L03LiveExtrasSection: View {
         let shown = snap.reviews.filter { !L03ReviewSafetyRule.hidden($0, blocked: blocked.ids) }
         if snap.reviews.isEmpty ? (snap.reviewsFailed || snap.reviewsLoaded) : !shown.isEmpty {
             L03R4Section(title: L03Text.reviews.text(lang))
+            if let score = L03PartsCopy.score(place.rating, count: place.ratingCount), place.ratingCount != nil {
+                Text(score.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
         }
         if snap.reviews.isEmpty {
             if snap.reviewsFailed {
@@ -521,12 +529,12 @@ struct L03LiveExtrasSection: View {
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
+                L03AdaptiveRow(alignment: .firstTextBaseline) {
                     Text(name)
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
-                    Spacer(minLength: L03Measure.tight)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let time = review.time {
                         Text(time)
                             .font(.chein(.caption))
@@ -553,7 +561,7 @@ struct L03LiveExtrasSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: "，"))
+            .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: L03Text.comma(lang)))
             let actions = L03ReviewSafetyRule.actions(review, viewerID: CheinSafety.data?.viewerID)
             if !actions.isEmpty {
                 L03ReviewMore(review: review, actions: actions, onBlock: { askBlock(review) }, onReport: { report(review) })
@@ -675,7 +683,7 @@ struct L03LiveExtrasSection: View {
                     }
                 }
             if let error = extras.snapshot?.error {
-                Text(error)
+                Text(L03ServerLine.shown(error, lang, own: L03Text.reviewFail))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.destructive)
                     .l03Fit()

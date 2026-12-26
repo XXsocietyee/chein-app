@@ -105,3 +105,16 @@ private func gameLines(paused: String?) -> [String: String?] {
     #expect(RoamTicketRow.stop(from: 2, by: 1, count: 3) == nil)
     #expect(RoamTicketRow.stop(from: 0, by: 1, count: 0) == nil)
 }
+
+/// allin9-01, MP `introTeamsLive` and `unfinishedRoam`: both lines come from what was read, else they are left out.
+@Test func roamTicketsNameTheTeamsNearbyAndTheOpenWalk() {
+    func ticket(_ kind: RoamTicket.Kind, teams: Int = 0, open: Bool = false) -> RoamTicket? {
+        RoamTickets.list(preview: false, continuing: open, teams: teams).first { $0.kind == kind }
+    }
+    #expect(ticket(.findTeam)?.sub == nil)
+    #expect(ticket(.findTeam, teams: 1)?.sub?.en == "1 team forming nearby")
+    #expect(ticket(.findTeam, teams: 4)?.sub?.zh == "附近 4 支队伍在组队")
+    #expect(ticket(.roam)?.title.zh == "开始漫游")
+    #expect(ticket(.roam, open: true)?.title.en == "Continue roaming")
+    #expect(ticket(.roam, open: true)?.page == "roam-start")
+}

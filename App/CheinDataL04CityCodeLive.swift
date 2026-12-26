@@ -39,6 +39,10 @@ import QuestifyCore
         coordinator = make()
     }
 
+    private static var offline: String {
+        cheinLiveIsChinese ? "网络异常，请稍后重试" : "Network error. Please try again later."
+    }
+
     var phase: L04CityCodePhase {
         guard let coordinator else { return .signedOut }
         switch coordinator.phase {
@@ -57,6 +61,8 @@ import QuestifyCore
         case .disabled, .invalid, .unavailable, .chooseSeat:
             return .closed
         case .failed:
+            // As the mini-program: a dead connection is named, it is not the server refusing the code.
+            if coordinator.failedOnNetwork { return .failed(Self.offline) }
             return .failed(coordinator.serverMessage)
         case .stale:
             return .failed(nil)

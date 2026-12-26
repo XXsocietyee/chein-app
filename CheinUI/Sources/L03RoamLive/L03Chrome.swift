@@ -252,7 +252,7 @@ final class L03Chrome: ObservableObject {
             openMap(only, name: name, address: address, point: point, lang: lang, apple: apple)
             return
         }
-        let title = CheinCopy(zh: "导航到\(name)", en: "Navigate to \(name)")
+        let title = CheinCopy(zh: "导航到\(name)", en: "Directions to \(name)")
         showMenu(L03Menu(title: title, items: apps.map { app in
             L03MenuItem(title: app.title, destructive: false) { [weak self] in
                 self?.openMap(app, name: name, address: address, point: point, lang: lang, apple: apple)
@@ -512,16 +512,17 @@ struct L03Root: View {
 
     @ViewBuilder private var notice: some View {
         if let notice = chrome.notice {
-            // Prototype `.toast`: black capsule, min 124 × 40, 20 pt sides, rising to 168 pt above the bottom edge.
+            // Prototype `.toast`: black capsule, min 124 × 40, 20 pt sides, rising to 168 pt above the bottom edge. A long
+            // line keeps every word: it wraps, and the corners stay those of the one-line capsule.
             Text(notice)
                 .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 20)
                 .padding(.vertical, L03Measure.tight)
                 .frame(minWidth: 124, minHeight: 40)
-                .background(CheinColor.primaryText, in: Capsule())
+                .background(CheinColor.primaryText, in: CheinRadius.continuous(20))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, 134)
                 .transition(.offset(y: 240).combined(with: .opacity))
@@ -721,6 +722,27 @@ struct L03RoundButton: View {
     }
 }
 
+/// A row that stands as a column at the accessibility sizes: beside a button or a badge a line of words would be so
+/// narrow there that it breaks inside the words. Fill the row with `.frame(maxWidth: .infinity)`, never with a `Spacer`
+/// (it would grow downwards in the column).
+struct L03AdaptiveRow<Content: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = CheinSpace.cardGap
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var layout: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: L03Measure.tight))
+        }
+        return AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+
+    var body: some View {
+        layout { content() }
+    }
+}
+
 struct L03Banner: View {
     enum Tone { case warning, info, error }
 
@@ -733,14 +755,20 @@ struct L03Banner: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            L03Glyph(symbol, .body, weight: .semibold)
-                .foregroundStyle(ink)
-            Text(text)
-                .font(.chein(.footnote))
-                .foregroundStyle(tone == .warning ? CheinColor.textPrimary : ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: L03Measure.tight)
+        L03AdaptiveRow {
+            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                L03Glyph(symbol, .body, weight: .semibold)
+                    .foregroundStyle(ink)
+                Text(text)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(tone == .warning ? CheinColor.textPrimary : ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if opens, action == nil {
+                    L03Glyph("chevron.right", .footnote, weight: .semibold)
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
@@ -751,9 +779,6 @@ struct L03Banner: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(L03PressStyle())
-            } else if opens {
-                L03Glyph("chevron.right", .footnote, weight: .semibold)
-                    .foregroundStyle(CheinColor.textTertiary)
             }
         }
         .padding(CheinSpace.side)
@@ -965,12 +990,12 @@ struct L03UndoBar: View {
 
     var body: some View {
         if let undo = chrome.undo {
-            HStack(spacing: CheinSpace.cardGap) {
+            L03AdaptiveRow {
                 Text(undo.message.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: L03Measure.tight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button { chrome.takeUndo() } label: {
                     Text(L03Text.undo.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
@@ -1186,7 +1211,7 @@ struct L03SpotSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinSpace.cardGap) {
+            L03AdaptiveRow {
                 Text(poi.kind.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(L03Paint.color(poi.tone))
@@ -1201,7 +1226,7 @@ struct L03SpotSheet: View {
             }
             if session {
                 sessionActions
-                HStack(spacing: CheinSpace.cardGap) {
+                L03AdaptiveRow {
                     CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                         leave()
                         chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
@@ -1216,7 +1241,7 @@ struct L03SpotSheet: View {
                     }
                 }
             } else {
-                HStack(spacing: CheinSpace.cardGap) {
+                L03AdaptiveRow {
                     CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                         leave()
                         chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])

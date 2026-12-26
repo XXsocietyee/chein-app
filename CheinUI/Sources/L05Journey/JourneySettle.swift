@@ -122,7 +122,7 @@ struct JourneySettlePage: View {
         case "signed-out":
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Sign in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "not-ended":
-            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
+            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This run isn't over yet"), boxed: true)
         default:
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Couldn't load your results"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         }
@@ -155,7 +155,7 @@ struct JourneySettlePage: View {
             L05RptBigStats(items: [
                 L05RptStatItem(value: "\(Int(shownScore.rounded()))", label: CheinCopy(zh: "分数", en: "Score")),
                 L05RptStatItem(value: "6/6", label: CheinCopy(zh: "节点", en: "Stops")),
-                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(3)), label: CheinCopy(zh: "本关", en: "This round")) { state = "rank" }
+                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(3)), label: CheinCopy(zh: "本关", en: "Rank")) { state = "rank" }
             ])
             .padding(.top, 22)
             CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
@@ -224,7 +224,7 @@ struct JourneySettlePage: View {
                 L05NoteBanner(copy: rateNote)
                     .padding(.bottom, CheinRadius.s)
             }
-            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
+            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this run?"), style: .title2, weight: .heavy, align: .center)
                 .padding(.top, CheinRadius.s - 2)
             starRow
                 .padding(.vertical, CheinSpace.side)
