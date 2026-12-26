@@ -24,6 +24,8 @@ struct HistoryPage: View {
     @State private var toolTaps = 0
     /// Live: the cursor of the walks older than the ones read so far; nil once the last page was read.
     @State private var nextBefore: String?
+    /// The account (`l04AccountEpoch`) the walks belong to; nil until the first read.
+    @State private var readEpoch: Int?
 
     init(state: String) {
         self.state = state
@@ -118,12 +120,24 @@ struct HistoryPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .background(CheinPaper.ground.ignoresSafeArea())
-        .task(id: liveTick) { await loadLive() }
+        // Also when the account changes: opened before the saved sign-in is back, the page reads once it is.
+        .task(id: "\(liveTick)-\(accountEpoch)") { await loadLive() }
         // Native behaviour 7: the live walks read again on a pull; previews have nothing to read.
         .refreshable { if isLive { await refresh() } }
     }
 
     private var isLive: Bool { l04Live(L04PassportData.self) != nil }
+    private var accountEpoch: Int { l04Live(L04PassportData.self)?.l04AccountEpoch ?? 0 }
+
+    /// Another account may sign in from here: nothing of the last one stays.
+    private func forget() {
+        live = nil
+        runs = []
+        summary = nil
+        loadedTick = nil
+        interruptedReads = 0
+        showMore(from: nil)
+    }
 
     /// A pull to refresh reads again even after a finished read; a failed read keeps the rows and says so once.
     private func refresh() async {
@@ -133,21 +147,24 @@ struct HistoryPage: View {
 
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
+        let epoch = accountEpoch
+        if readEpoch != epoch {
+            forget()
+            readEpoch = epoch
+        }
         guard data.l04SignedIn else {
-            // Another account may sign in from here: nothing of the last one stays.
-            live = nil
-            runs = []
-            summary = nil
-            loadedTick = nil
-            showMore(from: nil)
+            forget()
             mode = "signed-out"
             return
         }
         guard loadedTick != liveTick || L04HistoryLive.readsAgain(live) else { return }
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveHistory> = await data.l04History()
-        if Task.isCancelled { return }
-        if case .loaded(let value) = await data.l04Summary(), !Task.isCancelled { summary = value }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
+        let sums: CheinLoad<L04LiveSummary> = await data.l04Summary()
+        guard epoch == accountEpoch else { return }
+        if case .loaded(let value) = sums, !Task.isCancelled { summary = value }
         switch result {
         case .loaded, .empty:
             loadedTick = liveTick
@@ -417,7 +434,9 @@ struct HistoryPage: View {
     /// The next older walks under the ones shown. A failed read keeps the button, so the next tap reads the same page.
     private func loadMoreLive() async {
         guard let data = l04Live(L04PassportData.self), let before = nextBefore else { return }
+        let epoch = accountEpoch
         let result: CheinLoad<L04LiveHistory> = await data.l04MoreHistory(before: before)
+        guard epoch == accountEpoch else { return }
         // A pull or a sign-out answered first: this page belongs to a list that is gone.
         guard nextBefore == before, let shown = live else { return }
         switch result {

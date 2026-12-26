@@ -142,6 +142,15 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(page.contains("guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }"))
 }
 
+/// 探索目标: the open form outlives an expired sign-in; two known, different names are two people.
+@Test func goalFormBelongsToOnePerson() {
+    #expect(L04GoalForm.sameOwner("阿柚", "阿柚"))
+    #expect(L04GoalForm.sameOwner("阿柚", "林深") == false)
+    #expect(L04GoalForm.sameOwner("阿柚", nil))
+    #expect(L04GoalForm.sameOwner("", "林深"))
+    #expect(L04GoalForm.sameOwner(nil, "林深"))
+}
+
 /// 探索目标: 取消此目标 and 以原操作重试 send once, and a goal that left the list never makes another one the target.
 @Test func goalWritesAreSentOnce() throws {
     let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
