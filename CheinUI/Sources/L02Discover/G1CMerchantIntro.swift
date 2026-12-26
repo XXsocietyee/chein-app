@@ -37,6 +37,8 @@ struct G1CMerchantIntro: View {
 
     /// The catalog still lists the removed wizard states; they land on the intro (or 审核中 after a submit).
     private var current: String {
+        // QA-544: a US player has no way into the WeChat mini-program, so the intro offers nothing there.
+        if release && CheinRoutePrice.market() == "US" { return "closed" }
         if release { return "normal" }
         let raw = mode ?? state
         switch raw {
@@ -177,6 +179,13 @@ struct G1CMerchantIntro: View {
                 busy: retrying,
                 palette: m
             ) { retry() }
+        case "closed":
+            G1CUnavailable(
+                symbol: "storefront",
+                title: CheinCopy(zh: "商家入驻暂未在你的地区开放", en: "Merchant sign-up isn't open in your region").text(lang),
+                actionTitle: L02Copy.back.text(lang),
+                palette: m
+            ) { leave() }
         case "applied", "has-clubs":
             statusBlock(word: G1CMICopy.inReview, tone: m.warning, done: 1, cur: 1)
             if current == "has-clubs" { handoverBlock }
@@ -333,7 +342,7 @@ struct G1CMerchantIntro: View {
     @ViewBuilder
     private var dock: some View {
         switch current {
-        case "loading", "error", "applied", "has-clubs":
+        case "loading", "error", "applied", "has-clubs", "closed":
             EmptyView()
         default:
             VStack(spacing: 10) {
