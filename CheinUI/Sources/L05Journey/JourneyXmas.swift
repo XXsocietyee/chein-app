@@ -596,7 +596,7 @@ struct JourneyXmasCityPage: View {
     }
 
     private func liveResumeButton(_ route: L05Route) -> some View {
-        L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
+        L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
             if let play = L05XmasWays.play(route) { l05.open(play) }
         }
     }
@@ -614,12 +614,12 @@ struct JourneyXmasCityPage: View {
             L05XmsSmallButton(title: CheinCopy(zh: "重新开始", en: "Start over")) {
                 ask = L05Ask(
                     title: CheinCopy(zh: "重新开始？", en: "Start over?"),
-                    message: CheinCopy(zh: "上次的进度会清空", en: "Your progress will be cleared"),
+                    message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
                     confirm: CheinCopy(zh: "重新开始", en: "Start over"),
                     destructive: true
                 ) { state = "normal" }
             }
-            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
+            L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Resume"), primary: true, haptic: .medium) {
                 l05.open(huntLink)
             }
         }
@@ -710,7 +710,7 @@ struct JourneyXmasCityPage: View {
             Group {
                 if huntOpen {
                     L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
-                        CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                        CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                             state = "normal"
                         }
                         CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) {
@@ -718,7 +718,7 @@ struct JourneyXmasCityPage: View {
                         }
                     }
                 } else {
-                    CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                         state = "normal"
                     }
                 }
@@ -732,14 +732,14 @@ struct JourneyXmasCityPage: View {
         var list: [(CheinCopy, Bool)] = []
         if route.story > 0 {
             list.append((CheinCopy(
-                zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day."
+                zh: "故事约 \(L05Format.hours(route.story, .zh)) · 可中途暂停",
+                en: "Story about \(L05Format.hours(route.story, .en)) · pause any time"
             ), false))
         }
         if route.rests > 0 {
             list.append((CheinCopy(
-                zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                en: "\(route.rests) \(route.rests == 1 ? "place" : "places") where you can rest, use the restroom, and warm up"
+                zh: "\(route.rests) 处可歇脚",
+                en: "\(route.rests) \(route.rests == 1 ? "rest stop" : "rest stops")"
             ), false))
         }
         list.append((CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), false))
