@@ -239,6 +239,7 @@ enum NotificationTapPage {
     static let roam = "roam"
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
+    static let challengePage = "pages/play/poi-challenge/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -402,9 +403,6 @@ enum NotificationTapPage {
         "pages/deregister/index": Row(page: "deregister"),
         "pages/gerenziliao/gerenziliao": Row(page: "profile-edit"),
         "pages/mylike/mylike": Row(page: "my-likes"),
-        // Taps (a link takes `NativeSessionLinkPage`'s challenge rule first): L20 poi-challenge reads `poiId`
-        // (`L20RootParams`). A `photo=` prefill keeps the reviewed page, which owns that step.
-        "pages/play/poi-challenge/index": Row(page: "poi-challenge", params: ["poiId": "poiId"], reviewedOnly: ["photo"]),
         "pages/privacy/index": Row(page: "privacy"),
         // `?id=` edits an activity of 我的项目: publish-activity reads no id (`L18RootParams`), so the list opens.
         // `scope` is the other side's publish form: the reviewed screen.
@@ -551,6 +549,7 @@ enum NotificationTapPage {
         if path == ClubShareLink.page, let request = clubDetail(query) { return request }
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
+        if path == challengePage { return challenge(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
@@ -643,6 +642,16 @@ enum NotificationTapPage {
     static func circle(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["topicId"]) { return topicPlay(id, query) }
         return CheinOpenRequest(page: "play-circle")
+    }
+
+    /// links-1226: MP pages/play/poi-challenge/index. L20 poi-challenge reads its place by `poiId`. A link with a photo
+    /// that is uploaded already (`photo=`, the map camera) opens the place (L03 poi-detail), whose check-in takes its
+    /// own photo: no native page takes one from a link. A link that names no place opens the nearby map, where the old
+    /// challenge page's 返回地图 went.
+    static func challenge(_ query: [String: String]) -> CheinOpenRequest {
+        guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
+        guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
+        return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
     }
 
     /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,

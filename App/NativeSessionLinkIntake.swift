@@ -212,7 +212,7 @@ enum NativeSessionLinkPage {
     }
 
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
-    /// The special rules below (guide, reports, place, challenge, club keys) come first; every other page asks the
+    /// The special rules below (guide, reports, place, club keys) come first; every other page asks the
     /// one table.
     @MainActor static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
@@ -229,11 +229,6 @@ enum NativeSessionLinkPage {
             guard let id = canonicalID(link.query["poiId"] ?? link.query["id"]),
                   let target = NativeContentTarget(kind: .poi, id: id) else { return nil }
             return request(target)
-        case "pages/play/poi-challenge/index":
-            // The native challenge reads its node by `poiId`. A `photo=` prefill (nearby spot camera) keeps the
-            // reviewed page, which owns that step.
-            guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
-            return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
         case ClubShareLink.page:
             // QA-310: opens the same page and id as chein://club/<id>. club-links-1224: an owner link (`owner=1`,
             // `tab=manage`) opens the same club page, whose role decides what it shows; without an id, 我的俱乐部.

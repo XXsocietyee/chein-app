@@ -61,10 +61,10 @@ import XCTest
         XCTAssertEqual(request("subpackageRoam/poi-detail/index", ["poiId": "42"])?.page, "poi-detail")
         XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.page, "poi-challenge")
         XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.params, ["poiId": "42"])
-        XCTAssertNil(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"]))
-        XCTAssertNil(request("pages/play/poi-challenge/index"))
-        let session = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 42))
-        XCTAssertNil(NativeSessionLinkPage.request(session))
+        // links-1226: with a photo the place opens; without a place the nearby map.
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"])?.page, "poi-detail")
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"])?.params, ["id": "42"])
+        XCTAssertEqual(request("pages/play/poi-challenge/index")?.page, "roam-nearby")
         XCTAssertNil(NativeSessionLinkPage.canonicalID("07"))
         XCTAssertEqual(NativeSessionLinkPage.canonicalID("7"), 7)
     }
@@ -522,7 +522,7 @@ import XCTest
             ("pages/club/enroll/index", "clubId", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
-            ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
+            ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("roam-nearby", [:])),
             // links-next-1224: rows that opened an old screen (profile, order, participation) for a live player.
             ("pages/userinfo/userinfo", "userId", ("member-profile", ["id": "41"]), ("home", [:])),
             ("pages/userinfo/userinfo", "id", ("member-profile", ["id": "41"]), ("home", [:])),
@@ -630,6 +630,18 @@ import XCTest
         }
     }
 
+    /// links-1226: a challenge link with a photo opens the place, one without a place the nearby map; the photo itself
+    /// never becomes a param.
+    func testChallengeLinksNeverOpenTheOldPlacePage() {
+        let path = "pages/play/poi-challenge/index"
+        for photo in ["p1", "https%3A%2F%2Fimg.example%2Fa.jpg"] {
+            XCTAssertTrue(link("\(path)?poiId=41&photo=\(photo)").map { $0 == ("poi-detail", ["id": "41"]) } ?? false, photo)
+            XCTAssertTrue(tap("\(path)?poiId=41&photo=\(photo)") == ("poi-detail", ["id": "41"]), photo)
+            XCTAssertTrue(link("\(path)?photo=\(photo)").map { $0 == ("roam-nearby", [:]) } ?? false, photo)
+        }
+        XCTAssertTrue(link("\(path)?poiId=41&photo=").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
+    }
+
     /// links-1226: a finished walk opens the native record, named as its page reads it; a broken number opens 漫游记录.
     /// A friend's shared footprint has no native page and keeps the reviewed screen. Made-up numbers.
     func testWalkLinksOpenTheNativeRecord() throws {
@@ -669,7 +681,7 @@ import XCTest
     func testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap() {
         for path in ["subpackageMember/market/gift/index?token=abcdef", "pages/publish/activity/index?scope=MERCHANT",
                      "pages/userinfo/userinfo?userId=41&scope=MERCHANT", "pages/userinfo/userinfo?userId=41&preview=1",
-                     "pages/publish/template-intro/index?scope=MERCHANT", "pages/play/poi-challenge/index?poiId=41&photo=p1"] {
+                     "pages/publish/template-intro/index?scope=MERCHANT"] {
             XCTAssertNil(link(path), path)
             XCTAssertTrue(tap(path) == ("home", [:]), path)
         }

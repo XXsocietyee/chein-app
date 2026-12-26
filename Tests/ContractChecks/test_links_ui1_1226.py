@@ -38,5 +38,24 @@ class WalkLinkTests(unittest.TestCase):
         self.assertIn('CheinData.register(L04RecordData.self', live)
 
 
+class ChallengeLinkTests(unittest.TestCase):
+    def test_no_challenge_link_reaches_the_old_place_page(self):
+        entry = read(ENTRY)
+        rule = block(entry, 'static func challenge(_ query: [String: String]) -> CheinOpenRequest {', '\n    }\n')
+        self.assertNotIn('nil', rule)
+        self.assertLess(rule.index('"roam-nearby"'), rule.index('"poi-detail"'))
+        self.assertLess(rule.index('"poi-detail"'), rule.index('"poi-challenge"'))
+        self.assertIn('if path == challengePage { return challenge(query) }', entry)
+        # Links ask the table too: no rule of their own that keeps the old screen.
+        self.assertNotIn('"pages/play/poi-challenge/index"', read(INTAKE))
+
+    def test_the_place_hosts_open_the_native_page(self):
+        for path in ('App/MPGap/AccountPublish/AccountPublishR8Mounts.swift', 'App/SessionNearbyTeamView.swift'):
+            source = read(path)
+            self.assertNotIn('RoamItemDetailView(', source, path)
+            self.assertIn('CheinRoutedPage(id: "poi-detail", params: ["id": String(poiID)])', source, path)
+            self.assertIn('import CheinRoute\n', source, path)
+
+
 if __name__ == '__main__':
     unittest.main()

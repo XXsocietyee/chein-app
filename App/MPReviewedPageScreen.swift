@@ -400,7 +400,7 @@ import SwiftUI
             ChallengePOIPageLink(poiID: positiveID(query["poiId"]), photoURL: query["photo"], onSignIn: openSignIn)
         case "subpackageRoam/poi-detail/index":
             // r8 A4-01 (MP mylike.js:435 `poi-detail?poiId=`): the city node detail by poiId (`id` is the canonical link key).
-            if let id = positiveID(query["poiId"] ?? query["id"]) { RoamPOIDetailHost(poiID: id, name: query["name"]) } else { unavailable }
+            if let id = positiveID(query["poiId"] ?? query["id"]) { RoamPOIDetailHost(poiID: id) } else { unavailable }
         case "subpackageRoam/citynode-code/index":
             RoamCityVoucherCodeView(poiID: positiveID(query["poiId"]), name: query["name"])
         // G1-collect: each of the three MP pages draws album-head (收集册 · 勋章 / 邮票 / 藏品), so the link opens the
