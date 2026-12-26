@@ -81,6 +81,13 @@ class PassportHTML1226(unittest.TestCase):
         self.assertIn("title: L04Copy.loginToView, detail: L04Copy.loginSync", code)
         self.assertLess(code.index("if !failed {"), code.index("L04Copy.showMerchant"))
 
+    def test_city_stamp_values_of_the_html(self):
+        page = read("CityStampPage.swift")
+        slip = part(page, "private var paperTicket", "private func labeled(")
+        self.assertIn(".frame(height: 140)", slip)
+        self.assertIn(".font(.chein(.body, weight: .bold))", part(slip, "Text(placeLine)", ".l04Wrap()"))
+        self.assertIn("static let radius: CGFloat = 20", part(page, "private enum L04CityCam {", "}"))
+
 
 if __name__ == "__main__":
     unittest.main()

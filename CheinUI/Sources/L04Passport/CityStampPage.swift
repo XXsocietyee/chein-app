@@ -160,7 +160,7 @@ struct CityStampPage: View {
                             .padding(.top, CheinRadius.s - (CheinHit.minimum - L04CityCam.close) / 2)
                     }
                     .frame(height: height)
-                    .padding(.horizontal, full ? 0 : CheinSpace.side)
+                    .padding(.horizontal, full ? 0 : L04CityCam.side)
                     .padding(.top, top)
                     .ignoresSafeArea(edges: full ? Edge.Set.bottom : Edge.Set())
             }
@@ -195,7 +195,7 @@ struct CityStampPage: View {
                 // `.xcxn-cam .off`: one centred grey line on the finder ground.
                 CheinColor.ground
                 Text((mode == "cam-fail" ? L04CityCamCopy.failed : L04CityCamCopy.opening).text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
                     .padding(.horizontal, CheinSpace.side)
@@ -500,7 +500,8 @@ struct CityStampPage: View {
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
         .background(paper, in: CheinRadius.continuous(CheinRadius.xs))
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+        // `.§note`: 22 pt from the edges, as the printer.
+        .padding(.horizontal, 22)
         .padding(.top, CheinRadius.s)
         .accessibilityElement(children: .contain)
     }
@@ -569,7 +570,7 @@ struct CityStampPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
                 Text(L04Copy.waitingSwap.text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
             }
@@ -641,19 +642,19 @@ struct CityStampPage: View {
         }
         .frame(height: CheinSpace.fieldHeight)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .padding(.horizontal, CheinRadius.card)
+        .padding(.horizontal, 22)
         .accessibilityHidden(true)
     }
 
     private var paperTicket: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.xs) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(L04Copy.departed.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                     Text(placeLine)
-                        .font(.chein(.subhead, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(ink)
                         .l04Wrap()
                     Text(timeLine)
@@ -679,11 +680,11 @@ struct CityStampPage: View {
             DashLine(color: ink.opacity(0.2))
             placePhoto
                 .frame(maxWidth: .infinity)
-                .frame(height: CheinCityStamp.photoHeight)
-                .clipShape(Rectangle())
+                .frame(height: 140)
+                .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
             DashLine(color: ink.opacity(0.2))
             Text(L04Copy.lineForYou.text(lang))
-                .font(.chein(.caption, weight: .semibold))
+                .font(.chein(.caption))
                 .foregroundStyle(mute)
             ScratchCard(
                 revealed: $revealed,
@@ -705,7 +706,7 @@ struct CityStampPage: View {
     }
 
     private func labeled(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(mute)
@@ -837,7 +838,7 @@ struct CityStampPage: View {
     private var saveLink: some View {
         L04Hit(haptic: .light) { savePhoto() } label: {
             Text(L04Copy.savePhotos.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.accent)
                 .l04Wrap(.center)
                 .frame(minHeight: CheinHit.minimum)
@@ -1159,7 +1160,8 @@ private struct ScratchCard: View {
 /// City-stamp camera geometry from the 12-20 reference (`.xcxn-cam`).
 private enum L04CityCam {
     static let window: CGFloat = 360
-    static let radius: CGFloat = 22
+    static let radius: CGFloat = 20
+    static let side: CGFloat = 14
     static let shutter: CGFloat = 62
     static let close: CGFloat = 32
 }
