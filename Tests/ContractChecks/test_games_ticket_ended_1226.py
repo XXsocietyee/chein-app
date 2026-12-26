@@ -37,10 +37,12 @@ class TicketEnded(unittest.TestCase):
         load = read('Core/PlayExperienceCoordinator.swift').split('public func load() async {', 1)[1]
         self.assertIn('await loadExpiredStory(', load.split('if expired {', 1)[1].split('} else if offline {', 1)[0])
 
-    def test_a_missing_ending_counts_as_a_failed_read_in_city_mode_only(self):
+    def test_only_a_failed_ending_read_says_so(self):
         ending = read(APP).split('func ending(', 1)[1].split('func page(', 1)[0]
-        self.assertIn('runtime.gameplayMode == .cityOrientation && runtime.ending == nil', ending)
-        self.assertIn('readFailed = runtime.leaderboardUnavailable || missing', ending)
+        self.assertIn('readFailed = runtime.endingUnavailable', ending)
+        load = read('Core/PlayExperienceCoordinator.swift').split('public func loadEndingAndLeaderboard()', 1)[1].split('do {\n            let board', 1)[0]
+        self.assertIn('leaderboardUnavailable = false; endingUnavailable = false', load)
+        self.assertIn('else { return }\n            endingUnavailable = true', load)
         page = read('CheinUI/Sources/L19Games/L19FinishRecord.swift').split('private var readState', 1)[1]
         banner = page.split('if endingFailed {', 1)[1].split('if case .failed = route', 1)[0]
         self.assertIn('L19Copy.retry.text(lang)) { Task { await loadEnding() } }', banner)
