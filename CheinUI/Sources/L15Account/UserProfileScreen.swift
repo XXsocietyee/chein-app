@@ -774,8 +774,7 @@ struct UserProfileScreen: View {
                 if !interests.isEmpty || profile?.city != nil || !works.isEmpty {
                     AboutFacts {
                         if !interests.isEmpty {
-                            let joined = interests.joined(separator: " · ")
-                            AboutFact(title: C("路线偏好", "Route preferences"), value: C(joined, joined)) { hub.go("topic-list") }
+                            AboutFact(title: C("路线偏好", "Route preferences"), value: ProfilePrefs.line(interests)) { hub.go("topic-list") }
                         }
                         if let city = profile?.city {
                             AboutFact(title: C("城市", "City"), value: C(city, city))
@@ -798,13 +797,8 @@ struct UserProfileScreen: View {
 
     private var prefValue: CheinCopy {
         if !isSelf { return C("摄影 · 夜游", "Photography · Night tours") }
-        if let liveSelf {
-            let joined = liveSelf.interests.joined(separator: " · ")
-            return joined.isEmpty ? C("未填写", "Not set") : C(joined, joined)
-        }
-        let zh = hub.profile.prefs.joined(separator: " · ")
-        let en = hub.profile.prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
-        return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
+        let names: [String] = liveSelf?.interests ?? hub.profile.prefs
+        return names.isEmpty ? C("未填写", "Not set") : ProfilePrefs.line(names)
     }
 
     /// A tap on another player's bio offers to copy it.

@@ -37,5 +37,20 @@ class MemberLinkTab(unittest.TestCase):
         self.assertEqual(route.count("tab.merging("), 2)
 
 
+class ServerWordsInEnglish(unittest.TestCase):
+    def test_every_theme_category_has_an_english_word(self) -> None:
+        # sys_category type 1 on the server (migration_20261101_theme_categories.sql), sent in Chinese only.
+        words = body(read(L15 / "ProfileEditScreen.swift"), "enum ProfilePrefs")
+        for name in ("城市漫步", "历史人文", "美食探店", "解谜冒险", "夜游", "摄影打卡",
+                     "艺术展览", "城市运动", "户外徒步", "亲子同行", "娱乐休闲", "生活美学"):
+            with self.subTest(name):
+                self.assertRegex(words, f'"{name}": "[A-Z][A-Za-z -]+"')
+
+    def test_the_profile_translates_the_preferences(self) -> None:
+        page = read(L15 / "UserProfileScreen.swift")
+        self.assertNotIn("C(joined, joined)", page)
+        self.assertEqual(page.count("ProfilePrefs.line("), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

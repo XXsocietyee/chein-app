@@ -830,8 +830,24 @@ enum ProfilePrefs {
         "解谜推理": "Puzzle and deduction",
         "亲子": "Family",
         "户外徒步": "Outdoor hiking",
-        "约会": "Date"
+        "约会": "Date",
+        // The server's theme categories (`api/category/list`, type 1) with the words Discover and the publish form use.
+        "城市漫步": "City stroll",
+        "美食探店": "Food shop hunting",
+        "解谜冒险": "Puzzle adventure",
+        "摄影打卡": "Photography check-in",
+        "亲子同行": "Family outings",
+        "艺术展览": "Art exhibitions",
+        "城市运动": "City sports",
+        "娱乐休闲": "Leisure and entertainment",
+        "生活美学": "Lifestyle"
     ]
+
+    /// Several names on one line: 摄影 · 夜游 / Photography · Night tours. A name without an English word stays as sent.
+    static func line(_ names: [String]) -> CheinCopy {
+        let words: [String] = names.map { english[$0] ?? $0 }
+        return C(names.joined(separator: " · "), words.joined(separator: " · "))
+    }
 }
 
 private struct ProfileEditor<Fields: View>: View {
