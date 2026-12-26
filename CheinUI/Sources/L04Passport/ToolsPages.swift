@@ -1117,6 +1117,8 @@ struct AnniversaryPage: View {
             let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
                 month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
             liveReadingMore = false
+            // 换一天 or a refresh came first: this page belongs to a list that is no longer shown.
+            guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }
             switch result {
             case .loaded(let value):
                 let current = liveItems ?? []

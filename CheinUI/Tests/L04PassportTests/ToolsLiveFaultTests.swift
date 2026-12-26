@@ -55,3 +55,11 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let items = try l04Source("ToolsPages.swift", from: "private var items: [(String, CheinCopy)]", to: "private var rows: some View")
     #expect(items.contains("row.title.isEmpty ? kindCopy.text(lang) : row.title"))
 }
+
+/// 那年今日: a next page that answers after 换一天 is dropped, not added under the other day.
+@Test func anniversaryDropsAPageOfTheOtherDay() throws {
+    let more = try l04Source("ToolsPages.swift", from: "let picked = livePicked", to: "private func liveLine(")
+    let fence = try #require(more.range(of: "guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }"))
+    let append = try #require(more.range(of: "liveItems = current + "))
+    #expect(fence.lowerBound < append.lowerBound)
+}
