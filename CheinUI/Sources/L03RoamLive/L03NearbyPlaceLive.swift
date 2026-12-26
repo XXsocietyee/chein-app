@@ -39,10 +39,13 @@ enum L03NearbyPlaces {
             let east = (lng - longitude) * shrink
             return north * north + east * east
         }
-        return places.enumerated()
-            .map { (offset: $0.offset, place: $0.element, distance: distance($0.element)) }
-            .sorted { $0.distance == $1.distance ? $0.offset < $1.offset : $0.distance < $1.distance }
-            .map { $0.place }
+        // In steps: as one chain the compiler gives up on the types.
+        let distances: [Double] = places.map(distance)
+        let order: [Int] = places.indices.sorted { (a: Int, b: Int) -> Bool in
+            if distances[a] == distances[b] { return a < b }
+            return distances[a] < distances[b]
+        }
+        return order.map { places[$0] }
     }
 
     /// The map draws the nearest ones; the strip and the list keep every place.
