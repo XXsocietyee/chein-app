@@ -223,6 +223,7 @@ extension PlayLiveTools {
     let scope: PlaySessionScope
     /// Ends the music with the run, not with `onDisappear`, which also fires when a page is pushed over this one.
     @StateObject private var lifetime = PlayBackgroundMusicLifetime()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let runtime = session.playExperience(for: scope)
@@ -236,6 +237,7 @@ extension PlayLiveTools {
                 PlayBackgroundMusic.shared.startTheme(rawURL: url, enabled: PlaySoundSettings.shared.musicOn,
                                                       approvedHosts: session.playKitArtworkHosts, owner: lifetime.id)
             }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { PlayBackgroundMusic.shared.resume(owner: lifetime.id) } }
             .onAppear { L19NarrationSound.changed = { PlayBackgroundMusic.shared.duck("chapterRecording", $0) } }
     }
 }

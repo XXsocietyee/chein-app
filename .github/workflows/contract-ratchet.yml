@@ -14,7 +14,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 env:
-  RATCHET: '303'
+  RATCHET: '236'
 
 jobs:
   contract-checks:

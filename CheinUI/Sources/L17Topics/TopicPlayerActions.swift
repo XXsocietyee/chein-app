@@ -326,7 +326,6 @@ struct L17TopicSessionPicker: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
                         content
                     }
                     .padding(.horizontal, L17Metric.inset)
@@ -335,7 +334,9 @@ struct L17TopicSessionPicker: View {
                 if case .loaded = phase { commitBar }
             }
             .navigationDestination(isPresented: $pushed) { page }
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle(L17Copy("选择场次", "Choose a session").text(lang))
+            .navigationBarTitleDisplayMode(.inline)
+            .cheinSheetClose(L17Copy("关闭", "Close").text(lang)) { session.dismissSheet() }
         }
         .cheinHaptic(.selection, trigger: picks)
         .task(id: key) { await loadSessions() }
