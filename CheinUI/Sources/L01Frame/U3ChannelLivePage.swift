@@ -7,6 +7,8 @@ import SwiftUI
 /// `ChannelRoot`: the rail (消息, games, clubs), a club's panel and the 消息 list. What 1.0 has no server for is not shown:
 /// voice channels, making channels, server settings, people online and server search.
 struct U3ChannelLivePage: View {
+    /// Set while the app's own offline bar is up; the page adds no second one (QA-598).
+    @Environment(\.cheinTopBanner) private var appOfflineBar
     /// The place the page is in: the app's channel tab, or over a game.
     struct Place {
         var backTitle: CheinCopy?
@@ -474,7 +476,7 @@ struct U3ChannelLivePage: View {
 
     @ViewBuilder
     private func offlineBanner(top: CGFloat) -> some View {
-        if store.isOffline {
+        if store.isOffline, appOfflineBar == nil {
             L01ChanBanner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"))
                 .padding(.horizontal, CheinRadius.s)
                 .padding(.top, top)
