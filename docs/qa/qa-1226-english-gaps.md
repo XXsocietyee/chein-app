@@ -26,9 +26,9 @@ server. App code and catalogs were not changed. Pictures: none (no page changed)
 | --- | --- | --- | --- | --- |
 | ui-1 (kit, home, passport, profiles, settings, sign-in) | 0 | 2 | 3 | 5 |
 | ui-2 (clubs, teams, publishing, theme editor) | 0 | 1 | 3 | 4 |
-| ui-3 (events, orders, messages, posts, sign-up) | 2 | 0 | 5 | 7 |
-| games (roam, plays, routes) | 0 | 4 | 3 | 7 |
-| **Total** | **2** | **7** | **14** | **23** |
+| ui-3 (events, orders, messages, posts, sign-up) | 0 | 1 | 5 | 6 |
+| games (roam, plays, routes) | 0 | 2 | 3 | 5 |
+| **Total** | **0** | **6** | **14** | **20** |
 
 Plus 8 suspicions (S1–S8) and a list of places that show server text to English users without an app line.
 
@@ -36,7 +36,15 @@ Catalog health on this branch (all shipped catalogs, `Resources/*.xcstrings` + `
 English, no English with Chinese characters, no English equal to the Chinese, and — once `%#@sub@` substitutions are
 resolved by `argNum` / `formatSpecifier` — **no placeholder mismatch** between English and zh-Hans (0 of ~27 000 keys).
 
-## P1 — an English (US) user cannot finish the flow
+## Corrected by the QA lead after checking the code (these lines win over the text below)
+
+- **H-U3-01 is not a bug.** It read the sample `CheckoutView`. The real sign-up form (`Core/RegistrationUIForm.swift`,
+  `Core/ParticipantForm.swift`) accepts a US number (`PhoneCountryCode.isValidUnitedStatesWire`).
+- **H-U3-02 is P2, not P1** (QA-542). Everything else of the journey works.
+- **H-G1 and H-G2 are samples only.** `L19Root` shows `play-nav` only when `CheinData.samplesAllowed`; a store build
+  never opens it. They are not counted.
+
+## First listed as P1 (see the correction above)
 
 **H-U3-01 · ui-3 · event checkout, participant form only takes a mainland mobile**
 `CheinUI/Sources/L11Checkout/Store.swift:836` (`validPhone`: 11 digits starting with `1`), used by
