@@ -293,7 +293,14 @@ enum L05InviteLandingMapping {
             case .score: kind = .score
             case .team: kind = .team
             }
-            return L05LandingRule(kind: kind, on: rule.on, count: rule.kind == .team ? rule.teamText : nil)
+            let scope: L05LandingRule.Scope?
+            switch rule.scope {
+            case .perMember?: scope = .member
+            case .perTeam?: scope = .team
+            case .sharedWorld?: scope = .world
+            case nil: scope = nil
+            }
+            return L05LandingRule(kind: kind, on: rule.on, count: rule.kind == .team ? rule.teamText : nil, scope: scope)
         }
         return L05LandingMode(key: tile.key, name: name, note: note, reason: tile.reason.map { L05AppSentence.shown($0, keys: modeKeys) },
                              available: tile.available, rules: rules)

@@ -50,13 +50,15 @@ import L04Passport
             async let growthRead = growthOverview(session)
             let value: RoamPassportServerSummary = try await session.roamPassportHistoryReader.summary()
             let kilometers: Double? = value.distanceM.map { Double($0) / 1000 }
-            // 连续漫游 / Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
+            // Lv / EXP come from the growth center (成长中心); a failed read leaves them nil.
             let overview: GrowthCenterOverview? = await growthRead
             let center: GrowthCenterRecord? = overview?.center.value
             let progress: GrowthPlayProgress? = overview?.progress.value
             return .loaded(L04LiveSummary(trips: Self.clamp(value.trips), shops: value.shops.map { Self.clamp($0) },
                                           days: value.days.map { Self.clamp($0) }, kilometers: kilometers,
-                                          streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+                                          // The server's streakDays counts stops completed in a play and never a roam, and it
+                                          // is not reset on read: as in the mini-program the passport shows no streak.
+                                          streakDays: nil,
                                           level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
                                           experience: GrowthCenterFormatting.nonnegative(center?.experience)))
         } catch {
@@ -149,6 +151,11 @@ import L04Passport
             }
             return .success(ServerWalks(facts: facts, nextBefore: before))
         } catch {
+            // The walks already read stay, as in the mini-program; 加载更多 asks for the page that failed. An
+            // interrupted read, an ended sign-in and a failed first page are still failures.
+            if !facts.isEmpty, before != nil, !isCancellation(error), error as? APIError != .unauthorized {
+                return .success(ServerWalks(facts: facts, nextBefore: before))
+            }
             return .failure(error)
         }
     }
@@ -188,11 +195,13 @@ import L04Passport
     // MARK: 月度回顾
 
     func l04RecapMonths() -> [String] {
+        // Every month the read accepts (from 2000), newest first: the mini-program's 上个月 has no end either.
         let current = RoamShanghaiCalendar.month(now: Date())
-        var months: [String] = [current]
-        if let previous = RoamShanghaiCalendar.shift(current, by: -1) { months.append(previous) }
-        if let earlier = RoamShanghaiCalendar.shift(current, by: -2) { months.append(earlier) }
-        return months
+        guard let (year, month) = RoamShanghaiCalendar.parseMonth(current), year >= 2000 else { return [current] }
+        let newest = year * 12 + month - 1
+        return stride(from: newest, through: 2000 * 12, by: -1).map { index in
+            String(format: "%04d-%02d", index / 12, index % 12 + 1)
+        }
     }
 
     func l04MonthlyRecap(month: String, kind: L04LiveRecapKind, beforeID: String?) async -> CheinLoad<L04LiveRecap> {
@@ -576,16 +585,18 @@ import L04Passport
         do {
             let receipt: RoamStampExchangeReceipt = try await session.exchangeStamp(givenStampID: stampID)
             let slip = RoamStampSlip(receipt)
-            guard slip.got else { return .noTicket }
+            guard slip.got else { return .noTicket(reason: slip.reason) }
             let picture: String = RoamStampSlipPhotoPort.displayURL(slip.pictureURL)?.absoluteString ?? ""
             // `leftAt` is Beijing wall text; the stamp was left by a player, so it is shown on the phone's clock.
             return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption,
                                          leftAt: CheinZone.wallText(slip.leftAt, in: CheinZone.player)))
         } catch let api as APIError {
             if case .unauthorized = api { return .signedOut }
-            return .failed(message: Self.describe(api))
+            return .failed(message: "")
         } catch {
-            return .failed(message: Self.describe(error))
+            // The server's reason (这张票不是你的); anything else is the page's own 没换成.
+            if case .rejected(let sentence)? = error as? RoamActionFailure { return .failed(message: sentence) }
+            return .failed(message: "")
         }
     }
 

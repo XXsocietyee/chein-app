@@ -219,7 +219,8 @@ enum L05SettleMapping {
         return L05SettleContent(
             title: topicName, result: result, dateText: report.dateLabel, score: report.score, nodesText: report.nodesText,
             rank: rank, assistedCount: report.showsAssistedCount ? report.assistedCount : 0, flawless: report.flawless,
-            start: report.showsStartMode ? start : nil, coverURL: report.coverURL, canShare: canShare
+            start: report.showsStartMode ? start : nil, coverURL: report.coverURL, canShare: canShare,
+            medalURL: report.medalImageURL, medalName: report.medalName
         )
     }
 
@@ -234,6 +235,8 @@ enum L05SettleMapping {
     static func rank(_ state: JourneyRankState) -> L05SettleRank {
         let tabs = state.tabs.compactMap { kind($0.kind) }
         let phase: L05SettleRankPhase
+        var mine: Int?
+        var percent: Int?
         switch state.phase {
         case .loading: phase = .loading
         case .failed(let message):
@@ -244,9 +247,12 @@ enum L05SettleMapping {
         case .ready(let board), .refreshing(let board):
             let rows = board.entries.map(entry)
             phase = rows.isEmpty ? .empty : .ready(rows)
+            mine = board.heroRank
+            percent = board.topPercent
         }
         return L05SettleRank(tabs: tabs, scope: state.scope.flatMap { kind($0.kind) },
-                             period: state.period == .week ? .week : .all, phase: phase)
+                             period: state.period == .week ? .week : .all, phase: phase,
+                             myPlace: mine, topPercent: percent)
     }
 
     static func entry(_ row: JourneyRankEntry) -> L05SettleRankEntry {
