@@ -1,11 +1,12 @@
-# Pre-read 35 — run 2026-12-26 17:03 UTC (in progress)
+# Pre-read 35 — run 2026-12-26 17:03 UTC
 
 First reader only. Verdicts are proposals for the review lead. Nothing compiled. Python contract checks were run where a block says so, on the PR head and on its base, and only new reds are reported.
 
 - Base branches: origin/ui/batch-1222-b34 at c2c59fb38, origin/ui/batch-1222-b34-app at a28438c00 (contains b34).
-- Left out: 1604 (ui/u3-allin14-records-1226), 1619 (ui/u3-allin15-chat-1226), 1631 (ui/u3-allin15-wallet-1226), 1632 (ui/u3-set14-1226), 1633 (ui/u3-allin15-discover-1226), 1635 (ui/u3-allin15-inbox-1226).
+- Left out: 1604 (ui/u3-allin14-records-1226), 1619 (ui/u3-allin15-chat-1226), 1631 (ui/u3-allin15-wallet-1226), 1632 (ui/u3-set14-1226), 1633 (ui/u3-allin15-discover-1226), 1635 (ui/u3-allin15-inbox-1226), 1637 (ui/u3-allin15-zones-1226), 1638 (qa/1226-app4-tests), 1639 (qa/1226-largest-text).
 - At start the only new PR was 1605; 1606–1619 and then 1620–1635 appeared during the run (blocks below). 1629 (head b3029bc29) has no branch on origin any more; it was read as a ui-1 PR on eb92ed707.
-- Conflicts: `git merge-tree --write-tree` between every pair of 1588, 1603–1619: none.
+- Conflicts: `git merge-tree --write-tree` between every pair of 1588, 1603–1619: none. 1620–1636 were not tested against each other.
+- Blocks for 1620–1629, 1634 rest on readings by three helper readers this run started; their faults were checked again here (1621 F1, 1623 F1, 1625, 1628, 1634, the project-file gaps), their questions were not.
 
 ## PR 1605
 - Head: 86f8a7b8de8afcdac7e8a2ef33c71c2dc05b955f (ui/allin10-13-finish-1226)
@@ -234,3 +235,70 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - What it does: removes the looping theme and station music (PlayBackgroundMusic.swift → PlaySoundSettings.swift, pbxproj updated in all five places); no Swift file still uses the removed names; nothing new plays sound.
 - Place to look: CheinUI/Sources/L19Games/L19Sheets.swift:66, 98 keep a `.music` sheet case with an empty title and `EmptyView()`, and `L19Model.toggleMusic` still says "Playing"; nothing opens `.music` (dead code, no dead button).
 - Tests to be green: PlayExperiencePresentationMountTests, PlayFullStoryH3Tests, MPGapG1Tests. Python: no new red.
+
+## PR 1620
+- Head: de24db59b6102acd9abd5a0e26872b7441ac97fa (ui/allin10-02-xmas-1226). Base: eb92ed707. Size: 3 commits, 10 files, +245 −21 (mostly Resources/XmasHuntCatalog.json).
+- Proposal: QUESTION
+- What it does: the bundled Christmas catalogue (10 cities, 17 topics) wins over an online copy that drops or moves a bundled topic; a city tap opens its first (published) topic in the App list and in the CheinUI list.
+- Questions (reader, LIKELY): a city with more than one route now skips its city page, so its other topics are unreachable (sh 9921601, hk 9920201/301/401, mo 9920601/701, sz 9921001), and the 继续 row of a paused run on those routes is skipped (CheinUI/Sources/L05Journey/JourneyXmas.swift ~337); confirm against the mini-program. The tap waits for `l05XmasCity` (route list + catalogue, up to 6 s) with nothing on the card and swallows a second tap (JourneyXmas.swift:91-106).
+- Place to look: key `xmasHunt.city.footer` now unused.
+- Tests to be green: XferWave2XmasEntryTests, PlayerJourneyProductionTests, L05JourneyTests aCityOpensItsFirstPublishedTopic; Python test_xmas_catalogue_1226 and ten more: OK.
+
+## PR 1624
+- Head: 368e6236856ba6b1002249409e6b8ea5deb49928 (ui/allin10-10-tests-1226). Base: eb92ed707. Size: 6 CheinUI test files, +862 (SwiftPM targets, picked up without a project entry).
+- Proposal: OK — names, fakes and `@testable` access match the head (reader's check). Must be green: HomeAndRoamWave7Tests, NearbyWave7Tests, RecapAndCountsWave7Tests, JourneyWordsWave7Tests, ProfileWordsWave7Tests, LiveMapWave7Tests.
+
+## PR 1626
+- Head: c40e57f5fbbd291b41757524866c624787363d8b (ui/allin10-06-account-1226). Base: eb92ed707. Size: 14 files, +313 −32.
+- Proposal: QUESTION
+- What it does: avatar from the camera (hidden without a camera, camera off → Settings, second tap guarded, picture redrawn before upload), deletion refusals in English, SMS step says the code was not sent, signed-in devices `.limited` state, wording fixes, post-governance times in the app's locale.
+- Questions (reader, LIKELY): English governance times now use `Locale("en")` / `en_US` (App/CheinDataL15SettingsLive.swift:749, 801; SettingsPostGovernanceView.swift:61) with the "j" template → "3:05 PM", not HH:mm; the epoch branch still uses the phone's zone. `SignedInDevicesScreen.Phase.limited` is a new visible state with no host state.
+- Tests to be green: ProfileWordsTests aRefusedDeletionNamesItsReasonInBothLanguages, aPictureOfAnotherAccountIsRefusedWithItsReason; Python test_account_allin10_1226 and 28 more: OK.
+
+## PR 1629
+- Head read: b3029bc29 and then f2cdd531a (the PR head when fetched; branch not on origin). Base: eb92ed707. Size: 13 files, +239 −26, plus 3 files +12 −4.
+- Proposal: QUESTION
+- What it does: 成为商家 on home, Lv from `L01Live.level`, 发帖 hidden when `communityPostWrite` is false (kept per account), home and passport wait for the saved sign-in (up to 35 s), 附近活动 not read shows 重试, 漫游 keeps its content on a failed read when coming back.
+- Questions (reader, LIKELY): Core/SquareService.swift:64 reads `communityPostWrite` with `literalTrue`; a missing flag or `1` hides 发帖 for everybody — confirm the server sends a literal boolean. A skeleton for up to 35 s while sign-in is confirmed.
+- Tests to be green: closedWritingKeepsTheTabBarOnPosts, theBandKeepsItsEventsWhenTheyWereNotRead; Python test_allin10_09_home_1226 and 26 more: OK.
+
+## PR 1636
+- Head: 467a02dc1208c427dadcc298f5d0b02e79c17b87 (fix/cheinui-tests-34-1226). Base: a28438c00. Size: 1 commit, 5 CheinUI test files, +179 −159.
+- Proposal: OK — tests follow the code: L08PostTalkTests serialized (shared `CheinData`), four new sheets listed in CheinLaneStackTests, the L03Map string matches the head, Debug-only bundled covers. Place to look: VideoFileTests drops the check that the original file still holds "+31.2304" (location metadata of the original); the lead decides whether that check should stay in another form.
+
+## Summary (faults first)
+
+| PR | Head read | Base | Proposal | Main item |
+|---|---|---|---|---|
+| 1611 | 8cd293c1d | eb92ed707 | FAULT | refusal without words shown as 提交结果未知 (ReportPages.swift:1142, CheinDataSafetyLive.swift:335) |
+| 1608 | 3bafd2c10 | eb92ed707 | FAULT | refused-run sentence without 80-character limit (L05ServerLine.swift:14) |
+| 1621 | 304d18597 | e06a80c25 | FAULT | 本轮得分 row has no caller on the finish page (L19FinishRecord.swift:267) |
+| 1623 | fba49412e | e06a80c25 | FAULT | turns test_games_play_items_1226 red; PlayLiveTeamNewsTests not in the project |
+| 1628 | 2c886201f | e06a80c25 | FAULT | PlayLiveChapters and L19ChapterReadButton have no caller |
+| 1634 | ea5377d3a | e06a80c25 | FAULT | five App test files not in Questify.xcodeproj |
+| 1592+1596+1602 | 8bcc3aebd / c3581095f / e6a53b9fd | c2c59fb38 | QUESTION | no-ticket server reason unfiltered (CheinDataL04PassportLive.swift:588) |
+| 1603 | e06a80c25 | f64740570 | QUESTION | intentNotExecuted while the original may still run |
+| 1588 | a5239b2ac | 6307543fd | QUESTION | row `id` used as invite id; button shown with refund switch off |
+| 1617 | ed2aecf46 | e06a80c25 | QUESTION | ask in private (App/PlayLiveStopHelp.swift); test not in project; two ways out |
+| 1613 | e071761b6 | eb92ed707 | QUESTION | badge code handed on and dropped (Flow.swift:96) |
+| 1610 | b25035dd5 | eb92ed707 | QUESTION | gallery shown without a credit |
+| 1612 | 13033772f | eb92ed707 | QUESTION | Chinese event title in the English card line |
+| 1622 | 33dc885af | e06a80c25 | QUESTION | countdown may still be rebuilt after unlock |
+| 1625 | 0ab8e607e | e06a80c25 | QUESTION | terminal panel adds a second close |
+| 1620 | de24db59b | eb92ed707 | QUESTION | other Christmas routes of a city unreachable |
+| 1626 | c40e57f5f | eb92ed707 | QUESTION | English times 12-hour, not HH:mm |
+| 1629 | f2cdd531a | eb92ed707 | QUESTION | missing flag hides 发帖 for everybody |
+| 1630 | 19c6532cc | c2c59fb38 | QUESTION | pages not taken for time pass the gate |
+| 1605 | 86f8a7b8d | eb92ed707 | OK | finish picture trimmed |
+| 1606 | d093159fe | a28438c00 | OK | — |
+| 1607 | 4a2572571 | eb92ed707 | OK | checks only |
+| 1609 | ebb73e06e | eb92ed707 | OK | checks only |
+| 1614 | b64774de4 | c2c59fb38 | OK | docs |
+| 1615 | 701c718c5 | eb92ed707 | OK | kit |
+| 1616 | 2338bee92 | c2c59fb38 | OK | — |
+| 1618 | 01c5062e3 | c2c59fb38 | OK | Linux-only skips |
+| 1624 | 368e62368 | eb92ed707 | OK | tests |
+| 1627 | 782c2c5dd | e06a80c25 | OK | music removed |
+| 1636 | 467a02dc1 | a28438c00 | OK | tests |
+
+Stacks: 1617, 1621, 1622, 1623, 1625, 1627, 1628, 1634 on 1603; 1605, 1607–1613, 1615, 1620, 1624, 1626, 1629 on eb92ed707 (= 1602 + 1601).
