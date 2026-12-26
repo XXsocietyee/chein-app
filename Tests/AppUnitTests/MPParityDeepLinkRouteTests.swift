@@ -934,6 +934,21 @@ import XCTest
         XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
     }
 
+    /// links-1226c: a shop code that starts the app waits for the saved sign-in, as a link to the member's page does (the
+    /// page reads once). A guest then opens it; a code with only the shop's number names no member. Made-up ids.
+    func testAShopCodeWaitsLikeAMemberLink() throws {
+        let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
+        let shop = NativeEntryIntent.publicMerchant(.ownerMemberID(owner))
+        let page = try XCTUnwrap(MiniProgramPageLink(path: "pages/userinfo/userinfo", query: ["userId": "41", "tab": "about"]))
+        for (restored, signedIn) in [(false, false), (true, false), (false, true)] {
+            XCTAssertEqual(NativeSessionLinkWait.step(shop, restored: restored, signedIn: signedIn),
+                           NativeSessionLinkWait.step(.miniProgramPage(page), restored: restored, signedIn: signedIn))
+        }
+        XCTAssertEqual(NativeSessionLinkWait.step(shop, restored: false, signedIn: false), .restore)
+        let row = try XCTUnwrap(PublicMerchantRowID(7))
+        XCTAssertEqual(NativeSessionLinkWait.step(.publicMerchant(.legacyMerchantRowID(row)), restored: false, signedIn: false), .open)
+    }
+
     /// links-1226c: the card of 邀请好友 (`pages/index/index?inviter=`, MP myinvite.js) opens 首页 at once, signed in or
     /// not; a door code keeps the door sheet, which records the scan. Made-up ids.
     func testAnInvitationCardOpensHome() throws {

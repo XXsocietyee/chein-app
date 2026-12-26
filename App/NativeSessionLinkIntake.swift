@@ -398,6 +398,8 @@ extension QuestOutsidePage {
         let page: String
         switch intent {
         case .content(let target): page = target.inboundPage
+        // links-1226c: a shop code opens the page of its member, and waits as the link to that page does.
+        case .publicMerchant(.ownerMemberID): page = "pages/userinfo/userinfo"
         // A friend's shared footprint is read without an account.
         case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
         default: return .open
