@@ -47,4 +47,31 @@ struct L19StopHelpTests {
         #expect(!L19LiveStopSheet.needsNextStep(L19LiveNotice(text: L19LiveCopy.pending, failed: true)))
         #expect(!L19LiveStopSheet.needsNextStep(L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)))
     }
+
+    private func station(done: Bool = false, locked: Bool = false, arrived: Bool = false, closed: Bool = false,
+                         task: L19StationTask = .answer, kit: Bool = false) -> L19PlayStation {
+        L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: done, locked: locked, lockReason: nil,
+                       task: task, arrived: arrived, kit: kit, closed: closed)
+    }
+
+    @Test func navigationIsForAStopStillAhead() {
+        #expect(station().awaitsWalk)
+        #expect(!station(done: true).awaitsWalk)
+        #expect(!station(locked: true).awaitsWalk)
+        #expect(!station(arrived: true).awaitsWalk)
+        #expect(!station(closed: true).awaitsWalk)
+    }
+
+    @Test func onlyAnAnswerStopSaysYouCanAnswer() {
+        #expect(L19LiveCopy.arrivedLine(station(arrived: true)) == L19LiveCopy.arrived)
+        #expect(L19LiveCopy.arrivedLine(station(arrived: true, kit: true)) == L19LiveCopy.reached)
+        #expect(L19LiveCopy.arrivedLine(station(arrived: true, task: .scan)) == L19LiveCopy.reached)
+    }
+
+    @Test func anEnglishPageShowsOurOwnLine() {
+        let own = L19LiveCopy.rejected
+        #expect(L19LiveCopy.serverLine("答案不对", own: own, lang: .zh) == "答案不对")
+        #expect(L19LiveCopy.serverLine("答案不对", own: own, lang: .en) == own.en)
+        #expect(L19LiveCopy.serverLine("", own: own, lang: .zh) == own.zh)
+    }
 }

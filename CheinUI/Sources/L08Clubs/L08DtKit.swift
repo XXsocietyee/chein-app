@@ -141,7 +141,7 @@ enum L08ManageLive {
     /// 扫码 / 扫码核销 opens a simulated scan (模拟识别成功 → a sample registration): samples only.
     static func scanShown(_ allowed: Bool, live: Bool) -> Bool { allowed && !live }
 
-    /// 编辑历史 lists two sample versions: a live post has no history reader.
+    /// 编辑历史 with its two sample versions: samples only (a live post reads its own through `L08PostManageData`).
     static func historyShown(edited: Bool, live: Bool) -> Bool { edited && !live }
 
     /// 场次工具 · 通知本场成员 sends the sample session `a1`; a live 项目 row is a theme with no session id.

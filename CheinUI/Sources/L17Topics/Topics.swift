@@ -219,6 +219,8 @@ struct L17TopicDetail: View {
     @StateObject private var liveReviews = L17ReviewStore()
     @State private var reviewSheet: L17ReviewComposeRequest?
     @State private var stopPlace: L17LiveStopPlace?
+    /// A partner shop's page, opened from 合作伙伴.
+    @State private var shopPage: L17TopicShopPage?
     @Environment(\.cheinMe) private var me
 
     @State private var topicID: String
@@ -518,6 +520,9 @@ struct L17TopicDetail: View {
     }
 
     private var showsContent: Bool { !["loading", "error", "missing-param"].contains(state) }
+
+    /// The page's own text size (the reading size only enlarges the system one) is an accessibility size.
+    private var largeType: Bool { max(typeSize, reading.size).isAccessibilitySize }
 
     private func openMore() {
         var items = [
@@ -936,7 +941,8 @@ struct L17TopicDetail: View {
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 22)
-            Text(L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)").text(lang))
+            // A live read without a place has no city: the kicker is the type alone, never ` · type`.
+            Text([topic.city.text(lang), topic.type.text(lang)].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.chein(.footnote, weight: .semibold))
                 .tracking(0.2)
                 .foregroundStyle(CheinPaper.ink2)
@@ -959,18 +965,25 @@ struct L17TopicDetail: View {
             if hasPublisher || topic.rating > 0 {
             HStack(spacing: 16) {
                 if hasPublisher {
-                if liveMode {
-                    // A live publisher is a club or 城瘾官方, read by name only: friend-profile needs a member id, so
-                    // it would only say 没有找到这位玩家. The name stays, without a way in.
+                if liveMode, let params = L17TopicLineupRules.memberParams(liveAuthorID) {
+                    // A member author opens their profile by member id (member-profile), from any lane.
+                    Button(action: { session.go("member-profile", params: params) }) {
+                        publisherLabel
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityLabel(Text(L17Copy("发布者 \(publisher.zh)", "Published by \(publisher.en)").text(lang)))
+                    .accessibilityHint(Text(L17Copy("打开主页", "Opens their profile").text(lang)))
+                } else if liveMode {
+                    // A club or 城瘾官方 publisher is read by name only (the club is in 合作伙伴). The name stays, without a way in.
                     publisherLabel
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                        .accessibilityLabel(Text(L17Copy("发布者 \(publisher.zh)", "Published by \(publisher.en)").text(lang)))
                 } else {
                 Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": topic.author.zh]) }) {
                     publisherLabel
                 }
                 .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                .accessibilityLabel(Text(L17Copy("发布者 \(publisher.zh)", "Published by \(publisher.en)").text(lang)))
                 }
                 }
                 if topic.rating > 0 {
@@ -1004,7 +1017,7 @@ struct L17TopicDetail: View {
             L17Mark(symbol: "person.fill", picture: liveMode ? nil : L17Pic.avatar)
                 .frame(width: 24, height: 24)
                 .clipShape(Circle())
-            Text(topic.author.text(lang))
+            Text(publisher.text(lang))
                 .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinPaper.ink)
         }
@@ -1012,8 +1025,19 @@ struct L17TopicDetail: View {
         .contentShape(Rectangle())
     }
 
+    /// A member author's id when this build can open their profile; nil for a club or 城瘾官方 publisher.
+    private var liveAuthorID: Int? {
+        guard let id = liveLineupID else { return nil }
+        return L17TopicLineup.provider?.l17AuthorMemberID(topicID: id)
+    }
+
+    /// The publisher's name; the live read names the platform 城瘾官方, which English shows as Chein Official.
+    private var publisher: CheinCopy {
+        topic.author.zh == "城瘾官方" ? L17Copy("城瘾官方", "Chein Official") : topic.author
+    }
+
     /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
-    private var hasPublisher: Bool { !topic.author.text(lang).trimmingCharacters(in: .whitespaces).isEmpty }
+    private var hasPublisher: Bool { !publisher.text(lang).trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// `.r2a-status` (dot + word, trailing link) and `.r2a-offline`.
     @ViewBuilder
@@ -1081,7 +1105,7 @@ struct L17TopicDetail: View {
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
         // Accessibility sizes stack the stats (as `L17TplStats`); no empty placeholder columns there.
-        let stacked = typeSize.isAccessibilitySize
+        let stacked = largeType
         let columns = stacked ? items.count : max(items.count, 3)
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
@@ -1460,9 +1484,33 @@ struct L17TopicDetail: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// A live theme read at least once; its 合作伙伴, author and author actions come from that read.
+    private var liveLineupID: Int? {
+        _ = routeReads
+        guard liveMode, livePhase == "normal", let id = L17Live.serverID(topicID) else { return nil }
+        return id
+    }
+
+    /// The author's own actions; nil for everyone else and where the writes are not admitted.
+    @ViewBuilder
+    private var ownerSection: some View {
+        if let id = liveLineupID, let data = L17TopicLineup.provider {
+            let facts: L17LiveOwnerFacts = data.l17OwnerFacts(topicID: id)
+            if facts.graduates || facts.transfers {
+                L17TopicOwnerSection(topicID: id, facts: facts, data: data, session: $session, readAgain: { await loadLive() })
+            }
+        }
+    }
+
+    private func openShop(_ memberID: Int) {
+        guard let page = L17TopicLineup.provider?.l17ShopPage(memberID: memberID) else { return }
+        shopPage = L17TopicShopPage(id: memberID, page: page)
+    }
+
     /// 详情 (zzz-r2-1219f-a.js `r2a-pane` 0): 场次 · 组队 · 合作伙伴 · 评价 sections, then 购买须知.
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ownerSection
             // A bought ticket has no sessions to pick (zzz-r2-1219f-a.js `sessions`); its prep row is in 我的旅程.
             // A live topic without sessions has no 场次 section: its row would open an empty sheet.
             if !applied && (!liveMode || liveHasSessions) {
@@ -1486,6 +1534,9 @@ struct L17TopicDetail: View {
                 }
             }
             if let teamsID = liveTeamsID { L17TopicTeamsSection(topicID: teamsID, session: $session) }
+            if let lineupID = liveLineupID, let data = L17TopicLineup.provider {
+                L17TopicPartnersSection(partners: data.l17Partners(topicID: lineupID), session: $session, onShop: { openShop($0) })
+            }
             // Teams, partners and reviews are fixtures: live shows only what the server sent.
             if !liveMode {
                 CheinPaperSection(L17Copy("组队", "Team up").text(lang)) {
@@ -1540,6 +1591,7 @@ struct L17TopicDetail: View {
                 .padding(.top, 8)
             }
         }
+        .sheet(item: $shopPage) { $0.page }
     }
 
     private func sessionTap() {
@@ -1598,7 +1650,7 @@ struct L17TopicDetail: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(missing == 0 ? L17Copy("已满", "Full").text(lang) : L17Copy("还差 \(missing) 人", missing == 1 ? "1 place left" : "\(missing) places left").text(lang))
+                Text(missing == 0 ? L17Copy("已满", "Full").text(lang) : L17Copy("还差 \(missing) 人", cheinCount(missing, "place", "places") + " left").text(lang))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(missing == 0 ? CheinPaper.ink3 : CheinPaper.gold)
             }
@@ -1666,7 +1718,7 @@ struct L17TopicDetail: View {
                     .foregroundStyle(CheinPaper.ink)
                 VStack(alignment: .leading, spacing: 4) {
                     CheinPaperStars(5, size: 12)
-                    Text(L17Copy("\(L17TdReviews.total) 条评价", "\(L17TdReviews.total) reviews").text(lang))
+                    Text(L17Copy("\(L17TdReviews.total) 条评价", cheinCount(L17TdReviews.total, "review", "reviews")).text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
                 }
@@ -1829,7 +1881,7 @@ struct L17TopicDetail: View {
         return VStack(alignment: .leading, spacing: 0) {
             CheinPaperRow(
                 chapter.title.text(lang),
-                subtitle: L17Copy("\(chapter.nodes.count) 站 · 约 \(chapter.minutes) 分钟", "\(chapter.nodes.count) stops · about \(chapter.minutes) min").text(lang),
+                subtitle: L17Copy("\(chapter.nodes.count) 站 · 约 \(chapter.minutes) 分钟", "\(cheinCount(chapter.nodes.count, "stop", "stops")) · about \(chapter.minutes) min").text(lang),
                 chevron: false,
                 separator: index == 0 ? nil : 76,
                 action: {
@@ -1888,7 +1940,7 @@ struct L17TopicDetail: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
-            .frame(width: 84)
+            .frame(width: largeType ? 150 : 84)
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
@@ -2160,7 +2212,8 @@ struct L17TopicDetail: View {
                         .overlay(Circle().stroke(index < done ? CheinColor.warning : CheinColor.textPrimary.opacity(0.3), lineWidth: 2))
                         .frame(width: 14, height: 14)
                         .offset(x: x - 7, y: 4)
-                    if index % 2 == 0 {
+                    // At accessibility sizes the stop labels would run into each other: the rail's label reads the count.
+                    if index % 2 == 0, !largeType {
                         Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
@@ -2179,7 +2232,7 @@ struct L17TopicDetail: View {
             withAnimation(reduceMotion ? nil : CheinMotion.push.delay(0.15)) { railIn = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(L17Copy("已点亮 \(done) / \(total) 站", "\(done) of \(total) stops lit").text(lang)))
+        .accessibilityLabel(Text(L17Copy("已点亮 \(done) / \(total) 站", "\(done) of \(cheinCount(total, "stop", "stops")) lit").text(lang)))
     }
 
     private func connector(_ walk: CheinCopy?) -> some View {
@@ -2297,8 +2350,8 @@ struct L17BuySheet: View {
         guard L17Live.isLive else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
         var out: [CheinCopy] = []
         let count = L17Data.chapters.count
-        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) \(count == 1 ? "chapter" : "chapters")")) }
-        if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
+        if count > 0 { out.append(L17Copy("\(count) 章", cheinCount(count, "chapter", "chapters"))) }
+        if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(cheinCount(topic.hours, "hour", "hours"))")) }
         return out
     }
 
@@ -2569,7 +2622,7 @@ struct L17SessionSheet: View {
             if !live {
                 VStack(spacing: CheinRadius.s - 2) {
                     HStack {
-                        L17Text(L17Copy("共 \(qty) 张", qty == 1 ? "1 ticket" : "\(qty) tickets"), style: .footnote, color: CheinColor.textSecondary)
+                        L17Text(L17Copy("共 \(qty) 张", cheinCount(qty, "ticket", "tickets")), style: .footnote, color: CheinColor.textSecondary)
                         Spacer()
                         Text(picked == nil ? "—" : "¥\((picked?.3 ?? 0) * qty)")
                             .font(.chein(.title3, weight: .bold))
@@ -2836,7 +2889,7 @@ struct L17CheckoutSheet: View {
                             .monospacedDigit()
                             .foregroundStyle(CheinColor.textPrimary)
                             .contentTransition(.numericText(value: Double(total)))
-                        L17Text(L17Copy("\(cart.headcount) 人", cart.headcount == 1 ? "1 person" : "\(cart.headcount) people"), style: .caption, color: CheinColor.textTertiary)
+                        L17Text(L17Copy("\(cart.headcount) 人", cheinCount(cart.headcount, "person", "people")), style: .caption, color: CheinColor.textTertiary)
                     }
                     if !L17Live.isLive {
                         L17TdBusyPill(title: owned ? CheinPhoneLinkText.keepPlaying : L17Copy("去支付", "Pay"), isComplete: owned || missing == nil, busy: paying, action: owned ? keepPlaying : pay)
@@ -3525,7 +3578,8 @@ struct L17TopicTickets: View {
         let city = cards.first?.city ?? L17Copy("", "")
         let count = cards.count
         let zh = city.zh.isEmpty ? "\(count) 张" : "\(count) 张 · \(city.zh)"
-        let en = city.en.isEmpty ? "\(count) tickets" : "\(count) tickets · \(city.en)"
+        let tickets: String = cheinCount(count, "ticket", "tickets")
+        let en = city.en.isEmpty ? tickets : "\(tickets) · \(city.en)"
         return Text(L17Copy(zh, en).text(lang))
             .font(.chein(.subhead))
             .foregroundStyle(CheinPaper.ink2)
@@ -4052,5 +4106,384 @@ struct L17GuestsSheet: View {
             .padding(L17Metric.inset)
         }
         .background(CheinPaper.ground.ignoresSafeArea())
+    }
+}
+
+// MARK: - theme page: 合作伙伴, the author, the author's own actions (live; as TopicDetailView lineup / graduate / transfer)
+
+/// One 合作伙伴 row: the topic's club first, then the stops' shops (`TopicXcxFacts.lineup`).
+public struct L17LivePartner: Identifiable, Equatable, Sendable {
+    public enum Kind: Sendable, Equatable { case club, shop }
+    public let kind: Kind
+    /// The club id, or the shop owner's member id; 0 when the server sent none.
+    public let serverID: Int
+    public let name: String
+    /// True when this build has a page for it; otherwise the row shows without a way in.
+    public let opens: Bool
+    public var id: String { "\(kind == .club ? "club" : "shop")-\(serverID)-\(name)" }
+
+    public init(kind: Kind, serverID: Int, name: String, opens: Bool) {
+        self.kind = kind
+        self.serverID = serverID
+        self.name = name
+        self.opens = opens
+    }
+}
+
+/// A club the author owns that can take the theme over.
+public struct L17LiveHostClub: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let name: String
+    public init(id: Int, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public enum L17HostClubsRead: Equatable, Sendable {
+    case clubs([L17LiveHostClub])
+    case failed
+}
+
+/// What the author may do on their own theme; both false for everyone else.
+public struct L17LiveOwnerFacts: Equatable, Sendable {
+    /// The author, the theme is in Beta and the write is admitted.
+    public let graduates: Bool
+    /// The author and the hand-over is admitted.
+    public let transfers: Bool
+    public init(graduates: Bool, transfers: Bool) {
+        self.graduates = graduates
+        self.transfers = transfers
+    }
+    public static let hidden: L17LiveOwnerFacts = L17LiveOwnerFacts(graduates: false, transfers: false)
+}
+
+public enum L17OwnerWrite: Equatable, Sendable {
+    /// The server confirmed; a hand-over carries the new draft's id.
+    case done(newTopicID: Int?)
+    /// The server said no, with its own sentence when it sent one.
+    case refused(String?)
+    /// Nothing was sent: the author can try again.
+    case notSent
+    /// Sent without a clear answer: the page reads the theme again before another try.
+    case unclear
+}
+
+@MainActor
+public protocol L17TopicLineupData: AnyObject {
+    /// From the theme read last; empty hides 合作伙伴.
+    func l17Partners(topicID: Int) -> [L17LivePartner]
+    /// The app's page for a shop, by its owner's member id; nil when this build has none.
+    func l17ShopPage(memberID: Int) -> AnyView?
+    /// A member author whose profile this build can open; nil leaves the name without a way in.
+    func l17AuthorMemberID(topicID: Int) -> Int?
+    func l17OwnerFacts(topicID: Int) -> L17LiveOwnerFacts
+    /// The clubs the signed-in author owns.
+    func l17HostClubs() async -> L17HostClubsRead
+    func l17Graduate(topicID: Int) async -> L17OwnerWrite
+    func l17Transfer(topicID: Int, clubID: Int) async -> L17OwnerWrite
+}
+
+@MainActor
+enum L17TopicLineup {
+    /// The live provider when it also serves these parts. A DEBUG `@live` sample does not: they stay hidden.
+    static var provider: (any L17TopicLineupData)? { L17Live.provider as? any L17TopicLineupData }
+}
+
+// MARK: Rules (no drawing; unit-tested)
+
+enum L17TopicLineupRules {
+    /// The MP shows at most 6 clubs; blank names are left out.
+    static let clubLimit: Int = 6
+
+    static func role(_ partner: L17LivePartner) -> CheinCopy {
+        partner.kind == .club ? L17Copy("俱乐部", "Club") : L17Copy("合作商家", "Partner shop")
+    }
+
+    static func hostClubs(_ clubs: [L17LiveHostClub]) -> [L17LiveHostClub] {
+        let named: [L17LiveHostClub] = clubs.filter { $0.id > 0 && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return Array(named.prefix(clubLimit))
+    }
+
+    /// `member-profile` params for a live member id; nil without one.
+    static func memberParams(_ memberID: Int?) -> [String: String]? {
+        guard let memberID, memberID > 0 else { return nil }
+        return ["id": String(memberID)]
+    }
+
+    /// `club-detail` params for a club id; nil without one.
+    static func clubParams(_ clubID: Int) -> [String: String]? {
+        clubID > 0 ? ["id": String(clubID), "clubId": String(clubID)] : nil
+    }
+
+    /// The server's short sentence on the Chinese page; our own line in English, and whenever the server sent no
+    /// sentence (blank, too long, or no Chinese in it, such as a code).
+    static func refusal(_ server: String?, ours: CheinCopy) -> CheinCopy {
+        let text: String = (server ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let chinese: Bool = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        guard chinese, text.count <= 40 else { return ours }
+        return CheinCopy(zh: text, en: ours.en)
+    }
+
+    static func transferTitle(club: String) -> CheinCopy {
+        L17Copy("移交给「\(club)」？", "Hand over to \(club)?")
+    }
+
+    static func transferMessage(club: String) -> CheinCopy {
+        L17Copy("将为「\(club)」生成一份新的城市定向草稿，由俱乐部带队。本主题会下架，已售出的票仍然有效。",
+                "A new City Orienteering draft is made for \(club) to lead. This theme comes off sale; tickets already sold stay valid.")
+    }
+
+    /// The draft a hand-over made, opened in its edit page; nil without an id.
+    static func draftParams(_ newTopicID: Int?) -> [String: String]? {
+        guard let newTopicID, newTopicID > 0 else { return nil }
+        return ["id": "live-topic-\(newTopicID)", "topicId": String(newTopicID)]
+    }
+}
+
+/// The page's ways out to a partner: a club opens club-detail, a shop opens the app's shop page in a sheet.
+struct L17TopicShopPage: Identifiable {
+    let id: Int
+    let page: AnyView
+}
+
+/// 合作伙伴 on a live theme (`TopicXcxLineup`): the club opens its page, a shop opens the app's shop page. Rows this
+/// build cannot open show without a chevron. Nothing shows when the theme names no partner.
+struct L17TopicPartnersSection: View {
+    let partners: [L17LivePartner]
+    @Binding var session: L17Session
+    let onShop: (Int) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if !partners.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinPaperSection(L17Copy("合作伙伴", "Partners").text(lang))
+                CheinPaperList {
+                    ForEach(Array(partners.enumerated()), id: \.element.id) { index, partner in
+                        row(partner, first: index == 0)
+                    }
+                }
+            }
+        }
+    }
+
+    private func action(_ partner: L17LivePartner) -> (() -> Void)? {
+        guard partner.opens else { return nil }
+        switch partner.kind {
+        case .club:
+            guard let params = L17TopicLineupRules.clubParams(partner.serverID) else { return nil }
+            return { session.go(CheinLink.to("club-detail"), params: params) }
+        case .shop:
+            guard partner.serverID > 0 else { return nil }
+            let id: Int = partner.serverID
+            return { onShop(id) }
+        }
+    }
+
+    private func row(_ partner: L17LivePartner, first: Bool) -> some View {
+        let open: (() -> Void)? = action(partner)
+        let symbol: String = partner.kind == .club ? "person.3" : "storefront"
+        return CheinPaperRow(partner.name, subtitle: L17TopicLineupRules.role(partner).text(lang), chevron: open != nil,
+                             separator: first ? nil : 70, action: open) {
+            CheinPaperLeadIcon(symbol)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The author's own actions on a live theme (TopicDetailView `heroMetaStrip`): 转为正式主题 while in Beta, and 移交给俱乐部
+/// when the author owns a club. One request per tap; success only after the server confirmed; an unclear answer
+/// reads the theme again before another try.
+struct L17TopicOwnerSection: View {
+    let topicID: Int
+    let facts: L17LiveOwnerFacts
+    let data: any L17TopicLineupData
+    @Binding var session: L17Session
+    /// Reads the theme again; true when the server answered.
+    let readAgain: () async -> Bool
+    @Environment(\.cheinLang) private var lang
+
+    private enum Clubs: Equatable { case loading, loaded([L17LiveHostClub]), failed }
+
+    @State private var clubs: Clubs = .loading
+    @State private var busy = false
+    @State private var asksGraduate = false
+    @State private var picksClub = false
+    @State private var club: L17LiveHostClub?
+    @State private var notice: CheinCopy?
+    @State private var draft: Int?
+    /// A hand-over was confirmed on this page: it is never sent a second time from here (MP BL-201).
+    @State private var transferred = false
+
+    private var account: String { L17Live.provider?.l17AccountKey ?? "guest" }
+    private var readKey: String { "\(topicID)-\(account)-\(facts.transfers)" }
+
+    private var hostClubs: [L17LiveHostClub] {
+        if case .loaded(let rows) = clubs { return rows }
+        return []
+    }
+
+    private var showsTransfer: Bool {
+        guard facts.transfers else { return false }
+        if transferred { return true }
+        switch clubs {
+        case .loading: return false
+        case .failed: return true
+        case .loaded(let rows): return !rows.isEmpty
+        }
+    }
+
+    var body: some View {
+        // Always one view, also with no row to show: `.task` below reads the clubs, and an empty Group never runs it.
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+            if facts.graduates || showsTransfer {
+                VStack(alignment: .leading, spacing: 0) {
+                    CheinPaperSection(L17Copy("作者管理", "Your theme").text(lang))
+                    CheinPaperList { rows }
+                }
+            }
+        }
+        .task(id: readKey) { await readClubs() }
+        .alert(L17Copy("转为正式主题？", "Take this theme out of Beta?").text(lang), isPresented: $asksGraduate) {
+            Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
+            Button(L17Copy("转为正式", "Leave Beta").text(lang)) { graduate() }
+        } message: {
+            Text(L17Copy("Beta 标记会去掉。内容、已售出的票和进行中的游玩不受影响。",
+                         "The Beta tag is removed. Content, sold tickets and runs in progress stay as they are.").text(lang))
+        }
+        .cheinActions(L17Copy("选择承接俱乐部", "Choose a club").text(lang), isPresented: $picksClub, actions: clubActions,
+                      cancel: L17Copy("取消", "Cancel").text(lang))
+        .alert(L17TopicLineupRules.transferTitle(club: club?.name ?? "").text(lang),
+               isPresented: Binding(get: { club != nil }, set: { if !$0 { club = nil } })) {
+            Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) { club = nil }
+            Button(L17Copy("确认移交", "Hand over").text(lang)) {
+                if let picked = club { transfer(picked) }
+                club = nil
+            }
+        } message: {
+            Text(L17TopicLineupRules.transferMessage(club: club?.name ?? "").text(lang))
+        }
+        .alert(notice?.text(lang) ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button(L17Copy("知道了", "OK").text(lang), role: .cancel) {}
+        }
+        .alert(L17Copy("已移交", "Handed over").text(lang), isPresented: Binding(get: { draft != nil }, set: { if !$0 { draft = nil } })) {
+            Button(L17Copy("稍后", "Later").text(lang), role: .cancel) {}
+            Button(L17Copy("去配置", "Set up").text(lang)) {
+                if let id = draft, L17TopicLineupRules.draftParams(id) != nil {
+                    session.go("project-edit", params: ["id": "live-topic-\(id)", "topicId": String(id)])
+                }
+            }
+        } message: {
+            Text(L17Copy("新的城市定向草稿已生成，去配置票种并邀请俱乐部承接。", "The new City Orienteering draft is ready. Set up its tickets and invite the club.").text(lang))
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        if facts.graduates {
+            CheinPaperRow(L17Copy("转为正式主题", "Leave Beta").text(lang),
+                          subtitle: busy ? L17Copy("正在处理…", "Working…").text(lang) : L17Copy("当前为 Beta", "Currently in Beta").text(lang),
+                          chevron: false, action: busy ? nil : { asksGraduate = true }) {
+                CheinPaperLeadIcon("checkmark.seal")
+            }
+        }
+        if showsTransfer {
+            CheinPaperRow(L17Copy("移交给俱乐部承接", "Hand over to a club").text(lang), subtitle: transferLine.text(lang),
+                          chevron: false, separator: facts.graduates ? 70 : nil, action: busy ? nil : { openClubs() }) {
+                CheinPaperLeadIcon("arrow.right.arrow.left")
+            }
+        }
+    }
+
+    private var transferLine: CheinCopy {
+        if busy { return L17Copy("正在处理…", "Working…") }
+        if transferred { return L17Copy("已移交，请到新草稿继续", "Handed over. Continue in the new draft") }
+        if clubs == .failed { return L17Copy("俱乐部没有加载，点按重试", "Clubs didn't load. Tap to try again") }
+        return L17Copy("由你的俱乐部带队", "Your club leads it")
+    }
+
+    private func readClubs() async {
+        guard facts.transfers else { return }
+        let asked: String = readKey
+        if clubs == .failed { clubs = .loading }
+        let read: L17HostClubsRead = await data.l17HostClubs()
+        // Another account or theme meanwhile: this answer is not theirs.
+        guard asked == readKey, !Task.isCancelled else { return }
+        switch read {
+        case .clubs(let rows): clubs = .loaded(L17TopicLineupRules.hostClubs(rows))
+        case .failed: clubs = .failed
+        }
+    }
+
+    private func openClubs() {
+        guard !busy else { return }
+        if transferred {
+            notice = L17Copy("已移交，请到新草稿继续配置", "Already handed over. Continue in the new draft")
+            return
+        }
+        if clubs == .failed {
+            Task { await readClubs() }
+            return
+        }
+        guard !hostClubs.isEmpty else { return }
+        picksClub = true
+    }
+
+    private var clubActions: [CheinPopupAction] {
+        hostClubs.map { (item: L17LiveHostClub) -> CheinPopupAction in CheinPopupAction(item.name) { pick(item) } }
+    }
+
+    /// The club list is still closing: the confirmation waits for it, or it is dropped (QA-386).
+    private func pick(_ item: L17LiveHostClub) {
+        Task { @MainActor in
+            await CheinSystemPopupGate.closed()
+            club = item
+        }
+    }
+
+    private func graduate() {
+        guard !busy else { return }
+        busy = true
+        let asked: String = account
+        Task { @MainActor in
+            let outcome: L17OwnerWrite = await data.l17Graduate(topicID: topicID)
+            guard asked == account else { busy = false; return }
+            await finish(outcome, ours: L17Copy("没能转为正式主题", "Couldn't take the theme out of Beta")) { _ in
+                session.report(L17Copy("已转为正式主题", "Out of Beta"), haptic: .success)
+            }
+        }
+    }
+
+    private func transfer(_ picked: L17LiveHostClub) {
+        guard !busy, !transferred else { return }
+        busy = true
+        let asked: String = account
+        Task { @MainActor in
+            let outcome: L17OwnerWrite = await data.l17Transfer(topicID: topicID, clubID: picked.id)
+            guard asked == account else { busy = false; return }
+            await finish(outcome, ours: L17Copy("没能移交给俱乐部", "Couldn't hand the theme over")) { newID in
+                transferred = true
+                if L17TopicLineupRules.draftParams(newID) != nil { draft = newID }
+                else { session.report(L17Copy("已移交", "Handed over"), haptic: .success) }
+            }
+        }
+    }
+
+    private func finish(_ outcome: L17OwnerWrite, ours: CheinCopy, done: (Int?) -> Void) async {
+        switch outcome {
+        case .done(let newID):
+            done(newID)
+            _ = await readAgain()
+        case .refused(let server):
+            session.report(L17TopicLineupRules.refusal(server, ours: ours), haptic: .error)
+        case .notSent:
+            session.report(L17Copy("没有发送，请重试", "Not sent. Try again"), haptic: .warning)
+        case .unclear:
+            // Read first: the next tap sees what the server now has.
+            _ = await readAgain()
+            notice = L17Copy("结果未确认，已重新读取主题", "Couldn't confirm. The theme was read again")
+        }
+        busy = false
     }
 }

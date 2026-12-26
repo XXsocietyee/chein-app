@@ -26,6 +26,9 @@ final class L08ClubAdminLive: L08ClubAdminData {
     private var editSnapshots: [Int: ClubOperationsSnapshot] = [:]
     /// Uploaded images waiting for the next save, per club.
     private var stagedMedia: [Int: [ClubProfileMediaField: ClubProfileMediaReceipt]] = [:]
+    /// club-create: the create snapshot the uploads are scoped to, and the pictures waiting for 创建俱乐部.
+    private var createSnapshot: ClubOperationsSnapshot?
+    private var createMedia: [ClubProfileMediaField: ClubProfileMediaReceipt] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -95,10 +98,120 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 memberFirst: profile.prioritySignupEnabled, quota: profile.memberReservedQuota,
                 needsReview: club.joinPolicy == 1, joinPolicySupported: club.joinPolicySupported,
                 owner: club.isOwner, admin: club.viewerIsAdmin && !club.isOwner,
-                canDissolve: canDissolve, canUpload: canUpload
+                canDissolve: canDissolve, canUpload: canUpload,
+                openSettings: openSettings(profile: profile, clubID: id)
             ))
         } catch {
             return .failed(message: Self.operationsFailure(error))
+        }
+    }
+
+    // MARK: club-edit 开放设置 / 入会欢迎语 (as ClubDetailOpenSettingsSection and ClubWelcomeNoteEditor did)
+
+    /// A China reviewed host that takes player writes, with every path admitted. The US build has no such host.
+    private func chinaWrites(_ paths: [String]) -> Bool {
+        guard let session, L15SettingsLive.clubHostingOpen(session) else { return false }
+        return paths.allSatisfy { (path: String) -> Bool in ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path) }
+    }
+
+    private static func setting(_ value: L08OpenSetting) -> ClubOpenSetting {
+        switch value {
+        case .publicVisible: return .publicVisible
+        case .memberPost: return .memberPostAllowed
+        }
+    }
+
+    /// The owner's switches and note from one operations profile.
+    private func openSettings(profile: ClubOperationsProfile, clubID: Int) -> L08OpenSettings {
+        guard let session, profile.club.isOwner else { return L08OpenSettings() }
+        let access = session.clubOperationsAccess
+        let switchPaths: [String] = [ClubOpenSetting.publicVisible.path, ClubOpenSetting.memberPostAllowed.path]
+        let switches: Bool = access.writeAvailability != .unverified && chinaWrites(switchPaths)
+        var noteWritable = false
+        var notePending = false
+        if let identity = access.identity, let service = access.welcomeNote, chinaWrites([ClubWelcomeNoteService.path]) {
+            notePending = service.pending(clubID: clubID, identity: identity)
+            noteWritable = !notePending && service.available(identity: identity)
+        }
+        return L08OpenSettings(publicVisible: profile.publicVisible, memberPost: profile.memberPostAllowed,
+                               switchesWritable: switches, welcomeNote: profile.club.welcomeNote,
+                               noteWritable: noteWritable, notePending: notePending)
+    }
+
+    func openSettings(clubID: String) async -> CheinLoad<L08OpenSettings> {
+        guard let session else { return .failed(message: "club.ops.readFailed") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        let access = session.clubOperationsAccess
+        guard access.identity != nil, access.isConfigured else { return .failed(message: "club.ops.readFailed") }
+        do {
+            let snapshot: ClubOperationsSnapshot = try await access.snapshot(target: .club(id))
+            guard snapshot.target == .club(id), let profile = snapshot.profile, profile.club.id == id else {
+                return .failed(message: "club.ops.readFailed")
+            }
+            return .loaded(openSettings(profile: profile, clubID: id))
+        } catch {
+            return .failed(message: Self.operationsFailure(error))
+        }
+    }
+
+    func saveOpenSetting(clubID: String, setting: L08OpenSetting, on: Bool, previous: Bool) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0, on != previous else { return .notSent(message: nil) }
+        let core: ClubOpenSetting = Self.setting(setting)
+        let coordinator: ClubOperationsCoordinator = session.clubOperationsCoordinator
+        guard let identity = coordinator.identity else { return .signedOut }
+        guard coordinator.writeAvailability != .unverified, chinaWrites([core.path]) else { return .notSent(message: nil) }
+        let target: ClubOperationsTarget = .club(id)
+        let review: ClubOperationsReview
+        do {
+            review = try await coordinator.prepare(.openSetting(core, enabled: on, previous: previous), target: target,
+                                                   expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubOperationsBlock {
+            switch block {
+            case .signedOut: return .signedOut
+            case .pending: return .unknown(message: nil)
+            case .forbidden: return .rejected(message: nil)
+            default: return .notSent(message: nil)
+            }
+        } catch {
+            return .notSent(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged:
+            // The profile save keeps its snapshot: its review re-reads the club and compares profile fields only.
+            return .done
+        case .rejected(let failure):
+            return failure.isUnauthorized ? .signedOut : .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
+
+    func saveWelcomeNote(clubID: String, note: String, previous: String?) async -> L08NoteResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0 else { return .notSent }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity else { return .signedOut }
+        guard let service = access.welcomeNote, chinaWrites([ClubWelcomeNoteService.path]) else { return .notSent }
+        do {
+            let saved: String = try await service.save(clubID: id, note: note, previous: previous, identity: identity, access: access,
+                                                       ownerCurrent: { [weak self] in self?.session?.clubOperationsAccess.identity == identity })
+            return .saved(saved)
+        } catch let failure as ClubWelcomeNoteFailure {
+            switch failure {
+            case .revoked: return .signedOut
+            case .rejected: return .rejected
+            case .unknown, .locked: return .unknown
+            default: return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
+            }
+        } catch {
+            return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
         }
     }
 
@@ -208,11 +321,12 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 return .failed(message: "club.gov.malformed")
             }
             var rows: [L08DissolveBlocker] = []
+            let refunds: Bool = chinaWrites([CoopFlowFinancialContract.refundRetryPath])
             for (index, row) in deposits.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: false))
+                rows.append(Self.blocker(row, index: index, settlement: false, refunds: refunds))
             }
             for (index, row) in settlements.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: true))
+                rows.append(Self.blocker(row, index: index, settlement: true, refunds: false))
             }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch let failure as ClubGovernanceFailure {
@@ -225,7 +339,7 @@ final class L08ClubAdminLive: L08ClubAdminData {
         }
     }
 
-    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool) -> L08DissolveBlocker {
+    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool, refunds: Bool) -> L08DissolveBlocker {
         let titleKeys: [String] = ["topicName", "title", "name", "merchantName", "displayName"]
         let detailKeys: [String] = ["statusText", "amountText", "netAmountText", "settledAmountText", "paidAmountText", "status", "amount"]
         var title = ""
@@ -240,8 +354,42 @@ final class L08ClubAdminLive: L08ClubAdminData {
             if details.count >= 2 { break }
         }
         let rowID: String = row["id"].text ?? String(index)
+        // The MP 解散前待处理 sheet retries a deposit refund with the row's `inviteId`.
+        var invite: String?
+        if refunds, !settlement, let value = row["inviteId"].int, value > 0 { invite = String(value) }
         return L08DissolveBlocker(id: (settlement ? "s-" : "d-") + rowID, title: title.isEmpty ? "—" : title,
-                                  detail: details.joined(separator: " · "), settlement: settlement)
+                                  detail: details.joined(separator: " · "), settlement: settlement, refundInviteID: invite)
+    }
+
+    func retryDepositRefund(clubID: String, inviteID: String) async -> L08RefundRetryResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let club = Int(clubID), club > 0, let invite = Int(inviteID), invite > 0,
+              chinaWrites([CoopFlowFinancialContract.refundRetryPath]),
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              let token = session.token, AuthRequestBuilder.isValidToken(token) else { return .notSent }
+        let client = MerchantGapOperationsClient(configuration: configuration, transport: session.runtimeHTTPTransport)
+        do {
+            let sent: Bool = try await client.retryDepositRefund(inviteID: invite, token: token,
+                                                                 allowsMoneyWrite: ReleaseMoneyWriteSwitch.refundEnabled)
+            return sent ? .sent : .notSent
+        } catch let refusal as MPGapServerRefusal {
+            return .rejected(message: refusal.message)
+        } catch let failure as APIError {
+            switch failure {
+            case .unauthorized: return .signedOut
+            case .invalidRequest, .notConfigured, .invalidConfiguration: return .notSent
+            default: return .unknown
+            }
+        } catch let failure as URLError {
+            // Only a request that cannot have left the device is "not sent".
+            switch failure.code {
+            case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return .notSent
+            default: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
     }
 
     func dissolveClub(clubID: String) async -> L08WriteResult {
@@ -339,6 +487,197 @@ final class L08ClubAdminLive: L08ClubAdminData {
             }
         }
         return nil
+    }
+
+    // MARK: club-create pictures (the same reviewed upload as club-edit, scoped to the create target)
+
+    func createPictures() async -> L08CreatePictures? {
+        guard let session, session.account != nil else { return nil }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity, access.isConfigured, let service = access.profileMedia,
+              chinaWrites([ClubProfileMediaService.path, ClubOperationsCommand.create(ClubOperationsDraft()).path]) else { return nil }
+        do {
+            let snapshot: ClubOperationsSnapshot = try await access.snapshot(target: .create)
+            guard snapshot.target == .create, snapshot.canCreate,
+                  let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID),
+                  service.permitsAlbum(scope) else { return nil }
+            if createSnapshot != snapshot { createMedia = [:] }
+            createSnapshot = snapshot
+            return L08CreatePictures(cover: true, logo: true)
+        } catch {
+            return nil
+        }
+    }
+
+    func uploadCreateImage(field: L08ImageField, image: Data) async -> L08ImageUploadResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let snapshot = createSnapshot else { return .notSent }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity else { return .signedOut }
+        guard let service = access.profileMedia,
+              let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID),
+              service.permitsAlbum(scope) else { return .unreadable }
+        let mediaField: ClubProfileMediaField = field == .logo ? .logo : .cover
+        guard let selected = Self.l08Crop(image, square: field == .logo), mediaField.accepts(selected) else { return .unreadable }
+        do {
+            let receipt: ClubProfileMediaReceipt = try await service.upload(selected, field: mediaField, scope: scope, ownerCurrent: { [weak self] in
+                guard let self, let live = self.session else { return false }
+                return live.clubOperationsAccess.identity == identity && self.createSnapshot == snapshot
+            })
+            createMedia[mediaField] = receipt
+            return .staged(url: receipt.reference)
+        } catch let failure as ClubProfileMediaFailure {
+            switch failure {
+            case .notSent, .disabled, .stale, .invalid: return .notSent
+            case .rejected: return .rejected
+            case .revoked: return .signedOut
+            case .reviewPending: return .underReview
+            case .locked, .unknown: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
+    }
+
+    func discardCreateImages() {
+        createMedia = [:]
+    }
+
+    /// The club-create submit of `L08ClubsLive.createClub`, with the uploaded pictures staged into the draft.
+    func createClubWithPictures(_ form: L08ClubDraft) async -> L08CreateResult? {
+        guard !createMedia.isEmpty else { return nil }
+        guard let session else { return .notSent(message: nil) }
+        let coordinator: ClubOperationsCoordinator = session.clubOperationsCoordinator
+        guard session.account != nil, let identity = coordinator.identity else { return .signedOut }
+        var draft = ClubOperationsDraft()
+        draft.name = form.name
+        draft.city = form.city
+        draft.description = form.about
+        draft.keywords = form.keywords
+        draft.style = form.style
+        draft.clubType = form.clubType
+        draft.activityPrefs = form.prefs
+        for receipt in createMedia.values {
+            do {
+                try draft.stageMedia(receipt)
+            } catch {
+                createMedia = [:]
+                return .notSent(message: nil)
+            }
+        }
+        let review: ClubOperationsReview
+        do {
+            review = try await coordinator.prepare(.create(draft), target: .create, expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubOperationsBlock {
+            switch block {
+            case .signedOut: return .signedOut
+            case .pending: return .unknown(message: nil)
+            default: return .notSent(message: nil)
+            }
+        } catch {
+            return .notSent(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: .create) {
+        case .acknowledged(let receipt):
+            createMedia = [:]
+            createSnapshot = nil
+            let clubID: String? = receipt.clubID.map { (id: Int) -> String in String(id) }
+            if receipt.pendingReview == true { return .pendingReview(clubID: clubID) }
+            return .created(clubID: clubID)
+        case .rejected(let failure):
+            if failure.isUnauthorized { return .signedOut }
+            if let message = failure.message, message.contains("名称") || message == ClubNameCheck.takenFallback {
+                return .nameTaken(message: message)
+            }
+            return .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
+
+    // MARK: club-apply 资质 / 案例图 (as ClubHostCertImagesSection: `api/common/uploadOSS`, sent as `certImages`)
+
+    private static let hostApplyPath = "api/club/become-leader"
+
+    var offersHostCertPhotos: Bool {
+        guard let session, session.account != nil, session.makePlayerContentImageUploader() != nil else { return false }
+        return chinaWrites([ClubProfileMediaService.path, Self.hostApplyPath])
+    }
+
+    func uploadHostCert(image: Data) async -> L08CertUploadResult {
+        guard let session else { return .failed }
+        guard session.account != nil else { return .signedOut }
+        guard offersHostCertPhotos, let uploader = session.makePlayerContentImageUploader() else { return .failed }
+        guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed }
+        do {
+            let url: String = try await uploader.upload(jpeg: jpeg)
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signedOut
+        } catch PlayerContentImageUploader.Failure.rejected(let message) {
+            return .rejected(message: message)
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The same `.hostApply` command `L08ClubsLive` sends, with the uploaded photos in `certImages`.
+    private static func hostApplyCommand(_ application: L08HostApplication, certImages: String) -> ClubGovernanceCommand? {
+        var draft = ClubGovernanceFormDraft(operation: .hostApply, scope: ClubGovernanceScope())
+        draft.text["leaderName"] = application.leaderName
+        draft.text["phone"] = application.phone
+        draft.text["identity"] = application.identity
+        draft.text["coFounders"] = application.coFounders
+        draft.text["experience"] = application.experience
+        draft.text["maxEventSize"] = application.maxEventSize
+        draft.text["avgEventSize"] = application.avgEventSize
+        draft.text["certImages"] = certImages
+        for key in ClubHostApplyPort.capabilityKeys {
+            draft.flags[key] = application.capabilities.contains(key)
+        }
+        draft.flags["hasGuideCert"] = application.hasGuideCert
+        return try? draft.command()
+    }
+
+    func applyHost(_ application: L08HostApplication, certImages: String) async -> L08HostApplyResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let command: ClubGovernanceCommand = Self.hostApplyCommand(application, certImages: certImages) else { return .notSent(message: nil) }
+        let coordinator = session.clubGovernanceCoordinator
+        guard coordinator.canDispatch(command) else { return .notSent(message: nil) }
+        var dispatched = false
+        do {
+            let review = try await coordinator.prepare(command)
+            dispatched = true
+            let value: ClubGovernanceValue = try await coordinator.confirm(review)
+            return .accepted(allowance: ClubHostApplyCount.parse(value["allowance"]).literal)
+        } catch let failure as ClubGovernanceFailure {
+            switch failure {
+            case .signedOut:
+                return .signedOut
+            case .rejected(_, let message), .conflict(let message):
+                return .rejected(message: message)
+            case .unknown(let message):
+                return .unknown(message: message)
+            case .outcomeLocked:
+                return .unknown(message: nil)
+            default:
+                return .notSent(message: failure.message)
+            }
+        } catch {
+            return dispatched ? .unknown(message: nil) : .notSent(message: nil)
+        }
+    }
+
+    func checkHostApply(_ application: L08HostApplication, certImages: String) async -> Bool {
+        guard let session, session.account != nil,
+              let command: ClubGovernanceCommand = Self.hostApplyCommand(application, certImages: certImages) else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
     }
 
     // MARK: club-ai-plan

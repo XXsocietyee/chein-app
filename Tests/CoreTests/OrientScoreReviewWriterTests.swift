@@ -40,7 +40,7 @@ import FoundationNetworking
     func testAppealSuccessDoesNotRereadOrCallSyncSettlePurchaseOrPayout() async throws {
         let transport = OrientTestTransport()
         transport.append(record())
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: " 申请复核 ", key: "score-key-01", entryID: 30)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal"])
@@ -52,7 +52,7 @@ import FoundationNetworking
     func testClientErrorReleasesTheIdWithoutAReceiptRead() async throws {
         let transport = OrientTestTransport()
         transport.append("null", code: 400, status: 400)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
             XCTFail("a 4xx is not success")
@@ -67,7 +67,7 @@ import FoundationNetworking
         let transport = OrientTestTransport()
         transport.replies.append(.failure(URLError(.networkConnectionLost)))
         transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
             XCTFail("an unknown transport result is not success")
@@ -89,7 +89,12 @@ import FoundationNetworking
 
         transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
         transport.append(record())
-        try await writer.submit(kind: .appeal, reason: "改写理由", key: "score-key-01", entryID: 31)
+        do {
+            try await writer.submit(kind: .appeal, reason: "改写理由", key: "score-key-01", entryID: 31)
+            XCTFail("the replay sent the earlier text, so the new one is not reported as sent")
+        } catch let outcome as OrientScoreReviewOutcome {
+            XCTAssertEqual(outcome, .rejected("上一次的内容已提交，这次的没有提交"))
+        }
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(transport.requests[3].httpBody, firstBody)
         XCTAssertEqual(transport.requests[3].url, transport.requests[0].url)
@@ -104,11 +109,82 @@ import FoundationNetworking
         transport.append("null", code: 500, status: 500)
         let wrapped = "{\"state\":\"PENDING\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\",\"record\":\(record())}"
         transport.append(wrapped)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal", "/api/orient/scoring/receipt"])
         XCTAssertEqual(transport.requests[1].url?.query, "idempotencyKey=score-key-01&kind=APPEAL&sessionId=9")
+    }
+
+    /// A lost answer, then the same text again: the receipt has it, so it is sent.
+    func testTheSameTextAfterALostAnswerIsSubmitted() async throws {
+        let transport = OrientTestTransport()
+        let writer = try await lockedWriter(transport)
+        transport.append("{\"state\":\"PENDING\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\",\"record\":\(record())}")
+        try await writer.submit(kind: .appeal, reason: " 申请复核 ", key: "score-key-01", entryID: 30)
+        XCTAssertNil(writer.lockedKey)
+        XCTAssertEqual(paths(transport).filter { $0.hasSuffix("/appeal") }.count, 1)
+    }
+
+    /// The server holds the earlier appeal. Another text, entry, stop or kind was not sent, and the next id is free for it.
+    func testAChangedRequestIsNeverReportedAsTheEarlierOne() async throws {
+        let changed: [(OrientScoreReviewModel.Kind, String, Int?, Int?)] = [
+            (.appeal, "改写理由", 30, nil), (.appeal, "申请复核", 31, nil), (.appeal, "申请复核", nil, 12), (.dispute, "申请复核", nil, nil)
+        ]
+        for (kind, reason, entry, node) in changed {
+            let transport = OrientTestTransport()
+            let writer = try await lockedWriter(transport)
+            transport.append("{\"state\":\"PENDING\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\",\"record\":\(record())}")
+            do {
+                try await writer.submit(kind: kind, reason: reason, key: "score-key-01", entryID: entry, nodeID: node)
+                XCTFail("only the earlier appeal is on the server")
+            } catch let outcome as OrientScoreReviewOutcome {
+                XCTAssertEqual(outcome, .rejected("上一次的内容已提交，这次的没有提交"))
+            }
+            XCTAssertNil(writer.lockedKey)
+        }
+    }
+
+    func testAChangedRequestAfterTheEarlierOneWasRefusedAsksToSubmitAgain() async throws {
+        let transport = OrientTestTransport()
+        let writer = try await lockedWriter(transport)
+        transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
+        transport.append("null", code: 400, status: 400)
+        do {
+            try await writer.submit(kind: .appeal, reason: "改写理由", key: "score-key-01", entryID: 30)
+            XCTFail("nothing was accepted")
+        } catch let outcome as OrientScoreReviewOutcome {
+            XCTAssertEqual(outcome, .rejected("这次的内容还没有提交，请再提交一次"))
+        }
+        XCTAssertNil(writer.lockedKey)
+    }
+
+    func testARefusalSaysTheServersOwnSafeSentence() async throws {
+        for (message, shown) in [("这条计分已经申诉过", "这条计分已经申诉过"), ("java.lang.Exception 错误", "服务器没有接受这次提交。")] {
+            let transport = OrientTestTransport()
+            transport.replies.append(.success((Data("{\"code\":400,\"msg\":\"\(message)\",\"data\":null}".utf8), 200)))
+            let made = try writer(transport)
+            do {
+                try await made.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
+                XCTFail("a refusal is not success")
+            } catch let outcome as OrientScoreReviewOutcome {
+                XCTAssertEqual(outcome, .rejected(shown))
+            }
+        }
+    }
+
+    /// Entry 30 with 申请复核 was sent and its answer lost.
+    private func lockedWriter(_ transport: OrientTestTransport) async throws -> OrientScoreReviewWriter {
+        transport.replies.append(.failure(URLError(.networkConnectionLost)))
+        transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
+        let made = try writer(transport)
+        do {
+            try await made.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
+            XCTFail("a lost answer is not success")
+        } catch let outcome as OrientScoreReviewOutcome {
+            XCTAssertEqual(outcome, .unknown)
+        }
+        return made
     }
 
     func testDisputeUsesItsOwnPathAndRefusesAnOpenRound() async throws {
@@ -139,7 +215,7 @@ import FoundationNetworking
         {"id":"72","sessionId":"9","memberId":"1","entryId":null,"nodeId":"12","reason":"漏记任务",\
         "status":0,"idempotencyKey":"score-key-node","resolutionEntryId":null,"resolutionNote":null,"windowDeadline":null}
         """)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: "漏记任务", key: "score-key-node", entryID: nil, nodeID: 12)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal"])
@@ -151,7 +227,7 @@ import FoundationNetworking
 
     func testMissingEntryDoesNotBuildARequest() async throws {
         let transport = OrientTestTransport()
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: nil)
             XCTFail("an appeal needs a ledger entry")

@@ -1429,6 +1429,7 @@ struct L01ChanTile: View {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.chein(.body, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text(title.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .multilineTextAlignment(.center)
@@ -1462,7 +1463,7 @@ struct L01ChanPill: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.chein(.body, weight: .semibold)) }
+                if let symbol { Image(systemName: symbol).font(.chein(.body, weight: .semibold)).accessibilityHidden(true) }
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .multilineTextAlignment(.center)
@@ -1778,6 +1779,7 @@ struct L01ChanLiftLayer: View {
                         if let symbol = item.symbol {
                             Image(systemName: symbol)
                                 .font(.chein(.body))
+                                .accessibilityHidden(true)
                         }
                     }
                     .foregroundStyle(item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
@@ -1918,6 +1920,7 @@ struct L01ChanSwipeRow<Content: View>: View {
             VStack(spacing: 4) {
                 Image(systemName: act.symbol)
                     .font(.chein(.body, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text(act.title.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .multilineTextAlignment(.center)

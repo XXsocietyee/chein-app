@@ -154,4 +154,16 @@ import XCTest
         XCTAssertNil(TemplateShelfArt.gameProp("  "))
         XCTAssertNil(TemplateShelfArt.gameProp("不是货架玩法"))
     }
+
+    /// u3-allin13: the detail's stop total is the server's `locationCount`; the listed nodes only fill a missing or 0 count.
+    func testRouteStopCountUsesTheServerLocationCount() throws {
+        func detail(_ count: String) throws -> PublicTopicTemplateDetail {
+            let chapters = "[{\"id\":1,\"nodes\":[{\"name\":\"A\"},{\"name\":\"B\"}]}]"
+            return try JSONDecoder().decode(PublicTopicTemplateDetail.self,
+                from: Data("{\"id\":801,\(count)\"chapters\":\(chapters)}".utf8))
+        }
+        XCTAssertEqual(DiscoveryTopicTemplatePreview.routeStopCount(try detail("\"locationCount\":5,")), 5)
+        XCTAssertEqual(DiscoveryTopicTemplatePreview.routeStopCount(try detail("")), 2)
+        XCTAssertEqual(DiscoveryTopicTemplatePreview.routeStopCount(try detail("\"locationCount\":0,")), 2)
+    }
 }

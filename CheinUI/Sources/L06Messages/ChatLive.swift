@@ -58,6 +58,12 @@ extension L06ChatView {
             .onDisappear { live.setOnScreen(false) }
     }
 
+    /// True when the older page put rows in front of the held first row.
+    nonisolated static func olderRowsArrived(first: String?, held: String?) -> Bool {
+        guard let held else { return first != nil }
+        return first != held
+    }
+
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
     func loadLiveEarlier() {
         guard !live.loadingOlder, !live.catchingUp, model.keepTop == nil else { return }
@@ -66,11 +72,15 @@ extension L06ChatView {
             if live.stale { guard await live.catchUp() else { return } }
             guard !live.loadingOlder, model.keepTop == nil else { return }
             let count = model.messages.count
-            model.keepTop = model.messages.first?.id
+            let held: String? = model.messages.first?.id
+            model.keepTop = held
             await live.loadOlder()
             // New rows: the page's own count change holds the row and clears this after it. Cleared here, it was gone
             // before the page drew the older rows (QA-471).
             if model.messages.count == count { model.keepTop = nil }
+            // Only a newer row came in meanwhile (count changed, nothing in front): cleared too, else 加载更早消息
+            // waited for the hold for good.
+            if !L06ChatView.olderRowsArrived(first: model.messages.first?.id, held: held) { model.keepTop = nil }
         }
     }
 

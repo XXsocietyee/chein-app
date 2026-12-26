@@ -83,8 +83,11 @@ struct PickupTeamsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var shown = ""
+    /// 打开定位 sent the player to Settings: the list is read again when the app comes back.
+    @State private var awayInSettings = false
     @State private var liveTeams: [L10PickupTeam] = []
     @State private var sheet: L10PickupSheet?
     /// The server says I lead a team: the page shows it (`L10TablesLeader`).
@@ -117,6 +120,11 @@ struct PickupTeamsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
+            .onChange(of: scenePhase) { (_: ScenePhase, next: ScenePhase) in
+                guard next == .active, awayInSettings else { return }
+                awayInSettings = false
+                Task { await load() }
+            }
             .sheet(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == false ? sheet : nil }, set: { sheet = $0 })) { item in
                 sheetBody(item).environmentObject(session)
             }
@@ -298,7 +306,10 @@ struct PickupTeamsView: View {
 
     private func openSettings() {
         #if canImport(UIKit)
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            awayInSettings = true
+            openURL(url)
+        }
         #endif
     }
 

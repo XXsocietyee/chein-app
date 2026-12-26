@@ -3150,7 +3150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pending"
+            "value": "Not completed"
           }
         },
         "zh-Hans": {
@@ -3201,7 +3201,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session team ranking"
+            "value": "Team ranking for this run"
           }
         },
         "zh-Hans": {

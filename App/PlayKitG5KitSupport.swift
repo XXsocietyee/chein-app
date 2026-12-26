@@ -182,3 +182,95 @@ extension View {
         modifier(PlayLiquidField(multiline: multiline))
     }
 }
+
+// MARK: - The way on after a refusal or a failed load
+
+/// The one button a kit shows when it cannot be played on: nothing here sends a new answer.
+enum PlayKitWayOn: Equatable {
+    /// The last answer's result is not known: 查看结果 asks for it.
+    case check
+    /// The server has no result for it: 重试 sends the same request once more.
+    case sendAgain
+    /// Refused, or the read failed with nothing waiting: 重新加载 reads the stop again.
+    case reload
+
+    static func of(phase: String, hasState: Bool, hasPending: Bool, startUnknown: Bool, recoveryRequired: Bool) -> PlayKitWayOn? {
+        let waiting = hasPending || startUnknown || recoveryRequired
+        switch phase {
+        case "retryable": return .sendAgain
+        case "unknown": return waiting || !hasState ? .check : .reload
+        // Without a state the page's own start button is the way on.
+        case "rejected", "idle", "disabled": return waiting || !hasState ? nil : .reload
+        default: return nil
+        }
+    }
+
+    @MainActor static func of(_ model: PlayAdvancedCoordinator) -> PlayKitWayOn? {
+        guard model.isCurrent else { return nil }
+        return of(phase: model.phase, hasState: model.state != nil, hasPending: model.pending != nil,
+                  startUnknown: model.startOutcomeUnknown, recoveryRequired: model.modInstallationRecoveryRequired)
+    }
+}
+
+/// `PlayKitWayOn` as a button; draws nothing while the kit can be played.
+@MainActor struct PlayKitWayOnButton: View {
+    let model: PlayAdvancedCoordinator
+    let kit: String
+    @Environment(\.offlineWriteSession) private var offlineWriteSession
+
+    var body: some View {
+        switch PlayKitWayOn.of(model) {
+        case .some(.check):
+            Button("playkit.reconcile") { send { await model.recover() } }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit." + kit + ".reconcile")
+        case .some(.sendAgain):
+            Button("playkit.retryExact") { send { await model.retryExact() } }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit." + kit + ".retryExact")
+        case .some(.reload):
+            Button("mp.common.reload") { Task { await model.refreshAuthoritative() } }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit." + kit + ".reload")
+        case .none:
+            EmptyView()
+        }
+    }
+
+    /// The same offline write opt-in as the pack's own buttons.
+    private func send(_ operation: @escaping @MainActor () async -> Void) {
+        Task {
+            await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"]
+            ) {
+                await operation()
+            }
+        }
+    }
+}
+
+/// Word guess, deduction and album draw outside `NativeGameShell`: the refusal, the busy line and the way on, above the kit.
+@MainActor struct PlayKitSheetStatus: View {
+    let model: PlayAdvancedCoordinator
+    let kit: String
+
+    var body: some View {
+        let wayOn = PlayKitWayOn.of(model)
+        let busy = model.phase == "submitting" || model.phase == "loading"
+        if model.issue != nil || wayOn != nil || busy {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                if busy { ProgressView("playkit.sending") }
+                if wayOn == .check || wayOn == .sendAgain {
+                    Text("playkit.pendingBoundary").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                }
+                PlayKitWayOnButton(model: model, kit: kit)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.top, CYSpacing.md)
+            .accessibilityIdentifier("playkit." + kit + ".status")
+        }
+    }
+}

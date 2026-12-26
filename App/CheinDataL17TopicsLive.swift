@@ -424,8 +424,12 @@ extension L17TopicsLive {
         guard reader.isConfigured else { return .failed(message: "unavailable") }
         guard id > 0 else { return .empty }
         do {
+            let asked: Int? = session.account?.id
             let detail: TopicDetail = try await reader.topicDetail(id: id)
+            // Another account meanwhile: its read is not this one's (isOwner, betaFlag belong to the viewer).
+            guard session.account?.id == asked else { return .failed(message: "unavailable") }
             details[id] = detail
+            L17TopicLineupLiveStore.readBy[id] = asked
             SelfPlayStartRuntime.shared(for: session).read(detail)
             return .loaded(L17TopicsLiveFormat.topic(detail))
         } catch {
@@ -1017,6 +1021,128 @@ enum L17TopicsLiveFormat {
     static var sessions: [Int: (account: Int?, detail: ActivityDetail)] = [:]
 }
 
+// MARK: - topic-detail 合作伙伴, author, author actions (CheinUI L17Topics/Topics.swift `L17TopicLineupData`)
+
+/// The account each theme read belongs to: the author facts of one account never show for another.
+@MainActor private enum L17TopicLineupLiveStore {
+    static var readBy: [Int: Int?] = [:]
+}
+
+/// As `TopicDetailView`: the lineup from `TopicXcxFacts.lineup` (club → club-detail, shop → `PublicMerchantHomeView`,
+/// read-only context), 转为正式主题 and 移交给俱乐部承接 through the publisher lifecycle coordinator the old page's
+/// `popupCloseActions` use, the author's clubs from `loadSettingsClubEntry` (`api/club/my`). No new endpoint.
+extension L17TopicsLive: L17TopicLineupData {
+    /// The theme read last, when it was read by the account signed in now.
+    private func viewerDetail(_ topicID: Int) -> TopicDetail? {
+        guard let session, let detail = details[topicID], let reader = L17TopicLineupLiveStore.readBy[topicID],
+              reader == session.account?.id else { return nil }
+        return detail
+    }
+
+    func l17Partners(topicID: Int) -> [L17LivePartner] {
+        guard let detail = viewerDetail(topicID) else { return [] }
+        let clubs: Bool = chinaReviewed && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/detail")
+        let shops: Bool = chinaReviewed && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/merchant/public-home")
+            && session?.readOnlyPublicMerchantHomeContext.reader.isConfigured == true
+        let members: [TopicXcxFacts.LineupMember] = TopicXcxFacts.lineup(detail)
+        return members.map { (member: TopicXcxFacts.LineupMember) -> L17LivePartner in
+            switch member.kind {
+            case .club:
+                return L17LivePartner(kind: .club, serverID: member.targetID, name: member.name, opens: clubs && member.targetID > 0)
+            case .merchant:
+                let owner: PublicMerchantOwnerID? = PublicMerchantOwnerID(member.targetID)
+                return L17LivePartner(kind: .shop, serverID: member.targetID, name: member.name, opens: shops && owner != nil)
+            }
+        }
+    }
+
+    func l17ShopPage(memberID: Int) -> AnyView? {
+        guard let session, chinaReviewed, let owner = PublicMerchantOwnerID(memberID) else { return nil }
+        let context: PublicMerchantHomeContext = session.readOnlyPublicMerchantHomeContext
+        guard context.reader.isConfigured else { return nil }
+        return AnyView(L17TopicShopSheet(owner: owner, context: context).environmentObject(session))
+    }
+
+    func l17AuthorMemberID(topicID: Int) -> Int? {
+        guard chinaReviewed, ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/user/public-info"),
+              let detail = viewerDetail(topicID), !detail.isOwner,
+              detail.contentPublisherType?.uppercased() == "MEMBER" else { return nil }
+        return detail.ownerMemberID
+    }
+
+    func l17OwnerFacts(topicID: Int) -> L17LiveOwnerFacts {
+        guard chinaReviewed, let session, session.account != nil, let detail = viewerDetail(topicID), detail.isOwner,
+              let grants = session.publisherLifecycleContext?.client.grants else { return .hidden }
+        let graduates: Bool = detail.betaFlag == 1 && grants.graduation != nil
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/beta/graduate")
+        let transfers: Bool = grants.ownership != nil
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/transfer-to-club")
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/my")
+        return L17LiveOwnerFacts(graduates: graduates, transfers: transfers)
+    }
+
+    func l17HostClubs() async -> L17HostClubsRead {
+        guard let session, let account = session.account?.id else { return .failed }
+        let outcome: SettingsClubPickerOutcome = await session.loadSettingsClubEntry()
+        guard session.account?.id == account else { return .failed }
+        switch outcome {
+        case .chooseClub(let clubs): return .clubs(clubs.map { L17LiveHostClub(id: $0.id, name: $0.name) })
+        case .openClub(let club): return .clubs([L17LiveHostClub(id: club.id, name: club.name)])
+        case .applyForHost: return .clubs([])
+        case .failed: return .failed
+        }
+    }
+
+    func l17Graduate(topicID: Int) async -> L17OwnerWrite {
+        await lifecycleWrite(.graduate(topicID: topicID), topicID: topicID)
+    }
+
+    func l17Transfer(topicID: Int, clubID: Int) async -> L17OwnerWrite {
+        await lifecycleWrite(.transfer(topicID: topicID, clubID: clubID), topicID: topicID)
+    }
+
+    /// `AppSession.popupCloseActions` graduate / transfer, keeping 未发送 apart from 结果未知: prepare reads the owner's
+    /// authority, confirm sends the one write (its pending journal refuses a second send while one is unanswered).
+    private func lifecycleWrite(_ action: PublisherLifecycleAction, topicID: Int) async -> L17OwnerWrite {
+        guard let session, let account = session.account?.id, let context = session.publisherLifecycleContext else { return .notSent }
+        let coordinator: PublisherLifecycleCoordinator = context.coordinator
+        let review: PublisherLifecycleReview
+        do {
+            _ = try PublishedResource(kind: .topic, value: topicID)
+            review = try await coordinator.prepare(action)
+        } catch PublisherLifecycleError.forbidden {
+            return .refused(nil)
+        } catch PublisherLifecycleError.rejected(let message) {
+            return .refused(message)
+        } catch {
+            return .notSent
+        }
+        guard session.account?.id == account else { return .notSent }
+        let outcome: PublisherLifecycleOutcome = await coordinator.confirm(review, consequentialApproval: true)
+        switch outcome {
+        case .acknowledged(_, let newTopicID): return .done(newTopicID: newTopicID)
+        case .rejected(let message): return .refused(message)
+        case .notSent: return .notSent
+        case .unknown: return .unclear
+        }
+    }
+}
+
+/// A partner shop from 合作伙伴: the app's public shop page, read-only (no NPC chat, no writes), in its own sheet.
+private struct L17TopicShopSheet: View {
+    let owner: PublicMerchantOwnerID
+    let context: PublicMerchantHomeContext
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PublicMerchantHomeView(target: .ownerMemberID(owner), context: context)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }
+        }
+        .cyPushedChrome(domain: .player)
+    }
+}
+
 /// 收藏 as `TopicDetailView` (`api/topic/like`, readback through `api/topic/like_list`), 场次 → 票种 → 报名 as
 /// `TopicSessionSelectionView` (`api/activity/info`, then `SessionRegistrationSheet` with the ticket chosen, as the L11
 /// live registration mounts it), 组队 as `TopicTeamsCard` (`api/team/nearby`; the rows open the native team pages). No new endpoint.
@@ -1185,5 +1311,217 @@ extension L17TopicsLive: L17TopicActionsData {
         let zone: TimeZone = PlaceTimeLive.teamZone(topic) ?? CheinZone.fixed(CheinZone.place(nil))
         let style: Date.FormatStyle = Date.FormatStyle(locale: .current, timeZone: zone).month(.defaultDigits).day().hour().minute()
         return date.formatted(style) + PlaceTimeLive.teamSuffix(topic, at: date)
+    }
+}
+
+/// 我的项目 (ui-2 12-26b): 审核记录 and 申诉 as `CreatorAuditSheet` (`CreatorAuditAppealFlow`: `api/audit/timeline`,
+/// `api/audit/appeal`, `api/audit/appeal/receipt`, pictures through `api/common/uploadOSS`), 另存为模板 and 提交广场 as
+/// `TemplateProjectActions` (`TemplateAdoptionService.saveAsTemplate` / `submitToMarket`). China host only. An unclear
+/// answer is settled by a read, never by a second send. No new endpoint.
+extension L17TopicsLive: L17ProjectReviewData {
+    @MainActor private enum ProjectReviewStore {
+        /// One appeal flow per session revision, account and record; another key drops the rest.
+        static var flows: [String: CreatorAuditAppealFlow] = [:]
+        /// Theme template count before a 另存为模板 whose answer was lost (-1: not known), by account and theme.
+        static var pendingSaves: [String: Int] = [:]
+        /// 提交广场 whose answer was lost, by account and template.
+        static var pendingMarket: Set<String> = []
+    }
+
+    private var projectChina: Bool {
+        guard let session, session.isSignedIn, session.account != nil else { return false }
+        return session.regionalConfiguration?.market == .china && session.composition.reviewed?.productionGatesEnabled == true
+    }
+
+    private func projectAdmits(_ path: String) -> Bool {
+        ChinaReviewedRouteCapability.admitsChinaProductionCall(path)
+    }
+
+    private static func auditTarget(kind: String, id: Int, state: String) -> CreatorAuditTarget? {
+        if kind == "template" {
+            guard state == "rejected", id > 0 else { return nil }
+            return CreatorAuditTarget(bizType: "TEMPLATE", bizID: String(id))
+        }
+        return CreatorAuditTarget.project(id: id, bizType: kind, state: state)
+    }
+
+    private var auditRoutesOpen: Bool {
+        projectAdmits("/api/audit/timeline") && projectAdmits("/api/audit/appeal") && projectAdmits("/api/audit/appeal/receipt")
+    }
+
+    func l17ReviewOffered(kind: String, id: Int, state: String) -> Bool {
+        guard projectChina, auditRoutesOpen, session?.playerGapService != nil else { return false }
+        return Self.auditTarget(kind: kind, id: id, state: state) != nil
+    }
+
+    private func auditFlow(kind: String, id: Int, state: String) -> CreatorAuditAppealFlow? {
+        guard l17ReviewOffered(kind: kind, id: id, state: state), let session, let account: Int = session.account?.id,
+              let target: CreatorAuditTarget = Self.auditTarget(kind: kind, id: id, state: state) else { return nil }
+        let prefix: String = "\(session.sessionRevision):\(account):"
+        let key: String = prefix + "\(target.bizType):\(target.bizID)"
+        if let kept: CreatorAuditAppealFlow = ProjectReviewStore.flows[key] { return kept }
+        guard let service: PlayerGapService = session.playerGapService,
+              let made: CreatorAuditAppealFlow = CreatorAuditAppealFlow(service: service, store: PlayCreatorTailDefaultsStore(), target: target) else { return nil }
+        ProjectReviewStore.flows = ProjectReviewStore.flows.filter { (entry: (key: String, value: CreatorAuditAppealFlow)) -> Bool in entry.key.hasPrefix(prefix) }
+        ProjectReviewStore.flows[key] = made
+        return made
+    }
+
+    func l17AppealReason(kind: String, id: Int, state: String) -> String {
+        auditFlow(kind: kind, id: id, state: state)?.draft.reason ?? ""
+    }
+
+    func l17Review(kind: String, id: Int, state: String, step: L17LiveAppealStep) async -> CheinLoad<L17LiveAudit> {
+        guard let account: Int = session?.account?.id, let flow: CreatorAuditAppealFlow = auditFlow(kind: kind, id: id, state: state) else {
+            return .failed(message: "unavailable")
+        }
+        switch step {
+        case .read:
+            await flow.loadTimeline()
+        case .addImages(let raw):
+            let jpegs: [Data] = raw.compactMap { (data: Data) -> Data? in PlayerContentImageUploader.jpeg(from: data) }
+            if raw.isEmpty || jpegs.count != raw.count || !projectAdmits("/api/common/uploadOSS") {
+                flow.failImagePick()
+            } else {
+                await flow.uploadImages(jpegs)
+            }
+        case .removeImage(let index):
+            flow.removeImage(at: index)
+        case .dismissImageProblem:
+            flow.dismissImageProblem()
+        case .submit(let reason):
+            await flow.submit(reason: reason)
+        case .receipt:
+            await flow.recover()
+        }
+        // An answer that arrives after the account changed is dropped.
+        guard session?.account?.id == account else { return .failed(message: "signed out") }
+        return Self.audit(flow, imagesOpen: projectAdmits("/api/common/uploadOSS"))
+    }
+
+    private static func audit(_ flow: CreatorAuditAppealFlow, imagesOpen: Bool) -> CheinLoad<L17LiveAudit> {
+        let timeline: CreatorAuditTimeline
+        switch flow.load {
+        case .loading: return .loading
+        case .failed(let message): return .failed(message: message ?? "")
+        case .ready(let value): timeline = value
+        }
+        let rows: [L17LiveAuditRow] = timeline.rows.map { (row: CreatorAuditTimelineRow) -> L17LiveAuditRow in
+            L17LiveAuditRow(id: row.id, action: row.action, round: row.kind.rawValue, detail: row.detail)
+        }
+        return .loaded(L17LiveAudit(rows: rows, appealState: flow.appealState, canAppeal: flow.offersAppeal,
+                                    canAddImages: imagesOpen && flow.canAddImages, imageSlots: flow.imageSlots,
+                                    attachments: flow.draft.attachments.count, pending: flow.offersRecovery || flow.draft.pending,
+                                    uploading: flow.uploadingImages, note: note(flow)))
+    }
+
+    private static func note(_ flow: CreatorAuditAppealFlow) -> L17LiveAppealNote? {
+        if let problem: CreatorAppealImageProblem = flow.imageProblem {
+            switch problem {
+            case .rejected(let reason): return .imageFailed(message: reason)
+            case .server(let message): return .imageFailed(message: message)
+            case .oversize, .missingAddress, .pendingReview, .unknown: return .imageFailed(message: nil)
+            }
+        }
+        switch flow.note {
+        case .none: return nil
+        case .confirmed?: return .confirmed
+        case .readFailed?: return .readFailed
+        case .storageFailed?: return .storageFailed
+        case .server(let message)?: return .refused(message: message)
+        case .pendingOnOpen?, .legacyUnbound?, .recordIncomplete?, .unconfirmed?, .submitted?, .networkPending?: return .unconfirmed
+        }
+    }
+
+    // MARK: 另存为模板
+
+    var l17SaveAsTemplateOpen: Bool {
+        projectChina && projectAdmits("/" + TemplateAdoptionService.saveAsPath) && session?.playerCapabilityClient() != nil
+    }
+
+    /// The account's theme templates in 我的项目 (`api/project/my` rows marked as templates); nil when unread.
+    private func themeTemplateCount() async -> Int? {
+        guard let reader: CreatorContentSessionReader = session?.creatorContentReader, reader.isAuthenticated, reader.isConfigured,
+              let page: CreatorContentProjectPage = try? await reader.projects(query: CreatorContentQuery()), !page.isTruncated else { return nil }
+        return page.rows.filter { (row: CreatorContentProject) -> Bool in row.bizType == "topic" && row.isTemplate }.count
+    }
+
+    func l17SaveAsTemplate(topicID: Int) async -> L17LiveSaveResult {
+        guard topicID > 0, l17SaveAsTemplateOpen, let account: Int = session?.account?.id,
+              let client: PlayerCapabilityClient = session?.playerCapabilityClient() else { return .unavailable }
+        let key: String = "\(account):\(topicID)"
+        let before: Int? = await themeTemplateCount()
+        guard session?.account?.id == account else { return .failed }
+        if let baseline: Int = ProjectReviewStore.pendingSaves[key] {
+            // The last answer was lost: only a read that shows nothing new frees a second send.
+            guard baseline >= 0, let before else { return .unconfirmed }
+            ProjectReviewStore.pendingSaves[key] = nil
+            if before > baseline { return .done }
+        }
+        do {
+            try await TemplateAdoptionService(client: client).saveAsTemplate(topicID: topicID, scope: "")
+            return .done
+        } catch PlayerCapabilityFailure.rejected(_, let message) {
+            return .refused(message: message)
+        } catch PlayerCapabilityFailure.outcomeUnknown {
+            ProjectReviewStore.pendingSaves[key] = before ?? -1
+            guard let before, let after: Int = await themeTemplateCount(), session?.account?.id == account, after > before else { return .unconfirmed }
+            ProjectReviewStore.pendingSaves[key] = nil
+            return .done
+        } catch {
+            return .failed
+        }
+    }
+
+    // MARK: 提交广场
+
+    private func marketPath(_ templateID: Int) -> String { "/" + TemplateAdoptionService.marketSubmitPath(templateID) }
+
+    func l17MarketSubmitOffered(templateID: Int) -> Bool {
+        guard templateID > 0, projectChina, projectAdmits(marketPath(templateID)), let session,
+              session.playerCapabilityClient() != nil else { return false }
+        let state: TemplateOwnShelfStateProjection = session.templateShelfCoordinator().shelfReader.rowStates[templateID] ?? .unknown
+        return TemplateOwnShelfMarketPlan(state).action == .submitReview
+    }
+
+    func l17MarketSubmit(templateID: Int) async -> L17LiveSaveResult {
+        guard templateID > 0, projectChina, projectAdmits(marketPath(templateID)), let session, let account: Int = session.account?.id,
+              let client: PlayerCapabilityClient = session.playerCapabilityClient() else { return .unavailable }
+        let key: String = "\(account):\(templateID)"
+        let pending: Bool = ProjectReviewStore.pendingMarket.contains(key)
+        // Read the shelf first: never from a stale row, and after a lost answer the read decides.
+        guard let market: TemplateOwnShelfStateProjection.Market = await shelfMarket(templateID, account: account) else {
+            return pending ? .unconfirmed : .failed
+        }
+        if pending {
+            if market == .reviewing || market == .listed { ProjectReviewStore.pendingMarket.remove(key); return .done }
+            ProjectReviewStore.pendingMarket.remove(key)
+        }
+        let state: TemplateOwnShelfStateProjection = session.templateShelfCoordinator().shelfReader.rowStates[templateID] ?? .unknown
+        guard TemplateOwnShelfMarketPlan(state).action == .submitReview else { return .failed }
+        guard AgeSessionGate.shared.enter(.studioPublishing) else { return .unavailable }
+        do {
+            try await TemplateAdoptionService(client: client).submitToMarket(templateID: templateID, scope: "")
+            return .done
+        } catch PlayerCapabilityFailure.rejected(_, let message) {
+            return .refused(message: message)
+        } catch PlayerCapabilityFailure.outcomeUnknown {
+            ProjectReviewStore.pendingMarket.insert(key)
+            guard let after: TemplateOwnShelfStateProjection.Market = await shelfMarket(templateID, account: account),
+                  after == .reviewing || after == .listed else { return .unconfirmed }
+            ProjectReviewStore.pendingMarket.remove(key)
+            return .done
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The template's plaza state after a fresh read of 我的模板; nil when the read failed or the account changed.
+    private func shelfMarket(_ templateID: Int, account: Int) async -> TemplateOwnShelfStateProjection.Market? {
+        guard let session else { return nil }
+        let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
+        reader.operationScope = nil
+        guard await reader.refreshAll(), session.account?.id == account else { return nil }
+        return (reader.rowStates[templateID] ?? .unknown).market
     }
 }

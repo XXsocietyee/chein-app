@@ -40,9 +40,8 @@ import QuestifyCore
             await runtime.loadFreeExplorationEnding()
             readFailed = runtime.freeEndingUnavailable
         } else if completed {
-            // Both reads of this call are soft; the board's flag is the only sign of a failure it leaves.
             await runtime.loadEndingAndLeaderboard()
-            readFailed = runtime.leaderboardUnavailable
+            readFailed = runtime.endingUnavailable
         }
         if runtime.ending != nil, !readFailed || previous == nil || previous != runtime.ending { endingRuns[scope] = run }
         let current = endingRuns[scope] == run ? runtime.ending : nil
@@ -63,7 +62,10 @@ import QuestifyCore
             return AnyView(FreeExplorationEndingLetter(ending: ending)
                 .environment(\.rootTabSwitch, RootTabSwitch { _ in toSquare() }))
         case .archive:
-            guard runtime.storyArchive != nil else { return nil }
+            // Also asked by the ticket card, which draws its button only when there is something to read.
+            guard runtime.storyArchive?.isEmpty == false else { return nil }
+            // A refused play has no run: only the server's own history counts then, not the phone's offline copy.
+            guard runtime.snapshot != nil || runtime.storyArchiveSource == .expired else { return nil }
             return AnyView(PlayLiveFinishArchivePage(model: runtime))
         case .record:
             guard let model = narrative(scope, topicID: runtime.snapshot?.result.topicID) else { return nil }
@@ -191,7 +193,7 @@ import QuestifyCore
     }
 }
 
-/// The kept chapters of a free exploration, in the older page's own cards.
+/// What is kept of a free exploration: the places in the older page's own cards, then the chapters those leave out.
 @MainActor private struct PlayLiveFinishArchivePage: View {
     let model: PlayExperienceCoordinator
 
@@ -199,6 +201,9 @@ import QuestifyCore
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 FreeExplorationArchiveCards(model: model)
+                ForEach(model.storyArchive?.chapters ?? []) { chapter in
+                    chapterCard(chapter)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CYSpacing.pageHorizontal)
@@ -206,6 +211,26 @@ import QuestifyCore
         .background(CYColor.bgPage)
         .accessibilityIdentifier("play.finish.archive.page")
         .cyDomainScreen(.player)
+    }
+
+    private func chapterCard(_ chapter: FreeExplorationStoryArchive.Chapter) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Group {
+                if let name = chapter.name, !PlayNode.isSeedLabel(name) {
+                    Text(verbatim: name)
+                } else {
+                    Text("playFree.archive.untitledChapter")
+                }
+            }
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(Array(chapter.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                Text(verbatim: paragraph).font(.body)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
+        .accessibilityIdentifier("playFree.archive.chapter.\(chapter.id)")
     }
 }
 

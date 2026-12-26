@@ -170,7 +170,7 @@ import SwiftUI
             }
             ForEach(items) { item in
                 let name = nodeNames[item.id]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                PlayItemRow {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: name.isEmpty ? (item.reward ?? "") : name).cyText(.bodyMedium)
                         if !name.isEmpty, let reward = item.reward, !reward.isEmpty {

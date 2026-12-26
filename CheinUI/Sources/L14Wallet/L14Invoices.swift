@@ -440,10 +440,12 @@ struct L14InvoiceDetail: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: true, vertical: true)
                 }
-                Text(session.t(line(key: key, pending: pending)))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let note = line(key: key, pending: pending) {
+                    Text(session.t(note))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .combine)
@@ -522,11 +524,12 @@ struct L14InvoiceDetail: View {
         }
     }
 
-    private func line(key: String, pending: Bool) -> CheinCopy {
+    /// Live titles hold no email address and the server sends no such fact, so a live issued invoice says only 已开具.
+    private func line(key: String, pending: Bool) -> CheinCopy? {
         if pending { return L14Copy.linePending }
         switch key {
         case "paused": return L14Copy.linePaused
-        case "issued": return L14Copy.lineIssued
+        case "issued": return session.live == nil ? L14Copy.lineIssued : nil
         case "rejected": return L14Copy.lineRejected
         case "cancelled": return L14Copy.lineCancelled
         default: return L14Copy.lineIssuing

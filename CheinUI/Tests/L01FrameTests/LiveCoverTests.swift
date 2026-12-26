@@ -11,7 +11,12 @@ import CheinDesign
 }
 
 @Test func liveCoverWithHTTPOrABrokenAddressShowsTheNeutralFill() {
-    for bad in ["http://cdn.example.com/a.jpg", "https://", "cover.jpg", "ftp://cdn.example.com/a.jpg", "club_apply_hero.jpg"] {
+    var addresses = ["http://cdn.example.com/a.jpg", "https://", "ftp://cdn.example.com/a.jpg", "/cover.jpg", "cover.png"]
+    #if !DEBUG
+    // Debug builds let the scripted picture pages name a bundled picture.
+    addresses += ["cover.jpg", "club_apply_hero.jpg"]
+    #endif
+    for bad in addresses {
         #expect(L01Cover.live(url: bad).shown(sample: "club_apply_hero.jpg") == .neutral)
         #expect(L01Cover.live(url: bad, none: L01Pictures.clubCoverDefault).shown(sample: "club_apply_hero.jpg") == .neutral)
     }
