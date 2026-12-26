@@ -45,6 +45,7 @@ struct HistoryPage: View {
                 } else if mode == "error" {
                     historyState(symbol: nil, title: L04Copy.historyFailed, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry) {
                         if isLive {
+                            interruptedReads = 0
                             liveTick += 1
                             return
                         }
@@ -140,7 +141,9 @@ struct HistoryPage: View {
         if Task.isCancelled { return }
         if case .loaded(let value) = await data.l04Summary(), !Task.isCancelled { summary = value }
         switch result {
-        case .loaded, .empty: loadedTick = liveTick
+        case .loaded, .empty:
+            loadedTick = liveTick
+            interruptedReads = 0
         case .failed, .loading: break
         }
         switch result {
@@ -170,10 +173,14 @@ struct HistoryPage: View {
             }
             mode = "error"
         case .loading:
-            // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice.
-            if live == nil, interruptedReads < 2 {
+            // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice,
+            // then the error with its retry; the loading line never stays for good.
+            guard live == nil else { break }
+            if interruptedReads < 2 {
                 interruptedReads += 1
                 liveTick += 1
+            } else {
+                mode = "error"
             }
         }
     }
