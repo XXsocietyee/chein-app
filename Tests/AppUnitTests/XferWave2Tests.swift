@@ -7,11 +7,11 @@ import CoreLocation
 /// override, per-look chapter gates, the souvenir card turn, walk mode rules, kind badges, the 每一站 recap and
 /// the OSS art helpers.
 @MainActor final class XferWave2XmasEntryTests: XCTestCase {
-    func testBundledCatalogueHasThirtyOneRoutesWithTopics() throws {
+    func testBundledCatalogueHasSeventeenRoutesWithTopics() throws {
         let catalog = try XCTUnwrap(XmasHuntCatalogSource.bundled(Bundle(for: Self.self)) ?? XmasHuntCatalogSource.bundled())
-        XCTAssertEqual(catalog.cities.count, 11)
-        XCTAssertEqual(catalog.topicIDs.count, 31)
-        XCTAssertEqual(Set(catalog.topicIDs).count, 31)
+        XCTAssertEqual(catalog.cities.count, 10)
+        XCTAssertEqual(catalog.topicIDs.count, 17)
+        XCTAssertEqual(Set(catalog.topicIDs).count, 17)
         XCTAssertEqual(catalog.topicIDs.min(), 9_920_001)
         for city in catalog.cities {
             for route in city.routes {
@@ -20,6 +20,7 @@ import CoreLocation
             }
         }
         XCTAssertEqual(catalog.route(topicID: 9_920_001)?.city.id, "sh")
+        XCTAssertEqual(catalog.route(topicID: 9_920_101)?.city.id, "hk")
     }
 
     /// WGS-84 → GCJ-02 for the mainland (Apple Maps draws GCJ-02 there); Hong Kong / Macau and GCJ catalogues stay.
@@ -66,7 +67,7 @@ import CoreLocation
         XCTAssertEqual(store.read()?.topicID, 9_920_101)
         XCTAssertEqual(store.read()?.done, false)
         let catalog = XmasHuntCatalogSource.bundled(Bundle(for: Self.self)) ?? XmasHuntCatalogSource.bundled()
-        XCTAssertEqual(store.row(in: catalog)?.city, "上海")
+        XCTAssertEqual(store.row(in: catalog)?.city, "香港")
     }
 
     private struct Issuer: XmasCardIssuing {

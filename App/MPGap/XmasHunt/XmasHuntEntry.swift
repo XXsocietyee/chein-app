@@ -5,7 +5,7 @@ import QuestifyCore
 #endif
 
 // 圣诞寻树 entry (wave-2 default: same place as the mini-program — the 官方线路 list — plus a 继续 row).
-// MP `subpackageRoam/official-routes` folds the 31 topics into ONE 圣诞寻树 card that appears once any of them is
+// MP `subpackageRoam/official-routes` folds the 17 topics into ONE 圣诞寻树 card that appears once any of them is
 // published; the card opens the city list (`subpackageJourney/pages/xmas`), whose top row 继续 goes back to the last
 // run. Here: `XmasHuntEntrySection` in `RoamMapHomeRoutesList` → `XmasHuntHomeView` (cities → route map) → the
 // route's `TopicDetailView` (bought for ¥9.9 and played there).
