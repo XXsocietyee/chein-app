@@ -76,7 +76,11 @@ struct CityStampPage: View {
         .animation(CheinMotion.pop, value: askPhotos)
         .modifier(L04CameraSheet(isPresented: $cameraOpen) { taken in
             cameraOpen = false
-            guard let taken else { return }
+            guard let taken else {
+                // 不允许 in the system's question: the page says so and offers 去设置里开启, not the same dark finder.
+                if live != nil && L04CameraAccess.current == .denied { mode = "cam-denied" }
+                return
+            }
             shot = taken
             backToNote = false
             // A new photo is a new stamp: the old one (if any) stays in the album, the next drop creates another.

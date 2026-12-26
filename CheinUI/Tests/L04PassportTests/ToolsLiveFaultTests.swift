@@ -21,3 +21,9 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let drop = try l04Source("CityStampPage.swift", from: "private func dropIn()", to: "private func sendLive(")
     #expect(drop.contains("openCameraFromNote()"))
 }
+
+/// The camera refused in the system's own question shows 需要相机权限, not a finder that looks ready.
+@Test func cityStampSaysTheCameraWasRefused() throws {
+    let sheet = try l04Source("CityStampPage.swift", from: ".modifier(L04CameraSheet(", to: ".onAppear {")
+    #expect(sheet.contains("if live != nil && L04CameraAccess.current == .denied { mode = \"cam-denied\" }"))
+}
