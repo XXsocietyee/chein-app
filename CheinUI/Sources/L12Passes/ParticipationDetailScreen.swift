@@ -18,6 +18,8 @@ struct ParticipationDetailScreen: View {
     @State private var dangerTaps = 0
     /// Live participation; nil keeps the sample record (previews, CheinHost, tests).
     @State private var feed: L12LiveRecord?
+    /// Live 我的角色卡: the theme id once this record's role card is found (one probe per record id); nil hides the row.
+    @State private var characterTopic: String?
 
     init(state: String, showsBack: Bool, recordID: String?) {
         self.state = state
@@ -156,6 +158,13 @@ struct ParticipationDetailScreen: View {
             }
         }
         .task { await loadLive() }
+        .task(id: feed?.id) {
+            characterTopic = nil
+            guard let asked = feed?.id, let data = L12Live.data else { return }
+            let topic: String? = await data.characterCardTopic(recordID: asked)
+            guard !Task.isCancelled, feed?.id == asked else { return }
+            characterTopic = topic
+        }
         .task {
             guard live == "cancel-confirm", !askedCancel else { return }
             askedCancel = true
@@ -310,6 +319,15 @@ struct ParticipationDetailScreen: View {
                                             chevron: false)
                         }
                         .padding(.top, 10)
+                    }
+                }
+                // Live: MP participation-detail shows 我的角色卡 for the viewer's own themed record whose card exists,
+                // whatever the record's state; `character` takes the theme id.
+                if feed != nil, let topic = characterTopic {
+                    L12PaperSection(title: L12Copy.roleScore.text(lang))
+                    L12PaperList {
+                        CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang),
+                                        action: { session.open(CheinLink.to("character"), params: ["param": topic]) })
                     }
                 }
                 if !record.stops.isEmpty {

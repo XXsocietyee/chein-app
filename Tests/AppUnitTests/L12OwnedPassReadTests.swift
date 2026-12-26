@@ -83,4 +83,23 @@ import L12Passes
         let gateway = try await redeemOpen(RedeemStatusTransport(reply: "<html>bad gateway</html>"))
         XCTAssertNil(gateway)
     }
+
+    // MARK: waysin-1226, 我的角色卡
+
+    private func registration(member: Int?, owner: Int = 77, topic: Int = 77) throws -> ParticipationDetail {
+        var object: [String: Any] = ["id": 11, "ownerType": 1, "ownerId": owner, "registrationStatus": 2, "paymentStatus": 2,
+                                     "cmsTopic": ["id": topic, "name": "Synthetic topic"]]
+        if let member { object["memberId"] = member }
+        return try JSONDecoder().decode(ParticipationDetail.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testRoleCardThemeIsTheViewersOwnRecordOnly() throws {
+        XCTAssertEqual(L12PassesLive.characterTopic(try registration(member: 5), viewerID: 5), 77)
+        XCTAssertEqual(L12PassesLive.characterTopic(try registration(member: 5), viewerID: nil), 77)
+        // MP: another member's record, or one without a member, has no role-card entry.
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: 6), viewerID: 5))
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: nil), viewerID: 5))
+        // A theme that does not match the owner is no theme id.
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: 5, owner: 77, topic: 78), viewerID: 5))
+    }
 }

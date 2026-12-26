@@ -19,6 +19,9 @@ struct ParticipationListScreen: View {
     @State private var refreshing: Bool
     /// Live participations; nil keeps the sample records (previews, CheinHost, tests).
     @State private var feed: [L12Record]?
+    /// Live 我的角色卡, per record id: the theme id when its role card exists, "" when it does not. Filled only by the
+    /// probe of a record's sheet, never for the whole list; the long-press menu offers the row once it is known.
+    @State private var characterTopics: [String: String] = [:]
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -112,7 +115,9 @@ struct ParticipationListScreen: View {
         }
         // The kit sheet frame (C · medium): detents, drag indicator and corner radius come from CheinDesign.
         .cheinSheet(item: $picked) { record in
-            L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id, showsCharacter: feed == nil) { id, params in
+            L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id, showsCharacter: feed == nil,
+                           probesCharacter: feed != nil, knownCharacterTopic: characterTopics[record.id],
+                           foundCharacter: { topic in characterTopics[record.id] = topic }) { id, params in
                 picked = nil
                 session.open(CheinLink.to(id), params: params)
             }
@@ -231,11 +236,14 @@ struct ParticipationListScreen: View {
             } label: {
                 Label(L12Copy.fullDetails.text(lang), systemImage: "doc.text")
             }
-            // Live has no character read for a record: `character` maps back to this list (L16), so the row is
-            // preview-only.
-            if feed == nil {
+            // Live: only once the record's sheet found its role card (`characterTopics`); `character` takes the theme id.
+            if feed == nil || !(characterTopics[record.id] ?? "").isEmpty {
                 Button {
-                    session.open(CheinLink.to("character"))
+                    if feed == nil {
+                        session.open(CheinLink.to("character"))
+                    } else if let topic = characterTopics[record.id], !topic.isEmpty {
+                        session.open(CheinLink.to("character"), params: ["param": topic])
+                    }
                 } label: {
                     Label(L12Copy.myCharacter.text(lang), systemImage: "person.crop.rectangle")
                 }
@@ -364,9 +372,21 @@ private struct L12RecordSheet: View {
     @Environment(\.dismiss) private var dismiss
     let record: L12Record
     let receiptID: String
-    /// Previews only: live has no character read for a record.
+    /// Previews: the sample row without a theme id.
     let showsCharacter: Bool
+    /// Live: probe this record's role card once when the sheet opens, unless `knownCharacterTopic` already answers.
+    let probesCharacter: Bool
+    /// The list's earlier answer for this record: a theme id, "" for no card, nil when not asked yet.
+    let knownCharacterTopic: String?
+    let foundCharacter: (String) -> Void
     let open: (String, [String: String]) -> Void
+    @State private var probedCharacterTopic: String?
+
+    private var characterTopic: String? {
+        let topic: String? = knownCharacterTopic ?? probedCharacterTopic
+        guard let topic, !topic.isEmpty else { return nil }
+        return topic
+    }
 
     private var dot: Color {
         switch record.tab {
@@ -421,6 +441,10 @@ private struct L12RecordSheet: View {
                             CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {
                                 open("character", [:])
                             })
+                        } else if let topic = characterTopic {
+                            CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {
+                                open("character", ["param": topic])
+                            })
                         }
                     }
                 }
@@ -443,6 +467,14 @@ private struct L12RecordSheet: View {
                     .accessibilityLabel(Text(L12Copy.closeSheet.text(lang)))
                 }
             }
+        }
+        .task(id: record.id) {
+            guard probesCharacter, knownCharacterTopic == nil, let data = L12Live.data else { return }
+            let asked: String = record.id
+            let topic: String? = await data.characterCardTopic(recordID: asked)
+            guard !Task.isCancelled, record.id == asked else { return }
+            probedCharacterTopic = topic ?? ""
+            foundCharacter(topic ?? "")
         }
     }
 }

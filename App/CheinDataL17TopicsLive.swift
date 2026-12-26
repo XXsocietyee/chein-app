@@ -336,7 +336,9 @@ extension L17TopicsLive {
 
     func l17SelfPlayPage(topicID: Int) -> AnyView? {
         guard let session, let detail = details[topicID], session.topicSelfPlayFlow(topic: detail) != nil else { return nil }
-        return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
+        // waysin-1226: a 带票分享 link's club source goes into the order body, as on the old theme page.
+        let source: TopicClubShareLink? = TopicTicketSourceHandoff.shared.source(topicID: topicID, accountID: session.account?.id)
+        return AnyView(SessionTopicSelfPlayView(session: session, topic: detail, ticketSource: source))
     }
 
     /// Signed in: the same check `l17SelfPlayPage` makes, without building the page (the flow it creates is retained per

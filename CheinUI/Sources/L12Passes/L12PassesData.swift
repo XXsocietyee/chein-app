@@ -325,6 +325,10 @@ public protocol L12PassesData: AnyObject {
     /// Signed out reads `.failed` after asking for sign-in; pages show their signed-out state from `isSignedIn`.
     func participations() async -> CheinLoad<[L12LiveRecord]>
     func participation(id: String) async -> CheinLoad<L12LiveRecord>
+    /// 我的角色卡 (MP participation-detail `_probeCharacter`): the theme id (digits) of this registration when the
+    /// viewer's own role card for it exists (`GET api/play/character?topicId=`, created or with attributes); nil when
+    /// the record has no theme, the card does not exist or the read failed. One call is one probe.
+    func characterCardTopic(recordID: String) async -> String?
 
     /// The pass sold through Apple; nil where the app has none (fixtures).
     var passShop: L12PassShop? { get }
@@ -332,6 +336,7 @@ public protocol L12PassesData: AnyObject {
 
 public extension L12PassesData {
     var passShop: L12PassShop? { nil }
+    func characterCardTopic(recordID: String) async -> String? { nil }
 }
 
 // MARK: - Mapping into the lane's display types

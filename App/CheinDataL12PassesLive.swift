@@ -324,6 +324,32 @@ final class L12PassesLive: L12PassesData {
         }
     }
 
+    /// 我的角色卡: MP participation-detail reads the registration (`api/registration/info`), keeps its theme only when
+    /// the record is the viewer's own (`memberId`), then `_probeCharacter` (`GET api/play/character?topicId=`) shows
+    /// the row when the card is created or has attributes. A failed read on either step hides the row.
+    func characterCardTopic(recordID: String) async -> String? {
+        guard let session else { return nil }
+        guard let number = Int(recordID), number > 0, String(number) == recordID else { return nil }
+        let reader = session.playerJourneyReader
+        guard reader.isAuthenticated else { return nil }
+        let viewer: Int? = session.account?.id
+        guard let detail = try? await reader.detail(id: number) else { return nil }
+        guard let topicID = Self.characterTopic(detail, viewerID: viewer) else { return nil }
+        guard await session.probeCharacterCard(topicID: topicID) else { return nil }
+        // An account switch while the two reads ran: the card belongs to the old viewer.
+        guard session.account?.id == viewer else { return nil }
+        return String(topicID)
+    }
+
+    /// The registration's theme id (`ParticipationDetail.topicID`, the consistent owner rule), only for the viewer's
+    /// own record (MP `character.exactId(info.memberId) !== reader.id` returns no entry).
+    static func characterTopic(_ detail: ParticipationDetail, viewerID: Int?) -> Int? {
+        guard let topicID = detail.topicID, topicID > 0 else { return nil }
+        guard let member = detail.record.order.memberID, member > 0 else { return nil }
+        if let viewerID, viewerID != member { return nil }
+        return topicID
+    }
+
     // MARK: Mapping
 
     private static func blocked(_ pageState: String) -> L12LiveMembership {
