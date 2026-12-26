@@ -237,7 +237,20 @@ final class L12PassesLive: L12PassesData {
         // MP `loadCodeStatus` runs for guests too: the field shows, and 兑换 asks for sign-in.
         let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
-        return (try? await source.status(token: token)) == true
+        return await Self.redeemOpen(source, token: token) != false
+    }
+
+    /// The server's answer on redeem codes: true / false, nil when it did not answer (timeout, lost connection).
+    /// Only a refusal by the app's own gate (`ChannelRedeemRefusal`) or the server's answer reads as closed, so no
+    /// answer never shows 兑换暂不可用: the field stays and 兑换 reads 仍在确认 until the server answers.
+    static func redeemOpen(_ source: ChannelRedeemSource, token: String?) async -> Bool? {
+        do {
+            return try await source.status(token: token)
+        } catch is ChannelRedeemRefusal {
+            return false
+        } catch {
+            return nil
+        }
     }
 
     func redeemCode(_ code: String) async -> L12LiveClaim {
@@ -250,7 +263,11 @@ final class L12PassesLive: L12PassesData {
         guard let base = session.currentRuntimeDependencyContext?.baseURL,
               let configuration = try? APIConfiguration(baseURL: base) else { return .unavailable }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
-        guard (try? await source.status(token: token)) == true else { return .unavailable }
+        switch await Self.redeemOpen(source, token: token) {
+        case .some(true): break
+        case .some(false): return .unavailable
+        case .none: return .unknown
+        }
         let requestID = codeRequestIDs[trimmed] ?? source.makePlatformCodeRequestID()
         if let requestID { codeRequestIDs[trimmed] = requestID }
         do {

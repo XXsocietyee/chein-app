@@ -44,5 +44,24 @@ class R1RefusalReasonRule(unittest.TestCase):
         self.assertIn("L12Live.reason(reason, fallback: L12Copy.refundDeclinedLine)", read(L12 + "OrderScreen.swift"))
 
 
+class R2RedeemNoAnswerIsNotClosed(unittest.TestCase):
+    """market-gift (code): a redeem-status read without an answer never shows 兑换暂不可用."""
+
+    def setUp(self):
+        self.live = read("App/CheinDataL12PassesLive.swift")
+
+    def test_only_a_gate_refusal_or_the_answer_is_closed(self):
+        body = between(self.live, "static func redeemOpen(", "\n    }\n")
+        self.assertIn("catch is ChannelRedeemRefusal", body)
+        self.assertRegex(body, r"\} catch \{\s*return nil")
+
+    def test_redeem_enabled_and_redeem_use_the_three_way_answer(self):
+        enabled = between(self.live, "func redeemEnabled()", "static func redeemOpen(")
+        self.assertIn("redeemOpen(source, token: token) != false", enabled)
+        self.assertNotIn("(try? await source.status(token: token)) == true", self.live)
+        redeem = between(self.live, "func redeemCode(", "// MARK: Participation")
+        self.assertIn("case .none: return .unknown", redeem)
+
+
 if __name__ == "__main__":
     unittest.main()
