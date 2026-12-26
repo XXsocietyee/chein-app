@@ -797,6 +797,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         }
     }
 
+    /// A vote or end whose answer was lost: after the read the poll's owner still holds it as unknown (nothing on the
+    /// server shows it, and nothing proves it failed).
+    func pollNotConfirmed(messageID: Int, conversationID id: Int) -> Bool {
+        sync()
+        guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return false }
+        return owner.visiblePhase == .unknown
+    }
+
     /// The server's sentence for the last refused create of this chat, to show once in the form.
     func pollRefusal(conversationID id: Int) -> String? {
         sync()

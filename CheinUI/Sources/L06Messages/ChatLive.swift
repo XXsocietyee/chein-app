@@ -299,6 +299,9 @@ extension L06ChatView {
                 if let title = poll.options.first(where: { $0.id == chosen })?.title {
                     AccessibilityNotification.Announcement(CheinCopy(zh: "已投票：\(title.zh)", en: "Voted: \(title.en)").text(lang)).post()
                 }
+            } else if live.pollNotConfirmed {
+                // No answer: the vote may still arrive, so it is not called failed.
+                session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
             } else {
                 session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
             }
@@ -311,6 +314,8 @@ extension L06ChatView {
                 guard let done = await live.closePoll(pollItemID: pollID), live.onScreen else { return }
                 if done {
                     session.bump(.success)
+                } else if live.pollNotConfirmed {
+                    session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
                 } else {
                     session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
                 }

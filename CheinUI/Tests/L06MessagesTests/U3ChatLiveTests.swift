@@ -125,6 +125,8 @@ private final class FakeChatData: U3ChatLiveData {
 
     var refusal: String?
     func pollRefusal(conversationID: Int) -> String? { refusal }
+    var notConfirmed = false
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool { notConfirmed }
 
     var createAnswer: U3ChatLiveOutcome = .failed
     private(set) var createCalls = 0
@@ -692,6 +694,23 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     data.releaseVote()
     #expect(await pending.value == nil)
     #expect(store.polls.isEmpty)
+}
+
+/// community-1226: a vote or an end whose answer was lost is "not confirmed", never "failed"; a refused one is failed.
+@MainActor
+@Test func aVoteOrEndWithoutAnAnswerIsNotConfirmed() async {
+    let data = FakeChatData()
+    let store = await openPollStore(data, poll: groupPoll(canClose: true))
+    data.notConfirmed = true
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == false)
+    #expect(store.pollNotConfirmed)
+    #expect(data.votes.count == 1)
+    data.notConfirmed = false
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == false)
+    #expect(!store.pollNotConfirmed)
+    data.notConfirmed = true
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == false)
+    #expect(store.pollNotConfirmed)
 }
 
 @MainActor
