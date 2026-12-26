@@ -183,9 +183,11 @@ public struct RoamEvent: Decodable, Equatable, Identifiable {
     public let startDate: String?
     public let distance: Double?
     public let productType: Int?
+    /// The row's cover as the server sends it (`picUrl`); a missing or malformed value stays nil and never drops the row.
+    public let coverImage: String?
     public var id: String { "\(kind)-\(sourceID)" }
     public var isSupported: Bool { sourceID > 0 && (kind == "activity" || kind == "topic") }
-    enum CodingKeys: String, CodingKey { case id, kind, title, name, description, latitude, longitude, lat, lng, addressName, startDate, distance, productType }
+    enum CodingKeys: String, CodingKey { case id, kind, title, name, description, latitude, longitude, lat, lng, addressName, startDate, distance, productType, picUrl }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sourceID = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
@@ -196,6 +198,7 @@ public struct RoamEvent: Decodable, Equatable, Identifiable {
         addressName = try c.roamText(.addressName); startDate = try c.roamText(.startDate)
         distance = c.roamNumber(.distance)
         productType = try c.decodeIfPresent(Int.self, forKey: .productType)
+        coverImage = (try? c.roamText(.picUrl)) ?? nil
     }
 }
 

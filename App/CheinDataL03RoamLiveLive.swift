@@ -234,6 +234,7 @@ import QuestifyCore
         return L03LivePlace(
             id: String(event.sourceID), name: event.title, isShop: false, address: line.joined(separator: " · "),
             found: false, pendingRedeem: false, latitude: event.coordinate?.latitude, longitude: event.coordinate?.longitude,
+            photo: event.coverImage.flatMap { StampAlbumPicURL.resolve($0) }?.absoluteString ?? "",
             summary: event.description ?? "", kind: kind
         )
     }

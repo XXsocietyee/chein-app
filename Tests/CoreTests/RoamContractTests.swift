@@ -37,6 +37,15 @@ final class RoamContractTests: XCTestCase {
         XCTAssertEqual(events.suggestedRadius, 5000)
         XCTAssertEqual(try decode(RoamEvents.self, #"{"items":null}"#).items, [])
     }
+    func testEventCoverIsOptionalAndNeverDropsTheRow() throws {
+        let covered = try decode(RoamEvent.self, #"{"id":7,"kind":"activity","name":"Event","picUrl":" https://img.example/a.jpg "}"#)
+        XCTAssertEqual(covered.coverImage, "https://img.example/a.jpg")
+        for picture in ["", #","picUrl":null"#, #","picUrl":"""#, #","picUrl":{"at":1}"#] {
+            let bare = try decode(RoamEvent.self, "{\"id\":7,\"kind\":\"topic\"\(picture)}")
+            XCTAssertNil(bare.coverImage)
+            XCTAssertTrue(bare.isSupported)
+        }
+    }
     func testEventCoordinateFallbackUsesNullRatherThanMalformedPrimary() throws {
         let nullable = try decode(RoamEvent.self, #"{"id":1,"kind":"topic","latitude":null,"longitude":null,"lat":1,"lng":2}"#)
         XCTAssertNotNil(nullable.coordinate)
