@@ -1141,6 +1141,8 @@ struct ClubNotifyPage: View {
             applyCampaign(campaign, announce: !retry)
             if retry && campaign.finished && campaign.failed == 0 {
                 session.say(CheinCopy(zh: "失败项已重新送达", en: "Failed items were redelivered"))
+            } else if retry && campaign.finished {
+                session.say(CheinCopy(zh: "仍有 \(campaign.failed) 项失败", en: "\(cheinCount(campaign.failed, "item", "items")) still failed"))
             }
         case .sentUnread:
             sending = false
@@ -1158,7 +1160,8 @@ struct ClubNotifyPage: View {
                 phase = "normal"
                 clearDelivery()
             }
-            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent") }
+            let refused: String = retry ? "Retry not sent" : "Not sent"
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: refused) }
                 ?? L08MembersCopy.writeFailed(.rejected(message: nil)))
         case .notSent(let message):
             sending = false
@@ -1169,7 +1172,10 @@ struct ClubNotifyPage: View {
             }
             // Our own words, never the server's sentence.
             _ = message
-            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send"))
+            // A retry keeps the notice and its 只重试失败项: nothing to preview again.
+            session.say(retry
+                ? CheinCopy(zh: "重试没有发出，请稍后再试", en: "Retry not sent. Try again later")
+                : CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send"))
         case .unknown:
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
