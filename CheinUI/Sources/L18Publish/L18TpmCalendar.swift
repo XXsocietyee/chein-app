@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 
 /// topic-merchant-apply 可配合日期: one month of the range calendar. Days are keyed `yyyymmdd` (`20261211`), so a
@@ -28,13 +29,20 @@ struct L18TpmMonth: Equatable {
         return L18TpmMonth(year: year, month: month, leading: weekday - 1, count: days)
     }
 
+    /// The offered days are server days, so today is the Beijing day, not the phone's (QA1226-D-09).
+    private static var serverCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = CheinZone.beijing
+        return calendar
+    }
+
     static func current(_ now: Date = Date()) -> L18TpmMonth {
-        let calendar = Calendar(identifier: .gregorian)
+        let calendar = serverCalendar
         return make(year: calendar.component(.year, from: now), month: calendar.component(.month, from: now))
     }
 
     static func todayKey(_ now: Date = Date()) -> Int {
-        let calendar = Calendar(identifier: .gregorian)
+        let calendar = serverCalendar
         return calendar.component(.year, from: now) * 10000 + calendar.component(.month, from: now) * 100
             + calendar.component(.day, from: now)
     }
