@@ -49,6 +49,8 @@ struct PostDetailView: View {
     @State private var appeared = false
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
+    /// The live post's photos (https), drawn like the sample's pictures.
+    @State private var livePhotos: [String] = []
     @State private var liveID: Int?
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
@@ -1200,6 +1202,7 @@ struct PostDetailView: View {
     private var viewerPaths: [String] { pictures(phase == "signed-out" ? legacyPost : post) }
 
     private func pictures(_ item: DetailPost) -> [String] {
+        if let livePost, livePost.id == item.id { return Array(livePhotos.prefix(item.images)) }
         if let local = posts?.post(id: item.id) { return Array(local.photos.prefix(item.images)) }
         let all = L06PostPhoto.pictures(post: item.id, phase: phase)
         return Array(all.prefix(item.images))
@@ -1355,6 +1358,7 @@ struct PostDetailView: View {
             let item: DetailPost = Self.makeLivePost(detail.post, postID: postID)
             let rows: [ThreadReply] = Self.liveReplies(detail.comments)
             livePost = item
+            livePhotos = detail.post.photos
             liveGuest = !data.isSignedIn
             liveCommentsOpen = detail.post.canComment && detail.post.commentsOpen
             likeCount = item.likes
@@ -1387,7 +1391,7 @@ struct PostDetailView: View {
         let author: String = post.mine ? "me" : "u\(post.authorID)"
         return DetailPost(id: postID, authorID: author, name: name, verified: post.verified,
                           topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinPostTime.label(post.when),
-                          text: CheinCopy(zh: post.body, en: post.body), images: 0,
+                          text: CheinCopy(zh: post.body, en: post.body), images: post.photos.count,
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
 

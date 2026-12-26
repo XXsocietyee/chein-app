@@ -117,7 +117,8 @@ final class L06MessagesLive: L06MessagesData {
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
                                canComment: post.viewerCanComment,
-                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF")
+                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF",
+                               photos: post.images)
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
     }
 
