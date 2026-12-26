@@ -718,7 +718,7 @@ struct CityStampPage: View {
     /// The print slip's photo is RJ.covers[5] (midlife-day.jpg), object-fit cover. Live: the exchanged stamp.
     @ViewBuilder private var placePhoto: some View {
         if let ticket {
-            L04RemotePicture(url: ticket.picture, placeholder: "midlife-day.jpg")
+            L04RemotePicture(url: ticket.picture)
         } else {
             CheinPicture("midlife-day.jpg")
         }

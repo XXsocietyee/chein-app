@@ -28,6 +28,12 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(sheet.contains("if live != nil && L04CameraAccess.current == .denied { mode = \"cam-denied\" }"))
 }
 
+/// A live ticket without a picture address never shows the prototype's photo as the other player's.
+@Test func cityStampTicketHasNoStockPhoto() throws {
+    let picture = try l04Source("L04CityStampCamera.swift", from: "struct L04RemotePicture", to: "struct L04CameraSheet")
+    #expect(picture.contains("CheinPicture(") == false)
+}
+
 /// 保存到相册: Photos refused opens 需要相册权限, a ticket without a picture says there is none; neither says 请重试.
 @Test func cityStampSaveNamesWhyItDidNotSave() throws {
     let save = try l04Source("CityStampPage.swift", from: "private func savePhoto()", to: "private struct DashLine")

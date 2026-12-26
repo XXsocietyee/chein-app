@@ -94,19 +94,16 @@ struct L04CameraPicker: UIViewControllerRepresentable {
 }
 #endif
 
-/// The received ticket picture (approved https URL from the app), with the prototype picture as placeholder.
+/// The received ticket picture (approved https URL from the app). Without an address the neutral stand-in, never a
+/// stock photo that looks like the other player's.
 struct L04RemotePicture: View {
     let url: String
-    let placeholder: String
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if let link = URL(string: url), url.isEmpty == false {
-            CheinRemotePicture(url: link, label: CheinCopy(zh: "交换的照片", en: "Exchanged photo").text(lang),
-                               fill: CheinColor.surface, ink: CheinColor.textSecondary)
-        } else {
-            CheinPicture(placeholder)
-        }
+        CheinRemotePicture(url: url.isEmpty ? nil : URL(string: url),
+                           label: CheinCopy(zh: "交换的照片", en: "Exchanged photo").text(lang),
+                           fill: CheinColor.surface, ink: CheinColor.textSecondary)
     }
 }
 
