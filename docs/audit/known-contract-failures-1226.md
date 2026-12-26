@@ -3,8 +3,6 @@
 Base: `origin/ui/u3-base7-1226` at 8b2835a2a. Suite run the way `tools/ci/contract_ratchet.py` runs it (unittest discover of `Tests/ContractChecks`, cwd = repo root): ran 7718, failures 241, errors 62, skipped 56: **303 failing**, equal to the ratchet (303).
 Read-only audit: no Swift file and no test was changed.
 
-Status: **in progress**, 278 of 303 classified.
-
 ## 1. Real faults
 
 | # | grade | what is lost | file:line today | failing test | lead | smallest repair | reached in Release 1.0 |
@@ -234,6 +232,27 @@ Pending.
 | 276 | `test_topic_template_name_search.test_one_capsule_opens_global_search_without_a_local_field_or_post` | filterChip func the test splits on was removed, so the 'entrance' slice runs to EOF and catches the legit shelf load at :984; the search capsule itself sends no request. | `App/DiscoveryTemplateBrowserView.swift:177` |
 | 277 | `test_u3_dead_ends_b_1224.test_join_club_opens_the_organisers_club_or_is_not_drawn` | Next-block condition widened to also show for completion (next edition); join club still opens club-detail with the live club id, or club-apply in sample. | `CheinUI/Sources/L13Orders/OrderDetailView.swift:909` |
 | 278 | `test_ugc_1_2_completeness.test_blocked_content_filtering_and_safety_menus_wired_across_surfaces` | ugcSafetyContext injection moved from QuestifyApp to NativeSessionServices (applied on NativeSessionRoot); profile block/report now in the ⋯ menu instead of UGCProfileSafetyActionsSection. | `App/NativeSessionServices.swift:118; App/SocialPublicProfileView.swift:30` |
+| 279 | `test_w2_04_member_tools.test_page_specific_failure_and_empty_states` | Empty state now 'else if model.pagination.members.isEmpty { ProfileInviteHistoryEmptyView() }' after a separate error branch; same states. (invite is also native when live.) | `App/SocialInviteHistoryView.swift:87` |
+| 280 | `test_w2_04_orders.test_detail_source_sections_are_read_only_and_ordered` | Order detail Sections became cards: orderPaymentCard precedes ProfileOrderSourceDetailSections, same order. order-detail is native when live anyway. | `App/ProfileOrdersView.swift:685` |
+| 281 | `test_w2_04_orders.test_detail_state_card_and_sections` | Section(...) became CYGroupedSectionCard(...) for order and payment sections; state notice still mounted. | `App/ProfileOrdersView.swift:715` |
+| 282 | `test_w2_04_p2_member_tools.test_complaint_load_failure_copy_keeps_native_line_and_retry` | Failure state is now ContentUnavailableView with 'if issue == .failed, let subtitle' and 'if issue == .failed \|\| issue == .denied' retry; same copy and retry. | `App/ProfileComplaintPreparationView.swift:165` |
+| 283 | `test_w2_04_p2_orders_participation.test_discover_cta_prefers_closure_then_root_switch_to_home` | Discover CTA logic moved into a helper: discoverRoutes first, else rootTabSwitch(.home) if available; same preference order. | `App/ProfileOrdersView.swift:127` |
+| 284 | `test_w2_04_p2_orders_participation.test_start_falls_back_to_ticket_wallet_route` | Start falls back to open(.ticketWallet) after the playEntry branch; button is now Button("playerJourney.start") { open(.ticketWallet) } without systemImage. | `App/PlayerJourneyViews.swift:900` |
+| 285 | `test_w2_04_participation.test_cancel_visibility_is_display_only` | Cancel visibility now a footer: if detail.sourceCanCancel() opens OrderLifecycleView (pp9.participation.cancel); still display-only, contact gated by showsContactService. | `App/PlayerJourneyViews.swift:934` |
+| 286 | `test_w2_04_participation.test_detail_header_stats_and_fixed_rules` | Header replaced by MP-order ParticipationDetailInfoCard + ParticipationOrderStats; loading now CYSkeleton with the same key; fixed rules and finalNode still shown. | `App/PlayerJourneyViews.swift:798` |
+| 287 | `test_w2_04_participation.test_status_projection_keeps_shared_summary_unchanged` | firstSuccessfulScanAt was deliberately added to the shared order contract (2bfc96bfc, live first-scan step); parity projection asserts all still present. | `Core/OrderLifecycleContracts.swift:26` |
+| 288 | `test_w2_04_ticket_wallet.test_hint_and_title_are_presentation_only` | TicketWalletSubline is no longer private (reused by detail and pass sheet); body still has no button/task/status. Split marker 'private struct' just no longer matches. | `App/TicketWalletView.swift:819` |
+| 289 | `test_w2_07_pricing_apply_parity.test_pricing_keeps_dormant_review_and_identifiers` | sliderMax gained a start: argument (456a797f9); 支付资质 check moved into PublisherLifecycleOutcome.namesPaymentQualification; confirm still via coordinator. | `App/PublisherLifecycleViews.swift:279; :736` |
+| 290 | `test_w2_07_square_parity.test_detail_action_row_reuses_reviewed_editors` | Like button body is now multi-line (Button { ...likeTapped(post, actions:) }); likeTapped/bookmarkTapped with reviewed-editor fallbacks unchanged. | `App/SquareDetailView.swift:703; :1154` |
+| 291 | `test_w2_07_topic_parity.test_existing_identifiers_and_read_call_are_kept` | Topic detail redesign (a7216a802): TopicXcxTabs replaced by CYTabBarItem tab bar, chapters shown as cards; tab anchors (.id(TopicXcxTab.route.anchor)) remain. | `App/TopicDetailView.swift:657; :1303` |
+| 292 | `test_w2_11_play_template.test_localizations_are_bilingual` | Two copy strings reworded on purpose (arrow dropped from 'See prices and tickets', claimOnly wording); both still bilingual. | `Resources/Localizable.xcstrings (playx.finishRoute.action, playx.backpack.claimOnly)` |
+| 293 | `test_wallet_commerce_integration.test_fixture_skips_real_session` | Second WalletCommerceFixtureHost.selected was in the old Questify root branch retired in 2e431d2a3; the DEBUG fixture switch remains once. | `App/QuestifyApp.swift:124` |
+| 294 | `test_wechat_app_auth.test_existing_channels_preserved` | WeChat sign-in removed from the login sheet on purpose (PR #198, 77fef10e1: MP parity, no 微信登录); flag renamed signInLeadsWithPhone, same China test. | `App/LoginView.swift:139` |
+| 295 | `test_wechat_app_auth.test_mini_program_note_is_not_authorization` | Sign-out clean-up moved into forgetMember() (clears linked-MP note, roamArea, map selection, caches) called from logout; expiry path clears at :7614. | `App/AppSession.swift:7544` |
+| 296 | `test_workshop_paid_reentry_closure.test_upgrade_button_matches_existing_single_request_guard_without_style_dependency` | Frozen SHA of the upgrade sheet changed only by a style commit removing a Toggle tint (0a9650345); the single-request guard and disabled gate are unchanged. | `App/WorkshopModUpgradeSheetView.swift:118` |
+| 297 | `test_workshop_purchased_localization.test_all_nonliteral_resource_arguments_use_explicit_localization_values_or_the_typed_shared_helper` | Pattern check too strict: 'value' is already a String.LocalizationValue (made from key on the line above); the other hits are ternaries of two literals. | `App/ClubMemberReportView.swift:334` |
+| 298 | `test_x01_existing_entry_ui_closeout.testTopicMenuKeepsLoadedOnlyAndRetainsOutOfPageSelection` | The loaded-only caption was deliberately moved to the picker's VoiceOver hint (b6f7fc559 a11y r3); out-of-page selection tag kept. Coop is also merchant-gated in Release. | `App/CooperationBrowserView.swift:191` |
+| 302 | `unittest.test_global_search_category_recovery` | Import path in CI; with path, 4 fail: frozen SHA pins of 3 files, and 'missing_retry' because the grid went back to LazyVGrid. Category retry still wired at both places. | `App/GlobalSearchView.swift:434; :171` |
 
 ## 4. Closed in 1.0
 
@@ -299,6 +318,7 @@ Pending.
 | 233 | `test_second_registration_w10.test_fixture_is_debug_only_and_marked_test` | Checks a DEBUG fixture inside App/SecondRegistrationStatsView.swift, deleted with the old Questify screens (b5040145e, owner-approved 12-16); nothing references it now. | `App/QuestifyApp.swift:39` |
 | 236 | `test_square_journey_chat_integration.test_new_debug_fixtures_bypass_production_session` | DEBUG-only square/shop fixtures; still bypass session under #if DEBUG; second (root mount) mention removed in 2e431d2a3 (old Questify root retired). | `App/QuestifyApp.swift:124` |
 | 270 | `test_three_document_master_crosswalk.test_batch9_to_batch11_views_use_text_verbatim_without_bare_localized_text` | Internal diagnostic section views (UITestShardDiagnosticsSectionView etc.) were deleted with the retired Questify screens (b5040145e, owner-approved 12-16); not in 1.0. | `App/QuestifyApp.swift:36` |
+| 303 | `unittest.test_merchant_project_workspace_entry` | Merchant project workspace; merchant center is off in Release (PlayerLaunch.merchantCenterEnabled=false). Loader also needs App/ClubGovernanceFixtureHost.swift, deleted with retired screens. | `Core/PlayerLaunch.swift:13` |
 
 ## 5. Environment only
 
@@ -306,6 +326,9 @@ Pending.
 |---|---|---|---|
 | 20 | `test_c07_fulfillment_projections.test_forbidden_files_untouched` | git diff against base commit 76ce1b31 fails (exit 128): the commit is not in this clone. (Diff-whitelist task check, not app behaviour.) | `Tests/ContractChecks/test_c07_fulfillment_projections.py:12` |
 | 21 | `test_c07_fulfillment_projections.test_git_diff_names_equal_whitelist` | git diff against base commit 76ce1b31 fails (exit 128): the commit is not in this clone. (Diff-whitelist task check, not app behaviour.) | `Tests/ContractChecks/test_c07_fulfillment_projections.py:67` |
+| 299 | `unittest.test_branch_history_fixture_handshake` | import path in CI discovery: module imports 'tools.' and CI discover has no repo root on sys.path; passes with the repo root on the path. | `Tests/ContractChecks/test_branch_history_fixture_handshake.py:3; tools/ci/contract_ratchet.py:23` |
+| 300 | `unittest.test_category_roam_registration` | import path in CI discovery: imports Tests.ContractChecks.test_roam_route_replay; passes with the repo root on sys.path. | `Tests/ContractChecks/test_category_roam_registration.py:5; tools/ci/contract_ratchet.py:23` |
+| 301 | `unittest.test_club_customer_directory_remote_admission` | import path in CI discovery: imports 'tools'; passes with the repo root on sys.path. | `Tests/ContractChecks/test_club_customer_directory_remote_admission.py:11; tools/ci/contract_ratchet.py:23` |
 
 ## 6. Unsure
 
@@ -313,46 +336,15 @@ Pending.
 |---|---|---|---|
 | – | none | | |
 
-## Not yet classified
-
-| # | test |
-|---|---|
-| 279 | `test_w2_04_member_tools.test_page_specific_failure_and_empty_states` |
-| 280 | `test_w2_04_orders.test_detail_source_sections_are_read_only_and_ordered` |
-| 281 | `test_w2_04_orders.test_detail_state_card_and_sections` |
-| 282 | `test_w2_04_p2_member_tools.test_complaint_load_failure_copy_keeps_native_line_and_retry` |
-| 283 | `test_w2_04_p2_orders_participation.test_discover_cta_prefers_closure_then_root_switch_to_home` |
-| 284 | `test_w2_04_p2_orders_participation.test_start_falls_back_to_ticket_wallet_route` |
-| 285 | `test_w2_04_participation.test_cancel_visibility_is_display_only` |
-| 286 | `test_w2_04_participation.test_detail_header_stats_and_fixed_rules` |
-| 287 | `test_w2_04_participation.test_status_projection_keeps_shared_summary_unchanged` |
-| 288 | `test_w2_04_ticket_wallet.test_hint_and_title_are_presentation_only` |
-| 289 | `test_w2_07_pricing_apply_parity.test_pricing_keeps_dormant_review_and_identifiers` |
-| 290 | `test_w2_07_square_parity.test_detail_action_row_reuses_reviewed_editors` |
-| 291 | `test_w2_07_topic_parity.test_existing_identifiers_and_read_call_are_kept` |
-| 292 | `test_w2_11_play_template.test_localizations_are_bilingual` |
-| 293 | `test_wallet_commerce_integration.test_fixture_skips_real_session` |
-| 294 | `test_wechat_app_auth.test_existing_channels_preserved` |
-| 295 | `test_wechat_app_auth.test_mini_program_note_is_not_authorization` |
-| 296 | `test_workshop_paid_reentry_closure.test_upgrade_button_matches_existing_single_request_guard_without_style_dependency` |
-| 297 | `test_workshop_purchased_localization.test_all_nonliteral_resource_arguments_use_explicit_localization_values_or_the_typed_shared_helper` |
-| 298 | `test_x01_existing_entry_ui_closeout.testTopicMenuKeepsLoadedOnlyAndRetainsOutOfPageSelection` |
-| 299 | `unittest.test_branch_history_fixture_handshake` |
-| 300 | `unittest.test_category_roam_registration` |
-| 301 | `unittest.test_club_customer_directory_remote_admission` |
-| 302 | `unittest.test_global_search_category_recovery` |
-| 303 | `unittest.test_merchant_project_workspace_entry` |
-
 ## 7. Counts
 
 | class | tests |
 |---|---|
 | Real fault | 2 |
-| Outdated | 214 |
-| Closed | 60 |
-| Environment | 2 |
+| Outdated | 235 |
+| Closed | 61 |
+| Environment | 5 |
 | Unsure | 0 |
-| Not yet classified | 25 |
 | **Total** | **303** (failing: 303) |
 
 Real faults by grade: P1 1, P2 0, P3 1.
