@@ -65,3 +65,21 @@ class BlockedUsersLive(unittest.TestCase):
     def test_a_row_is_one_element(self):
         self.assertIn(".accessibilityElement(children: .combine)", self.page)
         self.assertNotIn(".accessibilityElement(children: .contain)\n            .accessibilityLabel(Text(person.name.text(lang)))", self.page)
+
+
+class PostPublishWithoutAnswer(unittest.TestCase):
+    """post-compose: a publish with no answer said 发布失败 with 重试, and 重试 built a new post (a second one)."""
+
+    def test_no_answer_is_its_own_result(self):
+        self.assertIn("case unconfirmed", between(read(L06 + "L06MessagesData.swift"), "public enum L06PostComposeResult", "}"))
+        confirm = between(read("App/CheinDataL06MessagesLive.swift"), "func confirmPost(acceptGuideline: Bool)", "/// V17")
+        self.assertLess(confirm.index("case .unknown:"), confirm.index('default: return .failed(message: "")'))
+        self.assertIn("return .unconfirmed", confirm)
+
+    def test_the_editor_sends_no_second_post(self):
+        source = read(L06 + "PostComposeSheet.swift")
+        case = between(source, "case .unconfirmed:", "case .failed(let message):")
+        self.assertIn("failed = false", case)
+        self.assertIn("publishUnconfirmed = true", case)
+        publish = between(source, "private func livePublish() {", "\n    }\n")
+        self.assertLess(publish.index("guard !publishUnconfirmed else {"), publish.index('phase = "submitting"'))

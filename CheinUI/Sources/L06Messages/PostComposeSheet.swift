@@ -54,6 +54,8 @@ struct PostComposeView: View {
     @State private var failed = false
     /// The lane's reason for the failure, shown in the failed line itself (发布失败：<reason>).
     @State private var failReason: String?
+    /// A publish got no answer: this editor sends no second one (it would be a new post), it points to the Plaza.
+    @State private var publishUnconfirmed = false
     /// The draft this editor came from (保存草稿 updates it; 不保存 and a published post remove it, and only it).
     @State private var desk = L06PostDraftDesk()
     /// Place, activity, topic and club: previews only until the publish call sends them.
@@ -881,6 +883,10 @@ struct PostComposeView: View {
 
     private func livePublish() {
         guard let data = liveData else { return }
+        guard !publishUnconfirmed else {
+            status = Self.unconfirmedLine.text(lang)
+            return
+        }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         typing = false
         phase = "submitting"
@@ -963,6 +969,13 @@ struct PostComposeView: View {
             case .stale:
                 phase = "normal"
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
+            case .unconfirmed:
+                // No answer is neither failed nor done: no 重试 (it would be a second post), the text stays.
+                phase = "normal"
+                failed = false
+                failReason = nil
+                publishUnconfirmed = true
+                status = Self.unconfirmedLine.text(lang)
             case .failed(let message):
                 phase = "normal"
                 // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
@@ -973,6 +986,9 @@ struct PostComposeView: View {
             }
         }
     }
+
+    private static let unconfirmedLine = CheinCopy(zh: "暂时无法确认是否已发布，请先到广场查看",
+                                                   en: "We couldn't confirm the post. Check the Plaza first.")
 
     private func goFeed() {
         let message = L06PostComposeRules.feedArrival(phase: phase)
