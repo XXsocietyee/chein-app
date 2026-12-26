@@ -90,6 +90,12 @@ class Roam(unittest.TestCase):
         self.assertLess(band.index("} else if liveRoam?.nearbyRead == false {\n                    peekError"),
                         band.index('} else if shown == "empty" || activityCards.isEmpty {'))
 
+    def test_a_failed_read_keeps_what_the_same_person_saw(self):
+        load = part(frame("L01Roam.swift"), "private func load() async -> Bool {", "static func keepsShown(")
+        self.assertIn("let keeps = Self.keepsShown(live, after: result)", load)
+        self.assertLess(load.index("if person != shownFor {"), load.index("await provider.l01Roam()"))
+        self.assertIn("            live = .loading\n            livePassport = nil\n            passportFailed = false\n", load[:load.index("await provider")])
+
 
 if __name__ == "__main__":
     unittest.main()
