@@ -108,6 +108,28 @@ private let newYork = TimeZone(identifier: "America/New_York")!
     #expect(L08LiveText.codeSession(L08CodeSession(id: "s1", label: "08-09 外滩夜行 · 19:00 场")).zh == "08-09 外滩夜行 · 19:00 场")
 }
 
+@MainActor @Test func groupCodeSessionsShowTheRoutesPlaceTime() {
+    func session(_ date: String, _ time: String?, _ zone: String?) -> L08CodeSession {
+        L08CodeSession(id: "4812", label: "x", name: "Night walk", startDate: date, startTime: time, timezone: zone)
+    }
+    // No zone (an older server, or none declared), an offset, or an unknown name: exactly today's China text.
+    for zone in [nil, "", "+08:00", "Etc/GMT-8", "Mars/Base"] as [String?] {
+        #expect(L08LiveText.codeSession(session("2026-12-12", "08:40", zone)).zh == "Night walk · 12月12日 08:40")
+        #expect(L08LiveText.codeSession(session("2026-12-12", "08:40", zone)).en == "Night walk · Dec 12, 08:40")
+    }
+    // Los Angeles: 08:40 China time is the evening before at the place.
+    let la = session("2026-12-12", "08:40", "America/Los_Angeles")
+    #expect(L08LiveText.codeSession(la).zh == "Night walk · 12月11日 16:40")
+    #expect(L08LiveText.codeSession(la).en == "Night walk · Dec 11, 16:40")
+    // A time inside startDate is read the same way.
+    #expect(L08LiveText.codeSession(session("2026-12-12 08:40:00", nil, "America/Los_Angeles")).zh == "Night walk · 12月11日 16:40")
+    // 2026-03-08, the night the clocks go forward in Los Angeles: 01:30 PST, then 03:30 PDT an hour later.
+    #expect(L08LiveText.codeSession(session("2026-03-08", "17:30", "America/Los_Angeles")).zh == "Night walk · 3月8日 01:30")
+    #expect(L08LiveText.codeSession(session("2026-03-08", "18:30", "America/Los_Angeles")).zh == "Night walk · 3月8日 03:30")
+    // A China route: the same text as without a zone.
+    #expect(L08LiveText.codeSession(session("2026-12-12", "08:40", "Asia/Shanghai")).zh == "Night walk · 12月12日 08:40")
+}
+
 @MainActor @Test func dateOnlyEventsShowNoMidnight() throws {
     let newYork = try #require(TimeZone(identifier: "America/New_York"))
     let row = L08LiveEvent(id: "61", name: "外滩夜行", address: "外白渡桥", coverURL: "", start: "2026-12-13", status: "recruiting",

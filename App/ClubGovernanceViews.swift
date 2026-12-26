@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// P044 keyword-only scheduling. The view still owns authorization and response fences.
@@ -1416,7 +1417,8 @@ struct ClubGovernanceReadView: View {
         guard route.operation == .issueGroupCode, operation == .topicOverview, let id = route.scope.activityID,
               let row = (snapshot?.value["activityList"].array ?? []).first(where: { $0["id"].int == id }),
               let name = row["name"].string else { return nil }
-        return ClubGroupCodePort.sessionLabel(id: id, name: name, startDate: row["startDate"].string, startTime: row["startTime"].string)
+        let start = ClubTopicPlaceTime.start(date: row["startDate"].string, time: row["startTime"].string, timezone: snapshot?.value["timezone"].string)
+        return ClubGroupCodePort.sessionLabel(id: id, name: name, startDate: start.date, startTime: start.time)
     }
     /// CLB-notify-01: in-app 通知 entries open the composer (ClubGovernanceCommandForm .sendNotification) directly, like the
     /// MP notify link (MPReviewedPageScreen), instead of a counts page with a second step.
@@ -1963,7 +1965,8 @@ struct ClubGovernanceReadView: View {
                             Text(LocalizedStringKey(notOnSale)).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
                         }
                     }
-                    let dateRange = [value["startDate"].text, value["endDate"].text].compactMap { $0?.isEmpty == false ? $0 : nil }
+                    let dateRange = [ClubTopicPlaceTime.wall(value["startDate"].text, utc: value["startAtUtc"].string, timezone: value["timezone"].string),
+                                     ClubTopicPlaceTime.wall(value["endDate"].text, utc: value["endAtUtc"].string, timezone: value["timezone"].string)].compactMap { $0?.isEmpty == false ? $0 : nil }
                     if !dateRange.isEmpty {
                         Label { Text(verbatim: dateRange.joined(separator: " ~ ")) } icon: { Image(systemName: "calendar") }
                             .cyText(.meta).foregroundStyle(CYDS.Tone.text3)
@@ -2225,10 +2228,11 @@ struct ClubGovernanceReadView: View {
                     if let id = row["id"].int {
                         let target = ClubGovernanceScope(clubID: scope.clubID, topicID: scope.topicID, activityID: id)
                         let issued = groupCodePage.hidden ? nil : groupCodePage.sessions?.first(where: { $0.id == id })
+                        let start = ClubTopicPlaceTime.start(date: row["startDate"].string, time: row["startTime"].string, timezone: value["timezone"].string)
                         NavigationLink { ClubGovernanceEventView(scope: target, identity: identity, access: access, coordinator: coordinator, groupCodePage: groupCodePage,
-                                                                 activityLabel: row["name"].string.map { ClubGroupCodePort.sessionLabel(id: id, name: $0, startDate: row["startDate"].string, startTime: row["startTime"].string) }) } label: {
+                                                                 activityLabel: row["name"].string.map { ClubGroupCodePort.sessionLabel(id: id, name: $0, startDate: start.date, startTime: start.time) }) } label: {
                             // CLB-topic-detail-15 (MP wxml:134-152): when over who, the headcount as a trailing chip.
-                            let when = ClubGroupCodePort.formatStart(date: row["startDate"].string, time: row["startTime"].string)
+                            let when = ClubGroupCodePort.formatStart(date: start.date, time: start.time)
                             let who = row["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                             HStack(alignment: .top, spacing: CYDS.Space.x6) {
                                 Circle().fill(CYDS.Tone.text).frame(width: ClubMP.rpx(16), height: ClubMP.rpx(16))
@@ -2314,7 +2318,8 @@ struct ClubGovernanceReadView: View {
                     ClubOpsTimeView(activityID: activityID, original: startDate, owner: opsTimeFactory?(activityID)) { Task { await load() } }
                 } label: {
                     LabeledContent {
-                        Text(verbatim: ClubGroupCodePort.formatStart(date: startDate, time: row["startTime"].string)).monospacedDigit()
+                        let start = ClubTopicPlaceTime.start(date: startDate, time: row["startTime"].string, timezone: snapshot?.value["timezone"].string)
+                        Text(verbatim: ClubGroupCodePort.formatStart(date: start.date, time: start.time)).monospacedDigit()
                     } label: {
                         Text("club.topic.opsTime")
                     }
@@ -2597,7 +2602,8 @@ struct ClubGovernanceReadView: View {
                         ForEach(Array(sessions.enumerated()), id: \.offset) { index, row in
                             if let id = row["id"].int {
                                 if index > 0 { Divider().overlay(CYDS.Tone.hairline) }
-                                let when = ClubGroupCodePort.formatStart(date: row["startDate"].string, time: row["startTime"].string)
+                                let start = ClubTopicPlaceTime.start(date: row["startDate"].string, time: row["startTime"].string, timezone: snapshot?.value["timezone"].string)
+                                let when = ClubGroupCodePort.formatStart(date: start.date, time: start.time)
                                 let who = row["name"].string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                                 Button {
                                     sessionPickerVisible = false
@@ -3463,5 +3469,27 @@ private struct ClubGovActionChrome: ViewModifier {
         case .inlineDestructive:
             content.buttonStyle(.plain)
         }
+    }
+}
+
+/// The club topic page's session starts and 档期 at the route's place. The topic answer (`api/topic/info-to-user`)
+/// names the route's zone in `timezone` (server draft feat/route-timezone); without a usable one every text stays
+/// the server's China text, exactly as before. Same rule as `CheinPlaceTime.wallText`; no zone name is added.
+enum ClubTopicPlaceTime {
+    /// `startDate` / `startTime` for `ClubGroupCodePort.formatStart`, moved to the place when the zone is known.
+    static func start(date: String?, time: String?, timezone: String?) -> (date: String?, time: String?) {
+        let dateSource: String = (date ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let timeSource: String = (time ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard CheinPlaceTime.zone(timezone) != nil, dateSource.count >= 10 else { return (date, time) }
+        let clock: String = timeSource.isEmpty ? String(dateSource.dropFirst(11).prefix(5)) : String(timeSource.prefix(5))
+        let china: String = String(dateSource.prefix(10)) + " " + clock
+        guard let wall = CheinPlaceTime.wallText(utc: nil, chinaText: china, timezone: timezone) else { return (date, time) }
+        return (wall, nil)
+    }
+
+    /// A whole server text (`yyyy-MM-dd HH:mm:ss`) at the place, in the same pattern; a day alone stays as sent.
+    static func wall(_ text: String?, utc: String?, timezone: String?) -> String? {
+        guard let text else { return nil }
+        return CheinPlaceTime.wallText(utc: utc, chinaText: text, timezone: timezone) ?? text
     }
 }
