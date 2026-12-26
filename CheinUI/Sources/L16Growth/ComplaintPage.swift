@@ -34,6 +34,8 @@ struct ComplaintPage: View {
     @State private var history: [ComplaintItem] = []
     /// Live: the progress could not be read, which is not the same as no complaints.
     @State private var historyFailed = false
+    /// The server's own words for it, if it gave any.
+    @State private var historyRefusal = ""
     /// The server's own words for a failed read of the events; empty: the network line.
     @State private var readFailure = ""
     private static let sampleHistory: [ComplaintItem] = [
@@ -92,6 +94,7 @@ struct ComplaintPage: View {
         // A failed history read shows no rows, never an earlier or sample row, and says that it failed.
         if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
         if case .failed = historyResult { historyFailed = true } else { historyFailed = false }
+        if case .failed(let sentence) = historyResult { historyRefusal = sentence } else { historyRefusal = "" }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
@@ -561,7 +564,7 @@ struct ComplaintPage: View {
             .padding(.top, CheinSpace.sectionTop)
             if historyFailed, history.isEmpty {
                 // 刷新 above reads it again.
-                Text(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang))
+                Text(L16LiveMap.message(historyRefusal, fallback: CheinCopy(zh: "加载失败", en: "Couldn't load")).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

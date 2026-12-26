@@ -110,6 +110,10 @@ class Complaint(unittest.TestCase):
         self.assertIn("topic >= 0 && writtenLength >= 5", self.page)
         self.assertIn('zh: "请至少写 5 个字"', self.page)
 
+    def test_a_refused_history_says_why(self) -> None:
+        self.assertIn("if case .denied(let sentence)? = controller.issue", read(LIVE))
+        self.assertIn("L16LiveMap.message(historyRefusal,", block(self.page, "private var historyBlock: some View"))
+
     def test_no_time_limit_is_claimed(self) -> None:
         # `selectComplainableTopics` has none, and complaint/index.wxml names none.
         self.assertNotIn("30 天内可投诉", self.page)

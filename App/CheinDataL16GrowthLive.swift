@@ -474,6 +474,8 @@ import L16Growth
         guard reader.session != nil else { return .failed(message: "signed-out") }
         let controller = ProfileComplaintProgressController(reader: reader, isCurrent: { true })
         await controller.load()
+        // complaint/index.js `historyAccessError`: a refusal carries the server's sentence.
+        if case .denied(let sentence)? = controller.issue { return .failed(message: sentence ?? "") }
         if controller.issue != nil || controller.loadFailed { return .failed(message: "") }
         if controller.rows.isEmpty { return .empty }
         return .loaded(controller.rows.map { row in
