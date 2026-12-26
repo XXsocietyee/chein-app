@@ -77,6 +77,11 @@ class AllinHome(unittest.TestCase):
         app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
         self.assertIn("gamesRead: playsAnswer != nil", app)
 
+    def test_voiceover_hears_loading_and_the_outcome_line(self):
+        for name in ("L01ClubsKit.swift", "L01Template.swift"):
+            self.assertNotIn('Text("Loading")', frame(name))
+        self.assertIn("AccessibilityNotification.Announcement(outcome.text(lang)).post()", frame("Shell.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

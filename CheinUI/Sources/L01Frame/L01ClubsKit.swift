@@ -219,6 +219,7 @@ struct L01ClubsSkeleton: View {
     /// `cards` / `list` are proto.js `ui.skeleton`; the rest are the page skeletons the 12-20 state references show.
     enum Kind { case cards, list, clubCards, home, template, impactMonth, impactMemory }
     let kind: Kind
+    @Environment(\.cheinLang) private var lang
 
     private func block(_ height: CGFloat, width: CGFloat? = nil, radius: CGFloat = CheinRadius.card) -> some View {
         CheinRadius.continuous(radius)
@@ -347,7 +348,7 @@ struct L01ClubsSkeleton: View {
         }
         .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 }
 

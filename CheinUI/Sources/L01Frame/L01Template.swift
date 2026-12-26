@@ -776,6 +776,7 @@ struct L01TplStateBox: View {
 struct L01TplSkeleton: View {
     enum Kind { case cards, profile }
     let kind: Kind
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -801,7 +802,7 @@ struct L01TplSkeleton: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 }
 
