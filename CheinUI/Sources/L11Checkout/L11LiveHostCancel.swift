@@ -18,6 +18,8 @@ public enum L11LiveHostCancelResult: Sendable, Equatable {
     case refused(String?)
     /// No answer: the event is read again, since the cancel may have arrived.
     case failed
+    /// An earlier cancel of this event is still on its way; nothing was sent.
+    case busy
 }
 
 enum L11LiveHostCancelWords {
@@ -152,6 +154,8 @@ struct L11LiveHostCancelForm: View {
         case .failed:
             await reread()
             problem = t("没有收到结果，请重试", "No answer yet. Try again")
+        case .busy:
+            problem = t("上一次取消还在处理，请稍候", "An earlier cancel is still on its way. Please wait")
         }
         busy = false
     }
