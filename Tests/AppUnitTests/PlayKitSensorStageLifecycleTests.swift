@@ -38,6 +38,8 @@ import XCTest
     }
 }
 
+@MainActor private final class PhaseWrites { var count = 0 }
+
 @MainActor final class PlayKitSensorStageLifecycleTests: XCTestCase {
     private enum WaitFailure: Error { case timedOut }
     private func waitUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
@@ -133,6 +135,20 @@ import XCTest
         sensor.suspendAuthorization = false; stage.begin(active: true)
         try await waitUntil { sensor.streams.count == 1 && sensor.authorizationReturns == 2 }
         XCTAssertEqual(stage.phase, .calibrating); XCTAssertEqual(sensor.prepares, 2)
+    }
+    /// A sample that leaves the phase as it is does not write it.
+    func testASampleDoesNotWriteAnUnchangedPhase() async throws {
+        let sensor = StageLifecycleSensor(); defer { sensor.finish() }
+        let stage = compass(sensor); defer { stage.interrupt(.interrupted) }
+        stage.begin(active: true)
+        try await waitUntil { sensor.streams.count == 1 && stage.phase == .running }
+        let writes = PhaseWrites()
+        withObservationTracking { _ = stage.phase } onChange: { MainActor.assumeIsolated { writes.count += 1 } }
+        sensor.heading(200, stream: 0)
+        try await waitUntil { stage.compass.heading != nil }
+        XCTAssertEqual(stage.phase, .running); XCTAssertEqual(writes.count, 0)
+        stage.interrupt(.interrupted)
+        XCTAssertEqual(writes.count, 1)
     }
     func testInactiveEntryAndSameRevisionDoNotStartOrResetAnAttempt() {
         let sensor = StageLifecycleSensor(); defer { sensor.finish() }

@@ -65,6 +65,20 @@ final class CityOrientationPlaceFactsTests: XCTestCase {
         XCTAssertEqual(CityOrientationServerLine.rejection(other, locale: en),
                        BackendErrorCatalog.sentence(code: "SOMETHING_NEW", language: .en))
     }
+    /// The stop sheet offers 扫码到达 only where a scan is taken and there is a code to scan.
+    @MainActor func testScanIsOfferedOnlyWhereTheStopTakesACode() throws {
+        func offers(_ task: PlayNodeTask, _ json: String = #"{"nodeId":9}"#, codes: Bool) throws -> Bool {
+            let node = try JSONDecoder().decode(PlayNode.self, from: Data(json.utf8))
+            return CityOrientationPunchSheet.takesStationCode(task: task, node: node, hasStationCodes: codes)
+        }
+        XCTAssertTrue(try offers(.scan, codes: false)); XCTAssertTrue(try offers(.merchantScan, codes: false))
+        XCTAssertFalse(try offers(.arrive, codes: false)); XCTAssertTrue(try offers(.arrive, codes: true))
+        XCTAssertFalse(try offers(.photo, codes: true)); XCTAssertFalse(try offers(.answer, codes: true))
+        XCTAssertTrue(try offers(.answer, #"{"nodeId":9,"needScan":true}"#, codes: false))
+        XCTAssertFalse(try offers(.answer, #"{"nodeId":9,"needGPS":true}"#, codes: false))
+        XCTAssertTrue(try offers(.answer, #"{"nodeId":9,"needGPS":true}"#, codes: true))
+        XCTAssertFalse(try offers(.answer, #"{"nodeId":9,"needScan":true,"arrived":true}"#, codes: true))
+    }
     func testHoursCompactAndAllDayDropped() {
         XCTAssertEqual(CityOrientationPlaceFacts.compactHours("9:00-18:00"), "9–18")
         XCTAssertEqual(CityOrientationPlaceFacts.compactHours("09:30 至 21:00"), "09:30–21")
