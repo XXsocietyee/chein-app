@@ -1156,7 +1156,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let projection = IMRouteCardProjection.read(message)
             var lines: [String] = []
             if let km = projection?.totalMileage, km > 0 { lines.append(String(format: "%.1f km", km)) }
-            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: card.topicID,
+            // Row 9 of server-notices-1226: the server keeps `topicId` on a route it no longer shows ("路线已不可用",
+            // ImServiceImpl.projectRouteMessage). Without the current projection the card opens nothing.
+            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: projection?.topicID,
                                   cover: IMRemoteAvatar<EmptyView>.url(projection?.imageURL), stops: projection?.locationCount)
         case .signup:
             return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID)
