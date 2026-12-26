@@ -31,7 +31,8 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), journeyRewardsTool(run),
+                         backpackTool(run), storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -41,8 +42,11 @@ import QuestifyCore
         let page: AnyView?
         switch tool {
         case .run: page = runPage(runtime)
-        case .clues: page = cluesPage(run, runtime)
-        case .backpack: page = backpackPage(session, run)
+        case .clues: page = cluesPage(session, run, runtime)
+        case .casebook: page = casebookPage(session, run)
+        case .journeyRewards: page = journeyRewardsPage(session, run, runtime)
+        case .backpack: page = backpackPage(session, run, tab: .items)
+        case .storyTasks: page = backpackPage(session, run, tab: .game)
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
@@ -85,19 +89,28 @@ import QuestifyCore
         AnyView(PlayLiveRunPage(model: runtime))
     }
 
-    // MARK: 本局线索 (线索册: collected clues and evidence cards)
+    // MARK: 本局线索 (the player's game with its commands, and 线索册: collected clues and evidence cards)
 
     private func cluesTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         let clues = run.backpack?.displayedBackpack?.clues ?? []
         let evidence = run.runtime?.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? []
+        let row = L19LiveTool(id: .clues, title: CheinCopy(zh: "本局线索", en: "Clues"),
+                              subtitle: CheinCopy(zh: "你已经知道的", en: "What you know so far"), symbol: "magnifyingglass")
+        if run.story.hasPlayerGame { return row }
         guard !clues.isEmpty || !evidence.isEmpty else { return nil }
-        return L19LiveTool(id: .clues, title: CheinCopy(zh: "本局线索", en: "Clues"),
-                           subtitle: CheinCopy(zh: "你已经知道的", en: "What you know so far"), symbol: "magnifyingglass")
+        return row
     }
 
-    private func cluesPage(_ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
-        AnyView(PlayClueDrawer(model: runtime, backpack: run.backpack, openBackpack: nil, pushed: true)
+    private func cluesPage(_ session: AppSession, _ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        let book = AnyView(PlayClueDrawer(model: runtime, backpack: run.backpack, openBackpack: nil, pushed: true)
             .modifier(PlayLiveToolGround()))
+        guard run.story.hasPlayerGame, let player = run.story.player else { return book }
+        let clues = run.backpack?.displayedBackpack?.clues ?? []
+        let evidence = runtime.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? []
+        let scope = run.scope
+        return AnyView(PlayLiveCluesPage(player: player, device: { nodeID in
+            session.playDevice(scope: scope, nodeID: nodeID, lifetime: runtime.makeInteractionLifetime())
+        }, book: clues.isEmpty && evidence.isEmpty ? nil : book))
     }
 
     // MARK: 背包
@@ -112,9 +125,9 @@ import QuestifyCore
         return L19LiveTool(id: .backpack, title: Self.words("playx.backpack.title"), subtitle: subtitle, symbol: "backpack")
     }
 
-    private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+    private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun, tab: PlayThemeBackpackView.Tab) -> AnyView? {
         run.backpack.map {
-            AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName, imageReader: session.journeyNarrativeImageReader))
+            AnyView(PlayLiveBackpackPage(model: $0, records: run.records, title: run.topicName, imageReader: session.journeyNarrativeImageReader, tab: tab))
         }
     }
 
@@ -157,7 +170,7 @@ import QuestifyCore
     }
 
     /// A row carries the title its page already has in the catalogue.
-    private static func words(_ key: String.LocalizationValue) -> CheinCopy {
+    static func words(_ key: String.LocalizationValue) -> CheinCopy {
         CheinCopy(zh: appLocalized(key, locale: Locale(identifier: "zh-Hans")), en: appLocalized(key, locale: Locale(identifier: "en")))
     }
 }
@@ -177,6 +190,7 @@ import QuestifyCore
     @ObservationIgnored private(set) var backpack: PlayThemeBackpackCoordinator?
     @ObservationIgnored private(set) var records: PlayThemeRecordsCoordinator?
     @ObservationIgnored private(set) var teamBackpack: PlayTeamBackpackCoordinator?
+    @ObservationIgnored let story = PlayLiveStoryRun()
     @ObservationIgnored private let auxiliary = PlayThemeAuxiliaryStore()
     @ObservationIgnored private var looked: PlayInteractionContext?
     @ObservationIgnored private var teamAnswered = false
@@ -216,6 +230,7 @@ import QuestifyCore
         }
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
+        story.look(session: session, scope: scope, topicID: topicID)
         if runtime.gameplayMode == .cityOrientation {
             Task {
                 await runtime.restoreRun()
@@ -223,8 +238,10 @@ import QuestifyCore
             }
         }
         if let backpack {
+            let gap = PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: topicID)
             Task { [records] in
                 await backpack.refresh()
+                await story.lookTasks(hasThemeRun: backpack.displayedBackpack?.sessionID != nil, gap: gap)
                 // The records list theme sessions, so a play without one is not asked.
                 guard let records, records.rows.isEmpty, backpack.displayedBackpack?.sessionID != nil else { return }
                 await records.open()
@@ -258,13 +275,15 @@ private struct PlayLiveBackpackPage: View {
     let records: PlayThemeRecordsCoordinator?
     let title: String?
     let imageReader: (any RetainedPublicImageReading)?
+    /// The tab the page opens at.
+    let tab: PlayThemeBackpackView.Tab
     @Environment(\.externalGameSession) private var externalGameSession
     /// 打开任务: the tools sheet closes, then the stop opens on the live page.
     @Environment(\.l19OpenStop) private var openStop
 
     var body: some View {
         PlayThemeBackpackView(model: model, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL),
-                              resultDestination: result, openStop: openStop, imageReader: imageReader)
+                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab)
     }
 
     private var result: (() -> AnyView)? {
