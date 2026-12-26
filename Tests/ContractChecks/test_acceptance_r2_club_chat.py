@@ -92,8 +92,11 @@ class AcceptanceR2ComposerKeyboard(unittest.TestCase):
 
     def test_history_pins_composer_with_bottom_safe_area_inset(self):
         source = strip_comments(read('App/MessagingHistoryView.swift'))
-        inset = source.split('.safeAreaInset(edge:.bottom) {', 1)[1].split('.cySheet(isPresented: $showingPollComposer)', 1)[0]
-        self.assertIn('MessageActionComposer(', inset)
+        # Telegram-style chat (7125ef7fc): the bottom inset now has `spacing: 0` and the composer is
+        # CYTelegramMessageComposer, still driven by the same MessageActionCoordinator (`sender`).
+        inset = source.split('.safeAreaInset(edge:.bottom, spacing: 0) {', 1)[1].split('.cySheet(isPresented: $showingPollComposer)', 1)[0]
+        self.assertIn('CYTelegramMessageComposer(\n                    coordinator: sender,', inset)
+        self.assertIn('coordinator: MessageActionCoordinator,', read('App/MessagingComponents.swift').split('struct CYTelegramMessageComposer', 1)[1].split('var body', 1)[0])
         self.assertIn('.scrollDismissesKeyboard(.interactively)', source)
         self.assertNotIn('onTapGesture', source.split('private var transcript', 1)[1].split('private func reload', 1)[0])
 

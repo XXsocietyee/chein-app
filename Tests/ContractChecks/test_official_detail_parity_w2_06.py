@@ -27,17 +27,27 @@ class OfficialDetailParityChecks(unittest.TestCase):
         self.assertIn("let presentation = OfficialEventDetailPresentation(event: event, now: Date())", view)
         # 04c1d84f1: rewards + collective moved into a @ViewBuilder helper (type-check split); the body calls it
         # after tasks, and the helper keeps rewards before collective.
-        order = ["OfficialEventCard(event: event)", "OfficialDetailID.organizer", 'Section("official.facts")',
-                 "OfficialDetailID.overview", "presentation.cards", "presentation.storyDetail",
-                 '"official.detailParity.tasks.heading"', "rewardsAndCollective(event: event, presentation: presentation)\n",
-                 "safetyNotice(event: event)\n", "detailSection: true", "presentation.cta.key"]
+        # f20cadc18 (full-bleed hero + ScrollView): the old OfficialEventCard header is the hero, which carries the
+        # title, the intro (overview) and the organizer line; the remaining sections keep the MP order.
+        scroll = view.split("private func detailScroll(", 1)[1].split("/// MP `od-location`", 1)[0]
+        order = ["officialFullBleedHero(event: event, presentation: presentation)",
+                 "OfficialDetailFactsStrip(facts: presentation.facts", ".accessibilityIdentifier(OfficialDetailID.facts)",
+                 "presentation.cards", "presentation.storyDetail",
+                 "tasksSection(event: event, presentation: presentation)", "rewardsAndCollective(event: event, presentation: presentation)\n",
+                 "safetyNotice(event: event)\n", "detailSection: true", ".cyFloatingPrimary {", "ctaBar(event: event, presentation: presentation)"]
         # R3: the reward footnote is gone (the MP has none); 主办控制台 follows 安全须知 as in the MP.
         self.assertNotIn("OfficialDetailID.rewardFootnote)", view)
         self.assertEqual(view.count("rewardsAndCollective(event: event, presentation: presentation)\n"), 1)
-        positions = [view.index(marker) for marker in order]
+        positions = [scroll.index(marker) for marker in order]
         self.assertEqual(positions, sorted(positions))
+        hero = view.split("private func officialFullBleedHero(", 1)[1].split("private func tasksSection(", 1)[0]
+        self.assertLess(hero.index("Text(verbatim: event.title.isEmpty"), hero.index(".accessibilityIdentifier(OfficialDetailID.overview)"))
+        self.assertLess(hero.index(".accessibilityIdentifier(OfficialDetailID.overview)"), hero.index(".accessibilityIdentifier(OfficialDetailID.organizer)"))
+        self.assertIn('Text("official.detailParity.tasks.heading")', view.split("private func tasksSection(", 1)[1].split("\n    }\n", 1)[0])
+        cta = view.split("private func ctaBar(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("presentation.cta.key", cta)
         helper = view.split("@ViewBuilder private func rewardsAndCollective(", 1)[1].split("\n    }\n", 1)[0]
-        self.assertLess(helper.index('Section("official.detailParity.rewards.heading")'), helper.index('Section("official.collective")'))
+        self.assertLess(helper.index('CYGroupedSectionCard("official.detailParity.rewards.heading")'), helper.index('CYGroupedSectionCard("official.collective")'))
         model = read("Core/OfficialEventDetailPresentation.swift")
         for marker in ['"city_light"', '"merchant_hunt"', '"ROAM_POI_ARRIVAL"', '"EVENT_POINT_ARRIVAL"',
                        '"THEME_VERIFIED_FINISH"', '"ROAM_SESSION_AREA"', 'displayTimeZone: TimeZone = .current', 'calendar.timeZone = displayTimeZone', "if let status, status >= 5 { return .ended }"]:
