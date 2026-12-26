@@ -13,6 +13,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case clues
     /// 案件册, only for a run whose casebook holds something.
     case casebook
+    /// 各站奖励: what each stop of this run gave the player.
+    case journeyRewards
     case backpack
     /// The run's tasks, their rewards and choices: the backpack page at its 任务 tab.
     case storyTasks

@@ -14,6 +14,8 @@ import QuestifyCore
     @ObservationIgnored private(set) var casebook: JourneyNarrativeCoordinator?
     /// Remembered: the hosted page clears its document when it closes.
     private(set) var hasCasebook = false
+    @ObservationIgnored private(set) var rewards: JourneyNarrativeCoordinator?
+    private(set) var hasRewards = false
     private(set) var hasTasks = false
 
     /// The server has answered with this player's game, or a command of an earlier visit still waits for its result.
@@ -34,6 +36,13 @@ import QuestifyCore
                 if Self.hasContent(casebook.document) { hasCasebook = true }
             }
         }
+        rewards = session.journeyNarrative(scope: scope, topicID: topicID, query: .backpack)
+        if let rewards, !hasRewards {
+            Task {
+                await rewards.load()
+                if Self.hasContent(rewards.document) { hasRewards = true }
+            }
+        }
     }
 
     /// The theme state the 任务 tab reads itself, asked until it holds a task. A team's tasks belong to the team backpack.
@@ -43,10 +52,15 @@ import QuestifyCore
         if !state.actionRows.isEmpty || !state.plans.isEmpty || state.challenge.awaitingChallenge { hasTasks = true }
     }
 
-    /// The lists `JourneyNarrativeView` draws for a casebook; with none of them its page would be the one empty line.
+    /// What `JourneyNarrativeView` draws for a casebook or for the rewards; without any its page would be one empty line.
     private static func hasContent(_ document: JourneyNarrativeDocument?) -> Bool {
-        guard case .casebook(let value)? = document else { return false }
-        return value.total > 0 || !value.facts.isEmpty || !value.relations.isEmpty || !value.costs.isEmpty || !value.log.isEmpty
+        switch document {
+        case .casebook(let value)?:
+            return value.total > 0 || !value.facts.isEmpty || !value.relations.isEmpty || !value.costs.isEmpty || !value.log.isEmpty
+        case .backpack(let items)?:
+            return items.contains { $0.reward?.isEmpty == false && $0.status != "none" }
+        default: return false
+        }
     }
 }
 
@@ -60,6 +74,24 @@ extension PlayLiveTools {
 
     func casebookPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
         run.story.casebook.map { AnyView(JourneyNarrativeView(model: $0, imageReader: session.journeyNarrativeImageReader)) }
+    }
+
+    // MARK: 各站奖励
+
+    func journeyRewardsTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard run.story.rewards != nil, run.story.hasRewards else { return nil }
+        let done = run.runtime?.snapshot.map { PlayToolsFacts.stationCounts($0).done } ?? 0
+        return L19LiveTool(id: .journeyRewards, title: Self.words("playTools.rewards"),
+                           subtitle: Self.words("playTools.rewards.subtitle \(done)"), symbol: "gift")
+    }
+
+    /// The rows are named after the stops, as the full play page names them.
+    func journeyRewardsPage(_ session: AppSession, _ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        let stops = runtime.snapshot?.visibleNodes ?? []
+        let names = Dictionary(stops.compactMap { stop in stop.playerName.map { (stop.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        return run.story.rewards.map {
+            AnyView(JourneyNarrativeView(model: $0, imageReader: session.journeyNarrativeImageReader, nodeNames: names))
+        }
     }
 
     // MARK: 任务

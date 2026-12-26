@@ -31,8 +31,8 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), backpackTool(run),
-                         storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), journeyRewardsTool(run),
+                         backpackTool(run), storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -44,6 +44,7 @@ import QuestifyCore
         case .run: page = runPage(runtime)
         case .clues: page = cluesPage(session, run, runtime)
         case .casebook: page = casebookPage(session, run)
+        case .journeyRewards: page = journeyRewardsPage(session, run, runtime)
         case .backpack: page = backpackPage(session, run, tab: .items)
         case .storyTasks: page = backpackPage(session, run, tab: .game)
         case .teamBackpack: page = teamBackpackPage(run)
