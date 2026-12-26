@@ -90,7 +90,7 @@ Proof: `Tests/AppUnitTests/ReleasePlayerServiceAuditTests.swift`.
 | Account deletion source | off | off | off by design | Unchanged. `accountDeregistrationOriginalSource` stays nil. |
 | Password login | off | off | off by design | Unchanged. Verified capability stays `.domesticChinaPhone` only. |
 | Journey reads | off | off | off by design | Unchanged. Story-flow theme stays paused. |
-| Journey narrative images | on | on | on | Changed 2026-12-26 by owner decision (#1372): the mini-program shows these pictures, and a page that always says 插图暂不可用 is not finished. Play picture hosts only; no sign-in data is sent. |
+| Journey narrative images | on | on | on | Changed 2026-12-26 by the decision on #1372: the mini-program shows these pictures, and a page that always says 插图暂不可用 is not finished. Play picture hosts only; no sign-in data is sent. |
 | Native platform acceptance | off | off | off by design | Unchanged. Legal review and the https privacy URL are still required. |
 | Walking navigation | off | off | off by design | Unchanged. No verified MapKit regions are invented. |
 | Personal location share | off | off | off by design | Unchanged. `installReviewedPersonalLocationShareApprovals` has no production caller. |

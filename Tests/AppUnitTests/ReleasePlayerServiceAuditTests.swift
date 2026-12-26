@@ -279,7 +279,7 @@ import XCTest
         XCTAssertNil(runtime.signupDocument)
         XCTAssertNil(runtime.nativePlatform)
         XCTAssertNil(runtime.walkingNavigation)
-        // Owner decision (#1372): story pictures load. The mini-program shows them, and a page that always says
+        // Decision on #1372: story pictures load. The mini-program shows them, and a page that always says
         // 插图暂不可用 is not finished.
         XCTAssertEqual(runtime.journeyNarrativeImageReader?.enabled, true)
         XCTAssertFalse(runtime.configuration?.journeyReads ?? true)
@@ -465,7 +465,7 @@ import XCTest
             Row(service: "Account deletion source", kind: off) { $0.reviewed?.accountDeregistrationOriginalSource != nil },
             Row(service: "Password login", kind: off) { $0.reviewed?.regional.availability(of: .usernamePassword) == .available },
             Row(service: "Journey reads", kind: off) { $0.sessionDependencies($1).configuration?.journeyReads == true },
-            // Owner decision (#1372): the mini-program shows these pictures. Play picture hosts only.
+            // Decision on #1372: the mini-program shows these pictures. Play picture hosts only.
             Row(service: "Journey narrative images", kind: on) { $0.sessionDependencies($1).journeyNarrativeImageReader != nil },
             Row(service: "Native platform acceptance", kind: off) { $0.sessionDependencies($1).nativePlatform != nil },
             Row(service: "Walking navigation", kind: off) { $0.sessionDependencies($1).walkingNavigation != nil },
