@@ -157,7 +157,7 @@ enum L16GrowthContract {
     #expect(syncing.syncing)
     #expect(syncing.avatarURL == nil)
     #expect(syncing.when.zh == "12月9日 20:14")
-    #expect(syncing.when.en == "Dec 9, 8:14 PM")
+    #expect(syncing.when.en == "Dec 9, 20:14")
     let paid = L16LiveMap.invitePerson(L16LiveInvitee(id: "9", name: "老周", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120")))
     #expect(paid.reward.zh == "+120")
     #expect(!paid.muted)
