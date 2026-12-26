@@ -33,6 +33,7 @@ import FoundationNetworking
     var isAvailable = true, presenceAvailable = true
     var reveals = 0, finishes = 0, discoveries = 0, visits = 0, heartbeats = 0, reads = 0
     var failReveal = false, failFinish = false, failDiscover = false, omitShopReceipt = false
+    var revealFailure: Error = APIError.httpStatus(503)
     var onReveal: (() -> Void)?
     var factState = "ACTIVE"
     var returnedKey = String(repeating: "a", count: 32)
@@ -49,7 +50,7 @@ import FoundationNetworking
     init(_ identity: RoamExperienceIdentity) { self.identity = identity }
     func decode<T: Decodable>(_ type: T.Type, _ value: String) throws -> T { try JSONDecoder().decode(type, from: Data(value.utf8)) }
     func reveal(sessionID: Int?, clientSessionKey: String, tiles: [String]) async throws -> RoamLiveRevealReceipt {
-        reveals += 1; lastTiles = tiles; onReveal?(); if failReveal { throw APIError.httpStatus(503) }
+        reveals += 1; lastTiles = tiles; onReveal?(); if failReveal { throw revealFailure }
         return try decode(RoamLiveRevealReceipt.self, #"{"sessionId":"12","newlyRevealed":0}"#)
     }
     func fact(key: String) async throws -> RoamSessionFact {
@@ -303,10 +304,15 @@ import FoundationNetworking
         await owner.recover(); XCTAssertNil(owner.settlement); XCTAssertEqual(owner.phase, .recoveryRequired)
         service.returnedKey = key; await owner.recover(); XCTAssertEqual(owner.phase, .finished); XCTAssertEqual(service.finishes, 1)
     }
-    func testFinishedFactWithPendingRevealRemainsUnreconciled() async throws {
-        let (owner, service, _, _, _) = try fixture(); service.failReveal = true; await owner.start(purposeAccepted: true)
+    /// The server ended the walk while tiles waited here: its settlement counts, and the walk no longer blocks the next one.
+    func testAWalkTheServerSettledEndsAlthoughTilesStillWait() async throws {
+        let (owner, service, _, storage, scope) = try fixture(); service.failReveal = true; await owner.start(purposeAccepted: true)
+        XCTAssertFalse(try XCTUnwrap(owner.record).pendingTiles.isEmpty)
         service.factState = "FINISHED"; await owner.recover()
-        XCTAssertNotEqual(owner.phase, .finished); XCTAssertNil(owner.settlement); XCTAssertFalse(owner.record!.pendingTiles.isEmpty)
+        XCTAssertEqual(owner.phase, .finished); XCTAssertEqual(owner.settlement?.result?.totalXp, 1)
+        XCTAssertNil(try RoamLiveJournal(storage: storage).read(scope: scope))
+        XCTAssertEqual(service.reveals, 1); XCTAssertEqual(service.finishes, 0)
+        owner.startOver(); XCTAssertEqual(owner.phase, .ready)
     }
     func testDormantControllerDoesNotInvokeProvider() async throws {
         let location = LiveLocation(date)
@@ -669,8 +675,8 @@ private final class LiveTransport: HTTPTransport {
         let calls = location.calls, bytes = storage.bytes
         service.failPlacesRead = false; await owner.retryNearbyRead()
         XCTAssertNil(owner.error); XCTAssertNil(owner.placesReadError); XCTAssertNotNil(owner.registeredShopsReadError)
-        XCTAssertTrue(owner.nearbyReadFailed)
-        service.failRegisteredRead = false; await owner.retryNearbyRead()
+        XCTAssertTrue(owner.nearbyReadFailed); XCTAssertFalse(owner.nearbyWasRead)
+        service.failRegisteredRead = false; await owner.retryNearbyRead(); XCTAssertTrue(owner.nearbyWasRead)
         XCTAssertNil(owner.error); XCTAssertNil(owner.placesReadError); XCTAssertNil(owner.registeredShopsReadError)
         XCTAssertFalse(owner.nearbyReadFailed); XCTAssertEqual(location.calls, calls); XCTAssertEqual(storage.bytes, bytes)
     }
@@ -1341,12 +1347,14 @@ private final class LiveTransport: HTTPTransport {
     enum Failure { case history, clear }
     var bytes: [String: Data] = [:]
     var failure: Failure?
+    var refusesTracks = false
     var onArchiveWrite: (() -> Void)?
     func read(key: String) throws -> Data? { bytes[key] }
     func write(_ data: Data, key: String) throws {
         let history = key.hasPrefix("roam-history-v1-")
         let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let clear = key.hasPrefix("roam-live-v1-") && (fields?["record"] == nil || fields?["record"] is NSNull)
+        if refusesTracks, history, String(decoding: data, as: UTF8.self).contains("\"lat\"") { throw APIError.notConfigured }
         if (failure == .history && history) || (failure == .clear && clear) { throw APIError.notConfigured }
         bytes[key] = data
         if history || clear { onArchiveWrite?() }
@@ -1390,7 +1398,7 @@ private final class LiveTransport: HTTPTransport {
         await owner.pulse()
         let points = try XCTUnwrap(owner.currentRouteTrack); XCTAssertEqual(points.count, 2); return points
     }
-    func testOnlyFullyArchivedFinishPublishesExactMemoryWithoutPersistingTrackOrExtraWork() async throws {
+    func testOnlyFullyArchivedFinishPublishesExactMemoryAndKeepsItsTrackOnlyInTheHistory() async throws {
         let (owner, service, location, storage, scope) = try fixture()
         XCTAssertNil(owner.finishedRouteTrack)
         let points = try await walk(owner, location); XCTAssertNil(owner.finishedRouteTrack)
@@ -1405,7 +1413,7 @@ private final class LiveTransport: HTTPTransport {
             RoamPlayerExtrasService.TileRecord(tile: $0.tile, collectedAt: $0.collectedAt)
         }))
         XCTAssertNil(try RoamLiveJournal(storage: storage).read(scope: scope))
-        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, [])
+        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, points)
         let bytes = storage.bytes, fixes = location.calls, reads = service.base.reads, reveals = service.base.reveals
         for _ in 0..<3 { XCTAssertEqual(owner.finishedRouteTrack, points) }
         XCTAssertEqual(bytes, storage.bytes); XCTAssertEqual(fixes, location.calls)
@@ -1415,6 +1423,12 @@ private final class LiveTransport: HTTPTransport {
             XCTAssertNil(fields["finishedRoute"]); XCTAssertNil((fields["record"] as? [String: Any])?["track"])
             XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("collectedAt"))
         }
+    }
+    func testARouteThatCannotBeStoredDoesNotHoldTheSettlementBack() async throws {
+        let (owner, _, location, storage, _) = try fixture(); _ = try await walk(owner, location)
+        storage.refusesTracks = true; await owner.finish()
+        XCTAssertEqual(owner.phase, .finished); XCTAssertNil(owner.error)
+        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, [])
     }
     func testBothArchiveFailuresKeepRouteUnavailableAndRecoveryDoesNotRedispatchFinish() async throws {
         for failure in [FinishedRouteStorage.Failure.history, .clear] {
@@ -1640,5 +1654,92 @@ private final class LiveTransport: HTTPTransport {
         XCTAssertFalse(gate.missed(at: 10)); XCTAssertFalse(gate.missed(at: 69.9)); XCTAssertTrue(gate.missed(at: 70))
         gate.accepted(); XCTAssertNil(gate.firstMissAt); XCTAssertFalse(gate.missed(at: 71))
         var strict = RoamLiveSampleGate(); XCTAssertTrue(strict.missed(at: 1, window: 0))
+    }
+}
+
+/// A walk without a connection goes on: its tiles wait in the record and are sent again (12-26).
+@MainActor final class RoamLiveUploadRetryTests: XCTestCase {
+    private var moment = Date(timeIntervalSince1970: 1_790_932_200)
+    private let key = String(repeating: "a", count: 32)
+    private func fixture() throws -> (RoamLiveSessionController, LiveService, LiveLocation, LiveStorage, RoamHistoryScope) {
+        let scope = try RoamHistoryScope(market: "cn", deployment: XCTUnwrap(URL(string: "https://example.com/api/")), accountID: 7)
+        let service = LiveService(RoamExperienceIdentity(scope: scope, epoch: 1)), location = LiveLocation(moment), storage = LiveStorage()
+        let history = RoamHistoryStore(storage: storage, currentScope: { scope })
+        let owner = RoamLiveSessionController(service: service, location: location, journal: RoamLiveJournal(storage: storage), history: history,
+                                              now: { self.moment }, key: { self.key })
+        owner.prepare(); return (owner, service, location, storage, scope)
+    }
+    /// 15 s later, `index` × 100 m north of the start (two steps always reach a new tile).
+    private func walk(_ owner: RoamLiveSessionController, _ location: LiveLocation, to index: Int) async throws {
+        moment = moment.addingTimeInterval(15)
+        location.value = try RoamDeviceFix(coordinate: XCTUnwrap(RoamCoordinate(latitude: 31.2 + Double(index) * 0.0009, longitude: 121.4)),
+                                           accuracyMeters: 10, measuredAt: moment, datum: .gcj02)
+        await owner.pulse()
+    }
+    func testAnUnansweredUploadKeepsTheWalkAndGoesAgain() async throws {
+        let failures: [Error] = [APIError.httpStatus(503), URLError(.notConnectedToInternet)]
+        for failure in failures {
+            let (owner, service, location, storage, scope) = try fixture()
+            await owner.start(purposeAccepted: true); XCTAssertEqual(service.reveals, 1)
+            service.failReveal = true; service.revealFailure = failure
+            try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+            XCTAssertEqual(owner.phase, .active); XCTAssertNil(owner.error); XCTAssertNotNil(owner.uploadError)
+            let saved = try XCTUnwrap(RoamLiveJournal(storage: storage).read(scope: scope))
+            XCTAssertFalse(saved.pendingTiles.isEmpty); XCTAssertNil(saved.pendingWrite)
+            XCTAssertEqual(location.stops, 0)
+            let sent = service.reveals
+            service.failReveal = false
+            try await walk(owner, location, to: 2) // standing still: the tiles go again anyway
+            XCTAssertEqual(service.reveals, sent + 1); XCTAssertEqual(service.lastTiles, saved.pendingTiles)
+            XCTAssertNil(owner.uploadError); XCTAssertEqual(owner.record?.pendingTiles, [])
+            await owner.finish(); XCTAssertEqual(owner.phase, .finished)
+        }
+    }
+    func testAFailedUploadIsNotSentAgainAtOnce() async throws {
+        let (owner, service, location, _, _) = try fixture(); await owner.start(purposeAccepted: true)
+        service.failReveal = true
+        try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+        let sent = service.reveals
+        moment = moment.addingTimeInterval(3); await owner.pulse()
+        XCTAssertEqual(service.reveals, sent); XCTAssertEqual(owner.phase, .active)
+    }
+    func testARefusedUploadStillStopsTheWalk() async throws {
+        let (owner, service, location, _, _) = try fixture(); await owner.start(purposeAccepted: true)
+        service.failReveal = true; service.revealFailure = APIError.businessCode(403)
+        try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+        XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertNil(owner.uploadError)
+        XCTAssertEqual(owner.record?.pendingWrite, .reveal)
+    }
+}
+
+@MainActor extension RoamUnstartedContinuationTests {
+    /// A walk the server cannot go on with is removed only by the player's own choice after the server's answer (12-26).
+    func testAWalkTheServerDoesNotKnowCanBePutAway() async throws {
+        let edits: [(inout RoamLiveRecord) -> Void] = [
+            { $0.sessionID = 12 }, { $0.sessionID = 12; $0.finishRequested = false }, { $0.sessionID = 12; $0.pendingWrite = .finish },
+            { $0.pendingWrite = .reveal }
+        ]
+        for edit in edits {
+            let (owner, service, location, storage, journal, original) = try fixture(edit: edit)
+            let bytes = storage.bytes
+            XCTAssertFalse(owner.canPutAwayClosedWalk); owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, bytes)
+            await owner.recover()
+            XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertTrue(owner.canPutAwayClosedWalk); XCTAssertEqual(storage.bytes, bytes)
+            owner.putAwayClosedWalk()
+            XCTAssertNil(try journal.read(scope: original.scope)); XCTAssertNil(owner.record); XCTAssertNil(owner.error)
+            XCTAssertEqual(owner.phase, .ready); XCTAssertFalse(owner.canPutAwayClosedWalk)
+            XCTAssertEqual(service.commands, 0); XCTAssertEqual(location.calls, 0)
+        }
+    }
+    func testOnlyTheServersAnswerAllowsPuttingAWalkAway() async throws {
+        for reply in [#"{"state":"ACTIVE","sessionId":12,"clientSessionKey":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+                      #"{"state":"NOT_FOUND","clientSessionKey":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"#, #"{"state":"UNKNOWN"}"#] {
+            let (owner, service, _, storage, _, _) = try fixture(edit: { $0.sessionID = 12 })
+            service.factJSON = reply; await owner.recover(); XCTAssertFalse(owner.canPutAwayClosedWalk)
+            let before = storage.bytes; owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, before); XCTAssertNotNil(owner.record)
+        }
+        let (owner, _, _, storage, _, _) = try fixture(edit: { $0.sessionID = 12 })
+        await owner.recover(); owner.pause(); XCTAssertFalse(owner.canPutAwayClosedWalk)
+        let before = storage.bytes; owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, before)
     }
 }

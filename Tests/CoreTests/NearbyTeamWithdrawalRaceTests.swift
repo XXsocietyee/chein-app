@@ -201,6 +201,46 @@ import XCTest
         XCTAssertFalse(model.allowed(.apply(teamID)))
     }
 
+    /// The lock of a write without an answer ends when a later server read tells what became of it (12-26).
+    func testAReadThatShowsTheWriteEndsItsLock() async throws {
+        let (model, read, write) = make()
+        await model.loadNearby(context); write.nextOutcome = .unknown; _ = try await withdraw(model)
+        XCTAssertTrue(model.uncertain); XCTAssertFalse(model.allowed(.apply(.init(501))))
+        read.nextJSON = team("NONE"); await model.loadNearby(context)
+        XCTAssertFalse(model.uncertain); XCTAssertTrue(model.allowed(.apply(teamID)))
+        write.nextOutcome = .unknown
+        model.prepare(.apply(teamID)); await model.confirm(try XCTUnwrap(model.review)); XCTAssertTrue(model.uncertain)
+        read.nextJSON = application("PENDING"); await model.loadMine()
+        XCTAssertFalse(model.uncertain); XCTAssertEqual(write.reviews.count, 2)
+    }
+    func testAnUnchangedReadEndsTheLockOnlyWhenTheRequestIsOver() async throws {
+        var time = Date(timeIntervalSince1970: 1_790_932_200)
+        let name = "nearby-lock-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name)); defer { defaults.removePersistentDomain(forName: name) }
+        let read = NearbyWithdrawalReadFake(), write = NearbyWithdrawalWriteFake()
+        func coordinator() -> NearbyTeamCoordinator {
+            NearbyTeamCoordinator(service: NearbyTeamService(readTransport: read, liveReadGrant: true, writeAdapter: write), session: session,
+                                  locks: NearbyTeamLockStore(defaults: defaults), clock: { time })
+        }
+        let model = coordinator()
+        await model.loadNearby(context); write.nextOutcome = .unknown; _ = try await withdraw(model)
+        time = time.addingTimeInterval(30); await model.loadNearby(context); XCTAssertTrue(model.uncertain)
+        let restarted = coordinator(); XCTAssertTrue(restarted.uncertain)
+        time = time.addingTimeInterval(120); await restarted.loadNearby(context)
+        XCTAssertFalse(restarted.uncertain); XCTAssertFalse(model.uncertain)
+        XCTAssertTrue(restarted.allowed(.withdraw(teamID)))
+    }
+    func testALockOfAnEarlierVersionEndsWithTheFirstRead() async throws {
+        let name = "nearby-lock-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name)); defer { defaults.removePersistentDomain(forName: name) }
+        let account = "\(session.region):\(session.namespace):\(session.accountID)"
+        defaults.set(true, forKey: "questify.nearby.unresolved.v1." + Data(account.utf8).base64EncodedString())
+        let model = NearbyTeamCoordinator(service: NearbyTeamService(readTransport: NearbyWithdrawalReadFake(), liveReadGrant: true,
+                                                                     writeAdapter: NearbyWithdrawalWriteFake()),
+                                          session: session, locks: NearbyTeamLockStore(defaults: defaults))
+        XCTAssertTrue(model.uncertain); await model.loadNearby(context); XCTAssertFalse(model.uncertain)
+    }
+
     func testUnsuccessfulWithdrawalNeverCreatesBarrier() async throws {
         for outcome in [NearbyWriteResult.notSent, .unknown, .rejected(errorCode: "DENIED", message: "No change")] {
             let (model, _, write) = make()

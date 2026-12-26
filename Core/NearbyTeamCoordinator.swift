@@ -40,7 +40,11 @@ public struct NearbyTeamReview: Identifiable, Equatable {
     private var active = true
     private let locks: NearbyTeamLockStore
     private var settledActions: Set<NearbyTeamActionKey> = []
-    public init(service: NearbyTeamService, session: NearbyTeamSession? = nil, locks: NearbyTeamLockStore? = nil) { self.service = service; self.session = session; self.locks = locks ?? NearbyTeamLockStore(defaults: .standard) }
+    private let clock: () -> Date
+    public init(service: NearbyTeamService, session: NearbyTeamSession? = nil, locks: NearbyTeamLockStore? = nil,
+                clock: @escaping () -> Date = Date.init) {
+        self.service = service; self.session = session; self.locks = locks ?? NearbyTeamLockStore(defaults: .standard); self.clock = clock
+    }
     public var synthetic: Bool { service.synthetic }
     public var canSubmit: Bool { service.canSubmit }
     public var configured: Bool { service.configured }
@@ -62,17 +66,40 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         guard !busy, active, let session, session.valid else { messageKey = "nearby.signIn"; return nil }
         busy = true; review = nil; messageKey = nil; serverMessage = ""; errorCode = ""; return (session, generation)
     }
+    /// A write without an answer locks the account's team actions. A server read that began after it ends the lock: at once
+    /// when it shows the write's effect, otherwise once the request can no longer be under way.
+    private struct LockRead { let write: NearbyTeamPendingWrite; let began: Date }
+    private static let requestWindow: TimeInterval = 120
+    private func lockRead(_ session: NearbyTeamSession) -> LockRead? {
+        locks.pending(accountKey(session)).map { LockRead(write: $0, began: clock()) }
+    }
+    private func settleLock(_ read: LockRead?, session: NearbyTeamSession, shows effect: (NearbyTeamPendingWrite) -> Bool) {
+        // The same write as when the read began: a read older than the write proves nothing.
+        guard let read, locks.pending(accountKey(session)) == read.write else { return }
+        let age = read.began.timeIntervalSince(read.write.sentAt)
+        guard !(0..<Self.requestWindow).contains(age) || effect(read.write) else { return }
+        locks.remove(accountKey(session))
+    }
     public func loadNearby(_ context: NearbyQueryContext) async {
         guard !Task.isCancelled else { return }
         guard context.valid else { messageKey = "nearby.context.invalid"; return }
         guard let (session, generation) = begin() else { return }
         defer { if valid(session, generation) { busy = false } }
+        let lock = lockRead(session)
         do {
             let rows = try await service.nearby(context, session: session); guard valid(session, generation) else { return }
             guard Set(rows.map(\.id)).count == rows.count else { throw NearbyTeamFailure.contract }
             if rows.contains(where: { withdrawnApplications.contains($0.id) && $0.viewerStatus == .pending }) { messageKey = "nearby.stale" }
             teams = rows.map(applyingWithdrawalBarrier); self.context = context; revision &+= 1
             applicants = []; applicantsTeamID = nil; refreshRequired = false
+            settleLock(lock, session: session) { write in
+                guard let status = rows.first(where: { $0.id == write.team })?.viewerStatus, status != .unknown else { return false }
+                switch write.operation {
+                case "apply": return status != NearbyViewerStatus.none && !withdrawnApplications.contains(write.team)
+                case "withdraw": return status != .pending
+                default: return false
+                }
+            }
         } catch { if !Task.isCancelled, !(error is CancellationError), valid(session, generation) { failure(error) } }
     }
     public func loadMine() async {
@@ -80,11 +107,23 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         guard let (session, generation) = begin() else { return }
         hasLoadedMine = false
         defer { if valid(session, generation) { busy = false } }
+        let lock = lockRead(session)
         do {
             let rows = try await service.myApplications(session: session); guard valid(session, generation) else { return }
             var seen: Set<NearbyTeamID> = []
             if rows.contains(where: { withdrawnApplications.contains($0.id) && $0.status == .pending }) { messageKey = "nearby.stale" }
             myApplications = rows.filter { !(withdrawnApplications.contains($0.id) && $0.status == .pending) && [.pending, .rejected].contains($0.status) && seen.insert($0.id).inserted }; hasLoadedMine = true; revision &+= 1
+            // This list says nothing about a decision on somebody else's application.
+            if lock?.write.operation != "handle" {
+                settleLock(lock, session: session) { write in
+                    let pending = rows.contains { $0.id == write.team && $0.status == .pending }
+                    switch write.operation {
+                    case "apply": return pending && !withdrawnApplications.contains(write.team)
+                    case "withdraw": return !pending
+                    default: return false
+                    }
+                }
+            }
         } catch { if !Task.isCancelled, !(error is CancellationError), valid(session, generation) { failure(error) } }
     }
     public func loadApplicants(teamID: NearbyTeamID) async {
@@ -92,10 +131,12 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         guard teams.first(where: { $0.id == teamID })?.viewerStatus == .leader else { messageKey = "nearby.role"; return }
         guard let (session, generation) = begin() else { return }
         defer { if valid(session, generation) { busy = false } }
+        let lock = lockRead(session)
         do {
             let rows = try await service.applications(teamID, session: session); guard valid(session, generation) else { return }
             guard Set(rows.map(\.id)).count == rows.count else { throw NearbyTeamFailure.contract }
             applicants = rows; applicantsTeamID = teamID; revision &+= 1
+            settleLock(lock, session: session) { _ in false }
         } catch { if !Task.isCancelled, !(error is CancellationError), valid(session, generation) { applicants = []; applicantsTeamID = nil; failure(error) } }
     }
     /// RTEAMS-3c (MP subpackageRoam/my-teams/index.js:139-155 `_loadPending`): one quiet `POST /api/team/applications {teamId}`
@@ -151,7 +192,8 @@ public struct NearbyTeamReview: Identifiable, Equatable {
         let capturedBindingGeneration = bindingGeneration
         review = nil; busy = true
         // Register before suspension, preserving an account-scoped lock across logout/navigation.
-        guard locks.insert(accountKey(capturedSession)) else { busy = false; messageKey = "nearby.unknown"; return }
+        let write = NearbyTeamPendingWrite(operation: snapshot.action.operation, team: snapshot.action.teamID, sentAt: clock())
+        guard locks.insert(accountKey(capturedSession), write) else { busy = false; messageKey = "nearby.unknown"; return }
         let outcome = await service.submit(snapshot.action, session: capturedSession, review: snapshot)
         switch outcome { case .unknown: break; default: locks.remove(accountKey(capturedSession)) }
         // Navigation retires presentation work, not a known withdrawal receipt. A late
@@ -237,18 +279,36 @@ private struct NearbyTeamActionKey: Hashable {
     init(_ action: NearbyTeamAction) { team = action.teamID; operation = action.operation; if case .handle(_, let id, _) = action { applicant = id } else { applicant = nil } }
 }
 
-/// Stores only a namespaced unresolved-intent bit, never names, applicant data, tokens or coordinates.
-/// The source exposes no idempotency or operation-receipt endpoint: refresh cannot clear ambiguity.
+/// A team write whose answer never came: which operation, for which team, and when it was sent.
+struct NearbyTeamPendingWrite: Equatable {
+    let operation: String
+    let team: NearbyTeamID
+    let sentAt: Date
+}
+
+/// Stores only a namespaced unresolved intent (operation, team id, time), never names, applicant data, tokens or coordinates.
+/// The source exposes no idempotency or operation-receipt endpoint: a later read of the lists ends it (`settleLock`).
 @MainActor public final class NearbyTeamLockStore {
     private let defaults: UserDefaults?
-    private var values: Set<String> = []
+    private var values: [String: NearbyTeamPendingWrite] = [:]
     public init(defaults: UserDefaults? = nil) { self.defaults = defaults }
     private func key(_ account: String) -> String { "questify.nearby.unresolved.v1." + Data(account.utf8).base64EncodedString() }
-    public func contains(_ account: String) -> Bool { values.contains(account) || defaults?.object(forKey: key(account)) != nil }
-    func insert(_ account: String) -> Bool {
-        values.insert(account)
-        guard let defaults else { return true }
-        defaults.set(true, forKey: key(account)); return defaults.bool(forKey: key(account))
+    public func contains(_ account: String) -> Bool { pending(account) != nil }
+    /// A lock of an earlier app version holds only `true`: its write is long over.
+    func pending(_ account: String) -> NearbyTeamPendingWrite? {
+        guard let defaults else { return values[account] }
+        guard let stored = defaults.object(forKey: key(account)) else { return nil }
+        guard let fields = stored as? [String: Any], let operation = fields["operation"] as? String,
+              let team = fields["team"] as? Int, let sentAt = fields["sentAt"] as? Double else {
+            return NearbyTeamPendingWrite(operation: "", team: NearbyTeamID(0), sentAt: Date(timeIntervalSinceReferenceDate: 0))
+        }
+        return NearbyTeamPendingWrite(operation: operation, team: NearbyTeamID(team), sentAt: Date(timeIntervalSinceReferenceDate: sentAt))
     }
-    func remove(_ account: String) { values.remove(account); defaults?.removeObject(forKey: key(account)) }
+    func insert(_ account: String, _ write: NearbyTeamPendingWrite) -> Bool {
+        guard let defaults else { values[account] = write; return true }
+        defaults.set(["operation": write.operation, "team": write.team.rawValue,
+                      "sentAt": write.sentAt.timeIntervalSinceReferenceDate] as [String: Any], forKey: key(account))
+        return pending(account) == write
+    }
+    func remove(_ account: String) { values[account] = nil; defaults?.removeObject(forKey: key(account)) }
 }
