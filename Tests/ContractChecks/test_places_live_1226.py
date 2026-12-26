@@ -78,6 +78,11 @@ class PlaceDetail(unittest.TestCase):
         self.assertIn("if result == .failed, loadedMerchant?.id == id { return }", shop)
         self.assertIn("if next == .done || next == .already { finished() }", read(self.PARTS))
 
+    def test_the_parts_belong_to_the_signed_in_account(self):
+        adopt = part(read("CheinUI/Sources/L03RoamLive/POIDetailLiveView.swift"), "private func adoptParts(", "private func loadMerchant()")
+        self.assertIn("guard partsFor != place.id || partsViewer != viewer else { return }", adopt)
+        self.assertIn("CheinSafety.data?.viewerID", adopt)
+
 
 if __name__ == "__main__":
     unittest.main()

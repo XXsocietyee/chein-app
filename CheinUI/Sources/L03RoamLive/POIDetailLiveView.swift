@@ -32,6 +32,8 @@ struct POIDetailLivePage: View {
     @State private var extras: L03PlaceExtras?
     /// The node the parts were made for, so a reread of the same node keeps them.
     @State private var partsFor: Int?
+    /// The account the parts were made for: signing in from 我的进度 as someone else makes them anew.
+    @State private var partsViewer: Int?
     @State private var viewer: L03LivePhoto?
     @State private var writing = false
     @State private var rereading = false
@@ -179,9 +181,11 @@ struct POIDetailLivePage: View {
     }
 
     private func adoptParts(_ place: L03LivePlaceDetail) {
-        guard partsFor != place.id else { return }
+        let viewer = CheinSafety.data?.viewerID
+        guard partsFor != place.id || partsViewer != viewer else { return }
+        if partsFor != place.id { merchant = nil }
         partsFor = place.id
-        merchant = nil
+        partsViewer = viewer
         progress = place.published ? parts?.progress(poiID: place.id) : nil
         let made = parts?.extras(poiID: place.id)
         extras = made
