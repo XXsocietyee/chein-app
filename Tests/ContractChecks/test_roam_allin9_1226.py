@@ -57,5 +57,27 @@ class English(unittest.TestCase):
         self.assertIn('routes = CheinCopy(zh: "官方线路", en: "Official routes")', read("L03Model.swift"))
 
 
+class LargestText(unittest.TestCase):
+    def test_a_notice_keeps_every_word(self):
+        notice = part(read("L03Chrome.swift"), "private var notice: some View", "struct L03Push")
+        self.assertNotIn("lineLimit", notice)
+        self.assertNotIn("in: Capsule()", notice)
+
+    def test_the_shared_row_stands_as_a_column(self):
+        kit = read("L03Chrome.swift")
+        row = part(kit, "struct L03AdaptiveRow<", "struct L03Banner")
+        self.assertIn("typeSize.isAccessibilitySize", row)
+        self.assertIn("VStackLayout(alignment: .leading", row)
+        for start, end in (("struct L03Banner: View", "private var ink"), ("struct L03UndoBar", "struct L03SheetHost")):
+            body = part(kit, start, end)
+            self.assertIn("L03AdaptiveRow {", body)
+            self.assertNotIn("Spacer(", body)
+
+    def test_the_pin_sheet_buttons_and_figures_are_not_cut(self):
+        self.assertEqual(part(read("L03Map.swift"), "struct L03RoamPinSheet", "struct L03ShareSheet").count("L03AdaptiveRow"), 2)
+        stats = part(read("L03R4Kit.swift"), "Text(item.label)", ".frame(maxWidth: .infinity")
+        self.assertNotIn("lineLimit", stats)
+
+
 if __name__ == "__main__":
     unittest.main()
