@@ -13,6 +13,13 @@ import CheinRoute
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
 }
 
+@MainActor private final class ClosedSettle: L05JourneySettleData {
+    let l05SettleAccountEpoch = 0
+    let l05SettleReadAgain = 0
+    let l05ReadsRuns = false
+    func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
+}
+
 /// With the settle provider a hosted journey-settle is the live page (it reads its own link ids); without it the
 /// page stays on missing-param as before. The other journey pages are unchanged by it.
 @MainActor @Test func settleIsTheLivePageOnlyWithTheSettleProvider() {
@@ -222,6 +229,22 @@ struct JourneySettleLiveTests {
         #expect(!Page.waitsForResult(.missing))
         #expect(!Page.waitsForResult(.gone))
         #expect(!Page.waitsForResult(.signedOut))
+    }
+
+    /// Outside the China market the build has no journey read: the pages say so instead of offering a retry.
+    @Test func aBuildWithoutTheReadHasNoRetry() {
+        CheinData.reset()
+        #expect(!L05JourneyLive.runsClosed)
+        CheinData.register(L05JourneySettleData.self, StubSettle())
+        #expect(!L05JourneyLive.runsClosed)
+        CheinData.register(L05JourneySettleData.self, ClosedSettle())
+        #expect(L05JourneyLive.runsClosed)
+        CheinData.reset()
+        #expect(JourneyPromoPage.failedState("unavailable") == "unavailable")
+        #expect(JourneyPromoPage.failedState(L05JourneyNoPermission) == "error")
+        #expect(JourneyPromoPage.failedState(L05JourneySignedOut) == "signed-out")
+        #expect(JourneyPromoPage.failedState("network") == "error")
+        #expect(JourneySettleLivePage.htmlState(.unavailable, step: .normal, rate: .idle) == "error")
     }
 
     /// A pull whose read fails keeps 这一局还没结束; a first read that fails is still the error page.

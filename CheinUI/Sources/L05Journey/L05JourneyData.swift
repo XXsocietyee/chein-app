@@ -284,6 +284,12 @@ enum L05JourneyLiveCache {
 enum L05JourneyLive {
     @MainActor static var data: L05JourneyData? { CheinData.resolve(L05JourneyData.self) }
 
+    /// `CheinLoad.failed(message:)` value for a read this build does not have (outside the China market).
+    static let unavailable = "unavailable"
+
+    /// The journey reads (runs, seats, invitations and earnings share one source) do not exist in this build.
+    @MainActor static var runsClosed: Bool { CheinData.resolve(L05JourneySettleData.self)?.l05ReadsRuns == false }
+
     /// Maps a failed live read onto the prototype state that page already draws.
     static func failedState(_ message: String) -> String {
         if message == L05JourneySignedOut { return "signed-out" }

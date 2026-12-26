@@ -89,8 +89,8 @@ struct JourneySettleLivePage: View {
     private var live: L05SettleLive {
         guard ask != nil else { return .missing }
         if let run { return Self.shown(run.l05Live, unfinished: unfinished) }
-        // The run could not be opened (no reader in this build): 结算暂未加载 · 重新加载, never a loading for ever.
-        return openedEpoch == nil ? .loading : .failed
+        // The run could not be opened (no reader in this build): never a loading for ever, and no retry that cannot help.
+        return openedEpoch == nil ? .loading : .unavailable
     }
 
     /// 这一局还没结束 stays on screen while the run is read again and when that read fails; every real answer replaces it.
@@ -264,7 +264,7 @@ struct JourneySettleLivePage: View {
         case .missing: return "missing-param"
         case .signedOut: return "signed-out"
         case .notFinished: return "not-ended"
-        case .failed, .gone: return "error"
+        case .failed, .gone, .unavailable: return "error"
         case .ready:
             guard step == .rate else { return step.rawValue }
             switch rate {
@@ -288,6 +288,8 @@ struct JourneySettleLivePage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .signedOut:
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
+        case .unavailable:
+            L05Unavailable()
         case .notFinished:
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         case .gone:

@@ -110,7 +110,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('busy: issuing) { share() }', page)
         self.assertIn('guard Self.shareStillWanted(', page)
         # No endless loading when the run cannot be opened.
-        self.assertIn('return openedEpoch == nil ? .loading : .failed', page)
+        self.assertIn('return openedEpoch == nil ? .loading : .unavailable', page)
         # English: results, never a checkout; place endings.
         for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySettle.swift', 'CheinUI/Sources/L05Journey/JourneyReport.swift'):
             body = code(path)
@@ -131,6 +131,20 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertEqual(page.count('closeShare()'), 3)  # reload, the sign-in sheet, and its definition
         # The story card always has its line.
         self.assertIn('L05Text(copy: Self.storyText(content)', page)
+
+    def test_a_build_without_the_read_offers_no_retry(self):
+        self.assertIn('var l05ReadsRuns: Bool { journeySource() != nil }', code(ADAPTER))
+        box = code('CheinUI/Sources/L05Journey/Chrome.swift').split('struct L05Unavailable: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('此页面暂不可用', box)
+        self.assertNotIn('action', box)
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySeatsLive.swift', 'CheinUI/Sources/L05Journey/JourneyPromo.swift',
+                     'CheinUI/Sources/L05Journey/JourneyXmas.swift'):
+            self.assertIn('L05Unavailable()', code(path), path)
+        # The report and the earnings say it before they ask for a sign-in.
+        report = code('CheinUI/Sources/L05Journey/JourneyReport.swift').split('private func loadLive() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(report.index('L05JourneyLive.runsClosed'), report.index('provider.journeyReportAccount else {'))
+        promo = code('CheinUI/Sources/L05Journey/JourneyPromo.swift').split('private func load() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(promo.index('L05JourneyLive.runsClosed'), promo.index('l05IsSignedIn'))
 
     def test_an_unfinished_run_is_read_again(self):
         page = code(PAGE)

@@ -31,6 +31,8 @@ import L05Journey
         return made
     }
 
+    var l05ReadsRuns: Bool { journeySource() != nil }
+
     static func scope(_ ask: JourneySettleAsk) -> JourneyRunScope {
         var scope = JourneyRunScope()
         scope.activityID = ask.activityID

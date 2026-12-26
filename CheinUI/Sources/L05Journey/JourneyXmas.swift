@@ -17,6 +17,8 @@ struct JourneyXmasPage: View {
     @State private var liveCities: [String: L05JourneyXmasCity]?
     /// The live routes did not read (暂时无法查看圣诞路线).
     @State private var unavailable = false
+    /// This build has no route list to ask (no 重试 could help).
+    @State private var closed = false
 
     /// Live, before the first answer: nobody knows yet whether a hunt topic is published, so no city can be opened.
     private var reading: Bool { L05JourneyLive.data != nil && liveCities == nil }
@@ -40,7 +42,10 @@ struct JourneyXmasPage: View {
                             .frame(height: geo.size.height + top)
                             .frame(maxWidth: .infinity)
                         Group {
-                            if unavailable {
+                            if closed {
+                                L05Unavailable()
+                                    .frame(maxWidth: .infinity)
+                            } else if unavailable {
                                 unavailableBox
                             } else if reading {
                                 L05InvSkeleton(kind: .list)
@@ -83,9 +88,12 @@ struct JourneyXmasPage: View {
             for city in value.cities { byID[city.id] = city }
             liveCities = byID
             unavailable = false
+            closed = false
         case .empty:
             // The server publishes no hunt topic: the season is over. An old link opens 首页, not a dead page.
             L05XmasSeason.leave(rootTab: rootTab, l05: l05)
+        case .failed(let message) where message == L05JourneyLive.unavailable:
+            closed = liveCities == nil
         case .failed:
             // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试. A failed pull to refresh keeps the
             // grid on screen and says so once.
