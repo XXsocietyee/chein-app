@@ -268,7 +268,8 @@ private final class OwnFaceWire: HTTPTransport {
         let endpoint = "https://example.test/own-face"
         let deployment = try ReviewedAppDeployment(market: .china, baseURL: endpoint,
             approvedBaseURLs: [.china: [endpoint]], verifiedCapabilities: [.domesticChinaPhone],
-            bundleIdentifier: "test.own-face", realm: "synthetic")
+            // As in Release: without both the app's own gate refuses the profile read.
+            bundleIdentifier: "test.own-face", realm: "synthetic", productionGatesEnabled: true, playerWritesEnabled: true)
         let wire = OwnFaceWire(), vault = OwnFaceVault()
         let make = {
             AppCompositionRoot(deployment: .reviewed(deployment),

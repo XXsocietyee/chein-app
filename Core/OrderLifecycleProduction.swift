@@ -59,17 +59,20 @@ public struct OrderLifecycleProductionConfiguration {
     }
 }
 
-/// Only non-secret lock identifiers are durable. No reset/clear API is offered: neither
-/// errors, SDK callbacks, dismissal nor a new login unlocks another attempt. Only server
-/// paid readback admits a separately approved refund while retaining the payment history.
+/// Only non-secret lock identifiers are durable. Neither errors, SDK callbacks, dismissal nor a new login unlocks
+/// another attempt. Only server paid readback admits a separately approved refund while retaining the payment
+/// history, and only a fresh server read of an untouched order frees a cancel or refund lock (`releaseRefused`).
 public struct OrderLifecycleReservation: Codable, Equatable {
     public let owner: String
     public let orderID: Int
     public let attemptID: UUID
     public let action: String
     public var paymentObservedPaid: Bool?
-    public init(owner: String, orderID: Int, attemptID: UUID, action: OrderLifecycleAction) {
+    /// When the lock was written. Nil for locks written before this field existed: they count as old.
+    public var reservedAt: Date?
+    public init(owner: String, orderID: Int, attemptID: UUID, action: OrderLifecycleAction, reservedAt: Date? = nil) {
         self.owner = owner; self.orderID = orderID; self.attemptID = attemptID; self.action = action.rawValue; paymentObservedPaid = false
+        self.reservedAt = reservedAt
     }
 }
 @MainActor public protocol OrderLifecycleJournaling: AnyObject {
@@ -77,6 +80,14 @@ public struct OrderLifecycleReservation: Codable, Equatable {
     /// Must atomically reject an existing order lock. Callers fence every awaited reserve.
     func reserve(_ record: OrderLifecycleReservation) async throws
     func observePaid(_ record: OrderLifecycleReservation, detail: OrderLifecycleDetail) throws
+    /// Frees one cancel or refund lock after a fresh `api/registration/info` read shows that nothing happened to the
+    /// order (QA-534): unchanged after a refusal, or still cancellable or refundable, with no refund application or
+    /// case, for an old lock. Never for a payment.
+    func releaseRefused(_ record: OrderLifecycleReservation) throws
+}
+public extension OrderLifecycleJournaling {
+    /// A journal that cannot prove the removal keeps the lock.
+    func releaseRefused(_ record: OrderLifecycleReservation) throws { throw OrderLifecycleFailure.alreadyAttempted }
 }
 @MainActor public final class OrderLifecycleFileJournal: OrderLifecycleJournaling {
     private let url: URL
@@ -120,6 +131,19 @@ public struct OrderLifecycleReservation: Codable, Equatable {
         #endif
         guard try records()[index].paymentObservedPaid == true else { throw APIError.malformedResponse }
     }
+    public func releaseRefused(_ record: OrderLifecycleReservation) throws {
+        guard record.action == OrderLifecycleAction.cancel.rawValue || record.action == OrderLifecycleAction.refund.rawValue,
+              record.paymentObservedPaid != true else { throw APIError.invalidRequest }
+        var rows = try records()
+        guard let index = rows.firstIndex(of: record) else { throw APIError.invalidRequest }
+        rows.remove(at: index)
+        #if os(iOS)
+        try JSONEncoder().encode(rows).write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try JSONEncoder().encode(rows).write(to: url, options: .atomic)
+        #endif
+        guard try pending(owner: record.owner, orderID: record.orderID) == nil else { throw APIError.malformedResponse }
+    }
 }
 
 /// The last scoped entry to an injected transport fences actor/executor hops. The
@@ -134,6 +158,13 @@ public struct OrderLifecycleReservation: Codable, Equatable {
         try Task.checkCancellation(); try beforeSend(request)
         return try await transport.send(request)
     }
+}
+
+/// The server answered a refund without settling it (`errorCode` INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable`).
+/// Never a refusal: the lock is kept like a request without an answer.
+public struct OrderLifecycleUnsettledAnswer: Error, Equatable {
+    public let code: Int
+    public let message: String?
 }
 
 public enum OrderLifecycleProductionResult {
@@ -306,6 +337,11 @@ public enum OrderLifecycleProductionResult {
             }
         }
         let (data, status) = try await guarded.send(request)
+        // The answer is in. A clear refusal (HTTP 200 with another code) is read even when the player has left the
+        // page meanwhile, so a refused cancel can still be read back and freed; another account never reads it.
+        guard current() == captured else { throw OrderLifecycleFailure.stale }
+        if (200..<300).contains(status), review.action == .refund, let unsettled = Self.unsettled(in: data) { throw unsettled }
+        if (200..<300).contains(status), let refusal = Self.refusal(in: data) { throw refusal }
         try check(review, visible: visible)
         if status == 401 { throw APIError.unauthorized }
         if status == 403 { throw OrderLifecycleFailure.accessDenied }
@@ -316,6 +352,22 @@ public enum OrderLifecycleProductionResult {
         if envelope.code == 403 { throw OrderLifecycleFailure.accessDenied }
         guard envelope.code == 200 else { throw OrderLifecycleFailure.response(code: envelope.code, message: envelope.msg) }
         return data
+    }
+    /// The server's refusal in a 2xx answer: any code but 200, 401 and 403, with its `msg`. Nil when it is not one.
+    static func refusal(in data: Data) -> OrderLifecycleFailure? {
+        struct Status: Decodable { let code: Int; let msg: String? }
+        guard let envelope = try? JSONDecoder().decode(Status.self, from: data) else { return nil }
+        if envelope.code == 200 || envelope.code == 401 || envelope.code == 403 { return nil }
+        return OrderLifecycleFailure.response(code: envelope.code, message: envelope.msg)
+    }
+    /// A refund answer that is not a clear refusal (review 12-26): another code than 200 with `errorCode`
+    /// INTERNAL_ERROR or UPSTREAM_UNAVAILABLE, or `retryable` true. The server may still be refunding, so it is
+    /// not confirmed: the lock stays and the page says 结果未知. Nil for every other answer.
+    static func unsettled(in data: Data) -> OrderLifecycleUnsettledAnswer? {
+        struct Status: Decodable { let code: Int; let msg: String?; let errorCode: String?; let retryable: Bool? }
+        guard let envelope = try? JSONDecoder().decode(Status.self, from: data), envelope.code != 200 else { return nil }
+        let open = envelope.errorCode == "INTERNAL_ERROR" || envelope.errorCode == "UPSTREAM_UNAVAILABLE" || envelope.retryable == true
+        return open ? OrderLifecycleUnsettledAnswer(code: envelope.code, message: envelope.msg) : nil
     }
     private func validateForm(_ request: URLRequest, path: String, id: Int) throws {
         let prefix = "multipart/form-data; boundary="
@@ -346,7 +398,8 @@ public enum OrderLifecycleProductionResult {
         try await checkLegal(review, visible: visible)
         _ = try await fresh(review, visible: visible)
         try check(review, visible: visible)
-        let record = OrderLifecycleReservation(owner: owner, orderID: review.detail.id, attemptID: review.localAttemptID, action: review.action)
+        let record = OrderLifecycleReservation(owner: owner, orderID: review.detail.id, attemptID: review.localAttemptID,
+                                               action: review.action, reservedAt: now())
         try await journal.reserve(record)
         // Reservation is a suspension point. Never send after cancellation/account/role/
         // token/namespace/context/sheet changes, even when the journal ignored cancellation.
@@ -357,7 +410,15 @@ public enum OrderLifecycleProductionResult {
         try check(review, visible: visible)
         if review.action != .payment {
             let request = try OrderLifecycleRequestContract.cancellation(review: review, baseURL: api.baseURL, token: captured.session.token)
-            let response = try JSONDecoder().decode(OrderCancellationResponse.self, from: await send(request, review: review, visible: visible))
+            let answer: Data
+            do {
+                answer = try await send(request, review: review, visible: visible)
+            } catch let failure as OrderLifecycleFailure {
+                if case .response = failure { await releaseRefusedCancel(record, review: review) }
+                if case .response = failure { await releaseRefusedRefund(record, review: review) }
+                throw failure
+            }
+            let response = try JSONDecoder().decode(OrderCancellationResponse.self, from: answer)
             if let id = response.observation?.registrationId, id != review.detail.id { throw APIError.malformedResponse }
             let readback = try? await readOrder(review.detail.id)
             try check(review, visible: visible)
@@ -386,6 +447,52 @@ public enum OrderLifecycleProductionResult {
             currentScope: { self.readbackScope() })
         ownedPaymentFlows[flow.id] = review.localAttemptID
         return .payment(flow)
+    }
+    /// The server refused an unpaid cancel (`AjaxResult.error`, HTTP 200). Only a fresh read of the same order,
+    /// unchanged and still cancellable, proves nothing happened; then the lock goes so the player can try again.
+    /// A failed read, a changed order, a refund or a payment keeps the lock.
+    private func releaseRefusedCancel(_ record: OrderLifecycleReservation, review: OrderLifecycleReview) async {
+        guard review.action == .cancel, record.action == OrderLifecycleAction.cancel.rawValue else { return }
+        // Its own task: leaving the page cancels the player's task, but the refusal is still read back.
+        let read = Task { @MainActor [weak self] () -> OrderLifecycleDetail? in try? await self?.readOrder(review.detail.id) }
+        guard let readback = await read.value else { return }
+        guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) else { return }
+        try? journal.releaseRefused(record)
+    }
+    /// QA-534: the server refused a cancel-refund (HTTP 200, another code). The same proof as for a cancel: a fresh
+    /// read shows the order unchanged and still refundable, with no refund application and no case. Then no money
+    /// moved and the lock goes. A failed read or any change keeps it.
+    private func releaseRefusedRefund(_ record: OrderLifecycleReservation, review: OrderLifecycleReview) async {
+        guard review.action == .refund, record.action == OrderLifecycleAction.refund.rawValue else { return }
+        let read = Task { @MainActor [weak self] () -> OrderLifecycleDetail? in try? await self?.readOrder(review.detail.id) }
+        guard let readback = await read.value else { return }
+        guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.refund, detail: readback) else { return }
+        try? journal.releaseRefused(record)
+    }
+    /// How old a lock without a server answer must be before a fresh read may free it: a request still on its way
+    /// never meets a second one.
+    public static let oldLockAge: TimeInterval = 15 * 60
+    /// QA-534: a cancel or refund lock this phone already holds (a refusal before this repair, or a request from an
+    /// earlier launch that got no answer). One fresh `api/registration/info` read of the order frees it only when the
+    /// order may still be cancelled or refunded and has no refund application or case, so nothing happened.
+    /// `refused`: the server answered this lock with a refusal, so its age does not matter. `reviewed`: the order as
+    /// the player saw it when that request was refused; an order that reads differently now keeps its lock, as in
+    /// `releaseRefusedCancel`. True when freed.
+    public func releaseUntouched(orderID: Int, refused: Bool, reviewed: OrderLifecycleDetail? = nil) async -> Bool {
+        guard isCurrent, let record = try? journal.pending(owner: owner, orderID: orderID),
+              let action = OrderLifecycleAction(rawValue: record.action), action != .payment else { return false }
+        if !refused, let at = record.reservedAt, now().timeIntervalSince(at) < Self.oldLockAge { return false }
+        guard let readback = try? await readOrder(orderID), isCurrent, readback.id == orderID else { return false }
+        if let reviewed, readback != reviewed { return false }
+        // QA-538 (backend, #1374): a refund lock goes only while the order is still paid (status 2) with no manual
+        // case and no refund application (so never PENDING_MANUAL). A repeated request that worked answers code 500
+        // while the refund runs, which is why a lock without an answer is decided by this read and never resent first.
+        let refundable = OrderLifecycleCoordinator.isReviewable(.refund, detail: readback)
+        let untouched = action == .refund ? refundable
+            : (OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) || refundable)
+        guard untouched, (try? journal.pending(owner: owner, orderID: orderID)) == record else { return false }
+        do { try journal.releaseRefused(record) } catch { return false }
+        return true
     }
     private func readbackScope() -> UUID { if current() != captured || currentReviewScope() != openedReviewScope { scope = UUID() }; return scope }
 }

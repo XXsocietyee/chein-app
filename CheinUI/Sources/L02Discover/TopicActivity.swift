@@ -20,6 +20,8 @@ struct L02TopicList: View {
     @State private var liveNext = 1
     @State private var liveMore = false
     @State private var liveBusy = false
+    /// u3-allin-1226: the next page did not answer; the footer offers 点按重试 instead of 没有更多了.
+    @State private var liveMoreFailed = false
     /// Server categories (`searchMapReader.categories()`), the full chip row after 全部.
     @State private var liveChips: [String] = []
 
@@ -77,10 +79,12 @@ struct L02TopicList: View {
                 }
                 liveNext = value.page + 1
                 liveMore = value.hasMore
+                liveMoreFailed = false
                 liveState = (liveTopics ?? []).isEmpty ? "empty" : "normal"
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
+                liveMoreFailed = false
             case .failed(let message):
                 // A failed pull-to-refresh keeps the rows on screen. Only a real lost connection (the adapter's
                 // "offline") shows the offline banner (topic-list `offline`); any other failure keeps the list as it was.
@@ -89,6 +93,8 @@ struct L02TopicList: View {
                 } else if reset || liveTopics == nil {
                     liveState = "error"
                 }
+                // A failed next page is not the end of the list: the footer keeps a retry (home-feed does the same).
+                liveMoreFailed = (liveMore || liveMoreFailed) && !(liveTopics ?? []).isEmpty
                 liveMore = false
             case .loading:
                 liveState = "loading"
@@ -152,7 +158,8 @@ struct L02TopicList: View {
     /// Live: the feed is read without a city (`l02FeedPage` takes none), so the line names no city: `N 个主题` only.
     private var subtitle: String {
         if L02Live.data != nil {
-            guard let rows = liveTopics, current != "loading", !liveMore else { return "" }
+            // LATE L02-2: after a failed next page the count is not the full one, so it is not shown.
+            guard let rows = liveTopics, current != "loading", !liveMore, !liveMoreFailed else { return "" }
             return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
         }
         let city = session.city.short(lang)
@@ -268,16 +275,34 @@ struct L02TopicList: View {
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
                 .id(chip)
-            Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-                .onAppear {
-                    guard liveMore else { return }
+            if liveMoreFailed {
+                Button {
+                    liveMoreFailed = false
+                    liveMore = true
                     Task { @MainActor in await loadLive(reset: false) }
+                } label: {
+                    Text(L02TACopy.moreRetry.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
                 .padding(.top, L02TALayout.endTop)
                 .padding(.bottom, L02TALayout.endTop)
+            } else {
+                Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .onAppear {
+                        guard liveMore else { return }
+                        Task { @MainActor in await loadLive(reset: false) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, L02TALayout.endTop)
+                    .padding(.bottom, L02TALayout.endTop)
+            }
         }
     }
 
@@ -446,8 +471,13 @@ struct L02ActivityList: View {
     @State private var liveEvents: [L02Event]?
     @State private var liveSignedIn = true
     @State private var liveMineFailed = false
+    /// can-publish said yes: the live ⋯ menu offers 我发布的.
+    @State private var liveCanPublish = false
 
     private var current: String { liveState ?? state }
+
+    /// MP activity/list: 邀约 once the list has loaded (`!loading && !curError`); 我发布的 only with `canPublish`.
+    private var liveMenuShown: Bool { L02Live.data != nil && liveEvents != nil && liveState == "normal" }
 
     private func loadLive() async {
         guard let data = L02Live.data else { return }
@@ -460,6 +490,7 @@ struct L02ActivityList: View {
                 liveEvents = value.events.map { L02Live.event($0) }
                 liveSignedIn = value.signedIn
                 liveMineFailed = value.mineFailed
+                liveCanPublish = value.canPublish
                 liveState = "normal"
             case .empty:
                 liveEvents = []
@@ -526,7 +557,7 @@ struct L02ActivityList: View {
         L02TAPage(
             title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),
             onBack: { session.pop() },
-            showsTrailing: L02Live.data == nil,
+            showsTrailing: L02Live.data == nil || liveMenuShown,
             trailing: { moreMenu },
             content: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -590,12 +621,14 @@ struct L02ActivityList: View {
         .padding(.horizontal, L02TALayout.activitySide)
     }
 
-    /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Those pages have no live read yet, so a live list shows no menu.
+    /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Live: both pages read the server; 我发布的 only when can-publish says yes.
     @ViewBuilder
     private var moreMenu: some View {
-        if L02Live.data == nil {
+        if L02Live.data == nil || liveMenuShown {
             Menu {
-                Button(CheinCopy(zh: "我发布的", en: "Published by me").text(lang)) { session.open("official-mine") }
+                if L02Live.data == nil || liveCanPublish {
+                    Button(CheinCopy(zh: "我发布的", en: "Published by me").text(lang)) { session.open("official-mine") }
+                }
                 Button(CheinCopy(zh: "邀约", en: "Invitations").text(lang)) { session.open("official-inbox") }
             } label: {
                 Image(systemName: "ellipsis")
@@ -915,6 +948,7 @@ fileprivate enum L02TACopy {
     static let updating = CheinCopy(zh: "更新中…", en: "Updating…")
     /// `.a1-endrow`: 没有更多了.
     static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
+    static let moreRetry = CheinCopy(zh: "更多主题加载失败，点按重试", en: "Couldn't load more themes. Tap to retry")
 }
 
 fileprivate enum L02TASymbol {

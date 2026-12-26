@@ -397,13 +397,15 @@ final class L08ClubAdminLive: L08ClubAdminData {
             let snapshot: ClubGovernanceSnapshot = try await access.read(.topicOverview, scope: scope, options: [:])
             guard snapshot.operation == .topicOverview else { return .failed(message: "club.gov.changed") }
             let rows: [ClubGovernanceValue] = snapshot.value["activityList"].array ?? []
+            let zone: String? = snapshot.value["timezone"].string
             var sessions: [L08CodeSession] = []
             for row in rows {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
                 sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
-                                               startDate: row["startDate"].string, startTime: row["startTime"].string))
+                                               startDate: row["startDate"].string, startTime: row["startTime"].string,
+                                               timezone: zone))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {
@@ -458,6 +460,219 @@ final class L08ClubAdminLive: L08ClubAdminData {
 @MainActor
 enum L08ClubAdminLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(L08ClubAdminData.self, L08ClubAdminLive(session: session))
+        let live = L08ClubAdminLive(session: session)
+        CheinData.register(L08ClubAdminData.self, live)
+        CheinData.register(L08PostTalkData.self, live)
+    }
+}
+
+// MARK: - club-detail post comments and club post composer (L08PostTalkData)
+
+/// Comments (`api/club/post/comment/list|create|delete`) and club posts (`api/club/post/create`, pictures through
+/// `api/common/uploadOSS`, linked theme from `api/registration/my-joined`), through the same `ClubCommunityContext`
+/// the retired `ClubCommunityFeedView` used: a fresh evidence read, `coordinator.prepare`, then `coordinator.confirm`
+/// (its journal keeps a lost answer locked, so a second send cannot double-post). Only routes the regional
+/// configuration shows are offered; elsewhere the controls stay hidden.
+extension L08ClubAdminLive: L08PostTalkData {
+    var talkScope: String {
+        guard let session else { return "none" }
+        let identity: ClubReadIdentity = session.clubIdentity
+        return "\(identity.accountID ?? 0):\(identity.epoch)"
+    }
+
+    var talkSignedIn: Bool {
+        guard let session else { return false }
+        return session.account != nil && session.clubIdentity.isSignedIn
+    }
+
+    private func talkShows(_ path: String) -> Bool {
+        session?.regionalConfiguration?.showsRoute(path) == true
+    }
+
+    var commentsOpen: Bool {
+        guard let session, talkShows("/api/club/post/comment/list"),
+              let context: RuntimeDependencyContext = session.clubCommunityRuntimeContext else { return false }
+        return session.selectClubCommunityReadApproval(context) != nil
+    }
+
+    private var talkWritesOpen: Bool {
+        session?.clubCommunityContext.coordinator?.permitsInjectedWrites == true
+    }
+
+    var commentWritesOpen: Bool {
+        commentsOpen && talkWritesOpen && talkShows("/api/club/post/comment/create") && talkShows("/api/club/post/comment/delete")
+    }
+
+    func composeOpen(clubID: String) -> Bool {
+        guard let id = Int(clubID), id > 0 else { return false }
+        return talkWritesOpen && talkShows("/api/club/post/create")
+    }
+
+    func picturesOpen(clubID: String) -> Bool {
+        guard let session, let id = Int(clubID), id > 0, talkShows("/api/common/uploadOSS"),
+              let approval: ClubPostImageUploadApproval = session.selectClubPostImageUploadApproval(clubID: id) else { return false }
+        return approval.nativePicker
+    }
+
+    var themesOpen: Bool { session?.clubPostRefLoader != nil }
+
+    func comments(clubID: String, postID: String) async -> CheinLoad<[L08TalkComment]> {
+        guard let session else { return .failed(message: "club.community.loadError") }
+        guard let post = Int(postID), post > 0, Int(clubID).map({ (value: Int) -> Bool in value > 0 }) == true else {
+            return .failed(message: L08LiveFail.gone)
+        }
+        let context: ClubCommunityContext = session.clubCommunityContext
+        do {
+            let community: ClubCommunitySession = try context.currentSession()
+            let snapshot: ClubCommunitySnapshot = try await context.service.read(.comments(postID: post, page: 1), session: community) {
+                guard try context.currentSession() == community else { throw ClubCommunityFailure.stale }
+            }
+            let viewer: Int? = community.identity.accountID
+            // The account's block list, as the messages list uses it: a blocked person's comments are not listed.
+            let safety = session.makeUGCSafetyContext()
+            let rows: [L08TalkComment] = snapshot.comments
+                .filter { (comment: ClubCommunityComment) -> Bool in comment.postID == nil || comment.postID == post }
+                .filter { (comment: ClubCommunityComment) -> Bool in !safety.isBlocked(memberID: comment.memberID, authorName: comment.nickname) }
+                .map { (comment: ClubCommunityComment) -> L08TalkComment in
+                    L08TalkComment(id: String(comment.id), author: comment.nickname.isEmpty ? "—" : comment.nickname,
+                                   text: comment.content, mine: viewer != nil && comment.memberID == viewer)
+                }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.community.loadError")
+        }
+    }
+
+    func sendComment(clubID: String, postID: String, text: String, again: Bool) async -> L08TalkWrite {
+        guard let post: ClubCommunityPost = Self.talkPost(postID) else { return .notSent }
+        return await talkWrite(.comment(text.trimmingCharacters(in: .whitespacesAndNewlines)), clubID: clubID, post: post, comment: nil, again: again)
+    }
+
+    func deleteComment(clubID: String, postID: String, commentID: String) async -> L08TalkWrite {
+        guard let post: ClubCommunityPost = Self.talkPost(postID),
+              let id = Int(commentID), id > 0, let postNumber = Int(postID),
+              let comment: ClubCommunityComment = try? ClubCommunityComment(json: ["id": id, "postId": postNumber]) else { return .notSent }
+        return await talkWrite(.deleteComment, clubID: clubID, post: post, comment: comment)
+    }
+
+    func postThemes() async -> CheinLoad<[L08TalkTheme]> {
+        guard let session, let load = session.clubPostRefLoader else { return .empty }
+        let scope: String = talkScope
+        do {
+            let options: [ClubPostRefOption] = try await load()
+            guard talkScope == scope else { return .failed(message: "club.community.loadError") }
+            let rows: [L08TalkTheme] = options.map { (option: ClubPostRefOption) -> L08TalkTheme in
+                L08TalkTheme(refType: option.refType, refID: option.refID, title: option.title, subtitle: option.subtitle)
+            }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return .failed(message: "club.community.loadError")
+        }
+    }
+
+    func uploadPicture(clubID: String, image: Data) async -> L08TalkPicture {
+        guard let session else { return .failed }
+        guard talkSignedIn else { return .signedOut }
+        guard let id = Int(clubID), id > 0, picturesOpen(clubID: clubID),
+              let approval: ClubPostImageUploadApproval = session.selectClubPostImageUploadApproval(clubID: id),
+              let context: ClubPostImageUploadContext = session.currentClubPostImageUploadContext(clubID: id, postID: nil) else { return .failed }
+        guard let selected: RetainedSelectedImage = Self.talkJPEG(image, maximumBytes: approval.maximumBytesPerImage) else { return .refused }
+        let uploader: any ClubPostImageUploading = session.makeClubPostImagePickerContext().makeUploaderForClub(id, nil)
+        do {
+            let uploaded: ClubPostUploadedImage = try await uploader.upload(selected, attemptID: UUID(), context: context)
+            guard let reference: String = uploader.permittedReference(uploaded, for: context) else { return .failed }
+            return .uploaded(url: reference)
+        } catch let failure as ClubPostImageUploadFailure {
+            switch failure {
+            case .reviewPending: return .underReview
+            case .reviewRejected, .invalidImage, .limitReached: return .refused
+            case .changedContext: return talkSignedIn ? .failed : .signedOut
+            case .notConfigured, .invalidResponse, .outcomeUnknown, .alreadyAttempted: return .failed
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    func publishPost(clubID: String, draft: L08TalkDraft, again: Bool) async -> L08TalkWrite {
+        let ref: ClubPostRefOption? = draft.theme.map { (theme: L08TalkTheme) -> ClubPostRefOption in
+            ClubPostRefOption(refType: theme.refType, refID: theme.refID, title: theme.title, subtitle: theme.subtitle)
+        }
+        let operation: ClubCommunityOperation = .create(content: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), images: draft.pictures,
+                                                        notice: false, ref: ref)
+        return await talkWrite(operation, clubID: clubID, post: nil, comment: nil, again: again)
+    }
+
+    /// A post the evidence read looks up by id (it must be on the club's first page).
+    private static func talkPost(_ postID: String) -> ClubCommunityPost? {
+        guard let id = Int(postID), id > 0 else { return nil }
+        return try? ClubCommunityPost(json: ["id": id])
+    }
+
+    /// One write: fresh evidence, prepare, confirm. A lost answer stays locked in the coordinator's journal until the
+    /// person chose to send once more (`again`); a repeatable write (like, repost, delete) ends with the fresh read.
+    private func talkWrite(_ operation: ClubCommunityOperation, clubID: String, post: ClubCommunityPost?,
+                           comment: ClubCommunityComment?, again: Bool = false) async -> L08TalkWrite {
+        guard let session else { return .notSent }
+        guard talkSignedIn else { return .signedOut }
+        guard let id = Int(clubID), id > 0 else { return .notSent }
+        let context: ClubCommunityContext = session.clubCommunityContext
+        guard let coordinator: ClubCommunityCoordinator = context.coordinator, coordinator.permitsInjectedWrites else { return .notSent }
+        let review: ClubCommunityReview
+        do {
+            let community: ClubCommunitySession = try context.currentSession()
+            let evidence: ClubCommunityEvidence = try await context.evidence(id, post, comment)
+            guard try context.currentSession() == community else { return .notSent }
+            if again { try coordinator.releaseAfterPersonConfirmed(for: evidence) } else { try coordinator.releaseRepeatableLock(for: evidence) }
+            review = try await coordinator.prepare(operation, evidence: evidence)
+            guard try context.currentSession() == community else {
+                coordinator.cancel()
+                return .notSent
+            }
+        } catch let failure as ClubCommunityFailure {
+            return failure == .locked ? .unconfirmed : .notSent
+        } catch {
+            return .notSent
+        }
+        do {
+            try await coordinator.confirm(review)
+            return .done
+        } catch let failure as ClubCommunityFailure {
+            switch failure {
+            case .rejected(let code): return code == 401 ? .signedOut : .refused
+            case .unknown, .locked: return .unconfirmed
+            case .invalid, .unavailable, .stale, .forbidden: return coordinator.outcome == .unknownLocked ? .unconfirmed : .notSent
+            }
+        } catch {
+            return coordinator.outcome == .unknownLocked ? .unconfirmed : .notSent
+        }
+    }
+
+    /// Any picked image as a JPEG without metadata, at most 2048 px on its long side and within the upload's limit.
+    static func talkJPEG(_ data: Data, maximumBytes: Int) -> RetainedSelectedImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        let size: CGSize = image.size
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let longSide: CGFloat = max(size.width, size.height)
+        let scale: CGFloat = min(1, 2048 / longSide)
+        let width: Int = max(1, Int((size.width * scale).rounded(.down)))
+        let height: Int = max(1, Int((size.height * scale).rounded(.down)))
+        let target = CGSize(width: width, height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let output: UIImage = UIGraphicsImageRenderer(size: target, format: format).image { (context: UIGraphicsImageRendererContext) in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        let limit: Int = min(maximumBytes, RetainedSelectedImage.maximumBytes)
+        for quality in [0.86, 0.7, 0.5] as [CGFloat] {
+            if let bytes: Data = output.jpegData(compressionQuality: quality), bytes.count <= limit {
+                return try? RetainedSelectedImage(jpeg: bytes, width: width, height: height)
+            }
+        }
+        return nil
     }
 }

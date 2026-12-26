@@ -94,6 +94,7 @@ private let laneStackAllowed: [String: Int] = [
     "L10Teams/L10TablesMine.swift": 1, // L10TablesStartSheet, .sheet
     "L11Checkout/ActivityDetailView.swift": 1, // peopleSheet, .sheet
     "L11Checkout/Chrome.swift": 1, // L11InfoSheet, .sheet
+    "L11Checkout/L11LiveDetail.swift": 1, // codeSheet, .sheet
     "L11Checkout/L11OfficialOps.swift": 2, // reachSheet and privacySheet, .sheet
     "L11Checkout/OfficialDetailView.swift": 1, // L11CheckInCodeSheet, .sheet
     "L12Passes/LibraryScreen.swift": 1, // L12LibraryDragSheet, CheinSheetHost

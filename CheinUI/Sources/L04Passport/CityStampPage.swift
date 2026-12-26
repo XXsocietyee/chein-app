@@ -46,6 +46,8 @@ struct CityStampPage: View {
     @State private var ticket: L04LiveTicket?
     @State private var problem: CheinCopy?
     @State private var openedAt = Date()
+    /// The camera was opened from the note (重拍, or 投进信箱 without a photo): its ✕ goes back to the note, not off the page.
+    @State private var backToNote = false
 
     init(state: String, params: [String: String] = [:]) {
         self.state = state
@@ -59,7 +61,8 @@ struct CityStampPage: View {
 
     /// `maxlength="30"` on the prototype textarea. English copy runs about three times longer per thought,
     /// so the translated build counts against 90 instead of cutting the sample line mid-word.
-    private var limit: Int { lang == .zh ? 30 : 90 }
+    /// Live the server takes 30 (UTF-16) in either language: the counter says 30, so no line is cut after it was sent.
+    private var limit: Int { live != nil || lang == .zh ? L04NoteLine.serverLimit : 90 }
     private var ink: Color { CheinCityStamp.ink }
     private var paper: Color { CheinCityStamp.paper }
     private var mute: Color { CheinColor.primaryText.opacity(0.6) }
@@ -74,8 +77,13 @@ struct CityStampPage: View {
         .animation(CheinMotion.pop, value: askPhotos)
         .modifier(L04CameraSheet(isPresented: $cameraOpen) { taken in
             cameraOpen = false
-            guard let taken else { return }
+            guard let taken else {
+                // 不允许 in the system's question: the page says so and offers 去设置里开启, not the same dark finder.
+                if live != nil && L04CameraAccess.current == .denied { mode = "cam-denied" }
+                return
+            }
             shot = taken
+            backToNote = false
             // A new photo is a new stamp: the old one (if any) stays in the album, the next drop creates another.
             stampID = nil
             problem = nil
@@ -152,7 +160,7 @@ struct CityStampPage: View {
                             .padding(.top, CheinRadius.s - (CheinHit.minimum - L04CityCam.close) / 2)
                     }
                     .frame(height: height)
-                    .padding(.horizontal, full ? 0 : CheinSpace.side)
+                    .padding(.horizontal, full ? 0 : L04CityCam.side)
                     .padding(.top, top)
                     .ignoresSafeArea(edges: full ? Edge.Set.bottom : Edge.Set())
             }
@@ -187,7 +195,7 @@ struct CityStampPage: View {
                 // `.xcxn-cam .off`: one centred grey line on the finder ground.
                 CheinColor.ground
                 Text((mode == "cam-fail" ? L04CityCamCopy.failed : L04CityCamCopy.opening).text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
                     .padding(.horizontal, CheinSpace.side)
@@ -288,7 +296,7 @@ struct CityStampPage: View {
     }
 
     private var glassClose: some View {
-        L04Hit(haptic: .light) { session.pop() } label: {
+        L04Hit(haptic: .light) { closeCamera() } label: {
             // Reference: a 32 pt dark disc; the tap area stays 44 pt.
             Image(systemName: "xmark")
                 .font(.chein(.caption, weight: .bold))
@@ -442,7 +450,7 @@ struct CityStampPage: View {
                         .foregroundStyle(ink)
                         .l04Wrap()
                         .simultaneousGesture(dragNote)
-                    Text(edited ? "\(note.count)/\(limit)" : "10/30")
+                    Text(edited ? "\(note.utf16.count)/\(limit)" : "10/30")
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                 }
@@ -473,8 +481,8 @@ struct CityStampPage: View {
                         return
                     }
                     if seeded && old.isEmpty == false { edited = true }
-                    guard next.count > limit else { return }
-                    note = String(next.prefix(limit))
+                    let fitted = L04NoteLine.fit(next, limit: limit)
+                    if fitted != next { note = fitted }
                 }
                 .accessibilityLabel(Text(L04Copy.c("留一句给下一个人", "Leave a line for the next person").text(lang)))
             DashLine(color: ink.opacity(0.2))
@@ -492,7 +500,8 @@ struct CityStampPage: View {
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
         .background(paper, in: CheinRadius.continuous(CheinRadius.xs))
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+        // `.§note`: 22 pt from the edges, as the printer.
+        .padding(.horizontal, 22)
         .padding(.top, CheinRadius.s)
         .accessibilityElement(children: .contain)
     }
@@ -561,7 +570,7 @@ struct CityStampPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
                 Text(L04Copy.waitingSwap.text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
             }
@@ -633,19 +642,19 @@ struct CityStampPage: View {
         }
         .frame(height: CheinSpace.fieldHeight)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .padding(.horizontal, CheinRadius.card)
+        .padding(.horizontal, 22)
         .accessibilityHidden(true)
     }
 
     private var paperTicket: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.xs) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(L04Copy.departed.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                     Text(placeLine)
-                        .font(.chein(.subhead, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(ink)
                         .l04Wrap()
                     Text(timeLine)
@@ -671,11 +680,11 @@ struct CityStampPage: View {
             DashLine(color: ink.opacity(0.2))
             placePhoto
                 .frame(maxWidth: .infinity)
-                .frame(height: CheinCityStamp.photoHeight)
-                .clipShape(Rectangle())
+                .frame(height: 140)
+                .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
             DashLine(color: ink.opacity(0.2))
             Text(L04Copy.lineForYou.text(lang))
-                .font(.chein(.caption, weight: .semibold))
+                .font(.chein(.caption))
                 .foregroundStyle(mute)
             ScratchCard(
                 revealed: $revealed,
@@ -697,7 +706,7 @@ struct CityStampPage: View {
     }
 
     private func labeled(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(mute)
@@ -711,7 +720,7 @@ struct CityStampPage: View {
     /// The print slip's photo is RJ.covers[5] (midlife-day.jpg), object-fit cover. Live: the exchanged stamp.
     @ViewBuilder private var placePhoto: some View {
         if let ticket {
-            L04RemotePicture(url: ticket.picture, placeholder: "midlife-day.jpg")
+            L04RemotePicture(url: ticket.picture)
         } else {
             CheinPicture("midlife-day.jpg")
         }
@@ -829,7 +838,7 @@ struct CityStampPage: View {
     private var saveLink: some View {
         L04Hit(haptic: .light) { savePhoto() } label: {
             Text(L04Copy.savePhotos.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.accent)
                 .l04Wrap(.center)
                 .frame(minHeight: CheinHit.minimum)
@@ -894,7 +903,22 @@ struct CityStampPage: View {
     }
 
     private func retake() {
-        if live != nil { mode = "cam" } else { session.open(CheinLink.to("city-stamp"), state: "cam") }
+        if live != nil { openCameraFromNote() } else { session.open(CheinLink.to("city-stamp"), state: "cam") }
+    }
+
+    /// Live, the camera stands in the note's own page, so the written line and the last photo wait behind it.
+    private func openCameraFromNote() {
+        backToNote = true
+        mode = "cam"
+    }
+
+    private func closeCamera() {
+        guard backToNote else {
+            session.pop()
+            return
+        }
+        backToNote = false
+        mode = "normal"
     }
 
     private func dropIn() {
@@ -910,7 +934,7 @@ struct CityStampPage: View {
         }
         guard let shot else {
             session.say(L04Copy.shootFirst)
-            mode = "cam"
+            openCameraFromNote()
             return
         }
         guard mode != "sending" else { return }
@@ -936,8 +960,8 @@ struct CityStampPage: View {
             case .unavailable:
                 failLive(L04Copy.stampOff)
                 return
-            case .failed:
-                failLive(L04Copy.saveFailed)
+            case .failed(let message):
+                failLive(message.isEmpty ? L04Copy.saveFailed : L04ServerLine.copy(message))
                 return
             }
         }
@@ -966,7 +990,8 @@ struct CityStampPage: View {
     }
 
     private func savePhoto() {
-        if mode == "print-noimg" {
+        // Live, a ticket without an approved picture address has nothing to save either.
+        if mode == "print-noimg" || ticket?.picture.isEmpty == true {
             session.say(L04Copy.noImageToSave)
             return
         }
@@ -979,6 +1004,10 @@ struct CityStampPage: View {
                 if result == .done {
                     session.succeed()
                     session.say(L04Copy.savedPhotos)
+                } else if L04PhotosAccess.refused {
+                    // 重试 can never work while Photos is refused: 需要相册权限 and 去设置.
+                    session.warn()
+                    askPhotos = true
                 } else {
                     session.warn()
                     session.say(L04Copy.saveFailed)
@@ -1131,7 +1160,8 @@ private struct ScratchCard: View {
 /// City-stamp camera geometry from the 12-20 reference (`.xcxn-cam`).
 private enum L04CityCam {
     static let window: CGFloat = 360
-    static let radius: CGFloat = 22
+    static let radius: CGFloat = 20
+    static let side: CGFloat = 14
     static let shutter: CGFloat = 62
     static let close: CGFloat = 32
 }
@@ -1142,5 +1172,21 @@ enum L04NoteLine {
     static func oneLine(_ text: String) -> String? {
         guard text.contains(where: \.isNewline) else { return nil }
         return String(text.filter { !$0.isNewline })
+    }
+
+    /// `RoamExperienceMath.validCaption`: at most 30 UTF-16 units; an emoji counts two or more.
+    static let serverLimit = 30
+
+    /// As many whole characters as fit into `limit` UTF-16 units.
+    static func fit(_ text: String, limit: Int) -> String {
+        guard text.utf16.count > limit else { return text }
+        var kept = ""
+        var used = 0
+        for character in text {
+            used += character.utf16.count
+            if used > limit { break }
+            kept.append(character)
+        }
+        return kept
     }
 }

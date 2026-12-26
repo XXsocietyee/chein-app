@@ -29,6 +29,7 @@ enum SupportRequestsPalette {
     /// `.tk` 20 pt corners, `.gl` 18 pt, `.chp` 26 pt capsule.
     static let ticketRadius: CGFloat = 20
     static let groupRadius: CGFloat = 18
+    static let chipHeight: CGFloat = 26
     /// `.st i` 24 pt step dot.
     static let stepDot: CGFloat = 24
     static let stepRail: CGFloat = 2

@@ -146,7 +146,7 @@ enum L04Data {
 
     static let goalPeriods: [(CheinCopy, String, String)] = [
         (L04Copy.thisWeek, "2026-12-11", "2026-12-14"),
-        (L04Copy.thisMonth, "2026-12-11", "2026-12-31"),
+        (L04Copy.thisMonth, "2026-12-11", "2027-01-01"),
         (L04Copy.thirtyDays, "2026-12-11", "2027-01-10")
     ]
 

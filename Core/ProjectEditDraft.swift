@@ -314,6 +314,11 @@ public enum ProjectEditValidation {
         guard let date = f.date(from: shape), f.string(from: date) == shape else { return nil }
         return shape
     }
+    /// QA-481: a published route stored without a category can change its other parts. A draft still needs one to be published.
+    static func keepsMissingCategory(_ draft: ProjectEditDraft, baseline: ProjectEditSnapshot?) -> Bool {
+        guard let baseline, baseline.topicID != nil, baseline.isServerDraft != true else { return false }
+        return baseline.draft.categoryIDs.isEmpty && draft.categoryIDs.isEmpty
+    }
     public static func issues(_ draft: ProjectEditDraft, scope: ProjectEditScope = .full, baseline: ProjectEditSnapshot? = nil) -> [ProjectEditIssue] {
         guard scope.allowsEditing, baseline?.scope.allowsEditing != false else {
             return [.init("editScope", "projectEdit.lockedFields")]
@@ -323,7 +328,7 @@ public enum ProjectEditValidation {
         need(!draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "name", "name")
         need(!draft.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "description", "description")
         need(!draft.imgUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "cover", "cover")
-        need(!draft.categoryIDs.isEmpty && draft.categoryIDs.allSatisfy { $0 > 0 }, "categories", "categories")
+        need(keepsMissingCategory(draft, baseline: baseline) || (!draft.categoryIDs.isEmpty && draft.categoryIDs.allSatisfy { $0 > 0 }), "categories", "categories")
         guard scope == .full else { return issues }
         let recruitmentCarryOver = ProjectChapterRecruitmentCarryOver.allows(draft, baseline: baseline)
         need(recruitmentCarryOver, "recruitmentCarryOver", "merchant")

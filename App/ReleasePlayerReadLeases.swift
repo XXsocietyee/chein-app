@@ -27,6 +27,8 @@ enum ReleasePlayerReadGrant {
     private var followListByContext: [String: ProfileFollowListApproval] = [:]
     private var memberRoleByContext: [String: MemberRoleInfoReadApproval] = [:]
     private var ownMediaByContext: [String: OwnMediaReadApproval] = [:]
+    /// The photos the current account's own list returned, with the time of that answer. One account at a time.
+    private var listedImages: (key: String, seen: [Int64: Date])?
     private var manualMapByContext: [String: ManualMapReadApproval] = [:]
     private var publicLayerByContext: [String: MapPublicLayerReadApproval] = [:]
     private var ownerDraftByContext: [String: OwnerDraftReadApproval] = [:]
@@ -104,6 +106,39 @@ enum ReleasePlayerReadGrant {
         ownMediaByContext[id] = issued
         return issued
     }
+
+    /// How long an id counts as "just returned" by the list, and how long one preview approval lives.
+    static let listedImageLife: TimeInterval = 900
+    static let ownMediaPreviewLife: TimeInterval = 300
+
+    /// Notes an answer of `GET api/media/asset/list`. A row newer than the page's oldest one that the page no longer holds
+    /// is gone from the list; so are all of them after an empty first page. Another account starts from nothing.
+    func noteOwnMediaListed(_ rows: [OwnMediaAsset], before cursor: Int64?, context: RuntimeDependencyContext, now: Date = Date()) {
+        guard ownAccount(context) else { listedImages = nil; return }
+        let id = key(context)
+        var seen = listedImages.flatMap { $0.key == id ? $0.seen : nil } ?? [:]
+        let oldest = rows.last?.id ?? 0
+        seen = seen.filter { entry in
+            let covered = entry.key >= oldest && (cursor.map { entry.key < $0 } ?? true)
+            return !covered && now.timeIntervalSince(entry.value) < Self.listedImageLife
+        }
+        for row in rows where row.mediaType == .image { seen[row.id] = now }
+        listedImages = (id, seen)
+    }
+
+    /// Owner decision 12-26: the owner's own preview of one listed photo (`GET api/media/asset/{id}/preview`), China only.
+    /// The hosts are the app's image host list; status and retry stay closed.
+    func ownMediaImagePreview(_ asset: OwnMediaAsset, context: RuntimeDependencyContext, viewerRevision: UInt64,
+                              now: Date = Date()) -> OwnMediaImagePreviewApproval? {
+        guard ownAccount(context), asset.mediaType == .image, let listed = listedImages, listed.key == key(context),
+              let seen = listed.seen[asset.id], now.timeIntervalSince(seen) < Self.listedImageLife else { return nil }
+        let origins = RetainedImageOrigin.configured(apiBase: context.baseURL,
+            extra: Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String)
+        return try? OwnMediaImagePreviewApproval(context: context, viewerRevision: viewerRevision, assetID: asset.id,
+                                                 approvedOrigins: origins, expiresAt: now.addingTimeInterval(Self.ownMediaPreviewLife))
+    }
+
+    func forgetOwnMediaListed() { listedImages = nil }
 
     func manualMap(_ context: RuntimeDependencyContext) -> ManualMapReadApproval? {
         guard context.market == .china, context.session.accountID > 0,

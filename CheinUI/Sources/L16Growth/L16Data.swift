@@ -39,6 +39,11 @@ struct L16Report: Identifiable {
     let desc: CheinCopy?
     /// The list's short form (`report-list`: date only, 12月12日 前出结论); nil leaves the part away.
     var due: CheinCopy? = nil
+
+    /// 帖文举报 · 骚扰或人身攻击; the target alone when the server's reason has no words here.
+    func heading(_ lang: CheinLang) -> String {
+        [target.text(lang), reason.text(lang)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 struct L16AppealItem: Identifiable {
@@ -117,8 +122,8 @@ enum L16Library {
 
     static let reports: [L16Report] = [
         L16Report(id: "r9", target: CheinCopy(zh: "帖文举报", en: "Post report"), reason: CheinCopy(zh: "欺诈或虚假信息", en: "Fraud or false information"), stage: CheinCopy(zh: "已处理", en: "Handled"), tone: .success, hint: CheinCopy(zh: "平台已给出处理结论", en: "The platform has made a decision"), created: "2026-12-02 21:14", eta: nil, decided: true, appealable: true, decision: CheinCopy(zh: "经核实，该帖文含有误导性付款信息，已删除并对发布者限制发帖 7 天。", en: "After verification, this post contained misleading payment information; it has been deleted and the poster is restricted from posting for 7 days."), desc: CheinCopy(zh: "帖子里让大家私下转账报名，说是官方活动。", en: "The post asks everyone to transfer money privately to sign up, claiming it's an official event.")),
-        L16Report(id: "r8", target: CheinCopy(zh: "用户举报", en: "User report"), reason: CheinCopy(zh: "骚扰或人身攻击", en: "Harassment or personal attacks"), stage: CheinCopy(zh: "调查中", en: "Under investigation"), tone: .warning, hint: CheinCopy(zh: "平台正在调查相关事实", en: "The platform is investigating the facts"), created: "2026-12-08 10:02", eta: CheinCopy(zh: "预计 12月12日 18:00 前给出结论", en: "Decision expected by Dec 12, 18:00"), decided: false, appealable: false, decision: nil, desc: CheinCopy(zh: "在频道里反复私信辱骂。", en: "Repeatedly sending abusive private messages in a channel."), due: L16ReportDate.due("2026-12-12 18:00")),
-        L16Report(id: "r7", target: CheinCopy(zh: "活动举报", en: "Event report"), reason: CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), stage: CheinCopy(zh: "已受理", en: "Accepted"), tone: .accent, hint: CheinCopy(zh: "平台已受理，等待调查", en: "Platform accepted; awaiting investigation"), created: "2026-12-10 08:40", eta: CheinCopy(zh: "预计 12月13日 12:00 前给出结论", en: "Decision expected by Dec 13, 12:00"), decided: false, appealable: false, decision: nil, desc: CheinCopy(zh: "路线经过施工路段，没有任何提示。", en: "The route passes a construction zone with no warning."), due: L16ReportDate.due("2026-12-13 12:00")),
+        L16Report(id: "r8", target: CheinCopy(zh: "用户举报", en: "User report"), reason: CheinCopy(zh: "骚扰或人身攻击", en: "Harassment or personal attacks"), stage: CheinCopy(zh: "调查中", en: "Under investigation"), tone: .warning, hint: CheinCopy(zh: "平台正在调查相关事实", en: "The platform is investigating the facts"), created: "2026-12-08 10:02", eta: CheinCopy(zh: "12月12日 18:00 前给出结论", en: "Decision due Dec 12, 18:00"), decided: false, appealable: false, decision: nil, desc: CheinCopy(zh: "在频道里反复私信辱骂。", en: "Repeatedly sending abusive private messages in a channel."), due: L16ReportDate.due("2026-12-12 18:00")),
+        L16Report(id: "r7", target: CheinCopy(zh: "活动举报", en: "Event report"), reason: CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), stage: CheinCopy(zh: "已受理", en: "Accepted"), tone: .accent, hint: CheinCopy(zh: "平台已受理，等待调查", en: "Platform accepted; awaiting investigation"), created: "2026-12-10 08:40", eta: CheinCopy(zh: "12月13日 12:00 前给出结论", en: "Decision due Dec 13, 12:00"), decided: false, appealable: false, decision: nil, desc: CheinCopy(zh: "路线经过施工路段，没有任何提示。", en: "The route passes a construction zone with no warning."), due: L16ReportDate.due("2026-12-13 12:00")),
         L16Report(id: "r6", target: CheinCopy(zh: "俱乐部举报", en: "Club report"), reason: CheinCopy(zh: "其他", en: "Other"), stage: CheinCopy(zh: "已关闭", en: "Closed"), tone: .secondary, hint: CheinCopy(zh: "本次举报已关闭", en: "This report is closed"), created: "2026-11-21 16:30", eta: nil, decided: true, appealable: false, decision: CheinCopy(zh: "举报内容与平台规则无关，已关闭。", en: "The report doesn't involve platform rules, so it was closed."), desc: CheinCopy(zh: "俱乐部名称与我的俱乐部重名。", en: "The club name matches one of my clubs.")),
     ]
 

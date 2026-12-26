@@ -30,7 +30,7 @@ public enum L03RoamLive {
             ]
         ),
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
-        CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes"]),
+        CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes", "live", "live-one-stop"]),
         // ui-1 place-card (proto ui1-place-card/place-card.js + zz-visitors.js): the 地点卡 sheet. Without a place in the
         // params only a Debug build in CheinHost / previews shows the sample (PlaceCardSamples). `missing`: no place came
         // with the link, the sheet the live app shows then (native behaviour 2).
@@ -49,6 +49,8 @@ public enum L03RoamLive {
         // `<page>@live`: the live page with scripted answers (PAGE-STANDARD "Pictures for 27"); never in Release.
         if state == "live" || state == "live-route" {
             L03LiveSampleRoot(pageID: id, params: params, route: state == "live-route")
+        } else if id == "official-route", state == "live-one-stop" {
+            L03LiveSampleRoot(pageID: id, params: params, oneStop: true)
         } else if L03LiveCaptureSample.handles(id, state) {
             L03LiveCaptureRoot(state: state)
         } else {

@@ -661,7 +661,7 @@ struct FriendProfileView: View {
                 ForEach(Array(badges.enumerated()), id: \.offset) { _, badge in
                     Button {
                         sheetOn = false
-                        session.go(CheinLink.to("badge-3d"), context: ["n": badge.0.zh], outcome: CheinCopy(zh: "已打开徽章「\(badge.0.zh)」", en: "Opened badge “\(badge.0.en)”"))
+                        session.go(CheinLink.to("badge-3d"), context: ["n": badge.0.zh])
                     } label: {
                         VStack(spacing: CheinRadius.xs - 2) {
                             Image(systemName: "medal")
@@ -849,6 +849,8 @@ struct BlockedUsersView: View {
     @State private var liveRows: [L06PeopleBlocked]?
     @State private var liveFailed: String?
     @State private var deviceOnly = false
+    /// Live rows whose 移出 waits for the server: a second tap sends no second unblock.
+    @State private var removing: Set<String> = []
 
     private var book: L06PeopleBook { .shared }
 
@@ -858,7 +860,10 @@ struct BlockedUsersView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if liveFailed == "signed-out" {
-                        L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
+                        L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"),
+                                       actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+                            session.go(CheinLink.to("login"))
+                        }
                     } else if liveFailed != nil {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单加载失败", en: "Couldn't load blocked list"),
                                        detail: L06StateCopy.network,
@@ -868,6 +873,7 @@ struct BlockedUsersView: View {
                     } else if CheinSafety.data != nil && liveRows == nil {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                            .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
                     } else if state == "empty" || people.isEmpty {
                         L06PeopleEmpty(
                             icon: "lock",
@@ -955,14 +961,15 @@ struct BlockedUsersView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L06ChannelViewsPressStyle())
+                .disabled(removing.contains(person.id))
                 .accessibilityLabel(Text(CheinCopy(zh: "把 \(person.name.zh) 移出黑名单", en: "Remove \(person.name.en) from blocked list").text(lang)))
             }
             .padding(.leading, CheinSpace.side + 2)
             .padding(.trailing, CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(person.name.text(lang)))
+            // One element per row: name and 已拉黑 are read together, 移出 stays its action.
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -970,11 +977,15 @@ struct BlockedUsersView: View {
     private func remove(_ person: L06PeopleBlocked, at index: Int) {
         if let safety = CheinSafety.data {
             guard person.id.hasPrefix("m"), let memberID = Int(person.id.dropFirst()) else { return }
+            guard removing.insert(person.id).inserted else { return }
             Task { @MainActor in
                 let result = await safety.unblock(memberID: memberID)
+                defer { removing.remove(person.id) }
                 guard result == .done else {
                     let text = CheinSafety.failureText(result)
                     session.toast(text.zh, text.en, haptic: .warning)
+                    // No answer: the list read settles the row by its receipt, it is never shown as done or failed.
+                    if result == .unconfirmed { await loadLive(pulled: true) }
                     return
                 }
                 withAnimation(CheinMotion.push) { liveRows?.removeAll { $0.id == person.id } }

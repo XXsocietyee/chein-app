@@ -2,7 +2,7 @@ import Foundation
 import CheinRoute
 
 // Live data for the L16Growth pages (badges, growth, leaderboard, video-bounty, report-list, report-detail,
-// complaint, appeal, invite). The app registers `L16GrowthLive` (App/CheinDataL16GrowthLive.swift); previews,
+// complaint, appeal, invite, character). The app registers `L16GrowthLive` (App/CheinDataL16GrowthLive.swift); previews,
 // CheinHost and tests resolve nothing and keep the prototype sample data.
 //
 // Value types carry plain strings and raw keys only (no CheinCopy, no Core types); the pages map them to copy.
@@ -115,8 +115,65 @@ public struct L16LiveInvitePage: Sendable, Equatable {
     public let hasMore: Bool
     /// False while the reward ledger could not be fully read (page `pending-sync`).
     public let rewardsReady: Bool
-    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool) {
+    /// People and points of the whole reward ledger, not only of the invitees read so far; nil while it is not ready.
+    public let paidCount: Int?
+    public let paidPoints: String?
+    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool,
+                paidCount: Int? = nil, paidPoints: String? = nil) {
         self.invitees = invitees; self.total = total; self.hasMore = hasMore; self.rewardsReady = rewardsReady
+        self.paidCount = paidCount; self.paidPoints = paidPoints
+    }
+}
+
+// MARK: character
+
+public struct L16LiveCharacterAttribute: Sendable, Equatable {
+    public let key: String
+    public let label: String
+    public let value: Int
+    public let min: Int
+    public let max: Int
+    /// "stars", "bar" or "number"; another word is drawn as a bar.
+    public let kind: String
+    /// Kept across the runs of its theme; else it starts again with every run.
+    public let kept: Bool
+    public init(key: String, label: String, value: Int, min: Int, max: Int, kind: String, kept: Bool) {
+        self.key = key; self.label = label; self.value = value; self.min = min; self.max = max
+        self.kind = kind; self.kept = kept
+    }
+}
+
+/// Momentum (without a label) or one clock of the run.
+public struct L16LiveCharacterMeter: Sendable, Equatable {
+    public let label: String?
+    public let value: Int
+    public let total: Int
+    public init(label: String?, value: Int, total: Int) { self.label = label; self.value = value; self.total = total }
+}
+
+public struct L16LiveCharacterTrait: Sendable, Equatable {
+    public let label: String
+    public let about: String?
+    /// 本局特质 (only this run); else 侧面.
+    public let run: Bool
+    public init(label: String, about: String?, run: Bool) { self.label = label; self.about = about; self.run = run }
+}
+
+/// The player's role card of one theme (`api/play/character`).
+public struct L16LiveCharacter: Sendable, Equatable {
+    /// The theme's name; nil when it could not be read (the page then leaves the line away).
+    public let topicName: String?
+    /// False: the theme's starting card, none was made for this player yet.
+    public let created: Bool
+    public let running: Bool
+    public let attributes: [L16LiveCharacterAttribute]
+    public let momentum: L16LiveCharacterMeter?
+    public let clocks: [L16LiveCharacterMeter]
+    public let traits: [L16LiveCharacterTrait]
+    public init(topicName: String?, created: Bool, running: Bool, attributes: [L16LiveCharacterAttribute],
+                momentum: L16LiveCharacterMeter?, clocks: [L16LiveCharacterMeter], traits: [L16LiveCharacterTrait]) {
+        self.topicName = topicName; self.created = created; self.running = running; self.attributes = attributes
+        self.momentum = momentum; self.clocks = clocks; self.traits = traits
     }
 }
 
@@ -144,8 +201,14 @@ public struct L16LiveReport: Sendable, Equatable {
     public let decision: String?
     public let description: String?
     public let timeline: [L16LiveReportEvent]
+    /// The server's stage allows an appeal of the decision, and this session can send one.
+    public let appealable: Bool
+    /// An appeal was sent and its answer never came: only the same one may go out again.
+    public let appealUnconfirmed: Bool
     public init(id: String, targetKey: String, reason: String?, stageKey: String, created: String?, eta: String?,
-                decided: Bool, decision: String?, description: String?, timeline: [L16LiveReportEvent]) {
+                decided: Bool, decision: String?, description: String?, timeline: [L16LiveReportEvent],
+                appealable: Bool = false, appealUnconfirmed: Bool = false) {
+        self.appealable = appealable; self.appealUnconfirmed = appealUnconfirmed
         self.id = id; self.targetKey = targetKey; self.reason = reason; self.stageKey = stageKey; self.created = created
         self.eta = eta; self.decided = decided; self.decision = decision; self.description = description; self.timeline = timeline
     }
@@ -259,8 +322,14 @@ public struct L16LiveBounties: Sendable, Equatable {
     func leaderboard(total: Bool, experience: Bool) async -> CheinLoad<L16LiveBoard>
     func badgeWall() async -> CheinLoad<L16LiveBadgeWall>
     func invites(page: Int) async -> CheinLoad<L16LiveInvitePage>
+    /// The role card of one theme. Besides "signed-out", "no-permission" and "not-open" a failure can name the page's
+    /// other states: "missing-param", "session-changed", "unavailable", "upgrade".
+    func character(topicID: String) async -> CheinLoad<L16LiveCharacter>
     func reports() async -> CheinLoad<[L16LiveReport]>
     func report(id: String) async -> CheinLoad<L16LiveReport>
+    /// Appeals the decision of one report. `.pending`: the answer never came; the next call for this report sends the
+    /// same appeal (its key and its words) again, never a second one.
+    func appealReport(id: String, reason: String) async -> L16LiveWrite
     func appeals() async -> CheinLoad<L16LiveAppeals>
     func complaintTopics() async -> CheinLoad<[L16LiveComplaintTopic]>
     func complaintHistory() async -> CheinLoad<[L16LiveComplaint]>
@@ -274,16 +343,19 @@ public struct L16LiveBounties: Sendable, Equatable {
     /// Appeal a refused entry with the player's note (required, at most 140 characters).
     func appealBounty(id: String, note: String) async -> L16LiveWrite
     /// QA-164: the signed-in player's public invite link (MP myinvite shares `/pages/index/index?inviter=<userId>`);
-    /// nil while signed out or without a share base, which hides 复制链接.
+    /// nil while signed out or without a share base, which hides the share button of 邀请记录.
     var inviteLink: String? { get }
     /// True for a player of the US market (the app's `UserMarketMemory.legalDocumentMarket`, as for the legal
     /// documents): the complaint's contact field asks for an e-mail address instead of 手机号/微信.
     var contactIsEmail: Bool { get }
+    /// False when this account cannot read its reports (`report-list` would only say 暂未开放): no button leads there.
+    var reportHistoryOpen: Bool { get }
 }
 
 extension L16GrowthData {
     public var inviteLink: String? { nil }
     public var contactIsEmail: Bool { false }
+    public var reportHistoryOpen: Bool { true }
 }
 
 @MainActor enum L16Live {

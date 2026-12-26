@@ -88,9 +88,44 @@ struct L05AlbPin: View {
     }
 }
 
+/// A tall sheet of the approved HTML: Close leading, the title large under it, the content scrolling below.
+struct L05AlbTallSheet<Content: View>: View {
+    let title: CheinCopy
+    @ViewBuilder var content: () -> Content
+    @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinSheetRoot {
+            content()
+                .background(CheinColor.sheet.ignoresSafeArea())
+                .navigationTitle(title.text(lang))
+                .l05TitleMode(large: true)
+                .toolbar { L05SheetToolbar(dismiss: dismissSheet, lang: lang) }
+        }
+    }
+}
+
+extension View {
+    /// The one button of a tall sheet: it stands at the sheet's lower edge, the content scrolls above it.
+    func l05AlbSheetFoot<Foot: View>(@ViewBuilder _ foot: () -> Foot) -> some View {
+        let bar = foot()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.sheet.ignoresSafeArea())
+        return safeAreaInset(edge: .bottom, spacing: 0) { bar }
+    }
+}
+
 /// `.bw-fill`: vertically centred (min-height 62 % of the viewport) 17 pt semibold line and one white full-width button.
 struct L05AlbFill: View {
+    /// 62 % of the screen as a share of the page's own scroll area: under the bar alone, and under the album head too.
+    static let underBar: CGFloat = 0.75
+    static let underHead: CGFloat = 0.92
+
     let title: CheinCopy
+    var share: CGFloat = Self.underHead
     var actionTitle: CheinCopy? = nil
     var busy: Bool = false
     var action: (() -> Void)? = nil
@@ -109,7 +144,7 @@ struct L05AlbFill: View {
         }
         .padding(CheinSpace.titleToContent)
         .frame(maxWidth: .infinity)
-        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.62 }
+        .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * share }
     }
 }
 
@@ -141,7 +176,8 @@ struct L05AlbArt: View {
                         L05AlbPillButton(title: actionTitle, action: action)
                     }
                 }
-                .padding(.top, CheinRadius.s + 2)
+                // `.xcx-art` ends 8 pt under its line, the button starts 14 pt below that.
+                .padding(.top, CheinRadius.s + 2 + CheinRadius.xs)
             }
         }
         .frame(maxWidth: .infinity)

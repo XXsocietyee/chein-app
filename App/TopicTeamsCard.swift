@@ -27,9 +27,14 @@ extension EnvironmentValues {
     @Environment(\.topicTeamsSource) private var source
     @State private var teams: [NearbyTeam] = []
     @State private var loadedTopic: Int?
+    /// QA-1226 F21: the topic whose first read has ended (teams, none, or a failed read).
+    @State private var readTopic: Int?
 
     private var rows: [NearbyTeam] { loadedTopic == topic.id ? Array(teams.prefix(5)) : [] }
     private var canOpen: Bool { topic.isSignUp && topic.productType == 1 && source != nil }
+    /// A lifecycle modifier on an empty group never fires: until the first read ends, an invisible line keeps the
+    /// group drawn so `.task` runs. Afterwards no team (or no read) hides the whole block, as before.
+    private var waiting: Bool { source != nil && readTopic != topic.id }
 
     var body: some View {
         Group {
@@ -43,6 +48,10 @@ extension EnvironmentValues {
                         card.accessibilityElement(children: .combine).accessibilityIdentifier("topic.teams.card")
                     }
                 }
+            } else if waiting {
+                Color.clear
+                    .frame(height: 0)
+                    .accessibilityHidden(true)
             }
         }
         .task(id: topic.id) { await load() }
@@ -104,8 +113,8 @@ extension EnvironmentValues {
     private func startText(_ team: NearbyTeam) -> String {
         let china = TimeZone(identifier: "Asia/Shanghai") ?? .current
         guard let date = team.startDate?.date(timeZone: china) else { return "" }
-        let style = Date.FormatStyle(locale: locale, timeZone: CheinZone.fixed(CheinZone.place(nil))).month(.defaultDigits).day().hour().minute()
-        return date.formatted(style)
+        let style = Date.FormatStyle(locale: locale, timeZone: PlaceTimeLive.teamZone(topic) ?? CheinZone.fixed(CheinZone.place(nil))).month(.defaultDigits).day().hour().minute()
+        return date.formatted(style) + PlaceTimeLive.teamSuffix(topic, at: date)
     }
 
     /// MP `openTeamLobby` scope: 主题名 · 那一场的开始时间 场 (topic name only when the team has no start time).
@@ -118,15 +127,19 @@ extension EnvironmentValues {
 
     private func load() async {
         teams = []; loadedTopic = nil
-        guard let source else { return }
+        let captured = topic.id
+        guard let source else { readTopic = captured; return }
         let point = topic.chapters.lazy.flatMap(\.nodes).first { node in
             guard let lat = node.latitude, let lng = node.longitude else { return false }
             return lat.isFinite && lng.isFinite && (lat != 0 || lng != 0)
         }
-        guard let latitude = point?.latitude, let longitude = point?.longitude else { return }
-        let captured = topic.id
-        guard let result = await source.read(latitude, longitude), !Task.isCancelled, captured == topic.id else { return }
-        teams = result.filter { $0.topicID == captured }
-        loadedTopic = captured
+        guard let latitude = point?.latitude, let longitude = point?.longitude else { readTopic = captured; return }
+        let result: [NearbyTeam]? = await source.read(latitude, longitude)
+        guard !Task.isCancelled, captured == topic.id else { return }
+        if let result {
+            teams = result.filter { $0.topicID == captured }
+            loadedTopic = captured
+        }
+        readTopic = captured
     }
 }

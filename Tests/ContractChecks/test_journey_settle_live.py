@@ -110,7 +110,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('busy: issuing) { share() }', page)
         self.assertIn('guard Self.shareStillWanted(', page)
         # No endless loading when the run cannot be opened.
-        self.assertIn('return openedEpoch == nil ? .loading : .failed', page)
+        self.assertIn('return openedEpoch == nil ? .loading : .unavailable', page)
         # English: results, never a checkout; place endings.
         for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySettle.swift', 'CheinUI/Sources/L05Journey/JourneyReport.swift'):
             body = code(path)
@@ -132,7 +132,37 @@ class JourneySettleLiveTests(unittest.TestCase):
         # The story card always has its line.
         self.assertIn('L05Text(copy: Self.storyText(content)', page)
 
-    def test_pull_to_refresh_only_on_the_board(self):
+    def test_a_build_without_the_read_offers_no_retry(self):
+        self.assertIn('var l05ReadsRuns: Bool { journeySource() != nil }', code(ADAPTER))
+        box = code('CheinUI/Sources/L05Journey/Chrome.swift').split('struct L05Unavailable: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('此页面暂不可用', box)
+        self.assertNotIn('action', box)
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySeatsLive.swift', 'CheinUI/Sources/L05Journey/JourneyPromo.swift',
+                     'CheinUI/Sources/L05Journey/JourneyXmas.swift'):
+            self.assertIn('L05Unavailable()', code(path), path)
+        # The report and the earnings say it before they ask for a sign-in.
+        report = code('CheinUI/Sources/L05Journey/JourneyReport.swift').split('private func loadLive() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(report.index('L05JourneyLive.runsClosed'), report.index('provider.journeyReportAccount else {'))
+        promo = code('CheinUI/Sources/L05Journey/JourneyPromo.swift').split('private func load() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(promo.index('L05JourneyLive.runsClosed'), promo.index('l05IsSignedIn'))
+
+    def test_an_unfinished_run_is_read_again(self):
+        page = code(PAGE)
+        self.assertIn('L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() }', page)
+        back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
+        self.assertIn('if live == .notFinished { Task { await refreshResult() } }', back)
+        # A read again that fails keeps the page and says so once; it never becomes the error page.
+        self.assertIn('return Self.shown(run.l05Live, unfinished: unfinished)', page)
+        again = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('刷新失败，请重试', again)
+        self.assertLess(again.index('!Task.isCancelled, unfinished'), again.index('刷新失败'))
+        self.assertIn('unfinished = false', page.split('private func open(epoch: Int) {', 1)[1].split('\n    }', 1)[0])
+        # Never a second read beside one on its way.
+        pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        # Also after a pull that failed: the page still shows 这一局还没结束 and can be pulled once more.
+        self.assertIn('if run.l05Live != .loading { run.l05Load() }', pull)
+
+    def test_pull_to_refresh_only_on_the_board_and_an_unfinished_run(self):
         page = code(PAGE)
         self.assertEqual(page.count('.refreshable'), 1)
         self.assertIn('L05SettleRankRefresh(on: step == .rank)', page)
@@ -145,6 +175,23 @@ class JourneySettleLiveTests(unittest.TestCase):
         states = set(read('CheinUI/Sources/L05Journey/host-states.txt').split())
         for state in ('live', 'live-rank', 'live-share', 'live-rate-failed', 'live-signed-out'):
             self.assertIn('journey-settle@' + state, states)
+
+    def test_a_refused_photo_access_names_settings(self):
+        page = code(PAGE)
+        self.assertIn(': CheinPhotoSave.denied', page)
+        self.assertNotIn('保存失败，请重试', page)
+
+    def test_largest_text_stays_in_the_tabs_and_the_story_card(self):
+        kit = code('CheinUI/Sources/L05Journey/ReportSettleKit.swift')
+        tabs = kit.split('struct L05RptTabs: View {', 1)[1].split('\n}\n', 1)[0]
+        # The kit's segmented control: at the largest text whole labels, scrolling sideways when they do not fit.
+        self.assertIn('CheinPaperSegmented(titles.map { $0.text(lang) }, selection: $index)', tabs)
+        control = code('CheinUI/Sources/CheinDesign/CheinPaper.swift').split('public struct CheinPaperSegmented: View {', 1)[1]
+        self.assertIn('ViewThatFits(in: .horizontal)', control.split('\n}\n', 1)[0])
+        ticket = code(PAGE).split('private var postTicket: some View {', 1)[1].split('static func storyText', 1)[0]
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', ticket)
+        story = code(PAGE).split('private var storyTicket: some View {', 1)[1]
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', story)
 
     def test_the_stub_row_has_a_tile_without_a_cover(self):
         page = read(PAGE)

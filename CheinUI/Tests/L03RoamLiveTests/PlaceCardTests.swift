@@ -119,3 +119,10 @@ import Testing
 
     #expect(PlaceCardMarks.layout(pin: c, line: [], cameraTick: 0, size: size).line.isEmpty)
 }
+
+@Test func placeCardMovesALongNameUnderTheBar() {
+    #expect(!PlaceCardTitle.wraps("永嘉路红砖街角", "集合点 · 上海徐汇"))
+    #expect(!PlaceCardTitle.wraps("Riverside Coffee", nil))
+    #expect(PlaceCardTitle.wraps("上海市虹口区北外滩滨江步道观景平台", nil))
+    #expect(PlaceCardTitle.wraps("The Old Waterfront Warehouse Bookshop", nil))
+}

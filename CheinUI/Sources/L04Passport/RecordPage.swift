@@ -113,8 +113,7 @@ struct RecordPage: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case "loading":
-            status(L04Copy.readingThis)
-            skeletonBars
+            L04RecordLoading()
         case "shared-loading":
             status(L04Copy.openingShared)
             detailSkeleton
@@ -127,7 +126,7 @@ struct RecordPage: View {
                 recover()
             }
         case "missing-param":
-            L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+            L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                 session.pop()
             }
         case "notfound":
@@ -157,21 +156,23 @@ struct RecordPage: View {
                 ], size: 30, columns: 3)
                 .padding(.top, 24)
                 CheinPaperGroupTitle(L04Copy.placesLit.text(lang))
-                L04SealList {
-                    if litPlaces.isEmpty {
-                        L04SealRow(lead: .none, title: L04Copy.noNewPlaces.text(lang))
-                    }
-                    ForEach(Array(litPlaces.enumerated()), id: \.element.id) { index, place in
-                        placeRow(place, divider: index > 0)
+                if litPlaces.isEmpty {
+                    L04SealNote(text: L04Copy.noNewPlaces.text(lang))
+                } else {
+                    L04SealList {
+                        ForEach(Array(litPlaces.enumerated()), id: \.element.id) { index, place in
+                            placeRow(place, divider: index > 0)
+                        }
                     }
                 }
                 CheinPaperGroupTitle(L04Copy.rewardsUnlocked.text(lang))
-                L04SealList {
-                    if medals.isEmpty {
-                        L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
-                    }
-                    ForEach(Array(medals.enumerated()), id: \.element.zh) { index, medal in
-                        rewardRow(medal, divider: index > 0)
+                if medals.isEmpty {
+                    L04SealNote(text: L04Copy.noNewRewards.text(lang))
+                } else {
+                    L04SealList {
+                        ForEach(Array(medals.enumerated()), id: \.element.zh) { index, medal in
+                            rewardRow(medal, divider: index > 0)
+                        }
                     }
                 }
             }
@@ -213,7 +214,7 @@ struct RecordPage: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .overlay(alignment: .bottomTrailing) {
             Button { toggleReplay() } label: {
                 HStack(spacing: 6) {
@@ -258,7 +259,7 @@ struct RecordPage: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 30)
         .padding(.horizontal, 16)
-        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .padding(.horizontal, CheinPaperMetric.side)
     }
 
@@ -298,18 +299,6 @@ struct RecordPage: View {
             session.selectPlace(place.id)
             session.open(CheinLink.to("poi-detail"), params: ["id": place.id])
         }
-    }
-
-    private var skeletonBars: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            ForEach(0..<3, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.m)
-                    .fill(CheinColor.surface)
-                    .frame(height: CheinSpace.titleToContent + CheinSpace.side + CheinRadius.xs)
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .l04Shimmer()
     }
 
     private var detailSkeleton: some View {

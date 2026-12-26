@@ -29,7 +29,29 @@ public struct OrderCancellationObservation: Decodable, Equatable {
     /// Existing per-order counts. NULL means unconfirmed and is never read as zero returned.
     public let pointsUsed: Int?
     public let pointsReturned: Int?
+    /// Server `cashRefundAmount` (yuan) of this cancel-refund. NULL (manual review, unconfirmed) stays nil and is never
+    /// shown as a figure; an odd value is nil too and never fails the answer.
+    public let cashRefundAmount: Decimal?
+    /// Server `manualRefundCaseStatus` of the player's own case (`readPlayerManualRefundCase`), e.g. NO_REFUND. Nil when
+    /// not sent or not text.
+    public let manualRefundCaseStatus: String?
     /// No Boolean success aggregate. Three independent server dimensions stay independent.
+    enum CodingKeys: String, CodingKey {
+        case registrationId, cancellationStatus, cashRefundStatus, pointsRefundStatus, pointsUsed, pointsReturned, cashRefundAmount
+        case manualRefundCaseStatus
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        registrationId = try c.decodeIfPresent(Int.self, forKey: .registrationId)
+        cancellationStatus = try c.decodeIfPresent(String.self, forKey: .cancellationStatus)
+        cashRefundStatus = try c.decodeIfPresent(String.self, forKey: .cashRefundStatus)
+        pointsRefundStatus = try c.decodeIfPresent(String.self, forKey: .pointsRefundStatus)
+        pointsUsed = try c.decodeIfPresent(Int.self, forKey: .pointsUsed)
+        pointsReturned = try c.decodeIfPresent(Int.self, forKey: .pointsReturned)
+        let cash: Decimal? = (try? c.decodeIfPresent(Decimal.self, forKey: .cashRefundAmount)) ?? nil
+        cashRefundAmount = cash.flatMap { $0.isNaN || $0 < 0 ? nil : $0 }
+        manualRefundCaseStatus = (try? c.decodeIfPresent(String.self, forKey: .manualRefundCaseStatus)) ?? nil
+    }
 }
 /// MP utils/cancellation-feedback.js: with the server's cancellation facts present, the player reads the server's
 /// own `msg` sentence; otherwise 取消请求已受理，请刷新订单查看结果. Raw status codes are never shown.
@@ -130,9 +152,13 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     private var recordScopes: [AttemptKey: UUID] = [:]
     // An unreadable journal keeps one stable unknown marker per order, never a fresh identity.
     private var unreadableJournalIDs: [AttemptKey: UUID] = [:]
+    // Locks the server answered with a refusal whose read-back could not free them yet (QA-534).
+    /// Orders whose request the server refused in this launch, with the detail the player had reviewed.
+    private var refusedReviews: [AttemptKey: OrderLifecycleDetail] = [:]
     private var loading = false
     private var storedIssue: OrderLifecycleCoordinatorIssue?
     private var storedServerMessage: String?
+    private var storedRefusal = false
     #if DEBUG
     private var fixtureSimulator: (any OrderLifecycleFixtureSimulating)?
     #endif
@@ -154,6 +180,9 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     public var review: OrderLifecycleReview? { visibleScope == reader.scope ? storedReview : nil }
     public var issue: OrderLifecycleCoordinatorIssue? { visibleScope == reader.scope ? storedIssue : nil }
     public var serverMessage: String? { visibleScope == reader.scope ? storedServerMessage : nil }
+    /// The server answered the last confirmed cancel or refund with a refusal (HTTP 200, another code), with or without
+    /// a sentence. It says nothing about the lock: a refused refund stays locked. False when no answer came.
+    public var wasRefusedByServer: Bool { visibleScope == reader.scope && storedRefusal }
     public var isLoading: Bool { visibleScope == reader.scope && loading }
     private func currentProduction() -> OrderLifecycleProductionDispatcher? {
         guard let dispatcher = production(), dispatcher.matchesReader(reader) else { return nil }
@@ -219,15 +248,31 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
             guard stamp == generation, captured == reader.scope, !Task.isCancelled else { return }
             guard detail.id == id else { throw APIError.malformedResponse }
             storedDetail = detail; loadedAt = now()
+            await releaseUntouchedLock(orderID: id)
         } catch {
             guard stamp == generation, captured == reader.scope, !Task.isCancelled else { return }
             storedIssue = OrderLifecycleCoordinatorIssue(error)
             if let failure = error as? OrderLifecycleFailure, case .response(_, let message) = failure { storedServerMessage = message }
         }
     }
+    /// QA-534: an order this phone keeps locked from a refusal or an earlier launch is read once more by the
+    /// dispatcher; it frees the lock only when that read shows nothing happened. A request of this launch that got
+    /// no answer keeps its lock, and so does any failed read.
+    private func releaseUntouchedLock(orderID: Int) async {
+        guard let accountID = reader.accountID, let dispatcher = currentProduction(), dispatcher.isCurrent else { return }
+        let key = AttemptKey(accountID: accountID, orderID: orderID, replayContext: reader.replayContext)
+        let reviewed: OrderLifecycleDetail? = refusedReviews[key]
+        let refused = reviewed != nil
+        guard records[key] == nil || refused else { return }
+        guard (try? dispatcher.pending(orderID: orderID)) != nil else { return }
+        let freed = await dispatcher.releaseUntouched(orderID: orderID, refused: refused, reviewed: reviewed)
+        guard freed else { return }
+        records.removeValue(forKey: key); recordScopes.removeValue(forKey: key)
+        unreadableJournalIDs.removeValue(forKey: key); refusedReviews.removeValue(forKey: key)
+    }
     /// Reviews are local only. They are not a server cancellation/refund quote.
     public func prepare(_ action: OrderLifecycleAction, orderID: Int) {
-        storedReview = nil; storedIssue = nil; storedServerMessage = nil
+        storedReview = nil; storedIssue = nil; storedServerMessage = nil; storedRefusal = false
         guard let accountID = reader.accountID else { storedIssue = .login; return }
         guard let detail, detail.id == orderID, let loadedAt, now().timeIntervalSince(loadedAt) >= 0,
               now().timeIntervalSince(loadedAt) < 60 else { storedIssue = .stale; return }
@@ -307,12 +352,20 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
                 isWaitingForPaymentProvider = false
                 // Preflight failures can be reviewed again only if no durable reservation exists.
                 // After a reservation every failure is unknown and keeps the order locked.
+                var refused = false
+                if let failure = error as? OrderLifecycleFailure, case .response = failure { refused = true }
                 do {
                     if let pending = try dispatcher.capturedReservation(for: review) {
                         records[key] = .outcomeUnknown(localAttemptID: pending.attemptID)
-                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key) }
+                        if refused { refusedReviews[key] = review.detail }
+                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key); refusedReviews.removeValue(forKey: key) }
                 } catch { records[key] = .outcomeUnknown(localAttemptID: review.localAttemptID) }
-                if stamp == generation { storedIssue = OrderLifecycleCoordinatorIssue(error) }
+                if stamp == generation {
+                    storedIssue = OrderLifecycleCoordinatorIssue(error)
+                    // Keep the server's own refusal sentence for the page, as `load` does.
+                    if let failure = error as? OrderLifecycleFailure, case .response(_, let message) = failure { storedServerMessage = message }
+                    if let failure = error as? OrderLifecycleFailure, case .response = failure { storedRefusal = true }
+                }
             }
             return
         }
@@ -361,6 +414,6 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
         for (key, value) in records {
             if case .submitted(let id) = value { records[key] = .outcomeUnknown(localAttemptID: id) }
         }
-        storedDetail = nil; storedReview = nil; storedIssue = nil; storedServerMessage = nil; loadedAt = nil; visibleScope = nil; loading = false
+        storedDetail = nil; storedReview = nil; storedIssue = nil; storedServerMessage = nil; storedRefusal = false; loadedAt = nil; visibleScope = nil; loading = false
     }
 }

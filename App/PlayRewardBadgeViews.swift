@@ -12,8 +12,8 @@ import SwiftUI
     /// haptic); this card stays as the quiet receipt. Without a queue (fixtures) it keeps its own medal and haptic.
     @Environment(\.cyCelebrationCenter) private var celebrations
     @Environment(\.locale) private var locale
-    /// MP `newBadges.map((b) => b.name).join('、')`; a nameless badge reads as its code.
-    private var badgeNames: String { LocaleDisplay.list(targets.map { $0.name ?? $0.code }, locale: locale) }
+    /// MP `newBadges.map((b) => b.name).join('、')`; a nameless badge reads 勋章, as in the medal deck, never its code.
+    private var badgeNames: String { LocaleDisplay.list(targets.map { $0.name ?? appLocalized("medalDeck.unnamed", locale: locale) }, locale: locale) }
     var body: some View {
         if !targets.isEmpty && !continued {
             VStack(alignment: .leading, spacing: 12) {
@@ -62,9 +62,10 @@ import SwiftUI
             else if !model.isConfigured { CYEmptyState(systemImage: "medal", "playBadge.unavailable") }
             else {
                 Section {
-                    Text(verbatim: model.target.name ?? model.target.code).cyText(.cardTitle)
-                    LabeledContent("playBadge.code", value: model.target.code)
-                    Text("playBadge.readbackHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                    Group {
+                        if let name = model.target.name { Text(verbatim: name) } else { Text("medalDeck.unnamed") }
+                    }
+                    .cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                 }
                 // mp-states r3 (badge-wall wxml:73, :103-106): 正在加载勋章; failure = 勋章数据没有到达 · 重试 in one state.
                 if model.isLoading { CYSkeleton(label: "playBadge.loading") }
@@ -144,7 +145,7 @@ import SwiftUI
                 if !badge.medalName.isEmpty { Text(verbatim: badge.medalName) }
                 ProfileOptionalRow(key: "profile.badges.obtained", value: badge.getTime)
             case .missingFromWall, .incompleteWall, .ambiguous:
-                Text("playBadge.notIssuanceProof").cyText(.meta).foregroundStyle(.secondary)
+                EmptyView()
             }
         }
     }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CheinDesign
 import CheinRoute
 import L05Journey
 
@@ -31,6 +32,8 @@ import L05Journey
         return made
     }
 
+    var l05ReadsRuns: Bool { journeySource() != nil }
+
     static func scope(_ ask: JourneySettleAsk) -> JourneyRunScope {
         var scope = JourneyRunScope()
         scope.activityID = ask.activityID
@@ -43,7 +46,12 @@ import L05Journey
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? {
         guard let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen, without the pass reader (no offer).
-        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token },
+                                             onSignInExpired: { [weak session] credential in
+            // The app's own expiry, as journey-landing does it: the page shows 登录后查看结算.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         return L05SettleRunLive(model: model, signedIn: { [weak session] in
             guard let token = session?.token else { return false }
             return AuthRequestBuilder.isValidToken(token)
@@ -103,7 +111,10 @@ import L05Journey
 
     func l05Load() { model.load() }
 
-    func l05SignIn() { model.signIn() }
+    /// The model's own request (`PlayerJourneySettleModel.signIn`), with its reason in the language of the page.
+    func l05SignIn() {
+        PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.settle.auth", locale: L05AppSentence.locale))
+    }
 
     func l05LoadRank() { model.loadRank() }
 
@@ -147,6 +158,31 @@ import L05Journey
         guard case .ready = model.phase else { return nil }
         let issued = await model.issueShareURL()
         return (issued ?? model.shareURL)?.absoluteString
+    }
+}
+
+/// The older journey models write their own sentences from the catalog in the phone's language, while the native pages
+/// follow the language chosen in the app. This finds the catalog sentence again and says it in the page's language; a
+/// sentence of the server is never touched. Shared by journey-landing, journey-seats and journey-settle.
+enum L05AppSentence {
+    typealias Sentence = (Locale) -> String
+
+    /// The language of the native pages (`CheinNativeUI.currentLang`), not the phone's.
+    static var locale: Locale { Locale(identifier: CheinNativeUI.currentLang == .en ? "en" : "zh-Hans") }
+
+    static func matches(_ message: String, _ sentence: Sentence) -> Bool {
+        let languages: [Locale] = [.current, Locale(identifier: "zh-Hans"), Locale(identifier: "en")]
+        return languages.contains { sentence($0) == message }
+    }
+
+    static func shown(_ message: String, in locale: Locale = L05AppSentence.locale, _ own: [Sentence]) -> String {
+        guard let sentence = own.first(where: { matches(message, $0) }) else { return message }
+        return sentence(locale)
+    }
+
+    static func shown(_ message: String, in locale: Locale = L05AppSentence.locale, keys: [String.LocalizationValue]) -> String {
+        let own: [Sentence] = keys.map { key in { (locale: Locale) -> String in appLocalized(key, locale: locale) } }
+        return shown(message, in: locale, own)
     }
 }
 
@@ -200,7 +236,10 @@ enum L05SettleMapping {
         let phase: L05SettleRankPhase
         switch state.phase {
         case .loading: phase = .loading
-        case .failed: phase = .failed
+        case .failed(let message):
+            // The projection's own sentence for a 403 on the team board; every other failure can be read again.
+            let refused = message.map { L05AppSentence.matches($0) { G1TJ.string("g1tj.rank.teamMembersOnly", locale: $0) } }
+            phase = refused == true ? .membersOnly : .failed
         case .empty: phase = .empty
         case .ready(let board), .refreshing(let board):
             let rows = board.entries.map(entry)
@@ -212,7 +251,9 @@ enum L05SettleMapping {
 
     static func entry(_ row: JourneyRankEntry) -> L05SettleRankEntry {
         let avatar = row.avatarURL.flatMap { $0.scheme?.lowercased() == "https" ? $0.absoluteString : nil }
-        return L05SettleRankEntry(id: row.id, place: row.rank, name: row.name, avatarURL: avatar, score: row.scoreText, mine: row.mine)
+        // A team member without a name is 队员 / Teammate, in the page's language.
+        let name = row.name.map { L05AppSentence.shown($0, [{ G1TJ.string("g1tj.rank.teammate", locale: $0) }]) }
+        return L05SettleRankEntry(id: row.id, place: row.rank, name: name, avatarURL: avatar, score: row.scoreText, mine: row.mine)
     }
 
     static func rate(_ state: JourneyRateState) -> L05SettleRate {
@@ -224,12 +265,12 @@ enum L05SettleMapping {
         }
     }
 
-    /// The model's sentences come from the catalog in the phone's language; the three known ones are the HTML's.
+    /// The model's three catalog sentences, in whichever language it wrote them: the page says each in its own.
     static func note(_ message: String) -> L05SettleRateNote {
-        let locale = Locale.current
-        if message == appLocalized("mp.settle.rate.netKept", locale: locale) { return .kept }
-        if message == appLocalized("mp.settle.rate.unavailable", locale: locale) { return .blocked }
-        if message == appLocalized("mp.settle.rate.failed", locale: locale) || message == MPText.unknown { return .denied }
+        if L05AppSentence.matches(message, { appLocalized("mp.settle.rate.netKept", locale: $0) }) { return .kept }
+        if L05AppSentence.matches(message, { appLocalized("mp.settle.rate.unavailable", locale: $0) }) { return .blocked }
+        if message == MPText.unknown { return .denied }
+        if L05AppSentence.matches(message, { appLocalized("mp.settle.rate.failed", locale: $0) }) { return .denied }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? .denied : .server(trimmed)
     }
