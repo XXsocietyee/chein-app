@@ -31,3 +31,10 @@ import Testing
     #expect(next.account?.avatarData == nil)
     #expect(next != source)
 }
+
+/// QA-517: 未设置昵称 only when the server said so.
+@Test func anUnknownNameIsNotCalledNotSet() {
+    #expect(L01CurrentAccount(id: 1, nickname: "", nicknameKnown: false).displayName.zh == " ")
+    #expect(L01CurrentAccount(id: 1, nickname: "").displayName.zh == "未设置昵称")
+    #expect(L01CurrentAccount(id: 1, nickname: "明月", avatarURL: " ").avatarURL == nil)
+}

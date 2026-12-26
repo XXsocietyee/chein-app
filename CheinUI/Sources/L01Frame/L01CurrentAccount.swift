@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import Foundation
 import SwiftUI
@@ -10,11 +11,18 @@ public struct L01CurrentAccount: Equatable, Sendable {
     public let id: Int
     public let nickname: String
     public let avatarData: Data?
+    /// The server's address of the photo, shown while there is no approved thumbnail.
+    public let avatarURL: String?
+    /// False until the server has told the name: an empty name is then unknown, not "not set" (QA-517).
+    public let nicknameKnown: Bool
 
-    public init(id: Int, nickname: String, avatarData: Data? = nil) {
+    public init(id: Int, nickname: String, avatarData: Data? = nil, avatarURL: String? = nil, nicknameKnown: Bool = true) {
         self.id = id
         self.nickname = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         self.avatarData = avatarData
+        let address = avatarURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.avatarURL = address.isEmpty ? nil : address
+        self.nicknameKnown = nicknameKnown
     }
 }
 
@@ -60,9 +68,9 @@ public extension View {
 
 extension L01CurrentAccount {
     var displayName: CheinCopy {
-        nickname.isEmpty
-            ? CheinCopy(zh: "未设置昵称", en: "No nickname set")
-            : CheinCopy(zh: nickname, en: nickname)
+        if !nickname.isEmpty { return CheinCopy(zh: nickname, en: nickname) }
+        // The line keeps its height while the name is not known yet.
+        return nicknameKnown ? CheinCopy(zh: "未设置昵称", en: "No nickname set") : CheinCopy(zh: " ", en: " ")
     }
 }
 
@@ -86,11 +94,19 @@ struct L01CurrentAvatar: View {
         if let data = source.account?.avatarData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFill()
         } else {
-            placeholder
+            remote
         }
         #else
-        placeholder
+        remote
         #endif
+    }
+
+    @ViewBuilder private var remote: some View {
+        if let url = source.account?.avatarURL.flatMap({ URL(string: $0) }) {
+            CheinRemotePicture(url: url) { _ in placeholder }
+        } else {
+            placeholder
+        }
     }
 
     private var placeholder: some View {

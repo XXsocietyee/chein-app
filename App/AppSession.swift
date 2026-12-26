@@ -5943,8 +5943,25 @@ final class AppSession: ObservableObject {
     },onSaved:{ [weak self] in
         // Capture the saved account before enqueueing; a later account cannot inherit this read.
         guard let refresh = self?.prepareOwnAccountRefresh() else { return }
-        Task { await refresh() }
+        Task { [weak self] in await refresh(); await self?.loadOwnFace() }
     })
+    /// QA-517: counts the sign-ins and restores; each asks once for the own name and photo.
+    private(set) var ownFaceRevision: UInt64 = 0
+    /// The profile read has answered for this session: an empty name now really means none is set.
+    private(set) var ownFaceKnown = false
+    private var ownFaceAttempt = UUID()
+    func beginOwnFaceRead() -> UUID {
+        ownFaceAttempt = UUID()
+        return ownFaceAttempt
+    }
+    /// Only the newest read of the same account and the same sign-in counts.
+    func applyOwnFace(_ face: AccountFace, attempt: UUID, credential: String) {
+        guard ownFaceAttempt == attempt, token == credential, let current = account, current.id == face.accountID else { return }
+        let shown = current.applying(face)
+        if face.nickname != nil, !ownFaceKnown { objectWillChange.send(); ownFaceKnown = true }
+        guard shown != current else { return }
+        account = shown; cachedSessionAccount?.recordFace(shown)
+    }
     private var ownAccountRefreshRequestID = UUID()
     func refreshOwnAccount() async {
         guard let refresh = prepareOwnAccountRefresh() else { return }
@@ -5970,7 +5987,8 @@ final class AppSession: ObservableObject {
                 let fresh=try await accountSessionService.currentAccount(token:credential,storedRole:storedRoles?.read())
                 guard !Task.isCancelled,gate.currentStamp == stamp,token == credential,account?.id == accountID,fresh.id == accountID,
                       ownAccountRefreshRequestID == requestID, compositionViewerRevision == viewerRevision else { return }
-                account=fresh; cachedSessionAccount?.record(fresh)
+                let shown = fresh.keepingFace(of: account)
+                account=shown; cachedSessionAccount?.record(shown)
             } catch {
                 guard !Task.isCancelled, ownAccountRefreshRequestID == requestID,
                       gate.currentStamp == stamp, token == credential, account?.id == accountID,
@@ -7299,6 +7317,8 @@ final class AppSession: ObservableObject {
 
     private func commitAuthenticatedSession(token: String, account: Account) {
         sessionRestorationRetry.discard()
+        let account = account.keepingFace(of: self.account?.id == account.id ? self.account : cachedSessionAccount?.known(id: account.id))
+        ownFaceRevision &+= 1; ownFaceKnown = false; ownFaceAttempt = UUID()
         // Never build account-bound clients with the old account and the new credential.
         committingAuthenticatedSession = true
         self.token = token; self.account = account
