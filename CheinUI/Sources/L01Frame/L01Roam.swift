@@ -35,6 +35,8 @@ struct RoamPage: View {
     /// A passport read runs with nothing shown yet (first read, 重试, just signed in).
     @State private var passportReading = false
     @State private var liveSignedIn = true
+    /// Whose tab is shown (nil: a guest's).
+    @State private var shownFor: Int?
     /// The walk on this phone is not finished; read with every read of the tab, so also when the map was closed.
     @State private var walkUnfinished = false
     @State private var reloads = 0
@@ -56,7 +58,7 @@ struct RoamPage: View {
         case .empty: return "empty"
         case .failed: return "error"
         // QA-206: no topic templates is not an empty 附近活动 band; only a read with neither is "empty".
-        case .loaded(let value): return value.tickets.isEmpty && value.activities.isEmpty ? "empty" : "normal"
+        case .loaded(let value): return value.nearbyRead && value.tickets.isEmpty && value.activities.isEmpty ? "empty" : "normal"
         }
     }
 
@@ -95,26 +97,35 @@ struct RoamPage: View {
         }
     }
 
-    /// `keepOnFailure`: a pull to refresh keeps the shown tickets, band and passport totals when a read fails
-    /// (`L01PullKeep`).
+    /// A pull, or coming back from a page: the shown tickets, band and passport totals stay when a read fails
+    /// (`L01PullKeep`), as on 帖文 and 主页. Never another person's; 重试 clears what it reads again.
     @discardableResult
-    private func load(keepOnFailure: Bool = false) async -> Bool {
+    private func load() async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
             return true
         }
-        liveSignedIn = provider.l01IsSignedIn
+        let person = account.account?.id
+        if person != shownFor {
+            shownFor = person
+            live = .loading
+            livePassport = nil
+            passportFailed = false
+        }
+        // While the saved sign-in is still being confirmed nobody is a guest yet; `l01Roam` waits for it.
+        liveSignedIn = provider.l01IsSignedIn || !provider.l01HomeReady
         walkUnfinished = provider.l01WalkUnfinished
         if live == nil { live = .loading }
         passportReading = liveSignedIn && livePassport == nil && !passportFailed
         let result = await provider.l01Roam()
+        if !Task.isCancelled { liveSignedIn = provider.l01IsSignedIn }
         var passportResult: CheinLoad<L01LivePassport> = .empty
         if liveSignedIn { passportResult = await provider.l01Passport() }
         // Cancelled (page left): nothing to say.
         guard !Task.isCancelled else { return true }
-        let keeps = keepOnFailure && L01PullKeep.keepsShown(live, after: result)
+        let keeps = Self.keepsShown(live, after: result)
         if !keeps { live = result }
-        let passportKept = keepOnFailure && livePassport != nil && Self.failed(passportResult)
+        let passportKept = livePassport != nil && Self.failed(passportResult)
         if case .loaded(let value) = passportResult {
             livePassport = value
             passportFailed = false
@@ -127,6 +138,13 @@ struct RoamPage: View {
         return !keeps && !passportKept
     }
 
+    /// A read that failed, or that came without 附近活动 while the band shows some.
+    static func keepsShown(_ shown: CheinLoad<L01LiveRoam>?, after result: CheinLoad<L01LiveRoam>) -> Bool {
+        if L01PullKeep.keepsShown(shown, after: result) { return true }
+        guard case .loaded(let old)? = shown, case .loaded(let new) = result else { return false }
+        return !new.nearbyRead && !old.activities.isEmpty
+    }
+
     private static func failed<Value>(_ load: CheinLoad<Value>) -> Bool {
         if case .failed = load { return true }
         return false
@@ -135,7 +153,7 @@ struct RoamPage: View {
     /// Native behaviour 7: the live tab reads again on a pull; a failed read keeps it and says 加载失败 once.
     private func pullRefresh() async {
         guard live != nil else { return }
-        let cameBack = await load(keepOnFailure: true)
+        let cameBack = await load()
         if !cameBack { session.toast(L01PullKeep.refreshFailed) }
     }
 
@@ -427,6 +445,8 @@ struct RoamPage: View {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else if peekTab == 1 && live == nil {
                     cityCards
+                } else if liveRoam?.nearbyRead == false {
+                    peekError
                 } else if shown == "empty" || activityCards.isEmpty {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else {
@@ -969,7 +989,7 @@ private struct L01RoamStreakCard: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
-                    Text(verbatim: "Lv.\(level)")
+                    Text(verbatim: L01Live.level(level).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(verbatim: (live == nil ? "1,280" : text(live?.experience)) + (lang == .en ? " XP" : " EXP"))

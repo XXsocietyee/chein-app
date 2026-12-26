@@ -238,8 +238,11 @@ public struct L01LiveRoam: Sendable, Equatable {
     public let activities: [L01LiveActivity]
     /// Teams that recruit around the known area; 0 without an area, for a guest or when they were not read.
     public let teams: Int
+    /// False when 附近活动 could not be read: the band offers 重试, never 附近暂无活动.
+    public let nearbyRead: Bool
 
-    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity], teams: Int = 0) {
+    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity], teams: Int = 0, nearbyRead: Bool = true) {
+        self.nearbyRead = nearbyRead
         self.teams = teams
         self.tickets = tickets
         self.activities = activities
@@ -672,6 +675,9 @@ enum L01Live {
         guard !clock.isEmpty else { return CheinCopy(zh: dayZh, en: dayEn) }
         return CheinCopy(zh: dayZh + " " + clock, en: dayEn + ", " + clock)
     }
+
+    /// A level as a page writes it: Lv.6 / Lv 6 (TRANSLATION.md, Levels).
+    static func level(_ value: String) -> CheinCopy { CheinCopy(zh: "Lv.\(value)", en: "Lv \(value)") }
 
     static func failedCopy(_ message: String) -> (zh: String, en: String) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)

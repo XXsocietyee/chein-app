@@ -829,9 +829,10 @@ final class L01HomeModel {
         }
         if content == .empty { phase = "loading" }
         // QA-197: on a signed-in cold launch the first reads can run before the session is ready (the provider answers
-        // `.loading`) or be cancelled by it. Wait for readiness instead of showing the error box until 重试.
+        // `.loading`) or be cancelled by it. Wait for readiness instead of showing the error box until 重试. The read that
+        // confirms the sign-in ends after 30 s; stopping before it showed a signed-in player the signed-out page.
         var waits = 0
-        while !data.l01HomeReady, waits < 40 {
+        while !data.l01HomeReady, waits < 140 {
             if Task.isCancelled { return nil }
             waits += 1
             try? await Task.sleep(nanoseconds: 250_000_000)

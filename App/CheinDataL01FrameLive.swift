@@ -292,6 +292,15 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return (.done, object?["data"] as? [String: Any])
     }
 
+    /// The server's own switch for this player (`POST api/config/features`, `communityPostWrite`), the read 漫游's 发到广场
+    /// uses too. The answer of a player who left meanwhile is dropped.
+    func l01PostWritingClosed() async -> Bool? {
+        guard let session, let owner = session.account?.id else { return nil }
+        let features: SquareCommunityFeatures? = try? await session.squareReader.communityFeatures()
+        guard let features, session.account?.id == owner else { return nil }
+        return !features.write
+    }
+
     /// MP utils/post-feed-actions.js `follow` (「+」 on a card): `POST api/user/follow/action` through the social
     /// coordinator the profile page uses (`L15AccountProfileLive.setFollow`). It reads the author first: already
     /// followed sends nothing. Only follows; the profile unfollows.
@@ -406,12 +415,12 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     // MARK: 模板
 
     /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
-    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
+    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 35 s, as 首页 does),
     /// and reads again when the viewer changed during the read.
     private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
         guard let session else { return await read() }
         var waits = 0
-        while !session.restorationFinished, waits < 100 {
+        while !session.restorationFinished, waits < 350 {
             if Task.isCancelled { return .loading }
             waits += 1
             try? await Task.sleep(nanoseconds: 100_000_000)
@@ -532,8 +541,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         var activities: [L01LiveActivity] = nearby ?? []
         // MP `_loadEntryFallback`: with no event near, the band shows public themes. A failed read is still a failure.
         if nearby?.isEmpty == true { activities = await publicThemes(session) }
-        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams)
-        return tickets.isEmpty && activities.isEmpty && teams == 0 ? .empty : .loaded(value)
+        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams, nearbyRead: nearby != nil)
+        guard tickets.isEmpty && activities.isEmpty && teams == 0 else { return .loaded(value) }
+        return nearby == nil ? .failed(message: "") : .empty
     }
 
     private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {

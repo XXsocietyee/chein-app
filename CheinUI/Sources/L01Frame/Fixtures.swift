@@ -95,8 +95,8 @@ enum L01Fixtures {
 
     static let city = CheinCopy(zh: "上海", en: "Shanghai")
     static let meName = CheinCopy(zh: "探索者", en: "Explorer")
-    static let meLevel = CheinCopy(zh: "Lv.6 城市探索者", en: "Lv.6 City Explorer")
-    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv.1 New Explorer")
+    static let meLevel = CheinCopy(zh: "Lv.6 城市探索者", en: "Lv 6 City Explorer")
+    static let meLevelEmpty = CheinCopy(zh: "Lv.1 新手探索者", en: "Lv 1 New Explorer")
     static let following = 12
     static let fans = 34
     static let streak = 5
@@ -274,7 +274,7 @@ enum L01Fixtures {
     static let passportTiles: [PassTile] = [
         PassTile(id: "history", title: CheinCopy(zh: "漫游记录", en: "Roam history"), detail: CheinCopy(zh: "4 次已完成旅程", en: "4 journeys completed"), page: "roam-history"),
         PassTile(id: "stamp", title: CheinCopy(zh: "集邮册", en: "Stamp album"), detail: CheinCopy(zh: "7 张本机邮票", en: "7 stamps on this device"), page: "p3-stamp-album"),
-        PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goal"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
+        PassTile(id: "goals", title: CheinCopy(zh: "探索目标", en: "Exploration goals"), detail: CheinCopy(zh: "给自己定个小目标", en: "Set yourself a small goal"), page: "tools-goals")
     ]
 
     static let passportPlays: [PassTile] = [
@@ -388,7 +388,7 @@ enum L01Fixtures {
         (CheinCopy(zh: "推荐主题", en: "Featured themes"), "EDITOR'S PICKS", "topic-list", false),
         (CheinCopy(zh: "附近活动", en: "Nearby events"), "NEARBY", "activity-list", false),
         (CheinCopy(zh: "创建俱乐部", en: "Create club"), "CLUBS", "club-apply", false),
-        (CheinCopy(zh: "成为商家", en: "Partner with Chein"), "MERCHANTS", "merchant-intro", false),
+        (CheinCopy(zh: "成为商家", en: "Become a merchant"), "MERCHANTS", "merchant-intro", false),
         (CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol"), "CHRISTMAS CAROL", "xmas-intro", false)
     ]
 

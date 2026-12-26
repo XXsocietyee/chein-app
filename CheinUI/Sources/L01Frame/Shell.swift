@@ -734,7 +734,7 @@ struct L01ShellBody: View {
                 .foregroundStyle(CheinColor.textPrimary)
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L01Text(L01Fixtures.meName).font(.chein(.title3, weight: .bold))
-                L01Text(CheinCopy(zh: "Lv.6 城市探索者 · 上海", en: "Lv.6 City Explorer · Shanghai"))
+                L01Text(CheinCopy(zh: "Lv.6 城市探索者 · 上海", en: "Lv 6 City Explorer · Shanghai"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                 HStack(spacing: CheinSpace.side) {
