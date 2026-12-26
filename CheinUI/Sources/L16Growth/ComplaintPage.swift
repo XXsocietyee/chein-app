@@ -224,7 +224,7 @@ struct ComplaintPage: View {
                 // QA-192: the complaint service is not open in this build; an honest state, not a network error.
                 L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "投诉建议暂未开放", en: "Complaints aren't available yet"))
             case "empty":
-                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Within 30 days of an event"))
+                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"))
                 historyBlock
             case "success":
                 L16ComplResult(title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理", en: "Handled within 3 working days"))
