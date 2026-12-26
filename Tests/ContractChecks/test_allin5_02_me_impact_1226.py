@@ -77,6 +77,11 @@ class Me(unittest.TestCase):
         # No card is drawn live, so none is promised.
         self.assertNotIn("生成主页卡片", self.live)
 
+    def test_the_player_code_box_is_200_points(self) -> None:
+        sheet = read(L01 / "L01MePlayerCode.swift")
+        self.assertRegex(sheet, r"width: 168, height: 168\)\s*\.padding\(CheinSpace\.cardGap\)")
+        self.assertIn("CheinRadius.continuous(22)", sheet)
+
 
 class ImpactMonth(unittest.TestCase):
     def test_cards_have_the_rendered_corners(self) -> None:

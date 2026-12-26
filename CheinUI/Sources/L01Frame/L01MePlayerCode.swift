@@ -24,15 +24,16 @@ struct L01MePlayerCode: View {
     }
 
     var body: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: CheinRadius.s) {
             L01Text(CheinCopy(zh: "我的玩家码", en: "My player code"))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             picture
-                .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
+                // `.om-code .qr`: 200 pt with 22 pt corners.
+                .frame(width: 168, height: 168)
                 .padding(CheinSpace.cardGap)
-                .background(CheinPaper.primary, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinPaper.primary, in: CheinRadius.continuous(22))
             if isLoading || Self.picture(code) != nil {
                 L01Text(CheinCopy(zh: "好友扫码注册", en: "Friends scan it to sign up"))
                     .font(.chein(.footnote))
