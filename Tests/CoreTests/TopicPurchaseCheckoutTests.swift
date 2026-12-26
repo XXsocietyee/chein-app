@@ -131,6 +131,22 @@ final class TopicPurchaseCheckoutTests: XCTestCase {
         XCTAssertEqual(free.map(\.listedPrice), [Decimal(0)])
     }
 
+    /// 1.0: a seat product cannot be bought on the sheet, so it is not listed; the self-play pass stays.
+    func testSeatProductsThatCannotBeBoughtAreNotListed() throws {
+        let duo = try product("""
+        {"productId":8,"productName":"主题 · 双人票","purchaseRoute":1,"cashAvailable":true,"seatCount":2,
+         "cashPrice":29,"perPersonCashPrice":15,"items":[{"topicId":77}]}
+        """)
+        XCTAssertFalse(TopicPurchaseCheckout.seatProductsOpen)
+        XCTAssertFalse(TopicPurchaseSubmit.canUseExistingCreate(kind: .seatProduct, quotePayAmount: 29, catalogPrice: 29, name: "林",
+            mainlandMobile: "13800000000", consent: true, purchasesEnabled: true, paymentEnabled: true))
+        let listed = TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 1, selfPlayPrice: 29, products: [duo])
+        XCTAssertEqual(listed.map(\.id), ["pass"])
+        XCTAssertTrue(TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 0, selfPlayPrice: 29, products: [duo]).isEmpty)
+        let opened = TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 1, selfPlayPrice: 29, products: [duo], seatProductsOpen: true)
+        XCTAssertEqual(opened.map(\.id), ["pass", "p-8"])
+    }
+
     func testProductQuoteWithoutABuyableTotalStaysUnknown() throws {
         let quote = try JSONDecoder().decode(TopicPurchaseProductQuote.self, from: Data(#"{"totalCashAmount":40,"availablePayModes":[2]}"#.utf8))
         let model = TopicPurchaseCheckout.present(.productReady(quote), people: 2, ticketName: "双人票", kind: .seatProduct, listedPrice: 40)

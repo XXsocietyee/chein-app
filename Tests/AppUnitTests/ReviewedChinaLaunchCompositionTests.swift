@@ -569,6 +569,44 @@ import XCTest
         await assertClosed { try await guest.send(self.jsonPost(base.appendingPathComponent("api/coop/list"), [:], token: token)) }
     }
 
+    /// ui-3 all-in 4 seats: 票夹 claims the seats sent to the player's own verified phone and then reads them
+    /// (`WalletSeatInvitationSource`). Before, the shipped composition refused the claim, so a transferred seat never arrived.
+    func testShippedChinaSendsTheWalletSeatClaimAndReadForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        let api = try APIConfiguration(baseURL: base)
+        let seats = await WalletSeatInvitationSource(configuration: api, transport: transport).load(token: token)
+        XCTAssertEqual(recorder.paths, ["api/play/seat-invitations/claim-phone", "api/play/seat-invitations/mine"])
+        XCTAssertTrue(seats.isEmpty)
+
+        // Only the exact claim: another body or a query stays closed, and nothing reaches the wire.
+        let claim = base.appendingPathComponent("api/play/seat-invitations/claim-phone")
+        await assertClosed { try await transport.send(self.jsonRequest(claim, #"{"phone":"13800000000"}"#, token: token)) }
+        var query = try XCTUnwrap(URLComponents(url: claim, resolvingAgainstBaseURL: false))
+        query.queryItems = [URLQueryItem(name: "phone", value: "13800000000")]
+        await assertClosed { try await transport.send(self.jsonRequest(try XCTUnwrap(query.url), "{}", token: token)) }
+        XCTAssertEqual(recorder.paths.count, 2)
+    }
+
+    func testSeatClaimPhoneRouteMatchesOnlyTheWalletClaim() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        let claim = base.appendingPathComponent("api/play/seat-invitations/claim-phone")
+        XCTAssertTrue(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: token))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: "other.player.token"))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, "{}", token: token), baseURL: base, token: nil))
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(claim, #"{"a":1}"#, token: token), baseURL: base, token: token))
+        var get = jsonRequest(claim, "{}", token: token)
+        get.httpMethod = "GET"
+        XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(get, baseURL: base, token: token))
+        for other in ["api/play/seat-invitations/claim", "api/play/seat-invitations/claim-phone/abc", "api/play/seat-invitations/transfer-phone"] {
+            XCTAssertFalse(ReviewedSeatClaimPhoneRoute.accepts(jsonRequest(base.appendingPathComponent(other), "{}", token: token), baseURL: base, token: token))
+        }
+    }
+
     private func shipped(_ recorder: PlayerReadRecorder) -> AppCompositionRoot {
         RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),

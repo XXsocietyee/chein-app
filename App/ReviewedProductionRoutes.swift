@@ -337,3 +337,28 @@ enum ReviewedTeamLobbyAndSeatsReadRoute {
 }
 
 
+
+/// 票夹 · companion seats (`WalletSeatInvitationSource`, the mini-program's `signup/index.js` `getSeatTickets`):
+/// `POST api/play/seat-invitations/claim-phone` with the JSON body `{}`, the signed-in member's own token and nothing else.
+/// chengyin master `ApiRegistrationSeatInvitationController` `@PostMapping("/claim-phone")` `claimByVerifiedPhone(requireMember())`:
+/// it claims only the seats sent to the member's own verified phone, is idempotent and moves no money. The companion read
+/// `GET …/mine` is already admitted by `ReviewedTeamLobbyAndSeatsReadRoute`. Every other seat write is not matched here.
+enum ReviewedSeatClaimPhoneRoute {
+    static let path = "api/play/seat-invitations/claim-phone"
+
+    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "POST", request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Accept") == "application/json",
+              request.value(forHTTPHeaderField: "Content-Type") == "application/json",
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
+              let url = request.url, url.fragment == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil, parts.query == nil,
+              parts.path == baseURL.appendingPathComponent(path).path else { return false }
+        return request.httpBody == Data("{}".utf8)
+    }
+}
