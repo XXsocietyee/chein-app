@@ -34,5 +34,15 @@ class WalkName(unittest.TestCase):
         self.assertIn("let title = zone ?? record.meaningfulZone ??", card)
 
 
+class SavedPicture(unittest.TestCase):
+    def test_an_unknown_figure_is_left_out(self):
+        card = part(read("App/RoamHistoryViews.swift"), "static func card(_ record: RoamHistoryRecord, scan: URL?", "scanURL: scan")
+        self.assertIn("record.pois.isEmpty ? nil : String(record.footprintCount)", card)
+        self.assertIn('"roam.share.card.footprints", locale: locale), places)', card)
+        self.assertIn("var shownStats: [CYShareStat] { stats.filter { $0.value != nil } }", read("App/DesignSystem/CYShareCard.swift"))
+        archive = part(read("Core/RoamLiveSessionController.swift"), "private func archive(", "private func persist(")
+        self.assertIn('"pois": []', archive)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -224,6 +224,8 @@ import UIKit
         XCTAssertTrue(card.silhouette.isEmpty)
         XCTAssertFalse(card.mpRouteArt)
         XCTAssertNil(card.scanURL)
+        // Only the distance is known: no 0 places and no dash for the rest.
+        XCTAssertEqual(card.shownStats.map(\.value), ["1.2"])
     }
 
     func testShanghaiZoneIsTheChinaZone() {
