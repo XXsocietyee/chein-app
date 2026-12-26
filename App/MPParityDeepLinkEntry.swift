@@ -598,13 +598,13 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: row.page, params: params)
     }
 
-    /// A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
+    /// A play (MP pages/play/index): play-session opens only by its vetted `activityId` or `topicId` (`L19RootParams`).
     /// links-native-1224: shared play links and QR codes open it too, never the old play page.
     /// - Only a registration (`registrationId`, or the older `regId`): L12 participation-detail reads it live
     ///   (`api/registration/info?id=`); no other page opens a registration by its id.
     /// - `inviteCode` is the 同行 invitation the old play page consumed itself (play/index.js:742). It is not the
-    ///   team code L10 team-join takes (`api/team/join`). links-next-1224: it is prepared (`topicPlay`), but
-    ///   play-session does not read it yet, so the play opens by its id. A code alone, without a play, opens 首页.
+    ///   team code L10 team-join takes (`api/team/join`). It goes along with its topic (`topicPlay`), and play-session
+    ///   joins with it once. A code alone, without a play, opens 首页.
     /// - `topicName` is free text and never a param.
     static func play(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
@@ -636,9 +636,9 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: "play-circle")
     }
 
-    /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,
-    /// the code stays off; it turns true in the same change that adds `inviteCode` to `L19RootParams`.
-    static let playSessionReadsInvite = false
+    /// play-session reads `inviteCode` (`L19PlayEntry`, games-1226), so a play link hands it over. It changes only
+    /// together with `inviteCode` in `L19RootParams`.
+    static let playSessionReadsInvite = true
 
     /// The 同行 invitation of a play or circle link: only together with its topic, and only in the form Core's
     /// `PlayCircleLegacyLink` takes (1 to 64 letters, digits, `-`, `_`). Nil without a topic or in any other form.
@@ -647,7 +647,7 @@ enum NotificationTapPage {
         return code
     }
 
-    /// The play of a topic; its invitation only once play-session reads it.
+    /// The play of a topic, with its invitation.
     private static func topicPlay(_ id: String, _ query: [String: String]) -> CheinOpenRequest {
         var params: [String: String] = ["topicId": id]
         if playSessionReadsInvite, let code = playInvite(query) { params["inviteCode"] = code }
