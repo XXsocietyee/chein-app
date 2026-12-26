@@ -8,6 +8,7 @@ import CheinRoute
 struct JourneyLandingLivePage: View {
     let provider: any L05JourneyInviteData
     @Environment(\.l05) private var l05
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @State private var landing: (any L05InviteLanding)?
     @State private var opened = false
@@ -65,6 +66,12 @@ struct JourneyLandingLivePage: View {
         next.l05Load()
     }
 
+    /// 先逛逛: the app's 首页 tab, as the approved page. Swapping the page for `home` drew a second 首页 without the tab
+    /// bar inside this page; it stays only where no app frame is around it.
+    private func browse() {
+        if let rootTab { rootTab("home", nil, nil) } else { l05.swap(CheinLink.to("home")) }
+    }
+
     /// The approved page's state for a live landing (`Catalog.swift`; `closed` here is any other server sentence).
     static func htmlState(_ live: L05LandingLive) -> String {
         switch live {
@@ -116,10 +123,10 @@ struct JourneyLandingLivePage: View {
         case .expired:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         case .giftClaimed:
-            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
+            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { browse() }
         case .closed(let reason):
             // No HTML state: the kit's state view with the server's own short sentence and one action.
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: reason, en: reason), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: reason, en: reason), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { browse() }
         case .ready(let content):
             // Signed out and the button would claim: the approved signed-out states. 登录 opens sign-in only.
             if content.kind == .gift {
@@ -221,7 +228,7 @@ struct JourneyLandingLivePage: View {
                 .disabled(content.claimed && content.primaryIsClaim)
             }
             L05LinkButton(title: CheinCopy(zh: "先逛逛", en: "Browse first")) {
-                l05.swap(CheinLink.to("home"))
+                browse()
             }
             .frame(maxWidth: .infinity)
         }

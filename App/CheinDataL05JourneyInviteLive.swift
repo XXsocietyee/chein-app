@@ -19,11 +19,17 @@ import L05Journey
     /// One source per session, as `mpParityPlayerReads()` keeps one for the old screens: its request store remembers
     /// a claim whose answer is still unknown, so the next open offers 查询领取结果 first.
     @ObservationIgnored private var source: JourneyLoopSource?
+    /// The account whose claims `source` remembers; another account gets a source of its own.
+    @ObservationIgnored private var sourceAccount: Int?
+    /// The landing the page took last. A link can open the app before the saved sign-in is back: the page then read it
+    /// as a guest and reads it again once the account is there (`accountChanged`).
+    @ObservationIgnored private weak var opened: L05InviteLandingLive?
     /// Observed by the open page: a link handed over while it is on screen is taken there.
     private(set) var l05HandOvers = 0
 
     init(session: AppSession) {
         self.session = session
+        sourceAccount = session.account?.id
     }
 
     /// The account the slot is bound to; a guest has its own fixed key.
@@ -48,6 +54,13 @@ import L05Journey
         return true
     }
 
+    /// The same person back after an expired sign-in keeps the claims whose answer is unknown; another account never
+    /// sees them (it would be offered 查询领取结果 for a claim it did not make).
+    private func keepClaims(for account: Int) {
+        if let last = sourceAccount, last != account { source = nil }
+        sourceAccount = account
+    }
+
     /// Sign-out or another account: whatever a link left behind is dropped.
     func clearHandOver() {
         landing.clear()
@@ -56,11 +69,18 @@ import L05Journey
     func l05TakeLanding() -> (any L05InviteLanding)? {
         guard let session, let link = landing.take(owner: Self.owner(session)), let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
-        let model = PlayerJourneyLandingModel(link: link, source: source, token: { [weak session] in session?.token })
-        return L05InviteLandingLive(model: model, link: link, signedIn: { [weak session] in
+        let model = PlayerJourneyLandingModel(link: link, source: source, token: { [weak session] in session?.token },
+                                              onSignInExpired: { [weak session] credential in
+            // The app's own expiry: the open page stays and shows its signed-out state with 登录.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
+        let live = L05InviteLandingLive(model: model, link: link, signedIn: { [weak session] in
             guard let token = session?.token else { return false }
             return AuthRequestBuilder.isValidToken(token)
         })
+        opened = live
+        return live
     }
 
     /// `NativeSessionLinkIntake`: the native page for a landing link, with its values handed over in memory; nil
@@ -76,9 +96,14 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes. Sign-out or a switch to another account empties the
     /// slot; a guest who signs in (or a session restored after the link arrived) keeps what the link left.
     static func accountChanged(from old: Int?, to new: Int?) {
+        // 本局战报 and 邀请与收益 have the same cold start: a link read before the account is back.
+        L05JourneyReportLive.accountChanged()
+        L05JourneyLive.accountChanged()
         guard let invite = CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive else { return }
+        if let new { invite.keepClaims(for: new) }
         if old == nil, let new {
             invite.landing.pass(from: "guest", to: "account." + String(new))
+            invite.opened?.accountArrived()
         } else {
             invite.clearHandOver()
         }
@@ -111,6 +136,12 @@ import L05Journey
     var l05SignInShown: Bool { PlayerJourneySignInBridge.shared.presented }
 
     func l05Load() { model.load() }
+
+    /// The guest who opened the link has an account now: read again, unless a claim is on its way or done.
+    func accountArrived() {
+        guard L05InviteLandingMapping.readsAgain(model.phase) else { return }
+        model.load()
+    }
 
     func l05SelectMode(_ key: String) { model.selectMode(key) }
 
@@ -146,6 +177,12 @@ enum L05InviteLandingMapping {
         case .claimGift: MPCommerceGate.journeyGiftClaimsEnabled
         case .view, .buyOwn, .enterRun: true
         }
+    }
+
+    /// A landing read as a guest is read again for the account; a claim on its way, or a confirmed one, stays.
+    static func readsAgain(_ phase: JourneyLandingPhase) -> Bool {
+        guard case .ready(let content) = phase else { return true }
+        return !content.busy && !content.claimDone
     }
 
     static func live(_ phase: JourneyLandingPhase, link: JourneyLandingLink, target: PlayerJourneyProjection.LandingTarget?,
