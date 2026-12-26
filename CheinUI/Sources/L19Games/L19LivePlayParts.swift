@@ -123,7 +123,8 @@ struct L19LiveTopBar: View {
     @Environment(\.cheinLang) private var lang
 
     /// Read in the body, so the button comes and goes with the run's tools.
-    private var hasTools: Bool { !L19LiveTools.tools(scope).isEmpty }
+    private var hasTools: Bool { !L19LiveTools.tools(scope, registration: registration).isEmpty }
+    @Environment(\.l19PlayRegistration) private var registration
 
     var body: some View {
         VStack(alignment: .trailing, spacing: CheinSpace.side / 2) {

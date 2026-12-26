@@ -78,7 +78,7 @@ class GamesLiveTools1226(unittest.TestCase):
 
     def test_the_button_needs_a_tool_and_closing_reads_again(self):
         bar = read(PACKAGE + 'L19LivePlayParts.swift').split('struct L19LiveTopBar: View {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('private var hasTools: Bool { !L19LiveTools.tools(scope).isEmpty }', bar)
+        self.assertIn('private var hasTools: Bool { !L19LiveTools.tools(scope, registration: registration).isEmpty }', bar)
         self.assertIn('showsTrailing: hasTools', bar)
         self.assertIn('if hasTools { L19LiveToolsButton(open: openTools) }', bar)
         self.assertIn('title: read.title, closed: toolsClosed))', read(PACKAGE + 'L19LivePlay.swift'))

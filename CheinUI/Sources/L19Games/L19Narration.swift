@@ -32,6 +32,11 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     }
 }
 
+/// Told when a chapter's recording starts and stops, so the app lowers the play's own music under the voice.
+@MainActor public enum L19NarrationSound {
+    public static var changed: ((_ playing: Bool) -> Void)?
+}
+
 /// The one narration player of the app. A new chapter's `play` stops the previous one first.
 @MainActor final class L19NarrationPlayer: ObservableObject {
     static let rates: [Float] = [1, 1.25, 1.5]
@@ -40,7 +45,9 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     /// ui-1 play-chapter: a narration is playing now (a chapter never opens by itself over it).
     static var anyPlaying: Bool { current?.playing == true }
 
-    @Published private(set) var playing = false
+    @Published private(set) var playing = false {
+        didSet { if playing != oldValue { L19NarrationSound.changed?(playing) } }
+    }
     @Published private(set) var position: Double = 0
     @Published private(set) var duration: Double?
     @Published private(set) var rate: Float = 1

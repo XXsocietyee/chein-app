@@ -25,6 +25,8 @@ import XCTest
         }
         func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { tool == .backpack ? AnyView(EmptyView()) : nil }
         func l19RunHost(scope: L19PlayScope) -> AnyView? { AnyView(EmptyView()) }
+        func l19SetTool(scope: L19PlayScope, tool: L19LiveToolID, on: Bool) { switched.append(tool) }
+        var switched: [L19LiveToolID] = []
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -69,6 +71,9 @@ import XCTest
         XCTAssertNotNil(usage.l19ToolPage(scope: scope, tool: .backpack))
         XCTAssertNil(usage.l19ToolPage(scope: scope, tool: .clues))
         XCTAssertNotNil(usage.l19RunHost(scope: scope))
+        let games = Games()
+        L19GamesUsage(games, owner: { 7 }, record: { _ in }).l19SetTool(scope: scope, tool: .music, on: false)
+        XCTAssertEqual(games.switched, [.music])
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {
