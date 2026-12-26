@@ -2166,7 +2166,9 @@ struct PublishActivityScreen: View {
         }
         // A category the event has but no list names has no row to take it off: it stays.
         catIDs += (seed?.draft.categoryIDs ?? []).filter { id in !catRows.contains { $0.id == id } }
-        let coverURL: String? = cover.flatMap { $0.hasPrefix("http") ? $0 : nil }
+        // 编辑: the stored cover goes back as the server spelled it while the user leaves it alone.
+        let storedCover: String? = seed?.draft.coverURL
+        let coverURL: String? = cover.flatMap { (value: String) -> String? in value.hasPrefix("http") || value == storedCover ? value : nil }
         return L18ActivityDraft(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             about: about.trimmingCharacters(in: .whitespacesAndNewlines),

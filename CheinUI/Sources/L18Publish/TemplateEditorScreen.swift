@@ -2281,27 +2281,40 @@ struct TemplateEditorScreen: View {
     private func uploadPictures(_ form: L18TemplateDraft, data: L18PublishData) async -> L18TemplateDraft? {
         var form = form
         func remote(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") }
+        // An upload belongs to the account that made it: another account on this phone uploads the photo again.
+        let owner: String = account ?? ""
+        var refusal: String?
         func upload(_ path: String) async -> String?? {
             if path.isEmpty || remote(path) { return .some(path) }
-            if let done = uploadedPictures[path] { return .some(done) }
+            let key: String = owner + "|" + path
+            if let done = uploadedPictures[key] { return .some(done) }
             guard EditorPicked.isPicked(path) else { return .some("") }
             guard let bytes = EditorPicked.data[path] else { return .none }
             switch await data.l18UploadImage(bytes, use: .templatePicture) {
             case .uploaded(let url):
-                uploadedPictures[path] = url
+                uploadedPictures[key] = url
                 return .some(url)
             case .signedOut:
                 signInResume = "normal"
                 live = "signed-out"
                 return .none
-            case .unavailable, .locked, .failed:
+            case .failed(let message):
+                refusal = message
+                return .none
+            case .unavailable, .locked:
                 return .none
             }
         }
         func fail() -> L18TemplateDraft? {
             if live != "signed-out" {
                 warnTick += 1
-                outcome = .uploadFailed
+                // The server's sentence when it gave one (Chinese page), else the page's own line.
+                let line: CheinCopy = CheinCopy(zh: "图片上传失败，请重试", en: "Image upload failed. Try again")
+                if let refusal, !refusal.isEmpty {
+                    outcome = .rejected(L18Reason.words(refusal, else: line))
+                } else {
+                    outcome = .uploadFailed
+                }
                 live = "failed"
             }
             return nil
