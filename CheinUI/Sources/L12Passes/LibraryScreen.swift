@@ -15,6 +15,8 @@ struct MarketLibraryScreen: View {
     @State private var filterTaps = 0
     /// Live themes for the current tab; nil keeps the sample themes (previews, CheinHost, tests).
     @State private var feed: [L12Theme]?
+    /// The server's refusal sentence of the last failed read (`L12Live.reason` decides whether it is shown).
+    @State private var failure: String?
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -65,12 +67,16 @@ struct MarketLibraryScreen: View {
         guard !Task.isCancelled else { return true }
         // The tab changed during the read (a pull keeps running): its answer is for another tab, drop it.
         guard kind == libraryKind else { return true }
+        // The server's sentence of a refusal, for the error line; a quiet failure keeps the page and its themes.
+        if case .failed(let message) = result, !(quiet && feed != nil) { failure = message }
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)
+            failure = nil
             live = values.isEmpty ? "empty" : "normal"
         case .empty:
             feed = []
+            failure = nil
             live = "empty"
         case .failed:
             if !(quiet && feed != nil) { live = "error" }
@@ -97,7 +103,7 @@ struct MarketLibraryScreen: View {
             L12RetryStatus(
                 symbol: "wifi.slash",
                 title: L12Copy.r2LibraryFailed.text(lang),
-                detail: L12Copy.r2CheckNetwork.text(lang),
+                detail: L12Live.reason(failure, fallback: L12Copy.r2CheckNetwork).text(lang),
                 retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
