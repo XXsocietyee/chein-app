@@ -747,7 +747,8 @@ struct JourneySettleLivePage: View {
                 let saved = await CheinPhotoSave.save(ticket(content))
                 saving = false
                 if saved { successes += 1 } else { warnings += 1 }
-                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+                // Refused access to Photos never gets better by trying again: the kit's line names Settings.
+                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinPhotoSave.denied
             }
         } label: {
             HStack(spacing: CheinRadius.xs) {

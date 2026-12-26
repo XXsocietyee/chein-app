@@ -155,6 +155,11 @@ class JourneySettleLiveTests(unittest.TestCase):
         for state in ('live', 'live-rank', 'live-share', 'live-rate-failed', 'live-signed-out'):
             self.assertIn('journey-settle@' + state, states)
 
+    def test_a_refused_photo_access_names_settings(self):
+        page = code(PAGE)
+        self.assertIn(': CheinPhotoSave.denied', page)
+        self.assertNotIn('保存失败，请重试', page)
+
     def test_the_stub_row_has_a_tile_without_a_cover(self):
         page = read(PAGE)
         self.assertIn('L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根"', page)
