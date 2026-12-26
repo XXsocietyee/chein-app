@@ -569,13 +569,23 @@ struct TopicPurchaseFlowHost: View {
             let quote = try await loadQuote(code)
             if quote.payAmount != nil { phase = .ready(quote) } else { phase = previous }
             promoApplied = quote.promoCodeApplied && quote.payAmount != nil
-            promoNote = promoApplied
-                ? appLocalized("topicPurchase.promoApplied", locale: locale)
-                : (TopicPurchaseCheckout.playerRefusal(quote.promoErrorMessage) ?? appLocalized("topicPurchase.promoInvalid", locale: locale))
-        } catch {
+            promoNote = promoApplied ? appLocalized("topicPurchase.promoApplied", locale: locale) : promoRefusal(quote.promoErrorMessage)
+        } catch TopicPurchaseQuoteFailure.refused(let message) {
+            // `index.js` `promoText(res.msg)`: the server's own sentence; the old price stays.
             phase = previous
-            promoNote = appLocalized("topicPurchase.promoInvalid", locale: locale)
+            promoNote = promoRefusal(message)
+        } catch {
+            // No answer says nothing about the code (`index.js` fail: 网络异常，请重试). The code stays to try again.
+            phase = previous
+            promoNote = PlayCloseCopy.text("网络异常，请重试", "No connection. Try again", locale)
         }
+    }
+
+    /// A refused code: the server's sentence on a Chinese page, our own line otherwise.
+    private func promoRefusal(_ message: String?) -> String {
+        let own = appLocalized("topicPurchase.promoInvalid", locale: locale)
+        guard let reason = TopicPurchaseCheckout.playerRefusal(message) else { return own }
+        return PlayCloseCopy.text(reason, own, locale)
     }
 
     private func clearPromo() async {
