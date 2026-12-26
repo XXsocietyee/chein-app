@@ -75,15 +75,6 @@ KEYED_INSIDE = {
 
 # Real findings of docs/qa/qa-1226-session-lifecycle.md, not yet repaired. Remove the line with the repair.
 KNOWN_OPEN = {
-    'cy.member.participants.v1': 'QA1226-D-01: saved participants (name, phone, ID last 4, emergency contact) shared by every member',
-    'roamLivePurposeAcceptedV1': 'QA1226-D-02: location purpose consent of one member counts for the next',
-    'hiddenStampIDsV1': 'QA1226-D-07: received stamps one member hid stay hidden for the next',
-    'cy_scan_media_upload_consent': 'QA1226-D-07: upload consent of one member counts for the next',
-    'play.nr2.storyAudio.consented': 'QA1226-D-07: story audio consent of one member counts for the next',
-    'preferences.userMarket.accountRegion': 'QA1226-D-06: the region of the last member stays after sign-out',
-    'preferences.userMarket.signInDialCode': 'QA1226-D-06: the sign-in dial code of the last member stays after sign-out',
-    'l01.userBg': 'QA1226-D-07: the profile background chosen by one member is the next one\'s',
-    'cy_xmas_cards_v1': 'QA1226 suspicion S-03: a run without a session id shares the card number and claim code',
     'island.announcedCoopInvites': 'QA1226-D-07: invite ids announced for one member are not announced for the next',
     'progress': 'QA1226 suspicion S-05: progress of an imported external game is kept per game, not per member',
 }
@@ -232,19 +223,6 @@ class MemberStoreClearingTests(unittest.TestCase):
         unused = [pattern for pattern in DEVICE
                   if not any(re.search(pattern, name) for name in self.device)]
         self.assertEqual(unused, [], 'These DEVICE entries match no unhandled store any more: remove them.')
-
-    def test_known_open_sign_out_gap_after_an_expiry(self):
-        """QA1226-D-03 (known open): after a 401 the account is nil, so a different member signing in never runs
-        forgetMember. When the repair lands this check fails: then delete it (and the line in the report)."""
-        session = (ROOT / 'App/AppSession.swift').read_text(encoding='utf-8')
-        commit = body(session, 'func commitNewSession(', 'Source-backed production factory')
-        self.assertIn('if let old = account?.id, old != result.account.id { forgetMember() }', commit)
-        expiry = body(session, 'func expireIfMatching(', 'private static func messageKey')
-        self.assertNotIn('DeletedAccountLocalData.clearCaches()', expiry)
-        note = body((ROOT / 'App/AppSession+DiscoveryReading.swift').read_text(encoding='utf-8'),
-                    'func noteAccountPersistence', 'func noteWidgetOwner')
-        self.assertNotIn('forgetMember', note)
-        self.assertNotIn('clearCaches', note)
 
 
 if __name__ == '__main__':

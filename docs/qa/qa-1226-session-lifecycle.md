@@ -14,9 +14,17 @@ account for almost every draft and journal. The findings below are the gaps that
 Owner areas: ui-1 kit/home/passport/profiles/settings/sign-in; ui-2 clubs/publishing/theme editor;
 ui-3 events/orders/messages/posts/sign-up; games.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+Read again on `ui/batch-1222-b34`. D-01, D-02, D-03, D-05, D-06, D-09 and suspicion S-03 are repaired, and D-07 is
+repaired except for one key. Open: D-04, D-08, `island.announcedCoopInvites` (D-07) and S-05. Nine lines left
+`KNOWN_OPEN` and the check that pinned D-03 is deleted. No new finding. The table of stores below is from the first
+reading; only the rows of the findings are updated.
+
 ## Findings (most severe first)
 
 ### QA1226-D-01 (P1, ui-1): saved participants are one list for the whole phone, shared by every member
+- Status on batch 34: **repaired** by `00a0eed64b` (#1444): the phone-wide list is gone, only the member's server list is shown, and the old key is removed.
 - Where: `App/AccountView.swift:1407` (`CYParticipantAddressStore.storageKey = "cy.member.participants.v1"`),
   `:1459` (`@AppStorage` of the list), `:583` (the 常用参与人 row opens it). The row picks this local list when
   `session.participantReader` is not configured (`:575`), and `App/AppCompositionRoot.swift:642–644` returns no
@@ -34,6 +42,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
   reader is missing), and remove `cy.member.participants.v1` in `DeletedAccountLocalData.clearCaches`.
 
 ### QA1226-D-02 (P2, ui-1 / roam walk): the location purpose consent of one member counts for the next
+- Status on batch 34: **repaired** by `dc469bb7c3` (#1444): the answer is removed at sign-out and when the member changes.
 - Where: `App/RoamLiveSessionView.swift:105` (`@AppStorage("roamLivePurposeAcceptedV1")`), read at `:1313`
   (`purposeAccepted = storedPurposeAccepted`), and `App/CheinDataL03RoamWalkLive.swift:43` and `:59`. The key is only
   removed when the consent is withdrawn in privacy settings (`App/AppSessionRoamConsent.swift:35`), never at sign-out
@@ -44,6 +53,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
   `forgetMember`.
 
 ### QA1226-D-03 (P2, ui-1 sign-in): after an expired sign-in, a different member signing in never runs the member clean-up
+- Status on batch 34: **repaired** by `d49ed45888` (#1444): `commitNewSession` compares with the remembered member (`lastMemberID`, kept over a restart), so `forgetMember` runs. The same member signing in again keeps the drafts. The check that pinned this gap is deleted.
 - Where: `App/AppSession.swift:3459`, `if let old = account?.id, old != result.account.id { forgetMember() }`. After a
   401, `expireIfMatching` (`:7599–7618`) has already set `account = nil`, so `old` is nil and `forgetMember` is
   skipped. `commitChannelLogin` (`:3452–3453`) only commits when `account == nil`, so a normal sign-in never meets the
@@ -65,6 +75,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
   does now.
 
 ### QA1226-D-04 (P3, ui-3 posts): edit history times read in the phone's zone
+- Status on batch 34: **open**. Now at `App/SquareWorkspaceView.swift:413`.
 - Where: `App/SquareWorkspaceView.swift:397–407`. A server time without a zone is parsed with
   `local.timeZone = TimeZone.current`. The app rule (CheinUI/Sources/CheinRoute/CheinZone.swift:13–14, rule 4) says
   such a text is Beijing time.
@@ -73,12 +84,14 @@ ui-3 events/orders/messages/posts/sign-up; games.
 - Smallest repair: `local.timeZone = CheinZone.beijing` (or `BeijingServerTime.beijing`).
 
 ### QA1226-D-05 (P3, games / circle offers): days left of a merchant review are counted from the phone's midnight
+- Status on batch 34: **repaired** by `bfa820bb0e` (#1454): the day is read, counted and shown in Beijing time.
 - Where: `App/PlayPlayerAndCircleViews.swift:476–485`. The server day (`yyyy-MM-dd`, rule 3: Beijing) is parsed with
   `parser.timeZone = TimeZone.current`.
 - What the player sees: outside China, "days left" of the 30-day review window can be off by one around midnight.
 - Smallest repair: parse in Beijing time.
 
 ### QA1226-D-06 (P3, ui-1 settings): the region and dial code of the last member stay after sign-out
+- Status on batch 34: **repaired** by `59f8c592e9` (#1444): both keys go at sign-out, at deletion and when another person signs in. An expiry alone keeps them on purpose.
 - Where: `App/UserMarketMemory.swift:12–13`. They are only replaced at the next phone or Apple sign-in (`:36–44`).
   `logout` and `expireIfMatching` do not remove them.
 - What the player sees: after a US member signs out, the guest sees the US market (legal pages, support contact,
@@ -86,6 +99,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
 - Smallest repair: remove both keys in `forgetMember` and in the expiry path.
 
 ### QA1226-D-07 (P3, several areas): smaller settings of one member that the next member inherits
+- Status on batch 34: **four** of five repaired: hidden stamps and profile background `5f09d38802` (#1444), upload consent `3f1a88c774` (#1371), story audio answer now kept per member `bfa820bb0e` (#1454). Open: `island.announcedCoopInvites`, now at `App/NativeR2/Island/IslandSources.swift:134`.
 - `hiddenStampIDsV1`, `App/RoamReceivedStampMetadataView.swift:350`: received stamps that A hid stay hidden for B.
 - `cy_scan_media_upload_consent`, `App/MPGap/AccountPublish/TemplateScanARViews.swift:467`: the creator upload
   consent of A counts for B (ui-2).
@@ -97,6 +111,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
 - Smallest repair: key each by account, or remove it in `forgetMember`.
 
 ### QA1226-D-08 (P3, ui-3 discover): the 今天 / 明天 search filter uses the phone's day
+- Status on batch 34: **open**. Now at `CheinUI/Sources/L02Discover/L02DiscoverData.swift:534-548`.
 - Where: `CheinUI/Sources/L02Discover/L02DiscoverData.swift:485–500`. The `yyyy-MM-dd` sent to the server is built
   without a time zone, so in the phone's zone. Rule 3 of `CheinZone` gives server days in Beijing.
 - What the player sees: a China-market player on a phone in another zone asks for the wrong Beijing day for part of
@@ -104,6 +119,7 @@ ui-3 events/orders/messages/posts/sign-up; games.
 - Smallest repair: `formatter.timeZone = CheinZone.eventFallback()`, or Beijing for the CN market.
 
 ### QA1226-D-09 (P3, ui-2 publishing): "today" of the merchant apply calendar is the phone's day
+- Status on batch 34: **repaired** by `3f1a88c774` (#1371): `current` and `todayKey` use the Beijing calendar.
 - Where: `CheinUI/Sources/L18Publish/L18TpmCalendar.swift:31–39`. `current` and `todayKey` use a Gregorian calendar
   in the phone's zone, while the days offered are server days (Beijing).
 - What the player sees: from a phone behind Beijing, yesterday (Beijing) can still be picked, and the server
@@ -118,7 +134,8 @@ ui-3 events/orders/messages/posts/sign-up; games.
 - S-02: the onboarding first-stamp photo (`CheinUI/Sources/L01Frame/OnbStampPhoto.swift:116–120`) is one file for the
   phone. If onboarding can be shown again after a sign-out with the photo step skipped, a second member would see
   the first one's photo (`Onboarding.swift:1374–1380`). I did not confirm when onboarding comes back.
-- S-03: `NR2XmasCardMemory` (`App/NativeR2/Story/NR2XmasFinaleView.swift:152–165`) stores the card number and claim
+- S-03 (**repaired** by `bfa820bb0e`, #1454: one box per member; old rows without a session id are dropped):
+  `NR2XmasCardMemory` (`App/NativeR2/Story/NR2XmasFinaleView.swift:152–165`) stores the card number and claim
   code under `runKey = "<topicID>:<sessionID>"` (`App/PlayExperienceView.swift:1752`). When the route has no session
   id, two members on the same phone share the key, and the second one is shown the first one's claim code. It is the
   Christmas hunt and it is live now, so this is worth a quick check.
@@ -182,17 +199,17 @@ test), and memory-only caches (fenced by the identity change).
 | `conversationId` | key | `CheinUI/Sources/L02Discover/U3PushModel.swift` | on purpose: not a stored key: a push payload field, a form field name or a key fragment the discovery picks up |
 | `cy.album.seen` | key | `App/DesignSystem/CYAlbum.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `cy.chapterRead.v1:` | key | `Core/ChapterReadingPosition.swift` | no, keyed by member (kept for the same member) |
-| `cy.member.participants.v1` | key | `App/AccountView.swift` | **no** (QA1226-D-01) |
+| `cy.member.participants.v1` | key | `App/AccountView.swift` | yes (D-01, #1444; the key is only removed now) |
 | `cy.play.` | key | `App/PlayRuntimeGapProduction.swift` | on purpose: not a stored key: a push payload field, a form field name or a key fragment the discovery picks up |
 | `cy_ai_npc_intro_seen` | key | `App/MerchantStoreCharacterView.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `cy_kit_draft:` | key | `Core/PlayKitDraftStore.swift` | no, keyed by member (kept for the same member) |
 | `cy_map_kind` | key | `Core/MPGap/PlayRoam/PlayRoamGapModels.swift` | on purpose: sound, motion and map display switches of this phone |
 | `cy_playTitleCardSeen` | key | `App/PlayThemePresentation.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
-| `cy_scan_media_upload_consent` | key | `App/MPGap/AccountPublish/TemplateScanARViews.swift` | **no** (QA1226-D-07) |
+| `cy_scan_media_upload_consent` | key | `App/MPGap/AccountPublish/TemplateScanARViews.swift` | yes (D-07, #1371) |
 | `cy_temp_editor_advanced_open` | key | `App/TemplateAuthoringView.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
-| `cy_xmas_cards_v1` | key | `App/NativeR2/Story/NR2XmasFinaleView.swift` | **no** (QA1226 suspicion S-03) |
+| `cy_xmas_cards_v1` | key | `App/NativeR2/Story/NR2XmasFinaleView.swift` | replaced by `cy_xmas_cards_v2.` + member (S-03, #1454) |
 | `ExternalGames-v1` | folder | `Core/ExternalGameImport.swift` | on purpose: crash reports, public theme index, downloaded public models and packages, finished games (Mist, Monopoly) |
-| `hiddenStampIDsV1` | key | `App/RoamReceivedStampMetadataView.swift` | **no** (QA1226-D-07) |
+| `hiddenStampIDsV1` | key | `App/RoamReceivedStampMetadataView.swift` | yes (D-07, #1444) |
 | `home_city_location_declined` | key | `App/HomeCityLocationConsentHost.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `homeIndex.manualCity` | key | `App/SearchMapStartArea.swift`, `App/SessionHomeFeedView.swift` … | on purpose: chosen and recent city of the home page, no member data |
 | `homeIndex.recentCities` | key | `CheinUI/Sources/L01Frame/L01Home.swift`, `CheinUI/Sources/L02Discover/MapCity.swift` | on purpose: chosen and recent city of the home page, no member data |
@@ -208,13 +225,13 @@ test), and memory-only caches (fenced by the identity change).
 | `l01.roam.mapStyle` | key | `CheinUI/Sources/L01Frame/L01RoamMapSheets.swift` | on purpose: map display switches of this phone (shareNearby only seeds the switch; the share itself is per session) |
 | `l01.roam.reduceMotion` | key | `CheinUI/Sources/L01Frame/L01RoamMapSheets.swift` | on purpose: map display switches of this phone (shareNearby only seeds the switch; the share itself is per session) |
 | `l01.roam.shareNearby` | key | `CheinUI/Sources/L01Frame/L01RoamMapSheets.swift` | on purpose: map display switches of this phone (shareNearby only seeds the switch; the share itself is per session) |
-| `l01.userBg` | key | `CheinUI/Sources/L01Frame/L01BPictures.swift` | **no** (QA1226-D-07) |
+| `l01.userBg` | key | `CheinUI/Sources/L01Frame/L01BPictures.swift` | yes (D-07, #1444) |
 | `l03.mapDisplay.earlier` | key | `CheinUI/Sources/L03RoamLive/L03FogMemory.swift` | on purpose: map display switches of this phone (shareNearby only seeds the switch; the share itself is per session) |
 | `l03.mapDisplay.fog` | key | `CheinUI/Sources/L03RoamLive/L03FogMemory.swift` | on purpose: map display switches of this phone (shareNearby only seeds the switch; the share itself is per session) |
 | `l08.calendar.subscribed` | key | `CheinUI/Sources/L08Clubs/L08MeetupPages.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `l18-template-editor` | folder | `CheinUI/Sources/L18Publish/TemplateEditorScreen.swift` | no, keyed by member (kept for the same member) |
 | `l19.cityPet.v1.` | key | `CheinUI/Sources/L19Games/L19CityPetModel.swift` | no, keyed by member (kept for the same member) |
-| `lead-group.outbox.` | key | `CheinUI/Sources/L09ClubOffice/LeadGroupStore.swift` | yes (sign-out only, not after an expiry: D-03) |
+| `lead-group.outbox.` | key | `CheinUI/Sources/L09ClubOffice/LeadGroupStore.swift` | yes |
 | `merchant-npc-knowledge-review` | key | `Core/MerchantNPCKnowledgeRecoveryMetadata.swift` | no, keyed by member (kept for the same member) |
 | `merchant.settleRemind.coopSettle` | key | `App/MerchantLedgerSettlementOverview.swift` | on purpose: phone-level switches (the member analytics choice is keyed: privacy_analytics_member_v1) |
 | `MerchantOfferWithdrawal/original-v1` | folder | `App/AppSession.swift` | no, keyed by member (kept for the same member) |
@@ -225,7 +242,7 @@ test), and memory-only caches (fenced by the identity change).
 | `modelSizeCm` | key | `App/MPGap/AccountPublish/TemplateScanARViews.swift` | on purpose: not a stored key: a push payload field, a form field name or a key fragment the discovery picks up |
 | `motion2.checklist.done` | key | `App/NativeR2/Motion/MotionR2Flows.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `nativeR2.cityOrientation` | key | `App/NativeR2/CityOrientation/CityOrientationFlags.swift` | on purpose: feature switches and finished games out of scope (Monopoly) |
-| `npcChat.hasRecords` | key | `Core/NPCChatRecordsAnswer.swift` | yes (sign-out only, not after an expiry: D-03) |
+| `npcChat.hasRecords` | key | `Core/NPCChatRecordsAnswer.swift` | yes |
 | `OfficialActionSafety` | folder | `App/AppSession.swift` | no, keyed by member (kept for the same member) |
 | `onboarding.completed.v1` | key | `App/WelcomeView.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `onboarding.flow.seen.v1` | key | `App/WelcomeView.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
@@ -237,19 +254,19 @@ test), and memory-only caches (fenced by the identity change).
 | `passLibrary.network` | key | `App/PassMembershipViews.swift` | no, keyed by member (kept for the same member) |
 | `PersonalLocationSharePending` | folder | `App/AppSession.swift` | no, keyed by member (kept for the same member) |
 | `play-help-pending:v1` | key | `App/PlayHelpLadderPanel.swift` | no, keyed by member (kept for the same member) |
-| `play-nodes-offline` | folder | `Core/PlayNodesOfflineCache.swift` | yes (sign-out only, not after an expiry: D-03) |
+| `play-nodes-offline` | folder | `Core/PlayNodesOfflineCache.swift` | yes |
 | `play.bgmOn` | key | `Core/ChapterStoryContracts.swift` | on purpose: sound, motion and map display switches of this phone |
 | `play.freeVisit.purposeShown` | key | `App/FreeExplorationViews.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `play.headsUp.walkingReminderShown.v1` | key | `Core/HeadsUpSafetyLayer.swift` | on purpose: "shown once" marks and a removed legacy flag; no member data |
 | `play.musicOn` | key | `Core/ChapterStoryContracts.swift` | no, keyed by member (kept for the same member) |
 | `play.narrationOn` | key | `Core/ChapterStoryContracts.swift` | on purpose: sound, motion and map display switches of this phone |
-| `play.nr2.storyAudio.consented` | key | `App/NativeR2/Story/NR2StoryReaderParts.swift` | **no** (QA1226-D-07) |
+| `play.nr2.storyAudio.consented` | key | `App/NativeR2/Story/NR2StoryReaderParts.swift` | no, keyed by member (D-07, #1454) |
 | `play.voiceOn` | key | `Core/ChapterStoryContracts.swift` | no, keyed by member (kept for the same member) |
 | `play_reduced_motion` | key | `Core/ChapterStoryContracts.swift` | on purpose: sound, motion and map display switches of this phone |
 | `PlayContentPrefetch` | folder | `App/PlayRecoveryViews.swift` | on purpose: crash reports, public theme index, downloaded public models and packages, finished games (Mist, Monopoly) |
 | `preferences.language` | key | `App/QuestifyApp.swift`, `Core/AppPreferences.swift` | on purpose: app language, a phone setting |
-| `preferences.userMarket.accountRegion` | key | `App/UserMarketMemory.swift` | **no** (QA1226-D-06) |
-| `preferences.userMarket.signInDialCode` | key | `App/UserMarketMemory.swift` | **no** (QA1226-D-06) |
+| `preferences.userMarket.accountRegion` | key | `App/UserMarketMemory.swift` | yes (D-06, #1444) |
+| `preferences.userMarket.signInDialCode` | key | `App/UserMarketMemory.swift` | yes (D-06, #1444) |
 | `privacy_analytics_device_unsent_v1` | key | `Core/PrivacyAnalyticsPreference.swift` | on purpose: phone-level switches (the member analytics choice is keyed: privacy_analytics_member_v1) |
 | `privacy_analytics_device_v1` | key | `Core/PrivacyAnalyticsPreference.swift` | on purpose: phone-level switches (the member analytics choice is keyed: privacy_analytics_member_v1) |
 | `privacy_analytics_member_v1` | key | `Core/PrivacyAnalyticsPreference.swift` | no, keyed by member (kept for the same member) |
@@ -273,7 +290,7 @@ test), and memory-only caches (fenced by the identity change).
 | `reg-` | key | `App/CheinDataL03RoamWalkLive.swift` | on purpose: not a stored key: a push payload field, a form field name or a key fragment the discovery picks up |
 | `roam_fog_off` | key | `Core/MPGap/PlayRoam/PlayRoamGapModels.swift` | on purpose: sound, motion and map display switches of this phone |
 | `roam_reduced_motion` | key | `Core/ChapterStoryContracts.swift` | on purpose: sound, motion and map display switches of this phone |
-| `roamLivePurposeAcceptedV1` | key | `App/AppSessionRoamConsent.swift`, `App/CheinDataL03RoamWalkLive.swift` … | **no** (QA1226-D-02) |
+| `roamLivePurposeAcceptedV1` | key | `App/AppSessionRoamConsent.swift`, `App/CheinDataL03RoamWalkLive.swift` … | yes (D-02, #1444) |
 | `saleEndAt` | key | `App/CheinDataL18PublishLive.swift` | on purpose: not a stored key: a push payload field, a form field name or a key fragment the discovery picks up |
 | `scan-model-inbox` | folder | `App/MPGap/AccountPublish/TemplateScanModelImport.swift` | on purpose: crash reports, public theme index, downloaded public models and packages, finished games (Mist, Monopoly) |
 | `scan-models` | folder | `App/MPGap/AccountPublish/TemplateScanModelImport.swift` | on purpose: crash reports, public theme index, downloaded public models and packages, finished games (Mist, Monopoly) |
@@ -297,8 +314,7 @@ test), and memory-only caches (fenced by the identity change).
 under Application Support, Caches or Documents. It fails when one is neither cleared in the member clean-up, keyed by
 member, nor listed: `DEVICE` (device settings, with reasons), `KEYED_INSIDE` (keyed in a way the discovery cannot
 see, with reasons) or `KNOWN_OPEN` (the findings above). A stale entry fails too, as does a known-open store that
-has been repaired. One more check pins D-03: it fails on the day the expiry → other member path runs the clean-up,
-and then it should be deleted. To confirm the test works, I added two throw-away files and removed them afterwards:
+has been repaired. To confirm the test works, I added two throw-away files and removed them afterwards:
 an unkeyed `@AppStorage("l06.probe.draftText")` made it fail, and a key built as `prefix + account` passed.
 
 ## Not covered
