@@ -153,7 +153,8 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     // An unreadable journal keeps one stable unknown marker per order, never a fresh identity.
     private var unreadableJournalIDs: [AttemptKey: UUID] = [:]
     // Locks the server answered with a refusal whose read-back could not free them yet (QA-534).
-    private var refusedKeys: Set<AttemptKey> = []
+    /// Orders whose request the server refused in this launch, with the detail the player had reviewed.
+    private var refusedReviews: [AttemptKey: OrderLifecycleDetail] = [:]
     private var loading = false
     private var storedIssue: OrderLifecycleCoordinatorIssue?
     private var storedServerMessage: String?
@@ -260,13 +261,14 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     private func releaseUntouchedLock(orderID: Int) async {
         guard let accountID = reader.accountID, let dispatcher = currentProduction(), dispatcher.isCurrent else { return }
         let key = AttemptKey(accountID: accountID, orderID: orderID, replayContext: reader.replayContext)
-        let refused = refusedKeys.contains(key)
+        let reviewed: OrderLifecycleDetail? = refusedReviews[key]
+        let refused = reviewed != nil
         guard records[key] == nil || refused else { return }
         guard (try? dispatcher.pending(orderID: orderID)) != nil else { return }
-        let freed = await dispatcher.releaseUntouched(orderID: orderID, refused: refused)
+        let freed = await dispatcher.releaseUntouched(orderID: orderID, refused: refused, reviewed: reviewed)
         guard freed else { return }
         records.removeValue(forKey: key); recordScopes.removeValue(forKey: key)
-        unreadableJournalIDs.removeValue(forKey: key); refusedKeys.remove(key)
+        unreadableJournalIDs.removeValue(forKey: key); refusedReviews.removeValue(forKey: key)
     }
     /// Reviews are local only. They are not a server cancellation/refund quote.
     public func prepare(_ action: OrderLifecycleAction, orderID: Int) {
@@ -355,8 +357,8 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
                 do {
                     if let pending = try dispatcher.capturedReservation(for: review) {
                         records[key] = .outcomeUnknown(localAttemptID: pending.attemptID)
-                        if refused { refusedKeys.insert(key) }
-                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key); refusedKeys.remove(key) }
+                        if refused { refusedReviews[key] = review.detail }
+                    } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key); refusedReviews.removeValue(forKey: key) }
                 } catch { records[key] = .outcomeUnknown(localAttemptID: review.localAttemptID) }
                 if stamp == generation {
                     storedIssue = OrderLifecycleCoordinatorIssue(error)
