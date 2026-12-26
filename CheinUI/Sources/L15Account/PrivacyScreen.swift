@@ -92,6 +92,8 @@ struct PrivacyScreen: View {
     @State private var savingHomeCity = false
     @State private var savingNearby = false
     @State private var writes = 0
+    /// Live: the 首页城市自动定位 change that did not go through; 重试 sends it again.
+    @State private var wantedHomeCity: Bool?
 
     init(state: String) {
         self.state = state
@@ -315,9 +317,14 @@ struct PrivacyScreen: View {
                     .padding(.vertical, AccountMetrics.hair)
             }
             if let locationError {
-                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc" || busyID == "nearby") {
+                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: ["loc", "nearby", "roam"].contains(busyID ?? "")) {
+                    // Live: 重试 sends the change that failed once more; it never only hides the message.
                     if phase == "presence-error", L15SettingsSource.data != nil {
                         turnNearbyOff()
+                    } else if phase == "roam-error", let data = L15SettingsSource.data {
+                        withdrawRoam(data)
+                    } else if phase == "home-city-error", L15SettingsSource.data != nil {
+                        retryHomeCity()
                     } else if phase == "location-read-error", L15SettingsSource.data != nil {
                         // A failed read: 重试 reads the settings again.
                         Task { @MainActor in await loadLive() }
@@ -501,6 +508,48 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// 已撤回 only when the server confirmed; otherwise the page says so and 重试 comes back here.
+    private func withdrawRoam(_ data: L15SettingsData) {
+        guard busyID != "roam" else { return }
+        busyID = "roam"
+        Task { @MainActor in
+            let done: Bool = await data.privacyWithdrawRoam()
+            busyID = nil
+            writes += 1
+            guard done else {
+                withAnimation(CheinMotion.pop) { phase = "roam-error" }
+                hub.pulse(.warning)
+                return
+            }
+            withAnimation(CheinMotion.pop) {
+                hub.roamWithdrawn = true
+                if phase == "roam-error" { phase = "normal" }
+            }
+            hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
+        }
+    }
+
+    /// Sends the last 首页城市自动定位 change again. Without one the settings are read again.
+    private func retryHomeCity() {
+        guard busyID == nil else { return }
+        guard let wanted = wantedHomeCity else {
+            Task { @MainActor in await loadLive() }
+            return
+        }
+        busyID = "loc"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let done: Bool = await saveHomeCity(wanted)
+            if busyID == "loc" { busyID = nil }
+            guard done else {
+                hub.pulse(.warning)
+                return
+            }
+            hub.say(wanted ? C("已开启首页城市自动定位", "Auto-location for home city turned on")
+                : C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
+        }
+    }
+
     private var roamRow: some View {
         Button {
             if hub.roamWithdrawn {
@@ -513,20 +562,7 @@ struct PrivacyScreen: View {
                     destructive: true
                 ) {
                     if let data = L15SettingsSource.data {
-                        guard busyID != "roam" else { return }
-                        busyID = "roam"
-                        Task { @MainActor in
-                            let done: Bool = await data.privacyWithdrawRoam()
-                            busyID = nil
-                            writes += 1
-                            if done {
-                                withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
-                                hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
-                            } else {
-                                withAnimation(CheinMotion.pop) { phase = "error" }
-                                hub.pulse(.warning)
-                            }
-                        }
+                        withdrawRoam(data)
                         return
                     }
                     withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
@@ -1144,12 +1180,15 @@ extension PrivacyScreen {
             withAnimation(CheinMotion.pop) {
                 hub.homeCity = confirmed
                 if confirmed != on { phase = "home-city-error" }
+                else if phase == "home-city-error" { phase = "normal" }
             }
+            wantedHomeCity = confirmed == on ? nil : on
             return confirmed == on
         }
+        wantedHomeCity = on
         withAnimation(CheinMotion.pop) {
             hub.homeCity = !on
-            phase = "error"
+            phase = "home-city-error"
         }
         return false
     }
@@ -1161,10 +1200,12 @@ extension PrivacyScreen {
         let done: Bool = await data.privacyDisableNearby()
         savingNearby = false
         writes += 1
-        if !done {
-            withAnimation(CheinMotion.pop) {
+        withAnimation(CheinMotion.pop) {
+            if !done {
                 hub.nearby = true
-                phase = "error"
+                phase = "presence-error"
+            } else if phase == "presence-error" {
+                phase = "normal"
             }
         }
         return done
