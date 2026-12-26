@@ -473,8 +473,9 @@ import FoundationNetworking
         XCTAssertEqual(body.keys.sorted(), keys, file: file, line: line)
     }
 
-    private func json(_ request: URLRequest) -> [String: AnyHashable]? {
-        request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: AnyHashable] }
+    /// Typed so it compares the same on Apple and Linux; see `ContractWireJSON`.
+    private func json(_ request: URLRequest) -> [String: ContractWireJSON]? {
+        ContractWireJSON.object(request)
     }
 
     private func object(_ request: URLRequest) -> [String: Any]? {
