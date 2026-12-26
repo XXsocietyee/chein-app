@@ -1383,7 +1383,11 @@ struct L02Notifications: View {
             try? await Task.sleep(nanoseconds: L02Timing.toast)
             guard session.pendingNoticeHides.contains(id) else { return }
             let result: L02LiveWrite = await data.noticeHide(param: item.param)
-            guard result != .done else { return }
+            if result == .done {
+                // The server leaves the row out from now on; a new message may bring the conversation back.
+                session.pendingNoticeHides.remove(id)
+                return
+            }
             if result == .unknown {
                 // Not confirmed: the next read shows what the server kept.
                 session.pendingNoticeHides.remove(id)
