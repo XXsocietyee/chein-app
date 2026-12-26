@@ -191,5 +191,18 @@ class NearbyParity(unittest.TestCase):
         self.assertIn('"/api/team/report": .liveInProduction', routes)
 
 
+class PlaceParity(unittest.TestCase):
+    """Mini-program `scene-roam-poi-detail` and `roam-place-card`."""
+
+    def test_a_waiting_reward_opens_the_code_not_a_second_challenge(self):
+        page = read("POIDetailLiveView.swift")
+        dock = part(page, "private func dock(", "// MARK: Observers")
+        self.assertIn("let redeem = snapshot.needRedeem ?? place.pendingRedeem", dock)
+        self.assertLess(dock.index("if redeem {"), dock.index("L03Text.startChallenge"))
+        self.assertIn("openCode(place)", dock)
+        card = part(page, "private func challengeCard(", "private func openChallenge(")
+        self.assertLess(card.index("if redeem {\n                        if parts?.codeOpen"), card.index("else { openChallenge(place) }"))
+
+
 if __name__ == "__main__":
     unittest.main()

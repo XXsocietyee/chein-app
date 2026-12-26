@@ -502,9 +502,11 @@ struct POIDetailLivePage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .contentShape(CheinRadius.continuous(CheinRadius.card))
         return Group {
-            if ready || done || pending {
+            if ready || done || pending || redeem {
                 Button {
-                    if done { chrome.say(L03PartsCopy.challengeDoneToast, lang) }
+                    if redeem {
+                        if parts?.codeOpen == true { openCode(place) } else { chrome.say(L03PartsCopy.checkInRedeem, lang) }
+                    } else if done { chrome.say(L03PartsCopy.challengeDoneToast, lang) }
                     else if pending { chrome.say(L03POICopy.pending, lang) }
                     else { openChallenge(place) }
                 } label: { label }
@@ -656,30 +658,36 @@ struct POIDetailLivePage: View {
     @ViewBuilder private func dock(_ place: L03LivePlaceDetail, snapshot: L03ProgressSnapshot) -> some View {
         let done = snapshot.completed ?? place.completed
         let pending = snapshot.pending && !done
-        let challenge = challengeReady(place) || (place.challengeTitle != nil && (done || pending) && parts?.challengeOpen == true)
+        // The reward waits: the server takes no second check-in, only the code finishes the visit (MP 出示核销码).
+        let redeem = snapshot.needRedeem ?? place.pendingRedeem
+        let challenge = redeem || challengeReady(place) || (place.challengeTitle != nil && (done || pending) && parts?.challengeOpen == true)
         if place.located || challenge {
             L03R4Dock {
                 if typeSize.isAccessibilitySize || !(place.located && challenge) {
                     VStack(spacing: L03Measure.tight) {
-                        dockButtons(place, challenge: challenge, done: done, pending: pending)
+                        dockButtons(place, challenge: challenge, redeem: redeem, done: done, pending: pending)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
-                        dockButtons(place, challenge: challenge, done: done, pending: pending, shared: true)
+                        dockButtons(place, challenge: challenge, redeem: redeem, done: done, pending: pending, shared: true)
                     }
                 }
             }
         }
     }
 
-    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, done: Bool, pending: Bool, shared: Bool = false) -> some View {
+    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, redeem: Bool, done: Bool, pending: Bool, shared: Bool = false) -> some View {
         if place.located {
             CheinButton(L03Text.navigate.text(lang), kind: challenge ? .secondary : .primary) { directions(place) }
                 .cheinMenuSource()
                 .modifier(L03DockShare(part: shared ? 1 : nil))
         }
-        if challenge {
+        if redeem {
+            let open: Bool = parts?.codeOpen == true
+            CheinButton((open ? L03PartsCopy.code : L03PartsCopy.checkInRedeem).text(lang), enabled: open) { openCode(place) }
+                .modifier(L03DockShare(part: shared ? 1.4 : nil))
+        } else if challenge {
             CheinButton(done ? L03Text.challengeDone.text(lang) : pending ? L03Text.pending.text(lang) : L03Text.startChallenge.text(lang),
                         enabled: !done && !pending) {
                 openChallenge(place)
