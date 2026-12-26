@@ -48,7 +48,7 @@ extension L12Copy {
     static let routeFinish = CheinCopy(zh: "终点", en: "Finish")
     static let xmasStops: [CheinCopy] = [
         CheinCopy(zh: "静安嘉里中心北二门", en: "JAKC North Gate 2"),
-        CheinCopy(zh: "Assemble", en: "Assemble"),
+        CheinCopy(zh: "集合点", en: "Assemble"),
         CheinCopy(zh: "静安寺久光步行街", en: "Jing’an Temple Jiuguang Walk"),
         CheinCopy(zh: "愚园路", en: "Yuyuan Road"),
         CheinCopy(zh: "CP 静安东门", en: "CP Jing’an East Gate")

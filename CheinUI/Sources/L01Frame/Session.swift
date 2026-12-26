@@ -868,11 +868,11 @@ final class L01Session: ObservableObject {
         ])
     }
 
+    /// QA-601: posts have no polls in 1.0, so the menu offers only what the editor does.
     func fabMenu() -> L01Menu {
         L01Menu(items: [
             L01MenuItem(symbol: "pencil", title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
-            L01MenuItem(symbol: "camera.fill", title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose", params: ["photo": "1"]) },
-            L01MenuItem(symbol: "sparkle", title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose", params: ["poll": "1"]) }
+            L01MenuItem(symbol: "camera.fill", title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose", params: ["photo": "1"]) }
         ])
     }
 
