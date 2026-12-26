@@ -183,13 +183,18 @@ public struct L05SettleRank: Sendable, Equatable {
     public var scope: L05SettleRankKind?
     public var period: L05SettleRankPeriod
     public var phase: L05SettleRankPhase
+    /// My own place and 前 N% as the server counts them, also when my row is not among the ones it sent.
+    public var myPlace: Int?
+    public var topPercent: Int?
 
     public init(tabs: [L05SettleRankKind] = [], scope: L05SettleRankKind? = nil, period: L05SettleRankPeriod = .all,
-                phase: L05SettleRankPhase = .loading) {
+                phase: L05SettleRankPhase = .loading, myPlace: Int? = nil, topPercent: Int? = nil) {
         self.tabs = tabs
         self.scope = scope
         self.period = period
         self.phase = phase
+        self.myPlace = myPlace
+        self.topPercent = topPercent
     }
 
     /// 累计 / 本周 apply to 全体 only (the server has no period for a team board).

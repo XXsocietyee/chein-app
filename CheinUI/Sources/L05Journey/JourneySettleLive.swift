@@ -1082,6 +1082,7 @@ struct L05SettleRankBoard: View {
                 periodMenu
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            if let place = rank.myPlace, place > 0, entries?.isEmpty == false { ownPlace(place) }
             if let entries {
                 if entries.isEmpty {
                     emptyState
@@ -1107,6 +1108,25 @@ struct L05SettleRankBoard: View {
                 }
             }
         }
+    }
+
+    /// 我 · 第 57 名 · 前 12%: also for a player below the rows the server sends.
+    static func ownPlaceCopy(_ place: Int, percent: Int?) -> CheinCopy {
+        var zh = "我 · 第 \(place) 名"
+        var en = "Me · No. \(place)"
+        if let percent, (1...100).contains(percent) {
+            zh += " · 前 \(percent)%"
+            en += " · Top \(percent)%"
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    private func ownPlace(_ place: Int) -> some View {
+        L05Text(copy: Self.ownPlaceCopy(place, percent: rank.topPercent), style: .subhead, weight: .semibold)
+            .monospacedDigit()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.xs)
     }
 
     static func tabCopy(_ kind: L05SettleRankKind) -> CheinCopy {

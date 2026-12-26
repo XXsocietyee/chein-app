@@ -282,5 +282,7 @@ struct JourneySettleLiveTests {
         #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
         #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)
         #expect(!L05SettleRank().hasPeriod)
+        #expect(L05SettleRankBoard.ownPlaceCopy(57, percent: 12) == CheinCopy(zh: "我 · 第 57 名 · 前 12%", en: "Me · No. 57 · Top 12%"))
+        #expect(L05SettleRankBoard.ownPlaceCopy(3, percent: nil).zh == "我 · 第 3 名")
     }
 }

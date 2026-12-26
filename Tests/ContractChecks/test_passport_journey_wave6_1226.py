@@ -120,6 +120,12 @@ class ParityTests(unittest.TestCase):
         self.assertIn('step = trail.popLast() ?? .normal', page)
         self.assertIn('if let stepBack {', code(L05 + 'Chrome.swift'))
 
+    def test_the_board_names_my_own_place(self):
+        live = code('App/CheinDataL05JourneySettleLive.swift')
+        self.assertIn('mine = board.heroRank', live)
+        self.assertIn('percent = board.topPercent', live)
+        self.assertIn('ownPlace(place)', code(L05 + 'JourneySettleLive.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
