@@ -45,6 +45,7 @@ enum L18TopicForm {
     /// A stored route (wire shape) as the page's form, for an existing route or a draft whose form can't be read back.
     static func seeded(_ draft: L18TopicDraft, base: TopicEditorScreen.Draft = TopicEditorScreen.Draft()) -> TopicEditorScreen.Draft {
         var form = base
+        form.theme = nil
         form.idents = []
         form.cast = []
         form.name = String(draft.name.prefix(30))
@@ -215,8 +216,15 @@ enum L18TopicForm {
 /// without one (older pages) or data that is not a page.
 public enum L18TopicPage {
     private struct Probe: Decodable {
-        struct Form: Decodable { var routeID: String? }
+        struct Form: Decodable { var routeID: String?; var theme: L18TopicThemeEdits? }
         var form: Form
+    }
+
+    /// The theme values the author set on a saved page (`TopicEditorScreen.Draft.theme`). Empty for a page without
+    /// any, an older page, or data that is not a page: nothing is changed then.
+    public static func themeEdits(_ page: Data?) -> L18TopicThemeEdits {
+        guard let page, !page.isEmpty, let probe = try? JSONDecoder().decode(Probe.self, from: page) else { return L18TopicThemeEdits() }
+        return probe.form.theme ?? L18TopicThemeEdits()
     }
 
     public static func routeID(_ page: Data?) -> String? {

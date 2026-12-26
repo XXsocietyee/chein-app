@@ -287,7 +287,7 @@ struct PostDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if typeSize.isAccessibilitySize, showsViewCount { viewLabel }
                     mainPost
-                    topicRow
+                    if let topic = shownTopic { topicRow(topic) }
                     sortRow
                     replyList
                     Color.clear.frame(height: replyBarClearance)
@@ -404,8 +404,10 @@ struct PostDetailView: View {
             if item.images > 0 {
                 mediaRow(paths: pictures(item), likes: true)
                     .padding(.top, CheinRadius.s)
-                L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: threadMetadata)
-                    .padding(.top, CheinRadius.s)
+                if let topic = shownTopic {
+                    L06Label(topic, style: .caption, color: threadMetadata)
+                        .padding(.top, CheinRadius.s)
+                }
             }
             if livePost != nil, let topicID = liveExtras?.topicID {
                 livePlayCard(topicID: topicID)
@@ -417,11 +419,18 @@ struct PostDetailView: View {
         .l06Hold { holdMenu(item) }
     }
 
-    private var topicRow: some View {
+    /// The club or theme the post names. A live post without one names none: the prototype's 城市漫游 is sample content
+    /// and never stands in for the server's (empty) answer.
+    private var shownTopic: CheinCopy? {
+        if !post.topic.zh.isEmpty { return post.topic }
+        return livePost == nil ? CheinCopy(zh: "城市漫游", en: "City Roam") : nil
+    }
+
+    private func topicRow(_ topic: CheinCopy) -> some View {
         Button { open("search") } label: {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
-                L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
+                L06Label(topic, style: .footnote, weight: .semibold)
                 if L06Live.data == nil {
                     L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
                 }
@@ -1395,7 +1404,8 @@ struct PostDetailView: View {
         session.bump(.selection)
         if let liveID {
             Task { @MainActor in
-                await loadLive(liveID)
+                // Only the replies failed: the post stays while they are read again.
+                await loadLive(liveID, keepShown: true)
                 retrying = false
             }
             return
@@ -1680,7 +1690,8 @@ struct PostDetailView: View {
             }
             draft = ""
             session.toast("已回复", "Replied")
-            await loadLive(id)
+            // The comment is in: a failed re-read keeps the post on screen (with 刷新失败), never the full-page error.
+            await loadLive(id, keepShown: true)
         }
     }
 

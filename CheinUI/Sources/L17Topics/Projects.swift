@@ -22,6 +22,8 @@ struct L17MyProjects: View {
     @State private var rowsRead = 0
     /// A card write is on its way: the cards take no tap until its answer and the re-read are in.
     @State private var writing = false
+    /// 审核记录 of a live row the server keeps a record for (`L17ProjReviewSheet`).
+    @State private var reviewTarget: L17ProjReviewTarget?
 
     /// The live provider, only for the list prototype states (other states stay previews).
     private var provider: L17TopicsData? {
@@ -112,6 +114,7 @@ struct L17MyProjects: View {
             if showsDock { dock }
         }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
+        .sheet(item: $reviewTarget) { (target: L17ProjReviewTarget) in L17ProjReviewSheet(target: target) }
         .cheinHaptic(.medium, trigger: deleteTick)
         .cheinHaptic(.light, trigger: undoTick)
     }
@@ -430,10 +433,46 @@ struct L17MyProjects: View {
         return true
     }
 
+    /// 另存为模板 (a confirmed `confirm-save-`) and 提交广场 (`live-market-submit-`) of a live row: one request at a time,
+    /// success only from the server (or a read after an unclear answer); 提交广场 then reads 我的模板 again.
+    /// Returns false when the pick is neither, or the row is not live.
+    private func liveSave(_ dialogID: String) -> Bool {
+        guard let data = L17ProjReview.data else { return false }
+        let save: String = "confirm-save-"
+        let market: String = "live-market-submit-"
+        let isSave: Bool = dialogID.hasPrefix(save)
+        guard isSave || dialogID.hasPrefix(market) else { return false }
+        let laneID: String = String(dialogID.dropFirst(isSave ? save.count : market.count))
+        guard let ref = L17LiveCache.projectRefs[laneID] else { return false }
+        guard !writing else { return true }
+        writing = true
+        let writeTab: Int = tab
+        Task {
+            let result: L17LiveSaveResult
+            let done: CheinCopy
+            if isSave {
+                result = await data.l17SaveAsTemplate(topicID: ref.id)
+                done = L17Copy("已另存为主题模板", "Saved as a theme template")
+            } else {
+                result = await data.l17MarketSubmit(templateID: ref.id)
+                done = L17Copy("已提交广场审核", "Submitted for Plaza review")
+                _ = await reread(writeTab)
+            }
+            session.report(L17ProjSaveWords.copy(result, done: done))
+            writing = false
+        }
+        return true
+    }
+
     // MARK: dialogs
 
     private func handleDialog() {
         guard let id = session.dialogPick else { return }
+        if let target = L17ProjReview.picked(id) {
+            reviewTarget = target
+            return
+        }
+        if liveSave(id) { return }
         if liveWrite(id) { return }
         if id.hasPrefix("confirm-save-") {
             let projectID = String(id.dropFirst("confirm-save-".count))
@@ -596,19 +635,21 @@ enum L17ProjOps {
 
     @MainActor
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
-        actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity)
+        actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity,
+                save: L17ProjReview.data?.l17SaveAsTemplateOpen ?? false)
     }
 
     /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch). A card with no action
     /// left has no ⋯ button and no long-press menu.
-    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel mayCancel: Bool) -> [L17ProjAction] {
+    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel mayCancel: Bool,
+                        save maySave: Bool = false) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
             session.wrappedValue.go(activity ? "publish-activity" : "project-edit", params: ["id": id])
         }
         let audit = L17ProjAction(id: "audit-\(id)", title: L17Copy("审核记录", "Review history"), symbol: "clock") {
-            session.wrappedValue.show(.audit(id))
+            MainActor.assumeIsolated { L17ProjReview.open(id, session: session) }
         }
         let delete = L17ProjAction(id: "delete-\(id)", title: L17Copy("删除", "Delete"), symbol: "trash", destructive: true) {
             session.wrappedValue.ask(deleteDialog(project))
@@ -678,15 +719,16 @@ enum L17ProjOps {
         default: all = []
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
-        return live(all, kind: ref.kind, serverID: ref.id, sold: project.signupsKnown && project.signups > 0, writes: writes, cancel: mayCancel, session: session)
+        return live(all, kind: ref.kind, serverID: ref.id, sold: project.signupsKnown && project.signups > 0, writes: writes, cancel: mayCancel,
+                    save: maySave, session: session)
     }
 
-    /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
-    /// 另存为模板 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
+    /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 另存为模板
+    /// where the app can send it (`save`, China host); 撤回审核 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
     /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931) or the event in 发布活动; an event with sign-ups is
     /// not edited (mini-program 我的项目), and an account without event publishing has no 编辑 either.
     static func live(_ all: [L17ProjAction], kind: String, serverID: Int, sold: Bool, writes: Bool, cancel: Bool,
-                     session: Binding<L17Session>) -> [L17ProjAction] {
+                     save: Bool = false, session: Binding<L17Session>) -> [L17ProjAction] {
         all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
             let name: String = action.id.components(separatedBy: "-").first ?? ""
             switch name {
@@ -707,6 +749,8 @@ enum L17ProjOps {
                 opened.run = { session.wrappedValue.go("project-edit", params: ["id": "live-topic-\(serverID)", "topicId": String(serverID)]) }
                 return opened
             case "audit": return action
+            // 另存为模板: the confirm goes to the page's writer (`confirm-save-`), which reads before a second try.
+            case "save": return save && kind == "topic" ? action : nil
             case "off", "on", "delete": return writes ? action : nil
             // 取消活动: only where it may be sent (signed in, China, reviewed host, refund switch). QA-558: the event page
             // cancels it. Its form reads who would be refunded, asks for the reason, and names no refund on a free event.
@@ -945,7 +989,7 @@ struct L17ProjectCard: View {
             // A live row carries its server id to the owning lane's page.
             let ref: (kind: String, id: Int)? = L17LiveCache.projectRefs[project.id]
             switch L17ProjOps.eventTap(status: project.status, live: ref != nil) {
-            case .audit: session.show(.audit(project.id))
+            case .audit: L17ProjReview.open(project.id, session: $session)
             case .page(let page): session.go(page, params: ref.map { ["id": String($0.id)] } ?? [:])
             }
         } else {
@@ -980,6 +1024,15 @@ struct L17TemplateCard: View {
     /// (or the account is signed out).
     private var liveRow: Bool { L17LiveCache.projectRefs[project.id] != nil }
     private var writes: Bool { !liveRow || L17Live.projectWrites }
+
+    /// 提交广场 of a live template: approved and not on the plaza (or sent back), and the app can send it.
+    private var liveSubmit: Bool {
+        guard let ref = L17LiveCache.projectRefs[project.id], ref.kind == "template" else { return false }
+        return L17ProjReview.data?.l17MarketSubmitOffered(templateID: ref.id) == true
+    }
+
+    /// A live template the server keeps a review record for (turned down).
+    private var liveReview: Bool { liveRow && L17ProjReview.target(project.id) != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1038,8 +1091,14 @@ struct L17TemplateCard: View {
 
     private var ops: some View {
         L17ProjFlow(spacing: L17Metric.tight) {
+            // A live 提交广场 goes to the page's writer (`live-market-submit-`); 撤回审核 has no writer: sample only.
+            if liveSubmit {
+                op(L17Copy("提交广场", "Submit to Plaza"), label: L17Copy("把\(project.title.zh)提交广场审核", "Submit \(project.title.en) for Plaza review")) {
+                    session.dialogPick = "live-market-submit-\(project.id)"
+                    session.dialogTick += 1
+                }
+            }
             if writes {
-            // 提交广场 / 撤回审核 are a review step the writer has no request for: sample only.
             if market == "none" && !liveRow {
                 busyOp(L17Copy("提交广场", "Submit to Plaza")) {
                     setMarket("review", L17Copy("已提交广场审核", "Submitted for Plaza review"))
@@ -1059,9 +1118,9 @@ struct L17TemplateCard: View {
                 }
             }
             }
-            if market != "none" {
+            if market != "none" || liveReview {
                 op(L17Copy("审核记录", "Review history"), label: L17Copy("查看\(project.title.zh)的审核记录", "View \(project.title.en)’s review history")) {
-                    session.show(.audit(project.id))
+                    L17ProjReview.open(project.id, session: $session)
                 }
             }
             if !liveRow {
@@ -1083,8 +1142,8 @@ struct L17TemplateCard: View {
         if market == "on" && writes {
             list.append(L17ProjAction(id: "off", title: L17Copy("从广场下架", "Remove from gallery"), symbol: "arrow.down.circle") { askOff() })
         }
-        if market != "none" {
-            list.append(L17ProjAction(id: "audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) })
+        if market != "none" || liveReview {
+            list.append(L17ProjAction(id: "audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { L17ProjReview.open(project.id, session: $session) })
         }
         if !liveRow {
             list.append(L17ProjAction(id: "edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { session.go("template-editor") })
@@ -1199,6 +1258,8 @@ struct L17ProjectDetail: View {
     @State private var rowsRead = 0
     /// The page was shown before: coming back (from 编辑) reads the project again.
     @State private var shownBefore = false
+    /// 审核记录 as the server keeps it (`L17ProjReviewSheet`), for a live row that has one.
+    @State private var reviewTarget: L17ProjReviewTarget?
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -1343,6 +1404,7 @@ struct L17ProjectDetail: View {
             if shownBefore, livePhase == "normal" { await refresh() } else { shownBefore = true; await load() }
         }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
+        .sheet(item: $reviewTarget) { (target: L17ProjReviewTarget) in L17ProjReviewSheet(target: target) }
     }
 
     /// System toolbar: the lane back (a pushed page has the system back), share and ···; the inline title arrives
@@ -1505,7 +1567,7 @@ struct L17ProjectDetail: View {
 
     private var statusLine: some View {
         HStack(spacing: L17Metric.stack) {
-            Button(action: { session.show(.audit(project.id)) }) {
+            Button(action: { L17ProjReview.open(project.id, session: $session) }) {
                 L17ProjStatusDot(title: statusText, tone: dot)
                     .contentTransition(.opacity)
                     .frame(minHeight: CheinHit.minimum)
@@ -1554,12 +1616,12 @@ struct L17ProjectDetail: View {
     private var banner: some View {
         if status == "审核中" {
             bannerRow("clock.fill", tone: CheinColor.warning, title: L17Copy("平台审核中 · 约 1 个工作日", "In review · about 1 working day"), detail: nil, action: L17Copy("查看", "View")) {
-                session.show(.audit(project.id))
+                L17ProjReview.open(project.id, session: $session)
             }
         } else if status == "未通过" {
-            // A live row has no appeal (the review sheet offers none): the action reads 查看.
-            bannerRow("exclamationmark.triangle.fill", tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: rejectReason, action: liveMode ? L17Copy("查看", "View") : L17Copy("申诉", "Appeal")) {
-                session.show(.audit(project.id))
+            // A live row appeals from the server's record when the app has it; otherwise the action reads 查看.
+            bannerRow("exclamationmark.triangle.fill", tone: CheinColor.destructive, title: L17Copy("审核未通过", "Not approved"), detail: rejectReason, action: liveMode && L17ProjReview.target(project.id) == nil ? L17Copy("查看", "View") : L17Copy("申诉", "Appeal")) {
+                L17ProjReview.open(project.id, session: $session)
             }
         } else if status == "草稿" {
             bannerRow("pencil", tone: CheinColor.accent, title: L17Copy("草稿 · 玩家还看不到", "Draft · not visible to players"), detail: nil, action: L17Copy("继续编辑", "Continue editing")) {
@@ -2070,7 +2132,7 @@ struct L17ProjectDetail: View {
             L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) },
             L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
             L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText, friend: liveShare)) },
-            L17ProjAction(id: "detail-audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) },
+            L17ProjAction(id: "detail-audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { L17ProjReview.open(project.id, session: $session) },
             L17ProjAction(id: "detail-off", title: L17Copy("下架", "Unpublish"), symbol: "arrow.down.circle", destructive: true) {
                 session.ask(L17Dialog(
                     title: L17Copy("下架这条主题？", "Unpublish this theme?"),
@@ -2109,6 +2171,10 @@ struct L17ProjectDetail: View {
     }
 
     private func handleDialog() {
+        if let target = L17ProjReview.picked(session.dialogPick) {
+            reviewTarget = target
+            return
+        }
         switch session.dialogPick {
         case "detail-to-draft" where liveMode:
             // Withdrawing a review has no my-project writer in Core.

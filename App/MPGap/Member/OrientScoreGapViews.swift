@@ -71,22 +71,51 @@ public struct OrientScoreLeaderboardSheetView: View {
     }
 }
 
+/// A stop of the run as 申诉漏记任务 lists it.
+public struct OrientScoreStop: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let name: String
+
+    public init(id: Int, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// What the player wrote last and has not sent: the form opens with it again.
+public struct OrientScoreReviewDraft: Equatable, Sendable {
+    public let nodeID: Int?
+    public let reason: String
+
+    public init(nodeID: Int?, reason: String) {
+        self.nodeID = nodeID
+        self.reason = reason
+    }
+}
+
 public struct OrientScoreAppealSheetView: View {
     public let kind: OrientReviewSheetKind
     public let entryID: String?
     public let isBusy: Bool
     public let errorMessage: String?
+    /// Reads the run's stops for 申诉漏记任务. Nil or an empty answer shows the failure line with another try.
+    public var loadStops: () async -> [OrientScoreStop]?
     public var onSubmit: (_ nodeID: Int?, _ reason: String) -> Void
     public var onClose: () -> Void
 
-    @State private var nodeIDText = ""
-    @State private var reason = ""
+    @State private var stops: [OrientScoreStop]
+    @State private var stopsFailed = false
+    @State private var stopID: Int?
+    @State private var reason: String
 
     public init(
         kind: OrientReviewSheetKind,
         entryID: String? = nil,
         isBusy: Bool = false,
         errorMessage: String? = nil,
+        draft: OrientScoreReviewDraft? = nil,
+        stops: [OrientScoreStop] = [],
+        loadStops: @escaping () async -> [OrientScoreStop]? = { nil },
         onSubmit: @escaping (_ nodeID: Int?, _ reason: String) -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -94,6 +123,10 @@ public struct OrientScoreAppealSheetView: View {
         self.entryID = entryID
         self.isBusy = isBusy
         self.errorMessage = errorMessage
+        self.loadStops = loadStops
+        _stops = State(initialValue: stops)
+        _stopID = State(initialValue: draft?.nodeID)
+        _reason = State(initialValue: draft?.reason ?? "")
         self.onSubmit = onSubmit
         self.onClose = onClose
     }
@@ -108,8 +141,51 @@ public struct OrientScoreAppealSheetView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("action.close", action: onClose) }
                 }
         }
+        .task { if picksStop, stops.isEmpty { await readStops() } }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    /// 申诉漏记任务: no ledger row, so the player names the stop.
+    private var picksStop: Bool { kind == .appeal && entryID == nil }
+
+    private func readStops() async {
+        stopsFailed = false
+        let read = await loadStops() ?? []
+        guard !Task.isCancelled else { return }
+        stops = read
+        stopsFailed = read.isEmpty
+        if let chosen = stopID, !read.contains(where: { $0.id == chosen }) { stopID = nil }
+    }
+
+    @ViewBuilder private var stopRow: some View {
+        if !stops.isEmpty {
+            Picker("orientScore.appeal.missingNodeTitle", selection: $stopID) {
+                Text("orientScore.appeal.missingNodePlaceholder").tag(Int?.none)
+                ForEach(stops) { stop in
+                    Text(verbatim: stop.name).tag(Int?.some(stop.id))
+                }
+            }
+            .pickerStyle(.navigationLink)
+            .accessibilityIdentifier("orientScore.appeal.stop")
+        } else if stopsFailed {
+            CYSectionFailure {
+                Text("orientScore.appeal.stopsFailed")
+            } actions: {
+                Button { Task { await readStops() } } label: { Text("action.retry") }
+            }
+            .accessibilityIdentifier("orientScore.appeal.stopsFailed")
+        } else {
+            ProgressView { Text("orientScore.appeal.stopsLoading") }
+                .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                .accessibilityIdentifier("orientScore.appeal.stopsLoading")
+        }
+    }
+
+    /// Empty until a listed stop is chosen, which keeps 提交 off.
+    private var chosenStopText: String {
+        guard let stopID, stops.contains(where: { $0.id == stopID }) else { return "" }
+        return String(stopID)
     }
 
     private var appealForm: some View {
@@ -119,18 +195,15 @@ public struct OrientScoreAppealSheetView: View {
                         Text("orientScore.appeal.singleEntry")
                             .cyText(.bodyCompact)
                     }
-                } else if kind == .appeal {
-                    Section("orientScore.appeal.missingNodeTitle") {
-                        TextField("orientScore.appeal.missingNodePlaceholder", text: $nodeIDText)
-                            .keyboardType(.numberPad)
-                    }
+                } else if picksStop {
+                    Section { stopRow }
                 }
 
                 Section {
                     TextEditor(text: $reason)
                         .frame(minHeight: 120)
                         .onChange(of: reason) { _, newValue in
-                            let clamped = OrientAppealValidator.clampReason(newValue)
+                            let clamped = OrientScoreReviewText.clamped(newValue)
                             if clamped != newValue { reason = clamped }
                         }
                 } header: {
@@ -139,7 +212,7 @@ public struct OrientScoreAppealSheetView: View {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         HStack {
                             Spacer()
-                            Text("\(reason.count)/\(OrientAppealValidator.maxReasonLength)").accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(OrientAppealValidator.maxReasonLength))"))
+                            Text("\(reason.utf16.count)/\(OrientScoreReviewText.limit)").accessibilityLabel(Text("a11y.value.characters \(Int(reason.utf16.count)) \(Int(OrientScoreReviewText.limit))"))
                                 .cyText(.meta, monospacedDigit: true)
                                 .foregroundStyle(CYColor.textSecondary)
                         }
@@ -153,12 +226,11 @@ public struct OrientScoreAppealSheetView: View {
 
                 Section {
                     Button("common.submit") {
-                        let parsedNode = entryID == nil ? Int(nodeIDText.trimmingCharacters(in: .whitespacesAndNewlines)) : nil
-                        onSubmit(parsedNode, reason.trimmingCharacters(in: .whitespacesAndNewlines))
+                        onSubmit(picksStop ? stopID : nil, reason.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
                     .buttonStyle(.cy(.primary))
                     .frame(maxWidth: .infinity)
-                    .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: nodeIDText, reason: reason))
+                    .disabled(isBusy || !OrientAppealValidator.isValid(kind: kind, entryID: entryID, nodeIDText: chosenStopText, reason: reason))
                 }
             }
             .scrollContentBackground(.hidden)

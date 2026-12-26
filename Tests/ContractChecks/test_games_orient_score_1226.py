@@ -21,7 +21,7 @@ class OrientScorePage(unittest.TestCase):
         self.assertEqual(timeline.count('orientScore.review.appealEntry'), 1)
 
     def test_a_sent_appeal_is_read_back_and_a_reread_keeps_the_page(self):
-        self.assertIn('guard case .submitted = now, let settlement else { return }\n                    Task { await settlement.reload() }', self.page)
+        self.assertIn('case .submitted, .failed: Task { await settlement.reload() }', self.page)
         self.assertIn('await reader.refresh()\n', self.page)
         refresh = self.page.split('func refresh() async {', 1)[1].split('\n    }\n', 1)[0]
         self.assertNotIn('state = .loading', refresh)
@@ -42,6 +42,38 @@ class OrientScorePage(unittest.TestCase):
         strings = json.loads(read('Resources/Localizable.xcstrings'))['strings']['orientScore.notice.notSent']['localizations']
         for lang in ('zh-Hans', 'en'):
             self.assertIn('"%s"' % strings[lang]['stringUnit']['value'], source)
+
+    def test_a_missed_task_is_picked_by_the_stops_name(self):
+        sheet = read('App/MPGap/Member/OrientScoreGapViews.swift').split('struct OrientScoreAppealSheetView', 1)[1]
+        self.assertNotIn('numberPad', sheet)
+        self.assertNotIn('TextField', sheet)
+        self.assertIn('Picker("orientScore.appeal.missingNodeTitle", selection: $stopID)', sheet)
+        self.assertIn('Text(verbatim: stop.name).tag(Int?.some(stop.id))', sheet)
+        self.assertIn('.task { if picksStop, stops.isEmpty { await readStops() } }', sheet)
+        self.assertIn('Button { Task { await readStops() } } label: { Text("action.retry") }', sheet)
+        source = read('App/OrientScoreReviewProduction.swift').split('enum OrientScoreStops', 1)[1]
+        self.assertIn('snapshot.visibleNodes', source)
+        self.assertIn('node.playerName', source)
+
+    def test_an_unsent_text_is_there_again_until_it_is_sent(self):
+        section = read('App/OrientScoreReviewSection.swift')
+        self.assertIn('if case .submitted = now { draft = nil }', section)
+        self.assertIn('draft?.sheet == target.id ? draft?.value : nil', section)
+
+    def test_words_are_for_players(self):
+        strings = json.loads(read('Resources/Localizable.xcstrings'))['strings']
+        self.assertNotIn('orientScore.review.unavailable', strings)
+        for key, entry in strings.items():
+            if not key.startswith(('orientScore.appeal.', 'orientScore.review.', 'memberPopup.orientScore')):
+                continue
+            for lang in ('zh-Hans', 'en'):
+                value = entry['localizations'][lang]['stringUnit']['value']
+                for word in ('节点', '编号', '暂未开放', '计分系统', 'node', ' ID', 'service'):
+                    self.assertNotIn(word, value, key)
+
+    def test_rows_stack_at_the_largest_text(self):
+        row = self.page.split('struct OrientScoreRow<', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('if dynamicTypeSize.isAccessibilitySize {\n            VStack', row)
 
     def test_signed_out_offers_sign_in(self):
         self.assertIn('actionTitle: rootSignIn.isAvailable ? "orientScore.signIn.action"', self.page)

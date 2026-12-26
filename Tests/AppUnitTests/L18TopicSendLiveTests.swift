@@ -1536,3 +1536,150 @@ private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: ""
     #expect(other.lookUps.isEmpty)
     #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
 }
+
+// MARK: theme settings the page sets (L18TopicTheme.swift): a stored value the page did not change goes out as stored
+
+private func topicThemePage(_ theme: String?) -> Data {
+    let form: String = theme.map { "{\"theme\":\($0)}" } ?? "{}"
+    return Data("{\"version\":1,\"form\":\(form)}".utf8)
+}
+
+@MainActor private func topicThemeStored(_ rule: String) -> ProjectEditDraft {
+    var draft = topicSendStoredRoute()
+    draft.preserved["completeRuleJson"] = .string(rule)
+    return draft
+}
+
+@MainActor @Test func aPageThatSetNoThemeValueLeavesTheStoredClearRuleUntouched() {
+    let stored: String = #"{"bingo":{"enabled":true,"cells":[{"label":"a","couponId":3},{},{},{},{},{},{},{},{}]},"nodeCompletion":{"mode":"AT_LEAST","requiredCount":2},"later":1}"#
+    var wire = topicThemeStored(stored)
+    #expect(L18PublishLive.l18StoredTheme(wire).clearRule == L18TopicClearRule(all: false, count: 2))
+    for page in [topicThemePage(nil), topicThemePage("{}"), Data(), topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#)] {
+        L18PublishLive.l18ApplyTheme(&wire, page: page, chapterIDs: [])
+        #expect(wire.completionRules == nil)
+        #expect(wire.preserved["completeRuleJson"] == .string(stored))
+    }
+}
+
+@MainActor @Test func aChangedClearRuleKeepsTheStoredGridAndUnknownKeys() throws {
+    let stored: String = #"{"bingo":{"enabled":true,"cells":[{"label":"a","couponId":3},{},{},{},{},{},{},{},{}]},"nodeCompletion":{"mode":"AT_LEAST","requiredCount":2},"later":1}"#
+    var wire = topicThemeStored(stored)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#), chapterIDs: [])
+    let rules = try #require(wire.completionRules)
+    let sent = try #require(try rules.serialized(matching: wire.preserved["completeRuleJson"])?.text)
+    let object = try #require(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(sent.utf8)).object)
+    #expect(object["nodeCompletion"] == .object(["mode": .string("ALL")]))
+    #expect(object["later"] == .number(1))
+    #expect(object["bingo"]?.object?["cells"]?.array?.first?.object?["couponId"] == .number(3))
+
+    var most = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
+    L18PublishLive.l18ApplyTheme(&most, page: topicThemePage(#"{"clearRule":{"all":false,"count":4}}"#), chapterIDs: [])
+    #expect(most.completionRules?.mode == "AT_LEAST")
+    #expect(most.completionRules?.requiredCount == "4")
+}
+
+@MainActor @Test func aStoredClearRuleThePageCannotShowIsNeverReplaced() {
+    let odd: String = #"{"nodeCompletion":{"mode":"SOME","requiredCount":2}}"#
+    var wire = topicThemeStored(odd)
+    #expect(L18PublishLive.l18StoredTheme(wire).clearRule == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#), chapterIDs: [])
+    #expect(wire.completionRules == nil)
+    #expect(wire.preserved["completeRuleJson"] == .string(odd))
+    // Free explore is always 完成全部: a page value is not applied there.
+    var free = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
+    free.product = .freeExplore
+    L18PublishLive.l18ApplyTheme(&free, page: topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#), chapterIDs: [])
+    #expect(free.completionRules == nil)
+}
+
+@MainActor @Test func aChangedPaletteKeepsTheRestOfTheStoredLook() throws {
+    let stored: String = #"{"map":{"pin":"x"},"params":{"climate":"SAND","edge":"FIXED"},"storyFont":"KAI","style":"SURVIVAL","textFx":"ink","times":["NIGHT"]}"#
+    var wire = topicSendStoredRoute()
+    wire.preserved["look"] = .string(stored)
+    #expect(L18PublishLive.l18StoredTheme(wire).look == L18TopicLook(style: "SURVIVAL", palette: "", weather: "SAND", times: ["NIGHT"]))
+    // Untouched, or set to the stored values: the stored string goes out as it is.
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"style":"SURVIVAL","weather":"SAND","times":{"c1":"NIGHT"}}}"#), chapterIDs: ["c1", "c2"])
+    #expect(wire.preserved["look"] == .string(stored))
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"palette":"BLUE","times":{"c2":"DAWN"}}}"#), chapterIDs: ["c1", "c2"])
+    let text = try #require(wire.preserved["look"]?.text)
+    let look = try #require(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(text.utf8)).object)
+    #expect(look["palette"] == .string("BLUE"))
+    #expect(look["times"] == .array([.string("NIGHT"), .string("DAWN")]))
+    #expect(look["params"]?.object?["climate"] == .string("SAND"))
+    #expect(look["params"]?.object?["edge"] == .string("FIXED"))
+    #expect(look["storyFont"] == .string("KAI"))
+    #expect(look["textFx"] == .string("ink"))
+    #expect(look["map"] == .object(["pin": .string("x")]))
+}
+
+@MainActor @Test func aStoredLookThePageCannotShowIsNeverReplaced() {
+    for stored in [ProjectEditJSON.string(#"{"style":"NEON","palette":"BLUE"}"#), .string("not json"), .string(#"{"palette":"GOLD"}"#), .number(3)] {
+        var wire = topicSendStoredRoute()
+        wire.preserved["look"] = stored
+        #expect(L18PublishLive.l18StoredTheme(wire).look == nil)
+        L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"style":"PAPER","palette":"RED"}}"#), chapterIDs: [])
+        #expect(wire.preserved["look"] == stored)
+    }
+    // A 末世 weather the page has no choice for stays, while the palette may change.
+    var odd = topicSendStoredRoute()
+    odd.preserved["look"] = .string(#"{"params":{"climate":"FOG"},"style":"SURVIVAL"}"#)
+    #expect(L18PublishLive.l18StoredTheme(odd).look?.weather == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"look":{"weather":"RAIN","palette":"RED"}}"#), chapterIDs: [])
+    #expect(odd.preserved["look"]?.text?.contains(#""climate":"FOG""#) == true)
+    #expect(odd.preserved["look"]?.text?.contains(#""palette":"RED""#) == true)
+}
+
+@MainActor @Test func teamModeWritesOnlyTheKeyThePageChanged() {
+    var wire = topicSendStoredRoute()
+    #expect(L18PublishLive.l18StoredTheme(wire).team == L18TopicTeam(mode: 0, maximum: 4))
+    // Shown defaults sent back unchanged: no key appears.
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"team":{"mode":0,"maximum":4}}"#), chapterIDs: [])
+    #expect(wire.preserved["teamMode"] == nil && wire.preserved["teamMaxMembers"] == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"team":{"mode":2,"maximum":4}}"#), chapterIDs: [])
+    #expect(wire.preserved["teamMode"] == .number(2))
+    #expect(wire.preserved["teamMaxMembers"] == nil)
+
+    var odd = topicSendStoredRoute()
+    odd.preserved["teamMaxMembers"] = .number(9)
+    #expect(L18PublishLive.l18StoredTheme(odd).team == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"team":{"mode":1,"maximum":3}}"#), chapterIDs: [])
+    #expect(odd.preserved["teamMode"] == nil)
+    #expect(odd.preserved["teamMaxMembers"] == .number(9))
+}
+
+@MainActor @Test func merchantAndClubLeadChangeOnlyWhatThePageSet() {
+    var wire = topicSendStoredRoute()
+    wire.openMerchantPool = true
+    #expect(L18PublishLive.l18StoredTheme(wire).merchantPool == true)
+    #expect(L18PublishLive.l18StoredTheme(wire).clubLead == false)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clubLead":false}"#), chapterIDs: [])
+    #expect(wire.openMerchantPool == true)
+    #expect(wire.preserved["openClubPool"] == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"merchantPool":false,"clubLead":true}"#), chapterIDs: [])
+    #expect(wire.openMerchantPool == false)
+    #expect(wire.preserved["openClubPool"] == .number(1))
+
+    // A future club-lead value, or a route with an owning club: never replaced.
+    var odd = topicSendStoredRoute()
+    odd.preserved["openClubPool"] = .number(2)
+    #expect(L18PublishLive.l18StoredTheme(odd).clubLead == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"clubLead":true}"#), chapterIDs: [])
+    #expect(odd.preserved["openClubPool"] == .number(2))
+    var owned = topicSendStoredRoute()
+    owned.clubID = 8
+    L18PublishLive.l18ApplyTheme(&owned, page: topicThemePage(#"{"clubLead":true}"#), chapterIDs: [])
+    #expect(owned.preserved["openClubPool"] == nil)
+}
+
+@MainActor @Test func aVisitMethodIsSavedOnlyWhenTheServerTookIt() {
+    let rows = [L18StopVisit(stopID: 7, method: .scan, radius: nil, hasPlace: true)]
+    #expect(L18PublishLive.l18VisitResult(.saved, rows: rows) == .saved(rows))
+    #expect(L18PublishLive.l18VisitResult(.unknown, rows: rows) == .unconfirmed(rows))
+    #expect(L18PublishLive.l18VisitResult(.failed(.unknownResult), rows: nil) == .unconfirmed(nil))
+    #expect(L18PublishLive.l18VisitResult(.saving, rows: rows) == .failed)
+    #expect(L18PublishLive.l18VisitResult(nil, rows: rows) == .failed)
+    #expect(L18PublishLive.l18VisitResult(.failed(.rejected("该节点已下线")), rows: rows) == .refused(message: "该节点已下线"))
+    #expect(L18PublishLive.l18VisitResult(.failed(.radiusInvalid), rows: rows) == .refused(message: nil))
+    #expect(L18PublishLive.l18VisitResult(.failed(.gpsCoordinatesRequired), rows: rows) == .needsPlace)
+    #expect(L18PublishLive.l18VisitResult(.failed(.disabled), rows: rows) == .failed)
+}

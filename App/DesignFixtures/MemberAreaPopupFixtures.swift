@@ -55,7 +55,7 @@ enum MemberAreaPopupFixtures {
         case "member-popup-orient-appeal-row":
             return player(OrientScoreAppealSheetView(kind: .appeal, entryID: "12", onSubmit: { _, _ in }, onClose: {}))
         case "member-popup-orient-appeal-missing":
-            return player(OrientScoreAppealSheetView(kind: .appeal, onSubmit: { _, _ in }, onClose: {}))
+            return player(OrientScoreAppealSheetView(kind: .appeal, stops: [OrientScoreStop(id: 1, name: "钟楼"), OrientScoreStop(id: 2, name: "老码头")], onSubmit: { _, _ in }, onClose: {}))
         case "member-popup-orient-dispute":
             return player(OrientScoreAppealSheetView(kind: .dispute, onSubmit: { _, _ in }, onClose: {}))
         case "member-popup-report-appeal-form":

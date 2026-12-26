@@ -111,7 +111,7 @@ public enum OrientScorePresentation {
         case "BONUS": return W8Text.t("奖励", "Bonus")
         case "PENALTY": return W8Text.t("处罚", "Penalty")
         case "ADJUSTMENT": return W8Text.t("调整", "Adjustment")
-        default: return key
+        default: return W8Text.t("其他", "Other")
         }
     }
 

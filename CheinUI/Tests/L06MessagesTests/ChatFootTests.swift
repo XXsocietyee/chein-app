@@ -81,4 +81,20 @@ struct ChatOpensAtEndTests {
         #expect(!L06ChatView.opensAtEnd(system: true, live: false, phase: "normal", empty: false))
         #expect(!L06ChatView.opensAtEnd(system: false, live: false, phase: "empty", empty: false))
     }
+
+    // u3-allin13 chat: an older page holds the first row only when it put rows in front of it.
+    @Test func olderRowsInFrontUseTheHeldRow() {
+        #expect(L06ChatView.olderRowsArrived(first: "m-10", held: "m-20"))
+    }
+
+    @Test func aNewerRowDuringTheOlderReadKeepsTheHold() {
+        // A newer message arrived while the older page loaded: the first row is still the held one.
+        #expect(!L06ChatView.olderRowsArrived(first: "m-20", held: "m-20"))
+    }
+
+    @Test func noOlderRowsFreeLoadEarlier() {
+        // Nothing came in front (no older page, a failure): the hold is cleared, 加载更早消息 works again.
+        #expect(!L06ChatView.olderRowsArrived(first: nil, held: nil))
+        #expect(L06ChatView.olderRowsArrived(first: "m-1", held: nil))
+    }
 }

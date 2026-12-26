@@ -412,3 +412,71 @@ public enum L11OrganizerRule {
         return nil
     }
 }
+
+/// The publish-check lines are written by the server's code, not by people (`OfficialEventV2ServiceImpl`
+/// `check.block` / `check.risk`), so the English page maps them; codes, ids and names inside them stay as sent.
+/// A line not known here reads as one English sentence of our own on the English page, never as Chinese.
+public enum L11OrganizerCheckWords {
+    private static let exact: [String: String] = [
+        "活动不存在": "The event doesn’t exist",
+        "历史 V1 活动不能按 V2 发布": "An older V1 event can’t be published this way",
+        "参与型活动至少需要一项任务": "A participation event needs at least one task",
+        "报名、开始、结束和结算完成时间均不能为空": "Set the sign-up, start, end and settlement times",
+        "时间必须满足 报名开始 < 活动开始 < 活动结束 < 结算完成": "Times must run sign-up < start < end < settlement",
+        "参与型活动必须恰有一位已接受的有效主办方": "A participation event needs exactly one accepted organizer",
+        "ROAM_SESSION_AREA 是 P1，P0 不允许发布": "ROAM_SESSION_AREA can’t be published yet",
+        "EVENT_POINT_ARRIVAL 尚未完成 Gate 0 受控定位验证，不能发布或计奖": "EVENT_POINT_ARRIVAL isn’t verified yet; it can’t be published or rewarded",
+        "ROAM_POI_ARRIVAL 尚未完成 Gate 0 抗伪造到达事实验证，不能发布或自动计奖": "ROAM_POI_ARRIVAL isn’t verified yet; it can’t be published or rewarded",
+        "ROAM_AREA 在 P0 仅可展示，不能作为任务目标": "ROAM_AREA is display only and can’t be a task target",
+        "DISPLAY_ONLY 不能作为任务目标": "DISPLAY_ONLY can’t be a task target",
+        "引用绑定缺少来源对象": "A reference binding has no source",
+        "P0 同一绑定只能对应一个可计奖任务，避免来源事实跨任务复用": "One binding can serve only one rewarded task",
+        "存在空绑定": "There is an empty binding",
+        "SELF_RUN 不能配置外部履约需求": "A self-run event can’t have outside fulfillment needs",
+        "未知承接策略": "Unknown fulfillment policy"
+    ]
+    /// (prefix, suffix, English before, English after): the part between them (a code or an id) stays as sent.
+    private static let framed: [(String, String, String, String)] = [
+        ("任务 ", " 缺少绑定", "Task ", " has no binding"),
+        ("任务 ", " 的 required_count 必须为 1", "Task ", ": required_count must be 1"),
+        ("任务 ", " 与绑定类型不兼容", "Task ", " doesn’t fit its binding type"),
+        ("任务 ", " 的绑定来源模式不兼容，无法由服务端证据适配器核验", "Task ", ": its binding source can’t be verified by the server"),
+        ("任务 ", " 的可用开始必须早于结束", "Task ", ": its start must be before its end"),
+        ("任务 ", " 的可用开始不能早于活动开始", "Task ", " can’t start before the event"),
+        ("任务 ", " 的可用结束不能晚于活动结束", "Task ", " can’t end after the event"),
+        ("绑定 ", " 的来源模式与绑定类型不兼容", "Binding ", ": its source doesn’t fit its type"),
+        ("绑定 ", " 的活动自有点坐标或半径不合法", "Binding ", ": the point’s coordinates or radius aren’t valid"),
+        ("绑定 ", " 缺少来源对象", "Binding ", " has no source"),
+        ("绑定 ", " 与活动城市不一致", "Binding ", " isn’t in the event’s city"),
+        ("引用 POI 不可用：", "", "Referenced place unavailable: ", ""),
+        ("引用主题不可用：", "", "Referenced theme unavailable: ", ""),
+        ("官方主办账号不可用：", "", "Official organizer account unavailable: ", ""),
+        ("商家承接主体不可用：", "", "Partner merchant unavailable: ", ""),
+        ("俱乐部承接主体不可用：", "", "Partner club unavailable: ", ""),
+        ("承接主体类型不合法：", "", "Partner type isn’t valid: ", ""),
+        ("关键履约缺口：", "", "Key fulfillment gap: ", "")
+    ]
+
+    /// The English form of one server line.
+    public static func english(_ line: String) -> String {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hit = exact[text] { return hit }
+        for (head, tail, enHead, enTail) in framed where text.hasPrefix(head) && text.hasSuffix(tail) {
+            let middle = String(text.dropFirst(head.count).dropLast(tail.count))
+            if !middle.isEmpty, !hasHan(middle) { return enHead + middle + enTail }
+        }
+        return hasHan(text) ? "A setup item needs fixing" : text
+    }
+
+    /// One line per language: Chinese as sent, joined with 、; English mapped, joined with "; ".
+    public static func joined(_ lines: [String], english: Bool) -> String {
+        english ? lines.map(Self.english).joined(separator: "; ") : lines.joined(separator: "、")
+    }
+
+    /// True when the text holds Chinese characters (the App console asks this of its own server lines).
+    public static func hasChinese(_ text: String) -> Bool { hasHan(text) }
+
+    static func hasHan(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) }
+    }
+}

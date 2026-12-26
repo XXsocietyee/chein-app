@@ -40,14 +40,20 @@ class LocationPurposeText(unittest.TestCase):
     def test_permission_string_and_review_notes_cover_nearby_and_both_kinds_of_sharing(self):
         entry = json.loads(read('Resources/InfoPlist.xcstrings'))['strings']['NSLocationWhenInUseUsageDescription']['localizations']
         en, zh = (entry[key]['stringUnit']['value'] for key in ('en', 'zh-Hans'))
-        for part in ('home city', 'nearby places, teams and events', 'check-ins', 'roam route', 'only if you turn on sharing',
-                     'nearby players', 'teams in the same session'):
+        for part in ('home city', 'nearby places, teams and events', 'check-ins', 'roam route', 'approximate area (about 500 m) only if you turn on sharing in a team activity',
+                     'ends after 30 minutes'):
             self.assertIn(part, en)
-        for part in ('首页城市', '附近的地点、队伍和活动', '到点打卡', '漫游足迹', '只有你开启共享', '附近玩家', '同场队伍'):
+        for part in ('首页城市', '附近的地点、队伍和活动', '到点打卡', '漫游足迹', '只有你在组队活动中开启共享', '约 500 米范围', '30 分钟后自动结束'):
             self.assertIn(part, zh)
+        # Seeing people nearby is hidden in 1.0, so iOS must not announce it.
+        self.assertNotIn('nearby players', en)
+        self.assertNotIn('附近玩家', zh)
+        # Own teammates only (api/team/area/*), never the other teams.
+        self.assertNotIn('same session', en)
+        self.assertNotIn('同场', zh)
         notes = read('docs/release/app-review-notes.md')
         self.assertNotIn("does not share a player's location", notes)
-        for part in ('city orienteering run', 'only after that player turns on sharing', 'teams in the same session'):
+        for part in ('city orienteering run', 'only after that player turns on sharing', 'ends after 30 minutes'):
             self.assertIn(part, notes)
 
     def test_refusal_is_stored_and_read_at_launch(self):

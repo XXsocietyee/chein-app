@@ -517,7 +517,9 @@ struct L13OrderDetailPage: View {
         switch status {
         case .pendingPayment:
             if isPaying { return L13Copy.payConfirmingLine }
-            // The status itself already says 待支付.
+            // Live: `/api/registration/pay` and `/pay/app` are closed in 1.0 (`ChinaReviewedRouteCapability.forcedOff`,
+            // `ReleaseMoneyWriteSwitch.paymentEnabled` false), so there is no 去支付: one line says so. Samples: 待支付 alone.
+            if session.data != nil { return L13LiveCopy.payUnavailable }
             return nil
         case .notStarted:
             // A pass that can be used has no start to wait for; no 可取消 where the server rules it out (QA-493).

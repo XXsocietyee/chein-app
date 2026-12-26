@@ -177,6 +177,8 @@ private final class L10TeamsLiveScript: L10TeamsData {
     }
 
     func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { await pause(); return .done }
+    var reportsTeam: Bool { true }
+    func reportTeam(id: Int, reason: String) async -> L10TeamWriteResult { await pause(); return .done }
 
     /// A short wait, so the pictures show the loaded page after the page's own loading state.
     private func pause() async { try? await Task.sleep(nanoseconds: 250_000_000) }
