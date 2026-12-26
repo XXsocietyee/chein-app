@@ -1879,19 +1879,32 @@ struct L13TicketDetailView: View {
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let order, !order.timeLine.zh.isEmpty {
-                    Text(order.timeLine.text(lang))
+                    // English in the L13 form (`Mar 26, 10:48 – 12:00`, as order-detail); Chinese as approved.
+                    Text(lang == .en ? L13PageDate.text(order.timeLine.en, lang: .en) : order.timeLine.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
-                    GridRow {
+                if typeSize.isAccessibilitySize {
+                    // At the largest text the two facts stack instead of squeezing side by side.
+                    VStack(alignment: .leading, spacing: 14) {
                         if let ticketLine = order?.ticketTypeLine(lang) {
                             ticketFact(L13Copy.ticketType, ticketLine)
                         }
                         ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
                     }
+                    .padding(.top, 12)
+                } else {
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+                        GridRow {
+                            if let ticketLine = order?.ticketTypeLine(lang) {
+                                ticketFact(L13Copy.ticketType, ticketLine)
+                            }
+                            ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
+                        }
+                    }
+                    .padding(.top, 12)
                 }
-                .padding(.top, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 30 + 24)

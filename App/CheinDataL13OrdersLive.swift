@@ -671,7 +671,8 @@ enum L13LiveMap {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
             if let day = monthDay(eventTime(row.usableFrom)) {
-                tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
+                // English as the other L13 dates (`Starts Mar 26`); Chinese as approved.
+                tag = L13TicketDates.starts(month: day.month, day: day.day)
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
             }

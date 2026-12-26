@@ -142,5 +142,23 @@ class TicketFrontTests(unittest.TestCase):
         self.assertNotIn('en: "Valid until \\($0)"', ticket)
 
 
+class SamePageFaultsTests(unittest.TestCase):
+    """Point 4: the same kinds of fault elsewhere on ticket-wallet and ticket-detail."""
+
+    def test_detail_facts_stack_at_the_largest_text(self):
+        card = between(read(L13 + "TicketViews.swift"), "private var ticketCard: some View {", "private func ticketFact(")
+        self.assertLess(card.index("if typeSize.isAccessibilitySize {"), card.index("Grid(alignment: .leading"))
+        self.assertIn("VStack(alignment: .leading, spacing: 14) {", card)
+
+    def test_detail_time_line_in_english_form(self):
+        card = between(read(L13 + "TicketViews.swift"), "private var ticketCard: some View {", "private func ticketFact(")
+        self.assertIn("lang == .en ? L13PageDate.text(order.timeLine.en, lang: .en) : order.timeLine.text(lang)", card)
+
+    def test_upcoming_tag_and_seat_validity_in_english_form(self):
+        self.assertIn("tag = L13TicketDates.starts(month: day.month, day: day.day)", read(LIVE))
+        self.assertNotIn('en: "Starts \\(day.month)/\\(day.day)"', read(LIVE))
+        self.assertIn("shown.map { L13TicketDates.validUntil($0) }", read(L13 + "L13CompanionSeat.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

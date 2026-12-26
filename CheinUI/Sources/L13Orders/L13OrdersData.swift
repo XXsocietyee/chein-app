@@ -304,6 +304,12 @@ public enum L13TicketDates {
         CheinCopy(zh: "\(until) 前有效", en: "Valid until \(L13PageDate.text(until, lang: .en))")
     }
 
+    /// The tag of a ticket that starts later: `3月26日开始` / `Starts Mar 26`.
+    public static func starts(month: Int, day: Int) -> CheinCopy {
+        let token: String = String(format: "%02d.%02d", month, day)
+        let en: String = L13PageDate.text(token, lang: .en)
+        return CheinCopy(zh: "\(month)月\(day)日开始", en: en == token ? "Starts \(month)/\(day)" : "Starts \(en)")
+    }
 }
 
 /// QA-573: the last 票夹 list the server gave one account, kept on the phone so a player at the gate without a

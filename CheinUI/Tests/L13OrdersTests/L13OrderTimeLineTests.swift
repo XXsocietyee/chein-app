@@ -42,4 +42,11 @@ final class L13OrderTimeLineTests: XCTestCase {
         // A day without a time, or anything unreadable, stays as sent.
         XCTAssertEqual(L13TicketDates.validUntil("2026-03-26").en, "Valid until 2026-03-26")
     }
+
+    /// A ticket that starts later: `Starts Mar 26`, as the other English dates of L13.
+    func testUpcomingTagReadsAsEnglishDate() {
+        let tag = L13TicketDates.starts(month: 3, day: 26)
+        XCTAssertEqual(tag.zh, "3月26日开始")
+        XCTAssertEqual(tag.en, "Starts Mar 26")
+    }
 }
