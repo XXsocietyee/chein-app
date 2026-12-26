@@ -33,7 +33,7 @@ class GamesW6Tools(unittest.TestCase):
 
     def test_the_team_page_holds_status_items_tasks_and_clues_once(self):
         view = struct(self.bag, 'PlayTeamBackpackView')
-        order = [view.index(word) for word in ('part: .status)', 'itemRows }', 'part: .tasksAndClues)')]
+        order = [view.index(word) for word in ('part: .status)', 'itemRows }', 'part: .workAndClues)')]
         self.assertEqual(order, sorted(order))
         body = struct(self.bag, 'PlayTeamBackpackSections')
         for word in ('if part == .all { things(snapshot.backpack) }', 'if part == .all { tradeSection(snapshot) }'):
@@ -65,7 +65,7 @@ class GamesW6Tools(unittest.TestCase):
 
     def test_rows_follow_the_mini_programs_conditions(self):
         self.assertIn('gameplayMode != .freeExploration', func(self.tools, 'leaderboardTool'))
-        self.assertIn('PlayLiveTeamWords.waiting(lead.skipRequests.count)', func(self.tools, 'leadTool'))
+        self.assertIn('PlayLiveTeamWords.waiting(run.runtime?.lead?.skipRequests.count ?? 0)', func(self.tools, 'leadTool'))
         self.assertIn('!thoughts.isEmpty else { return nil }', func(read('App/PlayLiveStoryTools.swift'), 'thoughtsTool'))
 
 

@@ -127,9 +127,9 @@ import QuestifyCore
 
     /// Only while the server says this player leads: also before the team exists, for 开始行程.
     private func leadTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
-        guard case .activity = run.scope, let lead = run.runtime?.lead, lead.isLeader else { return nil }
+        guard case .activity = run.scope, run.runtime?.lead?.isLeader == true else { return nil }
         return L19LiveTool(id: .lead, title: PlayLiveTeamWords.lead,
-                           subtitle: PlayLiveTeamWords.waiting(lead.skipRequests.count) ?? CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
+                           subtitle: PlayLiveTeamWords.waiting(run.runtime?.lead?.skipRequests.count ?? 0) ?? CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
     }
 
     private func leadPage(_ session: AppSession, _ runtime: PlayExperienceCoordinator) -> AnyView? {

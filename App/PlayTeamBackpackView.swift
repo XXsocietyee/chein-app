@@ -122,14 +122,14 @@ import SwiftUI
     @Environment(\.l19OpenStop) private var openStop
 
     /// `PlayTeamBackpackView` draws the items itself, with their commands, between the other two parts.
-    enum Part { case all, status, tasksAndClues }
+    enum Part { case all, status, workAndClues }
 
     var body: some View {
         switch page.read {
         case .hidden: EmptyView()
         case .failed(let message):
             // mp-states r3 (MP pages/play/theme-backpack.wxml:16 cy-inline-error title + retry): one failure state, retry inside.
-            if !hidesFailure, part != .tasksAndClues {
+            if !hidesFailure, part != .workAndClues {
                 Section {
                     PlayTeamBackpackFailure(message: PlayServerReason.sentence(message, locale: locale)) { Task { await page.reload(runtimeGap) } }
                 }.accessibilityIdentifier("playTeam.failed")
@@ -141,7 +141,7 @@ import SwiftUI
                                   retryTitle: "playx.backpack.retry", retryIdentifier: "playTeam.refreshRetry") { Task { await page.reload(runtimeGap) } }
                 }
             }
-            if part != .tasksAndClues { status(snapshot) }
+            if part != .workAndClues { status(snapshot) }
             if part == .all { things(snapshot.backpack) }
             if part != .status { tasks(snapshot) }
             if part == .all { tradeSection(snapshot) }
@@ -633,7 +633,7 @@ import SwiftUI
             if model.busy {
                 ProgressView("playx.phase.needsReadback").accessibilityIdentifier("play.teamBackpack.busy")
             } else if model.receipt.kind != .blank { receiptRows }
-            if let page { PlayTeamBackpackSections(page: page, imageReader: imageReader, part: .tasksAndClues) }
+            if let page { PlayTeamBackpackSections(page: page, imageReader: imageReader, part: .workAndClues) }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
