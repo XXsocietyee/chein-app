@@ -276,3 +276,63 @@ final class CNAccountSessionServiceTests: XCTestCase {
     }
 
 }
+
+/// QA-517: the session answer carries no name or photo; the profile read does.
+final class AccountFaceTests: XCTestCase {
+    private let held = Account(id: 17, nickname: "小城", avatar: "https://example.test/a.jpg", role: "club", userType: 1, xp: 40, level: 3)
+    private func face(_ data: String, status: Int = 200, id: Int = 17) -> AccountFace? {
+        AccountFace.read(status: status, body: Data("{\"code\":200,\"data\":\(data)}".utf8), accountID: id)
+    }
+
+    func testTheProfileReadFillsNameAndPhotoAndLeavesTheRest() throws {
+        let bare = Account(id: 17, nickname: "", avatar: "", role: "club", userType: 1, xp: 40, level: 3)
+        let read = try XCTUnwrap(face(#"{"id":17,"nickname":"小城","avatar":"https://example.test/a.jpg","role":"player","levelId":9}"#))
+        XCTAssertEqual(bare.applying(read), held)
+    }
+
+    func testAMissingFieldIsUnknownAndKeepsWhatIsHeld() throws {
+        let read = try XCTUnwrap(face(#"{"id":17}"#))
+        XCTAssertNil(read.nickname); XCTAssertNil(read.avatar)
+        XCTAssertEqual(held.applying(read), held)
+    }
+
+    func testAnEmptyOrNullNameReallyMeansNone() throws {
+        XCTAssertEqual(held.applying(try XCTUnwrap(face(#"{"id":17,"nickname":null}"#))).nickname, "")
+        XCTAssertEqual(held.applying(try XCTUnwrap(face(#"{"id":17,"nickname":" "}"#))).nickname, "")
+    }
+
+    func testASessionAnswerWithoutANameNeverWipesTheKnownOne() {
+        let fresh = Account(id: 17, nickname: "", avatar: "", role: "merchant", userType: 2, xp: 50, level: 4)
+        let shown = fresh.keepingFace(of: held)
+        XCTAssertEqual(shown.nickname, "小城"); XCTAssertEqual(shown.avatar, held.avatar)
+        XCTAssertEqual(shown.role, "merchant"); XCTAssertEqual(shown.userType, 2)
+        XCTAssertEqual(shown.xp, 50); XCTAssertEqual(shown.level, 4)
+    }
+
+    func testAnotherAccountNeverGetsTheNameOrPhoto() throws {
+        let other = Account(id: 18, nickname: "", avatar: "", role: "player", userType: nil, xp: 0, level: 1)
+        XCTAssertEqual(other.keepingFace(of: held), other)
+        XCTAssertEqual(other.applying(AccountFace(accountID: 17, nickname: "小城", avatar: "x")), other)
+        XCTAssertNil(face(#"{"id":17,"nickname":"小城"}"#, id: 18))
+    }
+
+    func testARefusedOrBrokenAnswerIsNoAnswer() {
+        XCTAssertNil(face(#"{"id":17,"nickname":"小城"}"#, status: 500))
+        XCTAssertNil(AccountFace.read(status: 200, body: Data(#"{"code":401,"data":{"id":17}}"#.utf8), accountID: 17))
+        XCTAssertNil(AccountFace.read(status: 200, body: Data("x".utf8), accountID: 17))
+    }
+
+    func testTheNameAndPhotoSurviveARestartForTheSameAccountOnly() throws {
+        let suite = "account-face-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = CachedSessionAccountStore(defaults: defaults, namespace: suite)
+        store.record(held)
+        XCTAssertEqual(store.known(id: 17)?.nickname, "小城"); XCTAssertEqual(store.known(id: 17)?.avatar, held.avatar)
+        XCTAssertNil(store.known(id: 18))
+        store.markRestoredOffline(); store.recordFace(held)
+        XCTAssertTrue(store.restoredOffline)
+        store.clear()
+        XCTAssertNil(store.known(id: 17))
+    }
+}
