@@ -297,6 +297,11 @@ struct AddressEditScreen: View {
     @State private var asksCountry = false
     @State private var seeded = false
     @State private var saving = false
+    /// Live 保存 is on its way. The save task starts again when the page comes back on screen; the write does not.
+    @State private var sending = false
+    /// The page stack when 保存 or 删除 was tapped, and whether this page has closed itself.
+    @State private var openedOn: [L15Route] = []
+    @State private var closed = false
     @State private var formNote: String?
     @State private var reloadTick = 0
     @State private var liveFailure: CheinCopy?
@@ -679,12 +684,14 @@ struct AddressEditScreen: View {
     }
 
     @MainActor private func liveSave() async {
-        guard let data = L15ALive.data else { return }
+        guard let data = L15ALive.data, !sending else { return }
+        sending = true
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let stored = phoneRegion.stored(phone)
         let id: String? = params["id"].flatMap { $0.isEmpty ? nil : $0 }
         liveFailure = nil
         let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: stored)
+        sending = false
         saving = false
         if result == .done {
             if isDefault { for index in hub.addresses.indices { hub.addresses[index].isDefault = false } }
@@ -695,7 +702,7 @@ struct AddressEditScreen: View {
                 hub.addresses[index].isDefault = isDefault
             }
             hub.say(C("参与人信息已保存", "Participant info saved"))
-            if presence.onScreen { hub.back() }
+            close()
         } else if !presence.onScreen {
             // The form is gone, so its failure card is too.
             hub.say(L15ALive.copy(result), haptic: .warning)
@@ -717,8 +724,21 @@ struct AddressEditScreen: View {
             phase = "invalid"
             return
         }
-        guard !saving, !removing else { return }
+        guard !saving, !removing, !closed else { return }
+        openedOn = hub.stack
         saving = true
+    }
+
+    /// Closes this page once. A system back takes the page off `hub.stack` first and off the screen only when its
+    /// animation ends; an answer in between closed the participant list as well.
+    private func close() {
+        guard !closed, Self.closesItself(onScreen: presence.onScreen, opened: openedOn, now: hub.stack) else { return }
+        closed = true
+        hub.back()
+    }
+
+    static func closesItself(onScreen: Bool, opened: [L15Route], now: [L15Route]) -> Bool {
+        onScreen && opened == now
     }
 
     private func commitSave() {
@@ -736,17 +756,19 @@ struct AddressEditScreen: View {
             hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits, relation: relation, isDefault: isDefault))
         }
         hub.say(C("参与人信息已保存", "Participant info saved"))
-        hub.back()
+        saving = false
+        close()
     }
 
     private func remove() {
         if let data = L15ALive.data {
-            guard let id = params["id"], !id.isEmpty, !removing, !saving else { return }
+            guard let id = params["id"], !id.isEmpty, !removing, !saving, !closed else { return }
             deck.dialog(
                 C("删除参与人信息？", "Delete participant info?"),
                 confirm: C("删除", "Delete"),
                 destructive: true
             ) {
+                openedOn = hub.stack
                 removing = true
                 Task { @MainActor in
                     let result: L15AWriteResult = await data.deleteParticipant(id: id)
@@ -754,7 +776,7 @@ struct AddressEditScreen: View {
                     if result == .done {
                         hub.addresses.removeAll { $0.id == id }
                         hub.say(C("已删除", "Deleted"))
-                        if presence.onScreen { hub.back() }
+                        close()
                     } else {
                         hub.say(L15ALive.copy(result), haptic: .warning)
                     }
