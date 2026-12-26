@@ -16,6 +16,8 @@ struct ProfileEditScreen: View {
     /// The server offers phone linking; previews always do.
     @State private var linkOffered = false
     @State private var linking = false
+    /// The photo library is opening or a picked photo is on its way: one at a time, and nothing is saved meanwhile.
+    @State private var sendingPhoto = false
     private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
@@ -83,7 +85,7 @@ struct ProfileEditScreen: View {
                 if showsSave {
                     CheinButton(
                         hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
-                        enabled: phase != "submitting"
+                        enabled: phase != "submitting" && !sendingPhoto
                     ) {
                         withAnimation(CheinMotion.glass) { phase = "submitting" }
                     }
@@ -670,8 +672,10 @@ struct ProfileEditScreen: View {
 
     /// Live: pick from the photo library. The avatar goes on to 裁剪; 探索作品 and 联系二维码 upload as picked.
     private func livePick(_ kind: L15AMediaKind) {
-        guard let data = L15ALive.data else { return }
+        guard let data = L15ALive.data, !sendingPhoto, phase != "submitting" else { return }
+        sendingPhoto = true
         Task { @MainActor in
+            defer { sendingPhoto = false }
             let result: L15APickResult = await data.pickPhoto(kind: kind)
             switch result {
             case .picked(let photo):
@@ -704,6 +708,10 @@ struct ProfileEditScreen: View {
 
     private func liveDiscard() {
         guard let data = L15ALive.data else { return }
+        guard !sendingPhoto, phase != "submitting" else {
+            hub.say(C("正在上传", "Uploading"), haptic: .warning)
+            return
+        }
         data.discardStagedPhotos()
         withAnimation(CheinMotion.pop) {
             hub.profile.stagedAvatar = nil

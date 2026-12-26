@@ -182,5 +182,15 @@ class SavedPhotos(unittest.TestCase):
         self.assertRegex(sheet, r"if !waiting \{\s*items\.append\(AccountAction\(title: C\(\"从相册选择\"")
 
 
+class OnePhotoAtATime(unittest.TestCase):
+    def test_no_save_and_no_second_pick_during_an_upload(self) -> None:
+        text = read(L15 / "ProfileEditScreen.swift")
+        pick = func_body(text, "private func livePick(")
+        self.assertIn('!sendingPhoto, phase != "submitting" else { return }', pick)
+        self.assertIn("defer { sendingPhoto = false }", pick)
+        self.assertIn('enabled: phase != "submitting" && !sendingPhoto', text)
+        self.assertIn("guard !sendingPhoto", func_body(text, "private func liveDiscard()"))
+
+
 if __name__ == "__main__":
     unittest.main()
