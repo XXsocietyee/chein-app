@@ -39,8 +39,11 @@ final class L01FrameLive: L01FrameData {
         async let homeRead = try? session.clubHome()
         async let directoryRead = try? session.clubDirectory(name: nil)
         guard let home: ClubHome = await homeRead else { return .failed(message: "") }
-        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there.
-        let listed: [ClubRecord] = await directoryRead ?? []
+        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there. Without
+        // those either, 推荐 was not read: a failure, never 还没有俱乐部.
+        let directoryAnswer: [ClubRecord]? = await directoryRead
+        if directoryAnswer == nil && home.nearby.isEmpty { return .failed(message: "") }
+        let listed: [ClubRecord] = directoryAnswer ?? []
         let directory: [ClubRecord] = listed.isEmpty ? home.nearby : listed
         var groups: [Int: Int] = [:]
         for event in home.events {

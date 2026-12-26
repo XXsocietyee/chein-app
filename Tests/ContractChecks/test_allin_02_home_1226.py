@@ -62,6 +62,13 @@ class AllinHome(unittest.TestCase):
         self.assertIn(closes + " { composes += 1 } }", me)
         self.assertIn('session.posts.removed.count)-\\(composes)"', me)
 
+    def test_clubs_belong_to_one_person_and_say_when_they_were_not_read(self):
+        clubs = frame("L01Clubs.swift")
+        self.assertIn('.task(id: "\\(reloads) \\(account.account?.id ?? 0)") { await load() }', clubs)
+        self.assertIn("if person != shownFor || live == nil || L01PullKeep.isFailed(live) { live = .loading }", clubs)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("if directoryAnswer == nil && home.nearby.isEmpty { return .failed(message: \"\") }", app)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,9 @@ struct ClubsPage: View {
     /// Live clubs (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveClubs>? = nil
     @State private var liveSignedIn = true
+    @Environment(\.l01Account) private var account
+    /// Whose clubs are shown (nil: a guest's).
+    @State private var shownFor: Int?
     @State private var reloads = 0
 
     init(state: String) {
@@ -63,19 +66,22 @@ struct ClubsPage: View {
         }
     }
 
-    /// `keepOnFailure`: a pull to refresh keeps the shown clubs when the new read fails (`L01PullKeep`).
+    /// A pull, or coming back from a pushed page, keeps the shown clubs when the new read fails (`L01PullKeep`).
     @discardableResult
-    private func load(keepOnFailure: Bool = false) async -> Bool {
+    private func load() async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
             return true
         }
         liveSignedIn = provider.l01IsSignedIn
-        if live == nil { live = .loading }
+        let person = account.account?.id
+        // The clubs of another person leave at once; 重试 shows that it reads.
+        if person != shownFor || live == nil || L01PullKeep.isFailed(live) { live = .loading }
+        shownFor = person
         let result = await provider.l01Clubs()
-        // Cancelled (page left): nothing to say.
-        guard !Task.isCancelled else { return true }
-        if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
+        // Cancelled (page left): nothing to say. An answer for the person before is dropped.
+        guard !Task.isCancelled, person == shownFor else { return true }
+        if L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
         case .loaded, .empty: return true
@@ -86,7 +92,7 @@ struct ClubsPage: View {
     /// Pull to refresh: reads again and answers whether the read came back (no provider: the sample page, true).
     private func refresh() async -> Bool {
         guard L01Live.provider != nil else { return true }
-        return await load(keepOnFailure: true)
+        return await load()
     }
 
     /// zzz-a1-roots-1219f.js: 推荐 / 我加入的 / 附近, or 同城 / 附近 for the merchant role.
@@ -173,7 +179,7 @@ struct ClubsPage: View {
         }
         .padding(.top, -15)
         .background { CheinSealTone.ground.ignoresSafeArea() }
-        .task(id: reloads) { await load() }
+        .task(id: "\(reloads) \(account.account?.id ?? 0)") { await load() }
     }
 
     /// `.a1-upd`: a small spinner and 更新中… above the tabs.
