@@ -41,6 +41,11 @@ extension AppSession {
            !closed,
            let intent = DeepLinkSafetyAudit.navigationIntent(for: destination) {
             receiveNativeIntent(intent)
+        } else if CheinDeepLink.isPlayerScheme(scheme) {
+            // links-1226: a closed chein link (`chein://login`, `chein://mp/pages/pay/index`, a `password=` query) was
+            // dropped here without a word and left the player where they were. It says so on 无法打开此页面 (首页 button);
+            // it still opens nothing of the closed page.
+            receiveNativeIntent(.routeError(.unsupported))
         }
         return true
     }

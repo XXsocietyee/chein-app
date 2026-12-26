@@ -119,4 +119,19 @@ import XCTest
         // Nothing waits on that payment here: the drivers refuse it and nothing opens a payment page.
         XCTAssertNil(session.pendingDeepLink)
     }
+
+    /// links-1226: a closed chein link opens 无法打开此页面 instead of nothing; it never opens the closed page.
+    func testClosedCheinLinkSaysSoAndOpensNothingClosed() throws {
+        for raw in ["chein://login", "chein://mp/pages/pay/index", "chengyin://mp/pages/coop/withdraw/apply",
+                    "chein://mp/subpackageMember/signup/index?password=x"] {
+            let session = AppSession()
+            session.receiveNativeURL(try XCTUnwrap(URL(string: raw)))
+            XCTAssertEqual(session.nativeEntry?.intent, .routeError(.unsupported), raw)
+            XCTAssertNil(session.pendingDeepLink, raw)
+        }
+        // The display-only withdrawal page still opens (QA-163).
+        let session = AppSession()
+        session.receiveNativeURL(try XCTUnwrap(URL(string: "chein://mp/pages/coop/withdraw/index")))
+        XCTAssertNotEqual(session.nativeEntry?.intent, .routeError(.unsupported))
+    }
 }

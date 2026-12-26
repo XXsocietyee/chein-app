@@ -41,5 +41,22 @@ class ProviderReturnsReachTheirDrivers(unittest.TestCase):
         self.assertIn("func testProviderReturnsReachThePaymentDrivers()", t)
 
 
+class ClosedCheinLinkSaysSo(unittest.TestCase):
+    def test_closed_player_link_raises_the_unsupported_page(self):
+        body = audit_body()
+        nav = body.index("receiveNativeIntent(intent)")
+        said = body.index("} else if CheinDeepLink.isPlayerScheme(scheme) {")
+        self.assertLess(nav, said)
+        self.assertIn("receiveNativeIntent(.routeError(.unsupported))", body[said:])
+        # Navigation still never follows a closed link.
+        self.assertRegex(body, re.compile(r"allowReadOnly\(let destination\) = report\.decision,\s*!closed,"))
+
+    def test_swift_test_names_the_case(self):
+        t = read("Tests/AppUnitTests/WP08ReceiveNativeURLAuditTests.swift")
+        self.assertIn("func testClosedCheinLinkSaysSoAndOpensNothingClosed()", t)
+        # The older test of https / weixin payment routes (no page at all) is unchanged.
+        self.assertIn('"weixin://wap/pay",', t)
+
+
 if __name__ == "__main__":
     unittest.main()
