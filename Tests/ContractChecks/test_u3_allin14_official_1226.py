@@ -40,7 +40,8 @@ class OrganizerScan(unittest.TestCase):
         for send in ("attend(", "data.verify", "askVerify"):
             self.assertNotIn(send, scanned)
         start = section(self.live, "private func startScan() {", "\n    }\n")
-        self.assertIn("guard !attendBusy else { return }", start)
+        self.assertEqual(start.count("guard !attendBusy, !scanning else { return }"), 2)
+        self.assertIn("await L11CodeScanner.askReady()", start)
         self.assertIn("L11CodeScanner.missedLine", start)
 
     def test_the_scanner_is_the_system_one_and_reads_one_qr_code(self) -> None:

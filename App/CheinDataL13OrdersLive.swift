@@ -23,6 +23,8 @@ final class L13OrdersLive: L13OrdersData {
     private var receipts: [String: L13RefundReceipt] = [:]
     /// The last order read per id, so the explore-completion read is gated on the server's own order facts.
     private var readOrders: [String: ProfileOrder] = [:]
+    /// The tickets of the last own wallet read and whose they are, for the team rows read after them (`walletTeams`).
+    private var heldTickets: (rows: [TicketWalletTicket], accountID: Int, market: String)?
 
     init(session: AppSession) {
         self.session = session
@@ -227,11 +229,12 @@ final class L13OrdersLive: L13OrdersData {
             let snapshot = try await session.ticketWalletReader.ticketWallet()
             let rows = snapshot.tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+            // Another account signed in during the read: these tickets are neither shown nor kept.
+            guard Self.isOwner(owner, session) else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
-            let teams: [OwnedTeam] = await Self.walletTeams(held, session: session)
-            guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
-            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0, team: L13LiveMap.team(for: $0, in: teams)) }
-            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0, team: L13LiveMap.team(for: $0, in: teams)) }
+            heldTickets = owner.map { (rows: held, accountID: $0.accountID, market: $0.market) }
+            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
             // A complete answer replaces the kept list, also an empty one. Half an answer (event or theme tickets missing)
             // does not: the missing half would be gone at the gate.
             if let owner, snapshot.partialFailure == nil {
@@ -249,14 +252,28 @@ final class L13OrdersLive: L13OrdersData {
     }
 
     /// 我的队伍 (MP signup `loadMyTeams`): one `/api/team/my` read for the whole wallet, through the session's team
-    /// coordinator, only when a ticket can have a team. A failed or refused read is no row, never an empty state.
-    private static func walletTeams(_ held: [TicketWalletTicket], session: AppSession) async -> [OwnedTeam] {
-        let wanted: Bool = held.contains { TicketWalletTeamContext(ticket: $0, requestedID: $0.id) != nil }
-        guard wanted, session.account != nil else { return [] }
+    /// coordinator, only when a ticket can have a team. The page asks after the tickets are on screen and kept, so a slow
+    /// team read never holds them back. A failed or refused read, or another account by then, is no row.
+    func walletTeams() async -> [String: L13TeamRef] {
+        guard let session, let held = heldTickets else { return [:] }
+        let owner: (accountID: Int, market: String)? = (held.accountID, held.market)
+        guard Self.isOwner(owner, session),
+              held.rows.contains(where: { TicketWalletTeamContext(ticket: $0, requestedID: $0.id) != nil }) else { return [:] }
         let coordinator: TeamCoordinator = session.makeTeamCoordinator()
         await coordinator.loadTeams()
-        guard coordinator.hasCurrentTeamsRead else { return [] }
-        return coordinator.currentTeams
+        guard !Task.isCancelled, Self.isOwner(owner, session), coordinator.hasCurrentTeamsRead else { return [:] }
+        let teams: [OwnedTeam] = coordinator.currentTeams
+        var found: [String: L13TeamRef] = [:]
+        for row in held.rows {
+            if let team = L13LiveMap.team(for: row, in: teams) { found[L13LiveMap.ticket(row).id] = team }
+        }
+        return found
+    }
+
+    /// The signed-in account and server are still the ones a read started with (both nil: a guest).
+    private static func isOwner(_ owner: (accountID: Int, market: String)?, _ session: AppSession) -> Bool {
+        let now: (accountID: Int, market: String)? = keptOwner(session)
+        return now?.accountID == owner?.accountID && now?.market == owner?.market
     }
 
     /// The signed-in account and its server (the same namespace the app's per-account stores use); nil for a guest.
@@ -740,7 +757,7 @@ enum L13LiveMap {
         return L13TeamRef(title: CheinCopy(zh: title, en: title), count: count, teamID: String(team.id))
     }
 
-    @MainActor static func ticket(_ row: TicketWalletTicket, team: L13TeamRef? = nil, phone: TimeZone = CheinZone.player) -> L13Ticket {
+    @MainActor static func ticket(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> L13Ticket {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
@@ -769,7 +786,7 @@ enum L13LiveMap {
             tag: tag,
             expiry: expiry,
             tone: activity ? .info : (explore ? .ok : .warn),
-            team: team,
+            team: nil,
             orderID: String(row.id),
             locked: row.isRefunding || row.isUpcoming,
             completed: row.clearedFlag == true,

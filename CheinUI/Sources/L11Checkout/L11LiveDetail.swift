@@ -111,6 +111,8 @@ struct L11LiveDetailPage: View {
     @State private var activity: L11LivePhase<L11LiveActivity> = .loading
     @State private var official: L11LivePhase<L11LiveOfficialEvent> = .loading
     @State private var loads = 0
+    /// Pull-to-refresh reads that came back, so the official page's 榜单 · 奖励 · 全城点亮 read again too.
+    @State private var pulls = 0
     @State private var reloading = false
     /// Sign-in state of the last read; coming back signed in (or out) reads the event again for the new viewer.
     @State private var readAsSignedIn: Bool?
@@ -309,7 +311,7 @@ struct L11LiveDetailPage: View {
             guard !Task.isCancelled else { return }
             if let phase = Self.pulled(result) { activity = phase; next = true } else { next = false }
         }
-        if next { readAsSignedIn = signedIn } else { refreshNote = Self.refreshFailed.text(lang) }
+        if next { readAsSignedIn = signedIn; pulls += 1 } else { refreshNote = Self.refreshFailed.text(lang) }
     }
 
     /// Reads the official event again without leaving the page: after a sign-in and after a settled sign-up.
@@ -444,7 +446,7 @@ struct L11LiveDetailPage: View {
                                                                    signIn: { go(L11Dest("login")) })
                                         : nil,
                                     openTask: { openTask($0, in: value) },
-                                    organize: organizeAction(value.id))
+                                    organize: organizeAction(value.id), refreshes: pulls)
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                     .hostOpens(hostOpener(value))
@@ -865,6 +867,8 @@ struct L11LiveOfficialBody: View {
     var openTask: ((L11LiveMission) -> Void)?
     /// 主办控制台, only after this account's publish-check said yes (HTML zzz-r2-1219f.js :251, state `organizer`).
     var organize: (() -> Void)?
+    /// Counts the page's refreshes, for the parts that read on their own.
+    var refreshes = 0
     @Environment(\.cheinLang) private var lang
 
     @ViewBuilder private var metaLabels: some View {
@@ -942,6 +946,7 @@ struct L11LiveOfficialBody: View {
                     }
                 }
             }
+            L11OfficialStandingsSection(eventID: event.id, refreshes: refreshes)
             if let organize {
                 CheinPaperSection(t("主办", "Organizer"))
                 CheinPaperList {

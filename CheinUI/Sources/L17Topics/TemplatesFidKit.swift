@@ -33,7 +33,6 @@ enum L17TplHandoff {
     }
 }
 
-/// Sheet captions only carry a String, so both languages travel joined by a unit separator.
 /// A template's public share link on the app's share base (`CheinShareLink`), in the mini-program page form Core's
 /// `PublicContentShareLink` builds. Nil without a canonical server id or without a share base: then no 分享 is drawn.
 enum L17TplShareLink {
@@ -44,6 +43,7 @@ enum L17TplShareLink {
     }
 }
 
+/// Sheet captions only carry a String, so both languages travel joined by a unit separator.
 enum L17TplCaption {
     static let separator: Character = "\u{1F}"
 

@@ -127,7 +127,7 @@ public struct L13Order: Identifiable, Sendable {
     /// Live only: the activity / topic cover (https). Nil in samples, which keep the bundled picture.
     var coverURL: String?
     /// Live only: the server's invoice status for this order. Nil derives it from the order status.
-    var invoice: L13InvoiceStatus?
+    public var invoice: L13InvoiceStatus?
     /// Live only: the server's invoice request for this order (`invoiceApplicationId`, digits), set together with
     /// `invoice`; 查看申请 opens it. Nil in samples and when the order has no request.
     public var invoiceApplicationID: String? = nil

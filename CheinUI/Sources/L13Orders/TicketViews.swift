@@ -760,7 +760,7 @@ struct L13TicketWalletView: View {
     /// `R.list([{ icon: 'people', title, sub: 我的队伍, value: n }])` under the count while the front shows.
     @ViewBuilder
     private var teamSlot: some View {
-        if let team = current?.team, !flipped {
+        if let team = current.flatMap({ $0.team ?? session.liveTeams[$0.id] }), !flipped {
             // Live (MP signup `goMyTeam`): the team's own id opens team-detail; a title or count the server did not
             // send draws nothing. Samples keep their title param.
             let name: String = team.title.text(lang)

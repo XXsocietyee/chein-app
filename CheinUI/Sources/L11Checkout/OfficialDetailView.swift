@@ -1248,6 +1248,8 @@ struct L11CheckInCodeSheet: View {
 /// or with nothing configured, nothing is drawn. Placed by the live event body after the tasks.
 struct L11OfficialStandingsSection: View {
     let eventID: String
+    /// Counts the page's refreshes; each one reads again.
+    var refreshes = 0
     @Environment(\.cheinLang) private var lang
     @State private var standings: L11OfficialStandings?
 
@@ -1259,7 +1261,7 @@ struct L11OfficialStandingsSection: View {
                 if let collective = standings.collective { collectiveSection(collective) }
             }
         }
-        .task(id: eventID) { await load() }
+        .task(id: "\(eventID)#\(refreshes)") { await load() }
     }
 
     private func load() async {

@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -2129,11 +2132,11 @@ struct OfficialOrganizerLiveView: View {
     /// MP event-attendance `scan` (index.js:165-168): never while a command is open; without a camera scanner the field
     /// stays for typing.
     private func startScan() {
-        guard !attendBusy else { return }
-        if L11CodeScanner.isReady {
-            scanning = true
-        } else {
-            notice = L11CodeScanner.missedLine
+        guard !attendBusy, !scanning else { return }
+        Task { @MainActor in
+            let ready: Bool = await L11CodeScanner.askReady()
+            guard !attendBusy, !scanning else { return }
+            if ready { scanning = true } else { notice = L11CodeScanner.missedLine }
         }
     }
 
@@ -2222,6 +2225,17 @@ enum L11CodeScanner {
         #else
         return false
         #endif
+    }
+
+    /// Asks the system for the camera the first time (never at launch), then whether the scanner can run.
+    @MainActor static func askReady() async -> Bool {
+        #if canImport(VisionKit) && canImport(AVFoundation) && os(iOS)
+        guard DataScannerViewController.isSupported else { return false }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            guard await AVCaptureDevice.requestAccess(for: .video) else { return false }
+        }
+        #endif
+        return isReady
     }
 
     /// MP event-attendance wxml:22.

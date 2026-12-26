@@ -90,19 +90,19 @@ class MyTeamOnTheTicket(unittest.TestCase):
     def test_one_team_read_for_the_wallet(self):
         live = code_only(read(LIVE))
         own = body_of(live, 'func walletOwn()')
-        self.assertEqual(own.count('Self.walletTeams(held, session: session)'), 1)
-        teams = body_of(live, 'private static func walletTeams')
+        self.assertNotIn('eams(', own)  # the tickets are shown and kept before the team read starts
+        self.assertIn('guard Self.isOwner(owner, session) else', own)
+        teams = body_of(live, 'func walletTeams()')
         self.assertEqual(teams.count('loadTeams()'), 1)
-        self.assertIn('guard coordinator.hasCurrentTeamsRead else { return [] }', teams)
+        after = teams[teams.index('loadTeams()'):]
+        self.assertIn('Self.isOwner(owner, session), coordinator.hasCurrentTeamsRead else { return [:] }', after)
         rule = body_of(live, 'static func team(for row: TicketWalletTicket')
         self.assertIn('TicketWalletTeamContext(ticket: row, requestedID: row.id)', rule)
         self.assertIn('context.includes($0)', rule)
-        ticket = body_of(live, 'static func ticket(_ row: TicketWalletTicket')
-        self.assertIn('team: team,', ticket)
-        self.assertNotIn('team: nil', ticket)
 
     def test_row_opens_the_team_by_id(self):
         slot = body_of(code_only(read(TICKETS)), 'private var teamSlot')
+        self.assertIn('session.liveTeams[$0.id]', slot)
         self.assertIn('params: ["teamId": teamID]', slot)
         self.assertIn('.accessibilityLabel(', slot)
 

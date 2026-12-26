@@ -347,7 +347,7 @@ final class L11CheckoutLive: L11CheckoutData {
         var out: [L11LiveReview] = []
         for (index, row) in reviews.preview.enumerated() {
             guard row.contents != nil || row.rating != nil, !hides(row.authorName) else { continue }
-            out.append(L11LiveReview(id: String(index), author: row.authorName, when: row.createTime, rating: row.rating, text: row.contents))
+            out.append(L11LiveReview(id: String(index), author: row.authorName, when: row.createTime.map { String($0.prefix(10)) }, rating: row.rating, text: row.contents))
         }
         return out
     }
