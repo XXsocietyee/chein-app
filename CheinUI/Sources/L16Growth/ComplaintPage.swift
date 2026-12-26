@@ -62,15 +62,15 @@ struct ComplaintPage: View {
     @State private var livePending = false
     private var topics: [CheinCopy] {
         guard let liveTopics else { return L16Live.data != nil ? [] : sampleTopics }
-        return liveTopics.map { item in L16LiveMap.same(item.name) }
+        return liveTopics.map { item in L16LiveMap.event(item.name) }
     }
     private static let kindKeys: [String] = ["service", "fees", "safety", "advertising", "other"]
 
     private static func historyItem(_ row: L16LiveComplaint) -> ComplaintItem {
         ComplaintItem(
             id: row.id,
-            topic: L16LiveMap.same(row.topic ?? ""),
-            status: row.status.map(L16LiveMap.same) ?? CheinCopy(zh: "待处理", en: "Pending"),
+            topic: L16LiveMap.event(row.topic),
+            status: L16LiveMap.complaintStatus(row.status),
             tone: row.note == nil ? .warning : .success,
             reason: L16LiveMap.same(row.reason ?? ""),
             note: L16LiveMap.same(row.note ?? "")

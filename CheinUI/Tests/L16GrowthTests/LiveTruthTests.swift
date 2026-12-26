@@ -114,3 +114,11 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(L16LiveMap.message("Too short", fallback: own).en == "Too short")
     #expect(L16LiveMap.message("", fallback: own) == own)
 }
+
+@Test func theServersKnownWordsHaveTheirEnglish() {
+    #expect(L16LiveMap.reason("自伤或自杀风险").en == "Risk of self-harm or suicide")
+    #expect(L16LiveMap.reason("新的原因").en == "新的原因")
+    #expect(L16LiveMap.complaintStatus("已先行垫付").en == "Paid in advance")
+    #expect(L16LiveMap.complaintStatus(nil).zh == "状态待确认")
+    #expect(L16LiveMap.event("").zh == "未命名活动")
+}

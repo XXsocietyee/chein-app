@@ -464,7 +464,7 @@ import L16Growth
         complaintTopicCache = topics
         if topics.isEmpty { return .empty }
         return .loaded(topics.map { topic in
-            L16LiveComplaintTopic(id: String(topic.id), name: GrowthCenterFormatting.nonempty(topic.name) ?? "#\(topic.id)")
+            L16LiveComplaintTopic(id: String(topic.id), name: GrowthCenterFormatting.nonempty(topic.name) ?? "")
         })
     }
 

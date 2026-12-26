@@ -84,6 +84,31 @@ enum L16LiveMap {
 
     // MARK: reports
 
+    /// The server names a reason and a complaint's status in Chinese; the words it is known to send have their English.
+    static func reason(_ raw: String) -> CheinCopy {
+        let known = L16Library.serverReasons + L16Library.reportReasons
+        return known.first { $0.0.zh == raw }?.0 ?? same(raw)
+    }
+
+    /// `CoopComplaintProgressVO.getStatusText`; without one the status is not known, never 待处理.
+    static func complaintStatus(_ raw: String?) -> CheinCopy {
+        switch raw ?? "" {
+        case "", "状态待确认": return CheinCopy(zh: "状态待确认", en: "Status not confirmed")
+        case "已受理": return CheinCopy(zh: "已受理", en: "Accepted")
+        case "已先行垫付": return CheinCopy(zh: "已先行垫付", en: "Paid in advance")
+        case "处理中": return CheinCopy(zh: "处理中", en: "In progress")
+        case "已处理": return CheinCopy(zh: "已处理", en: "Handled")
+        case "已关闭": return CheinCopy(zh: "已关闭", en: "Closed")
+        default: return same(raw ?? "")
+        }
+    }
+
+    /// complaint/index.js: an event without a name is 未命名活动, never its number.
+    static func event(_ name: String?) -> CheinCopy {
+        guard let name, !name.isEmpty else { return CheinCopy(zh: "未命名活动", en: "Untitled event") }
+        return same(name)
+    }
+
     static func target(_ key: String) -> CheinCopy {
         switch key {
         case "MEMBER": return CheinCopy(zh: "用户举报", en: "User report")
@@ -123,7 +148,7 @@ enum L16LiveMap {
             id: live.id,
             target: target(live.targetKey),
             // No words for the reason (its list could not be read, or is a newer one): none, never a made-up 其他.
-            reason: live.reason.map(same) ?? same(""),
+            reason: live.reason.map(reason) ?? same(""),
             stage: s.0,
             tone: s.1,
             hint: s.2,

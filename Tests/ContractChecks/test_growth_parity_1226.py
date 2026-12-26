@@ -122,6 +122,16 @@ class NoChineseOnTheEnglishPage(unittest.TestCase):
         self.assertIn("chinese ? CheinCopy(zh: text, en: fallback.en) : same(text)", body)
         self.assertIn("fallback: Self.notSent", read("ReportPages.swift"))
 
+    def test_statuses_and_reasons_of_the_server_are_translated(self) -> None:
+        live = read("L16LiveMap.swift")
+        status = block(live, "static func complaintStatus(")
+        # CoopComplaintProgressVO.getStatusText.
+        for word in ("状态待确认", "已受理", "已先行垫付", "处理中", "已关闭"):
+            self.assertIn(f'zh: "{word}", en: "', status)
+        self.assertIn("reason: live.reason.map(reason)", live)
+        self.assertIn("status: L16LiveMap.complaintStatus(row.status)", read("ComplaintPage.swift"))
+        self.assertNotIn('"#\\(topic.id)"', read(LIVE))
+
 
 class ReportReasons(unittest.TestCase):
     """The report sheet of the mini-program offers the server's reasons; each must reach its own policy code."""
