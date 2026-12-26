@@ -389,11 +389,13 @@ struct PostFeedPage: View {
             // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
             cards = []
         }
+        var rowsByCard: [String: L01FeedRow] = [:]
+        for row in feedRows { rowsByCard["live-" + row.id] = row }
         // 为你推荐 are sample people: live feeds leave them out.
         let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                L01ThreadCard(card: card)
+                L01ThreadCard(card: card, row: rowsByCard[card.id])
                     // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
                     .onAppear { Self.prefetch(after: index, in: cards) }
                 if index < cards.count - 1 { L01ClubsHairline() }
@@ -561,6 +563,8 @@ enum L01LivePostAction: Equatable {
 
 struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
+    /// The live 帖文 row behind the card (nil for 我的 → 帖文 and sample cards).
+    var row: L01FeedRow? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -617,7 +621,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams) } }
+            .onTapGesture { session.consumeTap { openPost() } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -719,7 +723,7 @@ struct L01ThreadCard: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
-            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams) } } }
+            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { openPost() } } }
             // The adjacent 44pt avatar announces this name and activates the same profile.
             .accessibilityHidden(true)
         if card.verified {
@@ -1008,13 +1012,13 @@ struct L01ThreadCard: View {
             pop: 0,
             spin: false
         ) {
-            session.open("post-detail", params: card.detailParams)
+            openPost()
         }
     }
 
     /// F10: there is no repost endpoint for live posts, so a live post offers no 转发 (it would always end in 暂时不能转发).
     @ViewBuilder private var repostAct: some View {
-        if card.liveID == nil || CheinData.samplesAllowed {
+        if card.liveID == nil || (CheinData.samplesAllowed && clubID == nil) {
             sampleRepostAct
         }
     }
@@ -1090,7 +1094,7 @@ struct L01ThreadCard: View {
         let body = (session.posts.edits[card.bBaseID] ?? card.body.text(lang)).trimmingCharacters(in: .whitespacesAndNewlines)
         let author = card.name.text(lang)
         let name = body.isEmpty ? author : String(body.prefix(30))
-        return L01ShareTarget(name: name, text: String(body.prefix(80)), link: CheinShareLink.link("pages/square/detail/index?id=\(id)"))
+        return L01ShareTarget(name: name, text: String(body.prefix(80)), link: CheinShareLink.link(linkPath(id)))
     }
 
     // MARK: live post writes (MP 广场: like, delete, report, block)
@@ -1102,10 +1106,31 @@ struct L01ThreadCard: View {
         return true
     }
 
-    /// The heart and count change only after the server confirms the like.
+    /// A club post of the 帖文 feed (MP `source: 'club'`): its club; nil for a community post.
+    private var clubID: Int? { row?.clubID }
+
+    /// MP talent/list `onPostTap`: a community post opens post-detail, a club post its club (`pages/club/detail?id=`).
+    private func openPost() {
+        if let clubID {
+            session.open("club-detail", params: ["id": String(clubID)])
+        } else {
+            session.open("post-detail", params: card.detailParams)
+        }
+    }
+
+    /// The link a live post shares and copies: the community post, or the club post on its club page.
+    private func linkPath(_ id: Int) -> String {
+        if let clubID { return "pages/club/detail/index?id=\(clubID)&postId=\(id)" }
+        return "pages/square/detail/index?id=\(id)"
+    }
+
+    /// The heart and count change only after the server confirms the like. A club post likes through
+    /// `api/club/post/like` (MP utils/post-feed-actions.js), a community post through the community data.
     private func toggleLiveLike() {
         guard let id = card.liveID, !liking, !asksSignIn() else { return }
-        guard let community = CheinCommunity.data else {
+        let clubFeed: (any L01PostFeedData)? = clubID == nil ? nil : L01Live.provider as? L01PostFeedData
+        let community: (any CheinCommunityData)? = CheinCommunity.data
+        guard clubFeed != nil || (clubID == nil && community != nil) else {
             session.toast(CheinCopy(zh: "暂时无法点赞", en: "Liking isn't available right now"))
             return
         }
@@ -1114,7 +1139,14 @@ struct L01ThreadCard: View {
         liking = true
         lightTicks += 1
         Task { @MainActor in
-            let result = await community.setLike(postID: id, liked: !was)
+            let result: CheinSafetyResult
+            if let clubFeed {
+                result = await clubFeed.l01ClubLike(postID: id, liked: !was)
+            } else if let community {
+                result = await community.setLike(postID: id, liked: !was)
+            } else {
+                result = .failed(message: nil)
+            }
             liking = false
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
@@ -1129,15 +1161,19 @@ struct L01ThreadCard: View {
     /// ⋯ and long-press on a live post.
     private func liveMenu() -> L01Menu {
         guard let id = card.liveID else { return L01Menu(items: []) }
-        let link = CheinShareLink.link("pages/square/detail/index?id=\(id)")
-        let items: [L01MenuItem] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil).map { action in
+        let link = CheinShareLink.link(linkPath(id))
+        let club: Bool = clubID != nil
+        // A club post is edited, deleted and reported on its club page; here it offers its link and 屏蔽.
+        let offered: [L01LivePostAction] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil)
+            .filter { !club || $0 == .copyLink || $0 == .block }
+        let items: [L01MenuItem] = offered.map { action in
             switch action {
             case .copyLink:
                 return L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [session] in
                     #if canImport(UIKit)
                     UIPasteboard.general.string = link
                     #endif
-                    CheinUsage.data?.postLinkCopied(id: id)
+                    if !club { CheinUsage.data?.postLinkCopied(id: id) }
                     session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
                 }
             case .edit:
@@ -1168,8 +1204,10 @@ struct L01ThreadCard: View {
         }
     }
 
-    /// The viewer's 举报: a live post reports itself by id; a sample card keeps the sample report page.
-    private var viewerReport: () -> Void {
+    /// The viewer's 举报: a live post reports itself by id; a sample card keeps the sample report page. A club post has
+    /// none here (its report belongs to the club page).
+    private var viewerReport: (() -> Void)? {
+        if clubID != nil { return nil }
         if let id = card.liveID { return { startReport(id) } }
         return { [session] in session.open("report") }
     }
@@ -1819,4 +1857,7 @@ public protocol L01PostFeedData: AnyObject {
     /// `more: false` reads the first page again and forgets the older pages; `more: true` gives the rows after the
     /// ones already given, never one of them again. `.failed(L01LiveFail.signedOut)` when the server refuses a guest.
     func l01FeedPage(more: Bool) async -> CheinLoad<L01FeedPage>
+    /// MP utils/post-feed-actions.js `toggleLike` for a club post: `POST api/club/post/like` `{liked, postId}`. Done only
+    /// when the server answers the asked state; no answer is `.unconfirmed`, never failed.
+    func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult
 }

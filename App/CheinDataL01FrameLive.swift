@@ -120,6 +120,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     /// The merged 帖文 feed of `l01FeedPage` (MP pages/talent/list): its lanes and their cursors, for one account.
     private var feedLanes = L01FeedLanes(club: false)
     private var feedCommunityCursor: SquareCursor?
+    private var feedClubBefore: Int?
     private var feedOwner: Int?
     private var feedGeneration = 0
 
@@ -152,8 +153,137 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     private func readLane(_ lane: L01FeedLanes.Lane, session: AppSession, viewer: Int?) async -> FeedLaneRead {
         switch lane {
         case .community: return await readCommunityLane(session, viewer: viewer)
-        case .club: return .rows([], hasMore: false)
+        case .club: return await readClubLane(session, viewer: viewer)
         }
+    }
+
+    /// MP talent/list lane 1, the club posts of the whole site. Read only signed in and only where the club read is
+    /// approved for this account (China player grant): `guardedSend` admits `api/club/post/feed` through
+    /// `ClubCommunityReadRoute` for a signed-in viewer only, so a guest or another market reads the community lane alone.
+    private func clubFeedOpen(_ session: AppSession) -> Bool {
+        guard session.account != nil, let context = session.clubCommunityRuntimeContext,
+              let approval = session.compositionClubCommunityReadApproval(context), approval.matches(context) else { return false }
+        return approval.endpoints.paths.contains(ClubCommunityReadRoute.feedPath)
+    }
+
+    /// `POST api/club/post/feed` `{"scope":"all","limit":20}` plus `beforeId` (the last row of the page before), as
+    /// `AccountPublishMPContract.clubPostFeedRequest` writes it (the body `ClubCommunityReadRoute` admits).
+    private func readClubLane(_ session: AppSession, viewer: Int?) async -> FeedLaneRead {
+        guard let context = session.clubCommunityRuntimeContext, let token = session.token else { return .failed(APIError.unauthorized) }
+        let data: Data
+        let status: Int
+        do {
+            let request: URLRequest = try AccountPublishMPContract.clubPostFeedRequest(
+                baseURL: context.baseURL, limit: L01FeedLanes.pageSize, beforeID: feedClubBefore, token: token)
+            let response: (Data, Int) = try await session.runtimeHTTPTransport.send(request)
+            data = response.0
+            status = response.1
+        } catch {
+            return .failed(error)
+        }
+        if status == 401 { return .failed(APIError.unauthorized) }
+        guard let page = Self.clubFeedPage(data, status: status, viewer: viewer) else { return .failed(APIError.malformedResponse) }
+        if let next = page.next { feedClubBefore = next }
+        return .rows(page.rows, hasMore: page.hasMore && page.next != nil)
+    }
+
+    /// The server's site feed (`ApiClubController.postFeed`, scope all) answers `{rows, hasMore}`; a row is a club post
+    /// or a repost entry (`itemType: "repost"` with the original in `post`). A row that cannot be read is left out.
+    static func clubFeedPage(_ data: Data, status: Int, viewer: Int?) -> (rows: [L01FeedRow], hasMore: Bool, next: Int?)? {
+        guard (200..<300).contains(status),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (object["code"] as? Int) == 200,
+              let payload = object["data"] as? [String: Any],
+              let raw = payload["rows"] as? [[String: Any]],
+              let hasMore = payload["hasMore"] as? Bool else { return nil }
+        var rows: [L01FeedRow] = []
+        var next: Int?
+        for entry in raw {
+            guard let item = try? ClubCommunityFeedItem(row: entry, clubID: nil) else { continue }
+            next = item.pagingID
+            let original: [String: Any] = (entry["post"] as? [String: Any]) ?? entry
+            rows.append(clubRow(item, avatar: nonempty(original["avatar"] as? String), viewer: viewer))
+        }
+        return (rows, hasMore, next)
+    }
+
+    private static func clubRow(_ item: ClubCommunityFeedItem, avatar: String?, viewer: Int?) -> L01FeedRow {
+        let post: ClubCommunityPost = item.post
+        let author: Int? = post.authorMemberID.flatMap { $0 > 0 ? $0 : nil }
+        let mine: Bool = viewer.map { $0 > 0 && $0 == author } ?? false
+        let live = L01LivePost(
+            id: String(post.id),
+            author: post.nickname,
+            topic: nonempty(post.clubName),
+            createTime: post.createTime,
+            body: post.content,
+            likes: max(0, post.likeCount),
+            comments: max(0, post.commentCount),
+            reposts: post.repostCount,
+            verified: false,
+            photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            avatarURL: avatar,
+            authorID: author,
+            mine: mine,
+            liked: post.liked
+        )
+        let sortTime: String = item.isRepost ? (nonempty(item.repostTime) ?? post.createTime) : post.createTime
+        return L01FeedRow(post: live, clubID: post.clubID, repostID: item.repostID, topicID: post.navigableTopicID,
+                          topicTitle: nonempty(post.sportName), topicCover: nonempty(post.sportCover),
+                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime)
+    }
+
+    /// One JSON write of a club post (`api/club/post/like`, `repost`, `repost/undo`) over the guarded transport; the
+    /// player grant admits these paths for a signed-in China player (`ReviewedPlayerWriteLeases.clubCommunityPaths`).
+    /// The four results: done with the server's data, refused with its sentence, not confirmed, signed out.
+    private func sendClubPostWrite(path: String, body: [String: Any]) async -> (CheinSafetyResult, [String: Any]?) {
+        guard let session, session.account != nil, let token = session.token,
+              let context = session.clubCommunityRuntimeContext else { return (.signedOut, nil) }
+        var request = URLRequest(url: context.baseURL.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        guard let encoded = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) else { return (.failed(message: nil), nil) }
+        request.httpBody = encoded
+        let data: Data
+        let status: Int
+        do {
+            let response: (Data, Int) = try await session.runtimeHTTPTransport.send(request)
+            data = response.0
+            status = response.1
+        } catch {
+            // The gate refused it before it went out: nothing happened. Anything else may have reached the server.
+            if error as? APIError == .notConfigured { return (.failed(message: nil), nil) }
+            if error as? APIError == .unauthorized { return (.signedOut, nil) }
+            return (.unconfirmed, nil)
+        }
+        return Self.clubWriteAnswer(data, status: status)
+    }
+
+    /// HTTP 5xx, an unreadable body or a 2xx without a code: not confirmed. Code 401: signed out. Another code or HTTP
+    /// 4xx: refused, with the server's sentence when it sent one.
+    static func clubWriteAnswer(_ data: Data, status: Int) -> (CheinSafetyResult, [String: Any]?) {
+        if status == 401 { return (.signedOut, nil) }
+        if status >= 500 { return (.unconfirmed, nil) }
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code: Int? = (object?["code"] as? Int) ?? (object?["code"] as? String).flatMap { Int($0) }
+        let message: String? = object?["msg"] as? String
+        if code == 401 { return (.signedOut, nil) }
+        guard (200..<300).contains(status) else { return (.failed(message: message), nil) }
+        guard let code else { return (.unconfirmed, nil) }
+        guard code == 200 else { return (.failed(message: message), nil) }
+        return (.done, object?["data"] as? [String: Any])
+    }
+
+    func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult {
+        guard postID > 0 else { return .failed(message: nil) }
+        let answer = await sendClubPostWrite(path: "api/club/post/like", body: ["liked": liked, "postId": postID])
+        guard answer.0 == .done else { return answer.0 }
+        // `postLike` answers the state it set; without it the result is not known.
+        guard let state = answer.1?["liked"] as? Bool else { return .unconfirmed }
+        return state == liked ? .done : .unconfirmed
     }
 
     func l01FeedPage(more: Bool) async -> CheinLoad<L01FeedPage> {
@@ -162,8 +292,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         let viewer: Int? = session.account?.id
         if !more || feedOwner != viewer {
             feedGeneration += 1
-            feedLanes = L01FeedLanes(club: false)
+            feedLanes = L01FeedLanes(club: clubFeedOpen(session))
             feedCommunityCursor = nil
+            feedClubBefore = nil
             feedOwner = viewer
         } else if !feedLanes.hasMore {
             return .loaded(L01FeedPage(rows: [], hasMore: false))

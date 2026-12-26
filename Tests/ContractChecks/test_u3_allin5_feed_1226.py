@@ -52,5 +52,42 @@ class NextPagesTests(unittest.TestCase):
         self.assertIn('"club-" + post.id', row)
 
 
+class ClubLaneTests(unittest.TestCase):
+    """(2) club posts of the whole site in the same feed, signed in where the club read is approved; club rows act on
+    the club post, never on a community post with the same number."""
+
+    def test_the_club_lane_is_the_site_feed_and_only_where_admitted(self):
+        src = read(LIVE)
+        gate = body(src, "private func clubFeedOpen(")
+        self.assertIn("session.account != nil", gate)
+        self.assertIn("ClubCommunityReadRoute.feedPath", gate)
+        lane = body(src, "private func readClubLane(")
+        self.assertIn("AccountPublishMPContract.clubPostFeedRequest(", lane)
+        self.assertIn("beforeID: feedClubBefore", lane)
+        self.assertIn("session.runtimeHTTPTransport.send(request)", lane)
+        self.assertIn("feedLanes = L01FeedLanes(club: clubFeedOpen(session))", src)
+
+    def test_a_club_write_keeps_four_results(self):
+        src = read(LIVE)
+        answer = body(src, "static func clubWriteAnswer(")
+        self.assertIn("if status >= 500 { return (.unconfirmed, nil) }", answer)
+        self.assertIn("guard let code else { return (.unconfirmed, nil) }", answer)
+        self.assertIn("if code == 401 { return (.signedOut, nil) }", answer)
+        like = body(src, "func l01ClubLike(postID: Int, liked: Bool)")
+        self.assertIn('"api/club/post/like"', like)
+        self.assertIn('["liked": liked, "postId": postID]', like)
+        self.assertIn("return .unconfirmed", like)
+
+    def test_a_club_card_opens_its_club_and_likes_the_club_post(self):
+        src = read(PAGE)
+        self.assertIn('session.open("club-detail", params: ["id": String(clubID)])', body(src, "private func openPost() {"))
+        self.assertIn('"pages/club/detail/index?id=\\(clubID)&postId=\\(id)"', body(src, "private func linkPath("))
+        like = body(src, "private func toggleLiveLike() {")
+        self.assertIn("clubFeed.l01ClubLike(postID: id, liked: !was)", like)
+        menu = body(src, "private func liveMenu() -> L01Menu {")
+        self.assertIn("!club || $0 == .copyLink || $0 == .block", menu)
+        self.assertNotIn('session.open("post-detail", params: card.detailParams) } }', src)
+
+
 if __name__ == "__main__":
     unittest.main()
