@@ -14,7 +14,7 @@ PLAY WITH PEOPLE
 Join a club, chat in its channels and show up to its events. Browse the Square to see what other players are up to, and find your next route.
 
 YOUR LOCATION, YOUR CALL
-Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish. Nearby players see your rough location only if you turn on nearby sharing during a roam.
+Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish.
 
 Look around first, no account needed. Sign in with Apple or your phone number when you want to keep your passport.
 
