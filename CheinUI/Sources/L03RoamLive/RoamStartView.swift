@@ -125,7 +125,7 @@ struct RoamStartPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // `RJ.lt('开始漫游', '上海 · 12月11日 · 多云 9°')`: subtitle under the large title.
-                Text(isLive ? L03StartLive.today(lang, area: L03Wire.data?.areaLabel) : L03StartCopy.today.text(lang))
+                Text(isLive ? L03StartLive.today(lang) : L03StartCopy.today.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -458,14 +458,12 @@ enum L03StartLive {
 
     /// The walk starts today for the player, so 今天 is the phone's day (`CheinZone` rule 1; replaces QA-260's
     /// Shanghai day). A phone in China is on Beijing time and shows the same day as before.
-    /// The approved line starts with the city (上海 · 12月11日): the player's roam area when it has a name, else 今天.
-    static func today(_ lang: CheinLang, area: String? = nil, now: Date = Date(), zone: TimeZone = CheinZone.player) -> String {
+    static func today(_ lang: CheinLang, now: Date = Date(), zone: TimeZone = CheinZone.player) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
         formatter.timeZone = zone
         formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
         let date = formatter.string(from: now)
-        if let area, !area.isEmpty { return area + " · " + date }
         return lang == .en ? "Today " + date : "今天 " + date
     }
 }

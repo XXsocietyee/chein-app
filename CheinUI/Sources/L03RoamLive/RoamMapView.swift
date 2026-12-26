@@ -761,6 +761,8 @@ struct RoamMapPage: View {
     private func loadPlaces() async {
         guard let data = L03Wire.data else { return }
         let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: 3_000)
+        // Another page came over the map meanwhile: the read starts again when the map is back.
+        if Task.isCancelled { return }
         if case .loading = result { return }
         livePlaces = result
         if liveArea == nil { liveArea = data.areaLabel }

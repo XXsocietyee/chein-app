@@ -76,5 +76,4 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
 @Test func theOpenWalkLineOfTheStartPage() {
     #expect(L03StartLive.unfinished(meters: 1_400).zh == "上一次漫游还没结束 · 已走 1.4 km")
     #expect(L03StartLive.unfinished(meters: nil).zh == "上一次漫游还没结束")
-    #expect(L03StartLive.today(.zh, area: "上海", now: Date(timeIntervalSince1970: 1_798_200_000), zone: shanghai).hasPrefix("上海 · "))
 }
