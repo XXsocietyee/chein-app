@@ -21,7 +21,7 @@ class RowsNotInV1(unittest.TestCase):
         privacy = read(ACCOUNT / "PrivacyScreen.swift")
         self.assertEqual(settings.count("L15NotInV1.nearbySharing"), 2)
         self.assertEqual(settings.count("L15NotInV1.aiChats"), 2)
-        self.assertEqual(privacy.count("L15NotInV1.nearbySharing"), 2)
+        self.assertEqual(privacy.count("L15NotInV1.nearbySharing"), 3)
 
     def test_the_map_sheet_has_no_switch(self) -> None:
         self.assertNotIn("附近的人位置分享", read(ROOT / "CheinUI" / "Sources" / "L01Frame" / "L01RoamMapSheets.swift"))

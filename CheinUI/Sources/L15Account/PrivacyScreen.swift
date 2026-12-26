@@ -311,8 +311,8 @@ struct PrivacyScreen: View {
                 }
             }
             // 附近可见 has no live page in 1.0 (it answers 此功能暂不可用), so the live app shows no row that leads there.
-            // The switch 附近的人位置分享 below is live and stays.
-            if L15SettingsSource.data == nil {
+            // Neither is shown in 1.0, nor is the switch 附近的人位置分享 below (`L15NotInV1`).
+            if L15NotInV1.nearbySharing, L15SettingsSource.data == nil {
                 AccountGroup(rise: 0) {
                     AccountDetailCell(
                         title: C("附近的人与位置模糊", "Nearby & location blur"),
