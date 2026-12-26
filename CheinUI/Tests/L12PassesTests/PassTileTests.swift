@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 @testable import L12Passes
 
 /// Review 12-24 (#940): live, the market's 城瘾通行证 tile shows only for an owned pass or while the Apple pass is on
@@ -23,4 +24,22 @@ import Testing
     noPlans.phase = .ready
     #expect(!L12PassTile.shows(live: true, owned: false, shop: noPlans))
     #expect(L12PassTile.shows(live: false, owned: false, shop: nil))
+}
+
+/// All-in 12-26 (market): a server refusal keeps its Chinese sentence on the Chinese page only; English and a
+/// technical or overlong answer read the lane's line.
+@Test func refusalKeepsAChineseServerSentence() {
+    let fallback = CheinCopy(zh: "兑换码无效或已使用", en: "Redeem code invalid or already used")
+    let shown = L12Live.reason("  兑换码已过期  ", fallback: fallback)
+    #expect(shown.zh == "兑换码已过期")
+    #expect(shown.en == fallback.en)
+}
+
+@Test func refusalWithoutAChineseSentenceReadsTheLaneLine() {
+    let fallback = CheinCopy(zh: "礼品领取码已过期", en: "Gift claim code expired")
+    let long = String(repeating: "长", count: 81)
+    for text in ["Gift expired", "系统error", "NullPointerException 礼物", long, "", "   "] {
+        #expect(L12Live.reason(text, fallback: fallback) == fallback)
+    }
+    #expect(L12Live.reason(nil, fallback: fallback) == fallback)
 }

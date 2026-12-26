@@ -39,7 +39,9 @@ struct MarketPassScreen: View {
     /// Live: why the pay bar cannot buy (purchases are off in this release, or the server's reason).
     private var unavailableLine: CheinCopy {
         guard let feed else { return L12Copy.deviceBlock }
-        if case let .unavailable(reason) = feed.buy, let reason, !reason.isEmpty { return L12Live.copy(reason) }
+        if case let .unavailable(reason) = feed.buy, let reason, !reason.isEmpty {
+            return L12Live.reason(reason, fallback: L12Copy.deviceBlock)
+        }
         return L12Copy.deviceBlock
     }
 
