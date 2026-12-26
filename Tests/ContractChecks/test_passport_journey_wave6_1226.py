@@ -163,6 +163,23 @@ class ParityTests(unittest.TestCase):
         page = code(L05 + 'AlbumObjects.swift')
         self.assertIn('objects.count > 1 && ["normal", "gathered", "filtered"].contains(shown)', page)
 
+    def test_an_unknown_tree_count_is_not_zero(self):
+        page = code(L05 + 'JourneyXmas.swift')
+        self.assertIn('.flatMap { $0.lit > 0 ? $0.lit : nil }', body(page, 'private func checkSeason() async {'))
+        # Without a count: the button is its name alone, the sheet has no count line.
+        self.assertIn('if let litCount {', page)
+        self.assertIn('?? (lang == .en ? "Collection" : "图鉴")', page)
+        self.assertIn('if let lit {', page.split('struct L05XmsBookSheet', 1)[1].split('LazyVGrid', 1)[0])
+
+    def test_no_release_code_opens_the_page_that_writes_christmas_cards(self):
+        # The day this fails the count can be true: read `checkSeason` again.
+        openers = [str(path.relative_to(ROOT)) for folder in ('App', 'Core', 'CheinUI/Sources')
+                   for path in (ROOT / folder).rglob('*.swift')
+                   if re.search(r'(?<!struct )\bXmasFinaleFlow\(', path.read_text(encoding='utf-8'))]
+        self.assertEqual(openers, ['App/DesignFixtures/XmasHuntFixtures.swift'])
+        fixture = (ROOT / openers[0]).read_text(encoding='utf-8')
+        self.assertTrue(fixture.startswith('#if DEBUG'))
+
 
 if __name__ == '__main__':
     unittest.main()

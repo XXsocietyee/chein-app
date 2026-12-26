@@ -382,7 +382,9 @@ struct JourneyXmasCityPage: View {
         case .empty:
             L05XmasSeason.leave(rootTab: rootTab, l05: l05)
         case .loaded(let value):
-            liveLit = value.cities.first(where: { $0.id == city.id })?.lit
+            // Release writes no Christmas card, so 0 is "not known", not "none lit", also after a finished route: until
+            // the server sends a true count no number is drawn.
+            liveLit = value.cities.first(where: { $0.id == city.id }).flatMap { $0.lit > 0 ? $0.lit : nil }
         case .failed, .loading:
             break
         }
