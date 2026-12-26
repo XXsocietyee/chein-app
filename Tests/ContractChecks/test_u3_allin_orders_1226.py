@@ -8,6 +8,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIVE = ROOT / 'App/CheinDataL13OrdersLive.swift'
 REFUND = ROOT / 'CheinUI/Sources/L13Orders/RefundView.swift'
+L13 = ROOT / 'CheinUI/Sources/L13Orders'
+L14 = ROOT / 'CheinUI/Sources/L14Wallet'
 
 
 def read(path):
@@ -49,6 +51,33 @@ class RefusalKeepsOnlyAChineseSentenceTests(unittest.TestCase):
         result = body(read(LIVE), 'static func result(_ issue: OrderLifecycleCoordinatorIssue', '\n    }\n}')
         self.assertNotIn('server ??', result)
         self.assertEqual(result.count('reason(server) ??'), 2)
+
+
+class LargestTextTests(unittest.TestCase):
+    """AX5: the failed entry code grows with its text; the order footer stacks its two buttons."""
+
+    def test_failed_code_box_grows_at_ax_sizes(self):
+        face = read(L13 / 'TicketViews.swift')
+        box = body(face, 'private var codeBox: some View {', 'private var codeContent: some View {')
+        self.assertIn('if typeSize.isAccessibilitySize && qr == "error" {', box)
+        self.assertIn('.frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)', box)
+        self.assertNotIn('codeContent\n                    .frame(width: 176, height: 176)\n                    .background', face)
+
+    def test_order_footer_stacks_at_ax_sizes(self):
+        footer = body(read(L13 / 'OrderDetailView.swift'), 'private var footer: some View {', 'private var entryButton')
+        self.assertIn('typeSize.isAccessibilitySize\n                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))', footer)
+
+
+class VoiceOverTests(unittest.TestCase):
+    """The wallet banner icon is decoration; the coupon skeleton says it is loading."""
+
+    def test_banner_icon_is_hidden(self):
+        banner = body(read(L14 / 'L14Chrome.swift'), 'Image(systemName: "exclamationmark.triangle")', 'VStack(alignment: .leading')
+        self.assertIn('.accessibilityHidden(true)', banner)
+
+    def test_coupon_skeleton_keeps_its_loading_label(self):
+        loading = body(read(L13 / 'CouponViews.swift'), 'case "loading":', 'case "error":')
+        self.assertNotIn('accessibilityLabel', loading)
 
 
 if __name__ == '__main__':
