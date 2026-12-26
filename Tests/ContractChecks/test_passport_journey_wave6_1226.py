@@ -159,6 +159,10 @@ class ParityTests(unittest.TestCase):
         self.assertIn('AnyLayout(L05XmsRatioRow(ratios: [1, 1.6]', page)
         self.assertIn('foot {', page)
 
+    def test_one_category_can_be_gathered(self):
+        page = code(L05 + 'AlbumObjects.swift')
+        self.assertIn('objects.count > 1 && ["normal", "gathered", "filtered"].contains(shown)', page)
+
 
 if __name__ == '__main__':
     unittest.main()

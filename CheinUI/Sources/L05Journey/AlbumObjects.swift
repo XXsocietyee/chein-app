@@ -21,6 +21,12 @@ struct ObjectCardsPage: View {
 
     private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveObjects != nil) }
 
+    /// 聚成一团 wherever more than one object lies on the pile, also in one category.
+    private var gathers: Bool {
+        if liveObjects == nil { return shown == "normal" || shown == "gathered" }
+        return objects.count > 1 && ["normal", "gathered", "filtered"].contains(shown)
+    }
+
     private var filterKey: String {
         if liveObjects != nil || L05JourneyLive.data != nil { return liveFilter }
         if state == "filtered" { return "food" }
@@ -187,9 +193,10 @@ struct ObjectCardsPage: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(CheinCopy(zh: "分类：\(filterName.zh)", en: "Category: \(filterName.en)").text(lang)))
-            if shown == "normal" || shown == "gathered" {
+            if gathers {
                 L05AlbTap(scale: 0.96) {
-                    state = state == "gathered" ? "normal" : "gathered"
+                    let spread = liveObjects != nil && liveFilter != "all" ? "filtered" : "normal"
+                    state = state == "gathered" ? spread : "gathered"
                 } label: {
                     Image(systemName: "sparkles")
                         .font(.chein(.footnote, weight: .semibold))
