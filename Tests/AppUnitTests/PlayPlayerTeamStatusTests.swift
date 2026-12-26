@@ -96,7 +96,7 @@ import SwiftUI
     func testBusinessRefusalUsesOurOwnLineInEnglish() throws {
         let lost = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.passRequired, message: "通行证已过期", selfPlay: true))
         XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: true), "通行证已过期")
-        XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: false), "Your self-play pass is no longer valid")
+        XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: false), "Your ticket is no longer valid")
         for unsafe in ["PASS_REQUIRED", "java.lang.Exception: 通行证"] {
             let coded = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.passRequired, message: unsafe, selfPlay: true))
             XCTAssertEqual(PlayBusinessRefusalView.line(coded, chinese: true), "当前自玩资格已失效")

@@ -154,7 +154,7 @@ struct L19Stage: View {
                 Group {
                     if let recovery = L19Recovery.of(model.state) {
                         L19PlayRecoveryView(recovery: recovery)
-                    } else if model.livePlayGated {
+                    } else if model.livePlayGated || model.state == "need-pass" {
                         L19LivePlayGate()
                     } else if model.liveRun {
                         L19LivePlay()

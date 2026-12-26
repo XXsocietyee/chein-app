@@ -41,6 +41,8 @@ public enum L19PlayAvailability: Sendable, Equatable {
     case completed
     /// Not signed up for the activity (and not a lead spectator).
     case registrationRequired
+    /// The server wants a ticket first: none, or one that has run out (402).
+    case ticketRequired
     /// Paused, ended or not playable right now.
     case unavailable
     /// No stations configured yet.

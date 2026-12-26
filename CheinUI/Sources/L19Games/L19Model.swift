@@ -1028,6 +1028,10 @@ final class L19Session: ObservableObject {
         case .registrationRequired:
             livePlayGated = true
             show("signup")
+        case .ticketRequired:
+            liveStop = nil
+            livePlayGated = true
+            show("need-pass")
         case .unavailable:
             livePlayGated = true
             // A play that has not started, is paused or was withdrawn is not over: the server's line, 重新加载 and 返回.
