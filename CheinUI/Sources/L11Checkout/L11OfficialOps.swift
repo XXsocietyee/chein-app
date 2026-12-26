@@ -263,13 +263,13 @@ struct L11Duty: Identifiable {
 
     var roleLabel: CheinCopy? {
         switch role {
-        case .organizer: CheinCopy(zh: "主办方", en: "Organizer")
-        case .coOrganizer: CheinCopy(zh: "协办方", en: "Co-organizer")
-        case .fulfillment: CheinCopy(zh: "商家履约", en: "Merchant fulfilment")
-        case .club: CheinCopy(zh: "俱乐部履约", en: "Club fulfilment")
-        case .sponsor: CheinCopy(zh: "支持方", en: "Sponsor")
-        case .promotion: CheinCopy(zh: "推广伙伴", en: "Promotion partner")
-        case .unknown: nil
+        case .organizer: return CheinCopy(zh: "主办方", en: "Organizer")
+        case .coOrganizer: return CheinCopy(zh: "协办方", en: "Co-organizer")
+        case .fulfillment: return CheinCopy(zh: "商家履约", en: "Merchant fulfilment")
+        case .club: return CheinCopy(zh: "俱乐部履约", en: "Club fulfilment")
+        case .sponsor: return CheinCopy(zh: "支持方", en: "Sponsor")
+        case .promotion: return CheinCopy(zh: "推广伙伴", en: "Promotion partner")
+        case .unknown: return nil
         }
     }
 
@@ -432,7 +432,7 @@ struct OfficialInboxView: View {
     }
 
     /// `GET api/official/v2/party-inbox`. A failed read keeps the rows already shown (mini-program `hasSnapshot`).
-    private func load() async {
+    @MainActor private func load() async {
         guard let live, !reading else { return }
         guard live.isSignedIn else { livePhase = "signed-out"; return }
         if liveRows.isEmpty { livePhase = "loading" }
@@ -776,7 +776,7 @@ struct OfficialMineView: View {
 
     /// `GET api/official/my-published`. A failed read keeps what is shown (mini-program `hasLoaded`); the server's
     /// refusal (无官方发布权限) is its own state.
-    private func load() async {
+    @MainActor private func load() async {
         guard let live, !reading else { return }
         guard live.isSignedIn else { livePhase = "signed-out"; return }
         if record == nil { livePhase = "loading" }

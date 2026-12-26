@@ -216,7 +216,7 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
         return L11LiveCopy(zh: zhMode + " · 发给 " + zhAudience + " · " + city, en: enMode + " · to " + enAudience + " · " + city)
     }
 
-    nonisolated static func readFailure<Value>(_ error: Error) -> L11OpsRead<Value> {
+    nonisolated static func readFailure<Value: Sendable>(_ error: Error) -> L11OpsRead<Value> {
         if error as? APIError == .unauthorized { return .signedOut }
         switch error as? OfficialReadFailure {
         case .noPublisherPermission?, .forbidden?: return .noAccess

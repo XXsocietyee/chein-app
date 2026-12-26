@@ -155,10 +155,10 @@ enum L11OpsReplyRule {
     /// The card line after a reply; nil when the reply was applied (the list is read again).
     static func state(after write: L11OpsWrite, action: L11OpsResponse) -> L11OpsReplyState? {
         switch write {
-        case .done, .signedOut: nil
-        case .refused(let sentence): .refused(sentence)
-        case .notSent: .failed(action)
-        case .unconfirmed: .unconfirmed
+        case .done, .signedOut: return nil
+        case .refused(let sentence): return .refused(sentence)
+        case .notSent: return .failed(action)
+        case .unconfirmed: return .unconfirmed
         }
     }
 
