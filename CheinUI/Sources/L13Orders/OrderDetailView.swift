@@ -139,6 +139,7 @@ struct L13OrderDetailPage: View {
     /// `paying`: back from paying in the mini-program, the order is re-read until the server confirms it.
     @State private var confirmingPay = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The order shown: exactly the pushed one (live) or the state's sample.
     let order: L13Order
@@ -920,7 +921,11 @@ struct L13OrderDetailPage: View {
         case .notStarted:
             // `R.cta(entry, glass)`: the glass 申请退款 / 取消报名 hugs its label on the leading side, 入场码 fills.
             bar {
-                HStack(spacing: CheinRadius.s) {
+                // AX sizes: 申请退款 / 取消报名 above 入场码, so neither label breaks mid-word.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+                layout {
                     if isCancelling {
                         L13Pill(title: (order.free ? L13Copy.processingShort : L13Copy.refundProcessing).text(lang), role: .secondary, dimmed: true, fills: false) {}
                             .disabled(true)
