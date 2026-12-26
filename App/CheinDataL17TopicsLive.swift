@@ -1072,7 +1072,7 @@ extension L17TopicsLive: L17TopicLineupData {
 
     func l17OwnerFacts(topicID: Int) -> L17LiveOwnerFacts {
         guard chinaReviewed, let session, session.account != nil, let detail = viewerDetail(topicID), detail.isOwner,
-              let grants = session.publisherLifecycleContext?.client.grants else { return .none }
+              let grants = session.publisherLifecycleContext?.client.grants else { return .hidden }
         let graduates: Bool = detail.betaFlag == 1 && grants.graduation != nil
             && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/topic/beta/graduate")
         let transfers: Bool = grants.ownership != nil

@@ -4155,7 +4155,7 @@ public struct L17LiveOwnerFacts: Equatable, Sendable {
         self.graduates = graduates
         self.transfers = transfers
     }
-    public static let none: L17LiveOwnerFacts = L17LiveOwnerFacts(graduates: false, transfers: false)
+    public static let hidden: L17LiveOwnerFacts = L17LiveOwnerFacts(graduates: false, transfers: false)
 }
 
 public enum L17OwnerWrite: Equatable, Sendable {
@@ -4351,12 +4351,8 @@ struct L17TopicOwnerSection: View {
             Text(L17Copy("Beta 标记会去掉。内容、已售出的票和进行中的游玩不受影响。",
                          "The Beta tag is removed. Content, sold tickets and runs in progress stay as they are.").text(lang))
         }
-        .confirmationDialog(L17Copy("选择承接俱乐部", "Choose a club").text(lang), isPresented: $picksClub, titleVisibility: .visible) {
-            ForEach(hostClubs) { item in
-                Button(item.name) { pick(item) }
-            }
-            Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
-        }
+        .cheinActions(L17Copy("选择承接俱乐部", "Choose a club").text(lang), isPresented: $picksClub, actions: clubActions,
+                      cancel: L17Copy("取消", "Cancel").text(lang))
         .alert(L17TopicLineupRules.transferTitle(club: club?.name ?? "").text(lang),
                isPresented: Binding(get: { club != nil }, set: { if !$0 { club = nil } })) {
             Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) { club = nil }
@@ -4373,7 +4369,9 @@ struct L17TopicOwnerSection: View {
         .alert(L17Copy("已移交", "Handed over").text(lang), isPresented: Binding(get: { draft != nil }, set: { if !$0 { draft = nil } })) {
             Button(L17Copy("稍后", "Later").text(lang), role: .cancel) {}
             Button(L17Copy("去配置", "Set up").text(lang)) {
-                if let params = L17TopicLineupRules.draftParams(draft) { session.go("project-edit", params: params) }
+                if let id = draft, L17TopicLineupRules.draftParams(id) != nil {
+                    session.go("project-edit", params: ["id": "live-topic-\(id)", "topicId": String(id)])
+                }
             }
         } message: {
             Text(L17Copy("新的城市定向草稿已生成，去配置票种并邀请俱乐部承接。", "The new City Orienteering draft is ready. Set up its tickets and invite the club.").text(lang))
@@ -4428,6 +4426,10 @@ struct L17TopicOwnerSection: View {
         }
         guard !hostClubs.isEmpty else { return }
         picksClub = true
+    }
+
+    private var clubActions: [CheinPopupAction] {
+        hostClubs.map { (item: L17LiveHostClub) -> CheinPopupAction in CheinPopupAction(item.name) { pick(item) } }
     }
 
     /// The club list is still closing: the confirmation waits for it, or it is dropped (QA-386).
