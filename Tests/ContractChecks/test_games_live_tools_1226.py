@@ -59,8 +59,9 @@ class GamesLiveTools1226(unittest.TestCase):
         ids = re.findall(r'^    case (\w+)$', read(PACKAGE + 'L19LiveTools.swift').split('enum L19LiveToolID', 1)[1].split('\n}\n', 1)[0], re.M)
         self.assertTrue(ids)
         page = func(self.tools, 'page')
+        tools = self.tools + read('App/PlayLiveExchangeTools.swift')
         for name in ids:
-            self.assertIn('L19LiveTool(id: .%s,' % name, self.tools, name)
+            self.assertIn('L19LiveTool(id: .%s,' % name, tools, name)
             self.assertIn('case .%s: page = ' % name, page, name)
 
     def test_pause_asks_first_and_uses_the_coordinator(self):

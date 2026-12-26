@@ -31,7 +31,8 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), tradeTool(run),
+                         recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -44,6 +45,7 @@ import QuestifyCore
         case .clues: page = cluesPage(run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
+        case .trade: page = tradePage(session, run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
         }
@@ -157,7 +159,7 @@ import QuestifyCore
     }
 
     /// A row carries the title its page already has in the catalogue.
-    private static func words(_ key: String.LocalizationValue) -> CheinCopy {
+    static func words(_ key: String.LocalizationValue) -> CheinCopy {
         CheinCopy(zh: appLocalized(key, locale: Locale(identifier: "zh-Hans")), en: appLocalized(key, locale: Locale(identifier: "en")))
     }
 }
@@ -177,6 +179,8 @@ import QuestifyCore
     @ObservationIgnored private(set) var backpack: PlayThemeBackpackCoordinator?
     @ObservationIgnored private(set) var records: PlayThemeRecordsCoordinator?
     @ObservationIgnored private(set) var teamBackpack: PlayTeamBackpackCoordinator?
+    /// 物资交换 and the other tools of `PlayLiveExchangeTools.swift`.
+    @ObservationIgnored let exchange = PlayLiveExchangeRun()
     @ObservationIgnored private let auxiliary = PlayThemeAuxiliaryStore()
     @ObservationIgnored private var looked: PlayInteractionContext?
     @ObservationIgnored private var teamAnswered = false
@@ -216,6 +220,7 @@ import QuestifyCore
         }
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
+        exchange.look(session: session, scope: scope, snapshot: snapshot)
         if runtime.gameplayMode == .cityOrientation {
             Task {
                 await runtime.restoreRun()

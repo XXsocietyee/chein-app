@@ -1,0 +1,48 @@
+"""games-1226: exchange, shared plans, character and contact on the live play page host the app's existing views.
+
+A row stands only when the server's answer names what its page shows, and no new write is offered.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def func(source, name):
+    start = source.index('func ' + name + '(')
+    return source[start:source.index('\n    }\n', start)]
+
+
+def struct(source, name):
+    start = source.index('struct ' + name)
+    return source[start:source.index('\n}\n', start)]
+
+
+class GamesLiveExchange1226(unittest.TestCase):
+    def setUp(self):
+        self.tools = read('App/PlayLiveTools.swift')
+        self.exchange = read('App/PlayLiveExchangeTools.swift')
+
+    def test_the_answers_are_read_again_with_each_read_of_the_play(self):
+        look = func(self.tools, 'look')
+        self.assertLess(look.index('looked = context'), look.index('exchange.look(session: session, scope: scope, snapshot: snapshot)'))
+
+    def test_no_command_of_its_own(self):
+        for word in ['postJSON', 'game/session/command', 'URLRequest', '"api/']:
+            self.assertNotIn(word, self.exchange, word)
+
+    def test_exchange_is_the_team_view_with_its_host(self):
+        page = struct(self.exchange, 'PlayLiveTradePage')
+        self.assertIn('PlayTeamBackpackSections(page: page, imageReader: imageReader)', page)
+        self.assertIn('.modifier(PlayTeamBackpackHost(page: page))', page)
+        self.assertIn('struct PlayTeamBackpackSections', read('App/PlayTeamBackpackView.swift'))
+        self.assertIn('guard run.exchange.hasTrade else { return nil }', func(self.exchange, 'tradeTool'))
+        self.assertIn('!trade.tradeTargets.isEmpty || !trade.tradeRows.isEmpty', self.exchange)
+
+
+if __name__ == '__main__':
+    unittest.main()

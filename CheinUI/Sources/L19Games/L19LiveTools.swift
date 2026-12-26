@@ -13,6 +13,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case clues
     case backpack
     case teamBackpack
+    /// 物资交换 with another team.
+    case trade
     case record
     case leaderboard
 
