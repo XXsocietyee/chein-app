@@ -80,6 +80,11 @@ class LargestText(unittest.TestCase):
         self.assertIn(".minimumScaleFactor(oneWord ? 0.6 : 1)", tabs)
 
 
+    def test_a_long_state_button_is_not_cut_off(self) -> None:
+        button = body(read(L15 / "AccountSupport.swift"), "struct AccountStateButton: View")
+        self.assertIn(".minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)", button)
+
+
 
 if __name__ == "__main__":
     unittest.main()

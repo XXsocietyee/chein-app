@@ -1270,6 +1270,7 @@ struct AccountStateButton: View {
                 .foregroundStyle(CheinColor.primaryText)
                 // One line as drawn; at the accessibility sizes the whole title wraps instead of being cut.
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, CheinRadius.card + 2)
                 .frame(minWidth: AccountMetrics.stateButton, minHeight: CheinHit.minimum)
