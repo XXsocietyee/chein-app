@@ -466,10 +466,40 @@ enum L03WalkWire {
     @MainActor static var native: Bool { data != nil && !L03WalkSwitch.useAppRecorder }
 }
 
+/// 原地停留中 (mini-program `utils/roam-idle.js`): less than 3 m from one point for 60 s. A word on the page only; time,
+/// distance and tiles do not read it.
+struct L03WalkIdle {
+    static let radius: Double = 3
+    static let hold: TimeInterval = 60
+    private var anchor: L03WalkPoint?
+    private var since: Date = .distantPast
+
+    mutating func update(_ point: L03WalkPoint?, now: Date) -> Bool {
+        guard let point else {
+            reset()
+            return false
+        }
+        guard let anchor, now >= since, L03WalkRoutePassed.meters(anchor, point) < Self.radius else {
+            self.anchor = point
+            since = now
+            return false
+        }
+        return now.timeIntervalSince(since) >= Self.hold
+    }
+
+    mutating func reset() {
+        anchor = nil
+        since = .distantPast
+    }
+}
+
 /// Observes one `L03RoamWalkData` for the walk page.
 @MainActor
 final class L03WalkModel: ObservableObject {
     @Published private(set) var snap: L03WalkSnapshot = .signedOut
+    /// The player stands still on a walk under way.
+    @Published private(set) var idle = false
+    private var still = L03WalkIdle()
     private weak var data: L03RoamWalkData?
     /// Coming back from 查看本次记录 binds again and keeps the results on screen.
     private var wasBound = false
@@ -488,6 +518,9 @@ final class L03WalkModel: ObservableObject {
         guard let data else { return }
         let next: L03WalkSnapshot = data.snapshot()
         if next != snap { snap = next }
+        // Off a walk under way there is no point to wait at.
+        let standing: Bool = still.update(next.phase == .active ? next.fix : nil, now: Date())
+        if standing != idle { idle = standing }
     }
 
     func unbind() {

@@ -215,5 +215,16 @@ class PlaceParity(unittest.TestCase):
         self.assertIn("rating.map { (PlaceCardText.rating, $0) }", part(card, "private var rows: some View", "// MARK: Actions"))
 
 
+class WalkParity(unittest.TestCase):
+    """Mini-program `pages/roam` and `utils/roam-idle.js`."""
+
+    def test_standing_still_is_said_and_changes_nothing_else(self):
+        data = read("L03RoamWalkData.swift")
+        rule = part(data, "struct L03WalkIdle", "final class L03WalkModel")
+        self.assertIn("radius: Double = 3", rule)
+        self.assertIn("hold: TimeInterval = 60", rule)
+        self.assertIn("model.idle ? L03WalkText.idle", part(read("RoamWalkLiveView.swift"), "private func stateChip(", "private func arrivalCard("))
+
+
 if __name__ == "__main__":
     unittest.main()

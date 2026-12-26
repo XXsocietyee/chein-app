@@ -77,3 +77,17 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(L03StartLive.unfinished(meters: 1_400).zh == "上一次漫游还没结束 · 已走 1.4 km")
     #expect(L03StartLive.unfinished(meters: nil).zh == "上一次漫游还没结束")
 }
+
+/// 原地停留中 after a minute within 3 m; a step or a lost position starts again.
+@Test func standingStillNeedsAMinute() {
+    var still = L03WalkIdle()
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let here = L03WalkPoint(latitude: 31.24310, longitude: 121.48660)
+    let step = L03WalkPoint(latitude: 31.24320, longitude: 121.48660)
+    #expect(!still.update(here, now: start))
+    #expect(!still.update(here, now: start.addingTimeInterval(59)))
+    #expect(still.update(here, now: start.addingTimeInterval(60)))
+    #expect(!still.update(step, now: start.addingTimeInterval(63)))
+    #expect(!still.update(nil, now: start.addingTimeInterval(200)))
+    #expect(!still.update(step, now: start.addingTimeInterval(201)))
+}

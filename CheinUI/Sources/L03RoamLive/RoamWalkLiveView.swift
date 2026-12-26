@@ -22,6 +22,7 @@ enum L03WalkText {
     static let recovering = CheinCopy(zh: "正在核对上次的漫游…", en: "Checking your last roam…")
     static let finishing = CheinCopy(zh: "正在结算…", en: "Getting results…")
     static let paused = CheinCopy(zh: "已暂停", en: "Paused")
+    static let idle = CheinCopy(zh: "原地停留中", en: "Standing still")
     static let check = CheinCopy(zh: "核对", en: "Check")
     static let keepLocal = CheinCopy(zh: "保留并继续", en: "Keep and continue")
     static let unavailableTitle = CheinCopy(zh: "漫游暂不可用", en: "Roaming isn't available")
@@ -947,7 +948,7 @@ struct L03WalkLivePage: View {
                     guard !reduceMotion else { return }
                     withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) { livePulse = true }
                 }
-            Text((paused ? L03Text.paused : L03Text.liveChip).text(lang))
+            Text((paused ? L03Text.paused : model.idle ? L03WalkText.idle : L03Text.liveChip).text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(paused ? CheinColor.textSecondary : CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
