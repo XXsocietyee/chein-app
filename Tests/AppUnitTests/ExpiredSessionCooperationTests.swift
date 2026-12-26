@@ -178,7 +178,7 @@ private final class CooperationWire: HTTPTransport {
     /// What one member answered or chose is asked again of the next one; the same person after an expiry keeps it.
     func testAnswersOfOneMemberNeverCountForTheNext() async throws {
         let defaults = UserDefaults.standard, keys = DeletedAccountLocalData.memberAnswerKeys
-        XCTAssertTrue(keys.contains("roamLivePurposeAcceptedV1"))
+        XCTAssertEqual(Set(keys), ["roamLivePurposeAcceptedV1", "hiddenStampIDsV1", "l01.userBg"])
         addTeardownBlock { for key in keys { UserDefaults.standard.removeObject(forKey: key) } }
         for change in Change.allCases {
             let h = try await harness()

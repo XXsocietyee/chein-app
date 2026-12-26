@@ -16,7 +16,8 @@ enum DeletedAccountLocalData {
 
     /// What one member answered or chose, kept under one key for the whole phone. The next member is asked again.
     /// - `roamLivePurposeAcceptedV1`: the location purpose of a walk (QA-536).
-    static let memberAnswerKeys = ["roamLivePurposeAcceptedV1"]
+    /// - `hiddenStampIDsV1`: received stamps this member hid (`RoamHiddenStamps`); `l01.userBg`: the profile background.
+    static let memberAnswerKeys = ["roamLivePurposeAcceptedV1", "hiddenStampIDsV1", "l01.userBg"]
 
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
