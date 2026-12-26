@@ -59,3 +59,31 @@ Resolved protocols with **no Release register call** (all checked for an honest 
 | L20Play | 3 | yes, except L20RevealData (AR import, closed) | pending |
 | L21Collect | 3 | sc-* closed | — |
 
+## (2) Release route admission
+
+Gates read: `Core/ChinaReviewedRouteCapability.swift:58-130` (`admitsChinaProductionCall`: `.missing` refused first at :64,
+money switch, forced-off, wired patterns, owner grants), `Core/ReleaseReviewedRouteAdmission.swift`, `App/AppCompositionRoot.swift:2673-2760`
+(`guardedSend`), `App/ReviewedPlayerWriteLeases.swift`, `App/AppCompositionRoot+ReviewedRoutes.swift`. `composition.makeTransport()`
+is the China reviewed transport, so only the capability gate applies to it; `guardedSend` adds the narrowed read/write branches.
+
+### Group L16-L20, community, safety, usage (finished)
+
+Paths checked: L16Growth 23 · L17Topics 25 · L18Publish ~38 · L18TopicSend 13 (+ shared editor) · L19CityPet 2 · L19CityPlay 15 ·
+L19Finish 1 · L19Report 1 · L20Play 4 · Safety 14 · Community 10 · Usage 4. All admitted except below.
+
+- **No fault** · L19 city channel (in-game 队伍/邀请/附近的人): `api/play/crew/{create,join,leave,status,phrases/send}`,
+  `api/play/presence{,/leave}`, `api/play/invites{,/{id}/accept|decline|cancel}`, `api/play/people/{ref}/{block,report}` are in no
+  admission set; `App/CheinDataL19CityPlayLive.swift:224` returns `.off` before sending. The player sees the channel hidden
+  (`L19Games/L19CityPlay.swift:343-351` via :510; phrases `L19CityLobbyModel.swift:178` `.hideRow`). Honest hide. CERTAIN.
+  Note for the lead: the whole feature is dark in Release until these routes get a grant.
+- **No fault** · `POST api/support/ticket` (game report): admitted by the gate, but no sender registered in Release
+  (`App/CheinDataL19ReportLive.swift:79-94`); About row hidden (`CheinApp/CheinAppRoot.swift:285`, `L15Account/AboutScreen.swift:203`). CERTAIN.
+- **No fault** · `POST api/topic/edit-requests/{read,submit,resume-post-processing}` are `.missing`
+  (`ChinaReviewedRouteCapability.swift:1967-1969`) but are dropped from the editor routes (`App/ReviewedPlayerWriteLeases.swift:1338`);
+  the editor sends `api/topic/create|update` instead. Not reached. P3 cleanup: the same paths still sit in
+  `creatorEditorAndOrderCenterOwnerGrant` with a comment saying production serves them. LIKELY stale comment.
+- **No fault** · `POST api/activity/cancel` (money): button only when the money switch is open (`L17Topics/L17TopicsData.swift:700`).
+- Not traced: L18 merchant pages (closed in Release, `PlayerLaunch.merchantCenterEnabled == false`); `ownedCoverSource`
+  (`App/MPFirstPublishApprovals.swift:24,160`) builds the `.missing` `api/topic/cover/*` routes; no L16-L20 adapter calls it,
+  other callers not checked.
+
