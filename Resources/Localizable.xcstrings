@@ -287117,13 +287117,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get a pass"
+            "value": "View theme"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "获取通行证"
+            "value": "查看主题"
           }
         }
       }
@@ -287134,13 +287134,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get a self-play pass before you start"
+            "value": "You need a ticket to start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先购买自玩通行证后再开始"
+            "value": "需要门票才能开始"
           }
         }
       }

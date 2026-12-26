@@ -88,6 +88,7 @@ import QuestifyCore
                     .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
                     .markingLastGood(runtime.showsLastGoodRead))
             }
+            if case .rejected(let code, let message)? = runtime.issue { return Self.refused(code, message: message, scope: scope) }
         }
         let reader: PlaySessionReader = session.playReader(for: core)
         do {
@@ -108,6 +109,17 @@ import QuestifyCore
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// The server answered and said no. 402 asks for a ticket (MP pages/play `needPass`), a busy server is worth another
+    /// try, and anything else shows its own reason; none of them is an expired link.
+    static func refused(_ code: Int, message: String?, scope: L19PlayScope) -> CheinLoad<L19PlayRead> {
+        if [408, 429, 502, 503, 504].contains(code) { return .failed(message: "") }
+        let chinese = AppLanguage.interfaceIsChinese(.current)
+        let own = chinese ? "暂时无法打开这个玩法" : "This play can't be opened right now"
+        return .loaded(L19PlayRead(scope: scope, title: "", summary: "", mode: .unknown,
+                                   availability: code == 402 ? .ticketRequired : .unavailable, stations: [], doneCount: 0, activityID: nil,
+                                   unavailableNote: PlayServerReason.line(message, own: own, chinese: chinese)))
     }
 
     // MARK: Commands
