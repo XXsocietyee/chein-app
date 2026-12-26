@@ -40,11 +40,22 @@ class LocationPurposeText(unittest.TestCase):
     def test_permission_string_and_review_notes_cover_nearby_and_both_kinds_of_sharing(self):
         entry = json.loads(read('Resources/InfoPlist.xcstrings'))['strings']['NSLocationWhenInUseUsageDescription']['localizations']
         en, zh = (entry[key]['stringUnit']['value'] for key in ('en', 'zh-Hans'))
-        for part in ('home city', 'nearby places, teams and events', 'check-ins', 'roam route', 'approximate area (about 500 m) only if you turn on sharing in a team activity',
-                     'ends after 30 minutes'):
+        for part in ('home city', 'nearby places, teams and events', 'check-ins', 'roam route'):
             self.assertIn(part, en)
-        for part in ('首页城市', '附近的地点、队伍和活动', '到点打卡', '漫游足迹', '只有你在组队活动中开启共享', '约 500 米范围', '30 分钟后自动结束'):
+        for part in ('首页城市', '附近的地点、队伍和活动', '到点打卡', '漫游足迹'):
             self.assertIn(part, zh)
+        # Team area sharing is off on the server in 1.0, so no purpose text may promise it.
+        base = read('Config/Base.xcconfig').split('INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = ', 1)[1].split('\n', 1)[0]
+        primer = read('App/DesignSystem/CYPermissionPrimer.swift')
+        self.assertEqual(base, en)
+        self.assertIn(en, primer)
+        self.assertIn(zh, primer)
+        for text in (en, base, primer):
+            for gone in ('Teammates see', 'approximate area', 'about 500 m', 'in a team activity', 'ends after 30 minutes'):
+                self.assertNotIn(gone, text)
+        for text in (zh, primer):
+            for gone in ('本队队友', '大致位置', '约 500 米', '组队活动中开启共享', '30 分钟后自动结束'):
+                self.assertNotIn(gone, text)
         # Seeing people nearby is hidden in 1.0, so iOS must not announce it.
         self.assertNotIn('nearby players', en)
         self.assertNotIn('附近玩家', zh)
@@ -53,8 +64,9 @@ class LocationPurposeText(unittest.TestCase):
         self.assertNotIn('同场', zh)
         notes = read('docs/release/app-review-notes.md')
         self.assertNotIn("does not share a player's location", notes)
-        for part in ('city orienteering run', 'only after that player turns on sharing', 'ends after 30 minutes'):
-            self.assertIn(part, notes)
+        self.assertIn('city orienteering run', notes)
+        for gone in ('approximate area', 'about 500 m', 'only after that player turns on sharing', 'ends after 30 minutes'):
+            self.assertNotIn(gone, notes)
 
     def test_refusal_is_stored_and_read_at_launch(self):
         gate = read('App/UsageConsentGateView.swift')

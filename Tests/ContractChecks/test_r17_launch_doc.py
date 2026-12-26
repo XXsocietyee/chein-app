@@ -82,7 +82,9 @@ class R17LaunchDocTests(unittest.TestCase):
         self.assertIn('Team sharing during a team activity stays', merge)
         for text in (self.doc, (ROOT / 'docs/release/app-store-pack.md').read_text(encoding='utf-8')):
             for gone in ('Nearby players see your rough location', 'Nearby players can see a rough location', '附近玩家才会看到你的大致位置',
-                         '同场队伍才会看到你的位置', 'Background audio plays'):
+                         '同场队伍才会看到你的位置', 'Background audio plays',
+                         # Team area sharing is off on the server in 1.0: the store copy does not promise it.
+                         'Teammates see your approximate area', '本队队友才会看到你的大致位置', 'about 500 m', '约 500 米范围'):
                 self.assertNotIn(gone, text)
         self.assertIn('亮屏游玩路线时', merge)
         self.assertIn('不可能的跳变', merge)

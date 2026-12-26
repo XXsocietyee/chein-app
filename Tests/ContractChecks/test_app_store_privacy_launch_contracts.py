@@ -44,6 +44,10 @@ class AppStorePrivacyLaunchContracts(unittest.TestCase):
         self.assertIn(camera_en, primer)
         self.assertIn(camera_zh, primer)
         self.assertNotIn('Sharing sends your location', primer)
+        # Team area sharing is off on the server in 1.0: the purpose text does not promise it.
+        location_zh = catalog['NSLocationWhenInUseUsageDescription']['localizations']['zh-Hans']['stringUnit']['value']
+        self.assertNotIn('Teammates see your approximate area', keys['INFOPLIST_KEY_NSLocationWhenInUseUsageDescription'])
+        self.assertNotIn('本队队友才会看到你的大致位置', location_zh)
 
     def test_no_always_location_and_only_session_background_location(self):
         # OWN-D-07: When-In-Use only. Background mode is session location. Story audio (P-083) is not
