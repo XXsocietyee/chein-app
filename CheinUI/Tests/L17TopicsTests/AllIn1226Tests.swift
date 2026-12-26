@@ -182,7 +182,7 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
 
 // MARK: - template-shelf and topic-template-detail mapping
 
-@MainActor @Test func theShelfListsOnlyCuratedGamesTheServerListsInShelfOrder() {
+@MainActor @Test func theShelfListsCuratedGamesInShelfOrderThenServerOnlyGames() {
     let samples: [L17Game] = [allIn17Game("s-981301", "今晚的暗号", minutes: 10, uses: 0),
                               allIn17Game("s-981302", "拍下这一刻", minutes: 15, uses: 0),
                               allIn17Game("s-981303", "街角谜题", minutes: 15, uses: 0)]
@@ -192,10 +192,10 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
         L17LiveGame(id: 981319, title: "只在服务器上", summary: "", minutes: 30, players: "", difficulty: "", uses: 1)
     ]
     let rows = L17Live.shelf(live, samples: samples)
-    #expect(rows.map(\.id) == ["s-981301", "s-981302"])
+    #expect(rows.map(\.id) == ["s-981301", "s-981302", "live-981319"])
     // Use counts are the server's; a missing duration keeps the curated one.
-    #expect(rows.map(\.uses) == [3, 7])
-    #expect(rows.map(\.minutes) == [10, 25])
+    #expect(rows.map(\.uses) == [3, 7, 1])
+    #expect(rows.map(\.minutes) == [10, 25, 30])
     // A tap on a curated card reads the server template behind it.
     #expect(L17LiveCache.gameServerIDs["s-981301"] == 981311)
     #expect(L17LiveCache.gameServerIDs["s-981303"] == nil)
