@@ -49,5 +49,26 @@ class StampRefusal(unittest.TestCase):
         self.assertIn("cheinLiveIsChinese ? (message ?? refusal.sentence) : nil", source("App/CheinDataL04PassportLive.swift"))
 
 
+class TeamWrites(unittest.TestCase):
+    ADAPTER = "Core/NearbyTeamHTTPWriteAdapter.swift"
+
+    def test_a_finished_write_ends_only_after_the_fresh_read(self) -> None:
+        submit = between(source(self.ADAPTER), "public func submit(_ review: NearbyTeamReview) async", "private func check(")
+        order = ("earlier = try finished(", "await freshEvidence(review)", "evidence.validates(review", "try journal.remove(earlier)",
+                 "record.phase = .dispatched", "transport.send(request)")
+        places = [submit.index(part) for part in order]
+        self.assertEqual(places, sorted(places))
+
+    def test_the_same_review_is_never_sent_twice(self) -> None:
+        finished = between(source(self.ADAPTER), "private func finished(", "private func endOpposite(")
+        self.assertIn("record.operationID != review.id else { return nil }", finished)
+        self.assertIn("(0..<Self.requestWindow).contains(seconds - at) ? nil : record", finished)
+
+    def test_the_opposite_answer_opens_the_action_again(self) -> None:
+        receipt = between(source("Core/NearbyTeamCoordinator.swift"), "private func recordApplicationReceipt(", "private func failure(")
+        self.assertIn("settledActions.remove(.init(.apply(id)))", receipt)
+        self.assertIn("settledActions.remove(.init(.withdraw(id)))", receipt)
+
+
 if __name__ == "__main__":
     unittest.main()

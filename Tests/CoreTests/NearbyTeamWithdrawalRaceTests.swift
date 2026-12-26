@@ -130,13 +130,13 @@ import XCTest
         XCTAssertEqual(status(model), .pending)
         XCTAssertEqual(model.myApplications.map(\.id), [teamID])
         XCTAssertEqual(write.reviews.map(\.action), [.withdraw(teamID), .apply(teamID)])
-        // Existing per-operation replay policy is retained; this patch does not invent
-        // application IDs or erase durable HTTP dispatch records to enable another cycle.
+        // allin3-02: the new application is pending, so it can be withdrawn; it cannot be sent again.
         XCTAssertFalse(model.allowed(.apply(teamID)))
-        XCTAssertFalse(model.allowed(.withdraw(teamID)))
+        XCTAssertTrue(model.allowed(.withdraw(teamID)))
     }
 
-    func testKnownReplayBoundaryIsNotSilentlyRemovedForApplyWithdrawApplyCycle() async throws {
+    /// allin3-02 (changed on purpose): an acknowledged withdrawal ends the application before it, so the player may apply again.
+    func testApplyIsOpenAgainAfterAnAcknowledgedWithdrawal() async throws {
         let (model, read, write) = make()
         read.nextJSON = team("NONE")
         await model.loadNearby(context)
@@ -145,8 +145,19 @@ import XCTest
         _ = try await withdraw(model)
         read.nextJSON = team("NONE"); await model.loadNearby(context)
         XCTAssertEqual(status(model), NearbyViewerStatus.none)
-        XCTAssertFalse(model.allowed(.apply(teamID)))
-        XCTAssertEqual(write.reviews.count, 2)
+        XCTAssertFalse(model.allowed(.withdraw(teamID)))
+        XCTAssertTrue(model.allowed(.apply(teamID)))
+        model.prepare(.apply(teamID)); await model.confirm(try XCTUnwrap(model.review))
+        XCTAssertEqual(write.reviews.map(\.action), [.apply(teamID), .withdraw(teamID), .apply(teamID)])
+        XCTAssertFalse(model.uncertain); XCTAssertFalse(model.allowed(.apply(teamID)))
+    }
+    func testAWithdrawalOnlyAReadShowsAlsoOpensApplyAgain() async throws {
+        let (model, read, write) = make()
+        read.nextJSON = team("NONE"); await model.loadNearby(context)
+        model.prepare(.apply(teamID)); await model.confirm(try XCTUnwrap(model.review))
+        write.nextOutcome = .unknown; _ = try await withdraw(model); XCTAssertTrue(model.uncertain)
+        read.nextJSON = team("NONE"); await model.loadNearby(context)
+        XCTAssertFalse(model.uncertain); XCTAssertTrue(model.allowed(.apply(teamID)))
     }
 
     func testNewApplyDoesNotClearAnotherTeamsBarrier() async throws {

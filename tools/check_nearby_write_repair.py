@@ -36,7 +36,8 @@ class NearbyWriteRepairChecks(unittest.TestCase):
   self.assertIn('switch outcome { case .unknown: break; default: locks.remove',C)
  def test_authored_tests(self):
   # Gap #7 (1128 plan, fix/1128b-team-reg): +1 for testHandleCommandStateRejectedAndUnknownAreNotSuccess.
-  self.assertEqual(T.count('    func test'),23)
+  # allin3-02: +5 for the writes that are over (apply again after a withdrawal).
+  self.assertEqual(T.count('    func test'),28)
   for value in ['testConcurrentAdapterInstancesCannotReplaySameReview','testEpochChangeAfterSendCannotClearUnknownLock','testDefaultsJournalSurvivesRecreationWithoutSecrets','testCoordinatorReportsAcknowledgmentAndServerExpiry']: self.assertIn(value,T)
  def test_localizations(self):
   strings=json.loads((R/'Resources/NearbyTeamWriteLocalizations.fragment.json').read_text())['strings'];self.assertEqual(len(strings),4)
