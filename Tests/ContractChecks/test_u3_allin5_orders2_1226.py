@@ -154,5 +154,24 @@ class EnglishCountsTests(unittest.TestCase):
         self.assertIn('en: count == 1 ? "Companion seats · 1 ticket" :', copy)
 
 
+class SignupResultOpensNativeOrderTests(unittest.TestCase):
+    """(9) QA-557: 查看订单 after an event sign-up opened the old ProfileOrderDetailView; it opens the native
+    order-detail, the old one only where no lane owns the page."""
+
+    def test_result_links_route_to_the_native_page(self):
+        sheet = read('App/RegistrationSheetView.swift')
+        self.assertEqual(sheet.count('CheinRoutedPage(id: "order-detail", params: ["id": String('), 2)
+        link = body(sheet, 'NavigationLink {\n                        // QA-557', '} label: {')
+        self.assertIn('CheinRoutedPage(id: "order-detail", params: ["id": String(result.registrationID)])', link)
+        self.assertIn('.environment(\\.cheinPushedPage, true)', link)
+        uncertain = body(sheet, '.navigationDestination(item: $uncertainOrderID) { id in', '.onChange(of: flow.identity)')
+        self.assertIn('CheinRoutedPage(id: "order-detail"', uncertain)
+
+    def test_the_native_page_is_native_when_signed_in(self):
+        route = read('CheinUI/Sources/CheinRoute/CheinRoute.swift')
+        native = body(route, 'public static let nativeWhenLive: Set<String> = [', ']')
+        self.assertIn('"order-detail"', native)
+
+
 if __name__ == '__main__':
     unittest.main()
