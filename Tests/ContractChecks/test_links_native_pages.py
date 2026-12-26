@@ -313,7 +313,10 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('return CheinOpenRequest(page: closed.parent, params: params)', body)
         self.assertIn('.map { NotificationTapPage.gated($0, gates: .current) }', read(INTAKE))
         self.assertNotIn('citynode-code', block(read(INTAKE), 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:'))
-        self.assertIn('let request = NotificationTapPage.gated(asked, gates: .current)\n        QuestAppIntentInbox.shared.post(request)', read(ENTRY))
+        # taps-1226: a tap asks the switches when it opens, after the account is known.
+        tap = block(read(INTAKE), 'private func takeTap() {', '\n    }\n')
+        self.assertLess(tap.index('switch NativeSessionLinkWait.step(page,'), tap.index('open = NotificationTapPage.gated(page.request, gates: .current)'))
+        self.assertNotIn('gates: .current', read(ENTRY))
         # The old sheet keeps its own refusal for video bounty.
         self.assertIn('if case .videoBounty = self { return true }', read(ENTRY))
 

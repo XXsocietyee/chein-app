@@ -15,6 +15,43 @@ def block(source, start, end):
     return source.split(start, 1)[1].split(end, 1)[0]
 
 
+INTAKE = 'App/NativeSessionLinkIntake.swift'
+
+
+class WaitingTapTests(unittest.TestCase):
+    def test_the_page_opens_in_one_place_that_knows_the_account(self):
+        intents = read('App/QuestAppIntents.swift')
+        collector = block(intents, 'struct QuestAppIntentIntake: ViewModifier {', '\n}\n')
+        self.assertNotIn('take()', collector)
+        self.assertNotIn('open =', collector)
+        router = block(read('App/MPParityDeepLinkEntry.swift'), 'private func deliver(', '\n    }\n')
+        self.assertNotIn('gated', router)
+        self.assertIn('.modifier(NativeSessionTapResume(session: session, take: takeTap))', read(INTAKE))
+
+    def test_a_tap_waits_like_a_link_and_opens_once(self):
+        tap = block(read(INTAKE), 'private func takeTap() {', '\n    }\n')
+        step = tap.index('NativeSessionLinkWait.step(page, restored: session.restorationFinished, signedIn: session.account != nil)')
+        taken = tap.index('QuestAppIntentInbox.shared.take()')
+        self.assertLess(step, taken, 'the page leaves the inbox before the account is known')
+        self.assertLess(taken, tap.index('open = NotificationTapPage.gated(page.request, gates: .current)'))
+        resume = block(read(INTAKE), 'struct NativeSessionTapResume: ViewModifier {', '\n}\n')
+        for way in ('inbox.pending?.request.id, initial: true', 'session.restorationFinished', 'session.account?.id',
+                    'PlayerJourneySignInBridge.shared.presented'):
+            self.assertIn('.onChange(of: %s)' % way, resume)
+        self.assertIn('if session.account != nil { take() } else { inbox.take() }', resume)
+        # A sign-out empties the inbox, so a waiting tap never opens for the next person.
+        self.assertIn('if signedOut { _ = QuestAppIntentInbox.shared.take() }', read('App/QuestifyApp.swift'))
+
+    def test_the_newer_of_a_link_and_a_tap_wins(self):
+        intake = read(INTAKE)
+        tap = block(intake, 'private func takeTap() {', '\n    }\n')
+        self.assertLess(tap.index('dropWaiting()'), tap.index('NativeSessionLinkWait.step('))
+        link = block(intake, 'private func takeEntry() {', 'switch NativeSessionLinkWait')
+        self.assertIn('QuestAppIntentInbox.shared.take()', link)
+        opened = block(intake, '.onChange(of: open?.id) { _, request in', '\n            }\n')
+        self.assertIn('QuestAppIntentInbox.shared.take()', opened)
+
+
 class PhoneLinkFormTests(unittest.TestCase):
     def test_a_code_without_an_answer_opens_the_code_step_of_the_link_form(self):
         form = block(read('App/AccountPhoneLinkView.swift'), 'L01PhoneLinkForm(', 'answer: {')

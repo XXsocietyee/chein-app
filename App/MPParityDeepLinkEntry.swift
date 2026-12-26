@@ -162,10 +162,10 @@ extension AppSession {
                                                              shown: CheinUnservedFeature.territoryGame.isShown)
         let shield = response.actionIdentifier == CityNotifications.shieldAction
         // The pressed button (导航过去 / 打开票) picks the page; a plain tap is the default action.
-        let request = NotificationTapPage.request(userInfo: userInfo, action: response.actionIdentifier)
+        let page = NotificationTapPage.asked(userInfo: userInfo, action: response.actionIdentifier)
         completionHandler()
         Task { @MainActor in
-            MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: shield)
+            MPNotificationTapRouter.shared.openTapped(page, territoryId: territoryId, shield: shield)
         }
     }
 
@@ -178,7 +178,7 @@ extension AppSession {
         // mp-nav r3: a City protection notice shown as an island while the app is open opens its place too, like a tap.
         let territoryId = UnservedFeatureEntries.territoryID((content.userInfo[CityNotifications.territoryKey] as? String) ?? "",
                                                              shown: CheinUnservedFeature.territoryGame.isShown)
-        let request = NotificationTapPage.request(userInfo: content.userInfo, action: nil)
+        let page = NotificationTapPage.asked(userInfo: content.userInfo, action: nil)
         Task { @MainActor in
             // G-021: an IM / channel push while the app is open tells an open conversation to read its newer page
             // (the same guarded read as pull to refresh; nothing reads when no conversation is on screen).
@@ -190,7 +190,7 @@ extension AppSession {
             // tells this router which conversation is on screen, and adding that is new shared state.
             guard IslandCenter.isEnabled else { completionHandler([.banner, .list, .sound, .badge]); return }
             IslandPushPresenter.present(title: title, body: body, payload: routePayload) {
-                MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: false)
+                MPNotificationTapRouter.shared.openTapped(page, territoryId: territoryId, shield: false)
             }
             // Kept in Notification Center; the island replaces the banner and sound while the app is open.
             completionHandler([.list, .badge])
@@ -203,24 +203,28 @@ extension AppSession {
     nonisolated static let notificationSettingsPage = NotificationTapPage.notificationSettings
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
-        Task { @MainActor in MPNotificationTapRouter.shared.deliver(CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage)) }
+        // Its switches belong to the account: it waits for the saved sign-in like 设置.
+        Task { @MainActor in
+            MPNotificationTapRouter.shared.deliver(QuestOutsidePage(request: CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage),
+                                                                    path: "pages/shezhi/shezhi"))
+        }
     }
 
     /// A tap or an island tap: the named City place first (its property sheet, or its shield step for 开护盾), then the
     /// page. The place is kept as before; the page is the 漫游 tab for it.
-    func openTapped(_ request: CheinOpenRequest, territoryId: String, shield: Bool) {
+    func openTapped(_ page: QuestOutsidePage, territoryId: String, shield: Bool) {
         if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
-        deliver(request)
+        deliver(page)
     }
 
     /// Opens a mini-program page path the same way a notification tap does (in-app message rows and islands use it).
-    func open(pagePath: String) { deliver(NotificationTapPage.request(pagePath: pagePath)) }
+    func open(pagePath: String) { deliver(NotificationTapPage.asked(pagePath: pagePath)) }
 
     /// The one way in: #780's inbox holds the page until the shell takes it (also when the tap launched the app).
-    /// links-next-1224: a page closed in 1.0 opens its parent (`NotificationTapPage.gated`).
-    private func deliver(_ asked: CheinOpenRequest) {
-        let request = NotificationTapPage.gated(asked, gates: .current)
-        QuestAppIntentInbox.shared.post(request)
+    /// taps-1226: the switches of a closed page (`NotificationTapPage.gated`) are asked when the page opens, not here: on a
+    /// cold start the account is not read yet, and a switch answers "closed" without one.
+    private func deliver(_ page: QuestOutsidePage) {
+        QuestAppIntentInbox.shared.post(page)
     }
 }
 
@@ -237,6 +241,7 @@ enum NotificationTapPage {
     static let notificationSettings = "notify-settings"
     /// mp-nav r3: a City notice lands on the 漫游 tab (`CityNotifications.tapPage`).
     static let roam = "roam"
+    static let chatPage = "subpackageB/pages/im/chat/index"
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
@@ -246,6 +251,33 @@ enum NotificationTapPage {
         if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty { return CheinOpenRequest(page: roam) }
         if let payload = U3PushPayload.decode(userInfo: userInfo) { return request(payload: payload, action: action) }
         return request(pagePath: (userInfo[MPNotificationTapRouter.routeKeys[0]] as? String) ?? "")
+    }
+
+    /// taps-1226: the page a tap opens, with the mini-program page behind it, so that it waits for the account by the rule
+    /// of a link (`NativeSessionLinkWait`).
+    static func asked(userInfo: [AnyHashable: Any], action: String?) -> QuestOutsidePage {
+        if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty {
+            return QuestOutsidePage(request: CheinOpenRequest(page: roam))
+        }
+        guard let payload = U3PushPayload.decode(userInfo: userInfo) else {
+            return asked(pagePath: (userInfo[MPNotificationTapRouter.routeKeys[0]] as? String) ?? "")
+        }
+        let path: String
+        switch U3PushTap.destination(for: payload, action: action) {
+        case .chat: path = chatPage
+        case .event, .directions: path = "pages/activity/detail/index"
+        case .ticket: path = "subpackageMember/signup/index"
+        case .page(let page): return asked(pagePath: page)
+        case .none: return QuestOutsidePage(request: CheinOpenRequest(page: home))
+        }
+        return QuestOutsidePage(request: NotificationTapPage.request(payload: payload, action: action), path: path)
+    }
+
+    static func asked(pagePath raw: String) -> QuestOutsidePage {
+        let opened = NotificationTapPage.request(pagePath: raw)
+        // 首页 needs no account, also where nothing else takes the path.
+        guard opened.page != home, let parsed = NotificationTapPage.parsed(raw) else { return QuestOutsidePage(request: opened) }
+        return QuestOutsidePage(request: opened, path: parsed.path, query: parsed.query)
     }
 
     static func request(payload: U3PushPayload, action: String?) -> CheinOpenRequest {
@@ -580,7 +612,7 @@ enum NotificationTapPage {
 
     /// links-next-1224: a page closed in 1.0 (gate shut) opens its parent, with only the ids the parent reads (else
     /// the closed row's fallback); any other page as asked.
-    /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps in `MPNotificationTapRouter.deliver`.
+    /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps when they open (`NativeSessionLinkIntake.takeTap`).
     static func gated(_ request: CheinOpenRequest, gates: Gates) -> CheinOpenRequest {
         guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }
         var params: [String: String] = [:]
@@ -612,18 +644,23 @@ enum NotificationTapPage {
         return nil
     }
 
-    static func request(pagePath raw: String) -> CheinOpenRequest {
+    /// The path and query of a mini-program page path; nil for anything else.
+    private static func parsed(_ raw: String) -> (text: String, path: String, query: [String: String])? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmed = text.hasPrefix("/") ? String(text.dropFirst()) : text
         // Never a web address or another scheme (`U3PushTap` refuses `://` and `//`; no scheme, host or user here).
         guard U3PushTap.isMiniProgramPath(trimmed), let c = URLComponents(string: trimmed),
-              c.scheme == nil, c.host == nil, c.user == nil, c.fragment == nil else { return CheinOpenRequest(page: home) }
-        let path = c.path
+              c.scheme == nil, c.host == nil, c.user == nil, c.fragment == nil else { return nil }
         var query: [String: String] = [:]
         for item in c.queryItems ?? [] where query[item.name] == nil { query[item.name] = item.value ?? "" }
-        if let request = page(path: path, query: query, content: true) { return request }
+        return (text: trimmed, path: c.path, query: query)
+    }
+
+    static func request(pagePath raw: String) -> CheinOpenRequest {
+        guard let parsed = NotificationTapPage.parsed(raw) else { return CheinOpenRequest(page: home) }
+        if let request = page(path: parsed.path, query: parsed.query, content: true) { return request }
         // mp-nav r3 (26), MP onPageNotFound: a retired collection detail opens its topic; anything else opens 首页.
-        if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: trimmed),
+        if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: parsed.text),
            let request = NativeSessionLinkPage.request(topic) {
             return request
         }
