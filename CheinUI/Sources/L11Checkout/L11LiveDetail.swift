@@ -662,7 +662,7 @@ struct L11LiveActivityBody: View {
             if let host = activity.host {
                 CheinPaperSection(activity.hostIsShop ? t("主办方", "Organizer") : t("主理人", "Host"))
                 CheinPaperList {
-                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : t("发起人 · 主理人", "Founder · organizer"),
+                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : t("发起人 · 主理人", "Founder · host"),
                                   chevron: openHost != nil, titleWeight: .semibold, action: openHost) {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
