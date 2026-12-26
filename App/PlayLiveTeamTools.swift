@@ -8,6 +8,8 @@ import QuestifyCore
 /// The team tools of the live play page (rows in `PlayLiveTools.swift`), on the app's existing team views and the run's
 /// own `PlayExperienceCoordinator`.
 enum PlayLiveTeamWords {
+    static let lead = CheinCopy(zh: "带队", en: "Lead the team")
+
     /// 已到 n/N. A free-entry team never gathers, so it has no count (as in 游玩工具 队伍位置).
     static func arrived(_ lead: PlayLeadProgress) -> CheinCopy? {
         guard !lead.freeEntry, let here = lead.arrived else { return nil }
@@ -217,7 +219,7 @@ private struct PlayLiveVisitMark: UIViewRepresentable {
         .environment(\.teamTrailHeldByPage, true)
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
-        .navigationTitle(Text(verbatim: CheinCopy(zh: "带队", en: "Lead").text(lang)))
+        .navigationTitle(Text(verbatim: PlayLiveTeamWords.lead.text(lang)))
         .navigationBarTitleDisplayMode(.inline)
         // Closing the sheet reads the play again; a command on its way ends first.
         .interactiveDismissDisabled(busy)
@@ -248,13 +250,17 @@ private struct PlayLiveVisitMark: UIViewRepresentable {
 /// 队友位置: the old page's trail section on the trail the live page holds. Closing it changes nothing about sharing.
 @MainActor struct PlayLiveTrailPage: View {
     let run: PlayLiveToolsRun
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         List {
             if let trail = run.trail, trail.model?.state.available == true {
                 TeamTrailRows(host: trail)
             } else {
-                Text("playMode.unavailable")
+                CYEmptyState(systemImage: "location",
+                             verbatimTitle: CheinCopy(zh: "现在看不到队友位置", en: "Teammates' areas can't be shown right now").text(lang))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("play.live.trail.none")
             }
         }
         .scrollContentBackground(.hidden)

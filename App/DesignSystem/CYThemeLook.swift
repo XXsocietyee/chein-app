@@ -229,7 +229,6 @@ struct CYThemeLookColors: Equatable {
     /// (牛皮纸 seal red, 雾 orange) have an accent that is only a mark colour, never a text colour.
     var readableAccent: CYRGB { a.contrastRatio(against: bg) >= Self.minimumTextContrast ? a : ink }
     /// MP play-help.wxss:113-114: the hint charge orb gold `rgba(229,194,122,…)`.
-    static let hintOrb = CYRGB(hex: 0xE5C27A)
 }
 
 private struct CYThemeLookKey: EnvironmentKey { static let defaultValue: CYThemeLook? = nil }

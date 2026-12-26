@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entry pass"
+            "value": "Entry code"
           }
         },
         "zh-Hans": {
@@ -390,13 +390,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service returned a code that could not be safely displayed."
+            "value": "The code can't be shown right now. Get a new one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务返回的二维码暂时无法安全展示。"
+            "value": "二维码暂时无法显示，请重新获取。"
           }
         }
       }
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This pass or voucher is unavailable. Check the latest record."
+            "value": "This ticket or voucher isn't available. Check the latest record."
           }
         },
         "zh-Hans": {

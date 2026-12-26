@@ -571,6 +571,7 @@ private struct ChanceDie: View {
     @ScaledMetric(relativeTo: .body) private var deckWidth: CGFloat = 214
     /// `deckWidth`, capped so the fan (card + 9 % offset + row padding) fits a 375 pt screen at AX5.
     private var cardWidth: CGFloat { min(deckWidth, 290) }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
@@ -615,7 +616,9 @@ private struct ChanceDie: View {
                             .frame(width: cardWidth)
                             .padding(.trailing, cardWidth * 0.09)
                             .accessibilityIdentifier("playkit.random.deck")
-                        HStack {
+                        // Under each other at accessibility text sizes, side by side otherwise.
+                        let row = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout())
+                        row {
                             // MP 换一张 on the left, 就这张 on the right: the buttons point the way the cards move.
                             Button { next(cards.count, from: current) } label: {
                                 Label("playkit.random.next", systemImage: "chevron.backward.2")
@@ -624,7 +627,7 @@ private struct ChanceDie: View {
                             .disabled(cards.count < 2)
                             .accessibilityLabel(Text("playkit.random.next"))
                             .accessibilityIdentifier("playkit.random.nextCard")
-                            Spacer(minLength: CYSpacing.md)
+                            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.md) }
                             Button { open(cards[current]) } label: {
                                 HStack(spacing: 4) { Text("playkit.random.pick"); Image(systemName: "chevron.forward.2") }
                                     .foregroundStyle(CYChanceKitPalette.deckInk(look))
