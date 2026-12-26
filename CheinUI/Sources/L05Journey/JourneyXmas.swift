@@ -74,7 +74,10 @@ struct JourneyXmasPage: View {
     /// Live: the routes are published (the first route's topic reads), with per-city counts and cards on this device.
     private func load() async {
         guard let data = L05JourneyLive.data else { return }
-        switch await data.l05Xmas() {
+        let answer = await data.l05Xmas()
+        // Left the page while reading (a city was opened): a stopped read is no failure. It reads again on the way back.
+        guard !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             var byID: [String: L05JourneyXmasCity] = [:]
             for city in value.cities { byID[city.id] = city }
@@ -97,9 +100,10 @@ struct JourneyXmasPage: View {
             symbol: "map",
             title: CheinCopy(zh: "暂时无法查看圣诞路线", en: "Christmas routes unavailable"),
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-            boxed: true,
-            busy: true
+            boxed: true
         ) {
+            // Back to loading while the retry reads; the button is gone until the answer.
+            unavailable = false
             Task { await load() }
         }
         .frame(maxWidth: .infinity)
