@@ -61,6 +61,7 @@ struct TopicPurchaseFlowHost: View {
     @State private var recheckPromo = false
     @Environment(\.locale) private var locale
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var selected: TopicPurchaseTicketOption? { options.first { $0.id == selectionID } }
 
@@ -142,32 +143,39 @@ struct TopicPurchaseFlowHost: View {
 
     private func ticketRow(_ option: TopicPurchaseTicketOption) -> some View {
         let on = option.id == selectionID
+        // Largest text: the price goes under the name instead of squeezing it.
+        let stacked: Bool = typeSize.isAccessibilitySize
+        let parts: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
         return Button {
             selectionID = option.id
         } label: {
             HStack(spacing: 12) {
                 CheinPaperRadio(isOn: on).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: option.shortName)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                    Text("topicPurchase.people \(option.people)")
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(verbatim: money(option.listedPrice))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
-                    if option.people > 1, let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
-                        Text("topicPurchase.perPerson \(text)")
+                parts {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: option.shortName)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text("topicPurchase.people \(option.people)")
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: stacked ? .leading : .trailing, spacing: 3) {
+                        Text(verbatim: money(option.listedPrice))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinPaper.ink)
+                        if option.people > 1, let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
+                            Text("topicPurchase.perPerson \(text)")
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinPaper.ink2)
+                        }
+                    }
+                    .monospacedDigit()
                 }
-                .monospacedDigit()
             }
             .contentShape(Rectangle())
         }
@@ -266,12 +274,17 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var nameField: some View {
-        HStack(spacing: 12) {
+        // Largest text: the field takes the full width under its title.
+        let stacked: Bool = typeSize.isAccessibilitySize
+        let parts: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return parts {
             Text("topicPurchase.name")
                 .font(.chein(.body, weight: .semibold))
                 .accessibilityHidden(true)
             TextField(text("topicPurchase.namePlaceholder"), text: $name)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .textContentType(.name)
                 .submitLabel(.done)
                 .accessibilityLabel(Text("topicPurchase.name"))
