@@ -485,13 +485,13 @@ struct SettingsScreen: View {
 
     /// AI 对话记录 (`L15SettingsChatRowState`), never for a guest. Previews without live data show the sample row.
     private var showsChats: Bool {
-        guard phase != "signed-out" else { return false }
+        guard L15NotInV1.aiChats, phase != "signed-out" else { return false }
         guard let live = L15SettingsSource.data else { return CheinData.samplesAllowed }
         return live.isSignedIn && chatRow.shows
     }
 
     private func loadChatRow() async {
-        guard let live = L15SettingsSource.data, live.isSignedIn else {
+        guard L15NotInV1.aiChats, let live = L15SettingsSource.data, live.isSignedIn else {
             chatRow = L15SettingsChatRowState()
             return
         }
@@ -637,6 +637,7 @@ enum L15SettingsFormat {
 
 private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.laneDismiss) private var dismiss
 
     private var steps: [(String, CheinCopy, CheinCopy)] {
@@ -654,7 +655,8 @@ private struct HowToSheet: View {
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index]
                 // A step tile says what to do; it is no button (a tap only closed the sheet and repeated the title).
-                HStack(spacing: 12) {
+                // At accessibility sizes the tile stands over the words, as in `AccountRow`.
+                AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                     CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(hub.text(step.1))
@@ -680,7 +682,7 @@ private struct HowToSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
         .cheinSheetBody()
-        .cheinSheetBar(hub.text(C("城瘾玩法", "How Chein works")), close: dismiss)
+        .cheinSheetBar(hub.text(C("城瘾玩法", "How to play")), close: dismiss)
     }
 }
 
@@ -996,7 +998,7 @@ private struct GovernanceSheet: View {
                 rows = []
                 mode = "gov-signed-out"
             case .failed(let message):
-                if rows.isEmpty { mode = "gov-error" } else { hub.say(L15ALive.serverCopy(message, or: C("处置记录暂未取回", "Couldn't load post actions. Try again.")), haptic: .warning) }
+                if rows.isEmpty { mode = "gov-error" } else { hub.say(L15ALive.serverCopy(message, or: C("处置记录暂未取回", "Couldn't load moderation records")), haptic: .warning) }
             case .loaded(let records):
                 rows = records.map(GovRecord.init(live:))
                 mode = rows.isEmpty ? "gov-empty" : "list"
@@ -1244,7 +1246,7 @@ private struct PrivacyLocationSheet: View {
     @State private var roamError: Bool
     @State private var busy: String?
     /// Live: the server answered the read of 附近的人位置分享. Without an answer 关闭 could only fail, so it is not offered.
-    @State private var nearbyOffered = L15SettingsSource.data == nil
+    @State private var nearbyOffered = L15NotInV1.nearbySharing && L15SettingsSource.data == nil
 
     init(failed: Bool) {
         _presenceError = State(initialValue: failed)
@@ -1329,12 +1331,12 @@ private struct PrivacyLocationSheet: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .cheinSheetBar(hub.text(C("隐私与定位", "Privacy and location")), close: dismiss)
+        .cheinSheetBar(hub.text(C("隐私与定位", "Privacy & location")), close: dismiss)
         .task {
             guard let data = L15SettingsSource.data, data.isSignedIn else { return }
             let settings: L15SettingsPrivacy = await data.privacySettings()
             guard !Task.isCancelled else { return }
-            withAnimation(CheinMotion.pop) { nearbyOffered = settings.nearby != nil }
+            withAnimation(CheinMotion.pop) { nearbyOffered = L15NotInV1.nearbySharing && settings.nearby != nil }
         }
     }
 
@@ -1426,6 +1428,7 @@ private struct PrivacyLocationSheet: View {
 /// (护照 · N 枚印章 · Lv.N, 15 pt), chevron; 92 pt tall, as the approved page renders it.
 struct SettingsMeHeader: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinMe) private var me
     let passport: L15SettingsPassport?
     let action: () -> Void
@@ -1434,26 +1437,29 @@ struct SettingsMeHeader: View {
         AccountGroup(rise: 0, inset: 0) {
             Button(action: action) {
                 HStack(spacing: CheinSpace.side) {
-                    avatar
-                        .frame(width: 56, height: 56)
-                        .clipShape(Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: nickname)
-                            .font(.chein(.body, weight: .medium))
-                            .foregroundStyle(CheinPaper.ink)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let line = passportLine {
-                            Text(verbatim: line)
-                                .font(.chein(.subhead))
-                                .foregroundStyle(CheinPaper.ink2)
+                    // At accessibility sizes the picture stands over the name; beside it Passport had half a word per line.
+                    AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
+                        avatar
+                            .frame(width: 56, height: 56)
+                            .clipShape(Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: nickname)
+                                .font(.chein(.body, weight: .medium))
+                                .foregroundStyle(CheinPaper.ink)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .contentTransition(.numericText())
+                            if let line = passportLine {
+                                Text(verbatim: line)
+                                    .font(.chein(.subhead))
+                                    .foregroundStyle(CheinPaper.ink2)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .contentTransition(.numericText())
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink3)

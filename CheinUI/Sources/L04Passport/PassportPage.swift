@@ -232,7 +232,7 @@ struct PassportPage: View {
         let shops = live == nil ? "7" : live?.shops.map { "\($0)" }
         let days = live == nil ? "5" : live?.days.map { "\($0)" }
         var items: [CheinPaperStat] = [
-            CheinPaperStat(L04Copy.roamTimes.text(lang), value: trips) { session.open(CheinLink.to("roam-history")) }
+            CheinPaperStat(L04Copy.unit(L04Copy.roamTimes, one: "roam", live?.trips).text(lang), value: trips) { session.open(CheinLink.to("roam-history")) }
         ]
         // A reading the server did not send is left out (no placeholder).
         if let km {
@@ -240,7 +240,7 @@ struct PassportPage: View {
             items.append(CheinPaperStat(L04Copy.km.text(lang), value: km) { session.open(CheinLink.to("roam-history")) })
         }
         if let shops {
-            items.append(CheinPaperStat(L04Copy.shopCount.text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
+            items.append(CheinPaperStat(L04Copy.unit(L04Copy.shopCount, one: "shop", live?.shops).text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
         }
         if let days {
             items.append(CheinPaperStat(L04Copy.activeDays.text(lang), value: days) { session.open(CheinLink.to("tools-monthly-recap")) })
@@ -316,8 +316,10 @@ struct PassportPage: View {
 
     private var streak: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+            // At the accessibility sizes the level stands under the streak: beside it both broke inside their words.
+            let head = L04Pair.layout(typeSize, alignment: .top, spacing: 0)
+            head {
+                if Self.knowsWeek(live) { VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     HStack(spacing: CheinRadius.xs) {
                         // `.ro-exp`: the prototype writes the flame as an emoji in the title.
                         Text(verbatim: "🔥")
@@ -334,9 +336,9 @@ struct PassportPage: View {
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                             .l04Wrap()
                     }
-                }
-                Spacer(minLength: 12)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
+                } }
+                if !typeSize.isAccessibilitySize && Self.knowsWeek(live) { Spacer(minLength: 12) }
+                VStack(alignment: typeSize.isAccessibilitySize || !Self.knowsWeek(live) ? .leading : .trailing, spacing: CheinRadius.xs / 2) {
                     if let levelText {
                         Text(levelText.text(lang))
                             .font(.chein(.body, weight: .bold))
@@ -346,10 +348,12 @@ struct PassportPage: View {
                         Text(expText.text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
-                            .l04Wrap(.trailing)
+                            .l04Wrap(typeSize.isAccessibilitySize ? .leading : .trailing)
                     }
                 }
             }
+            // Without a streak the level stands alone: the card keeps its width.
+            .frame(maxWidth: .infinity, alignment: .leading)
             // Without a streak the walked days are not known: an unlit week would say "not walked".
             if Self.knowsWeek(live) {
                 streakBar
@@ -365,6 +369,8 @@ struct PassportPage: View {
                             .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
                     }
                 }
+                // Seven days share the width of the card: a larger letter than a bar's is wider than its day.
+                .cheinBarText()
                 .padding(.top, CheinRadius.xs / 4)
             }
         }

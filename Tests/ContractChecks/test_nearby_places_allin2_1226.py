@@ -21,7 +21,7 @@ class CutReads(unittest.TestCase):
         adapter = part(read(ADAPTER), "final class L03RoamLiveLive", "enum L03RoamLiveLiveRegistration")
         self.assertNotIn("catch is CancellationError", adapter)
         self.assertIn('Task.isCancelled ? .loading : .failed(message: "")', adapter)
-        self.assertEqual(adapter.count("return Self.unanswered()"), 5)
+        self.assertEqual(adapter.count("return Self.unanswered()"), 6)
 
     def test_a_dropped_team_read_is_not_an_empty_area(self):
         teams = part(read(ADAPTER), "func nearbyTeams(", "func applyToTeam(id: String) async")

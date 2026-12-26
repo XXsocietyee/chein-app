@@ -128,6 +128,15 @@ enum L15AMember {
         return id
     }
 
+    /// The tab a member link names, in the mini-program's words (`resolveInitialTab`); any other word is the first tab.
+    static func tab(params: [String: String]) -> Int {
+        switch params["tab"] {
+        case "achievements": return 1
+        case "about": return 2
+        default: return 0
+        }
+    }
+
     /// The page state for a profile read. A blocked player shows the blocked state whatever the server sent.
     static func phase(_ load: L15AMemberLoad, blocked: Bool) -> String {
         switch load {

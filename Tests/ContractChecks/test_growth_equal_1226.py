@@ -61,7 +61,7 @@ class ReportDetail(unittest.TestCase):
         self.assertIn("running: !report.decided && !appealing", self.detail)
 
     def test_the_words_of_the_reporter_are_a_quote(self) -> None:
-        self.assertIn("quote(desc.text(lang), by: report.created)", self.detail)
+        self.assertIn("quote(desc.text(lang), by: L16ReportDate.full(report.created).text(lang))", self.detail)
         self.assertIn("UnevenRoundedRectangle", block(self.detail, "private func quote("))
 
     def test_all_reports_is_a_row_and_nothing_follows_an_appeal(self) -> None:
@@ -152,7 +152,8 @@ class Appeal(unittest.TestCase):
     def test_reputation_words_and_restricted_mark(self) -> None:
         page = read("AppealPage.swift")
         self.assertIn('zh: "由举报结论、爽约和计分争议决定"', page)
-        self.assertIn("tone: restricted ? CheinColor.destructive : CheinColor.success", page)
+        # The HTML is red here; the owner's later rule is that a state is never red.
+        self.assertIn("tone: restricted ? CheinColor.warning : CheinColor.success", page)
 
 
 class Invite(unittest.TestCase):

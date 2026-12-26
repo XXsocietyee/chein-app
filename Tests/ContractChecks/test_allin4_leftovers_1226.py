@@ -75,7 +75,7 @@ class ServerSentence(unittest.TestCase):
     def test_seats_and_settle(self) -> None:
         seats = source("CheinUI/Sources/L05Journey/JourneySeatsLive.swift")
         settle = source("CheinUI/Sources/L05Journey/JourneySettleLive.swift")
-        self.assertEqual(seats.count("L05ServerLine.copy("), 2)
+        self.assertEqual(seats.count("L05ServerLine.copy("), 3)
         self.assertNotIn("en: error)", seats)
         self.assertNotIn("en: text)", seats + settle)
         self.assertIn("case .server(let text): return L05ServerLine.copy(text, or: Self.rateDenied)", settle)

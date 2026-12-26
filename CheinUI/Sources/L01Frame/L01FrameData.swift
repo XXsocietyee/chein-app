@@ -208,7 +208,7 @@ public struct L01LiveTemplates: Sendable, Equatable {
 public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     public let id: String
     public let title: String
-    /// Start time as sent; the page shortens it.
+    /// Start time as sent; the page writes it (`L01Live.startCopy`).
     public let startDate: String
     public let place: String
     /// Nil when the server omits the distance.
@@ -216,9 +216,12 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
     public let coverURL: String?
     /// `productType` as sent: 1 城市定向, 2 自由探索 (the `.xcx-ac .tag` chip); nil when omitted.
     public let productType: Int?
+    /// A theme, shown while no event is near: it opens `topic-detail`.
+    public let isTopic: Bool
 
     public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?,
-                productType: Int? = nil) {
+                productType: Int? = nil, isTopic: Bool = false) {
+        self.isTopic = isTopic
         self.productType = productType
         self.id = id
         self.title = title
@@ -233,8 +236,11 @@ public struct L01LiveActivity: Sendable, Equatable, Identifiable {
 public struct L01LiveRoam: Sendable, Equatable {
     public let tickets: [L01LiveTemplate]
     public let activities: [L01LiveActivity]
+    /// Teams that recruit around the known area; 0 without an area, for a guest or when they were not read.
+    public let teams: Int
 
-    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity]) {
+    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity], teams: Int = 0) {
+        self.teams = teams
         self.tickets = tickets
         self.activities = activities
     }
@@ -313,6 +319,9 @@ public protocol L01FrameData: AnyObject {
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
     func l01Roam() async -> CheinLoad<L01LiveRoam>
+    /// 漫游 › the first ticket: the player's walk on this phone is not finished (its local journal), so the ticket says
+    /// 继续漫游. False for a guest and while a finish is on its way.
+    var l01WalkUnfinished: Bool { get }
     /// 本月足迹: this month's recap counts and route records.
     func l01Month() async -> CheinLoad<L01LiveMonth>
     /// 主页: the signed-in player's public profile, growth numbers and the newest orders.
@@ -354,6 +363,7 @@ public protocol L01FrameData: AnyObject {
 }
 
 public extension L01FrameData {
+    var l01WalkUnfinished: Bool { false }
     var l01HoldsExpiredPages: Bool { false }
     func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
         guard cursor == nil else { return .empty }
@@ -424,7 +434,8 @@ public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
     public let eyebrow: String
     /// Lowest price in yuan; nil unknown, 0 free.
     public let price: Int?
-    /// Start time display text; empty = long-term open.
+    /// Start time: the server's wall-clock text at the place, written by the page in the language on screen
+    /// (`L01Live.startCopy`), or a text ready to show. Empty = long-term open.
     public let time: String
     public let place: String
     public let coverURL: String?
@@ -435,10 +446,13 @@ public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
     public let productType: Int?
     /// Stop count (`locationCount`), nil when not sent.
     public let stops: Int?
+    /// An upcoming event of 附近: the moment it starts, for 3 天后开始 in place of the date (MP 即将上线). Nil elsewhere.
+    public let opensAt: Date?
 
     public init(id: String, isActivity: Bool, title: String, eyebrow: String = "", price: Int? = nil, time: String = "",
                 place: String = "", coverURL: String? = nil, distance: String? = nil, beta: Bool = false,
-                productType: Int? = nil, stops: Int? = nil) {
+                productType: Int? = nil, stops: Int? = nil, opensAt: Date? = nil) {
+        self.opensAt = opensAt
         self.id = id
         self.isActivity = isActivity
         self.title = title
@@ -634,13 +648,29 @@ enum L01Live {
     /// (previews, the review host) everything stays as drawn.
     @MainActor static var clubHostingOpen: Bool { provider?.l01ClubHostingOpen ?? true }
 
-    /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
-    static func shortTime(_ raw: String) -> String {
+    /// A server time ("2026-12-17 09:30:00", with `/` or `T` too, or only the day) as the approved pages write one:
+    /// 12月17日 09:30 / Dec 17, 09:30, with the year when it is not this one. Anything else is shown as sent.
+    static func startCopy(_ raw: String, thisYear: Int = CheinZone.calendar(CheinZone.player).component(.year, from: Date())) -> CheinCopy {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 16 else { return text }
-        let start = text.index(text.startIndex, offsetBy: 5)
-        let end = text.index(text.startIndex, offsetBy: 16)
-        return String(text[start..<end])
+        let sent = CheinCopy(zh: text, en: text)
+        let marks = Array(text)
+        guard marks.count == 10 || marks.count >= 16, marks[4] == "-" || marks[4] == "/", marks[7] == marks[4] else { return sent }
+        guard let year = Int(String(marks[0...3])), let month = Int(String(marks[5...6])), let day = Int(String(marks[8...9])),
+              (1...12).contains(month), (1...31).contains(day) else { return sent }
+        var clock = ""
+        if marks.count >= 16 {
+            guard marks[10] == " " || marks[10] == "T", marks[13] == ":",
+                  Int(String(marks[11...12])) != nil, Int(String(marks[14...15])) != nil else { return sent }
+            // An offset or `Z` after the clock names another zone: not a wall-clock text.
+            guard marks.dropFirst(16).allSatisfy({ $0 == ":" || $0 == "." || $0.isNumber }) else { return sent }
+            clock = String(marks[11...15])
+        }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let other = year != thisYear
+        let dayZh = (other ? "\(year)年" : "") + "\(month)月\(day)日"
+        let dayEn = names[month - 1] + " \(day)" + (other ? ", \(year)" : "")
+        guard !clock.isEmpty else { return CheinCopy(zh: dayZh, en: dayEn) }
+        return CheinCopy(zh: dayZh + " " + clock, en: dayEn + ", " + clock)
     }
 
     static func failedCopy(_ message: String) -> (zh: String, en: String) {

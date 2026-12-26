@@ -425,8 +425,8 @@ struct MyDataCopyScreen: View {
         guard let data = MyDataCopySource.data else {
             phase = CheinData.showsSample("my-data-copy") ? MyDataCopySample.phase(state) : .unavailable
             if state == "request-limit" { line = Line(text: MyDataCopyCopy.line(.requestLimit), isError: true); requestBlocked = true }
-            // CheinHost `confirm` (proto A2 → 确认是你): the sample request with its system sheet already up.
-            if state == "confirm", case .apply = phase { verifying = true }
+            // CheinHost `confirm` (proto A2 → 确认是你) and `sms-failed`: the sample request with its system sheet already up.
+            if state == "confirm" || state == "sms-failed", case .apply = phase { verifying = true }
             return
         }
         phase = .loading
@@ -499,7 +499,7 @@ enum MyDataCopyCopy {
         case .featureOff: return C("暂不支持申请资料副本", "Data copies aren't available right now")
         case .loginRequired: return C("请重新登录", "Please sign in again")
         case .requestIDInvalid: return C("申请提交失败，请重试", "The request didn't go through. Try again.")
-        case .smsFailed: return C("验证码错误或已过期", "Wrong or expired code")
+        case .smsFailed: return C("验证码错误或已过期", "Incorrect or expired code")
         case .wechatFailed: return C("微信确认失败，请重试", "WeChat couldn't confirm it's you. Try again.")
         case .requestLimit: return C("30 天内最多申请 3 次", "Up to 3 requests in 30 days")
         case .notFound: return C("未找到该副本，请重新申请", "This copy wasn't found. Request a new one.")
@@ -597,7 +597,7 @@ struct MyDataCopyVerifySheet: View {
                 case .wechatApp?: wechatBody
                 case .apple?: appleBody
                 default:
-                    Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini program.")))
+                    Text(hub.text(C("本机暂时无法验证身份，请在城瘾小程序中申请。", "This phone can't verify your identity. Request a copy in the Chein mini-program.")))
                         .font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 26)
@@ -801,6 +801,12 @@ struct MyDataCopyVerifySheet: View {
             #if DEBUG
             if method == .sms { note = C("验证码已发到尾号 0000", "Code sent to the number ending 0000") }
             if showsSentCode { resendAt = Date().addingTimeInterval(60) }
+            if sampleState == "sms-failed" {
+                // The sheet as after a refused code; the next code is taken.
+                sampleRefused = true
+                note = MyDataCopyCopy.line(.smsFailed)
+                noteIsError = true
+            }
             focused = method == .sms
             #endif
             return

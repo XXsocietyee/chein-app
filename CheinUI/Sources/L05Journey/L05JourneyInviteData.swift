@@ -25,12 +25,16 @@ public struct L05LandingRule: Sendable, Equatable, Identifiable {
     public var on: Bool
     /// `3/5` for the team row; nil for the other rows.
     public var count: String?
+    /// Who shares the hints, the progress or the score; nil for the team row.
+    public enum Scope: String, Sendable, Equatable { case member, team, world }
+    public var scope: Scope?
     public var id: String { kind.rawValue }
 
-    public init(kind: Kind, on: Bool, count: String? = nil) {
+    public init(kind: Kind, on: Bool, count: String? = nil, scope: Scope? = nil) {
         self.kind = kind
         self.on = on
         self.count = count
+        self.scope = scope
     }
 }
 

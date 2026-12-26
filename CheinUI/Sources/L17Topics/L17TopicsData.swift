@@ -372,6 +372,113 @@ public enum L17LiveWriteResult: Sendable {
     case unavailable
 }
 
+// MARK: - 我的项目: review record, appeal, 另存为模板, 提交广场
+
+/// One row of a project's review record (`api/audit/timeline`).
+public struct L17LiveAuditRow: Sendable, Identifiable, Equatable {
+    public let id: String
+    /// SUBMIT, APPROVE, REJECT, REVERT or CANCEL; nil for a problem the reviewer named on one part.
+    public let action: String?
+    /// The round: SUBMIT, REPORT or APPEAL.
+    public let round: String
+    /// The reviewer's reasons and the time, as the server wrote them; empty when it sent none.
+    public let detail: String
+
+    public init(id: String, action: String?, round: String, detail: String) {
+        self.id = id
+        self.action = action
+        self.round = round
+        self.detail = detail
+    }
+}
+
+/// What the page says under the record after a step of the appeal.
+public enum L17LiveAppealNote: Sendable, Equatable {
+    /// The receipt names this appeal.
+    case confirmed
+    /// Sent, but its answer is not known yet: read the receipt before anything else.
+    case unconfirmed
+    /// The receipt could not be read.
+    case readFailed
+    /// The server refused; its own sentence when it sent one.
+    case refused(message: String?)
+    /// The appeal could not be kept on this device; nothing more is sent.
+    case storageFailed
+    /// A picture was not attached; the server's sentence when it sent one.
+    case imageFailed(message: String?)
+}
+
+/// A review record and its appeal, as they stand after a read or a step.
+public struct L17LiveAudit: Sendable, Equatable {
+    public let rows: [L17LiveAuditRow]
+    /// SUBMITTED, REVIEWING, ACCEPTED, REJECTED or WITHDRAWN as the server sent it; nil without an appeal.
+    public let appealState: String?
+    /// The server allows an appeal and none is on its way or made.
+    public let canAppeal: Bool
+    public let canAddImages: Bool
+    public let imageSlots: Int
+    public let attachments: Int
+    /// An appeal was sent without a known answer: only its receipt is read, nothing is sent again.
+    public let pending: Bool
+    public let uploading: Bool
+    public let note: L17LiveAppealNote?
+
+    public init(rows: [L17LiveAuditRow], appealState: String?, canAppeal: Bool, canAddImages: Bool, imageSlots: Int,
+                attachments: Int, pending: Bool, uploading: Bool, note: L17LiveAppealNote?) {
+        self.rows = rows
+        self.appealState = appealState
+        self.canAppeal = canAppeal
+        self.canAddImages = canAddImages
+        self.imageSlots = imageSlots
+        self.attachments = attachments
+        self.pending = pending
+        self.uploading = uploading
+        self.note = note
+    }
+}
+
+/// One step of the review sheet.
+public enum L17LiveAppealStep: Sendable {
+    case read
+    /// Picked pictures, as the picker gave them; the app makes them JPEG.
+    case addImages([Data])
+    case removeImage(Int)
+    case dismissImageProblem
+    case submit(reason: String)
+    /// Read the receipt of the appeal that was sent.
+    case receipt
+}
+
+/// The answer to 另存为模板 and 提交广场.
+public enum L17LiveSaveResult: Sendable, Equatable {
+    /// The server confirmed it, or a read after an unclear answer shows it.
+    case done
+    /// The server refused; its own sentence when it sent one.
+    case refused(message: String?)
+    /// Nothing was sent (a read before it failed, or the row no longer allows it).
+    case failed
+    /// Sent without a known answer; the next tap reads first and sends again only when the read shows nothing.
+    case unconfirmed
+    /// Not in this build or for this account.
+    case unavailable
+}
+
+/// 我的项目's review record and appeal (`api/audit/timeline`, `api/audit/appeal`, `api/audit/appeal/receipt`),
+/// 另存为模板 (`api/template/topic-template/save-as`) and 提交广场 (`api/template/{id}/market-submit`).
+/// China host only; a build without it registers nothing and the pages hide the entries.
+@MainActor public protocol L17ProjectReviewData: AnyObject {
+    /// `kind`: topic, activity or template; `state`: the row's server state (rejected, offline …).
+    func l17ReviewOffered(kind: String, id: Int, state: String) -> Bool
+    func l17Review(kind: String, id: Int, state: String, step: L17LiveAppealStep) async -> CheinLoad<L17LiveAudit>
+    /// The reason saved with the appeal (a draft or the one sent); empty when none.
+    func l17AppealReason(kind: String, id: Int, state: String) -> String
+    var l17SaveAsTemplateOpen: Bool { get }
+    func l17SaveAsTemplate(topicID: Int) async -> L17LiveSaveResult
+    /// The template is approved and not on the plaza (or was sent back), as the last read of 我的模板 says.
+    func l17MarketSubmitOffered(templateID: Int) -> Bool
+    func l17MarketSubmit(templateID: Int) async -> L17LiveSaveResult
+}
+
 public struct L17LiveStop: Sendable {
     public let name: String
     public let address: String

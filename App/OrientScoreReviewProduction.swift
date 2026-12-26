@@ -66,3 +66,22 @@ struct OrientScoreReviewNotSent: LocalizedError {
     /// PLY-25-5: MP 申诉漏记任务 node id, read at send time. Used only when no ledger row is chosen.
     var nodeID: () -> Int? = { nil }
 }
+
+/// The stops a player can name in 申诉漏记任务: the ones their own play shows, with the `nodeId` the scoring service takes.
+@MainActor enum OrientScoreStops {
+    /// The open play when there is one, else one read of the same play. Nil without an answer.
+    static func read(session: AppSession, topicID: Int, activityID: Int) async -> [OrientScoreStop]? {
+        let scope: PlaySessionScope = activityID > 0 ? .activity(activityID) : .topic(topicID)
+        if let open = session.playExperience(for: scope)?.snapshot { return list(open, topicID: topicID) }
+        guard let snapshot = try? await session.playReader(for: scope).playSession() else { return nil }
+        return list(snapshot, topicID: topicID)
+    }
+
+    /// A stop the play still hides stays out. One without a name for players is counted: 第 2 站.
+    static func list(_ snapshot: PlaySnapshot, topicID: Int) -> [OrientScoreStop]? {
+        if let named = snapshot.result.topicID, named != topicID { return nil }
+        return snapshot.visibleNodes.enumerated().map { index, node in
+            OrientScoreStop(id: node.id, name: node.playerName ?? W8Text.t("第 \(index + 1) 站", "Stop \(index + 1)"))
+        }
+    }
+}

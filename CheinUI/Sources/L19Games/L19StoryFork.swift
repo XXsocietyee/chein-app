@@ -342,7 +342,7 @@ struct L19StoryForkCard: View {
     }
 
     private var title: String {
-        if case .loaded(let read) = load { return read.title }
+        if case .loaded(let read) = load, !read.title.isEmpty { return read.title }
         return L19StoryForkCopy.fork.text(lang)
     }
 
@@ -581,7 +581,7 @@ struct L19StoryForkEntry: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    L19Text(text: "\(L19StoryForkCopy.fork.text(lang)) · \(station.name)", style: .body, weight: .semibold)
+                    L19Text(text: Self.title(station.name, lang: lang), style: .body, weight: .semibold)
                     L19Text(text: L19StoryForkCopy.entryHint.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 }
                 Image(systemName: "chevron.right")
@@ -596,6 +596,12 @@ struct L19StoryForkEntry: View {
         }
         .buttonStyle(L19Press())
         .accessibilityIdentifier("play.story.fork.entry")
+    }
+
+    /// 岔路 · the stop's name; only 岔路 when the server sends no name.
+    static func title(_ name: String, lang: CheinLang) -> String {
+        let fork = L19StoryForkCopy.fork.text(lang)
+        return name.isEmpty ? fork : "\(fork) · \(name)"
     }
 }
 

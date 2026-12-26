@@ -424,10 +424,15 @@ struct PostFeedPage: View {
     static func failedDetail(_ live: CheinLoad<[L01LivePost]>?) -> CheinCopy {
         if case .failed(let message)? = live {
             let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !words.isEmpty { return CheinCopy(zh: words, en: words) }
+            if !words.isEmpty {
+                // A Chinese server sentence stays off the English page.
+                return CheinCopy(zh: words, en: CheinSafety.serverSentence(words) == nil ? words : failedOwn.en)
+            }
         }
-        return CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again.")
+        return failedOwn
     }
+
+    private static let failedOwn = CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again.")
 
     /// The cards of the feed. Local drafts and sample posts have no verified account ownership.
     private var cards: [L01Fixtures.FeedCard] {
@@ -774,16 +779,19 @@ struct L01ThreadCard: View {
 
     var body: some View {
         L01Hold(make: { card.liveID != nil ? liveMenu() : session.postHoldMenu() }) {
-            HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
-                avatarColumn
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    postText
-                    media
-                    attachment
-                    actions
+            VStack(alignment: .leading, spacing: 0) {
+                repostLine
+                HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
+                    avatarColumn
+                    VStack(alignment: .leading, spacing: 0) {
+                        header
+                        postText
+                        media
+                        attachment
+                        actions
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinSpace.side)
@@ -795,6 +803,24 @@ struct L01ThreadCard: View {
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
         .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures, share: shareTarget, onReport: viewerReport))
+    }
+
+    /// MP cy-post-card `repostBy`: who brought the post into the feed, in one line over the avatar.
+    @ViewBuilder
+    private var repostLine: some View {
+        if let line = Self.repostCopy(row) {
+            L01Text(line)
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.leading)
+                .padding(.bottom, CheinRadius.xs / 2)
+        }
+    }
+
+    static func repostCopy(_ row: L01FeedRow?) -> CheinCopy? {
+        guard let row, row.repostID != nil else { return nil }
+        let name = (row.reposter ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return CheinCopy(zh: (name.isEmpty ? "城瘾玩家" : name) + " 转发了", en: (name.isEmpty ? "Chein player" : name) + " reposted")
     }
 
     /// `.th2-tx`: 2 pt under the header; its 1.45 line height leaves 2 more over the first and under the last line.
@@ -890,9 +916,13 @@ struct L01ThreadCard: View {
 
     // MARK: header
 
+    /// Name, club, time and the button share 208 pt on a 320 pt screen. From xxLarge on "yesterday" alone takes 76 of
+    /// them and broke inside the word, so the parts stand under each other there.
+    private var stacksHeader: Bool { typeSize >= .xxLarge }
+
     @ViewBuilder
     private var header: some View {
-        if typeSize.isAccessibilitySize {
+        if stacksHeader {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerAuthor }
                 if card.topic != nil {
@@ -946,7 +976,7 @@ struct L01ThreadCard: View {
         L01Text(card.when)
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textTertiary)
-            .padding(.leading, typeSize.isAccessibilitySize ? 0 : CheinRadius.xs / 2)
+            .padding(.leading, stacksHeader ? 0 : CheinRadius.xs / 2)
         Spacer(minLength: 0)
         // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
         Button {
@@ -960,8 +990,8 @@ struct L01ThreadCard: View {
         .buttonStyle(L01PressStyle(scale: 0.9))
         .cheinMenuSource()
         .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
-        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
-        .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.vertical, stacksHeader ? 0 : -CheinRadius.s)
+        .padding(.trailing, stacksHeader ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
     }
 
     // MARK: media
@@ -1848,6 +1878,7 @@ private struct L01FeedViewer: View {
     @State private var codes: [Int: String] = [:]
     @State private var saving = false
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @GestureState private var drag: CGFloat = 0
 
     init(pictures: [String], start: Int, share: L01ShareTarget?, close: @escaping () -> Void, report: (() -> Void)?) {
@@ -1926,7 +1957,7 @@ private struct L01FeedViewer: View {
             .offset(y: drag)
             .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
             .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
-            HStack(spacing: CheinRadius.s) {
+            footLayout {
                 if let picture {
                     pill(saveTitle, icon: "square.and.arrow.down") { save(picture) }
                         .disabled(saving)
@@ -1960,6 +1991,11 @@ private struct L01FeedViewer: View {
                     }
                 }
         )
+    }
+
+    /// 保存图片 and 转发 side by side; under each other at the accessibility sizes, where the row is wider than the screen.
+    private var footLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: CheinRadius.s))
     }
 
     private var saveTitle: String { CheinCopy(zh: "保存图片", en: "Save image").text(lang) }
@@ -2035,6 +2071,8 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
     public let clubID: Int?
     /// A repost entry of a club post (MP `itemType: 'repost'`): its own row id; `post` is the original.
     public let repostID: Int?
+    /// Who reposted it (MP `repostBy.nick`); nil for a post of its own, empty when the server named nobody.
+    public let reposter: String?
     /// The theme the post refers to (MP `sportTopicId`), its name and cover; nil when the server sent none.
     public let topicID: Int?
     public let topicTitle: String?
@@ -2051,7 +2089,8 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
 
     public init(post: L01LivePost, clubID: Int? = nil, repostID: Int? = nil, topicID: Int? = nil, topicTitle: String? = nil,
                 topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil,
-                isTopicTemplate: Bool = false) {
+                reposter: String? = nil, isTopicTemplate: Bool = false) {
+        self.reposter = reposter
         self.post = post
         self.clubID = clubID.flatMap { $0 > 0 ? $0 : nil }
         self.repostID = repostID.flatMap { $0 > 0 ? $0 : nil }

@@ -194,7 +194,8 @@ struct OfficialRoutesPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
-        .frame(width: 150, alignment: .leading)
+        // The picture keeps its size; a word like "Christmas" needs more room than 150 pt at the accessibility sizes.
+        .frame(width: typeSize.isAccessibilitySize ? 264 : 150, alignment: .leading)
         .contentShape(Rectangle())
     }
 

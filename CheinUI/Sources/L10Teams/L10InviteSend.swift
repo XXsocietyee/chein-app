@@ -327,7 +327,7 @@ struct L10InviteSendSheet: View {
         if person.together > 0 {
             return CheinCopy(zh: "一起玩过 \(person.together) 次 · \(club.zh)", en: "Played together \(person.together)× · \(club.en)").text(lang)
         }
-        return CheinCopy(zh: "\(person.plays) 场 · \(club.zh)", en: "\(person.plays) plays · \(club.en)").text(lang)
+        return CheinCopy(zh: "\(person.plays) 场 · \(club.zh)", en: "\(cheinCount(person.plays, "play", "plays")) · \(club.en)").text(lang)
     }
 
     private func personRow(_ person: L10InvitePerson, separator: Bool) -> some View {
@@ -348,7 +348,7 @@ struct L10InviteSendSheet: View {
                         Text(personSubtitle(person))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink3)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     CheinPaperRadio(isOn: on)

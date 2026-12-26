@@ -28,7 +28,7 @@ class TapPath(unittest.TestCase):
 
     def test_a_stop_with_a_special_game_opens_the_station_page_done_or_not(self):
         live = read('CheinUI/Sources/L19Games/L19LivePlay.swift')
-        sheet = live[live.index('.sheet(item: stationSheet'):live.index('L19LiveStopSheet(stationID: ref.id)')]
+        sheet = live[live.index('.sheet(item: stationSheet'):live.index('L19LiveStopSheet(stationID: ref.id')]
         self.assertIn('model.liveStation(ref.id)?.kit == true', sheet)
         self.assertNotIn('done', sheet)
         adapter = read('App/CheinDataL19GamesLive.swift')

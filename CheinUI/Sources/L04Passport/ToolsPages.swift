@@ -231,7 +231,7 @@ struct MonthlyPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
                 .padding(.vertical, -CheinRadius.xs)
-            Text(L04Copy.routesDone.text(lang))
+            Text(L04Copy.unit(L04Copy.routesDone, one: "route completed", counts[0]).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
@@ -380,7 +380,7 @@ struct MonthlyPage: View {
     private var items: [(String, CheinCopy)] {
         if zero { return [] }
         if let liveRecap {
-            let kindCopy = kinds[max(0, min(2, kind))]
+            let kindCopy = kind == 1 ? L04Copy.onePlace : kinds[max(0, min(2, kind))]
             return liveRecap.rows.map { (row: L04LiveRecapRow) -> (String, CheinCopy) in
                 // `.§mrrow`: the day reads `12/18`, not the full yyyy-MM-dd.
                 let parts = row.day.split(separator: "-")
@@ -497,8 +497,8 @@ struct MonthlyPage: View {
     private func weeklyTitle(_ index: Int) -> CheinCopy {
         switch index {
         case 1: return L04Copy.c("每周首次地点", "Weekly new places")
-        case 2: return L04Copy.c("每周城市签", "Weekly city fortune")
-        default: return L04Copy.c("每周路线", "Weekly route")
+        case 2: return L04Copy.c("每周城市签", "Weekly city fortunes")
+        default: return L04Copy.c("每周路线", "Weekly routes")
         }
     }
 
@@ -769,6 +769,11 @@ struct GoalsPage: View {
         return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
+    /// 以原操作重试 stays while a request waits for its answer, also with a goal open.
+    private var asksAgain: Bool {
+        mode == "pending" || (mode == "detail" && liveData?.l04GoalPending == true)
+    }
+
     /// What stands open over the list: the form, or one goal.
     private var opened: String {
         switch mode {
@@ -798,7 +803,7 @@ struct GoalsPage: View {
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
-                if mode == "pending" {
+                if asksAgain {
                     L04SpinButton(title: L04Copy.retryOriginal, loading: retrying) {
                         if let data = liveData {
                             guard retrying == false else { return }
@@ -927,7 +932,7 @@ struct GoalsPage: View {
                 .l04Wrap()
             let buttons = L04Pair.layout(typeSize, spacing: CheinRadius.s)
             buttons {
-                L04Hit(haptic: .selection) { mode = "normal" } label: {
+                L04Hit(haptic: .selection) { mode = liveData?.l04GoalPending == true ? "pending" : "normal" } label: {
                     L04AnnPill(title: L04Copy.collapse.text(lang))
                 }
                 if selectedCancellable {
@@ -974,7 +979,7 @@ struct GoalsPage: View {
                     step(L04Copy.increase, 1)
                 }
                 .frame(maxWidth: .infinity)
-                Text((routesMetric ? L04Copy.differentRoutes : L04Copy.exploreDays).text(lang))
+                Text(targetUnit)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
@@ -1013,6 +1018,12 @@ struct GoalsPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// What the figure counts: one route or one day in the singular.
+    private var targetUnit: String {
+        let unit: CheinCopy = routesMetric ? L04Copy.differentRoutes : L04Copy.exploreDays
+        return lang == .en ? L04Copy.goalUnitEN(unit, target) : unit.zh
     }
 
     private func metricTab(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
@@ -1095,11 +1106,15 @@ struct GoalsPage: View {
     }
 
     private var header: some View {
-        HStack {
+        // Under each other at the accessibility sizes: 我的目标 and the count do not fit one line there.
+        let head = L04Pair.layout(typeSize)
+        return head {
             Text(L04Copy.myGoals.text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            Spacer()
+                .l04Wrap()
+                .accessibilityAddTraits(.isHeader)
+            if !typeSize.isAccessibilitySize { Spacer() }
             if listed.isEmpty == false {
                 Text(goalsCount(listed.count).text(lang))
                     .font(.chein(.caption))
@@ -1993,6 +2008,8 @@ struct ExportPage: View {
                     Text(L04Copy.share.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
@@ -2000,6 +2017,8 @@ struct ExportPage: View {
                     Text(L04Copy.savePhone.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }

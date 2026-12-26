@@ -46,12 +46,15 @@ public struct L15APost: Sendable, Equatable, Identifiable {
     public var whereWhen: CheinCopy
     public var text: String
     public var pictureURL: String?
+    /// The club of a club post; nil for a community post.
+    public var clubID: Int?
 
-    public init(id: String, whereWhen: CheinCopy, text: String, pictureURL: String?) {
+    public init(id: String, whereWhen: CheinCopy, text: String, pictureURL: String?, clubID: Int? = nil) {
         self.id = id
         self.whereWhen = whereWhen
         self.text = text
         self.pictureURL = pictureURL
+        self.clubID = clubID
     }
 
     /// The card's line: the place and the time, by the same date rule as the feed and the post page (QA-511).
@@ -263,6 +266,8 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     /// The viewer's exploration level (Lv.N 城市探索者), as 我的 and the passport show it; nil when it cannot be read.
     func explorationLevel() async -> Int?
     func selfPosts() async -> CheinLoad<[L15APost]>
+    /// What the viewer posted in clubs; `selfPosts` holds the community posts only. Nil when it could not be read.
+    func selfClubPosts() async -> [L15APost]?
 
     func editableProfile() async -> CheinLoad<L15AEditableProfile>
     func preferenceOptions() async -> [L15APreference]
@@ -306,6 +311,7 @@ public struct L15AStagedPhotos: Sendable, Equatable {
 
 public extension L15AccountProfileData {
     func explorationLevel() async -> Int? { nil }
+    func selfClubPosts() async -> [L15APost]? { [] }
     var checksNicknames: Bool { false }
     func checkNickname(_ name: String) async -> L15ANicknameCheck { .failed }
     func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? { nil }
