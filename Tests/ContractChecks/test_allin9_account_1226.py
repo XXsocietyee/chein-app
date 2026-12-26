@@ -131,6 +131,14 @@ class OneWordPerTerm(unittest.TestCase):
         self.assertNotIn("mini program", self.pages())
 
 
+    def test_cancelling_the_deletion(self) -> None:
+        # Withdraw is 提现 and 撤回 in the app; 撤销注销申请 is Cancel.
+        page = read(L15 / "DeregisterScreen.swift")
+        self.assertNotIn("You can withdraw the request", page)
+        self.assertNotRegex(page, r'"[^"]*[Ww]ithdrawal didn\'t finish"')
+        self.assertIn('C("已撤销注销申请", "Deletion request canceled")', read(L15 / "AddressScreens.swift"))
+
+
 
 if __name__ == "__main__":
     unittest.main()

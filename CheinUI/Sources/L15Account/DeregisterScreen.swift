@@ -392,7 +392,7 @@ struct DeregisterScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(ended
                 ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted early in the morning. You can still cancel before then.")
-                : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can withdraw the request before the cooling-off period ends")))
+                : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can cancel the request before the cooling-off period ends")))
                 .font(.chein(.subhead))
                 .lineSpacing(DeregisterMetrics.lineGap)
                 .foregroundStyle(CheinColor.textSecondary)
@@ -442,8 +442,8 @@ struct DeregisterScreen: View {
             if phase == "cancel-error" {
                 AccountBanner(
                     tone: .plain,
-                    text: C("撤销没有完成", "Withdrawal didn't finish"),
-                    detail: C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish"),
+                    text: C("撤销没有完成", "Cancellation didn't finish"),
+                    detail: C("网络异常，撤销申请没有完成", "Network error. The request wasn't canceled"),
                     actionTitle: C("重试", "Retry"),
                     busy: formBusy,
                     glyph: "exclamationmark.triangle"
@@ -454,7 +454,7 @@ struct DeregisterScreen: View {
             }
             Button {
                 let fail: CheinCopy? = phase == "cancel-error"
-                    ? C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish")
+                    ? C("网络异常，撤销申请没有完成", "Network error. The request wasn't canceled")
                     : nil
                 deck.danger(.cancelDeletion(failOnce: fail) {
                     await self.performCancel()
