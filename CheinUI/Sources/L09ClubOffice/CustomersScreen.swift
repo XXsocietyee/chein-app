@@ -383,8 +383,10 @@ struct CustomersScreen: View {
         }
         guard let clubID = liveClubID else { return }
         let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
+        // A pull runs outside the filter's task: its answer is for the filter and keyword it was asked with.
+        let asked: String = shownRowsKey
         let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: 1)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, asked == shownRowsKey else { return }
         switch result {
         case .loading:
             return
@@ -492,7 +494,8 @@ struct CustomersScreen: View {
 
     /// `.clubs-b-member` row (min 72): mark 44, name, one-line `B.custMeta`, then 待核销 / 备注 and the chevron.
     private func customerRow(_ customer: ClubCustomer) -> some View {
-        Button {
+        let remark: CheinCopy = L09CustomersLive.remark(customer, saved: office.customerRemark(customer.id))
+        return Button {
             searchFocused = false
             office.open(customer.live
                 ? L09CustomersLive.detailLink(memberID: customer.id, clubID: liveClubID)
@@ -514,7 +517,7 @@ struct CustomersScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if customer.pending > 0 {
                     L09Dot(tone: CheinColor.warning, word: CheinCopy(zh: "待核销", en: "To redeem"))
-                } else if !customer.remark.zh.isEmpty {
+                } else if !remark.zh.isEmpty {
                     L09Dot(tone: CheinColor.textTertiary, word: CheinCopy(zh: "备注", en: "Note"))
                 }
                 Image(systemName: "chevron.right")
