@@ -66,6 +66,9 @@ class Posts(unittest.TestCase):
         text = part("L01PostFeed.swift", "private var postText", "// MARK: avatar")
         self.assertIn("if !text.isEmpty {", text)
 
+    def test_the_mark_of_the_tab_has_the_size_of_the_other_icons(self):
+        self.assertIn("L01AThreadsMark(size: 25)", (FRAME / "L01Dock.swift").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
