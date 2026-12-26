@@ -3170,6 +3170,7 @@ struct L17PrepSheet: View {
     @ObservedObject private var store = L17PrepStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// 安全预检 in flight (topic.js `prep-start` busy, 700 ms).
     @State private var checking = false
     private var checks: [Bool] { store.checks }
@@ -3190,62 +3191,73 @@ struct L17PrepSheet: View {
         return L17Copy("请勾选全部准备项", "Check every prep item")
     }
 
+    /// Label and hours side by side; the hours go under the label at accessibility sizes.
+    private var hoursLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout())
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
-                .padding(.bottom, L17Metric.tight)
-            HStack {
-                L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
-                Spacer()
-                // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
-                L17Text(
-                    store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
-                    style: .footnote,
-                    color: CheinColor.textSecondary
-                )
-            }
-            .padding(.vertical, CheinRadius.s)
-            ForEach(items.indices, id: \.self) { index in
-                Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
-                Button(action: {
-                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
-                }) {
-                    HStack(spacing: CheinRadius.s - 2) {
-                        ZStack {
-                            Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
-                            Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
-                            if checks[index] {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
-                        .frame(width: CheinSpace.side + 6, height: CheinSpace.side + 6)
-                        L17Text(items[index], style: .body)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: CheinSpace.cta)
-                    .contentShape(Rectangle())
+        // Scrolls at the largest text sizes, so 开始游玩 stays reachable under the three checks.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
+                    .padding(.bottom, L17Metric.tight)
+                hoursLayout {
+                    L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
+                    L17Text(
+                        store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
+                        style: .footnote,
+                        color: CheinColor.textSecondary
+                    )
                 }
-                .buttonStyle(L17PressStyle())
-                .accessibilityAddTraits(checks[index] ? .isSelected : [])
-                .accessibilityIdentifier("topic.prep.item.\(index)")
-            }
-            // `isLoading` already shows the spinner, takes no taps and ignores a second activation (kit); only a
-            // checklist that isn't ready dims the button.
-            CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
-                .disabled(!ready)
-                .accessibilityIdentifier("topic.prep.start")
-                .padding(.top, CheinRadius.s)
-            if store.refused {
-                // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
-                L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinRadius.s)
+                ForEach(items.indices, id: \.self) { index in
+                    Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+                    Button(action: {
+                        withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
+                    }) {
+                        HStack(spacing: CheinRadius.s - 2) {
+                            ZStack {
+                                Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
+                                Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
+                                if checks[index] {
+                                    L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                            }
+                            .frame(width: CheinSpace.side + 6, height: CheinSpace.side + 6)
+                            L17Text(items[index], style: .body)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CheinSpace.cta)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityAddTraits(checks[index] ? .isSelected : [])
+                    .accessibilityIdentifier("topic.prep.item.\(index)")
+                }
+                // `isLoading` already shows the spinner, takes no taps and ignores a second activation (kit); only a
+                // checklist that isn't ready dims the button.
+                CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
+                    .disabled(!ready)
+                    .accessibilityIdentifier("topic.prep.start")
                     .padding(.top, CheinRadius.s)
-                    .transition(.opacity)
+                if store.refused {
+                    // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
+                    L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinRadius.s)
+                        .transition(.opacity)
+                }
             }
+            .padding(L17Metric.inset)
         }
-        .padding(L17Metric.inset)
+        .scrollBounceBehavior(.basedOnSize)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: store.refused)
     }
 

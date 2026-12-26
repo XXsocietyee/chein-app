@@ -79,5 +79,18 @@ class ThemeUseCopiesOnTheServer(unittest.TestCase):
         self.assertIn("case .copied(let receipt): return .copied(topicID: receipt.topicId)", mapping)
 
 
+class PrepSheetScrollsAtLargestText(unittest.TestCase):
+    """topic-detail 开局前准备 (a live bought ticket's prep row): at AX5 the three checks pushed 开始游玩 off the sheet."""
+
+    def test_sheet_scrolls_and_hours_stack(self):
+        sheet = between(read(L17 + "Topics.swift"), "struct L17PrepSheet: View {", "    private func start() {")
+        self.assertIn("        ScrollView {\n            VStack(alignment: .leading, spacing: 0) {", sheet)
+        self.assertIn(".scrollBounceBehavior(.basedOnSize)", sheet)
+        self.assertIn("typeSize.isAccessibilitySize\n            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))", sheet)
+        self.assertIn("hoursLayout {", sheet)
+        # The start button is still in the scrolled content, after the checks.
+        self.assertLess(sheet.index("ForEach(items.indices"), sheet.index('CheinCapsuleButton(L17Copy("开始游玩"'))
+
+
 if __name__ == "__main__":
     unittest.main()
