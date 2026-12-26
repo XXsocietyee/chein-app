@@ -1688,7 +1688,7 @@ enum L03NearbyCopy {
     static let visited = CheinCopy(zh: "到过", en: "Visited")
     static let theme = CheinCopy(zh: "主题", en: "Theme")
     static let event = CheinCopy(zh: "活动", en: "Event")
-    static let freeExplore = CheinCopy(zh: "自由探索", en: "Free explore")
+    static let freeExplore = CheinCopy(zh: "自由探索", en: "Free Explore")
     static let orienteering = CheinCopy(zh: "城市定向", en: "City Orienteering")
     static let popularEvent = CheinCopy(zh: "热门活动", en: "Popular event")
     static let mapMode = CheinCopy(zh: "地图", en: "Map")

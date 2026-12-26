@@ -425,8 +425,8 @@ struct MyDataCopyScreen: View {
         guard let data = MyDataCopySource.data else {
             phase = CheinData.showsSample("my-data-copy") ? MyDataCopySample.phase(state) : .unavailable
             if state == "request-limit" { line = Line(text: MyDataCopyCopy.line(.requestLimit), isError: true); requestBlocked = true }
-            // CheinHost `confirm` (proto A2 → 确认是你): the sample request with its system sheet already up.
-            if state == "confirm", case .apply = phase { verifying = true }
+            // CheinHost `confirm` (proto A2 → 确认是你) and `sms-failed`: the sample request with its system sheet already up.
+            if state == "confirm" || state == "sms-failed", case .apply = phase { verifying = true }
             return
         }
         phase = .loading
@@ -801,6 +801,12 @@ struct MyDataCopyVerifySheet: View {
             #if DEBUG
             if method == .sms { note = C("验证码已发到尾号 0000", "Code sent to the number ending 0000") }
             if showsSentCode { resendAt = Date().addingTimeInterval(60) }
+            if sampleState == "sms-failed" {
+                // The sheet as after a refused code; the next code is taken.
+                sampleRefused = true
+                note = MyDataCopyCopy.line(.smsFailed)
+                noteIsError = true
+            }
             focused = method == .sms
             #endif
             return

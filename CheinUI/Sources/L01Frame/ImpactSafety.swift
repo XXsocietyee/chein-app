@@ -550,6 +550,9 @@ struct ImpactMonthPage: View {
         }
     }
 
+    /// Only a sample month with walks has a card to share.
+    private var sharesMonth: Bool { shown == nil && (state == "normal" || state == "first-month") }
+
     private var shareCardButton: some View {
         L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's footprint card")) {
             openCard()
@@ -567,7 +570,7 @@ struct ImpactMonthPage: View {
                 if pushed {
                     // FRAME-STACK-29: a system push; title and share go into the system bar.
                     // The live page has no share: then no bar item at all (an item without content is an empty circle).
-                    if shown == nil {
+                    if sharesMonth {
                         Color.clear.frame(height: 0).accessibilityHidden(true)
                             .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { shareCardButton }
                     } else {
@@ -579,7 +582,7 @@ struct ImpactMonthPage: View {
                         CheinBackButton { session.back() }
                         Spacer(minLength: CheinSpace.side)
                         // The share card draws prototype numbers only, so a live page leaves it out.
-                        if shown == nil {
+                        if sharesMonth {
                             shareCardButton
                                 .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
                                 .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
@@ -629,7 +632,7 @@ struct ImpactMonthPage: View {
         .refreshable { await refresh() }
         .background(CheinColor.ground.ignoresSafeArea())
         // `.r5-cta` 分享足迹卡: fixture months only (the card draws prototype numbers).
-        .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: shown == nil && (state == "normal" || state == "first-month")) {
+        .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: sharesMonth) {
             openCard()
         }
         .accessibilityHidden(!deck.cards.isEmpty)

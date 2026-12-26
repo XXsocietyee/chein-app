@@ -225,7 +225,6 @@ private struct L01RoamMapSheet: View {
     @AppStorage("l01.roam.fog") private var fogOn = true
     @AppStorage("l01.roam.mapStyle") private var mapStyle = 1
     @AppStorage("l01.roam.reduceMotion") private var reduceMotion = false
-    @AppStorage("l01.roam.shareNearby") private var shareNearby = true
     @State private var clearing = false
     @State private var taps = 0
 
@@ -332,7 +331,6 @@ private struct L01RoamMapSheet: View {
                 }
             }
             toggleRow(CheinCopy(zh: "减少动态效果", en: "Reduce motion"), $reduceMotion)
-            toggleRow(CheinCopy(zh: "附近的人位置分享", en: "Share location with people nearby"), $shareNearby)
             Group {
                 systemRow(CheinCopy(zh: "位置权限", en: "Location access"), value: CheinCopy(zh: "开", en: "On"))
                 systemRow(CheinCopy(zh: "后台持续定位", en: "Background location"), value: CheinCopy(zh: "关", en: "Off"))
