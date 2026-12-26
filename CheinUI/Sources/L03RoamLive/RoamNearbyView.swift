@@ -26,6 +26,7 @@ struct RoamNearbyPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var filter = 0
     @State private var range = 1
@@ -156,7 +157,9 @@ struct RoamNearbyPage: View {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
-                                        if await data.requestLocation() { await loadLive() }
+                                        // Allowed but without a fix: the read has its own fallback point and says so.
+                                        let located = await data.requestLocation()
+                                        if located || data.locationAllowed { await loadLive() }
                                     }
                                 } else {
                                     mode = "normal"
@@ -288,10 +291,18 @@ struct RoamNearbyPage: View {
             zoomTarget = nil
         }
         .task {
-            guard isLive, !liveStarted else { return }
+            // Runs again when the page comes back on screen: a read that was cut off by leaving, and the sign-in box
+            // after 登录, are read then.
+            guard isLive, let data = L03Wire.data else { return }
+            guard !liveStarted || L03NearbyRule.readsOnReturn(mode: mode, signedIn: data.isSignedIn) else { return }
             liveStarted = true
             if state == "leader" || state == "leader-empty" { return }
             await loadLive()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings with the location allowed.
+            guard phase == .active, isLive, mode == "no-permission", L03Wire.data?.locationAllowed == true else { return }
+            Task { await loadLive() }
         }
     }
 
@@ -1280,6 +1291,18 @@ fileprivate struct L03NearbyCard: ViewModifier {
             .frame(minHeight: CheinHit.minimum)
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+/// What the live page does in its states, apart from the view so a test can pin it.
+enum L03NearbyRule {
+    /// Coming back on screen: a read that was cut off never answers, and after 登录 the sign-in box is out of date.
+    static func readsOnReturn(mode: String?, signedIn: Bool) -> Bool {
+        switch mode {
+        case "loading": return true
+        case "signed-out": return signedIn
+        default: return false
+        }
     }
 }
 

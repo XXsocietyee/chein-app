@@ -11,3 +11,13 @@ import CheinRoute
     #expect(L03CheckInAgain.reusesOpenAttempt(L03ProgressSnapshot(failure: .network, pending: true)))
     #expect(!L03CheckInAgain.reusesOpenAttempt(L03ProgressSnapshot(failure: .rejected("答案不正确"))))
 }
+
+/// Back on 附近的局: a read that was cut off starts again, the sign-in box goes after 登录, a list that is there stays.
+@Test func nearbyReadsAgainWhenItComesBack() {
+    #expect(L03NearbyRule.readsOnReturn(mode: "loading", signedIn: true))
+    #expect(L03NearbyRule.readsOnReturn(mode: "signed-out", signedIn: true))
+    #expect(!L03NearbyRule.readsOnReturn(mode: "signed-out", signedIn: false))
+    #expect(!L03NearbyRule.readsOnReturn(mode: "normal", signedIn: true))
+    #expect(!L03NearbyRule.readsOnReturn(mode: "error", signedIn: true))
+    #expect(!L03NearbyRule.readsOnReturn(mode: nil, signedIn: true))
+}

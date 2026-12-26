@@ -94,5 +94,16 @@ class LargestText(unittest.TestCase):
         self.assertIn("AnyLayout(VStackLayout(alignment: .leading", stats)
 
 
+class RoamNearby(unittest.TestCase):
+    PAGE = "CheinUI/Sources/L03RoamLive/RoamNearbyView.swift"
+
+    def test_a_cut_off_read_and_the_sign_in_box_are_read_again(self):
+        page = read(self.PAGE)
+        self.assertIn("guard !liveStarted || L03NearbyRule.readsOnReturn(mode: mode, signedIn: data.isSignedIn) else { return }", page)
+        self.assertNotIn("guard isLive, !liveStarted else { return }", page)
+        self.assertIn("if located || data.locationAllowed { await loadLive() }", page)
+        self.assertIn('guard phase == .active, isLive, mode == "no-permission"', page)
+
+
 if __name__ == "__main__":
     unittest.main()
