@@ -205,7 +205,7 @@ final class L13OrdersLive: L13OrdersData {
 
     /// The page's answer for a presented ticket code. A failure without a server sentence (no connection, a
     /// timeout, a broken or non-2xx answer) is `.unreachable`: the page keeps a code that still has time and says
-    /// its own line. A reason the server states stays `.failed` with that sentence, shown as it is.
+    /// its own line. A reason the server states stays `.failed`, with its sentence only where `L13LiveText.reason` keeps it.
     static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {
         switch coordinator.phase {
         case .ready:
@@ -223,7 +223,8 @@ final class L13OrdersLive: L13OrdersData {
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
             switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
             case .alreadyUsed: return .alreadyUsed
-            case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)
+            // Only a Chinese sentence for people on a Chinese page (`L13LiveText.reason`); else our own line.
+            case .retryable(let message): return .failed(message: L13LiveText.reason(message) ?? L13LiveText.codeFailed)
             }
         }
     }

@@ -27,6 +27,14 @@ class U3AllIn2OrderPages1226(unittest.TestCase):
         self.assertIn('testRefusedCancelAfterLeavingThePageIsStillReadBackAndFreed', t)
         self.assertIn('testRefusedCancelAfterAccountChangeIsNotReadAndKeepsLock', t)
 
+    def test_entry_code_refusal_keeps_only_a_chinese_sentence(self):
+        live = read('App/CheinDataL13OrdersLive.swift')
+        mapping = live.split('static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('L13LiveText.reason(message) ?? L13LiveText.codeFailed', mapping)
+        self.assertNotIn('message ?? L13LiveText.codeFailed', mapping)
+        t = read('Tests/AppUnitTests/VerificationPresentationAppTests.swift')
+        self.assertIn('func testTicketCodeRefusalWithTechnicalTextShowsOurLine()', t)
+
 
 if __name__ == '__main__':
     unittest.main()
