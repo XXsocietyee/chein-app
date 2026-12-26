@@ -48,7 +48,7 @@ public enum L06PictureFile {
               CGImageSourceGetCount(source) > 0,
               CGImageSourceCopyPropertiesAtIndex(source, 0, nil) != nil else { return nil }
         // An XMP packet can hold a place or an author that the property groups below do not list.
-        if data.range(of: Data("<x:xmpmeta".utf8)) != nil || data.range(of: Data("http://ns.adobe.com/".utf8)) != nil { return true }
+        if data.range(of: Data("<x:xmpmeta".utf8)) != nil || data.range(of: Data("ns.adobe.com/".utf8)) != nil { return true }
         for index in 0..<CGImageSourceGetCount(source) {
             guard let read = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] else { return true }
             for (key, value) in read {
