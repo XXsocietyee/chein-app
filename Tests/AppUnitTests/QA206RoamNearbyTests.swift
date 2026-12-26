@@ -12,4 +12,11 @@ import L01Frame
         XCTAssertEqual(rows.first?.place, "静安")
         XCTAssertEqual(rows.first?.distanceMeters, 320)
     }
+
+    /// allin-02 (12-26): the bell on 首页 counts only conversations that 通知 lists.
+    func testTheBellCountsOnlyConversationsWithARow() throws {
+        let known = try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":1,"type":1,"unread":3}"#.utf8))
+        let unknown = try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":2,"type":99,"unread":5}"#.utf8))
+        XCTAssertEqual(L01FrameLive.unreadTotal([known, unknown]), 3)
+    }
 }

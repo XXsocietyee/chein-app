@@ -1,0 +1,114 @@
+import CheinRoute
+import Testing
+@testable import L01Frame
+
+/// allin-02 (12-26): the 发现 feed of 首页 with a scripted provider.
+@MainActor
+private final class ScriptedHome: L01FrameData {
+    /// Answers per kind and page ("t1" = 主题 page 1, "a1" = 活动 page 1); a page that is not listed is empty.
+    var feed: [String: CheinLoad<L01LiveHomePage>] = [:]
+    var asked: [String] = []
+    var counts = L01LiveHomeCounts(unread: 3, tickets: 2)
+
+    let l01IsSignedIn = true
+    func l01Clubs() async -> CheinLoad<L01LiveClubs> { .empty }
+    func l01Posts() async -> CheinLoad<[L01LivePost]> { .empty }
+    func l01Templates() async -> CheinLoad<L01LiveTemplates> { .empty }
+    func l01Roam() async -> CheinLoad<L01LiveRoam> { .empty }
+    func l01Month() async -> CheinLoad<L01LiveMonth> { .empty }
+    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+        .loaded([L01LiveHomeCard(id: "1", isActivity: false, title: "老城")])
+    }
+    func l01HomeCounts() async -> L01LiveHomeCounts { counts }
+    func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
+        let key = (activities ? "a" : "t") + "\(page)"
+        asked.append(key)
+        return feed[key] ?? .empty
+    }
+}
+
+private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
+    .loaded(L01LiveHomePage(cards: ids.map { L01LiveHomeCard(id: $0, isActivity: false, title: $0) }, hasMore: more))
+}
+
+@MainActor @Suite struct HomeFeedReadTests {
+    private func scripted(_ body: @MainActor (ScriptedHome, L01HomeModel) async -> Void) async {
+        let data = ScriptedHome()
+        await body(data, L01HomeModel(source: { data }))
+    }
+
+    @Test func anUnreadFeedIsNotAnEmptyOne() async {
+        await scripted { data, model in
+            #expect(model.feedRead == [false, false])
+            await model.load(city: nil, lang: .zh, owner: 7)
+            // 主题 answered with nothing; 活动 was never asked.
+            #expect(model.feeds[0].isEmpty && model.feedRead[0])
+            #expect(!model.feedRead[1])
+            #expect(data.asked == ["t1"])
+        }
+    }
+
+    @Test func aReloadReadsTheTabOnScreen() async {
+        await scripted { data, model in
+            data.feed = ["a1": page(["7"], more: false)]
+            model.shownTab = 1
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(data.asked == ["a1"])
+            #expect(model.feeds[1].map(\.id) == ["7"])
+        }
+    }
+
+    @Test func aPageOfKnownCardsReadsOnToTheNextOne() async {
+        await scripted { data, model in
+            data.feed = ["t1": page(["1", "2"], more: true), "t2": page(["2", "1"], more: true), "t3": page(["3"], more: false)]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            await model.loadFeed(0, more: true)
+            #expect(data.asked == ["t1", "t2", "t3"])
+            #expect(model.feeds[0].map(\.id) == ["1", "2", "3"])
+            #expect(!model.feedMore[0])
+        }
+    }
+
+    @Test func aFailedFirstPageOffersARetryThatReadsItAgain() async {
+        await scripted { data, model in
+            data.feed = ["t1": .failed(message: "")]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.feedFailed[0] && !model.feedRead[0])
+            data.feed = ["t1": page(["1"], more: false)]
+            await model.retryFeed(0)
+            #expect(!model.feedFailed[0])
+            #expect(model.feeds[0].map(\.id) == ["1"])
+        }
+    }
+
+    @Test func comingBackKeepsTheFeedAndReadsTheCounts() async {
+        await scripted { data, model in
+            data.feed = ["t1": page(["1"], more: true), "t2": page(["2"], more: false)]
+            await model.load(city: "上海", lang: .zh, owner: 7)
+            await model.loadFeed(0, more: true)
+            data.counts = L01LiveHomeCounts(unread: 0, tickets: 1)
+            await model.appear(city: "上海", lang: .zh, owner: 7)
+            #expect(data.asked == ["t1", "t2"])
+            #expect(model.feeds[0].map(\.id) == ["1", "2"])
+            #expect(model.content.unread == 0 && model.content.tickets == 1)
+        }
+    }
+
+    @Test func anotherAccountNeverSeesTheCountsOfTheFirst() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.content.tickets == 2)
+            // The new person's counts could not be read: nothing of the old account stays.
+            data.counts = L01LiveHomeCounts(unread: nil, tickets: nil)
+            _ = await model.refresh(city: nil, lang: .zh, owner: 8)
+            #expect(model.content.unread == nil && model.content.tickets == nil)
+            #expect(!model.content.reco.isEmpty)
+        }
+    }
+
+    @Test func anActivityAndATopicWithOneNumberAreTwoRows() {
+        let activity = L01LiveHomeCard(id: "12", isActivity: true, title: "夜行")
+        let topic = L01LiveHomeCard(id: "12", isActivity: false, title: "老城")
+        #expect(activity.listID != topic.listID)
+    }
+}

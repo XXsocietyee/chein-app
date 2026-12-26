@@ -15,13 +15,13 @@ public struct L01LiveClub: Sendable, Equatable, Identifiable {
     public let name: String
     public let city: String
     public let members: Int
-    /// Upcoming groups (club home events) for this club.
-    public let groups: Int
+    /// Upcoming groups (club home events) for this club. Nil: the server said nothing about this club's events.
+    public let groups: Int?
     /// False when joining needs the owner's approval.
     public let free: Bool
     public let coverURL: String?
 
-    public init(id: String, name: String, city: String, members: Int, groups: Int, free: Bool, coverURL: String?) {
+    public init(id: String, name: String, city: String, members: Int, groups: Int?, free: Bool, coverURL: String?) {
         self.id = id
         self.name = name
         self.city = city
@@ -37,8 +37,11 @@ public struct L01LiveClubs: Sendable, Equatable {
     public let recommended: [L01LiveClub]
     public let joined: [L01LiveClub]
     public let nearby: [L01LiveClub]
+    /// False when 推荐 could not be read: the player's own clubs still show, and 推荐 offers 重试.
+    public let recommendedRead: Bool
 
-    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub]) {
+    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub], recommendedRead: Bool = true) {
+        self.recommendedRead = recommendedRead
         self.recommended = recommended
         self.joined = joined
         self.nearby = nearby
@@ -55,6 +58,28 @@ public struct L01LiveOwnPosts: Sendable, Equatable {
     public init(rows: [L01LivePost], hasMore: Bool) {
         self.rows = rows
         self.hasMore = hasMore
+    }
+}
+
+/// Where the next page of 帖文 starts, as the server gave it (`nextCursor`, `nextCursorScore`).
+public struct L01PostsCursor: Sendable, Hashable {
+    public let id: Int
+    public let score: Int?
+
+    public init(id: Int, score: Int? = nil) {
+        self.id = id
+        self.score = score
+    }
+}
+
+/// One page of 帖文. `next` nil: the feed ends here.
+public struct L01LivePostsPage: Sendable, Equatable {
+    public let rows: [L01LivePost]
+    public let next: L01PostsCursor?
+
+    public init(rows: [L01LivePost], next: L01PostsCursor?) {
+        self.rows = rows
+        self.next = next
     }
 }
 
@@ -150,8 +175,11 @@ public struct L01LiveTemplates: Sendable, Equatable {
     public let games: [L01LiveTemplate]
     /// Category chips after 全部; empty hides nothing (全部 stays).
     public let chips: [L01LiveChip]
+    /// False when the play templates could not be read: 玩法 offers 重试, never "no templates".
+    public let gamesRead: Bool
 
-    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip]) {
+    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip], gamesRead: Bool = true) {
+        self.gamesRead = gamesRead
         self.themes = themes
         self.games = games
         self.chips = chips
@@ -263,6 +291,8 @@ public protocol L01FrameData: AnyObject {
     /// 帖文: the latest square feed, first page. Guests read it too; `.failed(L01LiveFail.signedOut)` when the server
     /// refuses a guest.
     func l01Posts() async -> CheinLoad<[L01LivePost]>
+    /// 帖文, page by page: `after` nil reads the first page (as `l01Posts`), else the page the server's cursor names.
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage>
     /// 模板: topic templates (主题) and play templates (玩法).
     func l01Templates() async -> CheinLoad<L01LiveTemplates>
     /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
@@ -303,6 +333,15 @@ public protocol L01FrameData: AnyObject {
 
 public extension L01FrameData {
     var l01HoldsExpiredPages: Bool { false }
+    func l01PostsPage(after cursor: L01PostsCursor?) async -> CheinLoad<L01LivePostsPage> {
+        guard cursor == nil else { return .empty }
+        switch await l01Posts() {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows): return .loaded(L01LivePostsPage(rows: rows, next: nil))
+        }
+    }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
@@ -491,12 +530,19 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let stampBook: L01LiveStampBook?
     /// 印章: the account's stamp total (`L01FrameData.l01StampTotal`); nil when the album could not be read.
     public let stamps: Int?
+    /// The leaderboard answered: only then does a nil `pointsRank` mean 未上榜.
+    public let rankRead: Bool
+    /// The public profile answered: only then does an empty `intro` mean that none was written.
+    public let aboutRead: Bool
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil,
+                rankRead: Bool = true, aboutRead: Bool = true) {
         self.stampBook = stampBook
         self.stamps = stamps
+        self.rankRead = rankRead
+        self.aboutRead = aboutRead
         self.level = level
         self.city = city
         self.following = following

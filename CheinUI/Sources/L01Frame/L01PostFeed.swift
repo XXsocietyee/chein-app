@@ -115,11 +115,16 @@ struct PostFeedPage: View {
     @Environment(\.cheinLang) private var lang
     /// zz-bg.js: 帖文 shares the player's 主页 background (`own() || profile-hero.jpg`).
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
-    @Environment(\.cheinMe) private var me
     /// Live feed (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<[L01LivePost]>? = L01Live.provider == nil ? nil : .loading
     @State private var reloads = 0
     @State private var reloading = false
+    /// The pages after the first one (`live`), where the next one starts (nil: the feed ends) and whether it failed.
+    @State private var older: [L01LivePost] = []
+    @State private var next: L01PostsCursor?
+    @State private var olderFailed = false
+    /// Whose feed is shown (nil: a guest's).
+    @State private var shownFor: Int?
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
@@ -130,8 +135,14 @@ struct PostFeedPage: View {
         case .loading: return "loading"
         case .empty: return "empty"
         case .failed: return "error"
-        case .loaded(let posts): return posts.isEmpty ? "empty" : "normal"
+        case .loaded: return cards.isEmpty && next == nil ? "empty" : "normal"
         }
+    }
+
+    /// Every live post read so far.
+    private var rows: [L01LivePost] {
+        guard case .loaded(let first)? = live else { return [] }
+        return first + older
     }
 
     /// Guests read the feed; the sign-in message is only for a server that refuses them (MP pages/talent/list).
@@ -170,27 +181,63 @@ struct PostFeedPage: View {
         return card
     }
 
-    /// `keepOnFailure`: a pull to refresh keeps the feed on screen when the new read fails (the pull says 帖文加载失败).
-    /// A refused read (signed out) always replaces it.
+    /// Reads the first page. A read that fails keeps the feed that is on screen (a pull says 帖文加载失败); a refused read
+    /// (signed out) always replaces it. `restart`: a pull, the feed begins again. Else (back from a page, the composer
+    /// closed) the pages below stay, so the player finds the place again (`L01FeedPages`).
     @discardableResult
-    private func load(keepOnFailure: Bool = false) async -> Bool {
+    private func load(restart: Bool = false) async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
             return true
+        }
+        let person = source.account?.id
+        if person != shownFor {
+            // Likes and own posts of the one before never stand on the new person's feed.
+            shownFor = person
+            live = .loading
+            older = []
+            next = nil
+            olderFailed = false
         }
         switch live {
         case .loaded, .empty: reloading = true
         case nil, .loading, .failed: live = .loading
         }
-        let result = await provider.l01Posts()
-        // Cancelled (page left): nothing to say.
-        guard !Task.isCancelled else { return true }
+        let page = await provider.l01PostsPage(after: nil)
+        // Cancelled (page left): nothing to say. An answer for the person before is dropped.
+        guard !Task.isCancelled, person == shownFor else { return true }
         reloading = false
-        if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
+        let result = L01FeedPages.first(page)
+        if let live, Self.keepsShown(live, after: result) { return false }
+        let shownRows = restart ? [] : rows
         live = result
+        guard case .loaded(let fresh) = page else {
+            older = []
+            next = nil
+            if case .empty = page { return true }
+            return false
+        }
+        let below = L01FeedPages.below(fresh, shown: shownRows, next: next)
+        older = below.older
+        if next != below.next { olderFailed = false }
+        next = below.next
+        return true
+    }
+
+    /// The next page, when the end of the feed comes on screen. A page that fails keeps the rows and offers 重试.
+    private func loadOlder(from cursor: L01PostsCursor) async {
+        guard let provider = L01Live.provider else { return }
+        let result = await provider.l01PostsPage(after: cursor)
+        guard !Task.isCancelled, cursor == next else { return }
         switch result {
-        case .loaded, .empty: return true
-        case .loading, .failed: return false
+        case .loaded(let page):
+            let known = Set(rows.map(\.id))
+            older += page.rows.filter { !known.contains($0.id) }
+            next = page.next == cursor ? nil : page.next
+        case .empty:
+            next = nil
+        case .failed, .loading:
+            olderFailed = true
         }
     }
 
@@ -206,7 +253,7 @@ struct PostFeedPage: View {
     /// Pull to refresh: reads again and answers whether the read came back (no live feed: the sample page, true).
     private func refresh() async -> Bool {
         guard live != nil else { return true }
-        return await load(keepOnFailure: true)
+        return await load(restart: true)
     }
 
     var body: some View {
@@ -246,8 +293,10 @@ struct PostFeedPage: View {
             }
         }
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
-        // Signing in or out reads again: likes and own posts belong to the person.
-        .task(id: "\(reloads) \(me != nil)") { await load() }
+        // Another person (in, out or changed) reads again: likes and own posts belong to the person.
+        .task(id: "\(reloads) \(source.account?.id ?? 0)") { await load() }
+        // 新建帖文 is a sheet, so this page never leaves the screen for it: a post just published or edited is read here.
+        .onChange(of: session.composePresented) { _, open in if !open && live != nil { reloads += 1 } }
         .task(id: state) {
             guard live == nil, state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -286,19 +335,21 @@ struct PostFeedPage: View {
         ) { reloads += 1 }
     }
 
-    private var feed: some View {
-        // Local drafts and sample posts have no verified account ownership.
-        let cards: [L01Fixtures.FeedCard]
-        if case .loaded(let posts)? = live {
-            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
+    /// The cards of the feed. Local drafts and sample posts have no verified account ownership.
+    private var cards: [L01Fixtures.FeedCard] {
+        if case .loaded? = live {
+            return rows.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
         } else if source == .preview {
-            cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
+            return session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
         } else if CheinData.samplesAllowed {
-            cards = L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
-        } else {
-            // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
-            cards = []
+            return L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
         }
+        // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
+        return []
+    }
+
+    private var feed: some View {
+        let cards = self.cards
         // 为你推荐 are sample people: live feeds leave them out.
         let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {
@@ -309,7 +360,32 @@ struct PostFeedPage: View {
                 if index < cards.count - 1 { L01ClubsHairline() }
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
+            feedEnd
             Color.clear.frame(height: CheinSpace.titleToContent)
+        }
+    }
+
+    /// Under the last card while the server has more: the next page is read when this comes on screen, or 重试.
+    @ViewBuilder
+    private var feedEnd: some View {
+        if live != nil, let cursor = next {
+            if olderFailed {
+                Button { olderFailed = false } label: {
+                    L01Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01HomeFadeStyle())
+                .accessibilityIdentifier("posts.olderRetry")
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载更多帖文", en: "Loading more posts").text(lang)))
+                    .task(id: cursor) { await loadOlder(from: cursor) }
+            }
         }
     }
 
@@ -329,6 +405,29 @@ struct PostFeedPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
         .transition(.opacity)
+    }
+}
+
+/// The pages of the live feed. Pure, so it is tested without a view.
+enum L01FeedPages {
+    /// The first page as the page's own state.
+    static func first(_ page: CheinLoad<L01LivePostsPage>) -> CheinLoad<[L01LivePost]> {
+        switch page {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let value): return .loaded(value.rows)
+        }
+    }
+
+    /// What stays under a first page that was read again: the rows after the last one it still shows, and where they
+    /// go on. When it shares no row with them (many new posts) the feed begins again, so no post in between is lost.
+    static func below(_ fresh: L01LivePostsPage, shown: [L01LivePost], next: L01PostsCursor?) -> (older: [L01LivePost], next: L01PostsCursor?) {
+        let ids = Set(fresh.rows.map(\.id))
+        guard let last = shown.lastIndex(where: { ids.contains($0.id) }) else { return ([], fresh.next) }
+        let older = Array(shown[(last + 1)...])
+        if older.isEmpty { return ([], fresh.next) }
+        return (older, next)
     }
 }
 
