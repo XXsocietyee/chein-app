@@ -220,13 +220,21 @@ struct TeamCreateLiveView: View {
         switch await live.teamRegistrations() {
         case .loaded(let rows):
             registrations = rows
-            if let first = rows.first { await pick(first) } else { phase = .empty }
+            if let row = Self.restoredPick(rows, previous: picked) { await pick(row) } else { phase = .empty }
         case .empty, .loading:
             registrations = []
             phase = .empty
         case .failed(let key):
             phase = key == "team.signIn" ? .signedOut : .failed
         }
+    }
+
+    /// 重试 (or a return) reads the registrations again: the session the player picked stays while it is still offered.
+    static func restoredPick(_ rows: [L10TeamRegistrationData], previous: L10TeamRegistrationData?) -> L10TeamRegistrationData? {
+        if let previous, let same = rows.first(where: { (row: L10TeamRegistrationData) -> Bool in row.id == previous.id }) {
+            return same
+        }
+        return rows.first
     }
 
     private func pick(_ row: L10TeamRegistrationData) async {

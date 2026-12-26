@@ -64,7 +64,10 @@ struct DirectorLiveScreen: View {
             content
                 .animation(CheinMotion.push, value: desk?.stage)
         }
-        .refreshable { await reload(loud: true) }
+        .refreshable {
+            guard L09DirLivePlan.pullReads(live.write) else { return }
+            await reload(loud: true)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .clubSheet(item: $sheet, kind: { (pill: L09DirPill) -> CheinPresentationKind in
             pill.tall || pill == .incidents ? .tall : .medium

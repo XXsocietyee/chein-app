@@ -385,7 +385,9 @@ final class L08ClubsLive: L08ClubsData {
                     L08LivePost(id: String(post.id), author: post.nickname, when: post.createTime, text: post.content,
                                 imageURL: post.images.first ?? "", likes: post.likeCount, liked: post.liked,
                                 pinned: post.pinned, edited: post.edited, notice: post.type == 2,
-                                authorID: (post.authorMemberID ?? post.followMemberID).flatMap { $0 > 0 ? $0 : nil })
+                                authorID: (post.authorMemberID ?? post.followMemberID).flatMap { $0 > 0 ? $0 : nil },
+                                reposted: post.reposted, reposts: post.repostCount,
+                                followsAuthor: post.followsAuthor, followMemberID: post.followMemberID)
                 }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
@@ -705,3 +707,114 @@ enum L08ClubsLiveRegistration {
     }
 }
 
+// MARK: - club-detail post actions (like, repost, follow the author)
+
+/// The club page's post actions through the same reviewed paths as `ClubCommunityViews`: like and repost through the
+/// session's `ClubCommunityCoordinator` (fresh membership and post read, one pending record per post, an unconfirmed
+/// send stays locked), follow through `clubFollowAuthorAction`. Each is offered only where its route is admitted.
+extension L08ClubsLive {
+    func postActions(clubID: String) -> L08PostActionsOpen {
+        guard let session, let id = Int(clubID), id > 0, let regional = session.regionalConfiguration else { return .closed }
+        let writes: Bool = session.clubCommunityContext.coordinator?.permitsInjectedWrites == true
+        let like: Bool = writes && regional.showsRoute("/api/club/post/like")
+        let repost: Bool = writes && regional.showsRoute("/api/club/post/repost") && regional.showsRoute("/api/club/post/repost/undo")
+        let follow: Bool = session.clubFollowAuthorAction != nil
+        return L08PostActionsOpen(like: like, repost: repost, follow: follow)
+    }
+
+    func setPostLike(clubID: String, postID: String, liked: Bool) async -> L08WriteResult {
+        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> ClubCommunityOperation? in
+            // `toggleLike` sends `liked: !fresh.liked`: only when the server is not already at the target.
+            fresh.liked == liked ? nil : .toggleLike
+        }
+    }
+
+    func setPostRepost(clubID: String, postID: String, reposted: Bool) async -> L08WriteResult {
+        await postWrite(clubID: clubID, postID: postID) { (fresh: ClubCommunityPost) -> ClubCommunityOperation? in
+            fresh.reposted == reposted ? nil : .repost(reposted)
+        }
+    }
+
+    func followPostAuthor(clubID: String, memberID: Int) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard let account = session.account?.id else { return .signedOut }
+        guard memberID > 0, memberID != account, let follow = session.clubFollowAuthorAction else { return .notSent(message: nil) }
+        do {
+            try await follow(memberID)
+        } catch let error as APIError {
+            switch error {
+            case .unauthorized: return .signedOut
+            case .invalidRequest, .notConfigured, .invalidConfiguration: return .notSent(message: nil)
+            case .httpStatus(let status) where status >= 500: return .unknown(message: nil)
+            case .httpStatus, .businessCode: return .rejected(message: nil)
+            case .malformedResponse: return .unknown(message: nil)
+            }
+        } catch is MPGapServerRefusal {
+            return .rejected(message: nil)
+        } catch {
+            return .unknown(message: nil)
+        }
+        guard session.account?.id == account else { return .notSent(message: nil) }
+        return .done
+    }
+
+    /// One like / repost: the exact post as the server has it now, then review and send through the coordinator.
+    /// `operation` answers nil when the server already has the wanted state (`.done` with nothing sent).
+    private func postWrite(clubID: String, postID: String,
+                           operation: (ClubCommunityPost) -> ClubCommunityOperation?) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let club = Int(clubID), club > 0, let post = Int(postID), post > 0 else { return .notSent(message: nil) }
+        let context: ClubCommunityContext = session.clubCommunityContext
+        guard let coordinator: ClubCommunityCoordinator = context.coordinator, coordinator.permitsInjectedWrites else {
+            return .notSent(message: nil)
+        }
+        let community: ClubCommunitySession
+        do {
+            community = try context.currentSession()
+        } catch {
+            return .signedOut
+        }
+        guard community.identity.isSignedIn else { return .signedOut }
+        let evidence: ClubCommunityEvidence
+        do {
+            // `evidence` reads the club and finds this post by id; the probe carries only the id.
+            let probe: ClubCommunityPost = try ClubCommunityPost(json: ["id": post, "clubId": club])
+            evidence = try await context.evidence(club, probe, nil)
+        } catch {
+            return .notSent(message: nil)
+        }
+        guard (try? context.currentSession()) == community, let fresh: ClubCommunityPost = evidence.post else {
+            return .notSent(message: nil)
+        }
+        guard let write: ClubCommunityOperation = operation(fresh) else { return .done }
+        let review: ClubCommunityReview
+        do {
+            review = try await coordinator.prepare(write, evidence: evidence)
+        } catch ClubCommunityFailure.locked {
+            // An earlier send for this post is still unconfirmed.
+            return .unknown(message: nil)
+        } catch ClubCommunityFailure.forbidden {
+            return .rejected(message: nil)
+        } catch {
+            return .notSent(message: nil)
+        }
+        guard (try? context.currentSession()) == community else {
+            coordinator.cancel()
+            return .notSent(message: nil)
+        }
+        do {
+            try await coordinator.confirm(review)
+        } catch let failure as ClubCommunityFailure {
+            if coordinator.outcome == .unknownLocked { return .unknown(message: nil) }
+            switch failure {
+            case .rejected: return .rejected(message: nil)
+            case .unknown, .locked: return .unknown(message: nil)
+            case .invalid, .unavailable, .stale, .forbidden: return .notSent(message: nil)
+            }
+        } catch {
+            return coordinator.outcome == .unknownLocked ? .unknown(message: nil) : .notSent(message: nil)
+        }
+        return .done
+    }
+}
