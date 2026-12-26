@@ -142,6 +142,18 @@ struct PostDetailView: View {
     }
 
     private func stageShare() {
+        // 分享 from the ⋯ or hold menu: the system drops a sheet presented while that menu is still closing (QA-575).
+        if CheinSystemPopupGate.isBusy {
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
+                presentShare()
+            }
+            return
+        }
+        presentShare()
+    }
+
+    private func presentShare() {
         if livePost != nil {
             guard liveShare != nil else { return }
             liveSharing = true
@@ -2004,6 +2016,14 @@ struct PostDetailView: View {
         if id == "me", let rootTab { rootTab("me", nil, nil); return }
         if CheinLink.to(id) == "post-compose" {
             session.bump(.selection)
+            // 编辑 / 引用 are menu rows: the editor sheet waits until that menu has left the screen (QA-575).
+            if CheinSystemPopupGate.isBusy {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    editor = L06EditorRequest(params: context ?? [:])
+                }
+                return
+            }
             editor = L06EditorRequest(params: context ?? [:])
             return
         }
