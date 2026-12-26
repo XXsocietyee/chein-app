@@ -204,8 +204,9 @@ struct L12Kicker: View {
             if let dot {
                 Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true)
             }
+            // English state words are long ("Human after-sales support · City Orienteering"): wrap, never "…".
             Text(parts.filter { !$0.isEmpty }.joined(separator: " · "))
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
