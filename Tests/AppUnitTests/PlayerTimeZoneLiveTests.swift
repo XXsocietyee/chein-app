@@ -194,8 +194,8 @@ private func placeOrder(zone: String? = "America/Los_Angeles", winter: Bool = tr
 
 @Test func orderEventTimesAreAtThePlaceInWinter() throws {
     let row = try placeOrder()
-    #expect(L13LiveMap.when(row, phone: shanghai) == "12.11 16:40 PST – 12.11 18:00")
-    #expect(L13LiveMap.when(row, phone: losAngeles) == "12.11 16:40 – 12.11 18:00")
+    #expect(L13LiveMap.whenText(row, phone: shanghai) == "12.11 16:40 PST – 12.11 18:00")
+    #expect(L13LiveMap.whenText(row, phone: losAngeles) == "12.11 16:40 – 12.11 18:00")
     #expect(L13LiveMap.validUntil(row, phone: shanghai) == "2026-12-11 18:00:00 PST")
     #expect(L13LiveMap.validUntil(row, phone: losAngeles) == "2026-12-11 18:00:00")
 }
@@ -203,8 +203,8 @@ private func placeOrder(zone: String? = "America/Los_Angeles", winter: Bool = tr
 @Test func orderEventTimesAreAtThePlaceInSummerWithOrWithoutTheUTCFields() throws {
     for utc in [true, false] {
         let row = try placeOrder(winter: false, utc: utc)
-        #expect(L13LiveMap.when(row, phone: shanghai) == "07.03 19:00 PDT – 07.03 21:00")
-        #expect(L13LiveMap.when(row, phone: losAngeles) == "07.03 19:00 – 07.03 21:00")
+        #expect(L13LiveMap.whenText(row, phone: shanghai) == "07.03 19:00 PDT – 07.03 21:00")
+        #expect(L13LiveMap.whenText(row, phone: losAngeles) == "07.03 19:00 – 07.03 21:00")
         #expect(L13LiveMap.validUntil(row, phone: shanghai) == "2026-07-03 21:00:00 PDT")
     }
 }
@@ -214,8 +214,8 @@ private func placeOrder(zone: String? = "America/Los_Angeles", winter: Bool = tr
         let row = try placeOrder(zone: zone)
         let today = (L13LiveMap.short(L13LiveMap.eventTime("2026-12-12 08:40:00")) ?? "") + " – "
             + (L13LiveMap.short(L13LiveMap.eventTime("2026-12-12 10:00:00")) ?? "")
-        #expect(L13LiveMap.when(row, phone: shanghai) == today)
-        #expect(L13LiveMap.when(row, phone: losAngeles) == today)
+        #expect(L13LiveMap.whenText(row, phone: shanghai) == today)
+        #expect(L13LiveMap.whenText(row, phone: losAngeles) == today)
         #expect(L13LiveMap.validUntil(row, phone: losAngeles) == L13LiveMap.eventTime("2026-12-12 10:00:00"))
         #expect(PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == nil)
     }

@@ -571,7 +571,7 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        let when = Self.when(row, phone: phone)
+        let when = whenText(row, phone: phone)
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
@@ -623,13 +623,14 @@ enum L13LiveMap {
 
     /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone
     /// (`PlaceTimeLive`), else exactly as before.
-    static func when(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
+    static func whenText(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
         let place = row.placeTime
         let placeStart = PlaceTimeLive.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
         let placeEnd = PlaceTimeLive.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
         let start = placeStart.map { PlaceTimeLive.short($0) } ?? short(eventTime(row.startDate)) ?? ""
         let end = placeEnd.map { PlaceTimeLive.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
-        return start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        return when
     }
 
     /// 可玩至 / 权益有效至: `usableUntilUtc` at the place when the server sends its zone, else as before.
