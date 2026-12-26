@@ -67,6 +67,8 @@ import QuestifyCore
         case .archive:
             // Also asked by the ticket card, which draws its button only when there is something to read.
             guard runtime.storyArchive?.isEmpty == false else { return nil }
+            // A refused play has no run: only the server's own history counts then, not the phone's offline copy.
+            guard runtime.snapshot != nil || runtime.storyArchiveSource == .expired else { return nil }
             return AnyView(PlayLiveFinishArchivePage(model: runtime))
         case .record:
             guard let model = narrative(scope, topicID: runtime.snapshot?.result.topicID) else { return nil }

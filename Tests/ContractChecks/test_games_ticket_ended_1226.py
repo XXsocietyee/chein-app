@@ -26,6 +26,7 @@ class TicketEnded(unittest.TestCase):
     def test_an_empty_archive_has_no_page(self):
         archive = read(APP).split('case .archive:', 1)[1].split('case .record:', 1)[0]
         self.assertIn('guard runtime.storyArchive?.isEmpty == false else { return nil }', archive)
+        self.assertIn('guard runtime.snapshot != nil || runtime.storyArchiveSource == .expired else { return nil }', archive)
 
     def test_the_page_draws_the_chapters_too(self):
         page = read(APP).split('struct PlayLiveFinishArchivePage', 1)[1].split('extension L19GamesLive', 1)[0]
