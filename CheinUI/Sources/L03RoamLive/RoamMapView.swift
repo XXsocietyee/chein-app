@@ -187,12 +187,12 @@ struct RoamMapPage: View {
         }
     }
 
-    /// Live: the app's real map with the spots around, each opening its page. The drawing of the sample city stays for
+    /// Live: the app's real map with the spots around, each opening the pin sheet. The drawing of the sample city stays for
     /// previews and the review host.
     @ViewBuilder private var cityMap: some View {
         if isLive, let surface = L03WalkWire.map {
-            surface.walkMap(L03WalkMapScene(track: [], fix: nil, places: pinsOn ? livePins : [], free: largeText ? .card : .cityMap, recenter: recenter)) { id in
-                chrome.go(CheinLink.to("poi-detail"), params: ["id": id])
+            surface.walkMap(L03WalkMapScene(track: [], fix: nil, places: pinsOn ? livePins : [], free: largeText ? .card : .cityMap, recenter: recenter, names: true)) { id in
+                present(.pin(id))
             }
             .ignoresSafeArea()
             // The spots need the player's area: without the permission this would ask for it unasked.
@@ -221,6 +221,21 @@ struct RoamMapPage: View {
             .ignoresSafeArea()
             .dynamicTypeSize(...DynamicTypeSize.large)
         }
+    }
+
+    private func livePlace(_ id: String) -> L03LivePlace? {
+        guard case .loaded(let rows)? = livePlaces else { return nil }
+        return rows.first { $0.id == id }
+    }
+
+    /// The pin sheet's words: name, kind and address of the real place.
+    private func livePOI(_ place: L03LivePlace) -> L03POI {
+        L03POI(id: place.id, name: CheinCopy(zh: place.name, en: place.name), kind: place.isShop ? L03RoamMapLive.shop : L03Text.pins,
+               sub: CheinCopy(zh: place.address, en: place.address), tone: place.isShop ? .accent : .success, x: 0, y: 0, along: 0)
+    }
+
+    private func livePoint(_ place: L03LivePlace) -> CheinMapPoint? {
+        CheinMapPoint(latitude: place.latitude, longitude: place.longitude)
     }
 
     private var livePins: [L03WalkPlace] {
@@ -678,7 +693,11 @@ struct RoamMapPage: View {
     @ViewBuilder private func sheetBody(_ item: MapSheet) -> some View {
         switch item {
         case .pin(let id):
-            L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
+            if isLive {
+                if let place = livePlace(id) { L03RoamPinSheet(poi: livePOI(place), point: livePoint(place)) { popTop() } }
+            } else {
+                L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
+            }
         case .place(let id):
             placeSheet(L03Data.poi(id))
         case .list:

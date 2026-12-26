@@ -425,9 +425,11 @@ public struct L03WalkMapScene: Equatable, Sendable {
     public var fitsRoute: Bool
     /// Changes when 定位 was tapped: the map goes back to the player.
     public var recenter: Int
+    /// Names under the pins (the city map); the walk map keeps them off.
+    public var names: Bool
 
     public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], route: L03WalkRoute? = nil, free: L03MapFreeArea = .walk,
-                fitsRoute: Bool = false, recenter: Int = 0) {
+                fitsRoute: Bool = false, recenter: Int = 0, names: Bool = false) {
         self.track = track
         self.fix = fix
         self.places = places
@@ -435,6 +437,7 @@ public struct L03WalkMapScene: Equatable, Sendable {
         self.free = free
         self.fitsRoute = fitsRoute
         self.recenter = recenter
+        self.names = names
     }
 
     /// Something to frame: a line of two points, or a place.

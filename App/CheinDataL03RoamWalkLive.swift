@@ -620,7 +620,7 @@ private struct L03WalkRealMap: View {
                             Annotation(place.name, coordinate: Self.coordinate(point), anchor: .center) {
                                 L03WalkRealPin(place: place)
                             }
-                            .annotationTitles(.hidden)
+                            .annotationTitles(scene.names ? .automatic : .hidden)
                             .tag(place.id)
                         }
                     }
