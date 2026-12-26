@@ -482,7 +482,9 @@ struct StampCameraPage: View {
 
     @ViewBuilder
     private var controls: some View {
-        if liveFinder {
+        // Where the camera cannot be used (signed out, stamps closed) the finder says so and there is no shutter:
+        // a tap on it did nothing.
+        if liveFinder, blocked == nil {
             shutter
                 .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s)
                 .transition(.opacity)
