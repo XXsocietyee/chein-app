@@ -445550,13 +445550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can take it back on the finish page any time."
+            "value": "You can take it back any time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存后仍可在完局页随时撤回。"
+            "value": "保存后可随时撤回。"
           }
         }
       }
