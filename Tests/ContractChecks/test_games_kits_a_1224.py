@@ -206,7 +206,7 @@ class GamesKitsA(unittest.TestCase):
         self.assertIn('Label("playx.stop.cannotComplete", systemImage: "exclamationmark.triangle")', acc)
         self.assertIn('Button("playx.refresh", action: reload)', acc)
         self.assertIn('Button("mp.common.reload", action: reload)', kits_c)
-        self.assertEqual(kits_c.count("reload: nativeReload)"), 2)
+        self.assertEqual(kits_c.count("reload: nativeReload)"), 3)  # compare, mixer, accusation
         screen = (ROOT / "App/PlayKitScreen.swift").read_text(encoding="utf-8")
         self.assertIn("await model.refreshAuthoritative()", screen[screen.index("var nativeReload"):])
 
