@@ -552,6 +552,12 @@ import UIKit
         .cyThemePlay(themeLook)
     }
 
+    /// VoiceOver name of a picture: its caption, otherwise the chapter's name. Nil keeps the general name.
+    private func pictureName(_ caption: String?) -> String? {
+        [caption, chapterPosition?.name, chapter?.title].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+    }
+
     /// MP index.wxml:200 top bar 「{topicName} · {chapter.name}」 (the topic only when it differs from the chapter name);
     /// with neither known the page keeps 「章节故事」.
     private var readerTitle: String {
@@ -1129,7 +1135,9 @@ import UIKit
                 .cyLookLineEntrance(lineEntranceStyle, characters: text.count, revealed: lineRevealed(segment),
                                     speed: lineEntranceSpeed(segment))
         case .image(let url):
-            ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader) { image in zoomedImage = .init(image: image, alt: segment.alt) }
+            ChapterStoryArtwork(url: url, alt: segment.alt, reader: imageReader, name: pictureName(segment.alt)) { image in
+                zoomedImage = .init(image: image, alt: pictureName(segment.alt))
+            }
                 .id(mediaScope)
         case .audio(let url):
             let selectAudio = scopedAudioSelection()
@@ -1198,7 +1206,9 @@ import UIKit
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(Array(images.enumerated()), id: \.offset) { _, item in
                             VStack(alignment: .leading, spacing: 6) {
-                                ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader) { image in zoomedImage = .init(image: image, alt: item.line) }
+                                ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader, name: pictureName(item.line)) { image in
+                                    zoomedImage = .init(image: image, alt: pictureName(item.line))
+                                }
                                     .id(mediaScope)
                                     .frame(width: 200, height: 150)
                                 if let line = item.line, !line.isEmpty {
@@ -1572,6 +1582,8 @@ struct ChapterStoryZoomedImage: Identifiable {
     let url: String
     var alt: String? = nil
     let reader: (any RetainedPublicImageReading)?
+    /// Spoken name of the loaded picture; `alt` is the caption shown when it is missing.
+    var name: String? = nil
     var zoom: ((UIImage) -> Void)? = nil
     @State private var image: UIImage?
     @State private var loading = false
@@ -1601,7 +1613,7 @@ struct ChapterStoryZoomedImage: Identifiable {
             else if let image, loadedURL == url {
                 Button { zoom?(image) } label: { Image(uiImage: image).resizable().scaledToFit() }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(alt.map { Text(verbatim: $0) } ?? Text("chapterStory.artwork"))
+                    .accessibilityLabel(name.map { Text(verbatim: $0) } ?? Text("chapterStory.artwork"))
                     .accessibilityHint(Text("chapterStory.zoom.hint", tableName: "PlayFullStory"))
                     .accessibilityIdentifier("chapterStory.image")
             }
@@ -1646,6 +1658,8 @@ struct ChapterStoryZoomedImage: Identifiable {
                     return
                 }
                 loadedURL = captured.url; image = decoded
+            } catch RetainedImageFailure.disabled {
+                // The host is not approved: the plain placeholder stays, without a Retry that cannot work.
             } catch { if imageRequestID == requestID && captured == requestKey && !Task.isCancelled { failed = true } }
         }.onDisappear { imageRequestID = UUID(); image = nil; loadedURL = nil; loading = false; failed = false }
     }

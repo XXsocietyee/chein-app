@@ -23,6 +23,22 @@ class StoryPictures1226(unittest.TestCase):
         self.assertIn('narrativeImageReader: session.journeyNarrativeImageReader', host)
         self.assertIn('{ runtimeDependencies.journeyNarrativeImageReader }', session)
 
+    def test_the_release_reader_takes_the_play_picture_hosts_only(self):
+        lease = (ROOT / 'App/ReviewedPlayerWriteLeases.swift').read_text()
+        maker = lease.split('func storyPictureReader(', 1)[1].split('func sessionDependencies(', 1)[0]
+        self.assertIn('playConfiguration(context)?.artworkHosts, !hosts.isEmpty else { return nil }', maker)
+        self.assertIn('RetainedPublicImageReader(enabled: true, origins: Set(hosts.map { "https://" + $0 }))', maker)
+        self.assertEqual(lease.count('RetainedPublicImageReader('), 1)
+        self.assertIn('journeyNarrativeImageReader: storyPictureReader(context),', lease)
+
+    def test_a_refused_host_has_no_retry_and_a_bare_picture_has_the_chapter_name(self):
+        story = (ROOT / 'App/ChapterStoryView.swift').read_text()
+        refused = story.split('} catch RetainedImageFailure.disabled {', 1)[1].split('} catch {', 1)[0]
+        self.assertNotIn('failed = true', refused)
+        self.assertIn('[caption, chapterPosition?.name, chapter?.title]', story)
+        self.assertIn('name: pictureName(segment.alt))', story)
+        self.assertIn('name: pictureName(item.line))', story)
+
 
 if __name__ == '__main__':
     unittest.main()

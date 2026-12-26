@@ -4,7 +4,7 @@ The planning audit's root cause: the player services existed, but the Release co
 
 The shipped US build does not use a US-market deployment. `shippedComposition` pins a US build on the reviewed host to the China backend (`market: CN`, `https://www.chengyinhub.com/prod-api/`) and then calls `reviewedDeployment`. The CN and US columns below are that shared deployment. A literal `reviewedDeployment(market: US)` is not the release path; its player leases stay off.
 
-Counts on that shared deployment: **55 on**, **25 off by design**, **10 was off by mistake** (now on). The literal US-market deployment is one more off-by-design row, so the table's off-by-design total is **26**.
+Counts on that shared deployment: **56 on**, **24 off by design**, **10 was off by mistake** (now on). The literal US-market deployment is one more off-by-design row, so the table's off-by-design total is **25**.
 
 Money switches were not flipped. `PlayerLaunch.merchantCenterEnabled` stays `false` in Release. Security and account-deletion gates were not touched. Injected approvals still win. A deployment with `productionGatesEnabled == false` still issues none of the new reads.
 
@@ -90,7 +90,7 @@ Proof: `Tests/AppUnitTests/ReleasePlayerServiceAuditTests.swift`.
 | Account deletion source | off | off | off by design | Unchanged. `accountDeregistrationOriginalSource` stays nil. |
 | Password login | off | off | off by design | Unchanged. Verified capability stays `.domesticChinaPhone` only. |
 | Journey reads | off | off | off by design | Unchanged. Story-flow theme stays paused. |
-| Journey narrative images | off | off | off by design | Unchanged. |
+| Journey narrative images | on | on | on | Changed 2026-12-26 by owner decision (#1372): the mini-program shows these pictures, and a page that always says 插图暂不可用 is not finished. Play picture hosts only; no sign-in data is sent. |
 | Native platform acceptance | off | off | off by design | Unchanged. Legal review and the https privacy URL are still required. |
 | Walking navigation | off | off | off by design | Unchanged. No verified MapKit regions are invented. |
 | Personal location share | off | off | off by design | Unchanged. `installReviewedPersonalLocationShareApprovals` has no production caller. |
@@ -119,7 +119,7 @@ None of these was off by mistake. Merchant center, money, security, and account 
 
 ## Left off on purpose
 
-Merchant center (Release flag), merchant operations and merchant coupon management for a player, order payment approvals, external checkout, self-play payment, bank withdrawal, signup payment, workshop paid install, workshop purchased packages, bundle approvals, virtual-goods and other money switches, account deletion, password login and the other security gates, journey reads and journey images, native platform acceptance, walking navigation, personal location share, project topic image, nearby merchant location, private home, owner refund except where its existing money switch is already on, the city board (empty region), own-media status writes, owner-draft save/delete, and shop NPC reply playback.
+Merchant center (Release flag), merchant operations and merchant coupon management for a player, order payment approvals, external checkout, self-play payment, bank withdrawal, signup payment, workshop paid install, workshop purchased packages, bundle approvals, virtual-goods and other money switches, account deletion, password login and the other security gates, journey reads, native platform acceptance, walking navigation, personal location share, project topic image, nearby merchant location, private home, owner refund except where its existing money switch is already on, the city board (empty region), own-media status writes, owner-draft save/delete, and shop NPC reply playback.
 
 ## Gates
 
