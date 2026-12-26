@@ -113,3 +113,14 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(CheinBadgePin.path(code: "", locked: false) == nil)
     #expect(L05AlbBadgeArt.pin(medal(.achievement, code: "ROAM_POI_12")) == CheinBadgePin.file("citylit", locked: false))
 }
+
+/// Back on a page with an answer it keeps what is shown while it reads again; a fault or the sign-in starts afresh.
+@Test func anAlbumPageKeepsItsPlaceOnReturn() {
+    for state in ["normal", "empty", "filtered", "filtered-empty", "gathered"] {
+        #expect(L05AlbRead.keeps(state, read: true))
+        #expect(L05AlbRead.keeps(state, read: false) == false)
+    }
+    for state in ["loading", "error", "signed-out", "partial", "no-permission"] {
+        #expect(L05AlbRead.keeps(state, read: true) == false)
+    }
+}

@@ -73,9 +73,23 @@ struct ObjectCardsPage: View {
             }
         }
         .l05Toast($toast)
-        .task { await load() }
+        .task { await load(refreshing: L05AlbRead.keeps(state, read: liveObjects != nil)) }
+        // The saved sign-in came back after the page opened, or another account signed in.
+        .onChange(of: accountEpoch) { _, _ in
+            forget()
+            Task { await load() }
+        }
         .onAppear { showRenameFault() }
         .onChange(of: state) { _, _ in showRenameFault() }
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
+
+    /// Nothing of the account that left stays on the pile or in the sheets.
+    private func forget() {
+        sheet = nil
+        liveObjects = nil
+        L05JourneyLiveCache.objects = []
     }
 
     private var renameFault: CheinCopy? {
@@ -101,13 +115,16 @@ struct ObjectCardsPage: View {
     private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
+            forget()
             state = "signed-out"
             return
         }
         let filter = liveFilter
         if !refreshing { state = "loading" }
+        let epoch = accountEpoch
         let result = await data.l05Objects(category: filter)
-        guard filter == liveFilter else { return }
+        // Another category, left while reading (the page reads again when it comes back), or the account before.
+        guard filter == liveFilter, epoch == accountEpoch, !Task.isCancelled else { return }
         switch result {
         case .loaded(let value):
             let cards = value.objects.enumerated().map { L05JourneyLive.object($0.element, index: $0.offset) }

@@ -39,7 +39,22 @@ struct BadgeWallPage: View {
                 }
             }
         }
-        .task { await load() }
+        .task { await load(refreshing: L05AlbRead.keeps(state, read: live != nil)) }
+        // The saved sign-in came back after the page opened, or another account signed in.
+        .onChange(of: accountEpoch) { _, _ in
+            forget()
+            Task { await load() }
+        }
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
+
+    /// Nothing of the account that left stays on the wall, in the sheet or for the 3D page.
+    private func forget() {
+        badge = nil
+        live = nil
+        L05AlbBadgeArt.show([])
+        L05JourneyLiveCache.badges = []
     }
 
     /// Live read: signed out → `signed-out`; identities without medals → `partial`; nothing → `empty`.
@@ -47,11 +62,16 @@ struct BadgeWallPage: View {
     private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
+            forget()
             state = "signed-out"
             return
         }
         if !refreshing { state = "loading" }
-        switch await data.l05Badges() {
+        let epoch = accountEpoch
+        let answer = await data.l05Badges()
+        // Left while reading (the page reads again when it comes back), or the answer of the account before.
+        guard epoch == accountEpoch, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let wall):
             let badges = wall.badges.map { L05JourneyLive.badge($0) }
             L05AlbBadgeArt.show(wall.badges)

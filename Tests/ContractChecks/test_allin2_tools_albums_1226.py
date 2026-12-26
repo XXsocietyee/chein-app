@@ -9,6 +9,10 @@ def read(name: str) -> str:
     return (SOURCES / name).read_text(encoding="utf-8")
 
 
+def read_page(name: str) -> str:
+    return read(f"L05Journey/{name}.swift")
+
+
 def part(text: str, start: str, end: str) -> str:
     begin = text.index(start)
     return text[begin:text.index(end, begin)]
@@ -47,6 +51,18 @@ class RoamTools(unittest.TestCase):
         self.assertIn(".accessibilityValue(Text(label(selection)))", wheel)
         memory = part(self.page, "private func memory(", "private func yearsLabel(")
         self.assertIn('Text("\\(L04Copy.viewRoute.text(lang)), \\(title.text(lang))")', memory)
+
+
+class AlbumReads(unittest.TestCase):
+    def test_the_wall_and_the_pile_follow_the_account(self) -> None:
+        for name, read in (("AlbumBadges", "await data.l05Badges()"), ("AlbumObjects", "await data.l05Objects(category: filter)")):
+            with self.subTest(name):
+                page = read_page(name)
+                self.assertIn(".onChange(of: accountEpoch) { _, _ in\n            forget()\n            Task { await load() }", page)
+                after = page.split(read, 1)[1]
+                fence = after.index("epoch == accountEpoch, !Task.isCancelled else { return }")
+                self.assertLess(fence, after.index("case .loaded("))
+                self.assertIn("load(refreshing: L05AlbRead.keeps(state, read:", page)
 
 
 if __name__ == "__main__":

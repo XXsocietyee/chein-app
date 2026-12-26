@@ -85,6 +85,12 @@ enum L05AlbRead {
     static func shown(_ state: String, live: Bool, read: Bool) -> String {
         live && !read && state == "normal" ? "loading" : state
     }
+
+    /// Back on a page that has shown its answer (from the 3D badge, or from another tab) it reads again behind what is
+    /// shown, so the player keeps the place in the list. Every other state starts from the skeleton.
+    static func keeps(_ state: String, read: Bool) -> Bool {
+        read && ["normal", "empty", "filtered", "filtered-empty", "gathered"].contains(state)
+    }
 }
 
 /// The album's three segments: a 34 pt track (2 pt inset, 10 pt corners), a 30 pt thumb in `CheinColor.strong`,
