@@ -384,9 +384,11 @@ struct SignedInDevicesScreen: View {
             phase = .unavailable
             #endif
         case .live(let data):
-            guard data.isSignedIn else { phase = .signedOut; return }
-            if first && devices.isEmpty { phase = .loading }
-            apply(await data.devicesList())
+            guard data.isSignedIn else { forget(); return }
+            if devices.isEmpty { phase = .loading }
+            let read = await data.devicesList()
+            guard !Task.isCancelled else { return }
+            apply(read)
         }
     }
 
@@ -420,7 +422,7 @@ struct SignedInDevicesScreen: View {
                 // No entry for this phone (an empty list included): couldn't load, with 重试.
                 if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }
             case .signedOut:
-                phase = .signedOut
+                forget()
             case .unavailable:
                 phase = .unavailable
             case .rateLimited:
@@ -430,6 +432,13 @@ struct SignedInDevicesScreen: View {
                 if devices.isEmpty { phase = .failed } else { setLine(C("列表未更新", "List not updated"), error: true) }
             }
         }
+    }
+
+    /// Signed out: the rows of that account go, so the next one starts from its own list.
+    private func forget() {
+        devices = []
+        setLine(nil, error: false)
+        phase = .signedOut
     }
 
     private func setLine(_ copy: CheinCopy?, error: Bool) {
@@ -469,7 +478,7 @@ struct SignedInDevicesScreen: View {
             let outcome = await SignedInDevicesModel.revokeEach(row.deviceIDs) { id in await data.devicesRevoke(deviceID: id) }
             remove(outcome.ended)
             if let stopped = outcome.stopped {
-                if stopped == .signedOut { phase = .signedOut; return }
+                if stopped == .signedOut { forget(); return }
                 hub.pulse(.warning)
                 withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
                     setLine(SignedInDevicesModel.leftLine(outcome.left, because: stopped), error: stopped != .rateLimited)
@@ -480,7 +489,7 @@ struct SignedInDevicesScreen: View {
             return
         }
         guard let id = row.deviceIDs.first else { return }
-        handle(await data.devicesRevoke(deviceID: id), ids: row.deviceIDs)
+        await handle(await data.devicesRevoke(deviceID: id), ids: row.deviceIDs, data: data)
     }
 
     private func signOutOthers() async {
@@ -495,25 +504,33 @@ struct SignedInDevicesScreen: View {
         busy.insert(Self.othersKey)
         defer { busy.remove(Self.othersKey) }
         setLine(nil, error: false)
-        handle(await data.devicesRevokeOthers(), ids: ids)
+        await handle(await data.devicesRevokeOthers(), ids: ids, data: data)
     }
 
-    private func handle(_ result: SignedInDevicesRevoke, ids: [String]) {
+    private func handle(_ result: SignedInDevicesRevoke, ids: [String], data: SignedInDevicesData) async {
         switch result {
         case .revoked:
             hub.pulse(.success)
             remove(ids)
         case .notFound:
             // Already gone on the server: read the list again, no error.
-            Task { await load(first: false) }
+            await load(first: false)
         case .rateLimited:
             hub.pulse(.warning)
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) { setLine(Self.rateLine, error: false) }
         case .signedOut:
-            phase = .signedOut
+            forget()
         case .unavailable:
             phase = .unavailable
         case .failed:
+            // The answer may only have been lost: 退出失败 stands only while the server still lists the device.
+            if case .loaded(let list) = await data.devicesList(), SignedInDevicesModel.isUsable(list) {
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) { devices = list }
+                if !list.contains(where: { ids.contains($0.id) }) {
+                    hub.pulse(.success)
+                    return
+                }
+            }
             hub.pulse(.error)
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
                 setLine(C("退出失败", "Sign-out failed"), error: true)

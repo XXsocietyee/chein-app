@@ -198,5 +198,19 @@ class ConsentRecordPage(unittest.TestCase):
         self.assertLess(footer.index("if moreFailed, next != nil {"), footer.index("正在加载更早的记录"))
 
 
+class SignedInDevicesPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "SignedInDevicesScreen.swift")
+
+    def test_signed_out_drops_the_rows(self):
+        self.assertIn("devices = []", func_body(self.page, "private func forget()"))
+        self.assertEqual(self.page.count("phase = .signedOut"), 2)  # forget() and the sample state
+
+    def test_sign_out_failed_only_while_the_device_is_still_listed(self):
+        body = func_body(self.page, "private func handle(")
+        failed = body[body.index("case .failed:"):]
+        self.assertLess(failed.index("await data.devicesList()"), failed.index('C("退出失败"'))
+
+
 if __name__ == "__main__":
     unittest.main()
