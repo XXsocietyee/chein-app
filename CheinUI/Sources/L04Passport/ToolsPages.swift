@@ -1855,22 +1855,26 @@ struct ExportPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs / 2)
                 } else {
-                    progressCard
-                    if mode == "no-records" {
-                        Text(L04Copy.noRecordsRange.text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .l04Wrap(.center)
-                            .frame(maxWidth: .infinity)
+                    // `.§card`: the blocks of a prepared export are 12 pt apart.
+                    VStack(alignment: .leading, spacing: CheinRadius.s) {
+                        progressCard
+                        if mode == "no-records" {
+                            Text(L04Copy.noRecordsRange.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .l04Wrap(.center)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, CheinRadius.xs)
+                        }
+                        if mode == "incomplete" {
+                            L04Banner(text: L04Copy.exportUnfinished)
+                        }
+                        if mode == "ready" {
+                            fileCard
+                                .transition(.scale(scale: 0.96).combined(with: .opacity))
+                        }
+                        actions
                     }
-                    if mode == "incomplete" {
-                        L04Banner(text: L04Copy.exportUnfinished)
-                    }
-                    if mode == "ready" {
-                        fileCard
-                            .transition(.scale(scale: 0.96).combined(with: .opacity))
-                    }
-                    actions
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -1909,7 +1913,7 @@ struct ExportPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.xs) {
+            HStack(spacing: 10) {
                 ForEach(ranges.indices, id: \.self) { index in
                     L04Chip(title: ranges[index].0.text(lang), isOn: range == index) {
                         range = index
@@ -1923,24 +1927,28 @@ struct ExportPage: View {
     }
 
     private var progressCard: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: 0) {
             let figures = L04Pair.layout(typeSize, alignment: .firstTextBaseline)
             figures {
                 Text("\(percent)%")
-                    .font(L04Font(.largeTitle, weight: .black, italic: true))
+                    .font(.cheinNumber(44, relativeTo: .largeTitle, weight: .black).italic())
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(percent)
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Text(readLabel(read, total).text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap(.trailing)
                     .contentTransition(.numericText(value: Double(read)))
             }
             // .§tbar: a 6 pt track, the fill slides with the spring.
-            L04Bar(fraction: CGFloat(percent) / 100, height: CheinRadius.xs * 0.75)
+            L04Bar(fraction: CGFloat(percent) / 100, height: 6)
                 .animation(CheinMotion.push, value: read)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -1956,13 +1964,13 @@ struct ExportPage: View {
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
                 // One character of the largest text is wider than the tile: there it takes the width it needs.
-                .frame(width: typeSize.isAccessibilitySize ? nil : CheinSpace.cta - CheinRadius.xs)
-                .frame(minHeight: CheinSpace.fieldHeight)
+                .frame(width: typeSize.isAccessibilitySize ? nil : 46)
+                .frame(minHeight: 54)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(fileTitle(range).text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
                 Text(jsonlLabel(total).text(lang))
@@ -1979,7 +1987,7 @@ struct ExportPage: View {
     }
 
     @ViewBuilder private var actions: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: CheinRadius.xs) {
             if mode == "ready", let url = liveFile?.url {
                 ShareLink(item: url) {
                     Text(L04Copy.share.text(lang))
@@ -2010,10 +2018,10 @@ struct ExportPage: View {
                 }
             } else if mode == "reading" {
                 Text(L04Copy.nextChunk.text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .frame(maxWidth: .infinity)
             } else if mode == "prepared" {
                 CheinButton(L04Copy.startReading.text(lang)) {
                     if liveData == nil { read = 64 }
@@ -2365,7 +2373,7 @@ struct L04SpinButton: View {
             L04Hit(haptic: .medium) { run() } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Text(title.text(lang))
-                        .font(.chein(compact ? .footnote : .body, weight: .semibold))
+                        .font(.chein(.body, weight: .semibold))
                         .l04Wrap(.center)
                     if waits {
                         ProgressView()

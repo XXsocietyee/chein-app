@@ -73,6 +73,14 @@ class PassportHTML1226(unittest.TestCase):
         self.assertEqual(page.count("L04RangeRow(title:"), 2)
         self.assertIn(".cheinNumber(56, relativeTo: .largeTitle, weight: .black).italic()", part(page, "private func detail(", "private var form"))
 
+    def test_export_and_city_code_follow_the_html(self):
+        tools = read("ToolsPages.swift")
+        card = part(tools, "private var progressCard", "private var fileCard")
+        self.assertIn(".cheinNumber(44, relativeTo: .largeTitle, weight: .black).italic()", card)
+        code = part(read("L04CityCodeData.swift"), "struct CityCodeLivePage: View", "struct L04CityCodeQR")
+        self.assertIn("title: L04Copy.loginToView, detail: L04Copy.loginSync", code)
+        self.assertLess(code.index("if !failed {"), code.index("L04Copy.showMerchant"))
+
 
 if __name__ == "__main__":
     unittest.main()

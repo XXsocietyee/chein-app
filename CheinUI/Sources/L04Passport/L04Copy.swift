@@ -275,7 +275,6 @@ enum L04Copy {
     static let network = c("网络异常，请稍后重试", "Network error. Please try again later.")
     static let refreshNow = c("立即刷新", "Refresh now")
     static let codeRefreshed = c("已刷新核销码", "Redemption code refreshed")
-    static let loginCode = c("登录后出示核销码领券", "Sign in and show your redemption code to claim the coupon")
     static let codeWontOpen = c("这个核销码打不开", "This redemption code can't be opened")
     static func refreshIn(_ seconds: Int) -> CheinCopy {
         c("\(seconds)s 后自动刷新", "\(seconds)s until refresh")
