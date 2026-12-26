@@ -95,10 +95,120 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 memberFirst: profile.prioritySignupEnabled, quota: profile.memberReservedQuota,
                 needsReview: club.joinPolicy == 1, joinPolicySupported: club.joinPolicySupported,
                 owner: club.isOwner, admin: club.viewerIsAdmin && !club.isOwner,
-                canDissolve: canDissolve, canUpload: canUpload
+                canDissolve: canDissolve, canUpload: canUpload,
+                openSettings: openSettings(profile: profile, clubID: id)
             ))
         } catch {
             return .failed(message: Self.operationsFailure(error))
+        }
+    }
+
+    // MARK: club-edit 开放设置 / 入会欢迎语 (as ClubDetailOpenSettingsSection and ClubWelcomeNoteEditor did)
+
+    /// A China reviewed host that takes player writes, with every path admitted. The US build has no such host.
+    private func chinaWrites(_ paths: [String]) -> Bool {
+        guard let session, L15SettingsLive.clubHostingOpen(session) else { return false }
+        return paths.allSatisfy { (path: String) -> Bool in ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path) }
+    }
+
+    private static func setting(_ value: L08OpenSetting) -> ClubOpenSetting {
+        switch value {
+        case .publicVisible: return .publicVisible
+        case .memberPost: return .memberPostAllowed
+        }
+    }
+
+    /// The owner's switches and note from one operations profile.
+    private func openSettings(profile: ClubOperationsProfile, clubID: Int) -> L08OpenSettings {
+        guard let session, profile.club.isOwner else { return L08OpenSettings() }
+        let access = session.clubOperationsAccess
+        let switchPaths: [String] = [ClubOpenSetting.publicVisible.path, ClubOpenSetting.memberPostAllowed.path]
+        let switches: Bool = access.writeAvailability != .unverified && chinaWrites(switchPaths)
+        var noteWritable = false
+        var notePending = false
+        if let identity = access.identity, let service = access.welcomeNote, chinaWrites([ClubWelcomeNoteService.path]) {
+            notePending = service.pending(clubID: clubID, identity: identity)
+            noteWritable = !notePending && service.available(identity: identity)
+        }
+        return L08OpenSettings(publicVisible: profile.publicVisible, memberPost: profile.memberPostAllowed,
+                               switchesWritable: switches, welcomeNote: profile.club.welcomeNote,
+                               noteWritable: noteWritable, notePending: notePending)
+    }
+
+    func openSettings(clubID: String) async -> CheinLoad<L08OpenSettings> {
+        guard let session else { return .failed(message: "club.ops.readFailed") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        let access = session.clubOperationsAccess
+        guard access.identity != nil, access.isConfigured else { return .failed(message: "club.ops.readFailed") }
+        do {
+            let snapshot: ClubOperationsSnapshot = try await access.snapshot(target: .club(id))
+            guard snapshot.target == .club(id), let profile = snapshot.profile, profile.club.id == id else {
+                return .failed(message: "club.ops.readFailed")
+            }
+            return .loaded(openSettings(profile: profile, clubID: id))
+        } catch {
+            return .failed(message: Self.operationsFailure(error))
+        }
+    }
+
+    func saveOpenSetting(clubID: String, setting: L08OpenSetting, on: Bool, previous: Bool) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0, on != previous else { return .notSent(message: nil) }
+        let core: ClubOpenSetting = Self.setting(setting)
+        let coordinator: ClubOperationsCoordinator = session.clubOperationsCoordinator
+        guard let identity = coordinator.identity else { return .signedOut }
+        guard coordinator.writeAvailability != .unverified, chinaWrites([core.path]) else { return .notSent(message: nil) }
+        let target: ClubOperationsTarget = .club(id)
+        let review: ClubOperationsReview
+        do {
+            review = try await coordinator.prepare(.openSetting(core, enabled: on, previous: previous), target: target,
+                                                   expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubOperationsBlock {
+            switch block {
+            case .signedOut: return .signedOut
+            case .pending: return .unknown(message: nil)
+            case .forbidden: return .rejected(message: nil)
+            default: return .notSent(message: nil)
+            }
+        } catch {
+            return .notSent(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged:
+            // The profile save keeps its snapshot: its review re-reads the club and compares profile fields only.
+            return .done
+        case .rejected(let failure):
+            return failure.isUnauthorized ? .signedOut : .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
+
+    func saveWelcomeNote(clubID: String, note: String, previous: String?) async -> L08NoteResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0 else { return .notSent }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity else { return .signedOut }
+        guard let service = access.welcomeNote, chinaWrites([ClubWelcomeNoteService.path]) else { return .notSent }
+        do {
+            let saved: String = try await service.save(clubID: id, note: note, previous: previous, identity: identity, access: access,
+                                                       ownerCurrent: { [weak self] in self?.session?.clubOperationsAccess.identity == identity })
+            return .saved(saved)
+        } catch let failure as ClubWelcomeNoteFailure {
+            switch failure {
+            case .revoked: return .signedOut
+            case .rejected: return .rejected
+            case .unknown, .locked: return .unknown
+            default: return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
+            }
+        } catch {
+            return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
         }
     }
 

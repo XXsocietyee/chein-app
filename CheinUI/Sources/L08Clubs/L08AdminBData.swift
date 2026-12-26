@@ -33,10 +33,13 @@ public struct L08EditProfile: Sendable, Equatable {
     public let canDissolve: Bool
     /// Logo / cover uploads are available on this account (album permission and the upload grant).
     public let canUpload: Bool
+    /// 开放设置 the server sent; nil when it sent none (the switch is left out, never shown as off).
+    public let openSettings: L08OpenSettings
 
     public init(clubID: String, name: String, city: String, keywords: String, style: String, intro: String, clubType: String,
                 prefs: [String], logoURL: String, coverURL: String, memberFirst: Bool, quota: Int, needsReview: Bool,
-                joinPolicySupported: Bool, owner: Bool, admin: Bool, canDissolve: Bool, canUpload: Bool) {
+                joinPolicySupported: Bool, owner: Bool, admin: Bool, canDissolve: Bool, canUpload: Bool,
+                openSettings: L08OpenSettings = L08OpenSettings()) {
         self.clubID = clubID
         self.name = name
         self.city = city
@@ -55,6 +58,150 @@ public struct L08EditProfile: Sendable, Equatable {
         self.admin = admin
         self.canDissolve = canDissolve
         self.canUpload = canUpload
+        self.openSettings = openSettings
+    }
+}
+
+// MARK: club-edit 开放设置 (owner)
+
+/// The owner's switches on club-edit (`api/club/open-settings/public-visible`, `/member-post`).
+public enum L08OpenSetting: String, Sendable, Equatable, CaseIterable {
+    case publicVisible
+    case memberPost
+}
+
+/// The club's 开放设置 and 入会欢迎语 as one read. Nil values were not sent: their rows are left out.
+public struct L08OpenSettings: Sendable, Equatable {
+    public let publicVisible: Bool?
+    public let memberPost: Bool?
+    /// The owner may change the switches here (owner, China host, writes approved).
+    public let switchesWritable: Bool
+    /// `welcomeNote` exactly as read (nil or "" when the club has none); sent back as the save's `previous`.
+    public let welcomeNote: String?
+    /// The owner may write the welcome note here (its own approval).
+    public let noteWritable: Bool
+    /// An earlier welcome-note save has no answer yet: the note is read-only until it settles.
+    public let notePending: Bool
+
+    public init(publicVisible: Bool? = nil, memberPost: Bool? = nil, switchesWritable: Bool = false, welcomeNote: String? = nil,
+                noteWritable: Bool = false, notePending: Bool = false) {
+        self.publicVisible = publicVisible
+        self.memberPost = memberPost
+        self.switchesWritable = switchesWritable
+        self.welcomeNote = welcomeNote
+        self.noteWritable = noteWritable
+        self.notePending = notePending
+    }
+
+    public func value(_ setting: L08OpenSetting) -> Bool? {
+        switch setting {
+        case .publicVisible: return publicVisible
+        case .memberPost: return memberPost
+        }
+    }
+
+    /// The switches the page shows: only those the server sent, and only while the owner may change them.
+    public var shownSwitches: [L08OpenSetting] {
+        guard switchesWritable else { return [] }
+        return L08OpenSetting.allCases.filter { (setting: L08OpenSetting) -> Bool in value(setting) != nil }
+    }
+
+    /// The welcome-note row is shown while the owner may write it (or a save is waiting for its answer).
+    public var showsNote: Bool { noteWritable || notePending }
+
+    /// The same read with one switch confirmed by the server.
+    public func setting(_ setting: L08OpenSetting, to on: Bool) -> L08OpenSettings {
+        L08OpenSettings(publicVisible: setting == .publicVisible ? on : publicVisible, memberPost: setting == .memberPost ? on : memberPost,
+                        switchesWritable: switchesWritable, welcomeNote: welcomeNote, noteWritable: noteWritable, notePending: notePending)
+    }
+
+    /// The same read with the note the server read back after a save.
+    public func note(_ saved: String) -> L08OpenSettings {
+        L08OpenSettings(publicVisible: publicVisible, memberPost: memberPost, switchesWritable: switchesWritable, welcomeNote: saved,
+                        noteWritable: noteWritable, notePending: false)
+    }
+
+    /// The server counts code points after trimming: at most 200.
+    public static let noteLimit = 200
+
+    public static func noteFits(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count <= noteLimit
+    }
+
+    /// A save would clear a note the club has.
+    public func clears(_ draft: String) -> Bool {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && shownNote != nil
+    }
+
+    /// The draft differs from the note as read (both trimmed).
+    public func noteChanged(_ draft: String) -> Bool {
+        draft.trimmingCharacters(in: .whitespacesAndNewlines) != (welcomeNote ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The note to show; nil when the club has none.
+    public var shownNote: String? {
+        let text: String = (welcomeNote ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+}
+
+/// 入会欢迎语 save. `saved` carries the text the server read back.
+public enum L08NoteResult: Sendable, Equatable {
+    case saved(String)
+    case signedOut
+    case rejected
+    case notSent
+    /// It may have been saved: the row is read again, nothing is sent again.
+    case unknown
+}
+
+/// 去重试退款 on a deposit blocker (`api/coop/deposit/refund/retry`).
+public enum L08RefundRetryResult: Sendable, Equatable {
+    case sent
+    case signedOut
+    case rejected(message: String?)
+    case notSent
+    case unknown
+}
+
+// MARK: club-create pictures
+
+/// What club-create may upload: nil fields are not offered.
+public struct L08CreatePictures: Sendable, Equatable {
+    public let cover: Bool
+    public let logo: Bool
+
+    public init(cover: Bool, logo: Bool) {
+        self.cover = cover
+        self.logo = logo
+    }
+}
+
+// MARK: club-apply 资质 / 案例图
+
+public enum L08CertUploadResult: Sendable, Equatable {
+    case uploaded(url: String)
+    case signedOut
+    /// The server refused this photo (its sentence when it sent one).
+    case rejected(message: String?)
+    /// Unreadable photo or no answer: nothing is attached, the tile offers 重试.
+    case failed
+}
+
+/// Rules of the 9 credential / case photos sent as `certImages`.
+public enum L08CertRules {
+    public static let maximum = 9
+
+    /// How many more photos may be picked.
+    public static func remaining(_ count: Int) -> Int { max(0, maximum - count) }
+
+    /// The uploaded URLs in order, joined as the server takes them; photos still uploading or failed are left out.
+    public static func joined(_ urls: [String?]) -> String {
+        urls.compactMap { (url: String?) -> String? in
+            guard let url else { return nil }
+            let trimmed: String = url.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }.prefix(maximum).joined(separator: ",")
     }
 }
 
@@ -114,12 +261,20 @@ public struct L08DissolveBlocker: Sendable, Equatable, Identifiable {
     public let detail: String
     /// `true` for a settlement (去处理), `false` for a deposit / sign-up refund (去退款).
     public let settlement: Bool
+    /// A deposit whose refund can be tried again here (`inviteId` sent, refunds open in this build).
+    public let refundInviteID: String?
 
-    public init(id: String, title: String, detail: String, settlement: Bool) {
+    public init(id: String, title: String, detail: String, settlement: Bool, refundInviteID: String? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.settlement = settlement
+        self.refundInviteID = refundInviteID
+    }
+
+    /// Where 去处理 / 去退款 leads: a settlement to the settlement page when the app has it, the rest to the workbench.
+    public func handlePage(settlementOpens: Bool) -> String {
+        settlement && settlementOpens ? "club-settlement" : "club-workbench"
     }
 }
 
@@ -227,6 +382,52 @@ public protocol L08ClubAdminData: AnyObject {
     func codeSessions(clubID: String?, topicID: String) async -> CheinLoad<[L08CodeSession]>
     /// `api/verify/groupcode/issue` through the governance coordinator. `topicID` nil: opened by a session link.
     func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult
+
+    // club-edit 开放设置 / 入会欢迎语 (owner)
+    /// One switch through `ClubOperationsCoordinator` (`.openSetting`). `.done` only after the server confirmed.
+    func saveOpenSetting(clubID: String, setting: L08OpenSetting, on: Bool, previous: Bool) async -> L08WriteResult
+    /// Re-reads only the switches and the note (after an unclear answer), without rebuilding the form.
+    func openSettings(clubID: String) async -> CheinLoad<L08OpenSettings>
+    /// `api/club/open-settings/welcome-note`; `previous` is the note as read.
+    func saveWelcomeNote(clubID: String, note: String, previous: String?) async -> L08NoteResult
+
+    // club-edit 解散前待处理
+    /// `api/coop/deposit/refund/retry` for a deposit blocker that offers it.
+    func retryDepositRefund(clubID: String, inviteID: String) async -> L08RefundRetryResult
+
+    // club-create pictures
+    /// Nil when this account and build cannot upload a cover or logo while creating.
+    func createPictures() async -> L08CreatePictures?
+    func uploadCreateImage(field: L08ImageField, image: Data) async -> L08ImageUploadResult
+    /// Drops the uploaded pictures (the field was cleared or the page left).
+    func discardCreateImages()
+    /// `api/club/create` with the uploaded pictures; nil when no picture is staged (the page sends its usual create).
+    func createClubWithPictures(_ form: L08ClubDraft) async -> L08CreateResult?
+
+    // club-apply 资质 / 案例图
+    /// False hides the photo grid (no upload on this account or build).
+    var offersHostCertPhotos: Bool { get }
+    func uploadHostCert(image: Data) async -> L08CertUploadResult
+    /// `api/club/become-leader` with `certImages`.
+    func applyHost(_ application: L08HostApplication, certImages: String) async -> L08HostApplyResult
+    /// 查看结果 for an application sent with `certImages`.
+    func checkHostApply(_ application: L08HostApplication, certImages: String) async -> Bool
+}
+
+/// Providers without these functions (previews, tests) hide them.
+public extension L08ClubAdminData {
+    func saveOpenSetting(clubID: String, setting: L08OpenSetting, on: Bool, previous: Bool) async -> L08WriteResult { .notSent(message: nil) }
+    func openSettings(clubID: String) async -> CheinLoad<L08OpenSettings> { .failed(message: L08LiveFail.unavailable) }
+    func saveWelcomeNote(clubID: String, note: String, previous: String?) async -> L08NoteResult { .notSent }
+    func retryDepositRefund(clubID: String, inviteID: String) async -> L08RefundRetryResult { .notSent }
+    func createPictures() async -> L08CreatePictures? { nil }
+    func uploadCreateImage(field: L08ImageField, image: Data) async -> L08ImageUploadResult { .notSent }
+    func discardCreateImages() {}
+    func createClubWithPictures(_ form: L08ClubDraft) async -> L08CreateResult? { nil }
+    var offersHostCertPhotos: Bool { false }
+    func uploadHostCert(image: Data) async -> L08CertUploadResult { .failed }
+    func applyHost(_ application: L08HostApplication, certImages: String) async -> L08HostApplyResult { .notSent(message: nil) }
+    func checkHostApply(_ application: L08HostApplication, certImages: String) async -> Bool { false }
 }
 
 extension L08Clubs {

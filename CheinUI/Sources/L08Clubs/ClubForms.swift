@@ -2798,12 +2798,26 @@ struct ClubEditPage: View {
     @State private var blockersFailed = false
     /// forms-1219g f-empty: the media tiles show their empty ＋ instead of the default club art.
     @State private var blankMedia = false
+    /// Live 开放设置 / 入会欢迎语 as last read or confirmed by the server.
+    @State private var openSettings: L08OpenSettings
+    /// The switch being saved and the value it shows until the answer (it goes back on a failed save).
+    @State private var settingBusy: L08OpenSetting?
+    @State private var settingDraft: [L08OpenSetting: Bool] = [:]
+    /// An unclear answer is being read again / that read failed (the switches wait for 重新读取).
+    @State private var settingsReading = false
+    @State private var settingsStale = false
+    @State private var noteEditing = false
+    @State private var noteDraft = ""
+    @State private var noteSaving = false
+    @State private var noteClearAsk = false
+    @State private var noteError: CheinCopy?
     @FocusState private var nameFocused: Bool
 
     init(state: String, live: L08EditLive? = nil, onReload: (() -> Void)? = nil) {
         self.state = state
         self.live = live
         self.onReload = onReload
+        _openSettings = State(initialValue: live?.profile.openSettings ?? L08OpenSettings())
         let club = L08Data.bund
         if let profile = live?.profile {
             _name = State(initialValue: profile.name)
@@ -3017,6 +3031,10 @@ struct ClubEditPage: View {
             saving = false
             dissolving = false
             checking = false
+            settingBusy = nil
+            settingDraft = [:]
+            settingsReading = false
+            noteSaving = false
         }
         .l08Pop($pop)
         // Invalidate the pending save before the discard dialog animates out.
@@ -3138,6 +3156,9 @@ struct ClubEditPage: View {
                 ? "\(currentOperations.text(lang)) · \(CheinCopy(zh: "仅主理人可设置", en: "Only the host can set this").text(lang))"
                 : currentOperations.text(lang))
         }
+        if live != nil {
+            openSettingsSection
+        }
         // Live: dissolve is owner-only and needs the governance context (ClubEditDissolveAccess).
         if live == nil || live?.profile.canDissolve == true {
             CheinCapsuleButton(CheinCopy(zh: "解散俱乐部", en: "Disband club").text(lang), kind: .destructive, haptic: .light, action: askDissolve)
@@ -3153,6 +3174,210 @@ struct ClubEditPage: View {
             .padding(.horizontal, -CheinSpace.side)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .l08FmRise()
+        }
+    }
+
+    // MARK: 开放设置 / 入会欢迎语 (live, owner)
+
+    /// The switches the server sent and the welcome note; left out where the owner cannot change them.
+    @ViewBuilder private var openSettingsSection: some View {
+        let shown: [L08OpenSetting] = openSettings.shownSwitches
+        if !shown.isEmpty || openSettings.showsNote {
+            CheinFormGroupTitle(CheinCopy(zh: "开放设置", en: "Open settings").text(lang))
+            ForEach(shown, id: \.rawValue) { (setting: L08OpenSetting) in
+                CheinToggleField(settingTitle(setting).text(lang),
+                                 subtitle: settingBusy == setting ? CheinCopy(zh: "保存中…", en: "Saving…").text(lang) : nil,
+                                 isOn: settingBinding(setting))
+                    .disabled(settingBusy != nil || saving || settingsReading || settingsStale)
+            }
+            if openSettings.showsNote {
+                CheinPickerField(CheinCopy(zh: "入会欢迎语", en: "Welcome note").text(lang), value: noteLabel.text(lang),
+                                 helper: openSettings.notePending ? CheinCopy(zh: "保存结果未确认", en: "Save not confirmed").text(lang) : nil) {
+                    openNote()
+                }
+                .disabled(!openSettings.noteWritable || noteSaving || settingsReading || settingsStale)
+                .sheet(isPresented: $noteEditing) { noteSheet }
+            }
+            if settingsStale {
+                L08FmInlineErr(
+                    title: CheinCopy(zh: "开放设置未读取", en: "Open settings not loaded"),
+                    detail: nil,
+                    action: L08Strings.reload,
+                    busy: settingsReading,
+                    onAction: { if let live { Task { @MainActor in await rereadSettings(live) } } }
+                )
+                .padding(.horizontal, -CheinSpace.side)
+            }
+        }
+    }
+
+    private func settingTitle(_ setting: L08OpenSetting) -> CheinCopy {
+        switch setting {
+        case .publicVisible: return CheinCopy(zh: "俱乐部公开可见", en: "Club visible to everyone")
+        case .memberPost: return CheinCopy(zh: "允许成员发帖", en: "Members can post")
+        }
+    }
+
+    private var noteLabel: CheinCopy {
+        if let note = openSettings.shownNote { return CheinCopy(zh: note, en: note) }
+        return CheinCopy(zh: "未设置", en: "Not set")
+    }
+
+    private func settingBinding(_ setting: L08OpenSetting) -> Binding<Bool> {
+        Binding<Bool>(
+            get: { () -> Bool in settingDraft[setting] ?? openSettings.value(setting) ?? false },
+            set: { (next: Bool) in changeSetting(setting, to: next) }
+        )
+    }
+
+    /// One request per tap; the switch shows the new value while saving and goes back unless the server confirmed it.
+    private func changeSetting(_ setting: L08OpenSetting, to next: Bool) {
+        guard let live, settingBusy == nil, !saving, !settingsReading, !settingsStale,
+              let previous = openSettings.value(setting), next != previous else { return }
+        settingBusy = setting
+        settingDraft[setting] = next
+        let ticket = token
+        Task { @MainActor in
+            let result: L08WriteResult = await live.data.saveOpenSetting(clubID: live.profile.clubID, setting: setting, on: next, previous: previous)
+            guard ticket == token else { return }
+            settingBusy = nil
+            if case .done = result {
+                openSettings = openSettings.setting(setting, to: next)
+                settingDraft[setting] = nil
+                savedTicks += 1
+                say(CheinCopy(zh: "已保存", en: "Saved"))
+                return
+            }
+            withAnimation(CheinMotion.pop) { settingDraft[setting] = nil }
+            failTicks += 1
+            switch result {
+            case .done:
+                break
+            case .signedOut:
+                say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+            case .rejected(let message):
+                if let message, !message.isEmpty, message != L08LiveFail.forbidden {
+                    say(L08LiveMap.server(message, english: "The switch wasn't saved"))
+                } else {
+                    say(CheinCopy(zh: "开关没有保存成功", en: "The switch wasn't saved"))
+                }
+            case .notSent:
+                say(CheinCopy(zh: "开关没有保存成功，请重试", en: "The switch wasn't saved. Please retry"))
+            case .unknown:
+                say(CheinCopy(zh: "保存结果未确认，正在重新读取", en: "Save not confirmed — reloading"))
+                await rereadSettings(live)
+            }
+        }
+    }
+
+    /// Reads the switches and the note again (after an unclear answer); a failed read keeps them waiting for 重新读取.
+    private func rereadSettings(_ live: L08EditLive) async {
+        guard !settingsReading else { return }
+        let ticket = token
+        settingsReading = true
+        let load: CheinLoad<L08OpenSettings> = await live.data.openSettings(clubID: live.profile.clubID)
+        guard ticket == token else { return }
+        settingsReading = false
+        if case .loaded(let fresh) = load {
+            withAnimation(CheinMotion.pop) {
+                openSettings = fresh
+                settingsStale = false
+            }
+        } else {
+            withAnimation(CheinMotion.pop) { settingsStale = true }
+        }
+    }
+
+    private func openNote() {
+        guard openSettings.noteWritable, !noteSaving else { return }
+        noteDraft = openSettings.welcomeNote ?? ""
+        noteError = nil
+        noteEditing = true
+    }
+
+    /// 入会欢迎语: the system sheet with the text and 保存; clearing a note asks first.
+    private var noteSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                CheinFormHeader(CheinCopy(zh: "入会欢迎语", en: "Welcome note").text(lang), subtitle: clubName.text(lang))
+                CheinTextField(
+                    CheinCopy(zh: "欢迎语", en: "Note").text(lang),
+                    text: $noteDraft,
+                    limit: L08OpenSettings.noteLimit,
+                    error: noteError?.text(lang),
+                    multiline: true,
+                    submitLabel: .done
+                )
+                .disabled(noteSaving)
+                .onChange(of: noteDraft) { _, _ in
+                    if noteError != nil { withAnimation(CheinMotion.pop) { noteError = nil } }
+                }
+                L08ReadyButton(title: CheinCopy(zh: "保存", en: "Save"),
+                               ready: openSettings.noteChanged(noteDraft) && L08OpenSettings.noteFits(noteDraft),
+                               busy: noteSaving) { askNoteSave() }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(CheinPaper.ground)
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(noteSaving)
+        .confirmationDialog(CheinCopy(zh: "清空入会欢迎语？", en: "Clear the welcome note?").text(lang), isPresented: $noteClearAsk, titleVisibility: .visible) {
+            Button(CheinCopy(zh: "清空", en: "Clear").text(lang), role: .destructive) { saveNote() }
+            Button(L08Strings.cancel.text(lang), role: .cancel) {}
+        }
+    }
+
+    private func askNoteSave() {
+        guard !noteSaving else { return }
+        guard openSettings.noteChanged(noteDraft) else {
+            say(CheinCopy(zh: "还没有修改", en: "No changes yet"))
+            return
+        }
+        guard L08OpenSettings.noteFits(noteDraft) else {
+            withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "最多 200 字", en: "At most 200 characters") }
+            failTicks += 1
+            return
+        }
+        if openSettings.clears(noteDraft) {
+            noteClearAsk = true
+            return
+        }
+        saveNote()
+    }
+
+    private func saveNote() {
+        guard let live, !noteSaving, openSettings.noteWritable else { return }
+        let text: String = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previous: String? = openSettings.welcomeNote
+        noteSaving = true
+        let ticket = token
+        Task { @MainActor in
+            let result: L08NoteResult = await live.data.saveWelcomeNote(clubID: live.profile.clubID, note: text, previous: previous)
+            guard ticket == token else { return }
+            noteSaving = false
+            switch result {
+            case .saved(let saved):
+                openSettings = openSettings.note(saved)
+                noteEditing = false
+                savedTicks += 1
+                say(CheinCopy(zh: "已保存", en: "Saved"))
+            case .signedOut:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again") }
+            case .rejected:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "欢迎语没有更新", en: "The welcome note wasn't updated") }
+            case .notSent:
+                failTicks += 1
+                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "没有保存成功，请重试", en: "Not saved. Please retry") }
+            case .unknown:
+                failTicks += 1
+                noteEditing = false
+                say(CheinCopy(zh: "保存结果未确认，正在重新读取", en: "Save not confirmed — reloading"))
+                await rereadSettings(live)
+            }
         }
     }
 
@@ -3375,7 +3600,7 @@ struct ClubEditPage: View {
     }
 
     private func save() {
-        if saving { return }
+        if saving || settingBusy != nil || noteSaving { return }
         if !dirty {
             say(CheinCopy(zh: "还没有修改", en: "No changes yet"))
             return
