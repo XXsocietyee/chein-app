@@ -227,6 +227,17 @@ class LargestText(unittest.TestCase):
         self.assertIn("stacked ? AnyLayout(VStackLayout(spacing: 0))", block(read("L16G6Kit.swift"), "struct L16PillTabs: View"))
         self.assertIn("L16StackRow(", block(read("GrowthPages.swift"), "private var metrics: some View"))
 
+    def test_heads_and_their_trailing_parts_stack(self) -> None:
+        kit = read("L16G6Kit.swift")
+        for name, header in ((kit, "struct L16BigNumber: View"), (kit, "struct L16SecHeader: View"),
+                             (read("InvitePage.swift"), "private func monthBlock("), (read("InvitePage.swift"), "private var summary: some View"),
+                             (read("ComplaintPage.swift"), "private var historyBlock: some View")):
+            with self.subTest(header):
+                self.assertIn("L16StackRow(", block(name, header))
+
+    def test_a_word_under_four_figures_shrinks_instead_of_breaking(self) -> None:
+        self.assertIn(".minimumScaleFactor(stats.count >= 4 ? 0.7 : 1)", block(read("L16G6Kit.swift"), "struct L16StatGrid: View"))
+
 
 if __name__ == "__main__":
     unittest.main()

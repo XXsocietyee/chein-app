@@ -538,12 +538,12 @@ struct ComplaintPage: View {
 
     private var historyBlock: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            L16StackRow(spacing: CheinSpace.side) {
                 Text(CheinCopy(zh: "处理进展", en: "Progress").text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let data = L16Live.data {
                     // Live: the page's own history read; 进展已刷新 only after it loaded.
                     L16ComplBusyButton(

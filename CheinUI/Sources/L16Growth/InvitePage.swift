@@ -217,13 +217,15 @@ struct InvitePage: View {
             if syncing {
                 Text(CheinCopy(zh: "待同步", en: "Syncing").text(lang))
                     .font(.chein(.largeTitle, weight: .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.xs)
             } else {
                 L16BigNumber(value: rewardTotal, unit: CheinCopy(zh: "积分", en: "pts").text(lang), size: L16StateMetric.tile)
             }
-            HStack(spacing: CheinRadius.s) {
+            L16StackRow(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
                     // `.member-stack img`: round photos with a ground ring, −8 pt overlap.
                     ForEach(Array(faces.enumerated()), id: \.offset) { offset, person in
@@ -335,17 +337,20 @@ struct InvitePage: View {
     /// Month header (`.r5-sec`: 17 pt bold label, secondary total) over one `.r5-list` card.
     private func monthBlock(_ month: L16InviteMonth) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .firstTextBaseline) {
+            L16StackRow(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 if !month.label.zh.isEmpty {
                     Text(month.label.text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                 }
-                Spacer()
                 Text(monthTotal(month))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: month.label.zh.isEmpty ? .infinity : nil, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
                     .contentTransition(.opacity)
             }
             .padding(.horizontal, CheinSpace.side)

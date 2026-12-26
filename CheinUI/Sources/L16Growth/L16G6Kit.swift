@@ -161,7 +161,7 @@ struct L16BigNumber: View {
     var size: CGFloat = 88
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 3 / 4) {
+        L16StackRow(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 3 / 4) {
             Text(value)
                 .font(.cheinNumber(size, relativeTo: .largeTitle, weight: .heavy))
                 .monospacedDigit()
@@ -175,6 +175,7 @@ struct L16BigNumber: View {
                 Text(unit)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -265,6 +266,9 @@ struct L16StatGrid: View {
             Text(stat.label)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
+                // Four columns on a 320 pt screen are 60 pt wide: a word gets smaller there instead of breaking.
+                .lineLimit(stats.count >= 4 && !typeSize.isAccessibilitySize && !stat.label.contains(" ") ? 1 : nil)
+                .minimumScaleFactor(stats.count >= 4 ? 0.7 : 1)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -428,13 +432,13 @@ struct L16SecHeader: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+        L16StackRow(alignment: .firstTextBaseline, spacing: CheinSpace.side + CheinRadius.xs) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: CheinRadius.xs)
             if let link {
                 Button { action?() } label: {
                     HStack(spacing: CheinRadius.xs / 2) {
