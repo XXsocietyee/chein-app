@@ -366,3 +366,15 @@ private func place(_ id: String?, in rows: [String], index: Int) -> Int? {
     #expect(L13Copy.seatTitle(1).en == "Companion seats · 1 ticket")
     #expect(L13Copy.peopleTicket(1).zh == "1 人票")
 }
+
+/// orders2 (1226): an event seat opens its play with the event and its theme, as MP signup `_ticketTarget` does for
+/// `wSeat`; a theme seat with the theme only; never a registration.
+@MainActor @Test func eventSeatCarriesItsThemeToo() {
+    #expect(L13CompanionSeat.play(ownerID: "41", ownerType: 2, topicID: "7") == ["activityId": "41", "topicId": "7"])
+    #expect(L13CompanionSeat.play(ownerID: "41", ownerType: 2, topicID: nil) == ["activityId": "41"])
+    #expect(L13CompanionSeat.play(ownerID: "41", ownerType: 2, topicID: "07") == ["activityId": "41"])
+    #expect(L13CompanionSeat.play(ownerID: "9", ownerType: 1, topicID: "7") == ["topicId": "9"])
+    let seat = L13CompanionSeat.ticket(invitationID: "5", ownerID: "41", ownerType: 2, title: "外滩夜行", coverURL: "",
+                                       usableUntil: "", topicID: "7")
+    #expect(seat.map { L13Session.playParams($0) } == ["activityId": "41", "topicId": "7", "title": "外滩夜行"])
+}

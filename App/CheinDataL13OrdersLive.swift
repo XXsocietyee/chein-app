@@ -681,7 +681,8 @@ enum L13LiveMap {
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
     static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {
         L13CompanionSeat.ticket(invitationID: row.invitationID, ownerID: row.ownerID, ownerType: row.ownerType,
-                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now)
+                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now,
+                                topicID: row.topicID)
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.

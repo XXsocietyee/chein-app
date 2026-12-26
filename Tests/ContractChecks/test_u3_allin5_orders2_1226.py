@@ -173,5 +173,18 @@ class SignupResultOpensNativeOrderTests(unittest.TestCase):
         self.assertIn('"order-detail"', native)
 
 
+class CompanionSeatIdsTests(unittest.TestCase):
+    """(5) An event seat opens its play with `activityId` and its theme's `topicId` (MP signup `_ticketTarget`);
+    the hand-over by phone stays mainland only: the server's `SeatPhoneTransferCodec.normalize` takes no +1."""
+
+    def test_event_seat_keeps_the_theme_id(self):
+        seat = read('CheinUI/Sources/L13Orders/L13CompanionSeat.swift')
+        play = body(seat, 'public static func play(ownerID: String, ownerType: Int, topicID: String? = nil) -> [String: String] {', '\n    }\n')
+        self.assertIn('if let topicID, plain(topicID) { params["topicId"] = topicID }', play)
+        self.assertIn('play: play(ownerID: ownerID, ownerType: ownerType, topicID: topicID)', seat)
+        live = read(LIVE13)
+        self.assertIn('topicID: row.topicID)', body(live, 'static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {', '\n    }\n'))
+
+
 if __name__ == '__main__':
     unittest.main()
