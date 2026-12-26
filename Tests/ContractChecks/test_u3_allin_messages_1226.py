@@ -35,9 +35,6 @@ class ImListSwipeWithoutActions(unittest.TestCase):
         self.assertTrue(move.strip().splitlines()[1].strip().startswith("guard !actions.isEmpty else { return }"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class BlockedUsersLive(unittest.TestCase):
     """blocked-users: 移出 sent a new unblock for every tap while one waited; signed out had no way to sign in."""
@@ -83,3 +80,24 @@ class PostPublishWithoutAnswer(unittest.TestCase):
         self.assertIn("publishUnconfirmed = true", case)
         publish = between(source, "private func livePublish() {", "\n    }\n")
         self.assertLess(publish.index("guard !publishUnconfirmed else {"), publish.index('phase = "submitting"'))
+
+
+class PostDeleteAndCommentLike(unittest.TestCase):
+    """post-detail: a delete with no answer said 没有提交成功 and held every later delete."""
+
+    def test_a_delete_without_answer_is_read_back(self):
+        live = read("App/CheinDataCommunityLive.swift")
+        delete = between(live, "func delete(postID: Int) async -> CheinSafetyResult {", "private func send(")
+        self.assertIn("case .unknown(target): return await settleUnknownDelete(postID: postID)", delete)
+        self.assertIn("deletion.resolveUnknown(stillPresent: true)", delete)
+        self.assertIn("deletion.resolveUnknown(stillPresent: false)", delete)
+        self.assertEqual(delete.count("return .unconfirmed"), 3)
+
+    def test_one_post_delete_at_a_time(self):
+        source = read(L06 + "PostViews.swift")
+        delete = between(source, "private func deleteLive(_ id: Int) {", "\n    }\n")
+        self.assertLess(delete.index("guard !deletingPost else { return }"), delete.index("await community.delete(postID: id)"))
+
+
+if __name__ == "__main__":
+    unittest.main()

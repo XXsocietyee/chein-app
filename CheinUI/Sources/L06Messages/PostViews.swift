@@ -16,6 +16,8 @@ struct PostDetailView: View {
     let context: [String: String]
     @State private var phase = "normal"
     @State private var postID = "th-a"
+    /// The own-post delete waits for the server: a second confirm sends nothing.
+    @State private var deletingPost = false
     @State private var liked = false
     @State private var likeCount = 0
     @State private var likeTick = 0
@@ -1589,8 +1591,12 @@ struct PostDetailView: View {
 
     private func deleteLive(_ id: Int) {
         guard let community else { return }
+        // One delete at a time: a second confirm while the first waits sends nothing.
+        guard !deletingPost else { return }
+        deletingPost = true
         Task { @MainActor in
             let result = await community.delete(postID: id)
+            deletingPost = false
             guard liveID == id else { return }
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
