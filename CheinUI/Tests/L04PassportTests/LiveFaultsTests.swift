@@ -55,3 +55,14 @@ private func record(share: String?, places: [L04LiveRecordPlace] = [], medals: [
     #expect(L04RecordWire.litLine(places: 0, tiles: 0) == L04Copy.noNewPlaces)
     #expect(L04RecordWire.litLine(places: nil, tiles: nil) == L04Copy.noNewPlaces)
 }
+
+/// 出发 names the start on the phone's clock, across midnight and in another zone; a finish time is never called 出发.
+@Test func recordSetOutLineIsTheStartOrOnlyTheDay() {
+    let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+    let newYork = TimeZone(identifier: "America/New_York")!
+    let ms: Int64 = 1_796_055_000_000 // 2026-11-30 16:10 UTC
+    #expect(L04RecordWire.setOut(ms, zone: shanghai)?.zh == "2026年12月1日 · 00:10 出发")
+    #expect(L04RecordWire.setOut(ms, zone: newYork)?.zh == "2026年11月30日 · 11:10 出发")
+    #expect(L04RecordWire.setOut(ms, startKnown: false, zone: shanghai)?.zh == "2026年12月1日")
+    #expect(L04RecordWire.setOut(0, zone: shanghai) == nil)
+}

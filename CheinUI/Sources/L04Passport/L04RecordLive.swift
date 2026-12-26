@@ -36,10 +36,13 @@ public struct L04LiveRecord: Sendable, Equatable {
     /// The settled counts kept with the walk (新地点 / 新地块) when it has no place list.
     public let newPlaces: Int?
     public let newTiles: Int?
+    /// False when `startedAtMs` is the finish: the server sent no start, so no 出发 time is shown.
+    public let startKnown: Bool
 
     public init(id: String, shareRunID: String?, zone: String?, startedAtMs: Int64, kilometers: Double?, seconds: Int?,
                 explorePct: Int?, shops: Int?, arrived: Int?, stamps: Int?, places: [L04LiveRecordPlace], medals: [String],
-                track: [RecordSharePoint], newPlaces: Int? = nil, newTiles: Int? = nil) {
+                track: [RecordSharePoint], newPlaces: Int? = nil, newTiles: Int? = nil,
+                startKnown: Bool = true) {
         self.id = id
         self.shareRunID = shareRunID
         self.zone = zone
@@ -55,6 +58,7 @@ public struct L04LiveRecord: Sendable, Equatable {
         self.track = track
         self.newPlaces = newPlaces
         self.newTiles = newTiles
+        self.startKnown = startKnown
     }
 
     /// Lit places and rewards are kept only by the phone that walked. Without its record they are not known, so the page
@@ -144,11 +148,14 @@ enum L04RecordWire {
     }
 
     /// Date and start in the phone's zone (`CheinZone` rule 1, as 漫游记录 groups the walk).
-    static func setOut(_ ms: Int64, zone: TimeZone = CheinZone.player) -> CheinCopy {
+    /// Without a start only the day shows; without any time there is no line.
+    static func setOut(_ ms: Int64, startKnown: Bool = true, zone: TimeZone = CheinZone.player) -> CheinCopy? {
+        guard ms > 0 else { return nil }
         let parts = CheinZone.calendar(zone).dateComponents([.year, .month, .day, .hour, .minute], from: Date(timeIntervalSince1970: Double(ms) / 1000))
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         let year = parts.year ?? 0, month = parts.month ?? 1, day = parts.day ?? 1
         let date = CheinCopy(zh: "\(year)年\(month)月\(day)日", en: "\(months[max(0, min(11, month - 1))]) \(day), \(year)")
+        guard startKnown else { return date }
         return L04Copy.setOut(date, String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0))
     }
 }
@@ -254,7 +261,7 @@ struct RecordLivePage: View {
     private func recordBody(_ record: L04LiveRecord) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L04Moment(title: record.zone.flatMap { $0.isEmpty ? nil : $0 } ?? L04Copy.freeRoam.text(lang),
-                      kicker: L04RecordWire.setOut(record.startedAtMs).text(lang))
+                      kicker: L04RecordWire.setOut(record.startedAtMs, startKnown: record.startKnown)?.text(lang))
             Group {
                 if record.track.count >= 2 { map(record) } else { noMap }
             }

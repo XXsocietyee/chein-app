@@ -651,13 +651,13 @@ import L04Passport
     }
 
     static func server(id: String, fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRecord {
-        let started: Int64 = fact.startedAt.flatMap { $0 > 0 ? $0 : nil } ?? fact.timestamp
+        let start: Int64? = fact.startedAt.flatMap { $0 > 0 ? $0 : nil }
         let track: [RoamHistoryPoint] = (local?.track.count ?? 0) >= 2 ? (local?.track ?? []) : fact.track
         return L04LiveRecord(
             id: id,
             shareRunID: local.map { String($0.ts) },
             zone: local?.meaningfulZone,
-            startedAtMs: started,
+            startedAtMs: start ?? fact.timestamp,
             kilometers: fact.distanceKM,
             seconds: fact.durationSeconds.map { Int(clamping: max(0, $0)) },
             explorePct: local?.explorePct,
@@ -668,7 +668,8 @@ import L04Passport
             medals: medals(local),
             track: points(track),
             newPlaces: local?.newPois,
-            newTiles: local?.newTiles
+            newTiles: local?.newTiles,
+            startKnown: start != nil
         )
     }
 
