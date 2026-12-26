@@ -78,11 +78,14 @@ public struct L11OpsPublished: Sendable, Equatable {
         public let meta: L11LiveCopy
         /// The owner's status (`activityStatusText(status, 'owner')`).
         public let status: L11LiveCopy
-        public init(id: Int, title: String, meta: L11LiveCopy, status: L11LiveCopy) {
+        /// A contract-2 event: 主办控制台 is offered under it (MP official-mine `_isV2`); the console's publish-check decides.
+        public let console: Bool
+        public init(id: Int, title: String, meta: L11LiveCopy, status: L11LiveCopy, console: Bool = false) {
             self.id = id
             self.title = title
             self.meta = meta
             self.status = status
+            self.console = console
         }
     }
 
@@ -287,6 +290,9 @@ public protocol L11OrganizerData: AnyObject {
     var isSignedIn: Bool { get }
     /// publish-check, then the event state. A request still open from an earlier visit comes back as `pending`.
     func load(eventID: Int) async -> L11OrganizerLoad
+    /// publish-check only: true when the server lets this account open the console (the entry rows of official-detail and
+    /// 我发布的). No answer, a refusal and a guest are all false.
+    func canOrganize(eventID: Int) async -> Bool
     /// The request id is saved before the send; while one is open no second command goes out (`.notSent`).
     func command(eventID: Int, _ action: L11OrganizerAction, picks: [String: String], extras: [String: String],
                  resumeNote: String) async -> L11OrganizerResult

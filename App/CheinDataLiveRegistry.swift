@@ -163,7 +163,7 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
             let city = nonBlank(event.city) ?? "—"
             return L11OpsPublished.Event(id: event.id, title: nonBlank(event.title) ?? "未命名官方活动",
                                          meta: L11LiveCopy(zh: city + category, en: city + category),
-                                         status: ownerStatus(event.status))
+                                         status: ownerStatus(event.status), console: event.isV2)
         }
         let notices = value.broadcasts.filter { $0.id > 0 }.map { item -> L11OpsPublished.Notice in
             let reached = item.reach ?? 0
@@ -356,6 +356,13 @@ final class L11OrganizerLive: L11OrganizerData {
         guard let model = model(eventID) else { return .failed(accountChanged: false) }
         await model.load()
         return Self.load(model)
+    }
+
+    func canOrganize(eventID: Int) async -> Bool {
+        guard eventID > 0, let session, session.account != nil,
+              let access = session.officialActionCoordinator?.organizer else { return false }
+        guard case .allowed(_)? = try? await access.publishCheck(eventID: eventID) else { return false }
+        return true
     }
 
     func command(eventID: Int, _ action: L11OrganizerAction, picks: [String: String], extras: [String: String],

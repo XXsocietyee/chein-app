@@ -255,7 +255,10 @@ struct L11Page: View {
         switch id {
         case "activity-detail":
             ActivityDetailView(store: store)
-        case "official-detail" where officialLive != nil || organizerLive != nil:
+        case "official-detail" where officialLive != nil:
+            L11ExternalPage(store: store, id: id, state: state, params: params)
+        case "official-detail" where organizerLive != nil:
+            // 主办控制台's event row: the live event page, never the sample detail.
             L11ExternalPage(store: store, id: id, state: state, params: params)
         case "official-detail":
             OfficialDetailView(store: store)

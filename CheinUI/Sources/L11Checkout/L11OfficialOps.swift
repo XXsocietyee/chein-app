@@ -710,6 +710,8 @@ struct OfficialMineView: View {
     @State private var reach: L11Broadcast.ID?
     // Live page (`L11OfficialOpsData.published`): the server's record and each notice's reach read.
     @Environment(\.l11OfficialOps) private var live
+    /// The live console, set beside `live`: a contract-2 event offers 主办控制台.
+    @Environment(\.l11Organizer) private var organizer
     @State private var livePhase = "loading"
     @State private var record: L11OpsPublished?
     @State private var liveError: String?
@@ -818,6 +820,16 @@ struct OfficialMineView: View {
                                   action: { store.go("official-detail", params: ["id": String(event.id)]) },
                                   lead: { CheinPaperLeadIcon("calendar", tint: CheinPaper.ink, size: 44) }) {
                         CheinPaperDot(event.status.text(lang), color: CheinPaper.ink3)
+                    }
+                    // MP official-mine `_isV2`: the console entry under a contract-2 event; its publish-check decides.
+                    if event.console, organizer != nil {
+                        CheinPaperRow(CheinCopy(zh: "主办控制台", en: "Organizer console").text(lang),
+                                      subtitle: CheinCopy(zh: "发布 · 暂停 · 恢复", en: "Publish · pause · resume").text(lang),
+                                      separator: 72,
+                                      action: { store.go("official-organizer", params: ["id": String(event.id)]) }) {
+                            CheinPaperLeadIcon("gearshape", tint: CheinPaper.ink, size: 44)
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "打开\(event.title)的主办控制台", en: "Open the organizer console of \(event.title)").text(lang)))
                     }
                 }
             }
