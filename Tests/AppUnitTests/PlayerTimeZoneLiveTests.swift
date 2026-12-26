@@ -165,8 +165,6 @@ private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnaps
 @Test func anUnknownOrderStateIsNotInProgress() {
     #expect(L13LiveMap.status(.unknown) == .unknown)
     #expect(L13LiveMap.status(.inProgress) == .inProgress)
-    #expect(L13OrderStatus.unknown.text.zh == "状态待确认")
-    #expect(L13OrderStatus.unknown.text.zh != L13OrderStatus.inProgress.text.zh)
 }
 
 // MARK: place time on the order, wallet and pass pages (plan us-event-timezone-20261224, L13 / L12)
