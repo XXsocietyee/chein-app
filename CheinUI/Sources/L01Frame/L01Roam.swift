@@ -13,6 +13,7 @@ struct RoamPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.l01Account) private var account
     /// `.xcx-peek.fold`: the 附近活动 / 本城推荐 band folded down to its header.
     @State private var peekFolded = false
     /// `.xcx-peek-tabs`: 0 附近活动, 1 本城推荐.
@@ -29,6 +30,10 @@ struct RoamPage: View {
     @State private var livePassport: L01LivePassport?
     @State private var liveSignedIn = true
     @State private var reloads = 0
+    /// The passport read of a signed-in player failed with nothing to keep: 漫游护照加载失败 and 重试, never a bare pane.
+    @State private var passportFailed = false
+    /// A passport read runs with nothing shown yet (first read, 重试, just signed in).
+    @State private var passportReading = false
     @State private var recoverBusy = false
 
     init(state: String) {
@@ -98,6 +103,7 @@ struct RoamPage: View {
         if live == nil { live = .loading }
         let result = await provider.l01Roam()
         var passportResult: CheinLoad<L01LivePassport> = .empty
+        passportReading = liveSignedIn && livePassport == nil && !passportFailed
         if liveSignedIn { passportResult = await provider.l01Passport() }
         // Cancelled (page left): nothing to say.
         guard !Task.isCancelled else { return true }
@@ -105,11 +111,15 @@ struct RoamPage: View {
         if !keeps { live = result }
         if case .loaded(let value) = passportResult {
             livePassport = value
-        } else if !(keepOnFailure && Self.failed(passportResult)) {
+        let passportKept = keepOnFailure && livePassport != nil && Self.failed(passportResult)
+            passportFailed = false
+        } else if !passportKept {
             livePassport = nil
         }
         // A failed read with nothing shown is the tab's own error box, which says it already.
-        return !keeps
+            passportFailed = Self.failed(passportResult)
+        return !keeps && !passportKept
+        passportReading = false
     }
 
     private static func failed<Value>(_ load: CheinLoad<Value>) -> Bool {
@@ -212,10 +222,10 @@ struct RoamPage: View {
                         // three tiles, each opening 登录. Live, the letter stays out (no live source, as when signed in).
                         RoamPassportPane(live: live != nil, passport: nil, guest: true)
                             .transition(.opacity)
-                    } else if shown == "passport-error" {
+                    } else if shown == "passport-error" || (live != nil && passportFailed) {
                         passportError
                             .transition(.opacity)
-                    } else if shown == "passport-loading" || (live != nil && shown == "loading") {
+                    } else if shown == "passport-loading" || (live != nil && shown == "loading") || (live != nil && passportReading) {
                         // ui-1 A2 loading: placeholder figures, today's letter, redacted totals.
                         RoamPassportPane(live: live != nil, passport: livePassport, loading: true)
                             .transition(.opacity)
@@ -247,7 +257,7 @@ struct RoamPage: View {
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
-        .task(id: reloads) { await load() }
+        .task(id: "\(reloads) \(account.account?.id ?? 0)") { await load() }
         .onAppear { applyState(state) }
         .onChange(of: state) { _, next in applyState(next) }
         .cheinHaptic(.light, trigger: taps)
@@ -336,14 +346,21 @@ struct RoamPage: View {
     }
 
     private var passportError: some View {
-        L01RoamStateBox(
-            symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load roam passport"),
-            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
-            actionTitle: CheinCopy(zh: "重试", en: "Retry")
-        ) {
-            taps += 1
-            session.setState("roam", "normal")
+        VStack(alignment: .leading, spacing: 0) {
+            if live == nil {
+                RoamPassportLetter()
+                    .padding(.top, 1)
+            }
+            loadError(CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load roam passport"), hint: nil) {
+                taps += 1
+                if live != nil {
+                    passportFailed = false
+                    passportReading = true
+                    reloads += 1
+                } else {
+                    session.setState("roam", "passport")
+                }
+            }
         }
     }
 
@@ -369,6 +386,21 @@ struct RoamPage: View {
                 } else if shown == "error" {
                     peekError
                 } else if shown == "no-permission" {
+    /// `.xcx-err`: a 17 pt bold line and the full-width 重试 24 pt under it, 28 pt down and 46 rpx from the sides.
+    private func loadError(_ title: CheinCopy, hint: CheinCopy?, retry: @escaping () -> Void) -> some View {
+        VStack(spacing: 24) {
+            L01Text(title)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityHint(Text(hint?.text(lang) ?? ""))
+            CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), action: retry)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 25)
+        .padding(.top, 28)
+    }
+
                     peekNote(CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now"))
                 } else if shown == "loc-error" {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
@@ -400,20 +432,14 @@ struct RoamPage: View {
 
     /// `P.ui.error` in the band: 出错了 and a full-width 重试 (the live read's message is read out to VoiceOver).
     private var peekError: some View {
-        VStack(spacing: CheinSpace.side) {
-            L01Text(CheinCopy(zh: "加载失败", en: "Couldn't load"))
-                .font(.chein(.body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityHint(Text(roamErrorDetail.text(lang)))
-            CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
-                taps += 1
-                if live != nil {
-                    // The band shows it is reading again; the same error left standing looked like a dead button.
-                    live = .loading
-                    reloads += 1
-                } else {
-                    session.setState("roam", "normal")
-                }
+        loadError(CheinCopy(zh: "加载失败", en: "Couldn't load"), hint: roamErrorDetail) {
+            taps += 1
+            if live != nil {
+                // The band shows it is reading again; the same error left standing looked like a dead button.
+                live = .loading
+                reloads += 1
+            } else {
+                session.setState("roam", "normal")
             }
         }
         .padding(.horizontal, CheinSpace.side)
