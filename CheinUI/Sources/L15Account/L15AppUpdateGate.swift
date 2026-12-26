@@ -245,6 +245,8 @@ final class L15AppUpdateWindow {
             guard window == nil else { return }
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
+            // The cover never becomes the key window, so a keyboard that is up would stay over its button.
+            scene.windows.forEach { $0.endEditing(true) }
             let controller = UIHostingController(rootView: Self.cover(lang))
             controller.view.backgroundColor = .clear
             controller.overrideUserInterfaceStyle = .dark
