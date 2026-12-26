@@ -96,10 +96,8 @@ struct JourneySeatsLivePage: View {
                     L05SeatsInviteSheet(lobby: lobby, live: live, gate: $gate) { toast = $0 }
                 default:
                     if let lobby, let seat = transferSeat {
-                        L05SeatsTransferSheet(lobby: lobby, seat: seat) { outcome in
-                            toast = outcome
-                            successes += 1
-                            lobby.l05Load()
+                        L05SeatsTransferSheet(lobby: lobby, seat: seat, onRefused: { handedOver(lobby, seat: seat, sent: false, $0) }) {
+                            handedOver(lobby, seat: seat, sent: true, $0)
                         }
                     }
                 }
@@ -294,6 +292,21 @@ struct JourneySeatsLivePage: View {
         guard content.transferable.contains(seat) else { return }
         transferSeat = seat
         covers.append(L05Cover(kind: "transfer", full: true, title: CheinCopy(zh: "转赠第 \(seat) 席", en: "Transfer seat \(seat)")))
+    }
+
+    /// Every answer to a hand-over reads the lobby again: a refused seat may have been taken by somebody else, an
+    /// unclear one may be given away. The form shows its own line; once it is closed the page says it.
+    private func handedOver(_ asked: any L05SeatsLobby, seat: Int, sent: Bool, _ outcome: CheinCopy) {
+        // The answer to a hand-over of an account that is gone says nothing here.
+        guard lobby.map({ ObjectIdentifier($0) }) == ObjectIdentifier(asked) else { return }
+        asked.l05Load()
+        if sent {
+            toast = outcome
+            successes += 1
+        } else if !(transferSeat == seat && covers.contains(where: { $0.kind == "transfer" })) {
+            toast = outcome
+            warnings += 1
+        }
     }
 
     // MARK: States
@@ -775,6 +788,8 @@ struct L05SeatsInviteSheet: View {
 struct L05SeatsTransferSheet: View {
     let lobby: any L05SeatsLobby
     let seat: Int
+    /// Refused or without a clear answer: the form stays with its line (it may be closed by now).
+    var onRefused: (CheinCopy) -> Void
     var onDone: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.cheinLang) private var lang
@@ -863,11 +878,14 @@ struct L05SeatsTransferSheet: View {
             case .unconfirmed:
                 pending = true
                 warned += 1
+                onRefused(CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly."))
             case .failed(let message):
                 pending = false
                 warned += 1
                 let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                failure = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Couldn't transfer") : CheinCopy(zh: text, en: text)
+                let line = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Couldn't transfer") : CheinCopy(zh: text, en: text)
+                failure = line
+                onRefused(line)
             }
         }
     }

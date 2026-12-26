@@ -76,6 +76,20 @@ class JourneySeatsLiveTests(unittest.TestCase):
         adapter = code(ADAPTER)
         self.assertNotRegex(adapter, r'(UserDefaults|Keychain|write\(to|FileManager)')
 
+    def test_a_refused_or_unclear_hand_over_reads_the_lobby_again(self):
+        page = code(PAGE)
+        answer = page.split('private func handedOver(', 1)[1].split('\n    }', 1)[0]
+        # Any answer reads again, but only for the lobby it was asked on.
+        self.assertLess(answer.index('ObjectIdentifier(asked) else { return }'), answer.index('asked.l05Load()'))
+        self.assertLess(answer.index('asked.l05Load()'), answer.index('if sent {'))
+        sheet = page.split('struct L05SeatsTransferSheet: View {', 1)[1]
+        self.assertEqual(sheet.count('onRefused('), 2)
+        # 查询结果 asks the server also when a read since then no longer lists the seat.
+        transfer = code(ADAPTER).split('func l05Transfer(', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('unclearSeat == seat ||', transfer)
+        self.assertEqual(transfer.count('unclearSeat = nil'), 2)
+        self.assertEqual(transfer.count('unclearSeat = seat'), 1)
+
     def test_registration_id_is_plain_digits(self):
         data = code(DATA)
         self.assertIn('public static let paramKeys = ["registrationId"]', data)
