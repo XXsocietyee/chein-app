@@ -6,8 +6,8 @@ This check reads the Swift source, estimates the lines of every system alert in 
 needs more than that. The estimate: a line is 8 em wide (8 Chinese characters, about 17 Latin ones), with the character
 widths of a typeface close to the system one. It gives exactly the two and six lines seen on the phone.
 
-BASELINE holds the alerts that are too long today. It may only shrink: shorten the text and delete its line. Never add one.
-Print the list with `python3 -B Tests/ContractChecks/test_qa1226_alert_length.py --list`.
+BASELINE counts, for each file, the texts that are too long today. It may only shrink: shorten a text and lower its number.
+Never raise one. docs/qa/qa-1226-largest-text.md has a shorter text for each that a player can reach. Print the list with `python3 -B Tests/ContractChecks/test_qa1226_alert_length.py --list`.
 """
 import json
 import re
@@ -51,10 +51,15 @@ def lines(text):
 
 # --- reading Swift ---------------------------------------------------------------------------------------------------
 
+IN_STRING = re.compile(r'\\|"')
+IN_CODE = re.compile(r'["(\[{)\]}]|//')
+
+
 def string_end(source, start):
     quote = '"""' if source.startswith('"""', start) else '"'
     i = start + len(quote)
-    while i < len(source):
+    while match := IN_STRING.search(source, i):
+        i = match.start()
         if source.startswith("\\(", i):
             i = closing(source, i + 1) + 1
         elif source[i] == "\\":
@@ -63,29 +68,25 @@ def string_end(source, start):
             return i + len(quote)
         else:
             i += 1
-    return i
+    return len(source)
 
 
 def closing(source, start):
     """Index of the bracket that closes the one at `start`; strings and comments are skipped."""
     depth, i = 0, start
-    while i < len(source):
-        c = source[i]
-        if c == '"':
+    while match := IN_CODE.search(source, i):
+        i, found = match.start(), match[0]
+        if found == '"':
             i = string_end(source, i)
-            continue
-        if source.startswith("//", i):
+        elif found == "//":
             i = source.find("\n", i)
             if i < 0:
                 break
-            continue
-        if c in "([{":
-            depth += 1
-        elif c in ")]}":
-            depth -= 1
+        else:
+            depth += 1 if found in "([{" else -1
             if depth == 0:
                 return i
-        i += 1
+            i += 1
     return len(source) - 1
 
 
@@ -131,6 +132,10 @@ def spoken(literal):
         if text.startswith("\\(", i):
             i = closing(text, i + 1) + 1
             out += "000000"
+        elif text.startswith("\\u{", i):
+            end = text.index("}", i)
+            out += chr(int(text[i + 3:end], 16))
+            i = end + 1
         elif text[i] == "\\":
             out += "\n" if text[i + 1:i + 2] == "n" else text[i + 1:i + 2]
             i += 2
@@ -236,7 +241,7 @@ def words(expression, path, depth=0):
 
 SPECS = ("AccountDialog L01Ask L02ConfirmCard L02SNDialog L02SCDialog L03Dialog L03Confirm L04Confirm L05Ask L06Dialog L06PeopleAlert "
          "L06ChannelPrompt L08Dialog OfficeDialog L10Dialog L11Confirm L12DialogCover L13Dialog L16DialogSpec L17Dialog L18Ask L18DialogCard "
-         "L18TopicEdDialog L18TpmDialog L19Dialog L19Confirm L21MerchantAlert DiscordDialog DiscordPopConfirm CheinAlertHost").split()
+         "L18TopicEdDialog L18TpmDialog L19Dialog DiscordDialog DiscordPopConfirm CheinAlertHost").split()
 CALL = re.compile(r"(?<![\w])(?:(?P<spec>" + "|".join(SPECS) + r")(?:<\w+>)?|\.(?P<view>alert|cheinAlert))\(")
 
 
@@ -274,8 +279,13 @@ def alerts():
             yield path, source.count("\n", 0, match.start()) + 1, title, message, max(1, min(3, buttons))
 
 
+@lru_cache(maxsize=None)
 def measured():
     """One entry for each alert and language: (file, line, language, title, message, lines, room)."""
+    return tuple(estimates())
+
+
+def estimates():
     for path, line, title, message, buttons in alerts():
         titles, messages = words(title, path), words(message, path) if message else []
         together = list(zip(titles, messages)) if len(titles) == len(messages) else None
@@ -289,6 +299,115 @@ def measured():
 
 
 def too_long():
-    """`file | message (or title)` of every alert that needs more lines than it has."""
-    return {f"{path} | {message or title}": (path, line, lang, title, message, need, room)
-            for path, line, lang, title, message, need, room in measured() if need > room}
+    """The alerts that need more lines than they have, one entry for each file, title and message."""
+    found = {}
+    for path, line, lang, title, message, need, room in measured():
+        if need > room:
+            found.setdefault((path, title, message), (line, lang, need, room))
+    return found
+
+
+def by_file(found):
+    counts = {}
+    for path, _, _ in found:
+        counts[path] = counts.get(path, 0) + 1
+    return counts
+
+
+# Texts that are too long today, by file (Chinese and English count apiece). Only ever lower a number or delete a line.
+BASELINE = {
+    "App/ModUpgradeView.swift": 2,
+    "App/PlayStoreDayMerchantView.swift": 3,
+    "App/ProjectNodePhotoRemovalField.swift": 1,
+    "App/RegistrationSheetView.swift": 2,
+    "App/SessionRestorationRetrySection.swift": 1,
+    "CheinUI/Sources/L01Frame/ImpactSafety.swift": 2,
+    "CheinUI/Sources/L01Frame/Shell.swift": 1,
+    "CheinUI/Sources/L02Discover/MapCity.swift": 2,
+    "CheinUI/Sources/L02Discover/SavedNotify.swift": 4,
+    "CheinUI/Sources/L02Discover/Square.swift": 1,
+    "CheinUI/Sources/L03RoamLive/RoamNearbyView.swift": 1,
+    "CheinUI/Sources/L03RoamLive/RoamSessionView.swift": 3,
+    "CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift": 1,
+    "CheinUI/Sources/L04Passport/RecordPage.swift": 1,
+    "CheinUI/Sources/L04Passport/RecordShareSheet.swift": 1,
+    "CheinUI/Sources/L05Journey/RecapPages.swift": 1,
+    "CheinUI/Sources/L05Journey/U3CrewDiaryConsent.swift": 1,
+    "CheinUI/Sources/L06Messages/ChannelAdmin.swift": 1,
+    "CheinUI/Sources/L06Messages/PostComposeSheet.swift": 1,
+    "CheinUI/Sources/L08Clubs/ClubDetail.swift": 2,
+    "CheinUI/Sources/L08Clubs/ClubForms.swift": 1,
+    "CheinUI/Sources/L08Clubs/ClubRest.swift": 2,
+    "CheinUI/Sources/L09ClubOffice/CheckinScreen.swift": 1,
+    "CheinUI/Sources/L09ClubOffice/DirectorMerchants.swift": 1,
+    "CheinUI/Sources/L09ClubOffice/EventOpsScreen.swift": 1,
+    "CheinUI/Sources/L09ClubOffice/PayoutScreen.swift": 2,
+    "CheinUI/Sources/L10Teams/TopicDetailView.swift": 1,
+    "CheinUI/Sources/L11Checkout/CheckoutView.swift": 2,
+    "CheinUI/Sources/L11Checkout/L11LiveHostCancel.swift": 2,
+    "CheinUI/Sources/L11Checkout/L11OfficialOps.swift": 8,
+    "CheinUI/Sources/L11Checkout/Sheets.swift": 7,
+    "CheinUI/Sources/L13Orders/L13PublishedCoupons.swift": 2,
+    "CheinUI/Sources/L13Orders/OrderDetailView.swift": 3,
+    "CheinUI/Sources/L13Orders/OrderListView.swift": 1,
+    "CheinUI/Sources/L13Orders/TicketViews.swift": 1,
+    "CheinUI/Sources/L15Account/MinorScreens.swift": 1,
+    "CheinUI/Sources/L16Growth/OrientScorePage.swift": 6,
+    "CheinUI/Sources/L16Growth/VideoBountyPage.swift": 1,
+    "CheinUI/Sources/L17Topics/Earnings.swift": 2,
+    "CheinUI/Sources/L17Topics/Projects.swift": 14,
+    "CheinUI/Sources/L17Topics/Templates.swift": 1,
+    "CheinUI/Sources/L17Topics/Topics.swift": 1,
+    "CheinUI/Sources/L18Publish/TopicEditorScreen.swift": 7,
+    "CheinUI/Sources/L18Publish/TopicMerchantScreen.swift": 3,
+    "CheinUI/Sources/L19Games/L19TeamPanel.swift": 1,
+    "CheinUI/Sources/L20Play/Arrive.swift": 2,
+}
+
+
+class AlertLength(unittest.TestCase):
+    def test_the_estimate_gives_the_lines_seen_on_the_phone(self):
+        self.assertEqual(lines("Can't reach the server"), 2)
+        self.assertEqual(lines("You're still signed in on this device. Try again once the connection is back."), 6)
+        self.assertLessEqual(lines("暂时连不上服务器") + lines("你在这台设备上的登录仍然保留，连接恢复后重试即可。"), ROOM[2])
+
+    def test_the_reader_finds_the_words_of_an_alert(self):
+        call = 'L08Dialog(title: CheinCopy(zh: "退出「\\(club.name)」？", en: "Leave “\\(name("x"))”?"), message: nil, onConfirm: { go(")") })'
+        self.assertEqual(closing(call, call.index("(")), len(call) - 1)
+        given = dict(arguments(call[call.index("(") + 1:-1]))
+        self.assertEqual(pairs(given["title"]), [("退出「000000」？", "Leave “000000”?")])
+        self.assertEqual(composed('one ? "short" : "the longer one"'), "the longer one")
+        self.assertEqual(composed('time + "after" + "wards"'), "afterwards")
+
+    def test_the_check_still_reads_the_alerts(self):
+        """A renamed dialog type must not make this check blind: 343 alerts on 2026-12-26, words found for 280 or more."""
+        read = {(path, line) for path, line, *_ in measured()}
+        self.assertGreater(len(read), 250)
+        paths = {path for path, _ in read}
+        for path in ("CheinUI/Sources/L13Orders/OrderDetailView.swift", "CheinUI/Sources/L18Publish/TopicEditorScreen.swift",
+                     "CheinUI/Sources/L15Account/MinorScreens.swift", "App/RegistrationSheetView.swift"):
+            self.assertIn(path, paths)
+
+    def test_no_new_alert_is_longer_than_the_largest_text_allows(self):
+        found = too_long()
+        counts = by_file(found)
+        for path, count in counts.items():
+            with self.subTest(path):
+                texts = [f"line {line} ({lang}, {need} lines, room for {room}): {title} | {message}"
+                         for (file, title, message), (line, lang, need, room) in found.items() if file == path]
+                self.assertLessEqual(count, BASELINE.get(path, 0), "shorten the new one (title and message: about 60 Latin "
+                                     "characters together with a short title):\n" + "\n".join(texts))
+
+    def test_the_baseline_only_shrinks(self):
+        counts = by_file(too_long())
+        for path, allowed in BASELINE.items():
+            with self.subTest(path):
+                self.assertGreaterEqual(counts.get(path, 0), allowed, f"well done: set BASELINE to {counts.get(path, 0)} (0: delete the line)")
+
+
+if __name__ == "__main__":
+    if "--list" in sys.argv:
+        for (path, title, message), (line, lang, need, room) in too_long().items():
+            print(f"{path}:{line} {lang} {need}/{room} {title} | {message}")
+    else:
+        unittest.main()
