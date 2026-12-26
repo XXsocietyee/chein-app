@@ -275,6 +275,52 @@ import L02Discover
         }
     }
 
+    // MARK: city-picker 当前定位 (all-in 6 reasons)
+
+    /// The same read home makes (`HomeCityLocationConsentModel.userAsksToLocate`): signed in, compliance on, the latest
+    /// record. Opening city-picker is the player's own ask, so an earlier local 暂不 does not hide the card.
+    func l02HomeCityConsent() async -> L02HomeCityConsent {
+        guard let session, UsageConsentEnvironment.policy.granted,
+              let account = session.account, account.id > 0, session.token != nil,
+              session.composition.isAccountComplianceEnabled,
+              let coordinator = session.accountComplianceCoordinator else { return .off }
+        guard let baseline = try? await coordinator.latestHomeCityLocationConsent() else { return .off }
+        if HomeCityLocationConsentRecord.isRevoked(baseline) { return .off }
+        return HomeCityLocationConsentRecord.shouldAsk(baseline) ? .ask : .given
+    }
+
+    /// Home's 同意定位 (`HomeCityLocationConsentModel.agree`): the local 暂不 is cleared and the agreement recorded once.
+    func l02AgreeHomeCity() async -> Bool {
+        HomeCityLocationDeclineStore.saveLocationDeclined(false)
+        guard let session, let coordinator = session.accountComplianceCoordinator else { return false }
+        do {
+            _ = try await SessionOfflineSyncModel.shared.performWriteOptIn(session: session, routes: ["/api/compliance/consents"]) {
+                try await coordinator.recordHomeCityLocationAgree()
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func l02DeclineHomeCity() {
+        HomeCityLocationDeclineStore.saveLocationDeclined(true)
+    }
+
+    /// Home's locate (`SessionHomeFeedView.relocateHomeCity`): one foreground fix (the tap is the permission ask),
+    /// matched on the device to the nearest supported city; the coordinate is never sent.
+    func l02LocateHomeCity() async -> L02HomeCityFix {
+        guard let session else { return .failed }
+        let capture = session.cityCaptureFix()
+        do {
+            let fix: RoamDeviceFix = try await capture()
+            guard let city = HomeCityCentre.nearest(to: fix.coordinate) else { return .outOfRange }
+            return .city(city)
+        } catch {
+            return (error as? RoamActionFailure) == .locationDenied ? .denied : .failed
+        }
+    }
+
     private static func area(_ query: L02LiveSearchQuery, roamArea: RoamSearchArea?) -> RoamSearchArea? {
         if let moved = query.area, let point = RoamCoordinate(latitude: moved.latitude, longitude: moved.longitude) {
             return RoamSearchArea(coordinate: point, label: "")

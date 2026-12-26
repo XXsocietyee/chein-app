@@ -280,6 +280,25 @@ public struct L02LiveArea: Sendable, Equatable {
 }
 
 /// The answer to a tap on 定位 on search-map.
+/// all-in 6 reasons, city-picker 当前定位: the home-city location consent as home reads it.
+public enum L02HomeCityConsent: Sendable, Equatable {
+    /// Signed out, revoked, not readable or not offered: no card and no 当前定位.
+    case off
+    /// Not on record yet: the consent card opens first.
+    case ask
+    /// On record: 当前定位 and 重新定位 are drawn.
+    case given
+}
+
+/// One foreground fix matched on this device to the nearest supported city (the coordinate is never sent).
+public enum L02HomeCityFix: Sendable, Equatable {
+    case city(String)
+    /// A fix, but no supported city within range.
+    case outOfRange
+    case denied
+    case failed
+}
+
 public enum L02LiveLocate: Sendable, Equatable {
     case located(L02LiveArea)
     /// Location is off for the app (or for the phone): only Settings can change it.
@@ -314,6 +333,14 @@ public enum L02LiveLocate: Sendable, Equatable {
     var l02ClubHostingOpen: Bool { get }
     /// u3-allin2-1226: the 品类 of the map's 商家发现 as the server names them (type=MERCHANT).
     func l02MapCategories() async -> CheinLoad<[L02LiveCategory]>
+    /// all-in 6 reasons: city-picker reads the home-city location consent before it draws 当前定位.
+    func l02HomeCityConsent() async -> L02HomeCityConsent
+    /// 同意定位 on the consent card, as home: the consent is recorded (a failed record says so once).
+    func l02AgreeHomeCity() async -> Bool
+    /// 暂不定位 on the consent card, kept on this device as home keeps it.
+    func l02DeclineHomeCity()
+    /// One foreground fix for 当前定位 / 重新定位, matched on this device to a 首页 city.
+    func l02LocateHomeCity() async -> L02HomeCityFix
 }
 
 public extension L02DiscoverData {
@@ -323,6 +350,10 @@ public extension L02DiscoverData {
     func l02Locate() async -> L02LiveLocate { .failed }
     var l02ClubHostingOpen: Bool { false }
     func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> { .failed(message: "notConfigured") }
+    func l02HomeCityConsent() async -> L02HomeCityConsent { .off }
+    func l02AgreeHomeCity() async -> Bool { false }
+    func l02DeclineHomeCity() {}
+    func l02LocateHomeCity() async -> L02HomeCityFix { .failed }
 }
 
 // MARK: - lane helpers

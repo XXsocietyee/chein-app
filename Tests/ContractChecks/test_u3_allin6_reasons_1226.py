@@ -145,5 +145,44 @@ class SearchNextPages(unittest.TestCase):
         self.assertIn("} else if noMore {", page)
 
 
+class CityPickerLocate(unittest.TestCase):
+    """(5) city-picker: 当前定位 and 重新定位 with the home-city consent; without it home's consent card first."""
+
+    def test_page(self):
+        page = read("CheinUI/Sources/L02Discover/MapCity.swift")
+        picker = page[page.index("struct L02CityPicker: View {"):]
+        self.assertIn("if sessionPage == nil || homeConsent == .given {", picker)
+        consent = between(picker, "private func readHomeConsent() async {", "private func agreeHomeCity() {")
+        self.assertIn("case .given: relocate()", consent)
+        self.assertIn("case .ask: withAnimation(CheinMotion.push) { consentCard = true }", consent)
+        agree = between(picker, "private func agreeHomeCity() {", "/// 重新定位:")
+        self.assertIn("guard !agreeing", agree)
+        self.assertLess(agree.index("guard saved else {"), agree.index("homeConsent = .given"))
+        relocate = between(picker, "private func relocate() {", "private var content: some View {")
+        self.assertIn("data.l02LocateHomeCity()", relocate)
+        self.assertIn("guard ticket == locateTicket else { return }", relocate)
+        self.assertIn('case .denied: mode = "no-permission"', relocate)
+        # The preview's timer no longer stands in for a live locate.
+        self.assertIn('guard live == "locating", !locatesLive else { return }', picker)
+        self.assertIn("L02HomeCityConsentCard(busy: agreeing", picker)
+
+    def test_home_and_picker_share_one_card(self):
+        home = read("CheinUI/Sources/L02Discover/HomeFeed.swift")
+        self.assertIn("struct L02HomeCityConsentCard: View {", home)
+        self.assertIn("L02HomeCityConsentCard(busy: locating", home)
+        self.assertEqual(home.count('"首页城市定位"'), 1)
+
+    def test_adapter_reads_like_home(self):
+        live = read("App/CheinDataL02DiscoverLive.swift")
+        consent = between(live, "func l02HomeCityConsent() async -> L02HomeCityConsent {", "func l02AgreeHomeCity()")
+        self.assertIn("coordinator.latestHomeCityLocationConsent()", consent)
+        self.assertIn("HomeCityLocationConsentRecord.isRevoked(baseline)", consent)
+        self.assertIn("HomeCityLocationConsentRecord.shouldAsk(baseline) ? .ask : .given", consent)
+        agree = between(live, "func l02AgreeHomeCity() async -> Bool {", "func l02DeclineHomeCity()")
+        self.assertIn("coordinator.recordHomeCityLocationAgree()", agree)
+        locate = between(live, "func l02LocateHomeCity() async -> L02HomeCityFix {", "private static func area(")
+        self.assertIn("HomeCityCentre.nearest(to: fix.coordinate)", locate)
+
+
 if __name__ == "__main__":
     unittest.main()
