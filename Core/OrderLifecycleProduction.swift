@@ -325,6 +325,10 @@ public enum OrderLifecycleProductionResult {
             }
         }
         let (data, status) = try await guarded.send(request)
+        // The answer is in. A clear refusal (HTTP 200 with another code) is read even when the player has left the
+        // page meanwhile, so a refused cancel can still be read back and freed; another account never reads it.
+        guard current() == captured else { throw OrderLifecycleFailure.stale }
+        if (200..<300).contains(status), let refusal = Self.refusal(in: data) { throw refusal }
         try check(review, visible: visible)
         if status == 401 { throw APIError.unauthorized }
         if status == 403 { throw OrderLifecycleFailure.accessDenied }
@@ -335,6 +339,13 @@ public enum OrderLifecycleProductionResult {
         if envelope.code == 403 { throw OrderLifecycleFailure.accessDenied }
         guard envelope.code == 200 else { throw OrderLifecycleFailure.response(code: envelope.code, message: envelope.msg) }
         return data
+    }
+    /// The server's refusal in a 2xx answer: any code but 200, 401 and 403, with its `msg`. Nil when it is not one.
+    static func refusal(in data: Data) -> OrderLifecycleFailure? {
+        struct Status: Decodable { let code: Int; let msg: String? }
+        guard let envelope = try? JSONDecoder().decode(Status.self, from: data) else { return nil }
+        if envelope.code == 200 || envelope.code == 401 || envelope.code == 403 { return nil }
+        return OrderLifecycleFailure.response(code: envelope.code, message: envelope.msg)
     }
     private func validateForm(_ request: URLRequest, path: String, id: Int) throws {
         let prefix = "multipart/form-data; boundary="
@@ -418,7 +429,9 @@ public enum OrderLifecycleProductionResult {
     /// A failed read, a changed order, a refund or a payment keeps the lock.
     private func releaseRefusedCancel(_ record: OrderLifecycleReservation, review: OrderLifecycleReview) async {
         guard review.action == .cancel, record.action == OrderLifecycleAction.cancel.rawValue else { return }
-        guard let readback = try? await readOrder(review.detail.id) else { return }
+        // Its own task: leaving the page cancels the player's task, but the refusal is still read back.
+        let read = Task { @MainActor [weak self] () -> OrderLifecycleDetail? in try? await self?.readOrder(review.detail.id) }
+        guard let readback = await read.value else { return }
         guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) else { return }
         try? journal.releaseRefused(record)
     }

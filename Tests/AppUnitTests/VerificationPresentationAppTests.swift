@@ -77,7 +77,15 @@ import L13Orders
         await model.present()
         XCTAssertEqual(model.phase, .failed)
         guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
-        XCTAssertEqual(message, "该票已退款，入场码不可用")
+        // u3 all-in 2 orderpages 12-26: the sentence on a Chinese page; an English page gets our own line.
+        XCTAssertEqual(message, L13LiveText.chinese ? "该票已退款，入场码不可用" : L13LiveText.codeFailed)
+    }
+    // u3 all-in 2 orderpages 12-26: a refusal that is not a sentence for people is never shown as the toast.
+    func testTicketCodeRefusalWithTechnicalTextShowsOurLine() async throws {
+        let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"java.lang.NullPointerException"}"#))
+        await model.present()
+        guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
+        XCTAssertEqual(message, L13LiveText.codeFailed)
     }
     func testTicketCodeForAnAlreadyUsedTicketIsAlreadyUsed() async throws {
         let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"该票已核销"}"#))
