@@ -132,9 +132,10 @@ struct GrowthCenterPage: View {
 
     // MARK: live data
 
-    /// The names of the badges `next` has and the read before had not. A first read earns nothing.
+    /// The names of the badges `next` has and the read before had not. A first read earns nothing, nor does one after a
+    /// read without the growth record (no experience, so no badge list either).
     static func newlyEarned(_ next: L16LiveGrowth, since last: L16LiveGrowth?) -> [String] {
-        guard let last else { return [] }
+        guard let last, last.experience != nil else { return [] }
         let had = Set(last.badges.map(\.code))
         return next.badges.filter { !had.contains($0.code) }.map(\.name)
     }
