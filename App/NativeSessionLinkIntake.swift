@@ -62,10 +62,6 @@ import SwiftUI
                 NativeEntryLandingView(entry: entry, session: session, goHome: {
                     landing = nil
                     open = CheinOpenRequest(page: "home")
-                }, openPage: { request in
-                    if session.nativeEntry?.id == entry.id { session.dismissNativeEntry() }
-                    landing = nil
-                    open = request
                 })
                 .onChange(of: session.nativeEntry?.id) { _, id in
                     if id != entry.id { landing = nil }
@@ -158,16 +154,6 @@ import SwiftUI
 }
 
 enum NativeSessionLinkPage {
-    /// QA-553: where a door code leads once the server answered. Nil keeps the landing (it says why, or offers 首页).
-    static func request(door destination: DoorDestination?) -> CheinOpenRequest? {
-        switch destination {
-        case .activityPlay(let activityID, _): return CheinOpenRequest(page: "play-session", params: ["activityId": String(activityID)])
-        case .topicSelfPlay(let topicID): return CheinOpenRequest(page: "play-session", params: ["topicId": String(topicID)])
-        case .topicDetail(let topicID): return CheinOpenRequest(page: "topic-detail", params: ["id": String(topicID)])
-        case .home, nil: return nil
-        }
-    }
-
     static func request(_ link: CheinDeepLink) -> CheinOpenRequest? {
         switch link {
         case .roamGo: return CheinOpenRequest(page: "roam")
