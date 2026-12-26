@@ -46,5 +46,16 @@ class ObjectSheet(unittest.TestCase):
         self.assertNotIn("L05SheetHeader(title: object.title)", page)
 
 
+class StampAlbum(unittest.TestCase):
+    def test_the_album_follows_the_account(self) -> None:
+        page = part(source("AlbumStamps"), "struct StampAlbumPage: View", "enum L05AlbStampPages")
+        self.assertIn(".onChange(of: accountEpoch) { _, _ in\n            forget()\n            Task { await loadFirst() }", page)
+        first = part(page, "private func loadFirst(", "private func loadMore()")
+        self.assertLess(first.index("guard epoch == accountEpoch, !Task.isCancelled"), first.index("case .loaded("))
+        more = part(page, "private func loadMore()", "private func retryFirst()")
+        self.assertLess(more.index("guard epoch == accountEpoch, state =="), more.index("case .loaded("))
+        self.assertIn("正在加载邮票", page)
+
+
 if __name__ == "__main__":
     unittest.main()
