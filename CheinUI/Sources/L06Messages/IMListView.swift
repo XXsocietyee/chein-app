@@ -151,7 +151,7 @@ struct IMListView: View {
 
     /// The English title of a chat the server names with its own fixed word (ImServiceImpl `counterpartyOf`: 系统通知,
     /// 官方客服, 玩家队伍, 附近的局, 群聊). Only for chats a person does not name; a player's nickname stays as sent.
-    static func serverTitleEnglish(_ name: String, kind: L06LiveConversationKind) -> String {
+    nonisolated static func serverTitleEnglish(_ name: String, kind: L06LiveConversationKind) -> String {
         switch (kind, name) {
         case (.system, "系统通知"): return "Chein Assistant"
         case (.merchant, "官方客服"): return "Customer service"
