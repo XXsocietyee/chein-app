@@ -435,15 +435,16 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 }
 
 /// What the server returns after `sent`: the stops in the order of the request, every row with a new id.
-@MainActor private func topicSendAnswer(_ sent: ProjectEditDraft, from first: Int) -> ProjectEditDraft {
+@MainActor private func topicSendAnswer(_ sent: ProjectEditDraft, from first: Int, chaptersFrom: Int? = nil) -> ProjectEditDraft {
     var next = sent
-    var id = first
+    // Chapters, stops and tickets are numbered each on their own, so the same numbers come back in every kind (QA-595).
+    var stop = first
     for c in next.chapters.indices {
-        next.chapters[c].preserved["id"] = .number(Decimal(id)); id += 1
+        next.chapters[c].preserved["id"] = .number(Decimal((chaptersFrom ?? first) + c))
         next.chapters[c].nodes = L18PublishLive.l18SentNodes(next.chapters[c])
-        for n in next.chapters[c].nodes.indices { next.chapters[c].nodes[n].localMetadata["id"] = .number(Decimal(id)); id += 1 }
+        for n in next.chapters[c].nodes.indices { next.chapters[c].nodes[n].localMetadata["id"] = .number(Decimal(stop)); stop += 1 }
     }
-    for t in next.tickets.indices { next.tickets[t].localMetadata["id"] = .number(Decimal(id)); id += 1 }
+    for t in next.tickets.indices { next.tickets[t].localMetadata["id"] = .number(Decimal(first + t)) }
     return next
 }
 
@@ -455,6 +456,8 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     var reference: L18TopicDraft
     var rows: [String: String] = [:]
     var next = 7000
+    /// How far the chapter numbers run ahead of the stop numbers.
+    var chapterLead = 0
     var unsure = false
 
     init(_ stored: ProjectEditDraft) {
@@ -473,7 +476,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
         rows = L18PublishLive.l18Chained(rows, settled)
         let sent: ProjectEditDraft = L18PublishLive.l18Merge(page: keyed, loaded: compared, baseline: stored,
                                                             fresh: topicSendBuilt(keyed, on: stored))
-        stored = topicSendAnswer(sent, from: next)
+        stored = topicSendAnswer(sent, from: next, chaptersFrom: next + chapterLead)
         next += 1000
         guard answered else {
             unsure = true
@@ -656,6 +659,31 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(visit.stored.chapters[0].nodes.first { L18PublishLive.l18Key($0) == key }?.name == "新站")
 }
 
+/// QA-595: chapters, stops and tickets are numbered each on their own, so a stop, its chapter and a ticket can share a number.
+@MainActor @Test func aStopWithItsChaptersNumberKeepsItsHookAndItsPlace() throws {
+    // The numbers clash again after the save, or not.
+    for (shared, lead) in [("chapter", 0), ("chapter", 500), ("ticket", 0), ("ticket", 500), ("both", 0), ("both", 500)] {
+        var route = topicSendStoryRoute()
+        let number: ProjectEditJSON = try #require(route.chapters[0].nodes[0].localMetadata["id"])
+        if shared != "ticket" { route.chapters[0].preserved["id"] = number }
+        if shared != "chapter" { route.tickets[0].localMetadata["id"] = number }
+        var visit = TopicSendVisit(route)
+        visit.chapterLead = lead
+        var page = visit.reference
+        // The second stop is dragged above the first text, then the chapter is renamed: two saves in one visit.
+        page.chapters[0].blocks.insert(page.chapters[0].blocks.remove(at: 2), at: 0)
+        try visit.save(page)
+        page.chapters[0].title = "第一章 改"
+        try visit.save(page)
+        let chapter = visit.stored.chapters[0]
+        #expect(chapter.name == "第一章 改")
+        #expect(chapter.nodes.map { $0.name } == ["第一章-站2", "第一章-站1", "第一章-站3"])
+        #expect(chapter.nodes.map { $0.localMetadata["hookText"] } == [.string("钩子2"), .string("钩子1"), .string("钩子3")])
+        #expect(chapter.blocks?.map(\.nodeID) == [chapter.nodes[0].id, "", chapter.nodes[1].id, chapter.nodes[2].id])
+        #expect(visit.stored.tickets.map { $0.name } == route.tickets.map { $0.name })
+    }
+}
+
 @MainActor @Test func learnedRowsRekeyAPageDraftAfterAWrite() {
     let stored = topicSendStoredRoute()
     var page = L18PublishLive.l18Draft(from: stored)
@@ -664,7 +692,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
         for n in page.chapters[c].stops.indices { page.chapters[c].stops[n].id = "page-c\(c)n\(n)" }
     }
     let map = L18PublishLive.l18Learn(page: page, sent: topicSendBuilt(page, on: stored), stored: stored)
-    #expect(map["page-c0"] == "s100")
+    #expect(map[L18PublishLive.l18ChapterRow("page-c0")] == L18PublishLive.l18ChapterRow("s100"))
     #expect(map["page-c1n2"] == "s1012")
     var later = page
     later.chapters[0].stops.removeFirst()
@@ -720,7 +748,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     page.chapters.insert(added, at: 0)
     let map = try #require(L18PublishLive.l18Settled(page, stored: stored))
     #expect(map["page-new"] == nil)
-    #expect(map["s100"] == "s5100")
+    #expect(map[L18PublishLive.l18ChapterRow("s100")] == L18PublishLive.l18ChapterRow("s5100"))
     // Counts that disagree leave a doubt: nothing is sent.
     page.chapters.removeLast()
     #expect(L18PublishLive.l18Settled(page, stored: stored) == nil)
