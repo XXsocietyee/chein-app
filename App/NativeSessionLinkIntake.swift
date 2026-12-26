@@ -43,6 +43,13 @@ import SwiftUI
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
+            // QA-553: a guest's door code is sent again after the sign-in (`AppSession.resendGuestDoor`). The sheet that
+            // asked to sign in is closed by then, so the shell shows the new entry once the closing sheets are gone.
+            .onChange(of: session.account?.id) { old, new in
+                guard old == nil, new != nil, let entry = session.nativeEntry, case .door = entry.intent,
+                      landing?.id != entry.id else { return }
+                PlayerJourneySignInPresenter.closeSheets { _ in takeEntry() }
+            }
             // batch 28: journey-seats closes its hand-over form and reads again for the new account.
             .onChange(of: session.account?.id) { _, _ in L05JourneySeatsLive.accountChanged(session) }
             // batch 28: an open journey-settle keeps its rating draft through an expired sign-in (and reads again when
@@ -82,7 +89,11 @@ import SwiftUI
 
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
-        if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+        if case .publicMerchant = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
             // links-next-1224: a team code opens 我的队伍 with its invitation sheet, not the old team screen.
             session.dismissNativeEntry()
             landing = nil
@@ -207,7 +218,26 @@ enum NativeSessionLinkPage {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
         case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
+        // QA-554: a shop is a member in 1.0, so its code opens the native member page. A code with only the shop's own
+        // number names no member; the entry sheet says it can't be opened.
+        case .publicMerchant(.ownerMemberID(let owner)):
+            return CheinOpenRequest(page: "member-profile", params: ["id": String(owner.rawValue)])
         default: return nil
+        }
+    }
+
+    /// QA-553: where a venue door code leads. A play opens play-session with the one id it reads, a theme topic-detail:
+    /// the same pages as their links. Nil: the door sheet stays and says what happened.
+    static func request(_ door: DoorDestination) -> CheinOpenRequest? {
+        switch door {
+        case .activityPlay(let activityID, _):
+            return CheinOpenRequest(page: "play-session", params: ["activityId": String(activityID)])
+        case .topicSelfPlay(let topicID):
+            return CheinOpenRequest(page: "play-session", params: ["topicId": String(topicID)])
+        case .topicDetail(let topicID):
+            return CheinOpenRequest(page: "topic-detail", params: ["id": String(topicID)])
+        case .home:
+            return nil
         }
     }
 
