@@ -202,5 +202,13 @@ class PreferenceSheet(unittest.TestCase):
         self.assertIn("var names = liveOptions", sheet)
 
 
+class CropMatchesTheUpload(unittest.TestCase):
+    def test_a_picked_photo_moves_to_its_own_edges(self) -> None:
+        crop = read(L15 / "CropScreen.swift")
+        self.assertEqual(crop.count("AccountMetrics.cropPan * scale"), 2)
+        self.assertIn("CropWindow.pan(drawn:", func_body(crop, "private func pan(at scale: CGFloat)"))
+        self.assertEqual(crop.count("settle()"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
