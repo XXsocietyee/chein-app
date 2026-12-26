@@ -42,6 +42,14 @@ class ChosenCity(unittest.TestCase):
         self.assertIn("(rating(row.element), row.element.isRecommend, -row.offset)", rank)
         self.assertIn('ratingTotal: c.int("ratingTotal")', read("Core/TopicContracts.swift"))
 
+    def test_the_home_reads_again_and_drops_the_city_before(self):
+        home = read("CheinUI/Sources/L01Frame/L01HomeA1.swift")
+        change = part(home, ".onChange(of: cityKey)", ".onChange(of: source.account?.id)")
+        self.assertIn("model.load(city: key,", change)
+        self.assertIn('guard phase == "normal", city == shownCity else {', part(home, "func refresh(city:", "func appear(city:"))
+        retry = part(home, "func retrySections(", "private func startFeedsOver()")
+        self.assertIn("guard mine == generation, city == shownCity else { return }", retry)
+
     def test_every_city_a_player_can_pick_has_the_chinese_name_the_server_knows(self):
         chinese = re.compile(r"[\u4e00-\u9fff]{2,50}")
         picker = part(read("CheinUI/Sources/L02Discover/Fixtures.swift"), "static let all: [L02City] = [", "\n    ]")

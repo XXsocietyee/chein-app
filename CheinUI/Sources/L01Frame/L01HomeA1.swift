@@ -739,7 +739,8 @@ final class L01HomeModel {
     /// keeps what is shown and answers false, so the page says 加载失败 once. From the error box it is a plain retry.
     /// nil: the read was cancelled or overtaken by a newer one (another city, page left); nothing is said then.
     func refresh(city: String?, lang: CheinLang, owner: Int?) async -> Bool? {
-        guard phase == "normal" else {
+        // Another city than the shown one, whose first read has not answered yet: never keep the shown city's rows for it.
+        guard phase == "normal", city == shownCity else {
             await load(city: city, lang: lang, owner: owner)
             return true
         }
@@ -837,13 +838,15 @@ final class L01HomeModel {
     func retrySections(_ sections: [L01HomeSection]) async {
         guard let data = source() else { return }
         let mine = generation
-        let keyword = shownCity.map { L01HomeCity.short($0, .zh) }
+        let city = shownCity
+        let keyword = city.map { L01HomeCity.short($0, .zh) }
         for section in sections where sectionFailed.contains(section) && !sectionReading.contains(section) {
             sectionReading.insert(section)
             let result = await data.l01HomeSection(section, city: keyword)
             sectionReading.remove(section)
             // The page was read again meanwhile (another city, a pull): that answer counts.
-            guard mine == generation else { return }
+            // So does the answer of a city that was on its way when this retry began.
+            guard mine == generation, city == shownCity else { return }
             guard L01HomeContent.cameBack(result) else { continue }
             if case .loaded(let rows) = result { content.set(rows, for: section) }
             sectionFailed.remove(section)
