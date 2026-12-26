@@ -100,6 +100,14 @@ class RootParamTests(unittest.TestCase):
         row = block(read('App/MPParityDeepLinkEntry.swift'), '"subpackageRoam/citystamp/index": Row(', '\n')
         self.assertNotIn('param', row.replace('parent', ''))
 
+    def test_an_order_reaches_the_invoice_form_and_an_invoice_its_page(self):
+        body = self.filter('L14RootParams')
+        self.assertIn('case "invoice-apply": keys = ["order"]', body)
+        self.assertIn('case "invoice-detail": keys = ["id"]', body)
+        self.assertIn('session.go("invoice-apply", params: ["order": order.id])', read('CheinUI/Sources/L13Orders/OrderDetailView.swift'))
+        self.assertIn('let order = route.params["order"]', read('CheinUI/Sources/L14Wallet/L14Live.swift'))
+        self.assertIn('pageID == "invoice-detail" ? (params["id"] ?? fallbackID)', read('CheinUI/Sources/L14Wallet/L14Model.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

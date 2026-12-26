@@ -462,8 +462,8 @@ enum NotificationTapPage {
         "subpackageMember/complaint/index": Row(page: "complaint"),
         "subpackageMember/coupon-wallet/index": Row(page: "coupon-wallet"),
         "subpackageMember/invoice-titles/index": Row(page: "invoice-titles"),
-        // `?id=` is one invoice, but L14 gets no params from the root (`CheinLane.screen`): the history opens.
-        "subpackageMember/invoice/index": Row(page: "invoice-list"),
+        // `?id=` is one invoice (L14 invoice-detail reads `id`; `L14RootParams` lets it through); without it, the history.
+        "subpackageMember/invoice/index": Row(page: "invoice-list", details: [Detail(key: "id", page: "invoice-detail", param: "id")]),
         // A gift `token` stays with the reviewed gift landing (a token never goes into a page's params).
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
@@ -561,9 +561,9 @@ enum NotificationTapPage {
         "pages/club/join-requests/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-join-requests", param: "clubId")]),
         // A coupon's code opens from its row in 优惠券; the root hands no coupon id over (`L13RootParams`).
         "subpackageMember/coupon-qr/index": Row(page: "coupon-wallet"),
-        // L14 gets no params from the root: one invoice (`?id=`) opens the history, as `invoice/index?id=` does.
         "subpackageMember/invoice-apply/index": Row(page: "invoice-apply"),
-        "subpackageMember/invoice-detail/index": Row(page: "invoice-list"),
+        // One invoice, as `invoice/index?id=`.
+        "subpackageMember/invoice-detail/index": Row(page: "invoice-list", details: [Detail(key: "id", page: "invoice-detail", param: "id")]),
         "subpackageMember/invoice-title-edit/index": Row(page: "invoice-title-edit"),
         // One report (L16 report-detail reads its number as `param`).
         "subpackageMember/report-detail/index": Row(page: "report-list", details: [Detail(key: "reportId", page: "report-detail", param: "param")]),

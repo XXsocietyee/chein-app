@@ -98,7 +98,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 state: state,
                 params: L13RootParams.filter(id, params)
             ))
-        case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
+        case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang, params: L14RootParams.filter(id, params)))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
         case .growth:
             // QA-256: a live profile's 举报 carries the server member id; the report page submits against it.
@@ -242,6 +242,20 @@ enum L13RootParams {
         }
         guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
+    }
+}
+
+/// params-1226: which push params reach an L14 page: the order 申请开票 starts with (order-detail › 去申请) and the invoice
+/// invoice-detail shows. Without them the form opened with nothing ticked and the invoice with 缺少参数.
+enum L14RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "invoice-apply": keys = ["order"]
+        case "invoice-detail": keys = ["id"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
     }
 }
 

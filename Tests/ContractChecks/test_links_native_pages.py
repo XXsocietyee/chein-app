@@ -20,7 +20,7 @@ EXCEPTIONS = {
 
 # CheinLane.screen: lanes that hand every param to their page, and lanes that hand none.
 ALL_PARAMS = {'L06Messages', 'L08Clubs', 'L11Checkout', 'L12Passes', 'L15Account', 'L17Topics'}
-NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
+NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord'}
 # Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
@@ -28,6 +28,7 @@ FILTERED = {
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'},
                  'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
+    'L14Wallet': {'invoice-apply': {'order'}, 'invoice-detail': {'id'}},
     'L16Growth': {'report-detail': {'param'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
@@ -185,12 +186,12 @@ class LinksOpenNativePagesTests(unittest.TestCase):
                            ('L15Account', 'L15AccountScreen(pageID: id, state: state, params: params, lang: lang)'),
                            ('L02Discover', 'L02DiscoverScreen(pageID: id, state: state, lang: lang)'),
                            ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: L10RootParams.filter(id, params))'),
-                           ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang)')]:
+                           ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang, params: L14RootParams.filter(id, params))')]:
             self.assertIn(call, root, lane)
         # links-next-1224: the switch filters are read from the source, so a key let through that this model does not
         # list fails here (and must then be checked to the page's reader).
         for lane, enum in [('L03RoamLive', 'L03RootParams'), ('L04Passport', 'L04RootParams'),
-                           ('L10Teams', 'L10RootParams'), ('L20Play', 'L20RootParams')]:
+                           ('L10Teams', 'L10RootParams'), ('L14Wallet', 'L14RootParams'), ('L20Play', 'L20RootParams')]:
             self.assertEqual(root_filter(root, enum), FILTERED[lane], enum)
         office = read('CheinUI/Sources/L09ClubOffice/L09RouteParams.swift')
         for key in L09_KEYS:

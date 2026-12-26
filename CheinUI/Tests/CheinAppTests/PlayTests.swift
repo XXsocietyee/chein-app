@@ -129,6 +129,15 @@ import Testing
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
 }
 
+/// params-1226: 去申请 on an order opens the form with that order; an invoice link opens that invoice. Made-up ids.
+@Test func invoicePagesKeepTheirOrderAndInvoice() {
+    let pushed = ["id": "8797", "order": "41", "title": "x"]
+    #expect(L14RootParams.filter("invoice-apply", pushed) == ["order": "41"])
+    #expect(L14RootParams.filter("invoice-detail", pushed) == ["id": "8797"])
+    #expect(L14RootParams.filter("invoice-list", pushed).isEmpty)
+    #expect(L14RootParams.filter("withdraw-apply", pushed).isEmpty)
+}
+
 /// params-1226: 定价 keeps the theme it was opened for; no other key crosses. Made-up values.
 @Test func pricingKeepsItsTheme() {
     #expect(L18RootParams.filter("topic-pricing", ["id": "41", "name": "x"]) == ["id": "41"])
