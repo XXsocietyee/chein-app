@@ -4010,13 +4010,11 @@ struct ClubEditPage: View {
     private func liveHandle(_ row: L08DissolveBlocker) {
         guard let live else { return }
         sheet = nil
-        // A settlement opens the settlement page where the app has it; a deposit / sign-up refund the workbench.
-        let page: String = row.handlePage(settlementOpens: CheinRoute.canOpen("club-settlement"))
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             guard ticket == token else { return }
-            session.open(CheinLink.to(page), clubID: live.profile.clubID)
+            session.open(CheinLink.to(L08DissolveBlocker.handlePage), clubID: live.profile.clubID)
         }
     }
 

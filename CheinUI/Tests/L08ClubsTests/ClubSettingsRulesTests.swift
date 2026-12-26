@@ -54,12 +54,10 @@ import Testing
     #expect(!saved.notePending)
 }
 
-@Test func eachBlockerLeadsToItsOwnPage() {
+@Test func blockersLeadToTheWorkbench() {
     let settlement = L08DissolveBlocker(id: "s-1", title: "分润", detail: "", settlement: true)
     let deposit = L08DissolveBlocker(id: "d-1", title: "保证金", detail: "", settlement: false, refundInviteID: "42")
-    #expect(settlement.handlePage(settlementOpens: true) == "club-settlement")
-    #expect(settlement.handlePage(settlementOpens: false) == "club-workbench")
-    #expect(deposit.handlePage(settlementOpens: true) == "club-workbench")
+    #expect(L08DissolveBlocker.handlePage == "club-workbench")
     #expect(deposit.refundInviteID == "42")
     #expect(settlement.refundInviteID == nil)
 }

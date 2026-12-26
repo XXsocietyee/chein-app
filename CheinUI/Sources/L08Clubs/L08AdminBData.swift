@@ -272,10 +272,8 @@ public struct L08DissolveBlocker: Sendable, Equatable, Identifiable {
         self.refundInviteID = refundInviteID
     }
 
-    /// Where 去处理 / 去退款 leads: a settlement to the settlement page when the app has it, the rest to the workbench.
-    public func handlePage(settlementOpens: Bool) -> String {
-        settlement && settlementOpens ? "club-settlement" : "club-workbench"
-    }
+    /// Where 去处理 / 去退款 leads. The settlement page (club-settlement) is closed in 1.0, so every row opens the workbench.
+    public static let handlePage: String = "club-workbench"
 }
 
 // MARK: club-ai-plan
