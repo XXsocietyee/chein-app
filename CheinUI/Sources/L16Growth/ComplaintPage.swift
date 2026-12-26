@@ -593,6 +593,7 @@ struct ComplaintPage: View {
     private func historyRow(_ item: ComplaintItem) -> some View {
         // A row with nothing to offer (no note to copy, no event left to complain about) only states.
         let opens = canFile || Self.hasNote(item)
+        let line = Self.hasNote(item) ? item.note.text(lang) : item.reason.text(lang)
         return Button {
             historyItem = item
         } label: {
@@ -603,7 +604,11 @@ struct ComplaintPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     // One line as drawn; at the accessibility sizes it wraps. The menu, or a row without one, shows all.
-                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: opens ? 1 : 20)
+                    if opens {
+                        L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [line], lines: 1)
+                    } else {
+                        L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [line], lines: 20)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if opens {

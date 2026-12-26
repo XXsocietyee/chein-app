@@ -120,7 +120,7 @@ class Complaint(unittest.TestCase):
 
     def test_the_whole_complaint_and_note_can_be_read(self) -> None:
         self.assertIn("message: fullText(row),", block(self.page, "private func historyMenu("))
-        self.assertIn("lines: opens ? 1 : 20)", block(self.page, "private func historyRow("))
+        self.assertIn("rest: [line], lines: 20)", block(self.page, "private func historyRow("))
 
     def test_a_failed_read_says_what_the_server_said(self) -> None:
         self.assertIn('readFailure = refused ? "" : message', self.page)
