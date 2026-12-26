@@ -5,7 +5,7 @@ Read-only check of every server call the iPhone app can make, matched against th
 - App: `ui/batch-1222-b32` at `915faa21f8a1f10d139b1ccd22d7ddc74d08c8b8`
 - Server: `master` at `58136441b6a28c0437c4f24fb12252725851df17`
 
-Status: IN PROGRESS. Done so far: sign-in and account.
+Status: IN PROGRESS. Done so far: sign-in and account, messages.
 
 Severity: P1 = page or flow cannot be used, or data is lost.
 P2 = wrong or missing content. P3 = small.
@@ -17,12 +17,14 @@ unless a longer path is given (services: `chengyinhub-system/src/main/java/`).
 
 | # | Sev | Page | What the user sees | App file:line | Server file:line | Fix in | Suggestion |
 |---|---|---|---|---|---|---|---|
-| 1 | P3 | Sign-up sheet, points row | Always "0 points available"; a ticket that refuses points says "no points" instead | Core/Account.swift:22; App/RegistrationSheetView.swift:1760 | ApiLoginController.java:394 (userInfoView has no `point`) | APP | Read the balance from POST /api/user/info, or server adds `point` to userInfo |
-| 2 | P3 | Sign in with Apple, first time | New account always named 城瘾用户; Apple name sent by the app is dropped | Core/AuthChannelService.swift:297 | ApiLoginController.java:974, :1030 | SERVER | Accept givenName/familyName (max 30 chars) for a new account |
-| 3 | P3 | WeChat sign-in | "Mini-program account linked" note never shows | Core/WeChatAppAuth.swift:117 | ApiLoginController.java:795-896 (no `linkedMiniProgram`) | SERVER | Send `linkedMiniProgram: true` when matched by unionid/openid |
-| 4 | P3 | Set password, send code | "Too soon" / "daily limit" never shown, only "code not sent" | Core/PasswordSignIn.swift:251 | PasswordSignInService.java:121 | SERVER | Pass through the SMS service errorCode |
-| 5 | P3 | Settings, signed-in devices | Row hidden although server serves list/revoke/revoke-others | App/CheinDataSignedInDevicesLive.swift:53; Core/SessionDevicesClient.swift:61 | ApiSessionDeviceController.java:34, :41, :53 | APP | Admit the three paths in the reviewed grant (shapes already match) |
-| 6 | P3 | Settings, agreement / privacy text | Shows bundled text; server document never read | Core/SettingsIdentityApplications.swift:313 | ApiAgreementController.java:38 | APP | Admit GET /api/agreement/get, fall back to bundled text |
+| 1 | P2 | Chat page, quiet re-read | If more than 30 messages arrive between two re-reads, the ones in between never show until the chat is reopened | App/CheinDataL06MessagesLive.swift:448; Core/MessagingHistory.swift:24 | ApiImController.java:78-92 (`after_id`, `nextAfter`, `hasMore`) | APP | Re-read with after_id = newest held id and loop while hasMore |
+| 2 | P3 | Sign-up sheet, points row | Always "0 points available"; a ticket that refuses points says "no points" instead | Core/Account.swift:22; App/RegistrationSheetView.swift:1760 | ApiLoginController.java:394 (userInfoView has no `point`) | APP | Read the balance from POST /api/user/info, or server adds `point` to userInfo |
+| 3 | P3 | Sign in with Apple, first time | New account always named 城瘾用户; Apple name sent by the app is dropped | Core/AuthChannelService.swift:297 | ApiLoginController.java:974, :1030 | SERVER | Accept givenName/familyName (max 30 chars) for a new account |
+| 4 | P3 | WeChat sign-in | "Mini-program account linked" note never shows | Core/WeChatAppAuth.swift:117 | ApiLoginController.java:795-896 (no `linkedMiniProgram`) | SERVER | Send `linkedMiniProgram: true` when matched by unionid/openid |
+| 5 | P3 | Set password, send code | "Too soon" / "daily limit" never shown, only "code not sent" | Core/PasswordSignIn.swift:251 | PasswordSignInService.java:121 | SERVER | Pass through the SMS service errorCode |
+| 6 | P3 | Settings, signed-in devices | Row hidden although server serves list/revoke/revoke-others | App/CheinDataSignedInDevicesLive.swift:53; Core/SessionDevicesClient.swift:61 | ApiSessionDeviceController.java:34, :41, :53 | APP | Admit the three paths in the reviewed grant (shapes already match) |
+| 7 | P3 | Settings, agreement / privacy text | Shows bundled text; server document never read | Core/SettingsIdentityApplications.swift:313 | ApiAgreementController.java:38 | APP | Admit GET /api/agreement/get, fall back to bundled text |
+| 8 | P3 | Messages list | Swipe/long-press read, mute, delete missing for live rows, although the server serves all three | CheinUI/Sources/L06Messages/IMListView.swift:443; App/CheinDataL06MessagesLive.swift | ApiImController.java:173, :194, :214 | APP | Add read/mute/delete to the public L06MessagesData and wire them like the chat page |
 
 ## 2. Findings behind closed switches
 
@@ -31,10 +33,17 @@ unless a longer path is given (services: `chengyinhub-system/src/main/java/`).
 - Phone link (`accountLink`) and password sign-in (`passwordSignIn`) are off by default on the server (ApiLoginController.java:134; PasswordSignInService.java:42). Paths and fields match. The app reads `reviewOpen` (Core/AccountPhoneLink.swift:217), which the server never sends; no visible effect today.
 - Game problem report: no live sender in release (App/CheinDataL19ReportLive.swift:78). Form fields match ApiSupportController.java:32.
 
+**Messages**
+
+- Group message edit / recall / pin / pins / search: hidden by the app's own "missing" marks (Core/ChinaReviewedRouteCapability.swift:1447, :1449, :1467, :1483), although the server now serves them (ApiImController.java:374-428). Un-flagging alone would not work: the app sends a JSON body (Core/NativeChannelMessageService.swift:54) but the server reads form params `message_id`, `content`; pin/search paths and fields differ (`api/im/pin` vs `/api/im/message/pin`, GET `/api/im/search` vs POST `/api/im/group/search` with `sender_id`, `from_date`, `to_date` as yyyy-MM-dd, `cursor_id`, `size`); answer is ImMessage, not `message_id`/`version`. Server switch `feature.flag.imGroupExtras` is off by default. Also: edits made elsewhere never update the chat (no `after_change_id`, no "edited" marker; App/CheinDataL06MessagesLive.swift:1110, ImGroupExtrasServiceImpl.java:89). Fix in APP.
+- DM message requests: server switch `feature.flag.imMessageRequests` is off by default (ImMessageRequestFeatureGate.java:17). Once on, a stranger's message looks like a normal chat, every reply is refused ("accept first", ImSendPolicyServiceImpl.java:118) and there is no accept button: the requests page shows samples only (CheinUI/Sources/L06Messages/U3ImRequestsData.swift:11) and the app never decodes `dmRequest` (Core/MessagingContracts.swift:99). Wire /api/im/dm/* before the flag goes on. Fix in APP.
+
 ## 3. For the QA audit
 
-- None noted.
+- Core/NativeChannelNotificationService.swift:145 sends JSON to /api/im/mute and /read, server reads form params (ApiImController.java:174, :215). Not reachable in release today.
+- Core/IMExpandedService.swift:91: read-cursor expects a receipt body that /api/im/read never sends. Dead code (conversation type 5 does not exist on the server).
 
 ## 4. Areas checked
 
 - **Sign-in and account**: 33 calls (phone/SMS, Apple, WeChat, password, userInfo, logout, user/info, phone link, deregistration, consents, usage records, agreement, devices, push token, support tickets). Not checked: support ticket answer fields (server switch off); US +1 phone flag; /api/login/code (mini-program only). Push token register/revoke has no server route, but the app refuses it itself (Core/DevicePushTokenUpload.swift:17); not a finding.
+- **Messages**: 28 calls (conversations, messages with cursor and after_id, send, send-receipt, read, mute, delete, unread-total, start, block, unblock, report, polls, image upload, edit/recall/pin/unpin, group pins/search, dm/*, audit detail). Core calls match on params, form encoding, answer keys and dates. Friends, channels, chain, check-in, appeals, audit-log, roles, webhooks, voice/video/file are correctly flagged missing (no server controller). Not checked: age gate on /api/im/start; community notifications; legacy MessagingHistoryView.
