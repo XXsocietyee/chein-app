@@ -634,6 +634,18 @@ import L04Passport
         }
     }
 
+    /// The app archives a finished walk with empty place and photo lists (`RoamLiveSessionController.archive`): an empty
+    /// list is "not kept", so 到达 and 印章 show 「—」 there, never a 0 that was not counted.
+    private static func arrived(_ record: RoamHistoryRecord?) -> Int? {
+        guard let record, !record.pois.isEmpty else { return nil }
+        return record.footprintCount
+    }
+
+    private static func stamps(_ record: RoamHistoryRecord?) -> Int? {
+        guard let record, !record.photos.isEmpty else { return nil }
+        return record.photos.count
+    }
+
     private static func points(_ track: [RoamHistoryPoint]) -> [RecordSharePoint] {
         track.map { RecordSharePoint(lat: $0.lat, lng: $0.lng) }
     }
@@ -650,8 +662,8 @@ import L04Passport
             seconds: fact.durationSeconds.map { Int(clamping: max(0, $0)) },
             explorePct: local?.explorePct,
             shops: fact.shops.map { Int(clamping: max(0, $0)) },
-            arrived: local?.footprintCount,
-            stamps: local?.photos.count,
+            arrived: arrived(local),
+            stamps: stamps(local),
             places: places(local),
             medals: medals(local),
             track: points(track),
@@ -670,8 +682,8 @@ import L04Passport
             seconds: record.durSec,
             explorePct: record.explorePct,
             shops: record.shops,
-            arrived: record.footprintCount,
-            stamps: record.photos.count,
+            arrived: arrived(record),
+            stamps: stamps(record),
             places: places(record),
             medals: medals(record),
             track: points(record.track),
