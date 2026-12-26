@@ -121,9 +121,9 @@ enum L10EventLine {
     }
 
     static func parts(_ session: L10TeamSessionData?, joined: Int? = nil, capacity: Int? = nil, lang: CheinLang,
-                      timeZone: TimeZone = CheinZone.eventFallback(), clock: L10Clock = L10Clock.phone()) -> Parts? {
+                      timeZone: TimeZone = CheinZone.eventFallback()) -> Parts? {
         guard let session, !session.isEmpty else { return nil }
-        let time: String? = session.start.map { (start: Date) -> String in when(start, lang: lang, timeZone: timeZone, clock: clock) }
+        let time: String? = session.start.map { (start: Date) -> String in when(start, lang: lang, timeZone: timeZone) }
         let count: String? = members(joined: joined, capacity: capacity, lang: lang)
         var pieces: [String] = [session.name, time, count].compactMap { $0 }
         guard session.name != nil || time != nil, !pieces.isEmpty else { return nil }
@@ -132,13 +132,12 @@ enum L10EventLine {
     }
 
     /// 12月13日 周六 19:30 / Sat Dec 13 19:30 (team.js `.td-topic` line), in the event's zone (`CheinZone.eventFallback`).
-    static func when(_ start: Date, lang: CheinLang, timeZone: TimeZone = CheinZone.eventFallback(),
-                     clock: L10Clock = L10Clock.phone()) -> String {
+    static func when(_ start: Date, lang: CheinLang, timeZone: TimeZone = CheinZone.eventFallback()) -> String {
         let format = DateFormatter()
-        format.locale = L10Clock.locale(lang)
+        format.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
         format.calendar = Calendar(identifier: .gregorian)
         format.timeZone = CheinZone.fixed(timeZone)
-        format.dateFormat = (lang == .en ? "EEE MMM d " : "M月d日 EEE ") + clock.time(lang)
+        format.dateFormat = lang == .en ? "EEE MMM d HH:mm" : "M月d日 EEE HH:mm"
         return format.string(from: start)
     }
 

@@ -468,10 +468,13 @@ struct TeamDetailLiveView: View {
         }
     }
 
+    /// 举报队伍 is for the others in it: a leader has no report on the own team.
+    private func reports(_ team: L10TeamDetailData) -> Bool { live.reportsTeam && !team.leader }
+
     /// Shares the team's join code through the system share sheet (R13): ＋ while seats are left, the share icon once
     /// full (the read has no started / ended status); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
-        if let team = loadedTeam, team.inviteCode != nil || live.reportsTeam {
+        if let team = loadedTeam, team.inviteCode != nil || reports(team) {
             HStack(spacing: 8) {
                 if let code = team.inviteCode {
                     L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
@@ -483,7 +486,7 @@ struct TeamDetailLiveView: View {
                             Label(CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code").text(lang), systemImage: "qrcode")
                         }
                     }
-                    if live.reportsTeam {
+                    if reports(team) {
                         Button(role: .destructive) { reportAsked = true } label: {
                             Label(CheinCopy(zh: "举报队伍", en: "Report team").text(lang), systemImage: "exclamationmark.bubble")
                         }

@@ -150,10 +150,10 @@ import Testing
 
     @Test func sessionPresentDrawsNameTimeAndCountAsTheHTML() {
         let session = L10TeamSessionData(activityID: 1301, name: "外滩夜行", start: start(), placeName: "外滩源")
-        let parts: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .zh, timeZone: zone, clock: .twentyFour)
+        let parts: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .zh, timeZone: zone)
         // team.js `.td-topic`: 12月13日 周六 19:30 · 2/4 人
         #expect(parts == L10EventLine.Parts(title: "外滩夜行", subtitle: "12月26日 周六 19:30 · 2/4 人"))
-        let english: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .en, timeZone: zone, clock: .twentyFour)
+        let english: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .en, timeZone: zone)
         #expect(english?.subtitle == "Sat Dec 26 19:30 · 2/4")
         #expect(team(session).playActivityID == 1301)
     }
