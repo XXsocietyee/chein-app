@@ -309,7 +309,7 @@ struct GovernanceScreen: View {
         return writable.contains(key)
     }
 
-    /// The record row (`club-ops2.js` bans): 40 pt mark, name (16 medium), one ellipsed fact line (14 faint) and the
+    /// The record row (`club-ops2.js` bans): 40 pt mark, name (16 medium), the fact line (14 faint, two lines at most) and the
     /// unban note; on the right the `.clubs-b-badge` (7 pt dot + 13 pt word) and 解封 under it.
     private func banRow(_ ban: Ban) -> some View {
         let active = ban.status == "active"
@@ -330,7 +330,7 @@ struct GovernanceScreen: View {
                 Text(banLine(ban).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .lineLimit(lines)
+                    .lineLimit(large ? nil : 2) // the end date of a ban must stay readable
                 if let note = ban.note {
                     Text(noteLine(note).text(lang))
                         .font(.chein(.subhead))

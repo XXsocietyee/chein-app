@@ -68,7 +68,7 @@ enum L08DetailSheet: Identifiable {
 
     var isMenu: Bool {
         switch self {
-        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .photoMore:
+        case .postMenu, .eventMenu, .repost, .projectTools, .sessionTools, .holdPost, .holdEvent, .photoMore, .directorPick:
             return true
         default:
             return false
@@ -2915,8 +2915,8 @@ struct ClubDetailPage: View {
                             }
                         },
                         busy: directorBusy != nil,
-                        roster: picksRoster,
-                        partlyFailed: picksRoster && rosterPartlyFailed
+                        partlyFailed: picksRoster && rosterPartlyFailed,
+                        onClose: { sheet = nil }
                     ) { activityID, next in
                         if picksRoster, let session = Int(activityID) {
                             openRosterSession(session)
