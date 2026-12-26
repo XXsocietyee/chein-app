@@ -311,6 +311,8 @@ enum L18TopicSend {
             return CheinCopy(zh: "请为节点选择地点", en: "Pick a place for the stop")
         case "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID":
             return CheinCopy(zh: "节点位置无效，请重新选择地点", en: "This stop's place isn't valid. Pick it again.")
+        case "NODE_TIMEZONE_REQUIRED":
+            return CheinCopy(zh: "无法确认节点所在时区，请重试或重新选择地点", en: "Couldn't confirm this stop's time zone. Try again or pick its place again.")
         case "QUESTION_UNANSWERABLE":
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
@@ -327,7 +329,8 @@ enum L18TopicSend {
     static func problemPlace(_ problem: L18TopicProblem) -> ProblemPlace {
         switch problem.code ?? "" {
         case L18TopicProblem.clubCode: return .club
-        case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID": return .place(stopID: problem.stopID)
+        case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID", "NODE_TIMEZONE_REQUIRED":
+            return .place(stopID: problem.stopID)
         case "QUESTION_UNANSWERABLE", "STOP_NOT_COMPLETABLE": return .stop(stopID: problem.stopID)
         default: return .nothing
         }

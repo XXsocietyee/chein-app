@@ -1235,3 +1235,276 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(wire.tickets?.map(\.id) == [81, nil])
     #expect(wire.tickets?.first?.note == "含饮料")
 }
+
+// MARK: 发布活动 / 编辑活动 at the place's time (plan us-event-timezone-20261224)
+// `draft.timeZone` is set by the page only while the server's `clubEventTimezone` switch is on; nil is today's request.
+// The request never reads the phone's zone: a Los Angeles or a Shanghai phone sends the same bytes.
+
+private let placeLA = L18PublishPlace(name: "Griffith", address: "2800 E Observatory Rd", latitude: 34.1184, longitude: -118.3004,
+                                      countryCode: "US", timeZone: "America/Los_Angeles")
+private let placeSH = L18PublishPlace(name: "外滩源", address: "圆明园路 169 号", latitude: 31.2431, longitude: 121.4862,
+                                      countryCode: "CN", timeZone: "Asia/Shanghai")
+
+@MainActor private func placeForm(_ place: L18PublishPlace?, zone: String?, start: String = "2030-01-05 19:00",
+                                  end: String = "2030-01-05 21:00") -> L18ActivityDraft {
+    var form = activityForm(template: nil, place: place)
+    form.start = start
+    form.end = end
+    form.timeZone = zone
+    return form
+}
+
+@MainActor private func placeBody(_ form: L18ActivityDraft) throws -> [String: ProjectEditJSON] {
+    try L18PublishLive.l18ActivityWire(form, coverURL: "https://media.example/cover.jpg").wire()
+}
+
+@Test @MainActor func switchOffOrNoZoneIsTodaysRequestByteForByte() throws {
+    var bare = placeLA
+    bare.timeZone = nil
+    let today = try placeBody(placeForm(bare, zone: nil))
+    #expect(try placeBody(placeForm(placeLA, zone: nil)) == today)
+    #expect(today["timezone"] == nil)
+    #expect(today["startDate"] == .string("2030-01-05 19:00:00"))
+}
+
+@Test @MainActor func shanghaiPlaceSendsTodaysTimesWithItsZone() throws {
+    let today = try placeBody(placeForm(placeSH, zone: nil))
+    var sent = try placeBody(placeForm(placeSH, zone: "Asia/Shanghai"))
+    #expect(sent.removeValue(forKey: "timezone") == .string("Asia/Shanghai"))
+    #expect(sent == today)
+}
+
+@Test @MainActor func losAngelesPlaceSendsChinaTimeAndTheZone() throws {
+    let sent = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles"))
+    #expect(sent["timezone"] == .string("America/Los_Angeles"))
+    #expect(sent["startDate"] == .string("2030-01-06 11:00:00"))
+    #expect(sent["endDate"] == .string("2030-01-06 13:00:00"))
+    let ticket = sent["tickets"]?.array?.first?.object
+    #expect(ticket?["startTime"] == .string("2030-01-06 11:00:00"))
+    #expect(ticket?["endTime"] == .string("2030-01-06 13:00:00"))
+}
+
+@Test @MainActor func theNightsTheClocksChange() throws {
+    // 2026-03-08 02:30 does not exist in Los Angeles: it is 03:30 PDT. 2026-11-01 01:30 happens twice: the first (PDT).
+    let spring = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-03-08 02:30", end: "2026-03-08 04:00"))
+    #expect(spring["startDate"] == .string("2026-03-08 18:30:00"))
+    #expect(spring["endDate"] == .string("2026-03-08 19:00:00"))
+    let autumn = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-11-01 01:30", end: "2026-11-01 03:00"))
+    #expect(autumn["startDate"] == .string("2026-11-01 16:30:00"))
+    #expect(autumn["endDate"] == .string("2026-11-01 19:00:00"))
+}
+
+@Test func aZoneThatIsNotAnIanaNameIsNotKept() {
+    for value in ["+08:00", "GMT-8", "PST", ""] {
+        #expect(L18PublishPlace(name: "x", address: "", timeZone: value).timeZone == nil, "\(value)")
+    }
+}
+
+@MainActor private func zonedEvent(timezone: String?) throws -> ActivityEditingSnapshot {
+    var body: [String: ProjectEditJSON] = [
+        "id": .number(412), "memberId": .number(7), "timeLocationLocked": .bool(false), "name": .string("Night walk"),
+        "description": .string("Up the hill"), "imgUrl": .string("https://media.example/a.jpg"), "imgArr": .string("https://media.example/a.jpg"),
+        "addressName": .string("Griffith"), "address": .string("2800 E Observatory Rd"),
+        "latitude": .string("34.1184"), "longitude": .string("-118.3004"),
+        "startDate": .string("2030-01-06 11:00:00"), "endDate": .string("2030-01-06 13:00:00"),
+        "startAtUtc": .string("2030-01-06T03:00:00Z"), "endAtUtc": .string("2030-01-06T05:00:00Z"),
+        "categoryIds": .string("3"), "templateId": .number(0),
+        "omsTicketList": .array([.object(["id": .number(91), "name": .string("Standard"), "price": .number(0),
+                                          "totalInventory": .number(20), "startTime": .string("2030-01-06 11:00:00"),
+                                          "endTime": .string("2030-01-06 13:00:00")])]),
+    ]
+    if let timezone { body["timezone"] = .string(timezone) }
+    let session = PublishingSession(namespace: "test", accountID: 7, epoch: UUID(), role: "club", region: .china)
+    return try ActivityEditingSnapshot(id: 412, value: .object(body), session: session)
+}
+
+@MainActor @Test func editingStartsAtThePlaceAndAnUntouchedSaveSendsNothing() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-05 19:00")
+    #expect(seed.end == "2030-01-05 21:00")
+    #expect(seed.timeZone == "America/Los_Angeles")
+    #expect(seed.place?.timeZone == "America/Los_Angeles")
+    let wire = L18PublishLive.l18ActivityEditDraft(seed, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(!wire.changed)
+    #expect(wire.inputs == ActivityEditingDraft(source: source).inputs)
+}
+
+@MainActor @Test func editingWithoutTheSwitchIsTodays() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    #expect(seed.timeZone == nil)
+    var form = seed
+    form.name = "Night walk 2"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.timezone == nil)
+    #expect(wire.text(.startDate) == "2030-01-06 11:00:00")
+}
+
+@MainActor @Test func aNewClockTimeAtThePlaceGoesOutAsChinaTimeWithTheSameZone() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    var form = seed
+    form.start = "2030-01-05 19:30"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-06 11:30:00")
+    #expect(wire.text(.endDate) == "2030-01-06 13:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    var nameOnly = seed
+    nameOnly.name = "Night walk 2"
+    let named = L18PublishLive.l18ActivityEditDraft(nameOnly, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(named.text(.startDate) == "2030-01-06 11:00:00")
+    #expect(named.timezone == "America/Los_Angeles")
+    #expect(named.tickets == nil)
+}
+
+@MainActor @Test func aPlaceInAnotherZoneKeepsTheClockAndMovesTheMoment() throws {
+    // An event without a zone (China time) moved to a Los Angeles place: 11:00 stays 11:00, now in Los Angeles.
+    let source = try zonedEvent(timezone: nil)
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    var form = seed
+    form.place = placeLA
+    form.timeZone = "America/Los_Angeles"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-07 03:00:00")
+    #expect(wire.text(.endDate) == "2030-01-07 05:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    #expect(wire.tickets?.map(\.id) == [91])
+}
+
+// MARK: place-country with the first stop's zone (server draft feat/route-timezone)
+
+@MainActor @Test func placeCountryWithoutAZoneIsTodaysTwoFieldBody() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let today = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", token: "synthetic-topic-send-7", boundary: "B-1")
+    let none = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: nil, token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(none.httpBody == today.httpBody)
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "US") == ["topicId": "501", "placeCountryCode": "US"])
+}
+
+@MainActor @Test func placeCountryWithAZoneIsTheExactThreeFieldForm() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let request = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+    #expect(body == "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\nUS\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n")
+    #expect(TopicPlaceCountry.accepts(request, baseURL: base))
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == TopicPlaceCountry.path)
+    var tampered = request
+    tampered.httpBody = Data(body.replacingOccurrences(of: "America/Los_Angeles", with: "GMT-8").utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+    for value in ["+08:00", "Etc/GMT+8", "GMT-8", "PST", "", "Not/AZone"] {
+        #expect(throws: APIError.self) {
+            try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: value, token: "synthetic-topic-send-7")
+        }
+    }
+}
+
+@MainActor @Test func theRouteZoneIsTheFirstPlacedStopsAndNeverALaterOne() {
+    func route(_ stops: [L18TopicStop]) -> L18TopicDraft {
+        L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                      end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                      tickets: [], galleryURLs: [])
+    }
+    let opening = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    let la = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, latitude: 34.1184, longitude: -118.3004,
+                          countryCode: "US", timeZone: "America/Los_Angeles")
+    let ny = L18TopicStop(name: "Bryant Park", address: "", about: "", minutes: 30, latitude: 40.7536, longitude: -73.9832,
+                          countryCode: "US", timeZone: "America/New_York")
+    var unknown = la
+    unknown.timeZone = nil
+    #expect(L18PublishLive.l18RouteZone(route([opening, la, ny])) == "America/Los_Angeles")
+    #expect(L18PublishLive.l18RouteZone(route([unknown, ny])) == nil)
+    #expect(L18PublishLive.l18RouteZone(route([opening])) == nil)
+    #expect(L18TopicStop(name: "x", address: "", about: "", minutes: 30, timeZone: "+08:00").timeZone == nil)
+}
+
+// MARK: NODE_TIMEZONE_REQUIRED (an existing route whose stops came back without country or zone)
+
+@MainActor @Test func anEmptyCountryCodeNeverCarriesAZone() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "", timezone: "America/Los_Angeles") == ["topicId": "501", "placeCountryCode": ""])
+    let cleared = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let plain = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(cleared.httpBody == plain.httpBody)
+    let forged = "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\n\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n"
+    var tampered = plain
+    tampered.httpBody = Data(forged.utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+}
+
+@MainActor private final class ZoneRetryProbe {
+    var lookUps: [(Double, Double)] = []
+    var sent: [(String, String)] = []
+    var checks = 0
+    var found: (country: String?, zone: String?) = ("US", "America/Los_Angeles")
+    var outcome: L18PublishLive.L18CountryOutcome = .saved
+    var after: [L18TopicProblem] = []
+
+    func run(_ problems: [L18TopicProblem], stops: [L18TopicStop], country: String?) async throws -> L18PublishLive.L18ZoneRetry {
+        let draft = L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                                  end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                                  tickets: [], galleryURLs: [])
+        return try await L18PublishLive.l18RetryZone(problems, draft: draft, countryCode: country,
+                                                     lookUp: { self.lookUps.append(($0, $1)); return self.found },
+                                                     send: { self.sent.append(($0, $1)); return self.outcome },
+                                                     check: { self.checks += 1; return self.after })
+    }
+}
+
+private let zoneProblem = L18TopicProblem(code: "NODE_TIMEZONE_REQUIRED", stopID: "s1001")
+private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, id: "s1001",
+                                        latitude: 34.1184, longitude: -118.3004)
+
+@MainActor @Test func theZoneIsLookedUpSentAndCheckedOnceOnly() async throws {
+    let probe = ZoneRetryProbe()
+    probe.after = [zoneProblem]
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: nil)
+    #expect(retry == .problems([zoneProblem]))
+    #expect(probe.lookUps.count == 1)
+    #expect(probe.sent.map { "\($0.0) \($0.1)" } == ["US America/Los_Angeles"])
+    #expect(probe.checks == 1)
+}
+
+@MainActor @Test func aKnownCountryIsKeptAndAFailedSendStops() async throws {
+    let probe = ZoneRetryProbe()
+    probe.found = ("CA", "America/Los_Angeles")
+    probe.outcome = .rejected("no")
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: "us")
+    #expect(probe.sent.map(\.0) == ["US"])
+    #expect(retry == .country(.rejected("no")))
+    #expect(probe.checks == 0)
+}
+
+@MainActor @Test func noLookUpForChinaWithoutAPlacedStopOrAtZeroZero() async throws {
+    var zero = reloadedStop
+    zero.latitude = 0
+    zero.longitude = 0
+    let unplaced = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    for (stops, country) in [([reloadedStop], "CN"), ([unplaced], nil), ([zero, reloadedStop], nil)] as [([L18TopicStop], String?)] {
+        let probe = ZoneRetryProbe()
+        #expect(try await probe.run([zoneProblem], stops: stops, country: country) == .problems([zoneProblem]))
+        #expect(probe.lookUps.isEmpty && probe.sent.isEmpty && probe.checks == 0)
+    }
+}
+
+@MainActor @Test func aLookUpWithoutAZoneShowsTheProblemAndNeverThePhonesZone() async throws {
+    for found in [("US", nil), ("US", "GMT-8"), (nil, "America/Los_Angeles")] as [(String?, String?)] {
+        let probe = ZoneRetryProbe()
+        probe.found = found
+        #expect(try await probe.run([zoneProblem], stops: [reloadedStop], country: nil) == .problems([zoneProblem]))
+        #expect(probe.sent.isEmpty && probe.checks == 0)
+    }
+    let other = ZoneRetryProbe()
+    let problems = [L18TopicProblem(code: "NODE_COUNTRY_REQUIRED")]
+    #expect(try await other.run(problems, stops: [reloadedStop], country: nil) == .problems(problems))
+    #expect(other.lookUps.isEmpty)
+    #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
+}
