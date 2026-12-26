@@ -1379,6 +1379,7 @@ struct SettingsMeHeader: View {
 
     private var nickname: String {
         if let name = me?.nickname, !name.isEmpty { return name }
+        if let name = passport?.nickname, !name.isEmpty { return name }
         return hub.text(C("城瘾玩家", "Chein player"))
     }
 

@@ -786,7 +786,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     /// be read stays nil; only a failure of all of them fails.
     func l01Profile() async -> CheinLoad<L01LiveProfile> {
         guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
-        async let litRead = litBadges(session, owner: owner)
+        async let litRead = Self.litBadges(session, owner: owner)
         let read = await L01ProfileRead.parts(
             isCurrent: { session.account?.id == owner },
             hasGrowth: { (overview: GrowthCenterOverview) in overview.center.value != nil || overview.progress.value != nil },
@@ -869,7 +869,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
 
     /// 徽章墙 row: the number the wall itself shows (its lit identities and its medals). Nil when the wall cannot be read
     /// in full, so the row never shows another number than the page behind it.
-    private func litBadges(_ session: AppSession, owner: Int) async -> Int? {
+    /// The badge wall's own number, for 我的 and 成长中心 (QA-588).
+    static func litBadges(_ session: AppSession, owner: Int) async -> Int? {
         let reader = session.profileReader
         guard reader.identity != nil, reader.isConfigured,
               let wall: ProfileBadgeWall = try? await reader.profileBadges(),
