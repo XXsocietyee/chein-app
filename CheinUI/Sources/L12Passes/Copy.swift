@@ -180,6 +180,9 @@ enum L12Copy {
     static let view = CheinCopy(zh: "查看", en: "View")
     static let needCode = CheinCopy(zh: "请输入兑换码", en: "Enter a redemption code")
     static let codeInvalid = CheinCopy(zh: "兑换码无效", en: "Invalid redeem code")
+    /// A refused code or gift without a sentence the page may show: no cause of our own (#1354).
+    static let codeRefused = CheinCopy(zh: "兑换未成功", en: "Couldn't redeem this code")
+    static let giftRefused = CheinCopy(zh: "礼品当前不可领取", en: "This gift can't be claimed right now")
     static let claimedOk = CheinCopy(zh: "领取成功", en: "Claimed")
     static let passSpaced = CheinCopy(zh: "通 行 证", en: "P A S S")
     static let winKey = CheinCopy(zh: "赢取你的钥匙", en: "Win your key")

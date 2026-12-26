@@ -281,7 +281,9 @@ extension L17TopicsLive {
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
-        case .done: return .done
+        case .done:
+            if case .delete(let kind, let id) = action, kind == MyProjectBiz.topic.rawValue { forgetThemeUses(ofDraft: id) }
+            return .done
         case .failed(let message): return .failed(message: message)
         case .unavailable: return .unavailable
         }
@@ -384,8 +386,17 @@ extension L17TopicsLive {
     }
 
     /// 复制为新模板: the copy 仅为本站另存副本 makes (`author-myinfo`, then `POST api/template/draft`), personal scope.
+    /// The source read rides the composition transport (play grant); the draft goes only through the 创建玩法 sender
+    /// (`makeL18TemplateWriteSend`), the one Release gate that admits `api/template/draft`. Without it nothing is sent.
     func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult {
-        guard let session, session.isSignedIn, let client = session.playerCapabilityClient() else { return .sourceUnavailable }
+        guard let session, session.isSignedIn, let context = session.currentRuntimeDependencyContext,
+              let approval = session.composition.templateAuthoringOriginalSubmitApproval(context),
+              let draftSend = session.compositionTransport.makeL18TemplateWriteSend(context: context, approval: approval,
+                  path: TemplateAdoptionService.templateDraftPath,
+                  currentRuntime: { [weak session] in session?.currentRuntimeDependencyContext }) else { return .sourceUnavailable }
+        let transport = L17TemplateCopyTransport(reads: session.compositionTransport, draftPath: TemplateAdoptionService.templateDraftPath,
+                                                 draftSend: draftSend)
+        let client = PlayerCapabilityClient(context: context, transport: transport)
         return await L17TemplateCopy.run { try await TemplateAdoptionService(client: client).copyForNode(sourceID: id, scope: "") }
     }
 
@@ -409,6 +420,15 @@ extension L17TopicsLive {
     // MARK: 用这个模板 (mini-program topic-use-flow.js; the same writer as `TopicTemplateUseSection`)
 
     var l17ThemeUseOpen: Bool { TopicTemplateUseFactory.isLive }
+
+    /// 用这个模板 keeps the draft its copy made, so a second tap opens it instead of copying again. Once that draft is
+    /// deleted, the kept copy goes too: the next tap makes a new copy instead of opening a draft that is gone (#1361).
+    private func forgetThemeUses(ofDraft topicID: Int) {
+        guard topicID > 0 else { return }
+        var keys: [String] = []
+        for (key, model) in themeUses where model.copiedReceipt?.topicId == topicID { keys.append(key) }
+        for key in keys { themeUses[key] = nil }
+    }
 
     func l17UseTheme(id: Int) async -> L17ThemeUseResult {
         guard let session, let account = session.account, l17SignedIn else { return .signIn }
@@ -442,6 +462,61 @@ enum L17ThemeUseMapping {
         // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
         CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+    }
+}
+
+/// topic-detail 游玩记录 and its 战报 card (GATE E1): exactly `GET api/play/theme/history?topicId=&limit=[&beforeSessionId=]`
+/// and `GET api/play/theme/card?sessionId=`, as `TopicService.themeHistory` / `themeCard` build them, with the signed-in
+/// player's own token and no body (`ApiThemeRuntimeController`, the member's own sessions only). Nothing else.
+enum ReviewedThemeHistoryReadRoute {
+    static let historyPath = "api/play/theme/history"
+    static let cardPath = "api/play/theme/card"
+
+    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "GET", request.httpBody == nil, request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
+              let url = request.url, url.fragment == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil,
+              let items = parts.queryItems, !items.isEmpty else { return false }
+        var values: [String: String] = [:]
+        for item in items {
+            guard values[item.name] == nil, let value = item.value, positive(value) else { return false }
+            values[item.name] = value
+        }
+        let names: Set<String> = Set(values.keys)
+        if parts.path == baseURL.appendingPathComponent(historyPath).path {
+            return names == ["topicId", "limit"] || names == ["topicId", "limit", "beforeSessionId"]
+        }
+        if parts.path == baseURL.appendingPathComponent(cardPath).path {
+            return names == ["sessionId"]
+        }
+        return false
+    }
+
+    private static func positive(_ text: String) -> Bool {
+        guard (1...19).contains(text.count), text.first != "0", text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        return Int64(text).map { $0 > 0 } ?? false
+    }
+}
+
+/// 复制为新模板: the draft write goes to its own approved sender, every other request (the `author-myinfo` read) to the
+/// composition transport. A request for the draft path never reaches the general transport, which refuses it in Release.
+struct L17TemplateCopyTransport: HTTPTransport {
+    let reads: any HTTPTransport
+    let draftPath: String
+    let draftSend: (URLRequest) async throws -> (Data, Int)
+
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        let path: String = request.url?.path ?? ""
+        if path.hasSuffix("/" + draftPath) {
+            return try await draftSend(request)
+        }
+        return try await reads.send(request)
     }
 }
 

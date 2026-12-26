@@ -391,6 +391,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// Client message ids still waiting for an answer (`IMSendRecoveryLedger`): a retry may only use one stored here.
     private var ledger = IMSendRecoveryLedger()
     private var key: String?
+    /// Polls ("conversation:message") whose last vote or end got no answer and whose read-back failed too: nothing proves
+    /// the write failed, so it stays "not confirmed" until a read of that poll answers (#1343).
+    private var unansweredPolls: Set<String> = []
 
     init(session: AppSession) {
         self.session = session
@@ -417,6 +420,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         rows = [:]
         rowsReadAt = nil
         heldAttachment = [:]
+        unansweredPolls = []
         ledger.invalidate()
         ledger = IMSendRecoveryLedger()
     }
@@ -719,7 +723,20 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let captured = accountKey
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: false, messageID: messageID, conversationID: id)
         return Self.poll(owner, messageID: messageID, accountID: accountID)
+    }
+
+    /// After a poll read: a vote or end without an answer whose read failed as well stays unanswered; any read that
+    /// answered (the poll's owner decides from the server's poll) ends that.
+    private func notePollRead(_ owner: GroupPollCoordinator, unanswered: Bool, messageID: Int, conversationID id: Int) {
+        let pollKey: String = "\(id):\(messageID)"
+        switch owner.visiblePhase {
+        case .failed, .loading:
+            if unanswered { unansweredPolls.insert(pollKey) }
+        default:
+            unansweredPolls.remove(pollKey)
+        }
     }
 
     func vote(optionID: Int, messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
@@ -731,7 +748,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
         let acknowledged = owner.visiblePhase == .acknowledged
+        let unanswered: Bool = owner.visiblePhase == .unknown
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: unanswered, messageID: messageID, conversationID: id)
         // Refused because an earlier vote of this person did arrive: the card shows the vote the server has.
         guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || poll.myOptionID != nil else { return nil }
         return poll
@@ -746,7 +766,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
         let acknowledged = owner.visiblePhase == .acknowledged
+        let unanswered: Bool = owner.visiblePhase == .unknown
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: unanswered, messageID: messageID, conversationID: id)
         // Refused because an earlier end did arrive: the card shows the poll ended.
         guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || !poll.open else { return nil }
         return poll
@@ -803,7 +826,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func pollNotConfirmed(messageID: Int, conversationID id: Int) -> Bool {
         sync()
         guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return false }
-        return owner.visiblePhase == .unknown
+        return owner.visiblePhase == .unknown || unansweredPolls.contains("\(id):\(messageID)")
     }
 
     /// The server's sentence for the last refused create of this chat, to show once in the form.

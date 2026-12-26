@@ -552,6 +552,40 @@ import XCTest
         XCTAssertEqual(silent.count(TemplateAdoptionService.templateDraftPath), 1)
         XCTAssertEqual(silent.count(TemplateAdoptionService.adoptPath), 0)
     }
+
+    /// GATE E2: the general transport refuses `POST api/template/draft` in Release, so the copy sends the draft only through
+    /// the approved 创建玩法 sender; the `author-myinfo` read still goes over the general transport.
+    func testTheCopyDraftGoesOnlyThroughTheTemplateWriteSender() async {
+        let reads = Router()
+        myInfo(reads)
+        var drafts: [URLRequest] = []
+        let transport = L17TemplateCopyTransport(reads: reads, draftPath: TemplateAdoptionService.templateDraftPath,
+            draftSend: { (request: URLRequest) async throws -> (Data, Int) in
+                drafts.append(request)
+                return (Data(#"{"code":200,"data":"641"}"#.utf8), 200)
+            })
+        let client = PlayerCapabilityClient(baseURL: URL(string: "https://template.test/native")!, token: "test-token", transport: transport)
+        let service = TemplateAdoptionService(client: client)
+        let result: L17TemplateCopyResult = await L17TemplateCopy.run { try await service.copyForNode(sourceID: 12, scope: "") }
+        XCTAssertEqual(result, .copied(id: 641))
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts.first?.httpMethod, "POST")
+        XCTAssertEqual(reads.count(TemplateAdoptionService.authorMyInfoPath), 1)
+        XCTAssertEqual(reads.count(TemplateAdoptionService.templateDraftPath), 0)
+    }
+
+    /// The sender closed after the request (account changed): the copy may exist, so it is not confirmed, never failed.
+    func testACopyWhoseSenderClosedIsNotConfirmed() async {
+        let reads = Router()
+        myInfo(reads)
+        let transport = L17TemplateCopyTransport(reads: reads, draftPath: TemplateAdoptionService.templateDraftPath,
+            draftSend: { (_: URLRequest) async throws -> (Data, Int) in throw CancellationError() })
+        let client = PlayerCapabilityClient(baseURL: URL(string: "https://template.test/native")!, token: "test-token", transport: transport)
+        let service = TemplateAdoptionService(client: client)
+        let result: L17TemplateCopyResult = await L17TemplateCopy.run { try await service.copyForNode(sourceID: 12, scope: "") }
+        XCTAssertEqual(result, .unconfirmed)
+        XCTAssertEqual(reads.count(TemplateAdoptionService.templateDraftPath), 0)
+    }
 }
 
 /// 用这个模板 on topic-preview / topic-template-detail (`L17TopicsLive.l17UseTheme`): Core's one-copy model as the page's
