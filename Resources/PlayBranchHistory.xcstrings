@@ -59,13 +59,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to summary"
+            "value": "Close"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回摘要"
+            "value": "关闭"
           }
         }
       }
@@ -76,13 +76,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No branch choices recorded for this run yet."
+            "value": "No branch choices yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次游玩尚无分支选择记录。"
+            "value": "还没有分支选择"
           }
         }
       }
@@ -93,13 +93,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Branch history isn't available right now. Go back to the summary and refresh."
+            "value": "Branch history didn’t load"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此次读取的分支历史暂不可用。请返回摘要并刷新后再查看。"
+            "value": "分支记录没有加载出来"
           }
         }
       }
@@ -110,13 +110,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run has changed. Go back to the summary to see the latest."
+            "value": "This run has changed. Open it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此次读取已更新。请返回摘要查看当前游玩记录。"
+            "value": "游玩记录已更新，请重新打开。"
           }
         }
       }
@@ -127,13 +127,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some records could not be displayed. This list may be incomplete."
+            "value": "Some records can’t be shown"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分记录无法展示，当前列表可能不完整。"
+            "value": "部分记录无法显示"
           }
         }
       }
@@ -178,13 +178,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node name unavailable"
+            "value": "Unnamed stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "节点名称暂不可用"
+            "value": "未命名地点"
           }
         }
       }
