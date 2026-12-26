@@ -182,7 +182,7 @@ import SwiftUI
                 if state.config["random"]["enabled"].bool == true {
                     randomCard(state)
                 }
-                ForEach(PlayAdvancedPackRules.screens(in: state)) { kind in
+                ForEach(PlayKitScreenKind.present(in: state).filter { PlayAdvancedPackRules.lists($0, in: state) }) { kind in
                     Section {
                         kitRow(.screen(kind), title: state.playKit[kind.rawValue]["title"].text,
                                recorded: PlayKitScreenProjection(kind: kind, segment: state.playKit[kind.rawValue]).complete)

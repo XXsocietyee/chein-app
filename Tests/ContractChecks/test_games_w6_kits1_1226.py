@@ -38,7 +38,7 @@ class EndedRound(unittest.TestCase):
         page = between(PACK, 'private var currentContent: some View {', 'extension PlayAdvancedView {')
         self.assertIn('if let terminal, terminal.canRetry {', page)
         self.assertIn('Task { await model.retryTerminal() }', page)
-        self.assertIn('ForEach(PlayAdvancedPackRules.screens(in: state))', page)
+        self.assertIn('.filter { PlayAdvancedPackRules.lists($0, in: state) }', page)
 
     def test_no_card_is_drawn_after_the_end(self):
         card = between(PACK, 'private func randomCard(', 'private var currentContent')

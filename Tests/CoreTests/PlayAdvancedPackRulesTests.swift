@@ -7,17 +7,21 @@ final class PlayAdvancedPackRulesTests: XCTestCase {
         return try PlayAdvancedState(JSONDecoder().decode(PlayWireValue.self, from: Data(text.utf8)))
     }
 
+    private func screens(_ state: PlayAdvancedState) -> [PlayKitScreenKind] {
+        PlayKitScreenKind.present(in: state).filter { PlayAdvancedPackRules.lists($0, in: state) }
+    }
+
     func testResultBranchIsListedOnlyOnceItsStepIsOpen() throws {
         let kit = #","status":"RUNNING","playKit":{"qa":{},"branch":{}}"#
         let rules = #","config":{"outcomeRulesVersion":1,"branch":{"enabled":true}}"#
-        XCTAssertEqual(PlayAdvancedPackRules.screens(in: try state(kit + rules)), [.qa])
-        XCTAssertEqual(PlayAdvancedPackRules.screens(in: try state(kit + rules + #","branch":{"writable":false}"#)), [.qa])
-        XCTAssertEqual(PlayAdvancedPackRules.screens(in: try state(kit + rules + #","branch":{"currentStep":{"id":"a"}}"#)), [.qa, .branch])
+        XCTAssertEqual(screens(try state(kit + rules)), [.qa])
+        XCTAssertEqual(screens(try state(kit + rules + #","branch":{"writable":false}"#)), [.qa])
+        XCTAssertEqual(screens(try state(kit + rules + #","branch":{"currentStep":{"id":"a"}}"#)), [.qa, .branch])
     }
 
     func testBranchWithoutResultRulesIsAlwaysListed() throws {
         let plain = try state(#","status":"RUNNING","config":{"branch":{"enabled":true}}"#)
-        XCTAssertEqual(PlayAdvancedPackRules.screens(in: plain), [.branch])
+        XCTAssertEqual(screens(plain), [.branch])
     }
 
     func testRetryWordsNameTheChallengeAndTheLeader() throws {

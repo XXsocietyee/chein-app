@@ -4,10 +4,9 @@ import Foundation
 public enum PlayAdvancedPackRules {
     /// A play with result rules (`outcomeRulesVersion` 1) uses its branch only for what follows the result. Until the
     /// server opens a step there is nothing to read or pick, so the mini-program (`feedbackBranch`) leaves it out.
-    public static func screens(in state: PlayAdvancedState) -> [PlayKitScreenKind] {
-        let withoutStep = state.config["outcomeRulesVersion"].integer == 1
-            && (state.branch["currentStep"]["id"].text ?? "").isEmpty
-        return PlayKitScreenKind.present(in: state).filter { $0 != .branch || !withoutStep }
+    public static func lists(_ kind: PlayKitScreenKind, in state: PlayAdvancedState) -> Bool {
+        guard kind == .branch, state.config["outcomeRulesVersion"].integer == 1 else { return true }
+        return !(state.branch["currentStep"]["id"].text ?? "").isEmpty
     }
 
     /// 再次挑战 / 重新开始本次玩法, with 队长 in front for a team's game.
