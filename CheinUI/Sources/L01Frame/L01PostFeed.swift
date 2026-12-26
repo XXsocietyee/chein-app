@@ -473,8 +473,7 @@ struct PostFeedPage: View {
             // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
             cards = []
         }
-        var rowsByCard: [String: L01FeedRow] = [:]
-        for row in feedRows { rowsByCard["live-" + row.id] = row }
+        let rowsByCard: [String: L01FeedRow] = Dictionary(feedRows.map { ("live-" + $0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // 为你推荐 are sample people: live feeds leave them out.
         let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {

@@ -183,6 +183,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             data = response.0
             status = response.1
         } catch {
+            // The gate refused it before it went out (the approval ended): the club lane ends, the community stays.
+            if error as? APIError == .notConfigured { return .rows([], hasMore: false) }
             return .failed(error)
         }
         if status == 401 { return .failed(APIError.unauthorized) }

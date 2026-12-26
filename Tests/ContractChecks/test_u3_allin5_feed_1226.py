@@ -65,6 +65,7 @@ class ClubLaneTests(unittest.TestCase):
         self.assertIn("AccountPublishMPContract.clubPostFeedRequest(", lane)
         self.assertIn("beforeID: feedClubBefore", lane)
         self.assertIn("session.runtimeHTTPTransport.send(request)", lane)
+        self.assertIn("if error as? APIError == .notConfigured { return .rows([], hasMore: false) }", lane)
         self.assertIn("feedLanes = L01FeedLanes(club: clubFeedOpen(session))", src)
 
     def test_a_club_write_keeps_four_results(self):
