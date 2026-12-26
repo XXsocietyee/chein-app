@@ -554,6 +554,20 @@ final class L01FrameLive: L01FrameData {
         ))
     }
 
+    /// `playerGapService` exists only with the reviewed player grant, which names `api/user/player-code`.
+    var l01PlayerCodeOpen: Bool { session?.playerGapService != nil }
+
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> {
+        guard let session, let owner = session.account?.id, owner > 0, let service = session.playerGapService else {
+            return .failed(message: "")
+        }
+        let picture: URL? = await service.playerCode()
+        guard session.account?.id == owner, let picture else { return .failed(message: "") }
+        // The link of 成长 › 邀请 (`L16GrowthLive.inviteLink`): MP myinvite shares `/pages/index/index?inviter=<userId>`.
+        return .loaded(L01LivePlayerCode(pictureURL: picture.absoluteString,
+                                         inviteLink: CheinShareLink.link("pages/index/index?inviter=\(owner)")))
+    }
+
     private func ownProfile(_ session: AppSession, owner: Int) async -> SocialPublicProfile? {
         let reader: SocialAccountSessionReader = session.socialAccountReader
         guard reader.isConfigured, let read = try? await reader.publicProfile(memberID: owner), read.id == owner else { return nil }

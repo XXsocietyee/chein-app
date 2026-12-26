@@ -426,16 +426,26 @@ struct L01MeLive: View {
     private var about: some View {
         // Not read yet, or not readable: no claim that the player wrote none.
         let intro = L01MeFormat.intro(profile)?.text(lang) ?? number(nil)
-        return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-            CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
-                          action: { session.open("profile-edit") })
-            // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
-            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
-                Text(verbatim: profile?.city ?? "—")
+        return VStack(alignment: .leading, spacing: 12) {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
+                              action: { session.open("profile-edit") })
+                // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
+                CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
+                    Text(verbatim: profile?.city ?? "—")
+                }
+                if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
+                    CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
+                                  action: nil, value: { Text(verbatim: joined) })
+                }
             }
-            if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
-                CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
-                              action: nil, value: { Text(verbatim: joined) })
+            if L01Live.provider?.l01PlayerCodeOpen == true {
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
+                                  sub: t("分享你的玩家码", "Share your player code"),
+                                  action: { session.presentSheet(.playerCode) })
+                }
+                .accessibilityIdentifier("me.playerCode")
             }
         }
         .padding(.top, 24)

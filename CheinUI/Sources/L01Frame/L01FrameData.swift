@@ -325,6 +325,11 @@ public protocol L01FrameData: AnyObject {
     /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts). `more: false` reads the
     /// first page again; `more: true` adds the next page to the rows already read. `rows` are every row read so far.
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts>
+    /// 主页 › 关于 › 邀请好友: true only where the server's player code may be asked for; otherwise the row is hidden.
+    var l01PlayerCodeOpen: Bool { get }
+    /// 我的玩家码: the code picture of the signed-in player and their invitation link. The server may make the code on the
+    /// first ask, so only the open sheet asks.
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode>
     /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
     func l01HelpEntryOpen(_ route: String) -> Bool
     /// club-links-1224: false where a club can neither be created nor applied for (创建俱乐部 / 成为主理人), as in the
@@ -353,8 +358,22 @@ public extension L01FrameData {
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> { .failed(message: "") }
+    var l01PlayerCodeOpen: Bool { false }
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> { .failed(message: "") }
     func l01HelpEntryOpen(_ route: String) -> Bool { false }
     var l01ClubHostingOpen: Bool { true }
+}
+
+/// 我的玩家码 as the server issues it: a picture, no code to type.
+public struct L01LivePlayerCode: Sendable, Equatable {
+    public let pictureURL: String
+    /// Nil without a public share address: 发给好友 is hidden then.
+    public let inviteLink: String?
+
+    public init(pictureURL: String, inviteLink: String?) {
+        self.pictureURL = pictureURL
+        self.inviteLink = inviteLink
+    }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.

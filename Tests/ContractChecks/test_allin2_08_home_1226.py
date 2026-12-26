@@ -65,6 +65,19 @@ class AllinHomeSecondPass(unittest.TestCase):
         self.assertIn("if unread { sectionLine([.nearby, .upcoming]) }", home)
         self.assertIn("Button { Task { await model.retrySections(sections) } }", home)
 
+    def test_the_player_code_is_the_servers_or_hidden(self):
+        shell = frame("Shell.swift")
+        self.assertIn("if L01Live.provider != nil || !CheinData.samplesAllowed { L01MePlayerCode() } else { playerCodeSheet }", shell)
+        live = frame("L01MeLive.swift")
+        self.assertLess(live.index("if L01Live.provider?.l01PlayerCodeOpen == true {"), live.index("presentSheet(.playerCode)"))
+        code = frame("L01MePlayerCode.swift")
+        self.assertNotIn("L01Fixtures", code)
+        self.assertNotIn("200", code)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("var l01PlayerCodeOpen: Bool { session?.playerGapService != nil }", app)
+        grants = (ROOT / "Core/ChinaReviewedRouteCapability.swift").read_text(encoding="utf-8")
+        self.assertIn('"/api/user/player-code"', part(grants, "playerGapOwnerGrant: Set<String> = [", "]"))
+
 
 if __name__ == "__main__":
     unittest.main()
