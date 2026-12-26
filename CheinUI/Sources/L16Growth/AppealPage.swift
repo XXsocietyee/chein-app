@@ -110,7 +110,7 @@ struct AppealPage: View {
                 showRep = true
             } label: {
                 HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    L16TintTile(symbol: "shield", tint: L16Ink.jade)
+                    L16TintTile(symbol: "exclamationmark.shield", tint: restricted ? CheinPaper.seal : CheinPaper.tintJade)
                     Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -119,7 +119,7 @@ struct AppealPage: View {
                     if knowsReputation {
                         L16DotStatus(
                             word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                            tone: restricted ? CheinColor.warning : CheinColor.success
+                            tone: restricted ? CheinColor.destructive : CheinColor.success
                         )
                         .animation(CheinMotion.pop, value: restricted)
                     }
@@ -144,8 +144,8 @@ struct AppealPage: View {
                 L16ComplDivider()
                 repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"), current: knowsReputation && restricted)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            Text(CheinCopy(zh: "信誉由近期举报结论、爽约和计分争议综合决定", en: "Reputation is based on recent report outcomes, no-shows and scoring disputes").text(lang))
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.card))
+            Text(CheinCopy(zh: "由举报结论、爽约和计分争议决定", en: "Based on reports, no-shows and score disputes").text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -228,19 +228,20 @@ struct AppealPage: View {
     private var opensScore: Bool { L16Live.data == nil }
 
     private func repRow(symbol: String, title: CheinCopy, detail: CheinCopy, current: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinRadius.m) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum - CheinRadius.s, height: CheinHit.minimum - CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(detail.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
