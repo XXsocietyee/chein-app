@@ -26,6 +26,16 @@ enum UserMarketMemory {
         Task { @MainActor in CheinAgeRangeLive.marketMayHaveChanged() }
     }
 
+    /// The member's own hints go with the member (sign-out, deletion, another person after an expired sign-in). An expiry
+    /// alone keeps them, so the market does not change under the same person. `signingIn`: a sign-in follows and records
+    /// its own hint, so the age range is not asked for the market in between.
+    static func forget(signingIn: Bool = false, defaults: UserDefaults = .standard) {
+        guard defaults.object(forKey: accountRegionKey) != nil || defaults.object(forKey: signInDialCodeKey) != nil else { return }
+        defaults.removeObject(forKey: accountRegionKey)
+        defaults.removeObject(forKey: signInDialCodeKey)
+        if !signingIn { Task { @MainActor in CheinAgeRangeLive.marketMayHaveChanged() } }
+    }
+
     /// Legal pages follow the storefront. A US player must not be shown the China source as if it were US law.
     /// The catalog then returns `.missing(.regionalTextNotProvided)` — a placeholder, not legal copy.
     static func legalDocumentMarket(deployment: RegionalMarket?) -> RegionalMarket? {
