@@ -57,6 +57,13 @@ class Complaint(unittest.TestCase):
         self.assertIn("await refreshLiveHistory(data)", pending)
         self.assertRegex(block(self.page, "private var failedBanner: some View"), r"if !livePending \{\s*L16HitButton")
 
+    def test_a_complaint_on_its_way_is_not_cut_off_or_covered(self) -> None:
+        load = block(self.page, "private func loadLive() async")
+        self.assertIn('if liveTopics != nil, phase == "submitting" || phase == "failed" { return }', load)
+        self.assertIn("topic = value.firstIndex(where: { $0.id == chosen }) ?? -1", load)
+        self.assertRegex(self.page, r"didFinish = true\s*//[^\n]*\n\s*Task \{ @MainActor in\s*guard await submitLive\(")
+        self.assertIn('.disabled(phase == "submitting" && L16Live.data != nil)', self.page)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -76,6 +76,10 @@ struct ComplaintPage: View {
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
+        // The page appears again (another tab, back in the app): a complaint being sent, or one whose result is not
+        // sent or not known, is not covered by a new read.
+        if liveTopics != nil, phase == "submitting" || phase == "failed" { return }
+        let chosen: String? = liveTopics.flatMap { rows in rows.indices.contains(topic) ? rows[topic].id : nil }
         phase = "loading"
         let topicsResult = await data.complaintTopics()
         guard !Task.isCancelled else { return }
@@ -86,7 +90,8 @@ struct ComplaintPage: View {
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
-            topic = -1
+            // The event chosen before stays chosen, as the text does.
+            topic = value.firstIndex(where: { $0.id == chosen }) ?? -1
             phase = value.isEmpty ? "empty" : "normal"
         case .empty:
             liveTopics = []
@@ -261,12 +266,15 @@ struct ComplaintPage: View {
                 sheet = nil
                 historyItem = nil
                 didFinish = true
-                guard await submitLive(data, topics: live) else { didFinish = false; return }
-                topic = -1
-                type = -1
-                reason = ""
-                contact = ""
-                phase = "success"
+                // Its own task: leaving the page for another tab must not cut the sending off.
+                Task { @MainActor in
+                    guard await submitLive(data, topics: live) else { didFinish = false; return }
+                    topic = -1
+                    type = -1
+                    reason = ""
+                    contact = ""
+                    phase = "success"
+                }
                 return
             }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -367,6 +375,8 @@ struct ComplaintPage: View {
                         set: type >= 0
                     ) { sheet = .type }
                 }
+                // A choice sets the page back to the form: not while the complaint is on its way.
+                .disabled(phase == "submitting" && L16Live.data != nil)
             }
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
