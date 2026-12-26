@@ -22218,13 +22218,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$lld photos · Tap to view"
+            "value": "%1$@ · Photos: %2$lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$lld 张 · 点开看"
+            "value": "%1$@ · %2$lld 张"
           }
         }
       }
@@ -22302,7 +22302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard local input"
+            "value": "Leave without submitting"
           }
         },
         "zh-Hans": {
@@ -22319,13 +22319,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unsubmitted game input will be discarded. Submitted or uncertain actions keep their existing recovery state."
+            "value": "Anything you haven’t submitted will be lost. What you submitted is kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未提交的玩法内容将被放弃。已提交或结果待确认的操作仍保留原来的恢复状态"
+            "value": "未提交的内容会丢失，已提交的会保留"
           }
         }
       }
@@ -22842,13 +22842,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return to the route and refresh your progress."
+            "value": "Refresh to check your progress."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请返回路线并刷新游玩进度"
+            "value": "请刷新游玩进度"
           }
         }
       }

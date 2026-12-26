@@ -33,6 +33,9 @@ import UIKit
     @State private var audioURL: String?
     @State private var audioMounted = false
     @State private var audioPresentationID = UUID()
+    /// Counts the player's own taps on a clip, so the mini player starts it; the state comes back from that player.
+    @State private var audioPlayRequest = 0
+    @State private var audioState: PlatformAudioState = .gated
     @State private var thoughtReadRevision = UUID()
     /// Chapter opening gate (mini-program chapter-gate): once per visit of this chapter.
     @State private var showGate = false
@@ -489,10 +492,11 @@ import UIKit
                 .cyGlass(in: Capsule())
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.impact(weight: .light), trigger: radarTapCount)
+            .cyHaptic(.impactLight, trigger: radarTapCount)
             .padding(.leading, CYDS.Space.pageX)
             .padding(.top, CYDS.Space.x2)
             .accessibilityLabel(Text("chapterHold.backToMap"))
+            .accessibilityValue(Text(verbatim: miniMapRadarDistance ?? ""))
             .accessibilityIdentifier("chapterStory.miniMapRadar")
         }
     }
@@ -514,8 +518,7 @@ import UIKit
     }
 
     private var chapterStartState: some View {
-        VStack(spacing: CYSpacing.xl) {
-            Spacer(minLength: 0)
+        ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 Text("chapterStory.startState.title").font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityAddTraits(.isHeader)
@@ -528,16 +531,20 @@ import UIKit
                     .accessibilityElement(children: .combine)
                 }
             }
-            .frame(maxWidth: 480)
-            Spacer(minLength: 0)
+            .frame(maxWidth: 480).frame(maxWidth: .infinity)
+            .padding(CYSpacing.pageHorizontal)
+        }
+        .defaultScrollAnchor(.center)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
             Button { showStartState = false } label: {
                 Text("chapterStory.startState.go").frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
             .frame(maxWidth: 480)
             .accessibilityIdentifier("chapterStory.startState.go")
+            .padding(CYSpacing.pageHorizontal)
         }
-        .padding(CYSpacing.pageHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { chapterStoryBackground }
         .accessibilityElement(children: .contain)
@@ -598,6 +605,7 @@ import UIKit
             NR2MiniAudioPlayer(title: chapter?.title ?? chapterPosition?.name, urls: orderedAudioURLs,
                                selected: audioURL.flatMap { currentAudioURLs.contains($0) ? $0 : nil },
                                scope: mediaScope, makeAudio: makeAudio, select: scopedAudioSelection(),
+                               playRequest: audioPlayRequest, stateChanged: { audioState = $0 },
                                ducked: narrator?.ducked ?? false)
                 .id(audioPresentationID)
         }
@@ -744,7 +752,6 @@ import UIKit
                 chapterGoToStart
                 chapterStationFooter
                 chapterThoughtSyncing
-                chapterThoughtDisabled
                 chapterThoughtReadback
                 chapterNarrationOrSelection
                 chapterAudioGated
@@ -768,6 +775,11 @@ import UIKit
         }.map(\.element)
         let show = nodes.contains { ($0.sortID ?? 0) >= 100 } || nodes.count > 1
         return show ? nodes : []
+    }
+
+    private func storyTaskTitle(_ index: Int, _ node: PlayNode) -> String {
+        let name = node.name ?? ""
+        return "\(index + 1) · " + (name.isEmpty ? appLocalized("playRoute.unnamedStop", locale: locale) : name)
     }
 
     /// One row at the end of the flow, 延伸任务 · N; opens a half sheet listing each stop; a row opens that stop.
@@ -795,12 +807,13 @@ import UIKit
                     List(Array(tasks.enumerated()), id: \.element.id) { index, node in
                         NavigationLink { nodeDestination(node.id) } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: "\(index + 1) · " + (node.name ?? "")).cyText(.bodyMedium)
+                                Text(verbatim: storyTaskTitle(index, node)).cyText(.bodyMedium)
                                 if let address = node.address, !address.isEmpty, node.addressHidden != true {
                                     Text(verbatim: address).cyText(.caption).foregroundStyle(.secondary)
                                 }
                                 if let desc = node.description, !desc.isEmpty {
-                                    Text(verbatim: String(desc.prefix(80))).cyText(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    Text(verbatim: desc).cyText(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         }
@@ -825,10 +838,12 @@ import UIKit
             Text("chapterHold.title").cyText(.sectionTitle)
                 .cyShimmer(active: true)
                 .accessibilityAddTraits(.isHeader)
+                // MP index.wxml:614-624: no copy on this screen beyond 等待放行 and 返回地图; VoiceOver still hears why.
+                .accessibilityHint(Text("chapterHold.detail"))
             Image(systemName: "ellipsis")
                 .font(.title)
                 .foregroundStyle(.secondary)
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !(reduceMotion || playReducedMotion))
                 .accessibilityHidden(true)
             Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
                 .buttonStyle(.cy(.secondary))
@@ -837,8 +852,6 @@ import UIKit
         .frame(maxWidth: .infinity)
         .padding(.top, CYSpacing.xl)
         .accessibilityElement(children: .contain)
-        // MP index.wxml:614-624: no copy on this screen beyond 等待放行 and 返回地图; VoiceOver still hears why.
-        .accessibilityHint(Text("chapterHold.detail"))
         .accessibilityIdentifier("chapterHold")
     }
 
@@ -932,7 +945,8 @@ import UIKit
         if let snapshot = model.snapshot, let stop = ChapterStoryProjection.lockedStop(chapter: chapter, snapshot: snapshot) {
             // Lock reason is the server's text; without one the reader still learns the flow is waiting, not over.
             Label {
-                if let reason = snapshot.lockReason(stop) { Text(verbatim: reason) }
+                let fromServer = (snapshot.route?.lockReasons[stop.id] ?? stop.lockReason) != nil
+                if readsChinese || !fromServer, let reason = snapshot.lockReason(stop), !reason.isEmpty { Text(verbatim: reason) }
                 else { Text("chapterStory.lockedStop", tableName: "PlayFullStory") }
             } icon: { Image(systemName: "lock") }
             .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
@@ -979,20 +993,12 @@ import UIKit
         }
     }
 
-    @ViewBuilder private var chapterThoughtDisabled: some View {
-        if model.thoughtSyncPhase == .disabled, model.canWrite, model.storyArchiveSource != .offline,
-           let chapter, let snapshot = model.snapshot,
-           !ChapterStoryProjection.claimableThoughtKeys(chapter: chapter, snapshot: snapshot, thoughts: model.storyThoughts).isEmpty {
-            Text("chapterStory.thought.disabled").cyText(.bodyCompact).foregroundStyle(.secondary)
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-        }
-    }
-
     @ViewBuilder private var chapterThoughtReadback: some View {
         if model.thoughtSyncPhase == .needsReadback {
             VStack(alignment: .leading, spacing: 8) {
                 Text("chapterStory.thought.readback")
                 Button("playx.refresh") { Task { await model.load() } }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
             }
             .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             .accessibilityIdentifier("chapterStory.thought.readback")
@@ -1059,40 +1065,45 @@ import UIKit
         }
     }
 
+    private var missingState: ChapterMissingState {
+        .resolve(phase: model.phase, offline: model.showsLastGoodRead || model.storyArchiveSource == .offline
+                 || !SharedNetworkReachabilityState.shared.isOnline)
+    }
+
     @ViewBuilder private var chapterMissing: some View {
         Group {
-            if NativeR2Flags.storyFlow && model.phase == .loading && model.snapshot == nil {
+            switch missingState {
+            case .loading:
                 CYSkeleton(variant: .detail, label: "homeFeed.loading")
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("chapterStory.loading")
-            } else if NativeR2Flags.storyFlow && model.phase == .failed {
-                ContentUnavailableView {
-                    Label("chapterStory.unavailable", systemImage: "book.closed")
-                } description: {
-                    Text("chapterStory.unavailable.detail")
-                } actions: { CYStateActions {
-                    Button("homeFeed.retry") { Task { await model.load() } }
-                        .buttonStyle(.cy(.secondary))
-                } }
-                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                .accessibilityIdentifier("chapterStory.error")
-            } else if model.phase == .loading && model.snapshot == nil {
-                // Loading is not "locked": the lock state only shows once the read has settled.
-                CYLoadingStateView(rows: 3)
+            case .offline:
+                CYEmptyState(systemImage: "wifi.slash", "offline.recovery.headline",
+                             actionTitle: "homeFeed.retry", actionIdentifier: "chapterStory.offline.retry", kind: .offline, action: reload)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                    .accessibilityLabel(Text("homeFeed.loading"))
-                    .accessibilityIdentifier("chapterStory.loading")
-            } else if model.phase == .failed {
-                CYErrorStateView(title: "chapterStory.unavailable", message: "chapterStory.unavailable.detail",
-                                 retryTitle: "homeFeed.retry") { Task { await model.load() } }
+                    .accessibilityIdentifier("chapterStory.offline")
+            case .failed:
+                CYEmptyState(systemImage: "exclamationmark.triangle", "chapterStory.unavailable", detailVerbatim: failureDetail,
+                             actionTitle: "homeFeed.retry", actionIdentifier: "chapterStory.error.retry", kind: .failure, action: reload)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("chapterStory.error")
-            } else {
-                ChapterGate()
+            case .unavailable:
+                // The read has settled and this chapter is not in it (locked, withdrawn): the page says so and can read again.
+                CYEmptyState(systemImage: "lock", "chapterStory.unavailable", detail: "chapterStory.unavailable.detail",
+                             actionTitle: "playx.refresh", actionIdentifier: "chapterStory.gate.refresh", action: reload)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityIdentifier("chapterStory.gate")
             }
         }
         .cyMotion(.smooth, value: model.phase)
+    }
+    private func reload() { Task { await model.load() } }
+    private var readsChinese: Bool { locale.language.languageCode?.identifier == "zh" }
+    /// The server's own reason in Chinese; our line in English and for anything that is not a sentence for a player.
+    private var failureDetail: String {
+        if readsChinese, case .rejected(_, let message)? = model.issue, let reason = PlayerSafeMessage.display(message) { return reason }
+        if model.issue == .staleSession { return appLocalized("playx.session.changed", locale: locale) }
+        return appLocalized("playx.error.mp", locale: locale)
     }
 
     /// r1 paragraph. G10-looks: with a look or a 「[手写]」 mark the story face sits on the Text itself; before, the outer
@@ -1122,19 +1133,24 @@ import UIKit
                 .id(mediaScope)
         case .audio(let url):
             let selectAudio = scopedAudioSelection()
-            let active = audioURL == url
+            let active = audioURL == url && audioState == .playing
             VStack(alignment: .leading, spacing: 8) {
-                // MP index.wxml:291 「播放这段音频」; pause lives in the mini player (r2) / audio host (r1).
+                // MP index.wxml:291 「播放这段音频」. Pause shows only while this clip really plays.
                 Button { selectAudio(url) } label: {
                     Label {
-                        Text("chapterStory.playAudio")
+                        Text(active ? "platform.audio.pause" : "chapterStory.playAudio")
                     } icon: {
                         Image(systemName: active ? "pause.fill" : "speaker.wave.2")
                             .cyIconSwap(value: active)
                     }
                 }
-                .cyHaptic(.selection, trigger: active)
+                .buttonStyle(.cy(.secondary, fullWidth: false))
                 .disabled(makeAudio == nil)
+                if NativeR2Flags.storyFlow, audioURL == url, audioState == .failed || audioState == .gated {
+                    Text(audioState == .failed ? "platform.audio.failed" : "platform.audio.gated")
+                        .font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let transcript = segment.alt {
                     // MP index.wxml:293 (#18): the transcript 「文字稿：…」 stays visible under the button.
                     Text("chapterStory.transcript.line \(transcript)")
@@ -1279,6 +1295,7 @@ import UIKit
                 }.id(id)
             } else {
                 NavigationLink { nodeDestination(id) } label: { Label("chapterStory.play", systemImage: "play.circle") }
+                    .buttonStyle(.cy(.secondary))
             }
         }
     }
@@ -1325,6 +1342,7 @@ import UIKit
         // P-083: native r2 also accepts the Lock Screen "next" while in the background.
         guard audioMounted, scenePhase == .active || NativeR2Flags.storyFlow, currentAudioURLs.contains(url) else { return }
         audioURL = url
+        audioPlayRequest += 1
     }
     private func leave() { if dirtyNodes.isEmpty { dismiss() } else { confirmLeave = true } }
 
@@ -1399,6 +1417,7 @@ import UIKit
                         CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
                     }
                     NavigationLink { fallback() } label: { Label("chapterStory.play", systemImage: "play.circle") }
+                    .buttonStyle(.cy(.secondary))
                 }
                 if state.inline && (state.isMultiplayer || state.config["leaderboard"]["enabled"].bool == true) {
                     PlayAdvancedInlineTeamHost(model: advanced)
@@ -1409,6 +1428,7 @@ import UIKit
             } else {
                 if let issue = advanced.issue { PlayExperienceIssueView(issue: issue) }
                 Button("chapterStory.loadGame") { Task { await advanced.start() } }
+                    .buttonStyle(.cy(.secondary))
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
@@ -1441,12 +1461,16 @@ import UIKit
                         Label(LocalizedStringKey("playkit.kind." + kind.rawValue), systemImage: kind == current ? "circle.inset.filled" : ChapterInlineKitSelection.complete(kind, in: state) ? "checkmark.circle" : "circle")
                     }
                 }
-            } label: { Label("chapterStory.chooseTask", systemImage: "list.bullet") }
+            } label: {
+                Label("chapterStory.chooseTask", systemImage: "list.bullet")
+                    .frame(minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle())
+            }
                 .disabled(advanced.pending != nil || advanced.phase != "ready")
                 .accessibilityIdentifier("chapterStory.chooseTask")
             if ChapterInlineKitSelection.complete(current, in: state),
                let next = ChapterInlineKitSelection.preferred(in: state, excluding: current) {
                 Button("chapterStory.nextTask") { requestKind(next) }
+                    .buttonStyle(.cy(.secondary, fullWidth: false))
                     .disabled(advanced.pending != nil || advanced.phase != "ready")
                     .accessibilityIdentifier("chapterStory.nextTask")
             }
@@ -1477,12 +1501,16 @@ import UIKit
         if state.readyForBase { ready(state) }
     }
 }
-/// Locked chapter. The same empty state.
-@MainActor private struct ChapterGate: View {
-    var body: some View {
-        // G11 §6.7: theme play cards carry no outline; the look edge stroke is gone.
-        CYEmptyState(systemImage: "lock", "chapterStory.unavailable", detail: "chapterStory.unavailable.detail")
-            .accessibilityIdentifier("chapterStory.gate")
+/// What the reader shows while its chapter can't be read. A running read or send is never "not available".
+enum ChapterMissingState: Equatable {
+    case loading, offline, failed, unavailable
+    static func resolve(phase: PlayExperienceCoordinator.Phase, offline: Bool) -> ChapterMissingState {
+        switch phase {
+        case .loading, .reviewing, .submitting: return .loading
+        case .failed: return offline ? .offline : .failed
+        case .needsReadback, .unknown: return offline ? .offline : .unavailable
+        case .idle, .ready: return .unavailable
+        }
     }
 }
 
@@ -1505,6 +1533,7 @@ struct ChapterStoryZoomedImage: Identifiable {
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
     @State private var settled: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
@@ -1526,10 +1555,10 @@ struct ChapterStoryZoomedImage: Identifiable {
                 }
             }
             .gesture(MagnifyGesture().onChanged { scale = min(4, max(1, settled * $0.magnification)) }.onEnded { _ in settled = scale })
-            .onTapGesture(count: 2) { withAnimation(CYMotion.fade) { scale = scale > 1 ? 1 : 2; settled = scale } }
+            .onTapGesture(count: 2) { withAnimation(reduceMotion ? nil : CYMotion.fade) { scale = scale > 1 ? 1 : 2; settled = scale } }
             .background(CYColor.bgPage.ignoresSafeArea())
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Text("chapterStory.zoom.close", tableName: "PlayFullStory") }
                         .accessibilityIdentifier("chapterStory.zoom.close")
                 }
@@ -1583,6 +1612,7 @@ struct ChapterStoryZoomedImage: Identifiable {
                     Label("chapterStory.imageFailed", systemImage: "photo")
                     if let alt { Text(verbatim: alt).cyText(.body).foregroundStyle(CYColor.textPrimary) }
                     Button { attempt += 1 } label: { Text("chapterStory.image.retry", tableName: "PlayFullStory") }
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .accessibilityIdentifier("chapterStory.image.retry")
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1641,6 +1671,7 @@ public struct ChapterOptionalReadingCard: View {
                 Text("chapterStory.optionalReading").font(.headline)
                 if let subtitle { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary) }
             }
+            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
         }
         .accessibilityIdentifier("chapterStory.optionalReading")
     }
