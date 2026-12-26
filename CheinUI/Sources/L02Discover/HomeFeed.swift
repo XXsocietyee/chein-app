@@ -195,8 +195,12 @@ struct L02HomeFeed: View {
         if isLive {
             if live == "normal" { mode = "refreshing" }
             await loadLive()
-            session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
-            settleTicks += 1
+            // u3-allin-1226: 已刷新 and the success tap only when every read answered; a failed read shows its own
+            // error box or section retry row instead of a toast that says it worked.
+            if liveFailed.isEmpty && mode != "error" {
+                session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
+                settleTicks += 1
+            }
             return
         }
         session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
@@ -503,6 +507,13 @@ struct L02HomeFeed: View {
                     actionTitle: L02Copy.retry.text(lang),
                     busy: retrying
                 ) { retry() }
+            } else if live == "empty" && isLive {
+                // u3-allin-1226: the live feed is read without a city (`l02HomeSection` / `l02FeedPage` take none), so
+                // neither the city nor 切换城市, which only said 已切换 and showed the same page (topic-list does the same).
+                G1CUnavailable(
+                    symbol: L02HFSymbol.route,
+                    title: CheinCopy(zh: "还没有主题", en: "No themes yet").text(lang)
+                )
             } else if live == "empty" {
                 G1CUnavailable(
                     symbol: L02HFSymbol.route,
@@ -562,11 +573,11 @@ struct L02HomeFeed: View {
                         busy: retrying
                     ) { retry() }
                 } else {
+                    // Live only: the rail is read without a city, so no 切换城市 (it would change nothing).
                     G1CUnavailable(
                         symbol: L02HFSymbol.route,
-                        title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No featured themes in this city yet").text(lang),
-                        actionTitle: L02Copy.switchCity.text(lang)
-                    ) { citySheet = true }
+                        title: CheinCopy(zh: "还没有推荐主题", en: "No featured themes yet").text(lang)
+                    )
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -646,11 +657,11 @@ struct L02HomeFeed: View {
                         busy: retrying
                     ) { retry() }
                 } else {
+                    // Live only: the rail is read without a city, so no 切换城市 (it would change nothing).
                     G1CUnavailable(
                         symbol: "mappin.and.ellipse",
-                        title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
-                        actionTitle: L02Copy.switchCity.text(lang)
-                    ) { citySheet = true }
+                        title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang)
+                    )
                 }
             } else {
                 CheinSealList(nearRows)

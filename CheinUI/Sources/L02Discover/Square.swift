@@ -451,7 +451,9 @@ struct L02Square: View {
     private func writeFailure(_ result: L02LiveWrite) -> CheinCopy {
         switch result {
         case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
-        case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
+        case .failed(let message) where !message.isEmpty:
+            // u3-allin-1226: only a short Chinese reason of the server, on the Chinese page; English gets our line.
+            return L02Reason.copy(message, else: CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
         case .unknown: return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Not confirmed yet. Refresh later.")
         default: return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
@@ -509,7 +511,9 @@ struct L02Square: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: L02SQMetric.gap) {
-                    if !own { followPill }
+                    // u3-allin-1226: following is not in 1.0 and has no live write; a live post shows no 关注 (the
+                    // person menu already drops it), so no tap ends in 这个操作暂时还不能用.
+                    if !own && livePost == nil { followPill }
                     L02SQGlassButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions").text(lang)) {
                         openPop(.postMenu)
                     }
@@ -797,7 +801,7 @@ struct L02Square: View {
         .buttonStyle(L02PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
         .overlay {
-            if !item.mine && !item.followed && !item.removed {
+            if !item.mine && !item.followed && !item.removed && livePost == nil {
                 followBadge(item)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
@@ -859,12 +863,16 @@ struct L02Square: View {
                 label: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang),
                 small: true
             ) {
+                // A live comment has no reply write yet: say so before the player types a whole reply.
+                if notLiveYet() { return }
                 replyWho = item.who.text(lang)
                 reply = ""
                 openSheet(.reply)
             }
             if item.mine {
                 lineText(CheinCopy(zh: "删除", en: "Delete"), label: CheinCopy(zh: "删除评论", en: "Delete comment")) {
+                    // A live comment has no delete write yet: say so before asking 删除这条评论？.
+                    if notLiveYet() { return }
                     openPop(.deleteComment(item.id))
                 }
             } else {

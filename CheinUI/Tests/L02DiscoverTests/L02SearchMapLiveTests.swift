@@ -1,6 +1,7 @@
 import CoreLocation
 import MapKit
 import Testing
+import CheinDesign
 @testable import L02Discover
 
 /// search-map with live data: conversion, layers, region, selection, pin spacing, paging, destinations and the query.
@@ -343,4 +344,43 @@ import Testing
 
 private enum CheinHitMinimum {
     static let value: CGFloat = 44
+}
+
+/// u3-allin-1226: the custom date range is sent in order, and a server refusal keeps only a short Chinese sentence.
+@MainActor struct U3AllinDiscover1226Tests {
+    @Test func customDatesAfterEachOtherAreSentInOrder() {
+        var filter = L02Filter()
+        filter.date = "3"
+        filter.start = "2026-12-30"
+        filter.end = "2026-12-28"
+        let query: L02LiveSearchQuery = L02Live.query(keyword: "夜游", categoryID: nil, filter: filter)
+        #expect(query.startDay == "2026-12-28")
+        #expect(query.endDay == "2026-12-30")
+    }
+
+    @Test func customDatesInOrderStayAsTheyAre() {
+        var filter = L02Filter()
+        filter.date = "3"
+        filter.start = "2026-12-01"
+        filter.end = "2026-12-02"
+        let query: L02LiveSearchQuery = L02Live.query(keyword: "夜游", categoryID: nil, filter: filter)
+        #expect(query.startDay == "2026-12-01")
+        #expect(query.endDay == "2026-12-02")
+    }
+
+    @Test func aShortChineseReasonIsKeptOnTheChinesePageOnly() {
+        let general = CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
+        let copy: CheinCopy = L02Reason.copy("该内容已被删除", else: general)
+        #expect(copy.zh == "该内容已被删除")
+        #expect(copy.en == general.en)
+    }
+
+    @Test func englishLongOrErrorReasonsGetOurOwnLine() {
+        let general = CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
+        #expect(L02Reason.copy("Forbidden", else: general) == general)
+        #expect(L02Reason.copy("服务器error：内部", else: general) == general)
+        #expect(L02Reason.copy("NullPointerException 空", else: general) == general)
+        #expect(L02Reason.copy(String(repeating: "长", count: 81), else: general) == general)
+        #expect(L02Reason.copy("  ", else: general) == general)
+    }
 }

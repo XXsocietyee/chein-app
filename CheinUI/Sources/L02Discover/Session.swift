@@ -291,3 +291,23 @@ extension View {
             .background(CheinPaper.ground.ignoresSafeArea())
     }
 }
+
+/// u3-allin-1226: a server refusal on a discover page. The server's own sentence is kept on the Chinese page only when it
+/// is Chinese, at most 80 characters and names no exception or error; English, and every other text, get our own line.
+enum L02Reason {
+    static func copy(_ message: String, else general: CheinCopy) -> CheinCopy {
+        let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        guard hasChinese(text) else { return general }
+        return CheinCopy(zh: text, en: general.en)
+    }
+
+    static func hasChinese(_ text: String) -> Bool {
+        for scalar in text.unicodeScalars {
+            let value: UInt32 = scalar.value
+            if (0x4E00...0x9FFF).contains(value) || (0x3400...0x4DBF).contains(value) { return true }
+        }
+        return false
+    }
+}

@@ -20,6 +20,8 @@ struct L02TopicList: View {
     @State private var liveNext = 1
     @State private var liveMore = false
     @State private var liveBusy = false
+    /// u3-allin-1226: the next page did not answer; the footer offers 点按重试 instead of 没有更多了.
+    @State private var liveMoreFailed = false
     /// Server categories (`searchMapReader.categories()`), the full chip row after 全部.
     @State private var liveChips: [String] = []
 
@@ -77,10 +79,12 @@ struct L02TopicList: View {
                 }
                 liveNext = value.page + 1
                 liveMore = value.hasMore
+                liveMoreFailed = false
                 liveState = (liveTopics ?? []).isEmpty ? "empty" : "normal"
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
+                liveMoreFailed = false
             case .failed(let message):
                 // A failed pull-to-refresh keeps the rows on screen. Only a real lost connection (the adapter's
                 // "offline") shows the offline banner (topic-list `offline`); any other failure keeps the list as it was.
@@ -89,6 +93,8 @@ struct L02TopicList: View {
                 } else if reset || liveTopics == nil {
                     liveState = "error"
                 }
+                // A failed next page is not the end of the list: the footer keeps a retry (home-feed does the same).
+                liveMoreFailed = (liveMore || liveMoreFailed) && !(liveTopics ?? []).isEmpty
                 liveMore = false
             case .loading:
                 liveState = "loading"
@@ -268,16 +274,34 @@ struct L02TopicList: View {
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
                 .id(chip)
-            Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-                .onAppear {
-                    guard liveMore else { return }
+            if liveMoreFailed {
+                Button {
+                    liveMoreFailed = false
+                    liveMore = true
                     Task { @MainActor in await loadLive(reset: false) }
+                } label: {
+                    Text(L02TACopy.moreRetry.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
                 .padding(.top, L02TALayout.endTop)
                 .padding(.bottom, L02TALayout.endTop)
+            } else {
+                Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .onAppear {
+                        guard liveMore else { return }
+                        Task { @MainActor in await loadLive(reset: false) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, L02TALayout.endTop)
+                    .padding(.bottom, L02TALayout.endTop)
+            }
         }
     }
 
@@ -915,6 +939,7 @@ fileprivate enum L02TACopy {
     static let updating = CheinCopy(zh: "更新中…", en: "Updating…")
     /// `.a1-endrow`: 没有更多了.
     static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
+    static let moreRetry = CheinCopy(zh: "更多主题加载失败，点按重试", en: "Couldn't load more themes. Tap to retry")
 }
 
 fileprivate enum L02TASymbol {
