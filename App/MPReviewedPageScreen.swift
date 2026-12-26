@@ -708,12 +708,8 @@ import SwiftUI
         // Parity X2 / batch A #10 / batch D #6: merchant and coop MP paths open their native screens instead of
         // 该页面暂未开放 (query-free forms; the link rules still reject unknown keys).
         case "pages/merchant/profile/index":
-            // MC7-03-2 (profile/index.js:39-64): ?id= is the legacy merchant row; poiId (MC-G03, Gemini) and both/neither
-            // stay on the invalid state.
-            if query["poiId"] == nil, let id = reviewedID(query), let row = PublicMerchantRowID(id) {
-                // QA-554: the shop's member page (the shop page comes after 1.0).
-                ShopMemberPage(session: session, row: row)
-            } else { unavailable }
+            // QA-554: a link here has only the shop's own number, and the shop page comes after 1.0.
+            unavailable
         case "pages/merchant/ledger/index":
             // MC8-06-2 (ledger/index.js:64-82): `view` picks the segment (settlement → 结算). A rejected ledger link shows
             // 链接已失效 instead of guessing. `view=messages` (project messages by ownerType/ownerId) has no native

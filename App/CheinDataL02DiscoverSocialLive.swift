@@ -416,7 +416,7 @@ import L06Messages
             }
             return landing(intent)
         case .publicMerchant:
-            // QA-554: a shop code opens the native member page; one with only the shop's number is read in the landing.
+            // QA-554: a shop code opens the native member page; one with only the shop's number can't be opened (the landing says so).
             if let request = NativeSessionLinkPage.request(intent) {
                 return .open(page: request.page, params: request.params)
             }

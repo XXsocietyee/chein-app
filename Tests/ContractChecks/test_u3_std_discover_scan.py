@@ -28,7 +28,7 @@ class ScanRoutingTests(unittest.TestCase):
         team = between(self.scan, 'case .teamInvitation:', 'case .publicMerchant')
         self.assertIn('if let request = NativeSessionLinkPage.request(intent) {\n                return .open(page: request.page, params: request.params)', team)
         self.assertIn('return landing(intent)', team)
-        # QA-554: a shop code asks the table (the member page); one with only the shop's number is read in the landing.
+        # QA-554: a shop code asks the table (the member page); one with only the shop's number keeps the landing.
         shop = between(self.scan, 'case .publicMerchant:', 'case .badge')
         self.assertIn('if let request = NativeSessionLinkPage.request(intent) {', shop)
         self.assertIn('return landing(intent)', shop)

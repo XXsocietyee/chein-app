@@ -476,55 +476,6 @@ extension MPParityRoute {
     }
 }
 
-/// QA-554: a shop code or link with only the shop's own number. The public shop read names the member behind it, whose
-/// page then opens (`opened`, or here when nil). A shop that is closed or has no member says so.
-@MainActor struct ShopMemberPage: View {
-    let session: AppSession
-    let row: PublicMerchantRowID
-    var opened: ((Int) -> Void)?
-    @State private var memberID: Int?
-    @State private var failure: PublicMerchantHomeFailure?
-    @State private var reads = 0
-
-    var body: some View {
-        Group {
-            if let memberID {
-                SessionMemberPage(memberID: memberID)
-            } else if let failure {
-                ContentUnavailableView {
-                    Image(systemName: "person.crop.circle.badge.questionmark").accessibilityHidden(true)
-                } description: {
-                    Text(LocalizedStringKey(failure.localizationKey))
-                } actions: {
-                    if failure == .retryable {
-                        Button { self.failure = nil; reads += 1 } label: { Text("action.retry") }
-                            .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
-                    }
-                }
-            } else {
-                CYSkeleton(variant: .detail, label: "merchant.publicHome.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
-        }
-        .task(id: reads) { await read() }
-    }
-
-    private func read() async {
-        guard memberID == nil else { return }
-        let reader = session.publicMerchantHomeContext.reader
-        guard reader.isConfigured else { failure = .notConfigured; return }
-        do {
-            let shop = try await reader.home(.legacyMerchantRowID(row))
-            guard !Task.isCancelled else { return }
-            guard let owner = shop.memberId.flatMap(PublicMerchantOwnerID.init) else { failure = .unavailable; return }
-            if let opened { opened(owner.rawValue) } else { memberID = owner.rawValue }
-        } catch {
-            guard !Task.isCancelled else { return }
-            failure = (error as? PublicMerchantHomeFailure) ?? .retryable
-        }
-    }
-}
-
 @MainActor private struct NativeSessionDestination: View {
     @ObservedObject var session: AppSession
     let path: String

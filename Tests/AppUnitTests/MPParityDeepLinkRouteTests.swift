@@ -356,7 +356,7 @@ import XCTest
 /// links-native-1224: links, share links, scanned codes and taps ask one table (`NotificationTapPage.page`). A reviewed
 /// link opens the native page with only digits ids; a path with no native page keeps the reviewed sheet (nil).
 @MainActor final class LinkPageTableTests: XCTestCase {
-    /// QA-554: a shop code opens its member's native page; one with only the shop's number stays in the sheet, which reads it.
+    /// QA-554: a shop code opens its member's native page; one with only the shop's number stays in the sheet, which says so.
     func testAShopCodeOpensTheMemberPage() throws {
         let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
         let request = NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.ownerMemberID(owner)))
@@ -364,8 +364,6 @@ import XCTest
         XCTAssertEqual(request?.params, ["id": "41"])
         let row = try XCTUnwrap(PublicMerchantRowID(7))
         XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.legacyMerchantRowID(row))))
-        let link = try XCTUnwrap(MiniProgramPageLink(path: "pages/merchant/profile/index", query: ["id": "7"]))
-        XCTAssertEqual(NativeEntryLandingView.shopRow(link), row)
     }
 
     /// QA-553: a venue door code opens the native pages; the door sheet stays only without a destination.

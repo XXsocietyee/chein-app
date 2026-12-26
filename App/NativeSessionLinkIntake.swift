@@ -219,7 +219,7 @@ enum NativeSessionLinkPage {
         case .miniProgramPage(let link): return request(link)
         case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
         // QA-554: a shop is a member in 1.0, so its code opens the native member page. A code with only the shop's own
-        // number has no member id yet; the entry sheet reads it first (`ShopMemberPage`).
+        // number names no member; the entry sheet says it can't be opened.
         case .publicMerchant(.ownerMemberID(let owner)):
             return CheinOpenRequest(page: "member-profile", params: ["id": String(owner.rawValue)])
         default: return nil
