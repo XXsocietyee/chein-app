@@ -51,6 +51,12 @@ enum L02Timing {
 }
 
 enum L02Format {
+    /// English count and noun: "1 result", "2 results" (`many` defaults to `one` + "s").
+    static func en(_ value: Int, _ one: String, _ many: String? = nil) -> String {
+        let noun: String = value == 1 ? one : (many ?? one + "s")
+        return "\(value) " + noun
+    }
+
     static func count(_ value: Int) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal

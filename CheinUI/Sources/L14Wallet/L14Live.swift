@@ -238,7 +238,7 @@ extension L14Session {
                 id: group.id,
                 name: group.name.map { CheinCopy(zh: $0, en: $0) },
                 blocked: group.blocked,
-                rows: group.orders.map { L14ApplyOrder(id: $0.id, name: CheinCopy(zh: $0.name, en: $0.name), amount: $0.amount) }
+                rows: group.orders.map { L14ApplyOrder(id: $0.id, name: CheinCopy(zh: $0.name, en: $0.nameEN), amount: $0.amount) }
             )
         }
         liveOverviewLoaded = true
@@ -272,7 +272,7 @@ extension L14Session {
             titleID: value.titleID ?? "",
             created: CheinCopy(zh: value.createdZH, en: value.createdEN),
             issuer: CheinCopy(zh: issuer, en: issuer),
-            orders: value.orders.map { L14InvoiceOrder(name: CheinCopy(zh: $0.name, en: $0.name), amount: $0.amount, orderID: $0.id) },
+            orders: value.orders.map { L14InvoiceOrder(name: CheinCopy(zh: $0.name, en: $0.nameEN), amount: $0.amount, orderID: $0.id) },
             total: value.total,
             invoiceNo: value.invoiceNo,
             issued: value.issuedZH.map { CheinCopy(zh: $0, en: value.issuedEN ?? $0) },
