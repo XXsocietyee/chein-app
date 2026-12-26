@@ -537,6 +537,8 @@ struct L11LiveActivityBody: View {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
                             .frame(width: 40, height: 40)
+                            // The row reads the name; the letter is decoration.
+                            .accessibilityHidden(true)
                     }
                 }
             }

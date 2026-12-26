@@ -77,5 +77,19 @@ class ServerSentenceRule(unittest.TestCase):
         self.assertNotIn("CoreLoopCopy(locale: locale).tr(message)", sheet)
 
 
+class LetterCircles(unittest.TestCase):
+    """Fixed letter circles cap their letter at .xxxLarge; the live host row hides it from VoiceOver."""
+
+    def test_avatar_letter_is_capped(self):
+        avatar = read("Chrome.swift").split("struct L11Avatar: View {")[1].split("static func tone")[0]
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)", avatar)
+        self.assertLess(avatar.index(".dynamicTypeSize("), avatar.index(".frame(width: CheinHit.minimum"))
+
+    def test_live_host_letter_is_hidden(self):
+        page = read("L11LiveDetail.swift")
+        host = page.split("L11Avatar(name: host, index: 0)")[1].split("}")[0]
+        self.assertIn(".accessibilityHidden(true)", host)
+
+
 if __name__ == "__main__":
     unittest.main()
