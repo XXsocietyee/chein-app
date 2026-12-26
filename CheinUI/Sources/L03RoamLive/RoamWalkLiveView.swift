@@ -718,10 +718,11 @@ struct L03WalkLivePage: View {
                 // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                // One row over the map at every size: "Duration" shrinks to its third of the row instead of losing letters.
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.35 : 0.7)
         }
         .padding(.vertical, 10)
-        .padding(.horizontal, CheinRadius.s)
+        .padding(.horizontal, typeSize.isAccessibilitySize ? L03Measure.tight / 2 : L03Measure.tight)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + L03Measure.tight / 2)
         .background(CheinColor.surface.opacity(0.28), in: CheinRadius.continuous(CheinRadius.card))
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
@@ -1018,7 +1019,7 @@ struct L03WalkLivePage: View {
             if snap.canContinueUnstarted {
                 CheinButton(L03WalkText.keepLocal.text(lang), kind: .secondary) { data.continueUnstarted() }
             }
-            HStack(spacing: 10) {
+            cardActions {
                 // The recorder never continues a walk whose end was confirmed: only the end is offered then.
                 CheinButton(L03Text.endRoam.text(lang), kind: snap.endRequested ? .primary : .secondary, enabled: !snap.busy) { askEnd() }
                 if !snap.endRequested {
@@ -1094,7 +1095,7 @@ struct L03WalkLivePage: View {
     private func placeSheet(_ place: L03WalkPlace) -> some View {
         L03SheetNav {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack(spacing: CheinRadius.s) {
+                L03AdaptiveRow(spacing: CheinRadius.s) {
                     Text((place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -1216,11 +1217,11 @@ struct L03WalkLivePage: View {
                         discovery = nil
                         chrome.go(CheinLink.to("coupon-wallet"))
                     } label: {
-                        HStack(spacing: CheinRadius.s) {
+                        L03AdaptiveRow(spacing: CheinRadius.s) {
                             Text(L03WalkText.coupon.text(lang))
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
-                            Spacer(minLength: L03Measure.tight)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text(L03WalkText.couponHint.text(lang))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textSecondary)
@@ -1242,7 +1243,7 @@ struct L03WalkLivePage: View {
     }
 
     private func placeRow(_ place: L03WalkPlace) -> some View {
-        HStack(spacing: CheinRadius.s) {
+        L03AdaptiveRow(spacing: CheinRadius.s) {
             if let detail = place.detailID {
                 Button { openDetail(detail) } label: {
                     placeWords(place)
@@ -1253,8 +1254,8 @@ struct L03WalkLivePage: View {
                 .accessibilityHint(L03Text.spot.text(lang))
             } else {
                 placeWords(place)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: L03Measure.tight)
             if place.confirmed {
                 Label(L03WalkText.checked.text(lang), systemImage: "checkmark.seal.fill")
                     .font(.chein(.footnote, weight: .semibold))
@@ -1445,7 +1446,11 @@ struct L03WalkLivePage: View {
     }
 
     private func recapFigures(_ result: L03WalkResult?) -> some View {
-        HStack(alignment: .top, spacing: 0) {
+        // Three columns cut words like "stamps" at the accessibility sizes: there each figure has its own line.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
             recapStat(result?.elapsedSeconds.map { L03WalkText.took($0) }, L03Text.duration)
             recapStat(result?.tiles.map { "\($0)" }, L03WalkText.tiles)
             recapStat(result?.stampCount.map { "\($0)" }, L03Text.stamps)

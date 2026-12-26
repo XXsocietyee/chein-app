@@ -87,6 +87,15 @@ class LargestText(unittest.TestCase):
             self.assertIn("L03OneTwoRow {", read(name))
             self.assertNotIn("GeometryReader { row in", read(name))
 
+    def test_the_walk_lists_and_results_stand_as_columns(self):
+        page = read("RoamWalkLiveView.swift")
+        self.assertIn("cardActions {", part(page, "private var pausedCard", "private func waitCard"))
+        row = part(page, "private func placeRow(", "private func placeWords(")
+        self.assertIn("L03AdaptiveRow(spacing: CheinRadius.s) {", row)
+        self.assertNotIn("Spacer(", row)
+        self.assertIn("VStackLayout", part(page, "private func recapFigures(", "private func recapStat("))
+        self.assertIn("isAccessibilitySize ? 0.35 : 0.7", part(page, "private func stat(", "private var banners"))
+
 
 if __name__ == "__main__":
     unittest.main()
