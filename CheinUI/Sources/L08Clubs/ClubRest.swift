@@ -1878,7 +1878,7 @@ struct ClubEnrollPage: View {
             if let capacity = ticket.capacity, capacity > 0 {
                 count = CheinCopy(zh: "\(ticket.signups) / \(capacity)", en: "\(ticket.signups) / \(capacity)")
             } else {
-                count = CheinCopy(zh: "\(ticket.signups) 人", en: "\(ticket.signups) people")
+                count = CheinCopy(zh: "\(ticket.signups) 人", en: "\(cheinCount(ticket.signups, "person", "people"))")
             }
             let regs: [L08RsReg] = ticket.registrants.map { person in
                 avatars[person.id] = person.avatarURL

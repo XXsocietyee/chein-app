@@ -386,8 +386,8 @@ struct PublishMapScreen: View {
                         L18Label(
                             copy: unplacedCount > 0
                                 ? CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站 · \(unplacedCount) 站未选地点",
-                                            en: "\(chapters.count) chapters · \(shown.count) stops · \(unplacedCount) without a place")
-                                : CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(chapters.count) chapters · \(shown.count) stops"),
+                                            en: "\(cheinCount(chapters.count, "chapter", "chapters")) · \(cheinCount(shown.count, "stop", "stops")) · \(unplacedCount) without a place")
+                                : CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(cheinCount(chapters.count, "chapter", "chapters")) · \(cheinCount(shown.count, "stop", "stops"))"),
                             style: .subhead,
                             color: CheinColor.textSecondary
                         )
