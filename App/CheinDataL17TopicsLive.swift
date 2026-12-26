@@ -813,7 +813,7 @@ enum L17TopicsLiveFormat {
                             place: trimmed(detail.addressName),
                             chapters: chapters,
                             soldOut: soldOut,
-                            ended: ended(detail.saleEndAt ?? detail.endDate),
+                            ended: PlaceTimeLive.routeEnded(detail) ?? ended(detail.saleEndAt ?? detail.endDate),
                             signedUp: detail.isSignUp,
                             coverURL: detail.imageURL,
                             selfPlayPrice: selfPlayPrice(detail),
@@ -821,7 +821,7 @@ enum L17TopicsLiveFormat {
                                 L17LiveTicket(id: ticket.id,
                                               name: trimmed(ticket.name),
                                               price: yuan(ticket.price),
-                                              time: L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
+                                              time: PlaceTimeLive.ticketTime(PlaceTimeLive.fields(ticket.placeTime, parent: detail.placeTime), start: ticket.startTime, end: ticket.endTime) ?? L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },

@@ -232,7 +232,7 @@ final class L11CheckoutLive: L11CheckoutData {
             coverURL: nonempty(summary.imageURL),
             stage: stage,
             statusText: nil,
-            dateText: dateRange(summary.startDate, summary.endDate, .event, locale: locale),
+            dateText: PlaceTimeLive.eventRange(summary.placeTime, start: summary.startDate, end: summary.endDate, startUtc: summary.placeTime.startAtUtc, endUtc: summary.placeTime.endAtUtc, locale: locale) ?? dateRange(summary.startDate, summary.endDate, .event, locale: locale),
             category: categories.isEmpty ? nil : categories.joined(separator: " · "),
             place: nonempty(summary.addressName) ?? nonempty(summary.address),
             joined: detail.people.registrationCount,
@@ -247,7 +247,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     name: nonempty(ticket.name) ?? "—",
                     price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
                     left: ticket.remainingInventory,
-                    when: dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
+                    when: PlaceTimeLive.eventRange(PlaceTimeLive.fields(ticket.placeTime, parent: summary.placeTime), start: ticket.startTime, end: ticket.endTime, startUtc: ticket.placeTime.startAtUtc, endUtc: ticket.placeTime.endAtUtc, locale: locale) ?? dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
             action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels && !merchant)
@@ -267,7 +267,7 @@ final class L11CheckoutLive: L11CheckoutData {
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {
         if detail.isCancelled { return .cancelled }
-        if let end = lastMoment(detail.summary.endDate ?? detail.summary.startDate), end < now { return .ended }
+        if let end = PlaceTimeLive.endMoment(detail.summary.placeTime) ?? lastMoment(detail.summary.endDate ?? detail.summary.startDate), end < now { return .ended }
         if !detail.tickets.isEmpty, detail.tickets.allSatisfy(\.isSoldOut) { return .full }
         return .open
     }
