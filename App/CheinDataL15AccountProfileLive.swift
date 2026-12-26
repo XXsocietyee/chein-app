@@ -199,8 +199,12 @@ import SwiftUI
             return L15APreference(id: id, name: name)
         }
         // The server joins them with ";" (`ProfileCasePortfolio`): split by "," two pictures were one broken address.
-        let pictures: [String] = ProfileCasePortfolio(casePics: snapshot.casePics).images
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let pictures: [String] = Self.workPictures(snapshot)
+        if let model = media, mediaAccountID == accountID,
+           model.draft.casePictureSubset?.matches(source: snapshot.casePics) == false {
+            // The saved pictures changed since: the positions chosen before would name others.
+            model.draft.casePictureSubset = nil
+        }
         let value = L15AEditableProfile(
             name: snapshot.nickname,
             intro: snapshot.introduction,
@@ -208,9 +212,15 @@ import SwiftUI
             maskedPhone: phone,
             hasContactQR: !snapshot.wechat.trimmingCharacters(in: .whitespaces).isEmpty,
             workPictureURLs: pictures,
-            preferences: preferences
+            preferences: preferences,
+            contactQRURL: Self.trimmed(snapshot.wechat)
         )
         return .loaded(value)
+    }
+
+    private static func workPictures(_ snapshot: ProfileEditSnapshot) -> [String] {
+        ProfileCasePortfolio(casePics: snapshot.casePics).images
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     func preferenceOptions() async -> [L15APreference] {
@@ -232,7 +242,8 @@ import SwiftUI
             guard !session.profileEditCoordinator.isLocked else { return .unknown }
             retireMedia()
         }
-        if let model = media, mediaAccountID == accountID, !model.draft.stagedUploads.isEmpty {
+        if let model = media, mediaAccountID == accountID,
+           !model.draft.stagedUploads.isEmpty || Self.removesPhotos(model.draft) {
             return await saveWithPhotos(model: model, name: name, intro: intro, preferenceIDs: preferenceIDs)
         }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
@@ -396,7 +407,46 @@ import SwiftUI
         let avatar: Data? = draft.avatarReplacement.map { stagedPreviews[$0.id] ?? Data() }
         let works: [Data] = draft.addedCasePictures.map { stagedPreviews[$0.id] ?? Data() }
         let qr: Data? = draft.contactQRReplacement.map { stagedPreviews[$0.id] ?? Data() }
-        return L15AStagedPhotos(avatar: avatar, workPictures: works, contactQR: qr)
+        return L15AStagedPhotos(avatar: avatar, workPictures: works, contactQR: qr,
+                                keptWorkPictures: draft.casePictureSubset?.retainedIndices,
+                                removesContactQR: draft.removesContactQR)
+    }
+
+    private static func removesPhotos(_ draft: ProfileEditDraft) -> Bool {
+        draft.removesContactQR || draft.casePictureSubset != nil
+    }
+
+    func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
+        await inOrder { await self.keepWorkPictures(shown: shown, keeping: keeping, uploads: uploads) }
+    }
+
+    private func keepWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
+        guard accountID != nil else { return .signedOut }
+        guard let model: ProfileEditModel = await mediaModel(), let snapshot = model.coordinator.snapshot,
+              Self.workPictures(snapshot) == shown,
+              let subset = try? ProfileCasePictureSubset(source: snapshot.casePics, retainedIndices: keeping) else { return .notSent }
+        let waiting: [ProfileAvatarReplacement] = model.draft.addedCasePictures
+        var next: ProfileEditDraft = model.draft
+        // An empty choice is a subset too: unlike `removesCasePictures` it stays bound to the pictures the player saw.
+        next.casePictureSubset = subset.hasChanges ? subset : nil
+        for (index, picture) in waiting.enumerated() where !uploads.contains(index) {
+            next = next.removingAddedCasePicture(id: picture.id)
+        }
+        model.draft = next
+        return .done
+    }
+
+    func stageContactQRRemoval() async -> L15AWriteResult {
+        await inOrder { await self.dropContactQR() }
+    }
+
+    private func dropContactQR() async -> L15AWriteResult {
+        guard accountID != nil else { return .signedOut }
+        guard let model: ProfileEditModel = await mediaModel(), let snapshot = model.coordinator.snapshot else { return .notSent }
+        var next: ProfileEditDraft = model.draft.removingContactQRReplacement()
+        next.removesContactQR = !snapshot.wechat.isEmpty
+        model.draft = next
+        return .done
     }
 
     func discardStagedPhotos() {
