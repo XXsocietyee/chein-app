@@ -467,7 +467,7 @@ struct TeamDetailView: View {
             HStack(spacing: 14) {
                 L10TeamPill(
                     title: CheinCopy(zh: "拒绝", en: "Decline"),
-                    kind: .danger,
+                    kind: .quiet,
                     enabled: !busy,
                     accessibility: CheinCopy(zh: "拒绝 \(person.name.zh)", en: "Decline \(person.name.en)")
                 ) { present(.reject(person)) }

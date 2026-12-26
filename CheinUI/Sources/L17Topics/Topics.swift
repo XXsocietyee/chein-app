@@ -3499,7 +3499,7 @@ struct L17TopicTickets: View {
             .accessibilityElement(children: .combine)
         case "error":
             // The module's state view (R2.error): symbol, bold title, 检查网络后重试, 重试.
-            L17ErrorState(title: L17Copy("门票加载失败", "Couldn’t load tickets")) {
+            L17ErrorState(title: L17Copy("主题票加载失败", "Couldn’t load tickets")) {
                 if !retrying { retry() }
             }
         case "empty":

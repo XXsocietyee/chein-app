@@ -811,7 +811,7 @@ extension TeamDetailLiveView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
-                L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .danger, enabled: !busy && !writing,
+                L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .quiet, enabled: !busy && !writing,
                             accessibility: CheinCopy(zh: "拒绝 \(L10LiveCopy.person(person.name).zh)", en: "Decline \(L10LiveCopy.person(person.name).en)")) {
                     confirmReject = person
                 }
