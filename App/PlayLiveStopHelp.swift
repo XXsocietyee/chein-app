@@ -22,7 +22,14 @@ import SwiftUI
     /// The server's own answer for this stop (`help.enabled`), read as the station page reads it when it opens.
     func offersHelp(scope: PlaySessionScope, nodeID: Int) async -> Bool {
         guard let stop = ladder(scope: scope, nodeID: nodeID) else { return false }
-        return await stop.load()
+        if await stop.load() { return true }
+        // A read that failed says nothing about the help: without this 提示 stayed away until the stop was opened again.
+        for pause in PlayCheckRuntimeLoader.pauses {
+            guard stop.help?.readFailed == true else { return false }
+            do { try await Task.sleep(for: pause) } catch { return false }
+            if await stop.load() { return true }
+        }
+        return false
     }
 
     func helpPage(scope: PlaySessionScope, nodeID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? {

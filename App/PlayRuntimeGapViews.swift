@@ -37,16 +37,72 @@ enum PlayServerReason {
     static func id(nodeID: Int, routeSessionID: Int?, arrived: Bool = false, binding: PlayRuntimeGapProduction?) -> ID {
         .init(nodeID: nodeID, routeSessionID: routeSessionID, arrived: arrived, binding: binding.map(ObjectIdentifier.init))
     }
+    /// Waits before a question that got no answer is asked again. Reads only; leaving the page or a new id ends it.
+    nonisolated static let pauses: [Duration] = [.seconds(2), .seconds(5), .seconds(15)]
+
     /// Nil when there is no binding yet, the stop is done or the server offers no check. Nothing rolls locally.
-    static func load<Runtime>(nodeDone: Bool, encounter: (@MainActor () async -> JourneyCheckProblem?)?,
+    /// No answer (no network, a server fault) is not "no check": it is asked again, and what the page had stays.
+    /// `keeps`: a check that is not settled stays although the server no longer offers a new one.
+    static func load<Runtime>(nodeDone: Bool, shown: Runtime? = nil, keeps: @MainActor (Runtime) -> Bool = { _ in false },
+                              pauses: [Duration] = PlayCheckRuntimeLoader.pauses, ask: (@MainActor () async -> PlayCheckAnswer)?,
                               make: @MainActor (JourneyCheckProblem) -> Runtime?) async -> Runtime? {
-        guard let encounter, !nodeDone, let problem = await encounter(), !Task.isCancelled else { return nil }
-        return make(problem)
+        guard let ask, !nodeDone else { return nil }
+        var waits = pauses[...]
+        while true {
+            let answer = await ask()
+            guard !Task.isCancelled else { return nil }
+            switch answer {
+            case .check(let problem): return make(problem)
+            case .noCheck: return shown.flatMap { keeps($0) ? $0 : nil }
+            case .unread:
+                guard let wait = waits.popFirst() else { return shown }
+                do { try await Task.sleep(for: wait) } catch { return nil }
+            }
+        }
     }
     static func load(binding: PlayRuntimeGapProduction?, nodeID: Int, routeSessionID: Int?, nodeDone: Bool) async -> PlayCheckRuntime? {
         guard let binding else { return nil }
-        return await load(nodeDone: nodeDone, encounter: { await binding.encounterCheck(nodeID: nodeID) },
-                          make: { binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: $0) })
+        let key = Shown(binding: ObjectIdentifier(binding), owner: binding.ownerID, routeSessionID: routeSessionID, nodeID: nodeID)
+        let loaded = await load(nodeDone: nodeDone, shown: shown[key]?.runtime, keeps: isOpen, ask: { await binding.checkAnswer(nodeID: nodeID) },
+                                make: { binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: $0) })
+        if let loaded, binding.ownerID == key.owner { shown[key] = Kept(runtime: loaded) }
+        return loaded
+    }
+
+    /// Rolled but not settled, or its result not confirmed yet.
+    static func isOpen(_ runtime: PlayCheckRuntime) -> Bool {
+        runtime.unknown || runtime.loading || runtime.receipt?.settled == false
+    }
+
+    /// The last check of a stop, for one account and one run. The binding owns the runtime.
+    private struct Shown: Hashable { let binding: ObjectIdentifier; let owner: Int?; let routeSessionID: Int?; let nodeID: Int }
+    private struct Kept { weak var runtime: PlayCheckRuntime? }
+    private static var shown: [Shown: Kept] = [:]
+}
+
+/// What the server said about a stop's check. `unread`: no answer arrived, which says nothing about the check.
+enum PlayCheckAnswer: Equatable {
+    case check(JourneyCheckProblem), noCheck, unread
+
+    init(_ response: PlayRuntimeEnvelope) {
+        if response.ok { self = JourneyCheckProblem(encounter: response.data).map(PlayCheckAnswer.check) ?? .noCheck }
+        else { self = response.status >= 500 || (response.code ?? 500) >= 500 ? .unread : .noCheck }
+    }
+}
+
+extension PlayRuntimeGapProduction {
+    /// The read of `encounterCheck`, with a lost answer kept apart from "no check".
+    func checkAnswer(nodeID: Int) async -> PlayCheckAnswer {
+        guard nodeID > 0, let client = client() else { return .noCheck }
+        var query = ["topicId": String(topicID), "nodeId": String(nodeID)]
+        if let activityID { query["activityId"] = String(activityID) }
+        do {
+            return PlayCheckAnswer(try await client.get("api/play/encounter", query: query))
+        } catch PlayRuntimeError.unauthorized {
+            return .noCheck
+        } catch {
+            return .unread
+        }
     }
 }
 
