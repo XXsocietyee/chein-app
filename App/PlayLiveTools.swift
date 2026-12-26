@@ -31,7 +31,7 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), teamTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -41,6 +41,7 @@ import QuestifyCore
         let page: AnyView?
         switch tool {
         case .run: page = runPage(runtime)
+        case .team: page = teamPage(session, run, runtime)
         case .clues: page = cluesPage(run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
@@ -83,6 +84,20 @@ import QuestifyCore
 
     private func runPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
         AnyView(PlayLiveRunPage(model: runtime))
+    }
+
+    // MARK: 队伍 (PlayLiveTeamTools.swift)
+
+    /// Only while the server names this player's team and its members.
+    private func teamTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard case .activity = run.scope, let lead = run.runtime?.lead, lead.exists, !lead.members.isEmpty else { return nil }
+        return L19LiveTool(id: .team, title: CheinCopy(zh: "队伍", en: "Team"), subtitle: PlayLiveTeamWords.arrived(lead), symbol: "person.3")
+    }
+
+    private func teamPage(_ session: AppSession, _ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        guard case .activity(let activityID) = run.scope else { return nil }
+        return AnyView(PlayLiveTeamPage(model: runtime, activityID: activityID)
+            .environment(\.playerGapService, session.playerGapService))
     }
 
     // MARK: 本局线索 (线索册: collected clues and evidence cards)
