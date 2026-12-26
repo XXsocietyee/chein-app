@@ -75,3 +75,31 @@ import Testing
     #expect(!L10ConsoleRules.accepts(L10ConsoleKey(account: "7|1", clubID: 11, topicID: 57, attempt: 0), current: shown, account: "7|1"))
     #expect(!L10ConsoleRules.accepts(shown, current: shown, account: nil))
 }
+
+@MainActor private final class ConsoleReader: L10ThemeConsoleData {
+    var answers: [L10ThemeConsoleResult]
+    init(_ answers: [L10ThemeConsoleResult]) { self.answers = answers }
+    var themeConsoleAvailable: Bool { true }
+    var themeConsoleAccount: String? { "7|1" }
+    func themeConsole(clubID: Int, topicID: Int) async -> L10ThemeConsoleResult { answers.removeFirst() }
+    func themeSignupTrend(clubID: Int, topicID: Int) async -> L10ThemeTrendResult { .loaded([]) }
+}
+
+/// A failed pull keeps the page that is shown and says so; a first read that fails shows the error page.
+@MainActor @Test func aFailedPullKeepsTheConsole() async {
+    let console: L10ThemeConsole = L10ThemeConsole(
+        topicID: 57, name: "Theme", numbers: L10ThemeNumbers(stops: 6, waitingCheckin: 1, checkedByMe: 0), sessions: [])
+    let key: L10ConsoleKey = L10ConsoleKey(account: "7|1", clubID: 12, topicID: 57, attempt: 0)
+    let model: L10ConsoleModel = L10ConsoleModel()
+    let reader: ConsoleReader = ConsoleReader([.loaded(console), .failed(offline: true), .loaded(console)])
+    await model.load(key, data: reader)
+    await model.load(key, data: reader)
+    #expect(model.phase == .loaded(console))
+    #expect(model.trend == .loaded([]))
+    #expect(model.refreshFailed)
+    await model.load(key, data: reader)
+    #expect(!model.refreshFailed)
+    let fresh: L10ConsoleModel = L10ConsoleModel()
+    await fresh.load(key, data: ConsoleReader([.failed(offline: true)]))
+    #expect(fresh.phase == .failed(offline: true))
+}

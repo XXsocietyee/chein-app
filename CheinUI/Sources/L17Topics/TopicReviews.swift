@@ -65,8 +65,8 @@ public struct L17LiveReviewSummary: Sendable, Equatable {
 public enum L17ReviewWriteResult: Sendable, Equatable {
     case posted
     case signIn
-    /// The server said no, or the app did not send it.
-    case refused
+    /// The server said no, with its sentence ("" when it gave none); nil: the app did not send it.
+    case refused(reason: String?)
     /// The request may have reached the server: the list is read again.
     case unconfirmed
     /// This account already posted a review here.
@@ -158,11 +158,21 @@ enum L17ReviewRules {
         switch result {
         case .posted: return nil
         case .signIn: return CheinCopy(zh: "请先登录", en: "Sign in first")
-        case .refused: return CheinCopy(zh: "评价没有发布，请稍后再试", en: "Your review wasn't posted. Try again later.")
-        case .unconfirmed: return CheinCopy(zh: "暂时无法确认是否发布，评价列表已刷新", en: "Not confirmed yet. The reviews were read again.")
+        case .refused(let reason): return refusal(reason)
+        case .unconfirmed: return CheinCopy(zh: "暂时无法确认是否发布。可再次发布，不会重复", en: "Not confirmed yet. You can post again; it won't appear twice.")
         case .already: return CheinCopy(zh: "你已评价过这条路线", en: "You've already reviewed this route")
         case .unavailable: return CheinCopy(zh: "暂时无法发布评价", en: "Reviews can't be posted right now")
         }
+    }
+
+    /// 发布评价 refused: the Chinese page shows the server's short sentence, the English page its own line, never a code.
+    static func refusal(_ reason: String?) -> CheinCopy {
+        guard let reason else { return CheinCopy(zh: "评价没有发布，请稍后再试", en: "Your review wasn't posted. Try again later.") }
+        let sentence: String = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower: String = sentence.lowercased()
+        let chinese: Bool = sentence.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in (0x4E00...0x9FFF).contains(scalar.value) }
+        let shown: Bool = chinese && sentence.count <= 80 && !lower.contains("exception") && !lower.contains("error")
+        return CheinCopy(zh: shown ? sentence : "评价未通过，请修改后再发布", en: "Your review wasn't accepted. Edit it and post again.")
     }
 
     /// The sample's report reasons, as the label sent with `.review`.

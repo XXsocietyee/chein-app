@@ -335,7 +335,7 @@ struct L17TopicSessionPicker: View {
             }
             .navigationDestination(isPresented: $pushed) { page }
             .navigationTitle(L17Copy("选择场次", "Choose a session").text(lang))
-            .navigationBarTitleDisplayMode(.inline)
+            .l17InlineTitle()
             .cheinSheetClose(L17Copy("关闭", "Close").text(lang)) { session.dismissSheet() }
         }
         .cheinHaptic(.selection, trigger: picks)

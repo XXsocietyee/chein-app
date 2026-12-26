@@ -35,7 +35,7 @@ class ClubGovernanceSourceChecks(unittest.TestCase):
         session=self.text('App/AppSession.swift')
         self.assertEqual(session.count('lazy var clubGovernanceCoordinator'),1)
         self.assertIn('storageNamespace: storageScope?.service ?? ""',session)
-        self.assertIn('clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport)',session)
+        self.assertIn('clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport,',session)
         self.assertIn('governance:clubGovernanceContext',session)
         self.assertGreater(session.count('clubGovernanceCoordinator.cancelReview()'),3)
         # r11 A8-03: MP talent/list/index.wxml:57-95 has no governance entries on the 俱乐部 tab root.
