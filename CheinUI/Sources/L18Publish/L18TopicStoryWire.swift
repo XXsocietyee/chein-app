@@ -252,14 +252,28 @@ enum L18TopicWire {
         return (blocks, gaps)
     }
 
-    /// MP fabu 分支任务: one question (≤ 200), 2 or 3 options (each ≤ 40), every one filled.
+    /// MP fabu 分支任务: one question (≤ 200), 2 or 3 options (each ≤ 40), every one filled. Lengths in UTF-16 units, as
+    /// the stored story is read back (`ProjectEditRichStoryContract`): an emoji counts twice.
     static func forkComplete(_ block: TopicEditorScreen.Block) -> Bool {
         let question = block.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, question.count <= 200, (2...3).contains(block.options.count) else { return false }
+        guard !question.isEmpty, question.utf16.count <= 200, (2...3).contains(block.options.count) else { return false }
         return block.options.allSatisfy { fork in
             let text = fork.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !text.isEmpty && text.count <= 40
+            return !text.isEmpty && text.utf16.count <= 40
         }
+    }
+
+    /// `text` cut to at most `limit` UTF-16 units, never inside a character.
+    static func clipped(_ text: String, utf16 limit: Int) -> String {
+        var out: String = ""
+        var used: Int = 0
+        for character in text {
+            let size: Int = character.utf16.count
+            if used + size > limit { break }
+            out.append(character)
+            used += size
+        }
+        return out
     }
 
     /// `continue` / `end` as they are; a chapter id becomes `chapter:<1-based position>`. Nil when that chapter is gone

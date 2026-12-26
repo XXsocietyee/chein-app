@@ -448,11 +448,14 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 }
 
 /// One visit to the page: each `save` does what 保存草稿 does with the page, the last written page and the row map.
+/// `answered: false` is a save that arrived but whose answer was lost: nothing is learned, and the next save
+/// compares with the stored copy.
 @MainActor private struct TopicSendVisit {
     var stored: ProjectEditDraft
     var reference: L18TopicDraft
     var rows: [String: String] = [:]
     var next = 7000
+    var unsure = false
 
     init(_ stored: ProjectEditDraft) {
         self.stored = stored
@@ -460,16 +463,25 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     }
 
     @discardableResult
-    mutating func save(_ page: L18TopicDraft) throws -> ProjectEditDraft {
-        let keyed = L18PublishLive.l18Rekeyed(page, rows)
-        let settled = try #require(L18PublishLive.l18Settled(keyed, stored: stored))
-        #expect(settled == [:])
-        let sent = L18PublishLive.l18Merge(page: keyed, loaded: L18PublishLive.l18Rekeyed(reference, rows), baseline: stored,
-                                          fresh: topicSendBuilt(keyed, on: stored))
+    mutating func save(_ page: L18TopicDraft, answered: Bool = true) throws -> ProjectEditDraft {
+        let named: L18TopicDraft = L18PublishLive.l18Rekeyed(page, rows)
+        let settled: [String: String] = try #require(L18PublishLive.l18Settled(named, stored: stored))
+        if !unsure { #expect(settled == [:]) }
+        let keyed: L18TopicDraft = L18PublishLive.l18Rekeyed(named, settled)
+        let compared: L18TopicDraft = L18PublishLive.l18Reference(written: reference, loaded: nil, unsure: unsure, stored: stored,
+                                                                 rows: rows, settled: settled)
+        rows = L18PublishLive.l18Chained(rows, settled)
+        let sent: ProjectEditDraft = L18PublishLive.l18Merge(page: keyed, loaded: compared, baseline: stored,
+                                                            fresh: topicSendBuilt(keyed, on: stored))
         stored = topicSendAnswer(sent, from: next)
         next += 1000
+        guard answered else {
+            unsure = true
+            return sent
+        }
         rows = L18PublishLive.l18Chained(rows, L18PublishLive.l18Learn(page: keyed, sent: sent, stored: stored))
         reference = page
+        unsure = false
         return sent
     }
 }
@@ -495,6 +507,99 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(sent.tickets[0].price == "29")
     #expect(sent.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
     #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+}
+
+@MainActor @Test func aValueSetBackAfterASaveWithALostAnswerIsSentAgain() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    #expect(page.tickets[0].price == "29")
+    page.tickets[0].price = "60"
+    try visit.save(page, answered: false)
+    #expect(visit.stored.tickets[0].price == "60")
+    // Back to the value the page last wrote with an answer: the server has 60, so 29 goes out.
+    page.tickets[0].price = "29"
+    let sent = try visit.save(page)
+    #expect(sent.tickets[0].price == "29")
+    #expect(sent.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
+    #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+    // Answered: the next save compares with the page again.
+    #expect(visit.unsure == false)
+    page.tickets[0].price = "60"
+    let last = try visit.save(page)
+    #expect(last.tickets[0].price == "60")
+}
+
+@MainActor @Test func aLostAnswerTwiceStillComparesWithTheServer() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    page.name = "新名字"
+    try visit.save(page)
+    page.chapters[0].title = "改过"
+    page.tickets[1].price = "80"
+    try visit.save(page, answered: false)
+    page.chapters[0].title = "第一章"
+    try visit.save(page, answered: false)
+    page.tickets[1].price = "39"
+    let sent = try visit.save(page)
+    #expect(sent.chapters[0].name == "第一章")
+    #expect(sent.tickets[1].price == "39")
+    #expect(sent.tickets.map { $0.meetingPoint } == ["门1", "门2"])
+    #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+}
+
+@MainActor @Test func theReferenceIsTheStoredCopyOnlyWhileAnOutcomeIsUnknown() {
+    let stored = topicSendStoredRoute()
+    var written = L18PublishLive.l18Draft(from: stored)
+    written.tickets[0].price = "50"
+    let sure = L18PublishLive.l18Reference(written: written, loaded: nil, unsure: false, stored: stored, rows: [:], settled: [:])
+    #expect(sure.tickets[0].price == "50")
+    let unsure = L18PublishLive.l18Reference(written: written, loaded: written, unsure: true, stored: stored, rows: [:], settled: [:])
+    #expect(unsure == L18PublishLive.l18Draft(from: stored))
+    let none = L18PublishLive.l18Reference(written: nil, loaded: nil, unsure: false, stored: stored, rows: [:], settled: [:])
+    #expect(none == L18PublishLive.l18Draft(from: stored))
+}
+
+@MainActor @Test func anUpdateWithoutAnAnswerMarksTheTopicAndSettlingKeepsTheMark() async throws {
+    let key = "test-unsure:501"
+    L18TopicRowMemory.unsure.remove(key)
+    defer { L18TopicRowMemory.unsure.remove(key) }
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let session: ProjectEditSession = try #require(owner.session)
+    let (sent, baseline) = try topicSendStalePending()
+    // An update that went out and got no answer, as the app finds it after a restart.
+    var record = ProjectEditPending(operationID: UUID(), ownerKey: session.ownerKey, identity: sent.identity,
+                                    payload: sent.payload, baseline: baseline)
+    record.dispatchStarted = true
+    let store = ProjectEditLocalStore(storage: storage)
+    try store.savePending(record, session: session)
+    service.server = baseline
+    let editor = ProjectEditCoordinator(initial: .init(topicID: 501, draft: baseline.draft), service: service, store: store,
+                                        currentSession: { owner.session })
+    await editor.load()
+    #expect(editor.isLocked)
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key))
+    // Settled later by reading the topic again: the mark stays until a write with an answer or a fresh opening.
+    var other: ProjectEditDraft = baseline.draft
+    other.description = "别处改过"
+    other.baseRevision = "r3"
+    service.server = ProjectEditSnapshot(topicID: 501, scope: .full, draft: other)
+    await editor.resolveStaleUpdate(now: Date().addingTimeInterval(600))
+    #expect(editor.isLocked == false)
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key))
+    #expect(L18PublishLive.l18Reference(written: nil, loaded: L18PublishLive.l18Draft(from: baseline.draft), unsure: true,
+                                        stored: other, rows: [:], settled: [:]).about == "别处改过")
+}
+
+@MainActor @Test func anEditorWithAKnownOutcomeLeavesNoMark() async {
+    let key = "test-unsure:502"
+    L18TopicRowMemory.unsure.remove(key)
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key) == false)
 }
 
 @MainActor @Test func stopsMovedInTheStoryKeepTheirOwnValuesOverLaterSaves() throws {
