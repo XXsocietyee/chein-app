@@ -571,13 +571,7 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        // At the event's place when the server sends its zone (`PlaceTimeLive`); else exactly as before.
-        let place = row.placeTime
-        let placeStart = PlaceTimeLive.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
-        let placeEnd = PlaceTimeLive.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
-        let start = placeStart.map { PlaceTimeLive.short($0) } ?? short(eventTime(row.startDate)) ?? ""
-        let end = placeEnd.map { PlaceTimeLive.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
-        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        let when = Self.when(row, phone: phone)
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
@@ -592,10 +586,8 @@ enum L13LiveMap {
             phone: ContactPhoneMask.display(row.phone),
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
-            validUntil: PlaceTimeLive.wallText(row.expiresAt ?? row.endDate,
-                                               utc: place.usableUntilUtc ?? (row.expiresAt == nil ? place.endAtUtc : nil),
-                                               place, phone: phone) ?? eventTime(row.expiresAt ?? row.endDate),
-            refundDeadline: PlaceTimeLive.refundLine(row.refundDeadlineDisplay, place, phone: phone)
+            validUntil: validUntil(row, phone: phone),
+            refundDeadline: PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
                 ?? eventTime(row.refundDeadlineDisplay))
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
@@ -629,6 +621,25 @@ enum L13LiveMap {
             statusTag: statusTag(row.historyTagKey(now: now)))
     }
 
+    /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone
+    /// (`PlaceTimeLive`), else exactly as before.
+    static func when(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
+        let place = row.placeTime
+        let placeStart = PlaceTimeLive.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
+        let placeEnd = PlaceTimeLive.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
+        let start = placeStart.map { PlaceTimeLive.short($0) } ?? short(eventTime(row.startDate)) ?? ""
+        let end = placeEnd.map { PlaceTimeLive.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
+        return start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+    }
+
+    /// 可玩至 / 权益有效至: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func validUntil(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.expiresAt == nil ? place.endAtUtc : nil)
+        return PlaceTimeLive.wallText(row.expiresAt ?? row.endDate, utc: utc, place, phone: phone)
+            ?? eventTime(row.expiresAt ?? row.endDate)
+    }
+
     /// QA-442: the order says what its ticket says. These four words share a state with another one.
     static func statusTag(_ key: String) -> CheinCopy? {
         switch key {
@@ -658,8 +669,7 @@ enum L13LiveMap {
         if row.isRefunding {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
-            let from = PlaceTimeLive.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime, phone: phone)
-            if let day = monthDay(from?.text ?? eventTime(row.usableFrom)) {
+            if let day = walletStart(row) {
                 tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
@@ -667,10 +677,7 @@ enum L13LiveMap {
         } else if let cleared = row.clearedFlag {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
-        let placeUntil = PlaceTimeLive.wall(row.usableUntil ?? row.endDate,
-                                            utc: row.placeTime.usableUntilUtc ?? (row.usableUntil == nil ? row.placeTime.endAtUtc : nil),
-                                            row.placeTime, phone: phone)
-        let until = placeUntil.map { PlaceTimeLive.short($0) } ?? short(eventTime(row.usableUntil ?? row.endDate))
+        let until = walletUntil(row, phone: phone)
         let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         return L13Ticket(
             id: String(row.id),
@@ -687,6 +694,20 @@ enum L13LiveMap {
             play: playParams(row),
             eventID: activity ? row.ownerID.map { String($0) } : nil,
             topicID: row.ownerType == 1 ? row.ownerID.map { String($0) } : nil)
+    }
+
+    /// 票夹 「M月D日开始」: the day of `usableFromUtc` at the place when the server sends its zone, else as before.
+    static func walletStart(_ row: TicketWalletTicket) -> (month: Int, day: Int)? {
+        let from = PlaceTimeLive.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime)
+        return monthDay(from?.text ?? eventTime(row.usableFrom))
+    }
+
+    /// 票夹 「MM.dd HH:mm 前有效」: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func walletUntil(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.usableUntil == nil ? place.endAtUtc : nil)
+        return PlaceTimeLive.wall(row.usableUntil ?? row.endDate, utc: utc, place, phone: phone).map { PlaceTimeLive.short($0) }
+            ?? short(eventTime(row.usableUntil ?? row.endDate))
     }
 
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
