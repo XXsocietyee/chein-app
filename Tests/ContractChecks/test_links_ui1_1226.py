@@ -67,5 +67,26 @@ class StampCameraLinkTests(unittest.TestCase):
             self.assertIn('CheinCityStampGate.isOpen', read(button), button)
 
 
+class WaitingLinkTests(unittest.TestCase):
+    def test_a_link_that_needs_the_account_waits_and_goes_on_once(self):
+        intake = read(INTAKE)
+        entry = block(intake, 'private func takeEntry() {', 'static func withdrawalPage')
+        step = entry.index('switch NativeSessionLinkWait.step(entry.intent, restored: session.restorationFinished, signedIn: session.account != nil)')
+        self.assertLess(step, entry.index('NativeSessionLinkPage.request('), 'the page is chosen before the account is known')
+        taken = block(intake, 'private func takeWaiting() {', '\n    }\n')
+        self.assertLess(taken.index('waiting = nil'), taken.index('takeEntry()'))
+        self.assertIn('if session.nativeEntry?.id == id { takeEntry() }', taken)
+        self.assertIn('if session.account != nil { take() } else { drop() }', intake)
+        self.assertIn('.modifier(NativeSessionLinkResume(session: session, take: takeWaiting, drop: dropWaiting))', intake)
+        # The account of another person never gets it: the session drops the entry itself.
+        self.assertIn('if oldAccount != nil, oldAccount != account?.id { dismissNativeEntry() }', read('App/AppSession.swift'))
+
+    def test_every_page_with_an_account_switch_waits_for_the_sign_in(self):
+        rows = read(ENTRY)
+        switched = set(re.findall(r'"([A-Za-z0-9_/-]+)"', block(read(INTAKE), 'static let switchedPages: Set<String> = [', ']')))
+        gated = set(re.findall(r'"([A-Za-z0-9_/-]+)": Row\((?:(?!": Row\().)*?gate: \.(?:cityStamp|cityCode)', rows, re.S))
+        self.assertEqual(switched, gated)
+
+
 if __name__ == '__main__':
     unittest.main()

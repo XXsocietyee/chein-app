@@ -10,6 +10,8 @@ import UIKit
     @ObservedObject var session: AppSession
     @Binding var open: CheinOpenRequest?
     @State private var landing: NativeEntryPresentation?
+    /// links-1226: the entry that waits for the account (`NativeSessionLinkWait`); it stays in `session.nativeEntry`.
+    @State private var waiting: UUID?
 
     func body(content: Content) -> some View {
         content
@@ -55,6 +57,7 @@ import UIKit
             .onChange(of: session.account?.id) { old, new in
                 L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
             }
+            .modifier(NativeSessionLinkResume(session: session, take: takeWaiting, drop: dropWaiting))
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -85,8 +88,36 @@ import UIKit
         }
     }
 
+    /// The link that waited, once; a newer link has taken its place already.
+    private func takeWaiting() {
+        guard let id = waiting else { return }
+        waiting = nil
+        if session.nativeEntry?.id == id { takeEntry() }
+    }
+
+    private func dropWaiting() {
+        guard let id = waiting else { return }
+        waiting = nil
+        if session.nativeEntry?.id == id { session.dismissNativeEntry() }
+    }
+
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
+        waiting = nil
+        switch NativeSessionLinkWait.step(entry.intent, restored: session.restorationFinished, signedIn: session.account != nil) {
+        case .open: break
+        case .restore:
+            landing = nil
+            waiting = entry.id
+            return
+        case .signIn:
+            landing = nil
+            waiting = entry.id
+            NativeSessionLinkSheets.clear {
+                if waiting == entry.id { PlayerJourneySignInBridge.shared.request() }
+            }
+            return
+        }
         if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
             // links-next-1224: a team code opens 我的队伍 with its invitation sheet, not the old team screen.
             session.dismissNativeEntry()
@@ -160,6 +191,66 @@ import UIKit
         case "pages/coop/withdraw/records/index": return "withdraw-history"
         default: return nil
         }
+    }
+}
+
+/// links-1226: a waiting link goes on once: when the saved sign-in is back (or there is none), or when a guest signed in.
+/// Closing the sign-in sheet without an account drops it.
+@MainActor private struct NativeSessionLinkResume: ViewModifier {
+    @ObservedObject var session: AppSession
+    let take: @MainActor () -> Void
+    let drop: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: session.restorationFinished) { _, finished in
+                if finished { take() }
+            }
+            .onChange(of: session.account?.id) { old, new in
+                // The sign-in sheet closes itself first (`presented` below); any other sign-in goes on here.
+                if old == nil, new != nil, !PlayerJourneySignInBridge.shared.presented { take() }
+            }
+            .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in
+                guard was, !now else { return }
+                if session.account != nil { take() } else { drop() }
+            }
+    }
+}
+
+/// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
+/// would show its sign-in box to a signed-in player (these pages read once, when they appear), and a page behind a switch
+/// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
+enum NativeSessionLinkWait {
+    enum Step: Equatable {
+        case open
+        /// The saved sign-in is not read yet: the link goes on when it is.
+        case restore
+        /// A guest: sign in first, then the link goes on.
+        case signIn
+    }
+
+    /// Pages that read only for a member. A guest opens them too: they show their own sign-in and read after it.
+    static let memberPages: Set<String> = [
+        "subpackageRoam/session/index", "subpackageRoam/history/index", "subpackageRoam/poi-detail/index",
+        "subpackageRoam/nearby/index", NotificationTapPage.challengePage, "subpackageP3/pages/stamp-album/index/index",
+        CheinSessionPage.orders, "subpackageMember/orderinfo/orderinfo"
+    ]
+    /// Pages whose switch can only be answered for a member (`CheinCityStampGate`, `L04CityCodeData.isOpen`).
+    static let switchedPages: Set<String> = [
+        "subpackageP3/pages/stamp-camera/index/index", "subpackageRoam/citystamp/index", "subpackageRoam/citynode-code/index"
+    ]
+
+    static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {
+        guard !signedIn else { return .open }
+        let page: String
+        switch intent {
+        case .content(let target): page = target.inboundPage
+        // A friend's shared footprint is read without an account.
+        case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
+        default: return .open
+        }
+        if switchedPages.contains(page) { return restored ? .signIn : .restore }
+        return memberPages.contains(page) && !restored ? .restore : .open
     }
 }
 

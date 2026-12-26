@@ -632,6 +632,32 @@ import XCTest
         }
     }
 
+    /// links-1226: before the saved sign-in is read a member page waits; a guest signs in first only for a page whose
+    /// switch needs an account; public pages and a friend's shared footprint never wait.
+    func testLinksWaitForTheAccount() throws {
+        func step(_ path: String, _ query: [String: String] = [:], restored: Bool, signedIn: Bool = false) throws -> NativeSessionLinkWait.Step {
+            let link = try XCTUnwrap(MiniProgramPageLink(path: path, query: query), path)
+            return NativeSessionLinkWait.step(.miniProgramPage(link), restored: restored, signedIn: signedIn)
+        }
+        for path in NativeSessionLinkWait.memberPages {
+            let query = path == "subpackageRoam/poi-detail/index" ? ["poiId": "41"] : [:]
+            XCTAssertEqual(try step(path, query, restored: false), .restore, path)
+            XCTAssertEqual(try step(path, query, restored: true), .open, path)
+            XCTAssertEqual(try step(path, query, restored: false, signedIn: true), .open, path)
+        }
+        for path in NativeSessionLinkWait.switchedPages {
+            XCTAssertEqual(try step(path, restored: false), .restore, path)
+            XCTAssertEqual(try step(path, restored: true), .signIn, path)
+            XCTAssertEqual(try step(path, restored: true, signedIn: true), .open, path)
+        }
+        XCTAssertEqual(try step("subpackageRoam/session/index", ["shareToken": String(repeating: "a", count: 32)], restored: false), .open)
+        XCTAssertEqual(try step("pages/activity/list/index", restored: false), .open)
+        let walk = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 41))
+        XCTAssertEqual(NativeSessionLinkWait.step(.content(walk), restored: false, signedIn: false), .restore)
+        let topic = try XCTUnwrap(NativeContentTarget(kind: .topic, id: 41))
+        XCTAssertEqual(NativeSessionLinkWait.step(.content(topic), restored: false, signedIn: false), .open)
+    }
+
     /// links-1226: a challenge link with a photo opens the place, one without a place the nearby map; the photo itself
     /// never becomes a param.
     func testChallengeLinksNeverOpenTheOldPlacePage() {
