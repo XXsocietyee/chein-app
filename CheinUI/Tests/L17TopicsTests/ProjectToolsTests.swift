@@ -86,6 +86,11 @@ import Testing
         #expect(L17ProjTools.drawsRow(tools))
     }
 
+    // The server locks a theme that has started, so an ended one offers no 编辑.
+    @Test func anEndedThemeHasNoEdit() {
+        #expect(L17ProjTools.liveMoreIDs(kind: "topic", serverID: 12, status: "已结束").isEmpty)
+    }
+
     @Test func aLiveThemeUnderReview() {
         let more: [String] = L17ProjTools.liveMoreIDs(kind: "topic", serverID: 12, status: "审核中")
         #expect(more == ["qa-edit"])
