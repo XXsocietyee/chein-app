@@ -491,11 +491,11 @@ import QuestifyCore
     }
 
     /// MP pages/play `startGame`: a station with `advancedConfig` opens advanced-game first; photo, preference and
-    /// sensor tasks have their own task page. Free explore (mode 2) is merchant scan, photo and verify, which the
-    /// L19 answer sheet cannot submit, so every free-explore station opens the full station page. Any other task the
+    /// sensor tasks have their own task page. Free explore (mode 2) is a shop stop: arrival, photo, this store's
+    /// consent and the redemption code, so its station page opens the store page (`PlayLiveShopStop`). Any other task the
     /// L19 sheet cannot finish also opens that page so the player is never left on a banner with no action.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
-        if mode == 2 { return true }
+        if PlayLiveShopStop.isShop(mode: mode) { return true }
         // QA-482: the server offers a check between arrival and the answer, and only the station page can roll it.
         // A stop that is done on arrival never gets one (as in the mini-program), so it keeps the sheet.
         if task == .answer && node.hasEnabledCheck { return true }
@@ -666,6 +666,7 @@ import QuestifyCore
         CheinData.register(L19GamesData.self, L19GamesUsage(live, owner: { [weak session] in session?.account?.id },
                                                             record: { [weak session] in session?.recordUsage($0) }))
         CheinData.register(L19TeamPanelData.self, L19TeamPanelLive(session: session))
+        CheinData.register(L19PlayInviteData.self, L19PlayInviteLive(session: session))
     }
 }
 

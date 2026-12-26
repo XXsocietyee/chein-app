@@ -5,11 +5,12 @@ import SwiftUI
 public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
-    /// `params`: play-session reads a live play only for an explicit `activityId` / `topicId` (wave 2).
+    /// `params`: play-session reads a live play only for an explicit `activityId` / `topicId` (wave 2). Beside them it
+    /// takes the play's own registration and the invitation of a play link (`L19PlayEntry`).
     public init(pageID: String, state: String = "normal", cityID: String? = nil, params: [String: String] = [:]) {
         _model = StateObject(wrappedValue: L19Session(
             pageID: pageID, state: state, cityID: cityID,
-            params: params.filter { ["activityId", "topicId", "tn"].contains($0.key) }
+            params: params.filter { ["activityId", "topicId", "tn", "registrationId", "inviteCode"].contains($0.key) }
         ))
     }
 
@@ -170,6 +171,10 @@ struct L19Stage: View {
                     }
                 }
                 .modifier(L19ScenePhaseResume())
+                // The station page (a shop stop) shows the code of this registration only.
+                .environment(\.l19PlayRegistration, L19PlayEntry.registration(model.routeParams))
+                // The invitation of the opened link: once, after the play was read for a signed-in player.
+                .task(id: model.livePlay?.scope) { model.joinInviteOnce() }
             }
         case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {

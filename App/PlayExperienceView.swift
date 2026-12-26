@@ -3932,12 +3932,25 @@ struct PlayLeadGatherAvatars: View {
     let nodeID: Int
     /// 重新加载 asks `session.playExperience(for:)` again (a new identity re-evaluates the page).
     @State private var reloads = 0
+    /// False for the page a shop stop opens itself (its other content), so the two never open each other.
+    let opensShop: Bool
+    /// Whether this stop opens the store page; nil until the run was read. Decided once: a reload empties the run for a
+    /// moment and must not take the open page away.
+    @State private var shop: Bool?
+
     /// The approved replacement opened in place of `nodeID`; Close still leads back to the route.
     @State private var replacementID: Int?
 
+    init(session: AppSession, scope: PlaySessionScope, nodeID: Int, opensShop: Bool = true) {
+        self.session = session; self.scope = scope; self.nodeID = nodeID; self.opensShop = opensShop
+        _shop = State(initialValue: opensShop ? PlayLiveShopStop.opens(nodeID: nodeID, in: session.playExperience(for: scope)?.snapshot) : false)
+    }
+
     var body: some View {
         Group {
-            if let model = session.playExperience(for: scope) {
+            if shop == true, let model = session.playExperience(for: scope) {
+                PlayLiveShopStop(session: session, scope: scope, nodeID: nodeID, run: model)
+            } else if let model = session.playExperience(for: scope) {
                 let nodeID = replacementID ?? self.nodeID
                 let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
@@ -3958,6 +3971,9 @@ struct PlayLeadGatherAvatars: View {
                 // QA-410: the stop's 检定 reads the same play-scope binding as `SessionPlayRuntimeView` (nil until the topic is known).
                 .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
+                .onChange(of: model.snapshot == nil) { _, empty in
+                    if !empty, shop == nil { shop = PlayLiveShopStop.opens(nodeID: nodeID, in: model.snapshot) }
+                }
             } else {
                 // No runtime for this play right now: 加载失败 and 重新加载; the sheet keeps its Close.
                 CYEmptyState(systemImage: "gamecontroller", "mp.common.loadFailed", actionTitle: "mp.common.reload",

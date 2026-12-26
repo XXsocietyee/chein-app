@@ -681,14 +681,14 @@ import XCTest
             ("pages/play/index?activityId=8", ("play-session", ["activityId": "8"])),
             ("pages/play/index?topicId=7", ("play-session", ["topicId": "7"])),
             ("pages/play/index?activityId=8&topicId=7", ("play-session", ["activityId": "8"])),
-            ("pages/play/index?topicId=7&inviteCode=AB12cd", ("play-session", ["topicId": "7"])),
+            ("pages/play/index?topicId=7&inviteCode=AB12cd", ("play-session", ["topicId": "7", "inviteCode": "AB12cd"])),
             ("pages/play/index?topicId=7&topicName=%E5%A4%96%E6%BB%A9", ("play-session", ["topicId": "7"])),
             ("pages/play/index?registrationId=9", ("participation-detail", ["id": "9"])),
             ("pages/play/index?regId=9", ("participation-detail", ["id": "9"])),
             ("pages/play/index?inviteCode=AB12cd", ("home", [:])),
             ("pages/play/index", ("home", [:])),
             ("pages/play/circle/index?topicId=7", ("play-session", ["topicId": "7"])),
-            ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7"])),
+            ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7", "inviteCode": "AB12cd"])),
             // links-next-1224: without a topic the circle page is closed; its parent is 漫游.
             ("pages/play/circle/index?topicId=abc", ("roam", [:])),
         ]
@@ -703,10 +703,10 @@ import XCTest
         }
     }
 
-    /// links-next-1224: the 同行 invitation is prepared only: with its topic and in the form of Core's
-    /// `PlayCircleLegacyLink`; play-session does not read it yet, so no link hands it over. Made-up codes.
-    func testPlayInviteIsPreparedButNotPassedUntilThePlayReadsIt() {
-        XCTAssertFalse(NotificationTapPage.playSessionReadsInvite)
+    /// games-1226: the 同行 invitation goes along only with its topic and in the form of Core's `PlayCircleLegacyLink`;
+    /// play-session reads it. Made-up codes.
+    func testPlayInviteGoesAlongOnlyWithItsTopic() {
+        XCTAssertTrue(NotificationTapPage.playSessionReadsInvite)
         XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": "AB12-cd_9"]), "AB12-cd_9")
         XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": String(repeating: "a", count: 64)]),
                        String(repeating: "a", count: 64))
@@ -718,11 +718,12 @@ import XCTest
         for bad in ["", "a b", "x/y", "a.b", String(repeating: "a", count: 65), "邀请"] {
             XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": bad]), bad)
         }
-        // Not handed over today: the play opens by its topic (and by its activity, which never takes the code).
+        // Handed over with the topic; an activity never takes the code, and a broken one is left out.
         for path in ["pages/play/index?topicId=7&inviteCode=AB12cd", "pages/play/circle/index?topicId=7&inviteCode=AB12cd"] {
-            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7"]) } ?? false, path)
-            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7"]), path)
+            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7", "inviteCode": "AB12cd"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7", "inviteCode": "AB12cd"]), path)
         }
+        XCTAssertTrue(tap("pages/play/index?topicId=7&inviteCode=a.b") == ("play-session", ["topicId": "7"]))
         XCTAssertTrue(tap("pages/play/index?activityId=8&topicId=7&inviteCode=AB12cd") == ("play-session", ["activityId": "8"]))
     }
 
