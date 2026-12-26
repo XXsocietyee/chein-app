@@ -459,9 +459,12 @@ struct Badge3DPage: View {
         .l05Toast($toast)
     }
 
+    /// Live without a wall in memory (signed out, another account) `L05Badges.current` would be the prototype's badges.
+    static func isMissing(live: Bool, badges: Int) -> Bool { live && badges == 0 }
+
     @ViewBuilder
     private var content: some View {
-        if state == "missing-param" {
+        if state == "missing-param" || Self.isMissing(live: L05JourneyLive.data != nil, badges: L05JourneyLiveCache.badges.count) {
             ScrollView {
                 L05Status(symbol: "medal", title: CheinCopy(zh: "这个徽章打不开", en: "This badge can't be opened"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                     l05.back()

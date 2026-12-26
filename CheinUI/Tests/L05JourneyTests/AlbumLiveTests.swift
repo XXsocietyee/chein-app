@@ -124,3 +124,10 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
         #expect(L05AlbRead.keeps(state, read: true) == false)
     }
 }
+
+/// The 3D page without a badge of the player's own wall says so; it never shows a sample badge.
+@MainActor @Test func theBadgePageNeverShowsASampleBadgeLive() {
+    #expect(Badge3DPage.isMissing(live: true, badges: 0))
+    #expect(Badge3DPage.isMissing(live: true, badges: 3) == false)
+    #expect(Badge3DPage.isMissing(live: false, badges: 0) == false)
+}
