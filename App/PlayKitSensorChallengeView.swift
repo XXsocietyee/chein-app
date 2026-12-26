@@ -356,6 +356,14 @@ extension PlayKitSensorChallengeView {
         guard kind == .ballShake, phase == .running else { return }
         ball.finishNow(); phase = .measured
     }
+    /// MP ballshake ◀ ▲ ▼ ▶ (`onNudge`): one push on the ball, for a phone that cannot be tilted or shaken. It is the push
+    /// of a shake with a chosen direction (`x` right, `y` down), so hits still come only from the edges.
+    func pushBall(x: Double, y: Double) {
+        guard kind == .ballShake, phase == .running, x != 0 || y != 0 else { return }
+        let turn = atan2(y, x) / (2 * .pi)
+        ball.kickIfShaken(x: PlayKitBallRun.shakeMagnitude + 1, y: 0, z: 0,
+                          timestamp: ProcessInfo.processInfo.systemUptime, randomUnit: turn < 0 ? turn + 1 : turn)
+    }
     /// The compass START_CHALLENGE acknowledgement belongs to the open run: take its revision without restarting.
     func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
@@ -428,7 +436,9 @@ extension PlayKitSensorChallengeView {
         switch sample {
         case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
             ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
-            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
+            // CoreMotion points along gravity (right edge down: +x, bottom edge down: −y). The run's axes point the other
+            // way, so they are turned here; without it the ball rolled uphill.
+            ball.ingest(x: -x, y: -y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
             quiet.ingest(peak: peak, timestamp: timestamp); follow(quiet.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .shout:
