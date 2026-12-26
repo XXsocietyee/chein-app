@@ -1,10 +1,5 @@
 import CheinDesign
 import Foundation
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 /// Square 广场帖文 composer rules, matching the mini-program `cy-post-compose` and the
 /// native workspace create path (`SquareWorkspaceDraft.validate(publishing:)`).
@@ -106,35 +101,15 @@ enum L06PostComposeRules {
         (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// JPEG / PNG stay as-is; other library formats (HEIC) become JPEG for `uploadOSS`.
+    /// Every library picture is drawn new without place, time or device (`L06PictureFile`, QA-589): a JPEG, or a PNG
+    /// when it has transparency. The draft on the phone keeps this version too.
     static func uploadImage(from data: Data) -> L06PostComposeImage? {
-        guard !data.isEmpty else { return nil }
-        if data.starts(with: [0xFF, 0xD8, 0xFF]) {
-            return sized(data, mime: "image/jpeg")
-        }
-        if data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
-            return sized(data, mime: "image/png")
-        }
-        guard let jpeg = jpegData(from: data) else { return nil }
-        return sized(jpeg, mime: "image/jpeg")
+        guard let clean = L06PictureFile.redrawn(data) else { return nil }
+        return sized(clean.data, mime: clean.mimeType)
     }
 
     private static func sized(_ data: Data, mime: String) -> L06PostComposeImage? {
         guard data.count <= maxPhotoBytes else { return nil }
         return L06PostComposeImage(data: data, mimeType: mime)
-    }
-
-    private static func jpegData(from data: Data) -> Data? {
-        #if canImport(UIKit)
-        guard let image = UIImage(data: data) else { return nil }
-        return image.jpegData(compressionQuality: 0.86)
-        #elseif canImport(AppKit)
-        guard let image = NSImage(data: data),
-              let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff) else { return nil }
-        return rep.representation(using: .jpeg, properties: [.compressionFactor: 0.86])
-        #else
-        return nil
-        #endif
     }
 }

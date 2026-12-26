@@ -21,7 +21,7 @@ public struct ProfileCasePictureSubset: Equatable {
     public var wireValue: String {
         hasChanges ? retainedIndices.map { references[$0] }.joined(separator: ";") : source
     }
-    public func matches(source: String) -> Bool { self.source.utf8.elementsEqual(source.utf8) }
+    public func matches(source: String) -> Bool { ProfileStoredMedia.same(self.source, source) }
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.source.utf8.elementsEqual(rhs.source.utf8) && lhs.retainedIndices == rhs.retainedIndices
     }

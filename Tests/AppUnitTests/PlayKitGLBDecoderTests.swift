@@ -72,3 +72,33 @@ import XCTest
         func scene(from data:Data) async throws -> SCNScene { calls += 1;return SCNScene() }
     }
 }
+
+/// What the player's page offers after a confirmed scan. Synthetic segments only: no camera, ARSession or request.
+@MainActor final class PlayKitSpatialOfferTests: XCTestCase {
+    private let approval = PlayKitSpatialApproval(modes: [.plane, .marker], artworkHosts: ["approved.invalid"], modelHosts: ["approved.invalid"])
+    private func segment(kind: String = "OVERLAY", scanned: Bool = true, host: String = "approved.invalid") -> PlayWireValue {
+        .object(["kind": .string(kind), "scanned": .bool(scanned), "arMode": .string("PLANE"),
+                 "overlayUrl": .string("https://\(host)/picture.png")])
+    }
+    private func offer(_ segment: PlayWireValue, supported: Bool = true, failed: Bool = false, issue: PlayKitSpatialError? = nil) -> PlayKitSpatialOffer {
+        .of(segment: segment, approval: approval, deviceSupported: supported, failedThisVisit: failed, issue: issue)
+    }
+    func testConfirmedOverlayOffersTheButton() {
+        XCTAssertEqual(offer(segment()), .button(nil))
+        XCTAssertEqual(offer(segment(), issue: .assetUnavailable), .button(.assetUnavailable), "a failed load can be tried again")
+    }
+    func testAnotherReplyOrAnUnconfirmedScanOffersNothing() {
+        XCTAssertEqual(offer(segment(kind: "IMAGE")), .hidden)
+        XCTAssertEqual(offer(segment(scanned: false)), .hidden)
+    }
+    func testUnapprovedHostHasALineAndNoButton() {
+        XCTAssertEqual(offer(segment(host: "other.invalid")), .line(.assetUnavailable))
+    }
+    func testPhoneWithoutARHasALineAndNoButton() {
+        XCTAssertEqual(offer(segment(), supported: false), .line(.deviceUnavailable))
+    }
+    func testRefusedCameraAndAFailedVisitHaveALineAndNoButton() {
+        XCTAssertEqual(offer(segment(), issue: .permissionDenied), .line(.permissionDenied))
+        XCTAssertEqual(offer(segment(), failed: true, issue: .interrupted), .line(.interrupted))
+    }
+}

@@ -242,6 +242,7 @@ struct L01ImpactPill: View {
             }
             .buttonStyle(L01ImpactSpringPress(scale: 0.96))
             .disabled(!enabled || busy)
+            .compositingGroup()
             .opacity(enabled ? 1 : 0.4)
             .cheinHaptic(haptic ?? .selection, trigger: haptic == nil ? 0 : taps)
             if !enabled, let reason {
@@ -656,13 +657,17 @@ struct ImpactMonthPage: View {
 
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: CheinSpace.side) {
-                CheinSeal("足", size: 56, off: true).accessibilityHidden(true)
+            // `.r5-empty`: a 64 pt unlit seal, the 22 pt title and a small secondary button, 12 pt apart.
+            VStack(spacing: CheinRadius.s) {
+                CheinSeal("足", size: 64, off: true).accessibilityHidden(true)
                 L01Text(CheinCopy(zh: "这个月还没有出门", en: "No walks yet this month"))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
-                L01ImpactPill(title: CheinCopy(zh: "开始漫游", en: "Start roaming"), kind: .primary, tall: false) { session.open(CheinLink.to("roam")) }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
+                L01ImpactPill(title: CheinCopy(zh: "开始漫游", en: "Start roaming"), kind: .secondary, tall: false) { session.open(CheinLink.to("roam")) }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, CheinSpace.sectionTop * 2)
@@ -848,8 +853,8 @@ struct ImpactMonthPage: View {
                         .padding(.bottom, CheinRadius.s)
                 }
                 .background(CheinColor.surface)
-                .clipShape(CheinRadius.continuous(CheinRadius.l))
-                .contentShape(CheinRadius.continuous(CheinRadius.l))
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .contentShape(CheinRadius.continuous(CheinRadius.card))
             }
             .buttonStyle(L01ImpactSpringPress(scale: 0.985))
             .padding(.horizontal, CheinSpace.side)

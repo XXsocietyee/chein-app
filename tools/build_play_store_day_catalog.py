@@ -126,6 +126,8 @@ ROWS = {
  'notice.scanRequired': ('This store needs its code scanned', '这里需要扫码'),
  'notice.locationDenied': ('Location is off. You can scan in under More.', '定位没有开启，可在「更多」里扫码到店'),
  'notice.locationFailed': ('Couldn’t get a location, please retry', '没有取到定位，请重试'),
+ 'consent.declinedNext': ('You can still record your visit. Agree whenever you want to show the code.', '仍可记录到店；需要出示核销码时再同意即可'),
+ 'station.open': ('More at this stop', '这一站的其他内容'),
 }
 strings = {P + k: {'localizations': {'en': {'stringUnit': {'state': 'translated', 'value': en}}, 'zh-Hans': {'stringUnit': {'state': 'translated', 'value': zh}}}} for k, (en, zh) in sorted(ROWS.items())}
 out = ROOT / 'Resources/PlayStoreDay.xcstrings'

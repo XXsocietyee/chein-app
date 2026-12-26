@@ -47,7 +47,9 @@ struct U3ImRequestsWaiting: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinRadius.s)
             }
-            .defaultScrollAnchor(.bottom)
+            // As QA-566 for the chat: one message opens at the top, so the picture and the name stay on the page at the
+            // largest text (approved HTML `.u3-wt-who` heads the page).
+            .defaultScrollAnchor(.top)
             .safeAreaInset(edge: .bottom) { lockedField }
         }
         .alert(CheinCopy(zh: "撤回请求？", en: "Withdraw request?").text(lang), isPresented: $confirmWithdraw) {

@@ -587,6 +587,7 @@ struct L13LargeTitle: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

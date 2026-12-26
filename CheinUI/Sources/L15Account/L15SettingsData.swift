@@ -120,6 +120,7 @@ public enum L15SettingsMarketingWrite: Sendable, Equatable {
 public enum L15SettingsRoamConsent: Sendable, Equatable {
     case unknown
     case agreed
+    /// The server holds no current agreement: withdrawn, or never given (its answer does not tell which).
     case withdrawn
 }
 
@@ -132,14 +133,17 @@ public struct L15SettingsPrivacy: Sendable, Equatable {
     /// True when there was a value to read and the read failed (network, server); false when there was nothing to read.
     public let homeCityReadFailed: Bool
     public let nearbyReadFailed: Bool
+    /// True while a roam on this phone holds the location now.
+    public let roamCollecting: Bool
 
     public init(homeCity: Bool?, nearby: Bool?, roam: L15SettingsRoamConsent,
-                homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false) {
+                homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false, roamCollecting: Bool = false) {
         self.homeCity = homeCity
         self.nearby = nearby
         self.roam = roam
         self.homeCityReadFailed = homeCityReadFailed
         self.nearbyReadFailed = nearbyReadFailed
+        self.roamCollecting = roamCollecting
     }
 }
 
@@ -171,6 +175,20 @@ public struct L15SettingsMedia: Sendable, Equatable, Identifiable {
         self.date = date
         self.status = status
         self.reason = reason
+    }
+}
+
+/// A small picture of the person's own photo. It lives in memory only and is asked for again after `until`.
+public struct L15SettingsMediaPicture: Sendable {
+    /// Sign-out or another account: every picture on screen goes at once.
+    public static let dropped = Notification.Name("chein.l15.mediaPicture.dropped")
+
+    public let data: Data
+    public let until: ContinuousClock.Instant
+
+    public init(data: Data, until: ContinuousClock.Instant) {
+        self.data = data
+        self.until = until
     }
 }
 
@@ -277,8 +295,11 @@ public struct L15SettingsPassport: Sendable, Equatable {
     public var stamps: Int?
     public var level: Int?
     public var avatarURL: String?
+    /// The account's own name, for a page the host's `cheinMe` does not reach (QA-587).
+    public var nickname: String?
 
-    public init(stamps: Int?, level: Int?, avatarURL: String?) {
+    public init(stamps: Int?, level: Int?, avatarURL: String?, nickname: String? = nil) {
+        self.nickname = nickname
         self.stamps = stamps
         self.level = level
         self.avatarURL = avatarURL
@@ -301,12 +322,16 @@ public struct L15SettingsPassport: Sendable, Equatable {
 
     // 关于
     func settingsAbout() async -> L15SettingsAbout
+    /// What the app knows without a request (version, contact, ICP); nil when it has nothing yet.
+    func settingsAboutNow() -> L15SettingsAbout?
 
     // 协议
     func settingsLegal(_ kind: L15SettingsLegalKind) async -> CheinLoad<L15SettingsLegalDocument>
 
     // 营销消息与优惠券
     func settingsMarketing() async -> CheinLoad<[L15SettingsMerchant]>
+    /// False while the server has no route that proves a change: the page shows what it holds and offers no switch.
+    var settingsMarketingWritable: Bool { get }
     func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite
 
     // 隐私保护
@@ -323,6 +348,10 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// 撤回漫游定位授权; true when the server confirmed and tracking stopped.
     func privacyWithdrawRoam() async -> Bool
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage>
+    /// The small picture of an own photo in that list; nil for every other type and for every failure.
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture?
+    /// False when this account can't read its uploaded media at all; the page leaves the list out.
+    var privacyMediaOffered: Bool { get }
 
     // 账号注销
     func deregisterStatus() async -> L15SettingsDeregisterStage
@@ -333,6 +362,9 @@ public struct L15SettingsPassport: Sendable, Equatable {
     func deregisterCancel() async -> L15SettingsDeregisterStage
     /// st-wechat-reconfirm: the delete page closed. A running WeChat confirmation ends and nothing more is sent.
     func deregisterClosed()
+    /// The page is on top again (back from 注销须知). True when the read, the agreement and a sent code still stand, so the
+    /// form stays as it was; false asks for a new `deregisterStatus()`.
+    func deregisterResumed() -> Bool
 
     // 帖文处置与申诉
     func governanceRecords() async -> L15SettingsGovernanceRead
@@ -359,7 +391,12 @@ public struct L15SettingsPassport: Sendable, Equatable {
 }
 
 public extension L15SettingsData {
+    func settingsAboutNow() -> L15SettingsAbout? { nil }
+    var settingsMarketingWritable: Bool { true }
+    var privacyMediaOffered: Bool { true }
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture? { nil }
     func deregisterClosed() {}
+    func deregisterResumed() -> Bool { false }
     func settingsHelpAvailable(_ route: String) -> Bool { true }
     func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }
     func settingsPassport() async -> L15SettingsPassport? { nil }

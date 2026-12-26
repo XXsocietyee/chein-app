@@ -15,12 +15,20 @@ import SwiftUI
     let requestReview: PlayKitReviewRequest
     let publish: (NativeGameSubmit?) -> Void
     /// The rehearsed offer order (MP `_order`: component state, never sent until 就这样换).
-    @State private var order: [String] = []
-    @State private var restored = false
+    @State private var order: [String]
     /// MP `onPick` toast on a card that cannot be used: 这一步已经换过了 / 背包里还没有「X」.
     @State private var hint: Text?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(segment: PlayWireValue, enabled: Bool, busy: Bool, cooldownLeft: Int = 0, onDirty: @escaping () -> Void,
+         requestReview: @escaping PlayKitReviewRequest, publish: @escaping (NativeGameSubmit?) -> Void) {
+        self.segment = segment; self.enabled = enabled; self.busy = busy; self.cooldownLeft = cooldownLeft
+        self.onDirty = onDirty; self.requestReview = requestReview; self.publish = publish
+        // MP: re-entering shows the plan the server last judged (the winning one, or the one to fix).
+        let judged = (segment["attempts"].integer ?? 0) > 0
+        _order = State(initialValue: judged ? (segment["lastOrder"].array ?? []).compactMap(\.text) : [])
+    }
 
     private var plan: PlayKitBarterPlan { PlayKitBarterPlan(segment) }
     private var locked: Bool { segment["passed"].bool == true || segment["finished"].bool == true || !enabled }
@@ -113,13 +121,7 @@ import SwiftUI
             }
         }
         .cyHaptic(.selection, trigger: order)
-        .onAppear {
-            // MP: re-entering shows the plan the server last judged (the winning one, or the one to fix).
-            guard !restored else { return }
-            restored = true
-            let last = (segment["lastOrder"].array ?? []).compactMap(\.text)
-            if (segment["attempts"].integer ?? 0) > 0, !last.isEmpty { order = last }
-        }
+        // The bag and 撤销 are always rows, so this runs without a goal too (QA-520).
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         // VoiceOver hears the server's verdict on a wrong plan (barter has no shell wrong-reply line).
         .onChange(of: segment["attempts"].integer ?? 0) { old, next in
@@ -212,9 +214,10 @@ import SwiftUI
     let onDirty: () -> Void
     let requestReview: PlayKitReviewRequest
     let publish: (NativeGameSubmit?) -> Void
-    @State private var mixer = PlayKitMixer(.null)
-    @State private var selected = ""
-    @State private var loadedSignature = ""
+    /// The page's own reload (PlayKitScreen host): the way on under 加载失败.
+    let reload: () -> Void
+    @State private var mixer: PlayKitMixer
+    @State private var selected: String
     /// MP: the red line goes away once a switch moves (that is a new mix).
     @State private var edited = false
     @State private var side = "before"
@@ -225,9 +228,22 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
+    /// QA-520: the tracks are there from the first drawing. A section without a row runs no `onAppear` that could load them.
+    init(segment: PlayWireValue, enabled: Bool, busy: Bool, mediaScope: UUID, cooldownLeft: Int = 0,
+         makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil, onDirty: @escaping () -> Void,
+         requestReview: @escaping PlayKitReviewRequest, publish: @escaping (NativeGameSubmit?) -> Void,
+         reload: @escaping () -> Void = {}) {
+        self.segment = segment; self.enabled = enabled; self.busy = busy; self.mediaScope = mediaScope
+        self.cooldownLeft = cooldownLeft; self.makeAudio = makeAudio; self.onDirty = onDirty
+        self.requestReview = requestReview; self.publish = publish; self.reload = reload
+        let mixer = PlayKitMixer(segment)
+        _mixer = State(initialValue: mixer)
+        _selected = State(initialValue: Self.lastPick(segment, in: mixer))
+    }
+
     private var passed: Bool { segment["passed"].bool == true }
     private var locked: Bool { passed || segment["finished"].bool == true || !enabled }
-    private var publishKey: String { "\(enabled)|\(busy)|\(locked)|\(cooldownLeft)|\(selected)|\(mixer.canConfirm(selected))|\(passed)" }
+    private var publishKey: String { "\(enabled)|\(busy)|\(locked)|\(cooldownLeft)|\(selected)|\(mixer.canConfirm(selected))|\(mixer.tracks.isEmpty)|\(passed)" }
     private var feedback: String? {
         guard !passed, !edited, (segment["attempts"].integer ?? 0) > 0,
               let line = segment["lastFeedback"].text, !line.isEmpty else { return nil }
@@ -237,9 +253,9 @@ import SwiftUI
     var body: some View {
         Group {
             // MP `mx__title` is the stage heading: the shell header already draws the server title.
-            if passed { comparison } else { board }
+            // Each of the three always has a row, so what hangs below always runs.
+            if passed { comparison } else if mixer.tracks.isEmpty { loadFailed } else { board }
         }
-        .onAppear(perform: load)
         .onChange(of: segment["tracks"]) { _, _ in load() }
         .onChange(of: segment["attempts"].integer) { _, _ in edited = false; if !passed { wrongPulse += 1; flashEdge() } }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
@@ -250,14 +266,25 @@ import SwiftUI
         }
     }
 
+    /// The server sent other tracks while the kit is open.
     private func load() {
-        let signature = "\(segment["tracks"])"
-        guard signature != loadedSignature else { return }
-        loadedSignature = signature
-        mixer = PlayKitMixer(segment)
-        // MP re-entry: the last submitted track stays picked.
+        let next = PlayKitMixer(segment)
+        mixer = next
+        selected = Self.lastPick(segment, in: next)
+    }
+
+    /// MP re-entry: the last submitted track stays picked.
+    private static func lastPick(_ segment: PlayWireValue, in mixer: PlayKitMixer) -> String {
         let last = segment["lastTrackId"].text ?? ""
-        selected = (segment["attempts"].integer ?? 0) > 0 && mixer.tracks.contains { $0.id == last } ? last : ""
+        return (segment["attempts"].integer ?? 0) > 0 && mixer.tracks.contains { $0.id == last } ? last : ""
+    }
+
+    private var loadFailed: some View {
+        Section {
+            Text("mp.common.loadFailed")
+            Button("mp.common.reload", action: reload)
+                .accessibilityIdentifier("playkit.mixer.loadFailed.reload")
+        }
     }
 
     @ViewBuilder private var board: some View {
@@ -332,7 +359,7 @@ import SwiftUI
     }
 
     private var primaryAction: NativeGameSubmit? {
-        guard !passed, segment["finished"].bool != true else { return nil }
+        guard !passed, segment["finished"].bool != true, !mixer.tracks.isEmpty else { return nil }
         let payload: [String: PlayWireValue] = ["trackId": .string(selected), "unmuted": .array(mixer.unmuted.map(PlayWireValue.string))]
         let cooling = cooldownLeft > 0
         // MP submitting: the button stays 就是这一轨 and is spoken 提交中. The shell's busy flag

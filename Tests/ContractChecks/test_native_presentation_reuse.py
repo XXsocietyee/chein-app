@@ -34,13 +34,15 @@ class NativePresentationReuseChecks(unittest.TestCase):
 
     def test_participation_nested_destinations_keep_current_stack(self):
         text = source('App/PlayerJourneyViews.swift')
-        for destination in ['SessionNativeVerificationView()', 'SessionMemberTemplateDetailView(id: id)', 'ParticipationSupportView()']:
+        # The template push binds the detail's own `templateID` (renamed from `id`); still an in-stack NavigationLink.
+        for destination in ['SessionNativeVerificationView()', 'SessionMemberTemplateDetailView(id: templateID)', 'ParticipationSupportView()']:
             self.assertIn('NavigationLink { ' + destination + ' }', text)
         self.assertIn('.presentationDetents([.large])', text)
         self.assertIn('OrderLifecycleView(id: id, coordinator: lifecycle).id(lifecycle.scope)', text)
         self.assertNotIn('open(.support)', text)
         self.assertNotIn('open(.verification)', text)
         self.assertNotIn('open(.memberTemplate(id))', text)
+        self.assertNotIn('open(.memberTemplate(templateID))', text)
 
     def test_pending_root_route_is_scope_bound_and_consumed_once(self):
         text = source('App/PlayerJourneyViews.swift')

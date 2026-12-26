@@ -54,8 +54,6 @@ enum L03NearbyStateCopy {
 
     // Range / list / filter
     static let allDistance = CheinCopy(zh: "全部距离", en: "Any distance")
-    /// Prototype fixture range (`rangeText = '20 公里'`).
-    static let sampleRange = CheinCopy(zh: "20 公里", en: "20 km")
     static let foldOptions = CheinCopy(zh: "收起选项", en: "Close options")
 
     /// `范围 20 公里内 · 0 个` / `范围 全部距离 · 0 个`.

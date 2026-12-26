@@ -28,9 +28,13 @@ class ActivityReviewChecks(unittest.TestCase):
         self.assertLess(city.index('ActivityReviewsSection('), city.index('moreInfoSections(detail)'))
         view = view.replace(city, '')
         # U9-B: as in the mini-program, reviews follow the tickets on the first fold, before the "More info" toggle.
-        self.assertLess(view.index('E1IconHeader(systemImage: "ticket"'), view.index('ActivityReviewsSection('))
+        # Liquid Dark: the 票种 card is CYGroupedSectionCard("activity.tickets") (was an E1IconHeader ticket header).
+        self.assertLess(view.index('CYGroupedSectionCard("activity.tickets")'), view.index('ActivityReviewsSection('))
+        tickets_to_reviews = view.split('CYGroupedSectionCard("activity.tickets")', 1)[1].split('ActivityReviewsSection(', 1)[0]
+        self.assertIn('ActivityTicketRow(ticket: ticket', tickets_to_reviews)
+        self.assertEqual(tickets_to_reviews.count('CYGroupedSectionCard'), 1)  # the reviews' own card follows directly
         self.assertLess(view.index('ActivityReviewsSection('), view.index('accessibilityIdentifier("activity.more.toggle")'))
-        self.assertLess(view.index('accessibilityIdentifier("activity.more.toggle")'), view.index('if showsMoreInfo { moreInfoSections(detail) }'))
+        self.assertLess(view.index('accessibilityIdentifier("activity.more.toggle")'), view.index('if showsMoreInfo {\n                    CYGroupedSectionCard {\n                        moreInfoSections(detail)'))
         more = view.split('private func moreInfoSections', 1)[1].split('private func profileAction', 1)[0]
         self.assertNotIn('ActivityReviewsSection(reviews: detail.reviews)', more)
         self.assertIn('.accessibilityIdentifier("activity.openReview")', view)

@@ -68,8 +68,9 @@ public enum CheinSafetyResult: Sendable, Equatable {
     case signedOut
     /// The server's own message when it gave one.
     case failed(message: String?)
-    /// The request may have reached the server (it timed out or the connection was lost after it went out), so the
-    /// result is not known. Nothing is sent again on its own; a request the server refused stays `failed`.
+    /// The request may have reached the server (it timed out, the connection was lost after it went out, or the answer
+    /// was an HTTP 5xx or had no readable code), so the result is not known. Nothing is sent again on its own; a request
+    /// the server refused stays `failed`.
     case unconfirmed
 }
 
@@ -115,10 +116,25 @@ public enum CheinSafety {
         switch result {
         case .done: return ("", "")
         case .signedOut: return ("请先登录", "Sign in first")
-        case .failed(let message?) where !message.isEmpty: return (message, message)
-        case .failed: return ("没有提交成功，请稍后再试", "That didn't go through. Try again later.")
+        case .failed(let message):
+            let own: (zh: String, en: String) = ("没有提交成功，请稍后再试", "That didn't go through. Try again later.")
+            // The server's sentence only on the Chinese page, and only one a player can read; English keeps our line.
+            guard let sentence = serverSentence(message) else { return own }
+            return (sentence, own.en)
         case .unconfirmed: return ("暂时无法确认结果", "Result not confirmed")
         }
+    }
+
+    /// The server's sentence when a player may read it: it has Chinese characters, at most 80 of them in all, and
+    /// neither "exception" nor "error". nil otherwise, and the page shows its own line.
+    public static func serverSentence(_ message: String?) -> String? {
+        guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 80 else { return nil }
+        let chinese: Bool = text.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value) || (0xF900...0xFAFF).contains(scalar.value)
+        }
+        let lower: String = text.lowercased()
+        guard chinese, !lower.contains("exception"), !lower.contains("error") else { return nil }
+        return text
     }
 
     /// A report whose result is not known: the title, the one line under it and the action's page (the report

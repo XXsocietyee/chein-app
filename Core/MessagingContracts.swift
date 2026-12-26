@@ -94,11 +94,14 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable, Sendabl
     public let muted: Bool?
     /// Own fields, then an existing context object, then the counterparty. Never mixed, never invented.
     public let directoryContext: MessagingDirectoryContext?
+    /// 12-19 #46 message request of this one-to-one chat (`ImServiceImpl` row `dmRequest`); nil = none, an accepted
+    /// one, a server without the key, or an unreadable shape (only this field is dropped, never the row).
+    public let dmRequest: MessagingDMRequest?
     public var kind: MessagingConversationKind { .init(rawValue: type) }
 
     private enum CodingKeys: String, CodingKey {
         case conversationId, type, counterparty, lastMsgType, lastMsgText, lastMsgSenderId, lastMsgAt, unread, muted
-        case channel_id, guild_kind, guild_id, context
+        case channel_id, guild_kind, guild_id, context, dmRequest
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -128,11 +131,13 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable, Sendabl
         } else if let value = try? c.decode(String.self, forKey: .muted), value == "0" || value == "1" {
             muted = value == "1"
         } else { muted = nil }
+        dmRequest = MessagingDMRequest.decode(c, forKey: .dmRequest)
     }
     public init(id: Int, type: Int? = 4, counterparty: MessagingCounterparty?,
                 lastMessageAt: String? = nil, unread: Int? = nil, muted: Bool? = nil,
                 lastMessageType: Int? = nil, lastMessageText: String? = nil,
-                lastMessageSender: MessagingLastSender = .notSent) {
+                lastMessageSender: MessagingLastSender = .notSent, dmRequest: MessagingDMRequest? = nil) {
+        self.dmRequest = dmRequest
         self.id = id
         self.type = type
         self.counterparty = counterparty
@@ -242,9 +247,16 @@ public struct MessagingPage: Decodable, Equatable {
     /// Only literal JSON booleans count; absent or other values stay unknown (nil).
     public let blocked: Bool?
     public let blockedByMe: Bool?
-    private enum CodingKeys: String, CodingKey { case list, nextCursor, hasMore, blocked, blockedByMe }
+    /// 12-19 #46: the chat's message request for this reader (`ImServiceImpl.listMessages` `dmRequest`).
+    public let dmRequest: MessagingDMRequest?
+    /// True only when the answer has the `dmRequest` key at all (null included): a server with message requests on.
+    /// Without it the page stays as before (MP `_applyDmRequest`).
+    public let carriesDMRequest: Bool
+    private enum CodingKeys: String, CodingKey { case list, nextCursor, hasMore, blocked, blockedByMe, dmRequest }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        carriesDMRequest = c.contains(.dmRequest)
+        dmRequest = MessagingDMRequest.decode(c, forKey: .dmRequest)
         messages = try c.decode([MessagingMessage].self, forKey: .list)
         nextCursor = try c.decodeIfPresent(Int.self, forKey: .nextCursor)
         hasMore = try c.decodeFlag(forKey: .hasMore)
@@ -312,7 +324,9 @@ public struct MessagingCard: Equatable {
             return result.isEmpty ? nil : result
         }
         let title = text(j["title"]) ?? text(fallbackTitle)
-        let subtitle = text(j["sub"]), meta = text(j["meta"])
+        // Row 3 of server-notices-1226: a team status card (InAppNotifyChannel `teamStatus`) carries the team's name only
+        // as `teamTitle` and no team id, so it names the team and opens nothing.
+        let subtitle = text(j["sub"]) ?? (type == "teamStatus" ? text(j["teamTitle"]) : nil), meta = text(j["meta"])
         guard title != nil || subtitle != nil || meta != nil || !labels.isEmpty
                 || result != nil || text(j["action"]) != nil || broadcastID != nil else { return nil }
         return Self(kind: .generic, title: title, subtitle: subtitle, meta: meta, topicID: nil,
@@ -338,13 +352,135 @@ public struct MessagingCard: Equatable {
 
 /// Best-effort official notice click from an in-app card (`bcId`). The mini-program posts
 /// `{channel:"inapp"}` and ignores failure. The host adds the session token; this does not pick a host.
+/// 12-19 #46 message request (chengyin `ImSendPolicyServiceImpl.project`): `role` RECIPIENT or REQUESTER, `status`
+/// PENDING, DECLINED or ACCEPTED (a requester always reads PENDING; an accepted request is not sent at all).
+public struct MessagingDMRequest: Equatable, Sendable {
+    public enum State: Equatable, Sendable {
+        /// Nothing to decide: the chat is as before.
+        case none
+        /// The reader received it and has not accepted it (pending or declined earlier): 拒绝 / 接受.
+        case incoming
+        /// The reader sent it and waits for the other person (等待对方接受).
+        case waiting
+    }
+
+    public let role: String
+    public let status: String
+
+    public init(role: String, status: String) {
+        self.role = role
+        self.status = status
+    }
+
+    /// MP `dmState`: the recipient decides a pending or declined request; the requester waits until it is accepted.
+    public var state: State {
+        if role == "RECIPIENT" && (status == "PENDING" || status == "DECLINED") { return .incoming }
+        if role == "REQUESTER" && status != "ACCEPTED" { return .waiting }
+        return .none
+    }
+
+    /// MP `isIncomingRequest`: only RECIPIENT + PENDING rows go under 消息请求 in the list.
+    public var isIncomingPending: Bool { role == "RECIPIENT" && status == "PENDING" }
+
+    private struct Wire: Decodable {
+        let role: String?
+        let status: String?
+    }
+
+    /// JSON null, a missing key, another shape or an empty role or status: nil.
+    static func decode<Key: CodingKey>(_ c: KeyedDecodingContainer<Key>, forKey key: Key) -> MessagingDMRequest? {
+        guard let box = (try? c.decodeIfPresent(Wire.self, forKey: key)) ?? nil else { return nil }
+        let role: String = (box.role ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let status: String = (box.status ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !role.isEmpty, !status.isEmpty else { return nil }
+        return MessagingDMRequest(role: role, status: status)
+    }
+}
+
+/// The four results of 接受 / 拒绝 a message request.
+public enum MessagingDMRequestAnswer: Equatable, Sendable {
+    /// The server answered code 200.
+    case done
+    /// The server answered with a refusal (`IM_DM_REQUEST_NOT_FOUND`, `_FORBIDDEN`, a bad id), or the app's own gate
+    /// sent nothing. `message` is the server's sentence, unfiltered: the page decides whether to show it.
+    case refused(errorCode: String?, message: String?)
+    /// No answer, an unreadable one, HTTP 5xx or the server's own failure (code 500, INTERNAL_ERROR, retryable): the
+    /// server may have applied it. Both writes are idempotent on the server, so asking again is safe.
+    case notConfirmed
+    case signedOut
+}
+
+/// `POST api/im/dm/request/accept` and `…/decline` (ApiImController `dmAccept` / `dmDecline`, form `conversation_id`),
+/// the same multipart form every other messaging call sends. `ReleaseReviewedRouteAdmission` admits exactly this form.
+public enum IMDMRequestDecision {
+    public static let acceptPath = "api/im/dm/request/accept"
+    public static let declinePath = "api/im/dm/request/decline"
+    public static let field = "conversation_id"
+
+    public static func request(baseURL: URL, conversationID: Int, accept: Bool, token: String,
+                               boundary: String = UUID().uuidString) -> URLRequest? {
+        guard conversationID > 0 else { return nil }
+        let url: URL = baseURL.appendingPathComponent(accept ? acceptPath : declinePath)
+        return try? AuthRequestBuilder.makeFormRequest(url: url, fields: [field: String(conversationID)], token: token, boundary: boundary)
+    }
+
+    private struct Reply: Decodable {
+        let code: Int?
+        let msg: String?
+        let errorCode: String?
+        let retryable: Bool?
+    }
+
+    /// The server's answer as one of the four results (`AjaxResult`: HTTP 200 with its own `code`).
+    public static func answer(data: Data, status: Int) -> MessagingDMRequestAnswer {
+        if status == 401 { return .signedOut }
+        if status >= 500 || status < 200 { return .notConfirmed }
+        let reply: Reply? = try? JSONDecoder().decode(Reply.self, from: data)
+        if !(200..<300).contains(status) {
+            return .refused(errorCode: reply?.errorCode, message: reply?.msg)
+        }
+        guard let reply, let code = reply.code else { return .notConfirmed }
+        if code == 200 { return .done }
+        if code == 401 { return .signedOut }
+        let errorCode: String? = reply.errorCode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if code >= 500 || reply.retryable == true || errorCode == "INTERNAL_ERROR" || errorCode == "UPSTREAM_UNAVAILABLE" {
+            return .notConfirmed
+        }
+        return .refused(errorCode: errorCode, message: reply.msg)
+    }
+}
+
+public extension MessagingSessionReader {
+    /// 接受 (`accept`) or 拒绝 a message request of `conversationID`, once, with the signed-in member's own token.
+    func decideDMRequest(conversationID: Int, accept: Bool) async -> MessagingDMRequestAnswer {
+        guard let hold = directoryTransportHold() else { return .signedOut }
+        guard let request = IMDMRequestDecision.request(baseURL: hold.configuration.baseURL, conversationID: conversationID,
+                                                        accept: accept, token: hold.token) else {
+            return .refused(errorCode: nil, message: nil)
+        }
+        do {
+            let (data, status) = try await hold.transport.send(request)
+            return IMDMRequestDecision.answer(data: data, status: status)
+        } catch let error as APIError where error == .notConfigured {
+            // A gate refused it before it left the phone: nothing was sent.
+            return .refused(errorCode: nil, message: nil)
+        } catch let error as APIError where error == .unauthorized {
+            return .signedOut
+        } catch {
+            return .notConfirmed
+        }
+    }
+}
+
 public enum IMBroadcastClick {
+    /// The one body the click sends; `ReleaseReviewedRouteAdmission.exactJSONBodies` admits exactly these bytes.
+    public static let body = Data(#"{"channel":"inapp"}"#.utf8)
     public static func request(baseURL: URL, id: Int) -> URLRequest? {
         guard id > 0 else { return nil }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/official/broadcast/\(id)/click"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(#"{"channel":"inapp"}"#.utf8)
+        request.httpBody = body
         return request
     }
 }

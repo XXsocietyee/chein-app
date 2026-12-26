@@ -89,7 +89,8 @@ public struct ChannelRedeemSource {
     }
 
     /// GET `/api/channel/redeem/status`. The row is shown only when `platformCodeEnabled` is exactly true.
-    /// A transport failure throws. A readable payload that is not exactly true returns false.
+    /// A transport failure, an HTTP 5xx or an unreadable body throws (no answer). A readable payload that is not exactly
+    /// true, or another HTTP status, returns false.
     /// A guest (nil token) reads it without Authorization, as the MP `loadCodeStatus` does before login;
     /// a present but invalid token is still refused.
     public func status(token: String?) async throws -> Bool {
@@ -108,9 +109,13 @@ public struct ChannelRedeemSource {
         do { try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request) }
         catch { throw ChannelRedeemRefusal.notAdmitted }
         let (data, status) = try await transport.send(request)
-        guard (200..<300).contains(status),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Self.bizOK(object["code"]),
+        // No answer: a 5xx or a body that is not a JSON object says nothing about redeeming, so it throws like a timeout.
+        if (500...599).contains(status) { throw URLError(.badServerResponse) }
+        guard (200..<300).contains(status) else { return false }
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw URLError(.cannotParseResponse)
+        }
+        guard Self.bizOK(object["code"]),
               let payload = object["data"] as? [String: Any] else { return false }
         return Self.exactlyTrue(payload["platformCodeEnabled"])
     }

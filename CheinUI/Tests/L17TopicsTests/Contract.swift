@@ -1,4 +1,6 @@
+import CheinDesign
 import Testing
+import CheinRoute
 @testable import L17Topics
 
 enum L17TopicsContract {
@@ -71,6 +73,19 @@ enum L17TopicsContract {
     #expect(game.short.zh == "Look around")
 }
 
+@MainActor @Test func shelfKeepsGamesOnlyTheServerLists() {
+    // The server lists one curated game and one new game: both are on the shelf, the curated one first.
+    let curated: L17Game = L17Data.sampleShelfGames[0]
+    let known = L17LiveGame(id: 31, title: curated.title.zh, summary: "", minutes: 0, players: "", difficulty: "", uses: 5)
+    let fresh = L17LiveGame(id: 77, title: "新玩法", summary: "Look around", minutes: 20, players: "", difficulty: "", uses: 2)
+    let rows: [L17Game] = L17Live.shelf([fresh, known], samples: L17Data.sampleShelfGames)
+    #expect(rows.map(\.id) == [curated.id, "live-77"])
+    #expect(rows[1].title.zh == "新玩法")
+    #expect(L17Live.serverID(rows[1].id) == 77)
+    // Only new games: the shelf is not empty.
+    #expect(L17Live.shelf([fresh], samples: L17Data.sampleShelfGames).count == 1)
+}
+
 @Test func templateApplyLinkCarriesTheLibraryID() {
     // Live: 应用 sends the library id the page read, never the lane or shelf id.
     #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-12", own: false) == "12")
@@ -81,4 +96,34 @@ enum L17TopicsContract {
     #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-template-12", own: true) == nil)
     // Previews keep the shelf id.
     #expect(L17TemplateDetail.sourceParam(live: false, serverID: nil, gameID: "g2", own: false) == "g2")
+}
+
+@Test func topicReportSaysWhatTheServerAnswered() {
+    // Sent and accepted.
+    #expect(L17TdReportText.of(.done) == L17TdReportText.done)
+    // Sent, no answer: not confirmed, never failed or done.
+    #expect(L17TdReportText.of(.unconfirmed).zh == "暂时无法确认提交结果")
+    // Refused with a Chinese sentence: the Chinese page keeps it, the English page has our own line.
+    let refused: CheinCopy = L17TdReportText.of(.failed(message: "你已经举报过该内容"))
+    #expect(refused.zh == "你已经举报过该内容")
+    #expect(refused.en == L17TdReportText.refused.en)
+    // Refused with English or a raw error: our own line on both pages.
+    #expect(L17TdReportText.of(.failed(message: "Already reported")) == L17TdReportText.refused)
+    #expect(L17TdReportText.of(.failed(message: "java.lang.NullPointerException")) == L17TdReportText.refused)
+    #expect(L17TdReportText.of(.failed(message: nil)) == L17TdReportText.refused)
+}
+
+@Test func themeUseOpensTheServersDraft() {
+    // The server made the draft: the editor opens on it, never on an empty form.
+    #expect(L17ThemeUse.step(.copied(topicID: 901)) == .open(["topicId": "901"]))
+    // Signed out: sign in first, nothing was sent.
+    #expect(L17ThemeUse.step(.signIn) == .signIn)
+    // The same copy is still on its way: nothing more happens.
+    #expect(L17ThemeUse.step(.busy) == .wait)
+    // No answer: not confirmed, never done or failed.
+    #expect(L17ThemeUse.step(.unconfirmed) == .say(L17ThemeUse.unconfirmed))
+    // A Chinese refusal stays on the Chinese page; the English page and a raw error get our own line.
+    #expect(L17ThemeUse.step(.refused(message: "该主题不是可用模板")) == .say(CheinCopy(zh: "该主题不是可用模板", en: L17ThemeUse.refused.en)))
+    #expect(L17ThemeUse.step(.refused(message: "NullPointerException")) == .say(L17ThemeUse.refused))
+    #expect(L17ThemeUse.step(.refused(message: nil)) == .say(L17ThemeUse.refused))
 }

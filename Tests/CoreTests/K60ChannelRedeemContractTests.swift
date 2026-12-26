@@ -41,6 +41,45 @@ final class K60ChannelRedeemContractTests: XCTestCase {
         XCTAssertFalse(numeric)
     }
 
+    private final class StatusReply: HTTPTransport, @unchecked Sendable {
+        let body: String
+        let status: Int
+        var sent = 0
+        init(_ body: String, status: Int) {
+            self.body = body
+            self.status = status
+        }
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            sent += 1
+            return (Data(body.utf8), status)
+        }
+    }
+
+    private func statusOf(_ body: String, http: Int) async throws -> Bool {
+        let source = ChannelRedeemSource(configuration: try APIConfiguration(baseURL: URL(string: "https://redeem.example.test/")!),
+                                         transport: StatusReply(body, status: http))
+        return try await source.status(token: nil)
+    }
+
+    /// The status read is not the redeem write. A 5xx or an unreadable body is no answer: it throws, so the page keeps the
+    /// field and says 仍在确认 instead of 兑换暂不可用. The server's own answer that is not exactly true is closed.
+    func testRedeemStatusWithoutAnAnswerThrowsAndAnAnswerIsKept() async throws {
+        for (body, http) in [("{\"code\":500,\"msg\":\"x\"}", 503), ("<html>gateway</html>", 200), ("", 200)] {
+            do {
+                _ = try await statusOf(body, http: http)
+                XCTFail("no answer must not read as closed (\(http))")
+            } catch {
+                XCTAssertFalse(error is ChannelRedeemRefusal)
+            }
+        }
+        let closed = try await statusOf("{\"code\":200,\"data\":{\"platformCodeEnabled\":false}}", http: 200)
+        XCTAssertFalse(closed)
+        let refused = try await statusOf("{\"code\":500,\"msg\":\"x\"}", http: 200)
+        XCTAssertFalse(refused)
+        let open = try await statusOf("{\"code\":200,\"data\":{\"platformCodeEnabled\":true}}", http: 200)
+        XCTAssertTrue(open)
+    }
+
     func testRedeemIsPostJSONWithCodeAndRequestIDOnlyAndDecodesSeatReceipt() async throws {
         let t = RedeemRecorder()
         t.replies = ["{\"code\":200,\"msg\":\"ok\",\"data\":{\"productName\":\"外滩灯谜夜游\",\"seatCount\":2,\"validFrom\":\"2026-12-01\",\"validTo\":\"2026-12-31\",\"registrationNo\":\"REG-2026-0042\",\"replayed\":false}}"]

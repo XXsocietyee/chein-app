@@ -552,4 +552,86 @@ import XCTest
         XCTAssertEqual(silent.count(TemplateAdoptionService.templateDraftPath), 1)
         XCTAssertEqual(silent.count(TemplateAdoptionService.adoptPath), 0)
     }
+
+    /// GATE E2: the general transport refuses `POST api/template/draft` in Release, so the copy sends the draft only through
+    /// the approved 创建玩法 sender; the `author-myinfo` read still goes over the general transport.
+    func testTheCopyDraftGoesOnlyThroughTheTemplateWriteSender() async {
+        let reads = Router()
+        myInfo(reads)
+        var drafts: [URLRequest] = []
+        let transport = L17TemplateCopyTransport(reads: reads, draftPath: TemplateAdoptionService.templateDraftPath,
+            draftSend: { (request: URLRequest) async throws -> (Data, Int) in
+                drafts.append(request)
+                return (Data(#"{"code":200,"data":"641"}"#.utf8), 200)
+            })
+        let client = PlayerCapabilityClient(baseURL: URL(string: "https://template.test/native")!, token: "test-token", transport: transport)
+        let service = TemplateAdoptionService(client: client)
+        let result: L17TemplateCopyResult = await L17TemplateCopy.run { try await service.copyForNode(sourceID: 12, scope: "") }
+        XCTAssertEqual(result, .copied(id: 641))
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts.first?.httpMethod, "POST")
+        XCTAssertEqual(reads.count(TemplateAdoptionService.authorMyInfoPath), 1)
+        XCTAssertEqual(reads.count(TemplateAdoptionService.templateDraftPath), 0)
+    }
+
+    /// The sender closed after the request (account changed): the copy may exist, so it is not confirmed, never failed.
+    func testACopyWhoseSenderClosedIsNotConfirmed() async {
+        let reads = Router()
+        myInfo(reads)
+        let transport = L17TemplateCopyTransport(reads: reads, draftPath: TemplateAdoptionService.templateDraftPath,
+            draftSend: { (_: URLRequest) async throws -> (Data, Int) in throw CancellationError() })
+        let client = PlayerCapabilityClient(baseURL: URL(string: "https://template.test/native")!, token: "test-token", transport: transport)
+        let service = TemplateAdoptionService(client: client)
+        let result: L17TemplateCopyResult = await L17TemplateCopy.run { try await service.copyForNode(sourceID: 12, scope: "") }
+        XCTAssertEqual(result, .unconfirmed)
+        XCTAssertEqual(reads.count(TemplateAdoptionService.templateDraftPath), 0)
+    }
 }
+
+/// 用这个模板 on topic-preview / topic-template-detail (`L17TopicsLive.l17UseTheme`): Core's one-copy model as the page's
+/// answer. Memory-only writer; no server.
+@MainActor final class L17ThemeUseTests: XCTestCase {
+    private final class Writer: TopicTemplateUsing {
+        var answers: [TopicTemplateUseOutcome] = []
+        var sent: [TopicTemplateUseRequest] = []
+        func use(_ request: TopicTemplateUseRequest) async -> TopicTemplateUseOutcome {
+            sent.append(request)
+            return answers.isEmpty ? .unknown : answers.removeFirst()
+        }
+    }
+
+    func testNoAnswerIsNotConfirmedAndTheNextTapAsksForTheSameCopy() async {
+        let writer = Writer()
+        writer.answers = [.unknown, .copied(TopicTemplateUseReceipt(topicId: 901))]
+        var ids = 0
+        let model = TopicTemplateUseModel(writer: writer, readOnly: false, makeRequestId: { ids += 1; return "tpluse-\(ids)-0000000000" })
+        await model.use(id: 7, scope: nil)
+        // Sent once, no answer: neither failed nor done.
+        XCTAssertEqual(L17ThemeUseMapping.result(model.state), .unconfirmed)
+        await model.use(id: 7, scope: nil)
+        // The same request id again (the server replays its receipt), and the editor opens on that draft.
+        XCTAssertEqual(writer.sent.count, 2)
+        XCTAssertEqual(writer.sent[0].formFields["requestId"], writer.sent[1].formFields["requestId"])
+        XCTAssertEqual(L17ThemeUseMapping.result(model.state), .copied(topicID: 901))
+        // A later tap reopens the same draft and sends nothing.
+        await model.use(id: 7, scope: nil)
+        XCTAssertEqual(writer.sent.count, 2)
+        XCTAssertEqual(L17ThemeUseMapping.result(model.state), .copied(topicID: 901))
+    }
+
+    func testARefusalKeepsTheServerSentence() async {
+        let writer = Writer()
+        writer.answers = [.failed(message: "该主题不是可用模板")]
+        let model = TopicTemplateUseModel(writer: writer, readOnly: false)
+        await model.use(id: 7, scope: nil)
+        XCTAssertEqual(L17ThemeUseMapping.result(model.state), .refused(message: "该主题不是可用模板"))
+        XCTAssertEqual(writer.sent.count, 1)
+    }
+
+    func testAGatedWriterSendsNothingAndIsNoCopy() async {
+        let model = TopicTemplateUseModel(writer: GatedTopicTemplateUser(), readOnly: false)
+        await model.use(id: 7, scope: nil)
+        XCTAssertEqual(L17ThemeUseMapping.result(model.state), .refused(message: nil))
+    }
+}
+

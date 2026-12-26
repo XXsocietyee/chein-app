@@ -64,7 +64,7 @@ CLASSIFIED = {
     "App/ClubGovernanceViews.swift": "gated",              # 切换到商家端 / 查看商家入驻 / merchantinfo review
     "App/PlayerJourneyViews.swift": "gated",               # 去修改 merchant apply editor
     "App/ClubTopicDirectorMount.swift": "gated",           # 准备总览 联系商家 (coop list)
-    "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": "gated",  # 发起合作 bar on a merchant's public profile
+    "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": "gated",  # template editor scope=MERCHANT
     "App/MPParityKit.swift": "gated",                      # parity route table: hidden page -> player home
     "App/MPReviewedPageScreen.swift": "gated",             # reviewed page screen: hidden page -> player home
     "App/CoopRelationDiscoveryView.swift": "merchant-only",
@@ -167,7 +167,7 @@ class PlayerReleaseGateContracts(unittest.TestCase):
                 'if PlayerLaunch.merchantCenterEnabled {\n                Button("participation.editMerchantApply") {'],
             "App/ClubTopicDirectorMount.swift": ["if PlayerLaunch.merchantCenterEnabled, merchantHoldBlocked, let topicID {"],
             "App/MPGap/AccountPublish/AccountPublishR9Mounts.swift": [
-                "guard PlayerLaunch.merchantCenterEnabled, isMerchant, let viewer = session.account?.id else { return false }"],
+                'guard PlayerLaunch.merchantCenterEnabled, scope == "MERCHANT" else { return coordinator }'],
             "Core/HomeSearchTabParity.swift": ["fixedActionBanners.filter { !PlayerLaunch.isHidden(page: $0.routePath) }"],
         }
         for rel, needles in checks.items():

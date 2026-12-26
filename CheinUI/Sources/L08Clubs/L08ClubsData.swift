@@ -374,11 +374,23 @@ public struct L08LivePost: Sendable, Equatable, Identifiable {
     public let notice: Bool
     /// Author member id, for block (nil when the server left it out).
     public let authorID: Int?
+    /// The viewer reposted this post (`viewerReposted`) and the server's repost count.
+    public let reposted: Bool
+    public let reposts: Int
+    /// The viewer follows the author (`isFollowTheUser`); nil when the read did not say.
+    public let followsAuthor: Bool?
+    /// The member id a follow is sent for (`memberId`, else the author); nil when unknown.
+    public let followMemberID: Int?
 
     public init(id: String, author: String, when: String, text: String, imageURL: String, likes: Int, liked: Bool,
-                pinned: Bool, edited: Bool, notice: Bool, authorID: Int? = nil) {
+                pinned: Bool, edited: Bool, notice: Bool, authorID: Int? = nil, reposted: Bool = false, reposts: Int = 0,
+                followsAuthor: Bool? = nil, followMemberID: Int? = nil) {
         self.id = id
         self.authorID = authorID
+        self.reposted = reposted
+        self.reposts = max(0, reposts)
+        self.followsAuthor = followsAuthor
+        self.followMemberID = followMemberID
         self.author = author
         self.when = when
         self.text = text
@@ -475,6 +487,23 @@ public enum L08WriteResult: Sendable, Equatable {
     case notSent(message: String?)
     /// It may or may not have reached the server; never offer a blind resend.
     case unknown(message: String?)
+}
+
+// MARK: club-detail post actions (like, repost, follow the author)
+
+/// Which post actions this build and account may send. A closed action is hidden, never a dead control.
+public struct L08PostActionsOpen: Sendable, Equatable {
+    public let like: Bool
+    public let repost: Bool
+    public let follow: Bool
+
+    public init(like: Bool, repost: Bool, follow: Bool) {
+        self.like = like
+        self.repost = repost
+        self.follow = follow
+    }
+
+    public static let closed = L08PostActionsOpen(like: false, repost: false, follow: false)
 }
 
 // MARK: wave 3 — club-roles, club-notify, club-badges
@@ -651,10 +680,13 @@ public struct L08LiveBadgeBoard: Sendable, Equatable {
     /// Create / grant are open (owner, write gate, request journal available, nothing unresolved).
     public let canManage: Bool
     public let badges: [L08LiveBadge]
-    /// A refresh failed after an earlier list, or an earlier request is still unresolved (shown above the list).
+    /// A refresh failed after an earlier list (shown above the list).
     public let notice: String?
+    /// The last create or grant has no confirmed result. `canManage` tells whether it still blocks the next one.
+    public let unconfirmed: Bool
 
-    public init(clubID: String, owner: Bool, canManage: Bool, badges: [L08LiveBadge], notice: String?) {
+    public init(clubID: String, owner: Bool, canManage: Bool, badges: [L08LiveBadge], notice: String?, unconfirmed: Bool = false) {
+        self.unconfirmed = unconfirmed
         self.clubID = clubID
         self.owner = owner
         self.canManage = canManage
@@ -694,6 +726,10 @@ public extension L08ClubsData {
     func clubConversationID(clubID: String) async -> Int? { nil }
     func checkHostApply(_ application: L08HostApplication) async -> Bool { false }
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool { false }
+    func postActions(clubID: String) -> L08PostActionsOpen { .closed }
+    func setPostLike(clubID: String, postID: String, liked: Bool) async -> L08WriteResult { .notSent(message: nil) }
+    func setPostRepost(clubID: String, postID: String, reposted: Bool) async -> L08WriteResult { .notSent(message: nil) }
+    func followPostAuthor(clubID: String, memberID: Int) async -> L08WriteResult { .notSent(message: nil) }
     func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyCheck {
         .noResult
     }
@@ -789,6 +825,17 @@ public protocol L08ClubsData: AnyObject {
     func badgeMembers(clubID: String, badgeID: String) async -> CheinLoad<[L08LiveBadgeMember]>
     /// The page's second confirmation has happened; grants `badgeID` to `memberID` from the last `badgeMembers`.
     func grantBadge(clubID: String, badgeID: String, memberID: String) async -> L08BadgeWriteResult
+
+    // club-detail post actions (`api/club/post/like`, `repost`, `repost/undo`, `api/user/follow/action`)
+    /// What the post rows may offer for this club. `.closed` hides the controls (no host, no reviewed write).
+    func postActions(clubID: String) -> L08PostActionsOpen
+    /// Sets the like to `liked` (an idempotent target, never a blind toggle). `.done` only after the server's answer;
+    /// `.done` too when the server already has that state.
+    func setPostLike(clubID: String, postID: String, liked: Bool) async -> L08WriteResult
+    /// Reposts (`true`) or undoes the viewer's repost (`false`); `.done` when the server already has that state.
+    func setPostRepost(clubID: String, postID: String, reposted: Bool) async -> L08WriteResult
+    /// Follows a post's author (follow only, as the mini-program's post card).
+    func followPostAuthor(clubID: String, memberID: Int) async -> L08WriteResult
 }
 
 extension L08Clubs {

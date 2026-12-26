@@ -228,9 +228,10 @@ struct CityIslandRouteInput: Equatable {
     }
 
     private func refresh() {
-        guard IslandCenter.isEnabled else { return }
+        // allin9 root (4): the Live Activity follows the rollout flag; the in-app mirror needs the island's window.
+        guard NativeR2Flags.island else { return }
         let next = content()
-        mirror(next)
+        if IslandCenter.isEnabled { mirror(next) }
         send(next)
     }
 

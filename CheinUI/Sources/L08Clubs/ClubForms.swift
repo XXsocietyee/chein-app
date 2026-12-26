@@ -1153,6 +1153,8 @@ struct ClubApplyPage: View {
     /// 查看结果 is reading the status; `submitNoResult` when the last read still had no result.
     @State private var submitChecking = false
     @State private var submitNoResult = false
+    /// Live: the application is out; stepping back keeps waiting for its answer instead of dropping it.
+    @State private var writing = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -1691,8 +1693,11 @@ struct ClubApplyPage: View {
 
     private func goBack() {
         // Cancel a pending submit; uploads keep running when moving between steps.
-        if submitting { token = UUID() }
-        submitting = false
+        // Live: a sent application is not cancelled by a step back; its answer still lands (no second send meanwhile).
+        if !writing {
+            if submitting { token = UUID() }
+            submitting = false
+        }
         if mode == "form" && step > 1 {
             withAnimation(CheinMotion.push) {
                 step -= 1
@@ -1782,8 +1787,10 @@ struct ClubApplyPage: View {
         let ticket = token
         if let data {
             let application = hostApplication
+            writing = true
             Task { @MainActor in
                 let result = await data.applyHost(application)
+                writing = false
                 guard ticket == token else { return }
                 submitting = false
                 applyResult(result)
@@ -1968,6 +1975,8 @@ struct ClubCreatePage: View {
     @State private var createdClubID: String?
     /// Live: the last create is unconfirmed (`.unknown`); the inline error opens 我的俱乐部 instead of 重试.
     @State private var createUnknown = false
+    /// Live: the create is out; stepping back keeps waiting for its answer instead of dropping it (and a second club).
+    @State private var writing = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -2513,8 +2522,10 @@ struct ClubCreatePage: View {
     }
 
     private func goBack() {
-        token = UUID()
-        submitting = false
+        if !writing {
+            token = UUID()
+            submitting = false
+        }
         if mode == "form" && step > 1 {
             withAnimation(CheinMotion.push) { step -= 1 }
             return
@@ -2611,8 +2622,10 @@ struct ClubCreatePage: View {
                                      city: city.trimmingCharacters(in: .whitespacesAndNewlines),
                                      keywords: keywords.trimmingCharacters(in: .whitespacesAndNewlines),
                                      style: style.trimmingCharacters(in: .whitespacesAndNewlines))
+            writing = true
             Task { @MainActor in
                 let result = await data.createClub(draft)
+                writing = false
                 guard ticket == token else { return }
                 submitting = false
                 createResult(result)
@@ -3429,7 +3442,11 @@ struct ClubEditPage: View {
         )
         let result: L08WriteResult = await live.data.saveProfile(clubID: live.profile.clubID, form: form)
         guard ticket == token else { return }
-        saving = false
+        // Saved or not confirmed: the form takes no edit and no second save until the fresh read rebuilds it.
+        switch result {
+        case .done, .unknown: break
+        case .signedOut, .rejected, .notSent: saving = false
+        }
         switch result {
         case .done:
             withAnimation(CheinMotion.pop) { saveError = false }

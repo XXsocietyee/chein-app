@@ -47,12 +47,16 @@ public struct PlayRecordedAudioClip: Equatable {
     public let configuration: PlayAudioClipConfiguration
     public private(set) var phase: Phase = .idle
     public private(set) var elapsedSeconds: Int = 0
+    /// The recording while it is not on the server yet. In memory only, never in a file. Dropped once the upload is
+    /// accepted, by `reset()` (delete, or leaving the page), by a new recording, and when the session is over.
     public private(set) var recordedClip: PlayRecordedAudioClip?
     public private(set) var uploadedURL: String?
     public private(set) var failureReason: String?
 
     private let capturer: any PlayAudioClipCapturing
     private var timerTask: Task<Void, Never>?
+    /// Changes with every new recording and every reset: a late upload answer cannot touch what came after it.
+    private var attempt = 0
 
     public init(configuration: PlayAudioClipConfiguration, capturer: any PlayAudioClipCapturing) {
         self.configuration = configuration
@@ -63,21 +67,24 @@ public struct PlayRecordedAudioClip: Equatable {
         (recordedClip?.durationSeconds ?? elapsedSeconds) >= configuration.minDurationSeconds
     }
 
+    /// The upload failed and the recording is still here: `resend` sends it again.
+    public var canResend: Bool { phase == .failed && recordedClip != nil }
+
     public var sourcePayload: [String: PlayWireValue]? {
         guard phase == .completed,
-              let clip = recordedClip,
-              clip.durationSeconds >= configuration.minDurationSeconds,
-              clip.durationSeconds <= 60,
+              elapsedSeconds >= configuration.minDurationSeconds,
+              elapsedSeconds <= 60,
               let url = uploadedURL,
               PlayExperienceService.validHTTPS(url) else { return nil }
         return [
-            "durationSec": .int(clip.durationSeconds),
+            "durationSec": .int(elapsedSeconds),
             "mediaUrl": .string(url),
         ]
     }
 
     public func start() async {
         guard phase == .idle || phase == .failed else { return }
+        attempt += 1
         elapsedSeconds = 0
         recordedClip = nil
         uploadedURL = nil
@@ -107,32 +114,61 @@ public struct PlayRecordedAudioClip: Equatable {
         guard phase == .recording else { return }
         timerTask?.cancel()
         timerTask = nil
+        let current = attempt
         do {
             let clip = try await capturer.stopRecording()
-            recordedClip = clip
+            guard attempt == current else { return }
             elapsedSeconds = clip.durationSeconds
             guard clip.durationSeconds >= configuration.minDurationSeconds else {
                 phase = .failed
                 failureReason = "duration_below_minimum"
                 return
             }
-            phase = .uploading
+            recordedClip = clip
+        } catch {
+            guard attempt == current else { return }
+            capturer.cancelRecording()
+            phase = .failed
+            failureReason = error.localizedDescription
+            return
+        }
+        await send(using: upload)
+    }
+
+    /// Sends the kept recording again. Nothing is recorded anew.
+    public func resend(using upload: @escaping (Data, String) async throws -> String) async {
+        guard canResend else { return }
+        await send(using: upload)
+    }
+
+    private func send(using upload: @escaping (Data, String) async throws -> String) async {
+        guard let clip = recordedClip else { return }
+        let current = attempt
+        phase = .uploading
+        failureReason = nil
+        do {
             let url = try await upload(clip.bytes, clip.mimeType)
+            guard attempt == current else { return }
             guard PlayExperienceService.validHTTPS(url) else {
                 phase = .failed
                 failureReason = "invalid_media_url"
                 return
             }
             uploadedURL = url
+            recordedClip = nil
             phase = .completed
         } catch {
-            capturer.cancelRecording()
+            guard attempt == current else { return }
+            // Signed out, another account or another run: this recording has no owner here any more.
+            let refusal = error as? PlayExperienceError
+            if refusal == .unauthorized || refusal == .staleSession { recordedClip = nil }
             phase = .failed
             failureReason = error.localizedDescription
         }
     }
 
     public func reset() {
+        attempt += 1
         timerTask?.cancel()
         timerTask = nil
         capturer.cancelRecording()

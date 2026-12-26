@@ -15,7 +15,8 @@ class MediaCardWidthTests(unittest.TestCase):
     def test_the_row_fills_the_card(self):
         row = (L15 / "PrivacyScreen.swift").read_text(encoding="utf-8")
         row = row.split("private func mediaRow(")[1].split("private func small(")[0]
-        self.assertEqual(row.count(".frame(maxWidth: .infinity, alignment: .leading)"), 2)
+        # The row, its text column, and the line beside its status.
+        self.assertEqual(row.count(".frame(maxWidth: .infinity, alignment: .leading)"), 3)
 
     def test_the_live_picture_has_rows(self):
         host = (L15 / "L15HostLive.swift").read_text(encoding="utf-8")

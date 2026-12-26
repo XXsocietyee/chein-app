@@ -118,6 +118,28 @@ public struct SocialActionSnapshot: Equatable {
 public enum SocialActionBlock: Error, Equatable { case signIn, invalid, emptyText, ownerRequired, commentsClosed, changed, pending, disabled, cancelled }
 public enum SocialActionAvailability: Equatable { case disabled, syntheticOnly, approved }
 public enum SocialActionWriteFailure: Error, Equatable { case notSent, rejected, outcomeUnknown }
+/// locks-1226: a server refusal that carries the server's own sentence, so the page can show it. Only a short Chinese
+/// sentence counts (at most 80 characters, no "exception" or "error"); without one the writers keep throwing
+/// `SocialActionWriteFailure.rejected`. Both mean the same to every lock.
+public struct SocialActionRefusal: Error, Equatable {
+    public let sentence: String
+    public init?(serverMessage: String?) {
+        guard let text = serverMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 80 else { return nil }
+        let chinese = text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }
+        let lower = text.lowercased()
+        guard chinese, !lower.contains("exception"), !lower.contains("error") else { return nil }
+        sentence = text
+    }
+    /// The error for a refusal with this server message.
+    public static func failure(_ serverMessage: String?) -> Error {
+        if let refusal = SocialActionRefusal(serverMessage: serverMessage) { return refusal }
+        return SocialActionWriteFailure.rejected
+    }
+    /// True for both forms of a server refusal.
+    public static func isRefusal(_ error: Error) -> Bool {
+        error is SocialActionRefusal || (error as? SocialActionWriteFailure) == .rejected
+    }
+}
 /// An acknowledgement cannot be promoted into a published post, comment ID, or author identity.
 public struct SocialActionReceipt: Equatable {
     public let synthetic: Bool

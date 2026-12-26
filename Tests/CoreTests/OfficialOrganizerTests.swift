@@ -68,6 +68,10 @@ private final class OrganizerTransport: HTTPTransport, @unchecked Sendable {
         let r = replies.removeFirst(); return (Data(r.0.utf8), r.1)
     }
 }
+/// Refuses as `guardedSend` does before a request leaves.
+private final class GateRefusingTransport: HTTPTransport, @unchecked Sendable {
+    func send(_ request: URLRequest) async throws -> (Data, Int) { throw APIError.notConfigured }
+}
 @MainActor final class OfficialOrganizerAccessTests: XCTestCase {
     private func make(_ t: OrganizerTransport, enabled: Bool = true) throws -> OfficialOrganizerHTTPAccess {
         .init(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api")!), transport: t, enabled: { enabled },
@@ -110,6 +114,67 @@ private final class OrganizerTransport: HTTPTransport, @unchecked Sendable {
         XCTAssertEqual(t.requests[1].url?.path, "/prod-api/api/official/command/query")
         let unknown = try await a.command(cmd, mode: .cancel)
         XCTAssertNil(unknown)
+    }
+    /// eventops2 12-26: a clear refusal (HTTP 200, code not 200, no infrastructure mark) is a REJECTED receipt with the
+    /// server's sentence, for submit, query and cancel alike; it closes the request.
+    func testClearRefusalIsARejectedReceiptInEveryMode() async throws {
+        let t = OrganizerTransport()
+        let id = String(repeating: "c", count: 32)
+        t.replies = [(#"{"code":500,"msg":"无官方发布权限"}"#, 200),
+                     (#"{"code":500,"msg":"原请求号无效","errorCode":"BUSINESS_REJECTED"}"#, 200),
+                     (#"{"code":500,"msg":"命令参数无效","errorCode":"VALIDATION_FAILED"}"#, 200)]
+        let a = try make(t)
+        let cmd = OfficialOrganizerCommand(eventID: 5, action: .pause, requestId: id, fields: ["reason": "rain"])
+        let submit = try await a.command(cmd, mode: .submit)
+        XCTAssertEqual(submit, .init(requestId: id, state: .rejected, message: "无官方发布权限"))
+        let query = try await a.command(cmd, mode: .query)
+        XCTAssertEqual(query, .init(requestId: id, state: .rejected, message: "原请求号无效"))
+        let cancel = try await a.command(cmd, mode: .cancel)
+        XCTAssertEqual(cancel, .init(requestId: id, state: .rejected, message: "命令参数无效"))
+        XCTAssertEqual(t.requests.count, 3)
+    }
+
+    /// INTERNAL_ERROR, UPSTREAM_UNAVAILABLE, retryable, HTTP 5xx, an unreadable body and a lost connection prove nothing.
+    func testAnswersThatProveNothingStayUnknown() async throws {
+        let t = OrganizerTransport()
+        let id = String(repeating: "d", count: 32)
+        t.replies = [(#"{"code":500,"msg":"服务繁忙","errorCode":"INTERNAL_ERROR"}"#, 200),
+                     (#"{"code":500,"msg":"上游不可用","errorCode":"UPSTREAM_UNAVAILABLE"}"#, 200),
+                     (#"{"code":429,"msg":"访问过于频繁，请稍候再试","retryable":true}"#, 200),
+                     (#"{"code":500,"msg":"busy"}"#, 502),
+                     ("<html>", 200)]
+        let a = try make(t)
+        let cmd = OfficialOrganizerCommand(eventID: 5, action: .resume, requestId: id, fields: ["reason": "ok"])
+        for mode in [OfficialOrganizerCommandMode.submit, .query, .cancel, .submit, .query] {
+            let receipt = try await a.command(cmd, mode: mode)
+            XCTAssertNil(receipt)
+        }
+        // No reply left: the transport throws (no connection).
+        let lost = try await a.command(cmd, mode: .cancel)
+        XCTAssertNil(lost)
+        XCTAssertEqual(t.requests.count, 6)
+    }
+
+    /// A Release gate refusal (`APIError.notConfigured`) never left: `.disabled`. A signed-out answer is `.unauthorized`.
+    func testGateRefusalIsNotSentAndSignedOutIsUnauthorized() async throws {
+        let gate = GateRefusingTransport()
+        let id = String(repeating: "e", count: 32)
+        let cmd = OfficialOrganizerCommand(eventID: 5, action: .schedule, requestId: id, fields: [:])
+        let refused = OfficialOrganizerHTTPAccess(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api")!),
+                                                  transport: gate, enabled: { true }, session: { (7, "synthetic-token") })
+        for mode in [OfficialOrganizerCommandMode.submit, .query, .cancel] {
+            do { _ = try await refused.command(cmd, mode: mode); XCTFail("gate") } catch {
+                XCTAssertEqual(error as? OfficialOrganizerFailure, .disabled)
+            }
+        }
+        let t = OrganizerTransport()
+        t.replies = [(#"{"code":500,"msg":"请先登录","errorCode":"AUTH_EXPIRED"}"#, 200), ("", 401)]
+        let a = try make(t)
+        for mode in [OfficialOrganizerCommandMode.query, .submit] {
+            do { _ = try await a.command(cmd, mode: mode); XCTFail("signed out") } catch {
+                XCTAssertEqual(error as? OfficialOrganizerFailure, .unauthorized)
+            }
+        }
     }
     func testDisabledAccessSendsNothing() async throws {
         let t = OrganizerTransport(); let a = try make(t, enabled: false)

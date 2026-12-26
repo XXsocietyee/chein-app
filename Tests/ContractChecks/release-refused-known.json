@@ -368,9 +368,6 @@
   "Core/ChannelDiscordMessaging.swift",
   "Core/ClubGapClient.swift"
  ],
- "/api/club/badge/original-receipt": [
-  "Core/ClubBadgeManagementModels.swift"
- ],
  "/api/club/channels": [
   "App/ReviewedPlayerWriteLeases.swift",
   "Core/ChannelDiscordMessaging.swift",

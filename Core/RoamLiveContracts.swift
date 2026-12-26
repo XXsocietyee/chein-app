@@ -59,7 +59,9 @@ struct RoamUnstartedJournalSnapshot {
     private struct Envelope: Codable { let version: Int; let scope: RoamHistoryScope; let record: RoamLiveRecord? }
     private let storage: any RoamHistoryDataStoring
     public init(storage: any RoamHistoryDataStoring) { self.storage = storage }
-    private func key(_ scope: RoamHistoryScope) -> String { "roam-live-v1-" + scope.storageKey }
+    /// The open walk's storage key. The app saves this item while the phone is locked; the finished history it does not.
+    public nonisolated static let keyPrefix = "roam-live-v1-"
+    private func key(_ scope: RoamHistoryScope) -> String { Self.keyPrefix + scope.storageKey }
     public func read(scope: RoamHistoryScope) throws -> RoamLiveRecord? {
         do {
             guard let data = try storage.read(key: key(scope)) else { return nil }

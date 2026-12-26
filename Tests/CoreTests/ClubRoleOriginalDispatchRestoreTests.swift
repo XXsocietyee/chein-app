@@ -152,6 +152,32 @@ import FoundationNetworking
         XCTAssertEqual(values.first?.receipt?.state, "APPLIED"); XCTAssertEqual(f.wire.writes, 1)
         XCTAssertEqual(try f.assignJournal.read(f.context, clubID: 81).first?.outcome, "APPLIED")
     }
+    /// club-roles opens: a request whose answer was lost is settled by its receipt, and only then. Nothing is written again.
+    func testOpeningThePageSettlesOnlyWhatTheServerApplied() async throws {
+        for assign in [true, false] {
+            let f = try fixture(assign: assign); f.wire.timeoutWriter = true
+            do { _ = try await f.submit(); XCTFail() } catch {}
+            func settle() async -> Bool {
+                assign ? await f.assignRecovery.settleUnconfirmed(scope: f.scope, identity: f.access.identity)
+                    : await f.revokeRecovery.settleUnconfirmed(scope: f.scope, identity: f.access.identity)
+            }
+            func outcome() throws -> String? {
+                assign ? try f.assignJournal.read(f.context, clubID: 81).first?.outcome
+                    : try f.revokeJournal.read(f.context, clubID: 81).first?.outcome
+            }
+            // The server does not know the request, or answers about another member: it stays unconfirmed.
+            f.wire.receiptApplied = false
+            let unknown = await settle(); XCTAssertFalse(unknown); XCTAssertEqual(try outcome(), "UNKNOWN")
+            f.wire.receiptApplied = true; f.wire.wrongReceipt = true
+            let foreign = await settle(); XCTAssertFalse(foreign); XCTAssertEqual(try outcome(), "UNKNOWN")
+            f.wire.wrongReceipt = false
+            let applied = await settle(); XCTAssertTrue(applied); XCTAssertEqual(try outcome(), "APPLIED")
+            // Settled once: the next opening asks for nothing.
+            let sent = f.wire.requests.count
+            let again = await settle(); XCTAssertFalse(again)
+            XCTAssertEqual(f.wire.requests.count, sent); XCTAssertEqual(f.wire.writes, 1)
+        }
+    }
     func testAuthorityRevocationBeforeEmptyHistoryStillRejects() async throws {
         let f = try fixture(); f.wire.allowed = false
         do { _ = try await f.assignRecovery.history(scope: f.scope, identity: f.access.identity, access: f.access, check: {}); XCTFail() } catch {}

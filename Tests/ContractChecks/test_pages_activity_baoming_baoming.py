@@ -86,6 +86,15 @@ class ActivityBaomingPageReadyTests(unittest.TestCase):
         self.assertGreaterEqual(len(identifiers), 1)
         self.assertEqual(len(identifiers), len(set(identifiers)))
         for identifier in identifiers:
+            if identifier == 'registration.form.close':
+                # 860ab8ce5 (G11, no × on the sign-up page) retired the round close; the page is pushed now: system back
+                # leaves it until the result is confirmed, then 完成 (registration.result.done) does; leaving still
+                # ends the flow.
+                self.assertNotIn('accessibilityIdentifier("registration.form.close")', view)
+                self.assertIn('.navigationBarBackButtonHidden(resultConfirmed)', view)
+                self.assertIn('if resultConfirmed {\n                ToolbarItem(placement: .topBarTrailing) {\n                    Button(PlayCloseCopy.text("完成", "Done", locale)) { dismiss() }\n                        .accessibilityIdentifier("registration.result.done")', view)
+                self.assertEqual(view.count('.onDisappear { flow.leave() }'), 1)
+                continue
             # US launch r1: the phone row is the shared PhoneCountryField, which takes its identifier as an argument.
             # mp-states r3: the participant read failure is one CYEmptyState, whose retry takes `actionIdentifier:`.
             self.assertTrue(f'accessibilityIdentifier("{identifier}")' in view or f'identifier: "{identifier}"' in view

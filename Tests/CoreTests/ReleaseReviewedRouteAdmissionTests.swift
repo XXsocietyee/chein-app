@@ -36,6 +36,14 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
             // 使用数据 set: the one field the client sends.
             if parts[1] == "/api/privacy/analytics/set" { request.httpBody = body ?? Self.usageDataSet }
             if parts[1] == "/api/privacy/analytics/state", body?.isEmpty == true { request.httpBody = nil }
+            // 12-26 requests: the notice click sends its one fixed body.
+            if parts[1] == "/api/official/broadcast/{}/click" { request.httpBody = body ?? IMBroadcastClick.body }
+            // 12-26 requests: 接受 / 拒绝 send their one-field form.
+            if parts[1].hasPrefix("/api/im/dm/request/"), let form = IMDMRequestDecision.request(
+                baseURL: base, conversationID: 42, accept: parts[1].hasSuffix("/accept"), token: token ?? "synthetic-token") {
+                request = form
+                if token == nil { request.setValue(nil, forHTTPHeaderField: "Authorization") }
+            }
         } else {
             request.httpBody = body
         }
@@ -53,7 +61,7 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 55)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 61)  // the two club role receipts (12-26) + 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24) + the notice click, the two message-request decisions and the review log (12-26)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -330,7 +338,81 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(stream, baseURL: base))
     }
 
+    /// The receipt reads after a club role change: open in Release on the production host for the member's own token, with
+    /// POST only. The role list and the two writes stay on the wired route table.
+    func testTheClubRoleReceiptsAreAdmittedInRelease() throws {
+        let bodies = [
+            "/api/club/roles/assign-receipt": #"{"clubId":81,"expiresAtEpochMs":null,"requestId":"r","roleCode":"CLUB_OPERATOR","targetMemberId":704}"#,
+            "/api/club/roles/revoke-receipt": #"{"assignmentId":181,"clubId":81,"reasonSHA256":"h","requestId":"r","roleCode":"CLUB_OPERATOR","targetMemberId":704,"version":2}"#,
+        ]
+        for (path, body) in bodies {
+            let sent = try request("POST " + path, body: Data(body.utf8))
+            XCTAssertEqual(sent.url?.host, base.host)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), path)
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), path)
+            for role in ["player", "club"] {
+                XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsViewer(role: role, request: sent, baseURL: base), path)
+            }
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request("POST " + path, token: nil)), path)
+            XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(try request("GET " + path)), path)
+        }
+        for path in ["/api/club/roles/assign", "/api/club/roles/revoke", "/api/club/roles/list"] {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.signedInRawRoutes.contains("POST " + path), path)
+        }
+    }
+
     /// Wrong `.missing` rows corrected: chengyin master serves these.
+    /// 12-26 requests (wish 4 of #1429): the official notice click is admitted in Release exactly as
+    /// `IMBroadcastClick.request` writes it, signed in; any other body, method, query or content type is refused.
+    func testTheNoticeClickIsAdmittedWithItsOneBodyOnly() throws {
+        var sent = try XCTUnwrap(IMBroadcastClick.request(baseURL: base, id: 42))
+        sent.setValue("synthetic-token", forHTTPHeaderField: "Authorization")
+        XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent))
+        var guest = sent
+        guest.setValue(nil, forHTTPHeaderField: "Authorization")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(guest, baseURL: base))
+        var other = sent
+        other.httpBody = Data(#"{"channel":"push"}"#.utf8)
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(other, baseURL: base))
+        other.httpBody = Data("{}".utf8)
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(other, baseURL: base))
+        other.httpBody = nil
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(other, baseURL: base))
+        var form = sent
+        form.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(form, baseURL: base))
+        var query = sent
+        query.url = URL(string: base.appendingPathComponent("api/official/broadcast/42/click").absoluteString + "?channel=inapp")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base))
+        var read = sent
+        read.httpMethod = "GET"
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(read, baseURL: base))
+        // Only the click: the stats of a notice and the publisher's broadcast stay out.
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/official/broadcast/42/stats", method: "GET"))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/official/broadcast", method: "POST", body: IMBroadcastClick.body))
+    }
+
+    /// 12-26 requests (wish 2 of #1429): the review log is one bodiless signed-in GET of a numeric task, without a query.
+    func testTheReviewLogIsOneSignedInReadWithoutQueryOrBody() throws {
+        let sent = try request("GET /api/audit/{}/detail")
+        XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base))
+        XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("GET /api/audit/{}/detail", token: nil), baseURL: base))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("GET /api/audit/{}/detail", body: Data("{}".utf8)), baseURL: base))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request("POST /api/audit/{}/detail"), baseURL: base))
+        var query = sent
+        query.url = URL(string: base.appendingPathComponent("api/audit/42/detail").absoluteString + "?bizType=1")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base))
+        var word = sent
+        word.url = base.appendingPathComponent("api/audit/abc/detail")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(word, baseURL: base))
+        // Appeals and the other audit routes are not opened by this.
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/audit/appeal", method: "POST", body: Data("{}".utf8)))
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/audit/42", method: "GET"))
+    }
+
     func testRowsTheServerServesAreNotMissing() {
         for path in ["/api/club/admission/receipt", "/api/club/roles/assign-receipt", "/api/club/roles/revoke-receipt"] {
             XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction, path)

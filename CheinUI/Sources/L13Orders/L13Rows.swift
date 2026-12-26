@@ -111,7 +111,7 @@ enum L13DotTone {
         case .notStarted, .nonRefundable: return (color: CheinPaper.gold, live: false)
         case .inProgress: return (color: CheinColor.success, live: true)
         case .completed: return (color: CheinColor.success, live: false)
-        case .refunded, .cancelled: return (color: CheinColor.textTertiary, live: false)
+        case .refunded, .cancelled, .unknown: return (color: CheinColor.textTertiary, live: false)
         }
     }
 
@@ -321,13 +321,18 @@ struct L13SectionHeading: View {
 struct L13StatRow: View {
     let items: [(value: String, label: String)]
     var columns = 3
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // AX sizes: the numbers stack, one per line, instead of breaking mid-word in three columns.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))
+        return layout {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 CheinPlayStat(item.value, label: item.label)
             }
-            if items.count < columns {
+            if !typeSize.isAccessibilitySize, items.count < columns {
                 ForEach(0..<(columns - items.count), id: \.self) { _ in
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                         .accessibilityHidden(true)
@@ -377,13 +382,15 @@ struct L13SegmentBar: View {
                                     .matchedGeometryEffect(id: "l13-segment", in: thumb)
                             }
                         }
-                        .contentShape(Capsule())
+                        // The pill stays 36 pt; the tap area around it is 44 pt (HIG minimum).
+                        .padding(.vertical, (CheinHit.minimum - 36) / 2)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityAddTraits(selected == index ? .isSelected : AccessibilityTraits())
             }
         }
-        .padding(3)
+        .padding(.horizontal, 3)
         .background(CheinColor.surface, in: track)
         .animation(CheinMotion.push, value: selected)
         .padding(.horizontal, CheinSpace.side)

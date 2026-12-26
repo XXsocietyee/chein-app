@@ -10,10 +10,11 @@ struct OfficialRoutesPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Live routes (nil = sample data: previews, CheinHost, tests).
+    /// Live city routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveRoutes: [L03Official]?
-    /// Live ids that are platform city topics (they open the topic page).
-    @State private var liveTopics: Set<String> = []
+    /// Live platform city topics (they open the topic page). Kept apart from the routes: both count their own ids, so a
+    /// route and a topic can carry the same number.
+    @State private var liveTopics: [L03Official] = []
     /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
     @State private var liveHunt = false
     @State private var liveSeq = 0
@@ -28,20 +29,22 @@ struct OfficialRoutesPage: View {
             if shown == "loading" {
                 L03Skeleton(rows: 3, kind: .routeCards)
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
-                    mode = "loading"
-                    Task {
-                        if L03Wire.data != nil {
-                            await loadLive()
-                        } else {
-                            try? await Task.sleep(for: .milliseconds(700))
-                            mode = "normal"
+                L03StatePage {
+                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
+                        mode = "loading"
+                        Task {
+                            if L03Wire.data != nil {
+                                await loadLive()
+                            } else {
+                                try? await Task.sleep(for: .milliseconds(700))
+                                mode = "normal"
+                            }
                         }
                     }
                 }
             } else if shown == "empty" {
-                // roam.js 395 `xcxArt`: the empty drawing and one line.
-                CheinEmptyArt(L03Text.noRoutes.text(lang))
+                // roam.js 395 `xcxArt`: the empty drawing and one line; a pull reads the list again.
+                L03StatePage { CheinEmptyArt(L03Text.noRoutes.text(lang)) }
             } else {
                 list
             }
@@ -70,12 +73,13 @@ struct OfficialRoutesPage: View {
         guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            // A pull that was cut off keeps the list: with routes on screen nothing would read them again.
+            if liveRoutes == nil { mode = L03CutRead.mode(left: Task.isCancelled) }
         case .loaded(let rows):
             let plan = L03OfficialHunt.plan(rows)
             liveHunt = plan.showsHunt
-            liveTopics = Set(plan.rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = plan.rows.map { L03Wire.official($0) }
+            liveTopics = plan.topics.map { L03Wire.official($0) }
+            liveRoutes = plan.routes.map { L03Wire.official($0) }
             mode = plan.isEmpty ? "empty" : "normal"
         case .empty:
             liveHunt = false
@@ -97,10 +101,7 @@ struct OfficialRoutesPage: View {
 
     /// Platform city topics (open `topic-detail`) and city routes (open `official-route`).
     private var topics: [L03Official] {
-        liveRoutes == nil ? L03OfficialFixture.topics : routes.filter { liveTopics.contains($0.id) }
-    }
-    private var presets: [L03Official] {
-        liveRoutes == nil ? routes : routes.filter { !liveTopics.contains($0.id) }
+        liveRoutes == nil ? L03OfficialFixture.topics : liveTopics
     }
 
     /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first three topics), 城市线路 seal list, 更多主题 list.
@@ -108,10 +109,10 @@ struct OfficialRoutesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if showsHunt || !topics.isEmpty { stamps }
-                if !presets.isEmpty {
+                if !routes.isEmpty {
                     L03R4Header(text: L03OfficialFixture.cityRoutes.text(lang))
                     L03R4Group {
-                        ForEach(Array(presets.enumerated()), id: \.element.id) { index, route in
+                        ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                             Button { open(route) } label: {
                                 L03R4Row(
                                     lead: .seal(L03OfficialFixture.glyph(route), .todo),
@@ -135,7 +136,7 @@ struct OfficialRoutesPage: View {
                                 L03R4Row(
                                     lead: .image(route.cover),
                                     title: route.name.text(lang),
-                                    subtitle: route.city.text(lang) + L03OfficialFixture.topicSuffix.text(lang),
+                                    subtitle: L03OfficialFixture.topicLine(route.city.text(lang), lang),
                                     tall: true,
                                     divider: index > 0
                                 )
@@ -198,12 +199,8 @@ struct OfficialRoutesPage: View {
     }
 
     private func open(_ route: L03Official) {
-        if liveTopics.contains(route.id) {
-            openTopic(route)
-        } else {
-            chrome.routeID = route.id
-            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-        }
+        chrome.routeID = route.id
+        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
     }
 
     private func openTopic(_ route: L03Official) {
@@ -240,8 +237,11 @@ struct OfficialRoutePage: View {
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
     @State private var isLive = false
+    @State private var liveSeq = 0
     /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
     @State private var liveLine = false
+    /// The live route as the walk draws it: its located stops and the line through them.
+    @State private var liveWalk: L03WalkRoute?
 
     /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
     private var shown: String { mode ?? (L03Wire.data != nil && !isLive ? "loading" : state) }
@@ -288,23 +288,27 @@ struct OfficialRoutePage: View {
                     L03Skeleton(rows: 2, kind: .routeCards)
                 }
             } else if shown == "error" {
-                VStack(spacing: 0) {
-                    head
-                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
-                        mode = "loading"
-                        Task {
-                            if L03Wire.data != nil {
-                                await loadLive()
-                            } else {
-                                try? await Task.sleep(for: .milliseconds(700))
-                                mode = "normal"
+                L03StatePage {
+                    VStack(spacing: 0) {
+                        head
+                        L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), detail: L03Text.network.text(lang), actionTitle: L03Text.retry.text(lang), icon: false, pill: true) {
+                            mode = "loading"
+                            Task {
+                                if L03Wire.data != nil {
+                                    await loadLive()
+                                } else {
+                                    try? await Task.sleep(for: .milliseconds(700))
+                                    mode = "normal"
+                                }
                             }
                         }
                     }
                 }
             } else if shown == "notfound" {
-                // roam.js 418 `xcxArt`: the empty drawing and one line, no action (the system back leaves).
-                CheinEmptyArt(L03Text.gone.text(lang))
+                // roam.js 418 `xcxArt` with the R4 page's way on: 看看其他线路.
+                L03StatePage {
+                    CheinEmptyArt(L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) { others() }
+                }
             } else {
                 detail
             }
@@ -357,17 +361,23 @@ struct OfficialRoutePage: View {
             mode = "notfound"
             return
         }
+        liveSeq += 1
+        let seq = liveSeq
         mode = "loading"
         let result: CheinLoad<L03LiveRouteDetail> = await data.officialRoute(id: id)
+        // Back on the page before the cut-off read ended: only the newer read may answer.
+        guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            mode = L03CutRead.mode(left: Task.isCancelled)
         case .loaded(let detail):
             route = L03Wire.official(detail)
             var stops: [Int: L03LiveStop] = [:]
             for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
             liveStops = stops
-            liveLine = L03WalkRoute(detail: detail).drawsLine
+            let walk = L03WalkRoute(detail: detail)
+            liveWalk = walk
+            liveLine = walk.drawsLine
             isLive = true
             mode = detail.stops.isEmpty ? "no-nodes" : "normal"
         case .empty:
@@ -375,6 +385,11 @@ struct OfficialRoutePage: View {
         case .failed:
             mode = "error"
         }
+    }
+
+    /// 看看其他线路: back to the list this page came from; opened by a link, the list itself.
+    private func others() {
+        if isRoot { chrome.go(CheinLink.to("official-routes")) } else { chrome.pop() }
     }
 
     private var alongButton: some View {
@@ -393,7 +408,7 @@ struct OfficialRoutePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    L03R4Kick(text: L03OfficialFixture.kicker.text(lang) + route.city.text(lang))
+                    L03R4Kick(text: L03OfficialFixture.kickerLine(route.city.text(lang), lang))
                     // `.r4-moment`: the 32 pt serif at 900, as roam-record's title (`CheinPlayMoment`), pictures 27.
                     Text(route.name.text(lang))
                         .font(.cheinSerif(32, relativeTo: .largeTitle))
@@ -404,25 +419,14 @@ struct OfficialRoutePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 6)
-                // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
-                // Live: the sample lit districts and the sample route line are not this route's; the map stays plain.
-                L03Map(
-                    lit: isLive ? [] : L03Data.litLive,
-                    showRoute: !isLive,
-                    routeProgress: 0,
-                    pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
-                    viewport: L03Viewport(
-                        x: L03Data.routeViewport.x,
-                        y: L03Data.routeViewport.y,
-                        w: L03Data.routeViewport.w,
-                        h: L03Data.routeViewport.h
-                    ),
-                    onPin: { present(.pin($0.id)) }
-                )
-                .frame(height: 180)
-                .clipShape(CheinRadius.continuous(22))
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 18)
+                // `.r4-map.sm`: 180 high, 20 corner; route drawn but not walked.
+                // Live: the street map with this route's own stops; without two located ones the drawing stays plain (the
+                // sample lit districts and the sample line are not this route's).
+                routeMap
+                    .frame(height: 180)
+                    .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 18)
                 L03R4Stats(items: stats)
                     .padding(.top, 22)
                 if nodes.isEmpty {
@@ -441,6 +445,28 @@ struct OfficialRoutePage: View {
         }
     }
 
+    @ViewBuilder private var routeMap: some View {
+        if isLive, let liveWalk, liveWalk.drawsLine {
+            L03RouteStopsMap(route: liveWalk)
+        } else {
+            L03Map(
+                lit: isLive ? [] : L03Data.litLive,
+                // The drawing's street names are Shanghai's; a live route can be in any city.
+                showLabels: !isLive,
+                showRoute: !isLive,
+                routeProgress: 0,
+                pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
+                viewport: L03Viewport(
+                    x: L03Data.routeViewport.x,
+                    y: L03Data.routeViewport.y,
+                    w: L03Data.routeViewport.w,
+                    h: L03Data.routeViewport.h
+                ),
+                onPin: { present(.pin($0.id)) }
+            )
+        }
+    }
+
     private var stats: [L03R4Stat] {
         let km = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
         var items: [L03R4Stat] = []
@@ -448,7 +474,8 @@ struct OfficialRoutePage: View {
         if route.mins > 0 {
             items.append(L03R4Stat(value: "\(route.mins / 60):" + String(format: "%02d", route.mins % 60), label: L03OfficialFixture.duration.text(lang)))
         }
-        if !nodes.isEmpty { items.append(L03R4Stat(value: "\(nodes.count)", label: L03OfficialFixture.stops.text(lang))) }
+        // `nodes.length || '—'`: the column stays, so the figures keep their thirds.
+        items.append(L03R4Stat(value: nodes.isEmpty ? "—" : "\(nodes.count)", label: L03OfficialFixture.stops.text(lang)))
         return items
     }
 
@@ -456,7 +483,7 @@ struct OfficialRoutePage: View {
         let row = L03R4Row(
             lead: .seal(String(stop.name.zh.prefix(1)), .todo),
             title: stop.name.text(lang),
-            subtitle: stop.address.text(lang),
+            subtitle: stop.address.text(lang).isEmpty ? nil : stop.address.text(lang),
             value: stop.stay > 0 ? L03Data.stay(stop.stay, lang) : nil,
             chevron: stop.located,
             divider: divider
@@ -537,14 +564,21 @@ enum L03OfficialAlong {
 enum L03OfficialFixture {
     static let cityRoutes = CheinCopy(zh: "城市线路", en: "City routes")
     static let moreTopics = CheinCopy(zh: "更多主题", en: "More themes")
-    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Theme")
+    static let topicWord = CheinCopy(zh: "主题", en: "Theme")
+    /// 上海 · 主题; a topic without a city is only 主题.
+    static func topicLine(_ city: String, _ lang: CheinLang) -> String {
+        city.isEmpty ? topicWord.text(lang) : city + " · " + topicWord.text(lang)
+    }
     static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
     /// F10: live has no city/tree counts for the xmas hunt, so the stamp names the event instead.
     static let xmasLiveLine = CheinCopy(zh: "节日活动", en: "Holiday event")
     static let stops = CheinCopy(zh: "站点", en: "Stops")
     static let otherRoutes = CheinCopy(zh: "看看其他线路", en: "See other routes")
     static let noStops = CheinCopy(zh: "这条线路还没有站点", en: "This route has no stops yet")
-    static let kicker = CheinCopy(zh: "官方线路 · ", en: "Official route · ")
+    static let kicker = CheinCopy(zh: "官方线路", en: "Official route")
+    static func kickerLine(_ city: String, _ lang: CheinLang) -> String {
+        city.isEmpty ? kicker.text(lang) : kicker.text(lang) + " · " + city
+    }
     static let distance = CheinCopy(zh: "距离", en: "Distance")
     static let duration = CheinCopy(zh: "时长", en: "Duration")
     static let navigateTo = CheinCopy(zh: "导航到", en: "Directions to ")
@@ -569,9 +603,11 @@ enum L03OfficialFixture {
 
 /// Prototype `.§orl:active` / `.§node.loc:active`: scale .97 on the spring press curve.
 fileprivate struct L03OfficialPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }

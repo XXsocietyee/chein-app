@@ -103,7 +103,7 @@ class DeadEndsFrame28(unittest.TestCase):
         live = between(promo, 'private func liveBody(', 'private var blockedBody: some View {')
         self.assertIn('if link.active, let shareLink = link.shareLink {', live)
         self.assertIn('sharing = (title, shareLink)', live)
-        self.assertIn('L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }', promo)
+        self.assertIn('L05ShareSheet(name: sharing.title, link: sharing.link) { said($0) }', promo)
         # Without a link of its own the 有效 row has no arrow and no tap.
         state_only = between(live, '} else if link.active {', '} else {')
         self.assertNotIn('chevron', state_only)
@@ -140,6 +140,16 @@ class DeadEndsFrame28(unittest.TestCase):
             source = read(path)
             head = between(source, page, 'var body: some View {')
             self.assertIn('_live = State(initialValue: L01Live.firstFrame(state))', head, path)
+
+    def test_shop_number_code_offers_the_search(self):
+        landing = between(read('App/NativeEntryLandingView.swift'), 'case .publicMerchant(.legacyMerchantRowID):', 'case .content(let target):')
+        page = between(read('App/MPReviewedPageScreen.swift'), 'case "pages/merchant/profile/index":', 'case "pages/merchant/ledger/index":')
+        for source in (landing, page):
+            self.assertIn('ShopNumberCodeView(session: session)', source)
+        self.assertIn('searchShop: { open("search") }', read('App/NativeNavigationCompletionViews.swift'))
+        view = between(read('App/NativeNavigationCompletionViews.swift'), 'struct NativeRouteErrorView', '.navigationTitle(')
+        self.assertIn('if let searchShop {', view)
+        self.assertIn('Button("homeFeed.title", action: goHome)', view)
 
 
 if __name__ == '__main__':

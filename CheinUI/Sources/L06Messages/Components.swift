@@ -140,6 +140,19 @@ struct L06IconButton: View {
     }
 }
 
+extension View {
+    /// QA-509: a `TextField` takes a tap on its line of text only. The space around it in its pill opens the keyboard
+    /// too. It lies behind the field, so the field keeps its own taps (caret, selection) and buttons keep theirs.
+    func l06FieldTap(_ focused: FocusState<Bool>.Binding) -> some View {
+        background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { focused.wrappedValue = true }
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct L06PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -337,6 +350,7 @@ struct L06Avatar: View {
     let id: String
     var systemImage: String?
     var size: CGFloat = CheinHit.minimum
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         ZStack {
@@ -356,7 +370,8 @@ struct L06Avatar: View {
         .frame(width: size, height: size)
         // The circle keeps its size, so its letter stops growing before the edge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityLabel(Text(L06People.name(id).zh))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L06People.name(id).text(lang)))
     }
 }
 
