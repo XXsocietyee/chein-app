@@ -709,8 +709,16 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         // QA-260: the record reads the same settled counts the finish recap shows.
         if let tiles = fact.result?.newTiles { fields["newTiles"] = tiles }
         if let pois = fact.result?.newPois { fields["newPois"] = pois }
-        let archived = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
-        try history.prependSettled(archived, fact: fact)
+        var archived = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
+        // The same points `finish` sends (`track`, read back by `api/roam/passport/record`), so the record keeps its route
+        // on this phone too. A route that cannot be stored never holds the settlement back.
+        var routed: RoamHistoryRecord?
+        if track.count > 1 {
+            fields["track"] = track.map { ["lat": $0.lat, "lng": $0.lng] }
+            routed = try? JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        if let routed, (try? history.prependSettled(routed, fact: fact)) != nil { archived = routed }
+        else { try history.prependSettled(archived, fact: fact) }
         try journal.clear(scope: record.scope)
         completedHistory = .init(timestamp: archived.ts, serverSessionID: id)
         forgetUploadFailure()

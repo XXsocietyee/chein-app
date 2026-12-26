@@ -1347,12 +1347,14 @@ private final class LiveTransport: HTTPTransport {
     enum Failure { case history, clear }
     var bytes: [String: Data] = [:]
     var failure: Failure?
+    var refusesTracks = false
     var onArchiveWrite: (() -> Void)?
     func read(key: String) throws -> Data? { bytes[key] }
     func write(_ data: Data, key: String) throws {
         let history = key.hasPrefix("roam-history-v1-")
         let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let clear = key.hasPrefix("roam-live-v1-") && (fields?["record"] == nil || fields?["record"] is NSNull)
+        if refusesTracks, history, String(decoding: data, as: UTF8.self).contains("\"lat\"") { throw APIError.notConfigured }
         if (failure == .history && history) || (failure == .clear && clear) { throw APIError.notConfigured }
         bytes[key] = data
         if history || clear { onArchiveWrite?() }
@@ -1396,7 +1398,7 @@ private final class LiveTransport: HTTPTransport {
         await owner.pulse()
         let points = try XCTUnwrap(owner.currentRouteTrack); XCTAssertEqual(points.count, 2); return points
     }
-    func testOnlyFullyArchivedFinishPublishesExactMemoryWithoutPersistingTrackOrExtraWork() async throws {
+    func testOnlyFullyArchivedFinishPublishesExactMemoryAndKeepsItsTrackOnlyInTheHistory() async throws {
         let (owner, service, location, storage, scope) = try fixture()
         XCTAssertNil(owner.finishedRouteTrack)
         let points = try await walk(owner, location); XCTAssertNil(owner.finishedRouteTrack)
@@ -1411,7 +1413,7 @@ private final class LiveTransport: HTTPTransport {
             RoamPlayerExtrasService.TileRecord(tile: $0.tile, collectedAt: $0.collectedAt)
         }))
         XCTAssertNil(try RoamLiveJournal(storage: storage).read(scope: scope))
-        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, [])
+        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, points)
         let bytes = storage.bytes, fixes = location.calls, reads = service.base.reads, reveals = service.base.reveals
         for _ in 0..<3 { XCTAssertEqual(owner.finishedRouteTrack, points) }
         XCTAssertEqual(bytes, storage.bytes); XCTAssertEqual(fixes, location.calls)
@@ -1421,6 +1423,12 @@ private final class LiveTransport: HTTPTransport {
             XCTAssertNil(fields["finishedRoute"]); XCTAssertNil((fields["record"] as? [String: Any])?["track"])
             XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("collectedAt"))
         }
+    }
+    func testARouteThatCannotBeStoredDoesNotHoldTheSettlementBack() async throws {
+        let (owner, _, location, storage, _) = try fixture(); _ = try await walk(owner, location)
+        storage.refusesTracks = true; await owner.finish()
+        XCTAssertEqual(owner.phase, .finished); XCTAssertNil(owner.error)
+        XCTAssertEqual(try owner.makeFinishedHistoryReader().history().first?.track, [])
     }
     func testBothArchiveFailuresKeepRouteUnavailableAndRecoveryDoesNotRedispatchFinish() async throws {
         for failure in [FinishedRouteStorage.Failure.history, .clear] {
