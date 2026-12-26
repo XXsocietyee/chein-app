@@ -27,6 +27,12 @@ private func route(_ topicID: String?) -> L05Route {
     #expect(L05XmasWays.topic(route("7&x=1")) == nil)
 }
 
+/// The system bar of a pushed page is in the safe area already: it is not counted a second time.
+@MainActor @Test func theHuntStartsRightUnderTheBar() {
+    #expect(L05XmsNav.ownBar(systemBack: true) == 0)
+    #expect(L05XmsNav.ownBar(systemBack: false) == CheinSpace.hit)
+}
+
 /// The samples carry no topic, so a preview can never open a real one.
 @Test func theSampleRoutesNameNoTopic() {
     for city in L05Xmas.cities {

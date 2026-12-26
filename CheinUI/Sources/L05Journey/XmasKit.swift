@@ -227,6 +227,18 @@ struct L05XmsNav: View {
     let top: CGFloat
     var back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.l05) private var l05
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
+
+    /// Height of the lane's own bar under the safe area. On a pushed page the system bar is already part of the safe
+    /// area: counted again, the page started 44 pt too low.
+    static func ownBar(systemBack: Bool) -> CGFloat { systemBack ? 0 : CheinSpace.hit }
+
+    /// Top of the 44 pt title row: under the status bar, inside the system bar where there is one.
+    private var rowTop: CGFloat {
+        let own = Self.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+        return max(0, top + own - CheinSpace.hit)
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -254,7 +266,7 @@ struct L05XmsNav: View {
                 )
                 .opacity(past ? 1 : 0)
             }
-            .frame(height: top + CheinSpace.hit + CheinSpace.sectionTop)
+            .frame(height: rowTop + CheinSpace.hit + CheinSpace.sectionTop)
             .allowsHitTesting(false)
             ZStack {
                 L05Text(copy: title, style: .body, weight: .semibold, align: .center)
@@ -269,7 +281,7 @@ struct L05XmsNav: View {
             }
             .padding(.horizontal, CheinRadius.xs)
             .frame(minHeight: CheinSpace.hit)
-            .padding(.top, top)
+            .padding(.top, rowTop)
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .animation(reduce ? nil : CheinMotion.glass, value: past)

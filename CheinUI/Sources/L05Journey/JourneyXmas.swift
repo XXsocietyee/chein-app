@@ -9,6 +9,7 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
@@ -27,6 +28,9 @@ struct JourneyXmasPage: View {
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + CheinRadius.xs / 4 }
     /// `.nav.clear` turns `hero-past` once the page scrolls 200 pt.
     private var past: Bool { offset < -L05XmsGap.heroPast }
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -53,7 +57,7 @@ struct JourneyXmasPage: View {
                                 content
                             }
                         }
-                        .padding(.top, top + CheinSpace.hit)
+                        .padding(.top, top + ownBar)
                     }
                     .background(
                         GeometryReader { proxy in
@@ -270,6 +274,7 @@ private var l05XmasSampleLit: Int { CheinData.samplesAllowed ? 2 : 0 }
 struct JourneyXmasCityPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -310,6 +315,10 @@ struct JourneyXmasCityPage: View {
     private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(max(routeIndex, 0), max(city.routes.count - 1, 0))] }
+
+    private var ownBar: CGFloat {
+        L05XmsNav.ownBar(systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage))
+    }
 
     private var navCopy: CheinCopy {
         CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
@@ -429,7 +438,7 @@ struct JourneyXmasCityPage: View {
                     routeCount: reading ? 0 : min(city.routes.count, 4),
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
-                    topInset: top + CheinSpace.hit,
+                    topInset: top + ownBar,
                     // The pane now runs to the screen's bottom edge and its measured height holds the home-indicator inset.
                     bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2,
                     pick: pick
