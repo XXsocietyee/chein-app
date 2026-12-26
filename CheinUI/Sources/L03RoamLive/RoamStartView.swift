@@ -63,7 +63,7 @@ struct RoamStartPage: View {
         }
         .onChange(of: scenePhase) { _, phase in
             // Back from Settings: the permission may have changed there, and this page has not appeared again.
-            guard phase == .active, liveChoices != nil, let data = L03Wire.data, data.isSignedIn else { return }
+            guard phase == .active, liveChoices != nil, mode != "loading", let data = L03Wire.data, data.isSignedIn else { return }
             showWalk(data)
         }
         .task {
@@ -77,6 +77,8 @@ struct RoamStartPage: View {
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
         guard data.isSignedIn else {
+            // Read again when this page is back from 登录.
+            liveStarted = false
             mode = "signed-out"
             return
         }

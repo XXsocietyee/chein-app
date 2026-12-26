@@ -41,6 +41,49 @@ class WalkRecorder(unittest.TestCase):
         card = part(page, "private var pausedCard", "private func waitCard")
         self.assertLess(card.index("if !snap.endRequested {"), card.index("L03Text.resume"))
 
+    def test_a_refused_location_is_named(self):
+        issue = part(self.walk, "private func issue(_ owner", "private static func issue(_ error")
+        self.assertIn("if access == .denied || access == .restricted { return .locationOff }", issue)
+        self.assertIn("if owner.phase == .paused, pausedWithoutFault { return .none }", issue)
+        page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
+        self.assertIn("openLocationSettings()", part(page, "private var deniedCard", "private var consentCard"))
+        self.assertIn("notice == .locationOff", part(page, "private var banners", "// MARK: phase panel"))
+
+    def test_the_card_scrolls_at_the_largest_text(self):
+        page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
+        walk = part(page, "private var walkMap", "private var largePanel")
+        self.assertLess(walk.index("if typeSize.isAccessibilitySize {"), walk.index("ScrollView { largePanel }"))
+
+
+class StartAndMap(unittest.TestCase):
+    def test_the_permission_is_read_again_after_settings(self):
+        for name in ("RoamStartView.swift", "RoamMapView.swift"):
+            page = read("CheinUI/Sources/L03RoamLive/" + name)
+            self.assertIn(".onChange(of: scenePhase)", page, name)
+            self.assertIn("if located || data.locationAllowed { mode = \"normal\" }", page, name)
+
+    def test_start_page_reads_again_after_sign_in(self):
+        page = read("CheinUI/Sources/L03RoamLive/RoamStartView.swift")
+        guest = part(page, "guard data.isSignedIn else {", 'mode = "signed-out"')
+        self.assertIn("liveStarted = false", guest)
+
+    def test_failed_reads_are_not_empty_lists(self):
+        page = read("CheinUI/Sources/L03RoamLive/RoamMapView.swift")
+        load = part(page, "private func loadLive()", "private var navBar")
+        self.assertLess(load.index("guard !Task.isCancelled else {"), load.index("routesFailed ="))
+        # Its line promises saved content; the live page keeps none.
+        self.assertNotIn('mode = "offline"', load)
+        self.assertEqual(page.count("liveFailedRow(L03"), 2)
+        self.assertIn("if routesFailed {", read("CheinUI/Sources/L03RoamLive/RoamStartView.swift"))
+
+
+class RoamTab(unittest.TestCase):
+    def test_retry_and_passport_show_the_read(self):
+        page = read("CheinUI/Sources/L01Frame/L01Roam.swift")
+        error = part(page, "private var peekError", "private func peekNote")
+        self.assertLess(error.index("live = .loading"), error.index("reloads += 1"))
+        self.assertIn('shown == "passport-loading" || (live != nil && shown == "loading")', page)
+
 
 if __name__ == "__main__":
     unittest.main()
