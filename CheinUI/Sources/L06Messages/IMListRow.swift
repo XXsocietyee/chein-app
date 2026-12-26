@@ -103,7 +103,7 @@ struct L06IMListRow: View {
         if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Muted").text(lang)) }
         if let invite = item.invite { parts.append(invite.status.text(lang)) }
         if let delivery = L06UnservedGate.delivery(item.delivery) { parts.append(delivery.label.text(lang)) }
-        return parts.joined(separator: "，")
+        return parts.joined(separator: lang == .zh ? "，" : ", ")
     }
 
     // MARK: swipe actions
