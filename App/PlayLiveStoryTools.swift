@@ -17,6 +17,9 @@ import QuestifyCore
     @ObservationIgnored private(set) var rewards: JourneyNarrativeCoordinator?
     private(set) var hasRewards = false
     private(set) var hasTasks = false
+    /// The run (`route.sessionID`) these answers belong to. 再玩一次, here or on another phone, starts another one.
+    @ObservationIgnored private var runID: Int?
+    @ObservationIgnored private var tasksOutdated = false
 
     /// The server has answered with this player's game, or a command of an earlier visit still waits for its result.
     var hasPlayerGame: Bool {
@@ -27,29 +30,47 @@ import QuestifyCore
     /// Once per read of the play, as `PlayLiveToolsRun.look`: asks only for what has not answered yet, with the reads
     /// the hosted pages make themselves.
     func look(session: AppSession, scope: PlaySessionScope, topicID: Int?) {
+        let run = session.playExperience(for: scope)?.snapshot?.route?.sessionID
+        // Another run: everything is asked again, and its answers replace those of the earlier run.
+        let another = Self.isAnotherRun(run, after: runID)
+        if let run { runID = run }
+        if another { tasksOutdated = true }
         player = session.playPlayer(scope: scope)
-        if let player, player.projection == nil, player.phase != "loading" { Task { await player.load() } }
+        if let player, another || player.projection == nil, player.phase != "loading" { Task { await player.load() } }
         casebook = session.journeyNarrative(scope: scope, topicID: topicID, query: .casebook)
-        if let casebook, !hasCasebook {
+        if let casebook, another || !hasCasebook {
             Task {
                 await casebook.load()
-                if Self.hasContent(casebook.document) { hasCasebook = true }
+                let has = Self.hasContent(casebook.document)
+                if has != hasCasebook, has || another { hasCasebook = has }
             }
         }
         rewards = session.journeyNarrative(scope: scope, topicID: topicID, query: .backpack)
-        if let rewards, !hasRewards {
+        if let rewards, another || !hasRewards {
             Task {
                 await rewards.load()
-                if Self.hasContent(rewards.document) { hasRewards = true }
+                let has = Self.hasContent(rewards.document)
+                if has != hasRewards, has || another { hasRewards = has }
             }
         }
     }
 
+    /// A read without a run id says nothing about the run.
+    static func isAnotherRun(_ run: Int?, after known: Int?) -> Bool {
+        guard let run, let known else { return false }
+        return run != known
+    }
+
     /// The theme state the 任务 tab reads itself, asked until it holds a task. A team's tasks belong to the team backpack.
     func lookTasks(hasThemeRun: Bool, gap: PlayRuntimeGapProduction?) async {
-        guard hasThemeRun, !hasTasks, let raw = await gap?.themeState(), raw["scope"].text != "TEAM" else { return }
-        let state = PlayThemeGameplayCoordinator(rawView: raw)
-        if !state.actionRows.isEmpty || !state.plans.isEmpty || state.challenge.awaitingChallenge { hasTasks = true }
+        guard hasThemeRun, !hasTasks || tasksOutdated, let raw = await gap?.themeState() else { return }
+        tasksOutdated = false
+        var has = false
+        if raw["scope"].text != "TEAM" {
+            let state = PlayThemeGameplayCoordinator(rawView: raw)
+            has = !state.actionRows.isEmpty || !state.plans.isEmpty || state.challenge.awaitingChallenge
+        }
+        if has != hasTasks { hasTasks = has }
     }
 
     /// What `JourneyNarrativeView` draws for a casebook or for the rewards; without any its page would be one empty line.

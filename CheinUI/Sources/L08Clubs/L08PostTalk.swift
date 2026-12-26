@@ -107,13 +107,15 @@ public protocol L08PostTalkData: AnyObject {
 
     /// The post's comments (the server's one page). `.empty` = none yet.
     func comments(clubID: String, postID: String) async -> CheinLoad<[L08TalkComment]>
-    func sendComment(clubID: String, postID: String, text: String) async -> L08TalkWrite
+    /// `again`: the last send was not confirmed, the comments were read again, and the person chose to send once more.
+    func sendComment(clubID: String, postID: String, text: String, again: Bool) async -> L08TalkWrite
     func deleteComment(clubID: String, postID: String, commentID: String) async -> L08TalkWrite
     /// The viewer's joined plays a post may link to. `.empty` = none.
     func postThemes() async -> CheinLoad<[L08TalkTheme]>
     /// Uploads one picked picture (any image data) for a post in this club.
     func uploadPicture(clubID: String, image: Data) async -> L08TalkPicture
-    func publishPost(clubID: String, draft: L08TalkDraft) async -> L08TalkWrite
+    /// `again`: as for `sendComment`.
+    func publishPost(clubID: String, draft: L08TalkDraft, again: Bool) async -> L08TalkWrite
 }
 
 // MARK: - Rules
@@ -164,7 +166,7 @@ enum L08PostTalkRules {
         case .done: return CheinCopy(zh: "已发送", en: "Sent")
         case .signedOut: return CheinCopy(zh: "请先登录", en: "Please sign in first")
         case .refused: return CheinCopy(zh: "评论未通过，请修改后再试", en: "Comment not accepted. Edit it and try again.")
-        case .unconfirmed: return CheinCopy(zh: "未确认是否发出，已重新读取评论", en: "Not confirmed. Comments reloaded.")
+        case .unconfirmed: return CheinCopy(zh: "上次发送未确认，请先查看评论", en: "Last send not confirmed. Check the comments first.")
         case .notSent: return CheinCopy(zh: "暂时无法发送，请稍后再试", en: "Can't send right now. Try again later.")
         }
     }
@@ -184,7 +186,7 @@ enum L08PostTalkRules {
         case .done: return CheinCopy(zh: "已发布", en: "Posted")
         case .signedOut: return CheinCopy(zh: "请先登录", en: "Please sign in first")
         case .refused: return CheinCopy(zh: "帖文未通过，请修改后再试", en: "Post not accepted. Edit it and try again.")
-        case .unconfirmed: return CheinCopy(zh: "未确认是否发布，已重新读取帖文", en: "Not confirmed. Posts reloaded.")
+        case .unconfirmed: return CheinCopy(zh: "上次发布未确认，请先查看帖文", en: "Last post not confirmed. Check the posts first.")
         case .notSent: return CheinCopy(zh: "暂时无法发布，请稍后再试", en: "Can't post right now. Try again later.")
         }
     }
@@ -251,6 +253,10 @@ final class L08PostTalkModel: ObservableObject {
     @Published private(set) var threads: [String: CheinLoad<[L08TalkComment]>] = [:]
     @Published var drafts: [String: String] = [:]
     @Published private(set) var gate = L08TalkGate()
+    /// Posts whose last comment was not confirmed: the next send asks first.
+    @Published private(set) var unconfirmed: Set<String> = []
+    /// The post the 再次发送 question is open for.
+    @Published var asksAgain: String?
     /// The scope and club the threads were read for; another one clears them.
     private var boundScope: String?
     private var boundClub: String?
@@ -265,6 +271,8 @@ final class L08PostTalkModel: ObservableObject {
             threads = [:]
             drafts = [:]
             gate = L08TalkGate()
+            unconfirmed = []
+            asksAgain = nil
             boundScope = scope
             boundClub = clubID
         }
@@ -302,19 +310,25 @@ final class L08PostTalkModel: ObservableObject {
     func deleting(_ commentID: String) -> Bool { gate.busy("delete-" + commentID) }
 
     /// Sends the draft once. The draft stays until the server confirms it.
-    func send(clubID: String, postID: String, say: @escaping (CheinCopy) -> Void, signIn: @escaping () -> Void) {
+    /// After an unconfirmed send the next one asks first; `again` is the person's yes.
+    func send(clubID: String, postID: String, again: Bool = false, say: @escaping (CheinCopy) -> Void, signIn: @escaping () -> Void) {
         bind(clubID: clubID)
         guard let data else { return }
         guard data.talkSignedIn else { return signIn() }
         let text: String = L08PostTalkRules.trimmed(drafts[postID] ?? "")
         if let problem: CheinCopy = L08PostTalkRules.commentProblem(text) { return say(problem) }
+        if unconfirmed.contains(postID), !again {
+            asksAgain = postID
+            return
+        }
         let key: String = "send-" + postID
         guard let ticket: L08TalkTicket = gate.begin(key, scope: data.talkScope, clubID: clubID) else { return }
         Task { @MainActor in
-            let result: L08TalkWrite = await data.sendComment(clubID: clubID, postID: postID, text: text)
+            let result: L08TalkWrite = await data.sendComment(clubID: clubID, postID: postID, text: text, again: again)
             guard L08TalkGate.current(ticket, scope: data.talkScope, clubID: self.boundClub ?? ""),
                   self.boundScope == ticket.scope else { return }
             self.gate.end(key)
+            if result == .unconfirmed { self.unconfirmed.insert(postID) } else if result == .done { self.unconfirmed.remove(postID) }
             switch result {
             case .done:
                 if L08PostTalkRules.trimmed(self.drafts[postID] ?? "") == text { self.drafts[postID] = "" }
@@ -376,6 +390,18 @@ struct L08PostTalkComments: View {
             writer
         }
         .onAppear { model.load(clubID: clubID, postID: postID) }
+        .confirmationDialog(CheinCopy(zh: "再次发送？", en: "Send again?").text(lang), isPresented: asksAgain, titleVisibility: .visible) {
+            Button(CheinCopy(zh: "再次发送", en: "Send again").text(lang)) {
+                model.send(clubID: clubID, postID: postID, again: true, say: say, signIn: signIn)
+            }
+            Button(L08Strings.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(CheinCopy(zh: "上一条可能已发出，再次发送可能重复。", en: "The last one may already be there. Sending again may post it twice.").text(lang))
+        }
+    }
+
+    private var asksAgain: Binding<Bool> {
+        Binding<Bool>(get: { model.asksAgain == postID }, set: { (open: Bool) in if !open, model.asksAgain == postID { model.asksAgain = nil } })
     }
 
     @ViewBuilder private var thread: some View {
@@ -534,6 +560,9 @@ final class L08PostComposeModel: ObservableObject {
     /// Our own short text for the last refusal (red under the editor).
     @Published var problem: CheinCopy?
     @Published private(set) var posted = 0
+    /// The last 发布 was not confirmed: the next one asks first.
+    @Published private(set) var unconfirmed = false
+    @Published var asksAgain = false
 
     let clubID: String
     private var scope: String?
@@ -634,7 +663,8 @@ final class L08PostComposeModel: ObservableObject {
     }
 
     /// Publishes once; the sheet closes only after the server confirmed it.
-    func publish(done: @escaping () -> Void, reload: @escaping () -> Void, signIn: @escaping () -> Void) {
+    /// After an unconfirmed answer the next one asks first; `again` is the person's yes.
+    func publish(again: Bool = false, done: @escaping () -> Void, reload: @escaping () -> Void, signIn: @escaping () -> Void) {
         guard !sending, let data else { return }
         guard data.talkSignedIn else { return signIn() }
         if let problem: CheinCopy = L08PostTalkRules.postProblem(text: text, pictures: readyPictures.count, uploading: busyPictures) {
@@ -645,6 +675,10 @@ final class L08PostComposeModel: ObservableObject {
             problem = CheinCopy(zh: "请先移除上传失败的图片", en: "Remove the pictures that failed first")
             return
         }
+        if unconfirmed, !again {
+            asksAgain = true
+            return
+        }
         let draft = L08TalkDraft(text: L08PostTalkRules.trimmed(text), pictures: readyPictures,
                                  theme: data.themesOpen ? theme : nil)
         let captured: String? = scope
@@ -652,9 +686,10 @@ final class L08PostComposeModel: ObservableObject {
         sending = true
         problem = nil
         Task { @MainActor in
-            let result: L08TalkWrite = await data.publishPost(clubID: club, draft: draft)
+            let result: L08TalkWrite = await data.publishPost(clubID: club, draft: draft, again: again)
             self.sending = false
             guard self.stillCurrent(captured) else { return }
+            if result == .unconfirmed { self.unconfirmed = true } else if result == .done { self.unconfirmed = false }
             switch result {
             case .done:
                 self.posted += 1
@@ -728,7 +763,7 @@ struct L08PostComposeSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        model.publish(done: { posted(); close() }, reload: reload, signIn: signIn)
+                        publish()
                     } label: {
                         Group {
                             if model.sending {
@@ -747,6 +782,12 @@ struct L08PostComposeSheet: View {
         .tint(CheinPaper.ink)
         .interactiveDismissDisabled(model.dirty || model.sending)
         .onAppear { model.open() }
+        .confirmationDialog(CheinCopy(zh: "再次发布？", en: "Post again?").text(lang), isPresented: $model.asksAgain, titleVisibility: .visible) {
+            Button(CheinCopy(zh: "再次发布", en: "Post again").text(lang)) { publish(again: true) }
+            Button(L08Strings.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(CheinCopy(zh: "上一条可能已发布，再次发布可能重复。", en: "The last one may already be there. Posting again may post it twice.").text(lang))
+        }
         .confirmationDialog(CheinCopy(zh: "放弃这条帖文？", en: "Discard this post?").text(lang), isPresented: $asksClose,
                             titleVisibility: .visible) {
             Button(CheinCopy(zh: "放弃", en: "Discard").text(lang), role: .destructive) { close() }
@@ -754,6 +795,10 @@ struct L08PostComposeSheet: View {
         } message: {
             Text(CheinCopy(zh: "已写的内容不会保存。", en: "What you wrote won't be saved.").text(lang))
         }
+    }
+
+    private func publish(again: Bool = false) {
+        model.publish(again: again, done: { posted(); close() }, reload: reload, signIn: signIn)
     }
 
     private func requestClose() {

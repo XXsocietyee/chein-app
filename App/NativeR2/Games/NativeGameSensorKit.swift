@@ -40,6 +40,8 @@ import SwiftUI
     @Environment(\.openURL) private var openURL
     /// MP compass `_failed`: `cyToast('方向读取失败，请重试或退出')`.
     @State private var compassReadFailureToast: String?
+    /// The compass was refused, is missing or stayed silent on this stop: 改用手动操作 is offered (HTML `play-sensor` denied).
+    @State private var handOffered = false
 
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool,
          onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest,
@@ -92,6 +94,7 @@ import SwiftUI
             }
             .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
             .onChange(of: stage.issue) { _, next in
+                if kind == .compass, let next, Self.offersHand(after: next) { handOffered = true }
                 // Compass read failure only. Ball shake, shout and quiet hold keep their own lines.
                 guard kind == .compass, (next == .missingSamples || next == .sensorUnavailable) else { return }
                 compassReadFailureToast = locale.pick("方向读取失败，请重试或退出", "Could not read the direction. Try again or leave")
@@ -114,6 +117,14 @@ import SwiftUI
             } else {
                 liveSection
             }
+            if showsHand {
+                Section {
+                    Button("playkit.compass.byHand") { onDirty(); stage.beginByHand(active: active) }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(!enabled)
+                        .accessibilityIdentifier("playkit.compass.byHand")
+                }
+            }
             if showsSkip {
                 Section {
                     Button("playkit.sensor.skip") { askSkip() }
@@ -130,6 +141,16 @@ import SwiftUI
     private var showsSkip: Bool {
         PlayKitSensorStation.offersSkip(segment) && enabled && active
             && (stage.phase == .idle || stage.phase == .interrupted)
+    }
+
+    /// Only after the compass itself failed here, never beside a working one.
+    private var showsHand: Bool {
+        kind == .compass && handOffered && active && !skipped && segment["done"].bool != true
+            && (stage.phase == .idle || stage.phase == .interrupted)
+    }
+
+    static func offersHand(after issue: PlayKitSensorError) -> Bool {
+        [.permissionDenied, .sensorUnavailable, .missingSamples].contains(issue)
     }
 
     private func askSkip() {
@@ -304,6 +325,7 @@ import SwiftUI
         let noData = stage.issue == .missingSamples || stage.issue == .sensorUnavailable
         NativeCompassHeading(stage: stage)
         NativeCompassStatus(stage: stage, noData: noData, done: segment["done"].bool == true, skipped: skipped, hint: serverText("hint"))
+        NativeCompassHandControls(stage: stage)
         NativeCompassDrift(stage: stage, noData: noData, canSkip: segment["canSkip"].bool == true, done: segment["done"].bool == true,
                            enabled: enabled && active, skip: askSkip)
         if segment["done"].bool == true, !skipped {
@@ -591,7 +613,9 @@ extension NativeGameVerdictLine {
     let report: ((Bool) -> Void)?
     func body(content: Content) -> some View {
         content.onChange(of: stage.compass.driftHint) { old, next in
-            if kind == .compass, !old, next { report?(false) }
+            guard kind == .compass, !old, next, !stage.byHand else { return }
+            stage.reportsWhileRunning()
+            report?(false)
         }
     }
 }
@@ -621,6 +645,35 @@ extension NativeGameVerdictLine {
     }
 }
 
+/// HTML `play-sensor` compass: the heading as a slider, with 往左转 / 往右转 under it. 5° a step reaches the smallest
+/// tolerance the server takes (5°).
+@MainActor private struct NativeCompassHandControls: View {
+    let stage: PlayKitSensorStageModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        if stage.byHand, stage.phase == .running {
+            let turns = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            VStack(spacing: 12) {
+                Slider(value: Binding(get: { stage.handBearing }, set: { stage.turnHand(to: $0) }), in: 0...359) {
+                    Text("playkit.compass.heading")
+                }
+                .tint(.primary)
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .accessibilityValue(Text(verbatim: "\(Int(stage.handBearing))°"))
+                .accessibilityIdentifier("playkit.compass.handSlider")
+                turns {
+                    Button("playkit.compass.turnLeft") { stage.turnHand(to: stage.handBearing - 5) }
+                        .accessibilityIdentifier("playkit.compass.handLeft")
+                    Button("playkit.compass.turnRight") { stage.turnHand(to: stage.handBearing + 5) }
+                        .accessibilityIdentifier("playkit.compass.handRight")
+                }
+                .buttonStyle(.cy(.secondary))
+                .buttonRepeatBehavior(.enabled)
+            }
+        }
+    }
+}
+
 /// The low-accuracy line and, after 20 s, the drift line with 跳过此站 where the server offers it.
 @MainActor private struct NativeCompassDrift: View {
     let stage: PlayKitSensorStageModel
@@ -633,7 +686,7 @@ extension NativeGameVerdictLine {
         if stage.phase == .running, stage.compass.heading != nil, stage.compass.lowAccuracy {
             Text("playkit.compass.lowAccuracy").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
-        if stage.phase == .running, stage.compass.driftHint, !noData {
+        if stage.phase == .running, stage.compass.driftHint, !noData, !stage.byHand {
             VStack(spacing: 8) {
                 Text(LocalizedStringKey(canSkip ? "playkit.compass.drift.skip" : "playkit.compass.drift.retry"))
                     .foregroundStyle(.secondary)

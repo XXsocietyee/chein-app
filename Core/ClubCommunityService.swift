@@ -315,6 +315,25 @@ public final class ClubCommunityCoordinator {
             outcome = .rejected
         }
     }
+    /// Writes that ask for a state (like, repost, delete), never for one more thing: sending one again cannot add a
+    /// second. After the fresh read in `evidence` such a lock ends here; every other kind stays locked.
+    public static let repeatableKinds: Set<String> = ["like", "repost", "unrepost", "delete", "deleteComment"]
+    public func releaseRepeatableLock(for evidence: ClubCommunityEvidence) throws {
+        guard let record = pendingRecord(for: evidence), Self.repeatableKinds.contains(record.operationKind) else { return }
+        try releaseUnconfirmed(record, evidence: evidence)
+    }
+    /// The server keeps no receipt for a post or comment, so a lost answer would lock this account out for good. Only a
+    /// person who was shown the list again and chose to send once more ends it; never a list read or a content match.
+    public func releaseAfterPersonConfirmed(for evidence: ClubCommunityEvidence) throws {
+        guard let record = pendingRecord(for: evidence) else { return }
+        try releaseUnconfirmed(record, evidence: evidence)
+    }
+    private func releaseUnconfirmed(_ record: ClubCommunityPendingRecord, evidence: ClubCommunityEvidence) throws {
+        guard outcome != .sending else { throw ClubCommunityFailure.locked }
+        try journal.releaseAfterAuthoritativeOutcome(target: record.target, resolution: .rejected(operationID: record.operationID, code: 0))
+        locks.remove(lockKey(for: evidence))
+        outcome = .idle
+    }
     /// Queries the authoritative same-request outcome for an unresolved pending operation on `evidence`.
     /// Never generates a new request ID, never re-submits the write, and never infers success from list reads.
     @discardableResult

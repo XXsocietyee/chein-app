@@ -19,6 +19,14 @@ import QuestifyCore
     /// no entry card (reading it would start the playkit session, a write), its station card still opens the fork.
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
+    private var forkOwners: [L19PlayScope: String] = [:]
+    /// Another member or another run starts with no branch read yet.
+    private func keepForks(scope: L19PlayScope, run: Int?) {
+        let owner = "\(l19AccountKey ?? "")#\(run ?? 0)"
+        guard forkOwners[scope] != owner else { return }
+        forgetForks(scope: scope)
+        forkOwners[scope] = owner
+    }
     /// The end of a run: ending, next route, post, play again (PlayLiveFinish.swift).
     let finish: PlayLiveFinish
 
@@ -75,6 +83,7 @@ import QuestifyCore
         if let runtime = session.playExperience(for: core) {
             await runtime.load()
             if let snapshot = runtime.snapshot {
+                keepForks(scope: scope, run: snapshot.route?.sessionID)
                 return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
                     .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
                     .markingLastGood(runtime.showsLastGoodRead))
@@ -259,7 +268,7 @@ import QuestifyCore
     /// command (same key, exact retry only), but the player must still read the server's words.
     private static func forkOutcome(_ advanced: PlayAdvancedCoordinator, sent: Bool) async -> L19StoryForkOutcome {
         var refusal: String?
-        if case .rejected(_, let message)? = advanced.issue { refusal = trimmed(message) ?? "" }
+        if case .rejected(_, let message)? = advanced.issue { refusal = message.flatMap { PlayerSafeMessage.display($0) } ?? "" }
         let stale = advanced.issue == .staleSession
         let outcome = L19StoryForkOutcome.settle(
             sent: sent, refusal: refusal, stale: stale,
@@ -409,7 +418,7 @@ import QuestifyCore
                 passed: Self.trimmed(node.passText) ?? "",
                 done: snapshot.isDone(node),
                 locked: snapshot.isLocked(node),
-                lockReason: Self.trimmed(snapshot.lockReason(node)),
+                lockReason: Self.trimmed(CityOrientationServerLine.lockReason(node, in: snapshot, locale: Locale(identifier: W8Text.isChinese ? "zh-Hans" : "en"))),
                 task: Self.task(task),
                 question: Self.trimmed(node.question) ?? "",
                 options: options,

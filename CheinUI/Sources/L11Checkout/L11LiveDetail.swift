@@ -120,7 +120,8 @@ struct L11LiveDetailPage: View {
     @State private var cancelOpen = false
     /// `asksCancel` opened the form already; 收起 keeps it closed.
     @State private var cancelAsked = false
-    /// QA-521: the waitlist form was opened from here; coming back reads the event again (joined, left, or signed up).
+    /// QA-521: the sign-up or waitlist form was opened from here; coming back reads the event again (joined, left, or
+    /// signed up), so a finished sign-up shows 查看报名 and the new count instead of a second 报名.
     @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
@@ -507,6 +508,7 @@ struct L11LiveDetailPage: View {
             L11Dock {
                 L11DockButton(title: signUpTitle) {
                     guard let id else { return }
+                    waitlistOpened = true
                     go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
                 }
                 .accessibilityIdentifier("activity.signup")

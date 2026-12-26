@@ -107,6 +107,9 @@ struct L13RefundPage: View {
         self.order = order
         _live = State(initialValue: state)
     }
+    /// Live: the currency of this order as the refund read states it (nil is ¥, also before the read).
+    private var currency: String? { session.data == nil ? nil : (quote?.currency ?? confirmed?.currency) }
+
     /// Samples only: live figures come from the server (`quote`, `receipt`), never from price × quantity.
     private var calc: (gross: Double, points: Int, cash: Double) { L13Fixtures.refund(order: order, qty: qty) }
 
@@ -280,7 +283,7 @@ struct L13RefundPage: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
-                    Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
+                    Text(L13Copy.paidLine(L13Money.exact(order.wechat, currency: currency), order.points).text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -331,7 +334,7 @@ struct L13RefundPage: View {
     private var backItems: [(value: String, label: String)] {
         if session.data != nil {
             guard let amount = quote?.amount else { return [] }
-            return [(value: L13Money.compact(amount), label: L13ParityCopy.toWeChat.text(lang))]
+            return [(value: L13Money.compact(amount, currency: currency), label: L13ParityCopy.toWeChat.text(lang))]
         }
         var items: [(value: String, label: String)] = [(value: L13Money.compact(calc.cash), label: L13ParityCopy.toWeChat.text(lang))]
         if calc.points > 0 {
@@ -368,7 +371,7 @@ struct L13RefundPage: View {
                             lead: .picture(path: L13Pictures.order(order.id), url: order.coverURL),
                             chevron: false
                         ) {
-                            L13ValueColumn(amount: (isFree || order.wechat <= 0) ? L13ParityCopy.free.text(lang) : L13Money.compact(order.wechat))
+                            L13ValueColumn(amount: (isFree || order.wechat <= 0) ? L13ParityCopy.free.text(lang) : L13Money.compact(order.wechat, currency: currency))
                         }
                     }
                     .buttonStyle(L13RowPressStyle())
@@ -425,7 +428,7 @@ struct L13RefundPage: View {
 
     private func ask(_ fresh: L13RefundQuote?) {
         var message = L13ParityCopy.releaseNote
-        if !isFree, let amount = fresh?.amount { message = L13Copy.refundAskAmount(L13Money.exact(amount)) }
+        if !isFree, let amount = fresh?.amount { message = L13Copy.refundAskAmount(L13Money.exact(amount, currency: fresh?.currency)) }
         session.ask(L13Dialog(
             title: isFree ? L13ParityCopy.cancelSignupAsk : L13ParityCopy.requestRefundAsk,
             message: message,
@@ -469,7 +472,7 @@ struct L13RefundPage: View {
         let arrived = receipt?.arrived == true
         let decided = arrived || receipt?.noRefund == true
         let amount: CheinCopy? = receipt?.amount.map { value in
-            let text = L13Money.exact(value)
+            let text: String = L13Money.exact(value, currency: currency)
             return CheinCopy(zh: text, en: text)
         }
         return [

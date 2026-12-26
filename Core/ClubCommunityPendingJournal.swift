@@ -83,7 +83,7 @@ public struct ClubCommunityPendingRecord: Codable, Equatable, Sendable {
 
     public static let allowedOperationKinds: Set<String> = [
         "create", "edit", "pin", "delete", "report",
-        "like", "comment", "deleteComment", "reportComment"
+        "like", "repost", "unrepost", "comment", "deleteComment", "reportComment"
     ]
 
     public let version: Int

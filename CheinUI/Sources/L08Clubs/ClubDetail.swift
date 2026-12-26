@@ -158,10 +158,12 @@ struct ClubDetailPage: View {
         go(route.page, params: route.params)
     }
 
-    /// A manager's 项目 row. The project console (`club-topic-detail`) has no live page in 1.0 and shows 链接已失效, so a
-    /// live row opens the theme page. Samples keep the console.
+    /// A manager's 项目 row: the project console (`club-topic-detail`) with the club id; L10 draws the live console where
+    /// its reader is available and the theme page otherwise. Samples keep the sample console.
     private func openProject(_ id: String) {
-        let route = L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
+        // A live manager gets the theme console (L10 opens it where its reader is live, else this same theme page).
+        let route = live != nil && role.manage ? L08ManageLive.consoleRoute(id: id, clubID: club.id)
+            : L08ManageLive.projectRoute(id: id, clubID: club.id, live: live != nil)
         go(route.page, params: route.params)
     }
 
@@ -360,6 +362,8 @@ struct ClubDetailPage: View {
     /// The theme of the project card whose 场次工具 is open.
     @State private var toolsTopic = ""
     @State private var gameTopics: Set<String>?
+    /// Live 成员与活动概况 numbers: each pull to refresh reads them again (`L08ClubNumbers.swift`).
+    @State private var numbersPull = 0
 
     private let club: L08Club
     /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
@@ -628,7 +632,7 @@ struct ClubDetailPage: View {
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
-        .l08Refreshable(onRefresh)
+        .l08Refreshable(L08ClubNumbersHook.refresh(onRefresh) { numbersPull &+= 1 })
         .onChange(of: tab) { _, next in onTab?(next) }
         .coordinateSpace(name: "club-detail")
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -2297,6 +2301,9 @@ struct ClubDetailPage: View {
                 HStack(spacing: CheinRadius.xs) {
                     if live != nil {
                         stat("\(eventRows.count)", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 \(eventRows.count) 个，打开俱乐部管理", en: "\(eventRows.count) projects, open club management")) { go("club-workbench", params: clubParams) }
+                        if let numbers = L08ClubNumbersHook.source(owner: role.owner, clubID: live?.clubID) {
+                            L08ClubNumbersCells(clubID: numbers.clubID, pull: numbersPull, data: numbers.data)
+                        }
                     } else {
                         stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: statHint(CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management"), CheinCopy(zh: "项目暂无数据，打开俱乐部管理", en: "Projects unavailable, open club management"))) { go("club-workbench", params: clubParams) }
                     }

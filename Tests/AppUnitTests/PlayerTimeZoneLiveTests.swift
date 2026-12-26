@@ -292,3 +292,24 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
     #expect(schedule.start.display(phoneTimeZone: schedule.placeZone ?? shanghai) == "2026-12-11 16:40:00 -08:00")
     #expect(ProfileOrderSchedulePresentation(try placeOrder(zone: nil)).placeZone == nil)
 }
+
+/// QA-584: 首次扫码 is drawn only for a scan the server states. The list answer has no field for a pass started
+/// with one tap, so such a pass carries no scan time (and the state rules stay as the server's fields allow).
+@Test func firstScanOnlyForAScanTheServerStates() throws {
+    func row(_ json: String) throws -> ProfileOrder { try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8)) }
+    let base = #""ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2"#
+    // Started with one tap: the server wrote no scan.
+    let tapped = try row("{\"id\":51,\(base)}")
+    #expect(L13LiveMap.firstScan(tapped, zone: shanghai) == nil)
+    // Scanned: the time on the phone's clock, and the pass is in progress, not finished.
+    let scanned = try row("{\"id\":52,\(base),\"firstSuccessfulScanAt\":\"2026-12-12 08:40:00\"}")
+    #expect(L13LiveMap.firstScan(scanned, zone: newYork) == "2026-12-11 19:40:00")
+    #expect(scanned.historyState(now: sentInTheEvening) == .inProgress)
+    // Unused pass: no scan, still usable.
+    let unused = try row("{\"id\":53,\(base),\"firstSuccessfulScanAt\":null}")
+    #expect(L13LiveMap.firstScan(unused, zone: shanghai) == nil)
+    #expect(unused.historyState(now: sentInTheEvening) == .notStarted)
+    // An old answer sends 0 for "no scan".
+    let old = try row("{\"id\":54,\(base),\"firstSuccessfulScanAt\":0}")
+    #expect(L13LiveMap.firstScan(old, zone: shanghai) == nil)
+}

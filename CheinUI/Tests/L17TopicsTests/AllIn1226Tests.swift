@@ -239,6 +239,27 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
     #expect(L17LiveCache.topicStates[laneID] == nil)
 }
 
+@MainActor @Test func soldOutSessionsLeaveFreeSelfPlayOpen() {
+    let laneID = "live-981502"
+    let free = L17LiveTopic(id: 981502, title: "外滩钟声", subtitle: "", productType: 1, price: 0, minutes: 0, stops: 3, sold: 0,
+                            rating: 0, author: "", place: "", chapters: [], soldOut: true, ended: false, signedUp: false,
+                            selfPlayPrice: 0)
+    L17Live.remember(free, detail: true)
+    // Self-play has its own server quota: the page keeps 免费开玩, not 已售罄.
+    #expect(L17LiveCache.topicStates[laneID] == nil)
+    #expect(L17Live.offersFreeSelfPlay(laneID))
+    let paid = L17LiveTopic(id: 981502, title: "外滩钟声", subtitle: "", productType: 1, price: 39, minutes: 0, stops: 3, sold: 0,
+                            rating: 0, author: "", place: "", chapters: [], soldOut: true, ended: false, signedUp: false,
+                            selfPlayPrice: 39)
+    L17Live.remember(paid, detail: true)
+    #expect(L17LiveCache.topicStates[laneID] == "sold-out")
+    let ended = L17LiveTopic(id: 981502, title: "外滩钟声", subtitle: "", productType: 1, price: 0, minutes: 0, stops: 3, sold: 0,
+                             rating: 0, author: "", place: "", chapters: [], soldOut: true, ended: true, signedUp: false,
+                             selfPlayPrice: 0)
+    L17Live.remember(ended, detail: true)
+    #expect(L17LiveCache.topicStates[laneID] == "ended")
+}
+
 @MainActor @Test func aLiveTopicShowsItsCityHoursAndOnlyChaptersWithStops() {
     let stop = L17LiveStop(name: "钟楼", address: "外滩", game: "细节观察", minutes: 10, nodeID: 77)
     let chapters: [L17LiveChapter] = [L17LiveChapter(id: 1, title: "第一章", story: "", stops: [stop]),

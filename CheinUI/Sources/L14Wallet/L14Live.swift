@@ -276,11 +276,19 @@ extension L14Session {
             total: value.total,
             invoiceNo: value.invoiceNo,
             issued: value.issuedZH.map { CheinCopy(zh: $0, en: value.issuedEN ?? $0) },
-            reason: value.reason.map { CheinCopy(zh: $0, en: $0) }
+            reason: value.reason.map { Self.l14RejectReason($0) }
         )
         invoice.title = l14Title(value.title)
         invoice.orderCount = value.orderCount
         return invoice
+    }
+
+    /// 驳回原因: the server's sentence only on the Chinese page and only when a player may read it
+    /// (`CheinSafety.serverSentence`); the English page, and any other sentence, get our own line.
+    static func l14RejectReason(_ raw: String) -> CheinCopy {
+        let own: CheinCopy = L14Copy.lineRejected
+        let sentence: String? = CheinSafety.serverSentence(raw)
+        return CheinCopy(zh: sentence ?? own.zh, en: own.en)
     }
 
     func liveApply() {

@@ -51,16 +51,17 @@ import SwiftUI
                     if let days = submission.evaluation["nextStepDays"].tolerantInteger { LabeledContent("playx.preference.days") { Text(verbatim: String(days)) } }
                 }
                 PlayRewardSection(reward: submission.progress)
-                if let tag = model.pendingTag {
+                // Without the purpose and the recipient there is nothing to agree to, so nothing is asked.
+                if let tag = model.pendingTag, tag.status == 1 || submission.canDiscloseTag {
                     // MP index.wxml `.pref-consent`: 保存为我的主题标签？ · value · purpose · 传给：… · 保存后仍可在完局页随时撤回。
                     Section("playx.preference.saveTagAsk") {
-                        Text(verbatim: tag.code + " · " + tag.value).cyText(.cardTitle)
+                        Text(verbatim: tag.value).cyText(.cardTitle)
                         if let purpose = submission.disclosure["purpose"].text { Text(verbatim: purpose).cyText(.bodyCompact) }
                         if let recipient = submission.disclosure["recipientLabel"].text { Text("playx.preference.sendTo \(recipient)").cyText(.bodyCompact) }
                         if submission.disclosure["revocable"].bool == true { Text("playx.preference.revocable").cyText(.meta).foregroundStyle(.secondary) }
                         if tag.status == 1 { CYStatusChip("playx.preference.confirmedShort", systemImage: "checkmark.seal") }
-                        else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
-                        if submission.availableTagValues.count >= 2 {
+                        else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed") }
+                        if submission.canDiscloseTag, submission.availableTagValues.count >= 2 {
                             // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;
                             // the option sheet is the only path (no second inline picker).
                             Button {
@@ -68,7 +69,7 @@ import SwiftUI
                             } label: {
                                 Text("playx.preference.correctAsk")
                             }
-                            .disabled(model.phase != "completed" || !submission.canDiscloseTag)
+                            .disabled(model.phase != "completed")
                             .accessibilityIdentifier("playx.preference.tagSheetButton")
                         }
                     }
@@ -81,10 +82,10 @@ import SwiftUI
                         Text("playx.preference.inheritTitle").cyText(.cardTitle)
                         Picker("playx.preference.tag", selection: $selectedTagID) {
                             Text("playx.choose").tag(0)
-                            ForEach(model.inheritedTags) { tag in Text(verbatim: tag.code + " · " + tag.value).tag(tag.id) }
+                            ForEach(model.inheritedTags) { tag in Text(verbatim: tag.value).tag(tag.id) }
                         }
                         Button("playx.preference.reuseGenerate") { prepare(reuse: selectedTagID) }.disabled(selectedTagID <= 0 || model.phase != "ready")
-                        Button("playx.preference.answerAgain") { useExisting = false }.disabled(model.phase != "ready" || model.steps.isEmpty)
+                        if !model.steps.isEmpty { Button("playx.preference.answerAgain") { useExisting = false }.disabled(model.phase != "ready") }
                     }
                 } else {
                     let index = min(stepIndex, max(0, model.steps.count - 1))
@@ -191,12 +192,12 @@ import SwiftUI
             }
             .onDisappear { model.cancelReview(); review = nil; onFinished() }
     }
+    /// What is saved, for what and to whom: the value the player picked, else the one on screen.
     private var tagConfirmMessage: String {
-        if let disclosure = model.submission?.disclosure,
-           let recipient = disclosure["recipientLabel"].text, let purpose = disclosure["purpose"].text {
-            return recipient + "\n" + purpose
-        }
-        return ""
+        guard let value = correctedValue.isEmpty ? model.pendingTag?.value : correctedValue,
+              let disclosure = model.submission?.disclosure,
+              let recipient = disclosure["recipientLabel"].text, let purpose = disclosure["purpose"].text else { return "" }
+        return [value, purpose, appLocalized("playx.preference.sendTo \(recipient)", locale: locale)].joined(separator: "\n")
     }
     private func prepare(reuse: Int?) {
         do { review = try model.review(reuseTagID: reuse); confirm = true; error = nil }

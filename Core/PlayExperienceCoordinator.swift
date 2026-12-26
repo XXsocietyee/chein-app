@@ -256,6 +256,21 @@ public struct PlayCompletionReview: Equatable {
     private let interactionOwner = UUID()
     private var generation: UInt64 = 0
     private var advancedReadyNodeIDs: Set<Int> = []
+    /// Stops whose special game the server opens only after the arrival (theme state, `disabledReason` NOT_ARRIVED).
+    private var arrivalFirstNodeIDs: Set<Int> = []
+    /// MP pages/play/index.js `_questAwaitsArrival`: such a stop takes the arrival first, then its special game.
+    public func noteArrivalFirst(nodeID: Int, _ wanted: Bool) {
+        if wanted { arrivalFirstNodeIDs.insert(nodeID) } else { arrivalFirstNodeIDs.remove(nodeID) }
+    }
+    /// Only an arrival, and only at a stop whose own task is the arrival (MP `arrivesHere`: vm 0 and 5).
+    private func arrivesFirst(_ node: PlayNode, evidence: PlayCompletionEvidence?) -> Bool {
+        guard arrivalFirstNodeIDs.contains(node.id), node.arrived != true, let snapshot,
+              PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) == .arrive else { return false }
+        switch evidence {
+        case nil, .location?, .stationArrival?, .scan?: return true
+        default: return false
+        }
+    }
     private var hintUnknownNodes: Set<Int> = []
     private var unknownHintRequests: [String: [Int: Int]] = [:]
     /// MP sound-prefs.js `member`: the account the two sound switches are stored under on this device.
@@ -323,7 +338,7 @@ public struct PlayCompletionReview: Equatable {
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
         generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false
-        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
+        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false
@@ -365,7 +380,7 @@ public struct PlayCompletionReview: Equatable {
         guard let session = currentSession(), scope.isValid else { clearRead(); phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
             reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
-            advancedReadyNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
+            advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
             hintUnknownNodes = Set((unknownHintRequests[PlayRunStorageKey.make(session: session, scope: scope)] ?? [:]).keys)
             leaderOutcomeUnknown = unknownLeaderKeys.contains(PlayRunStorageKey.make(session: session, scope: scope))
             authorityOwner = session
@@ -430,7 +445,7 @@ public struct PlayCompletionReview: Equatable {
             let mode = PlayGameplayMode(serverValue: snapshot.result.mode)
             if authorityMode != mode {
                 reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false
-                advancedReadyNodeIDs = []
+                advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []
             }
             authorityMode = mode
             if mode == .cityOrientation { nodesOfflineCache?.write(rawNodes, key: key) }
@@ -580,7 +595,7 @@ public struct PlayCompletionReview: Equatable {
             task = merchantTask
         } else {
             guard gameplayMode == .cityOrientation else { throw PlayExperienceError.unsupported }
-            guard !node.hasAdvancedPrerequisite || advancedReadyNodeIDs.contains(nodeID) else { throw PlayExperienceError.invalidAction }
+            guard !node.hasAdvancedPrerequisite || advancedReadyNodeIDs.contains(nodeID) || arrivesFirst(node, evidence: evidence) else { throw PlayExperienceError.invalidAction }
             task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
         }
         switch (task, evidence) {
@@ -635,8 +650,9 @@ public struct PlayCompletionReview: Equatable {
     public func reviewRefusal(nodeID: Int, evidence: PlayCompletionEvidence? = nil) -> PlayReviewRefusal? {
         guard service.enabled.contains(.classicCompletion) else { return .disabled }
         guard let snapshot, loadedSession != nil else { return unresolved ? .unresolved : .sessionUnavailable }
+        let arrivesFirst = snapshot.visibleNodes.first { $0.id == nodeID }.map { arrivesFirst($0, evidence: evidence) } ?? false
         if let refusal = PlayReviewRefusal.station(nodeID: nodeID, in: snapshot, mode: gameplayMode,
-                                                  advancedReady: advancedReadyNodeIDs.contains(nodeID)) { return refusal }
+                                                  advancedReady: advancedReadyNodeIDs.contains(nodeID) || arrivesFirst) { return refusal }
         if unresolved { return .unresolved }
         guard canWrite else { return .busy }
         if case .answer(let text, _)? = evidence { return PlayReviewRefusal.answer(text, nodeID: nodeID, in: snapshot) }
@@ -1274,7 +1290,7 @@ public struct PlayCompletionReview: Equatable {
         chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
         generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
-        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
+        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }
     private func landed(_ review: PlayCompletionIntent, snapshot: PlaySnapshot) -> Bool {

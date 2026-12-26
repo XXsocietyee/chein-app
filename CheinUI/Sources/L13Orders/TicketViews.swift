@@ -2467,7 +2467,11 @@ struct L13CoverHost: View {
                         actions: menuItems(cover).map { row in
                             CheinPopupAction(row.title.text(lang)) {
                                 close(from: cover.id)
-                                row.run()
+                                // QA-575: a sheet the row opens (联系客服, 使用说明) waits until this menu has closed.
+                                Task { @MainActor in
+                                    await CheinSystemPopupGate.closed()
+                                    row.run()
+                                }
                             }
                         },
                         cancel: L13Copy.cancel.text(lang),

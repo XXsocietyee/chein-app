@@ -133,11 +133,7 @@ struct L19ChapterPage: View {
     }
 
     private func picture(_ url: URL) -> some View {
-        pictureFrame(CheinAsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            CheinColor.raised
-        })
+        pictureFrame(CheinRemotePicture(url: url, fill: CheinColor.raised, ink: CheinColor.textSecondary))
     }
 
     private func pictureFrame(_ image: some View) -> some View {
@@ -303,13 +299,9 @@ struct L19ChapterSection: View {
                     .frame(width: thumb, height: thumb)
                     .background(CheinColor.raised, in: shape)
             } else if let url = chapter.pictureURL {
-                CheinAsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    CheinColor.raised
-                }
-                .frame(width: thumb, height: thumb)
-                .clipShape(shape)
+                CheinRemotePicture(url: url, symbol: "book.pages", fill: CheinColor.raised, ink: CheinColor.textSecondary)
+                    .frame(width: thumb, height: thumb)
+                    .clipShape(shape)
             } else {
                 Image(systemName: "book.pages")
                     .font(.chein(.subhead, weight: .semibold))

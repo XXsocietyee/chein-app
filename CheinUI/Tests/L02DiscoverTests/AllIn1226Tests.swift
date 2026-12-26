@@ -288,3 +288,28 @@ import Testing
         #expect(session.pendingNoticeHides.isEmpty)
     }
 }
+
+// MARK: u3-allin10 discover (12-26): scanned player links the scan router leaves out
+
+struct AllIn10DiscoverScanTests {
+    @Test func ticketPassOpensTicketDetail() {
+        let link: L02SCPlayerLink? = L02SCPlayerLink("chein://ticket/42")
+        #expect(link == L02SCPlayerLink(page: "ticket-detail", params: ["id": "42"]))
+        #expect(L02SCPlayerLink(" chengyin://ticket/7 ")?.params == ["id": "7"])
+    }
+
+    @Test func roamCodeOpensRoam() {
+        #expect(L02SCPlayerLink("chein://roam/go") == L02SCPlayerLink(page: "roam", params: [:]))
+    }
+
+    @Test func otherFormsStayInvalid() {
+        let rejected: [String] = [
+            "chein://ticket/0", "chein://ticket/012", "chein://ticket/-3", "chein://ticket/k1", "chein://ticket/4/5",
+            "chein://ticket/4?x=1", "chein://ticket/4#a", "chein://roam/stop", "https://example.invalid/ticket/4",
+            "chein://club/7", "hello",
+        ]
+        for raw in rejected {
+            #expect(L02SCPlayerLink(raw) == nil, "\(raw)")
+        }
+    }
+}
