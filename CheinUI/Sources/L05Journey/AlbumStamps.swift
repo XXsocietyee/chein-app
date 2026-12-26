@@ -18,6 +18,7 @@ struct StampAlbumPage: View {
     @State private var liveIDs: Set<String> = []
     private static let pageSize = 50
 
+    private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveStamps != nil) }
     private var collageStates: Bool { state == "normal" || state == "next-page" || state == "page-failed" }
     /// The collage (and its FAB) draws only live stamps. The approved p3.js `normal` is the 还没有邮票 fill and
     /// `next-page` / `page-failed` are their caption alone, so the review host shows exactly that.
@@ -33,11 +34,13 @@ struct StampAlbumPage: View {
                 }
                 ZStack(alignment: .top) {
                     stateBody
-                        .id(state)
+                        // The collage is one view while the next page is read: a new identity per state threw the
+                        // player back to the first stamp.
+                        .id(showsCollage ? "collage" : shown)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .animation(reduce ? nil : CheinMotion.glass, value: state)
+                .animation(reduce ? nil : CheinMotion.glass, value: shown)
             }
             .overlay(alignment: .bottomTrailing) {
                 if showsCollage && CheinCityStampGate.isOpen { fab }
@@ -60,12 +63,13 @@ struct StampAlbumPage: View {
             return
         }
         if !refreshing { state = "loading" }
-        switch await data.l05Stamps(page: 1, pageSize: Self.pageSize) {
+        let first = await L05AlbStampPages.read(from: 1) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+        switch first.answer {
         case .loaded(let value):
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
             liveStamps = stamps
             liveIDs = Set(value.stamps.map { $0.id })
-            livePage = 1
+            livePage = first.page
             liveHasMore = value.hasMore
             state = stamps.isEmpty ? "empty" : "normal"
         case .empty:
@@ -91,7 +95,8 @@ struct StampAlbumPage: View {
         let next = livePage + 1
         state = "next-page"
         Task { @MainActor in
-            switch await data.l05Stamps(page: next, pageSize: Self.pageSize) {
+            let read = await L05AlbStampPages.read(from: next) { await data.l05Stamps(page: $0, pageSize: Self.pageSize) }
+            switch read.answer {
             case .loaded(let value):
                 var seen: Set<String> = liveIDs
                 var merged: [L05Stamp] = current
@@ -101,7 +106,7 @@ struct StampAlbumPage: View {
                 }
                 liveStamps = merged
                 liveIDs = seen
-                livePage = next
+                livePage = read.page
                 liveHasMore = value.hasMore
                 state = "normal"
             case .empty:
@@ -134,7 +139,7 @@ struct StampAlbumPage: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch state {
+        switch shown {
         case "signed-out":
             ScrollView {
                 L05AlbFill(title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in")) {
@@ -159,6 +164,7 @@ struct StampAlbumPage: View {
                 L05AlbCollage(
                     stamps: liveStamps ?? [],
                     state: state,
+                    page: livePage,
                     hidden: openStamp?.id,
                     retry: retryPage,
                     fly: present,
@@ -218,12 +224,12 @@ struct StampAlbumPage: View {
                     .animation(reduce ? nil : CheinMotion.glass, value: veilOn)
                     .ignoresSafeArea()
                 VStack(spacing: CheinRadius.s) {
-                    L05AlbPerf(picture: stamp.picture)
+                    L05AlbPerf(picture: stamp.remote)
                         .frame(width: CheinSpace.rowHeight * 4 + CheinRadius.s, height: CheinSpace.rowHeight * 5 + CheinRadius.xs + 2)
                         .rotationEffect(.degrees(-3))
                     L05Text(copy: stamp.place, style: .body, weight: .bold, align: .center)
                     L05Text(
-                        copy: CheinCopy(zh: "\(stamp.date) · 点任意处返回", en: "\(stamp.date) · Tap anywhere to go back"),
+                        copy: Self.veilLine(date: stamp.date),
                         style: .caption,
                         color: CheinColor.textSecondary,
                         align: .center
@@ -240,8 +246,8 @@ struct StampAlbumPage: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(CheinCopy(
-                zh: "关闭邮票预览，\(stamp.place.zh)，\(stamp.date)",
-                en: "Close stamp preview, \(stamp.place.en), \(stamp.date)"
+                zh: "关闭邮票预览，\(stamp.place.zh)" + (stamp.date.isEmpty ? "" : "，\(stamp.date)"),
+                en: "Close stamp preview, \(stamp.place.en)" + (stamp.date.isEmpty ? "" : ", \(stamp.date)")
             ).text(lang)))
             .accessibilityAction { closeVeil() }
             .accessibilityAction(.escape) { closeVeil() }
@@ -249,6 +255,13 @@ struct StampAlbumPage: View {
                 Task { @MainActor in veilOn = true }
             }
         }
+    }
+
+    /// The line under the open stamp; a stamp without a date has no empty place before the dot.
+    static func veilLine(date: String) -> CheinCopy {
+        let back = CheinCopy(zh: "点任意处返回", en: "Tap anywhere to go back")
+        guard !date.isEmpty else { return back }
+        return CheinCopy(zh: "\(date) · \(back.zh)", en: "\(date) · \(back.en)")
     }
 
     private func present(_ stamp: L05Stamp) {
@@ -263,6 +276,29 @@ struct StampAlbumPage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 300_000_000)
             openStamp = nil
+        }
+    }
+}
+
+/// The pages of the live album.
+enum L05AlbStampPages {
+    /// The most pages one read may skip, should a server answer the same page again and again.
+    static let most = 20
+
+    /// Reads `first`; a page whose stamps are all hidden is skipped while the server has more, so an album is never
+    /// called empty (or ended) before its last page. `page` is the last page read.
+    @MainActor static func read(
+        from first: Int,
+        _ load: @MainActor (Int) async -> CheinLoad<L05JourneyStampPageLive>
+    ) async -> (page: Int, answer: CheinLoad<L05JourneyStampPageLive>) {
+        var page = first
+        while true {
+            let answer = await load(page)
+            guard case .loaded(let value) = answer, value.stamps.isEmpty, value.hasMore,
+                  page - first < most, !Task.isCancelled else {
+                return (page, answer)
+            }
+            page += 1
         }
     }
 }
@@ -296,6 +332,8 @@ private struct L05AlbStampSkeleton: View {
 private struct L05AlbCollage: View {
     let stamps: [L05Stamp]
     let state: String
+    /// The last page read: each one brings a new end of the collage, which asks for the next.
+    let page: Int
     let hidden: String?
     var retry: () -> Void
     var fly: (L05Stamp) -> Void
@@ -327,7 +365,7 @@ private struct L05AlbCollage: View {
                         let box = stampBox(index, scale: scale)
                         let shown = landed || reduce
                         L05HitButton(haptic: .light) { fly(stamp) } label: {
-                            L05AlbPerf(picture: stamp.picture)
+                            L05AlbPerf(picture: stamp.remote)
                                 .frame(width: box.width, height: box.height)
                         }
                         .rotationEffect(.degrees(shown ? box.turn : 0))
@@ -352,6 +390,7 @@ private struct L05AlbCollage: View {
             Color.clear
                 .frame(maxWidth: .infinity, minHeight: 1)
                 .onAppear { more() }
+                .id(page)
         } else if state == "next-page" {
             L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Loading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
@@ -386,6 +425,7 @@ struct StampCameraPage: View {
     @State private var shooting = false
     @State private var shotTask: Task<Void, Never>?
     @State private var saveTask: Task<Void, Never>?
+    @State private var liveSave = L05StampSave()
     /// Live only: the photo taken with the system camera, the camera sheet, and why the camera cannot open.
     @State private var photo: L05JourneyShot?
     @State private var picking = false
@@ -426,6 +466,8 @@ struct StampCameraPage: View {
     }
     /// The system bar shows the back on a push; the finder's own ✕ is then not drawn (one way out per page).
     private var hasSystemBack: Bool { L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) }
+    /// The finder shows words instead of a picture.
+    private var finderIsText: Bool { blocked != nil || state.hasPrefix("cam-") }
     private var cardHeight: CGFloat { CheinSpace.rowHeight * 7 + CheinRadius.xs - 2 }
 
     var body: some View {
@@ -435,7 +477,9 @@ struct StampCameraPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     finder
-                        .frame(height: cardHeight)
+                        // A fault or a closed camera is text: at the largest sizes it needs more than the finder's height.
+                        .frame(height: finderIsText ? nil : cardHeight)
+                        .frame(minHeight: cardHeight)
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                         .padding(.top, hasSystemBack ? CheinRadius.s : CheinSpace.cta)
                     controls
@@ -446,6 +490,7 @@ struct StampCameraPage: View {
         }
         .l05PopAsk($ask)
         .onAppear {
+            liveSave.onScreen = true
             startSway()
             checkLive()
             if state == "saving" { armSave() }
@@ -465,6 +510,7 @@ struct StampCameraPage: View {
             armSave()
         }
         .onDisappear {
+            liveSave.onScreen = false
             shotTask?.cancel()
             saveTask?.cancel()
         }
@@ -479,7 +525,9 @@ struct StampCameraPage: View {
 
     @ViewBuilder
     private var controls: some View {
-        if liveFinder {
+        // Where the camera cannot be used (signed out, stamps closed) the finder says so and there is no shutter:
+        // a tap on it did nothing.
+        if liveFinder, blocked == nil {
             shutter
                 .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s)
                 .transition(.opacity)
@@ -661,14 +709,24 @@ struct StampCameraPage: View {
         }
     }
 
-    /// Live shutter: the system camera (permission denied → `cam-denied`).
+    /// Live shutter: the system camera (permission denied → `cam-denied`, no camera → `cam-noset`).
     private func shootLive() {
         guard blocked == nil, !shooting else { return }
-        switch L05JourneyCameraAccess.current {
-        case .allowed:
+        let access = L05JourneyCameraAccess.current
+        if let fault = L05JourneyCameraAccess.fault(access) {
+            state = fault
+            return
+        }
+        guard access == .undecided else {
             picking = true
-        case .denied, .unavailable:
-            state = "cam-denied"
+            return
+        }
+        shooting = true
+        Task { @MainActor in
+            let allowed = await L05JourneyCameraAccess.ask()
+            shooting = false
+            guard liveSave.onScreen, liveFinder else { return }
+            if allowed { picking = true } else { state = "cam-denied" }
         }
     }
 
@@ -705,17 +763,23 @@ struct StampCameraPage: View {
     private func armSave() {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
+            // One send at a time: coming back to the page while the stamp is being sent does not send it again.
+            guard !liveSave.running else { return }
             guard let photo else {
                 state = "normal"
                 return
             }
-            saveTask = Task { @MainActor in
+            liveSave.running = true
+            // Not held in `saveTask`: an upload cut off half-way stays unknown in the app's journal and locks the
+            // stamp camera, so leaving the page lets it finish.
+            Task { @MainActor in
                 let result = await data.l05SaveStamp(jpeg: photo.jpeg, caption: "")
-                guard !Task.isCancelled, state == "saving" else { return }
+                liveSave.running = false
                 switch result {
                 case .saved:
                     l05.notice(CheinCopy(zh: "已存入集邮册", en: "Saved to stamp album"))
-                    l05.back()
+                    // The player may have left already: then there is no page of ours to close.
+                    if liveSave.onScreen { l05.back() } else { state = "normal" }
                 case .failed:
                     state = "save-error"
                 case .unavailable:
@@ -732,6 +796,13 @@ struct StampCameraPage: View {
             l05.back()
         }
     }
+}
+
+/// The live save of the stamp camera: it outlives the page, so a redraw or a return never starts a second one.
+private final class L05StampSave {
+    var running = false
+    /// The page is on screen (an answer that comes later opens and closes nothing).
+    var onScreen = true
 }
 
 /// Presents the system camera on iOS; nothing elsewhere (the page keeps its prototype shutter).
