@@ -97,6 +97,21 @@ extension AppSession {
         await base.l19SkipClosed(scope: scope, stationID: stationID)
     }
 
+    func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> {
+        await base.l19StoryFork(scope: scope, stationID: stationID)
+    }
+
+    func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome {
+        // The read after the choice shows whether the stop landed, as with the station page.
+        if let key = runKey(scope) { trackers[key, default: .init()].acting(on: stationID) }
+        return await base.l19ChooseFork(scope: scope, stationID: stationID, optionID: optionID)
+    }
+
+    func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome {
+        if let key = runKey(scope) { trackers[key, default: .init()].acting(on: stationID) }
+        return await base.l19RetryFork(scope: scope, stationID: stationID)
+    }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.
