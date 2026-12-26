@@ -172,6 +172,9 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(L05SeatTransferForm.phone("13800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("+86 138-0000-1111") == "13800001111")
     #expect(L05SeatTransferForm.phone("0086 13800001111") == "13800001111")
+    // What the field leaves of a pasted number: digits only, up to 0086 and eleven more.
+    #expect(L05SeatTransferForm.phone("8613800001111") == "13800001111")
+    #expect(L05SeatTransferForm.phone("008613800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("12800001111") == nil)
     #expect(L05SeatTransferForm.phone("1380000111") == nil)
     #expect(L05SeatTransferForm.nameOK("小北"))

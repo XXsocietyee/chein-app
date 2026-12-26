@@ -823,7 +823,8 @@ struct L05SeatsTransferSheet: View {
                     title: CheinCopy(zh: "手机号", en: "Phone number"),
                     prompt: CheinCopy(zh: "11 位手机号", en: "11-digit phone number"),
                     text: $phone,
-                    limit: 11,
+                    // Room for a pasted +86 / 0086 number: cut at 11 it lost its last digits and was refused.
+                    limit: 15,
                     digits: true,
                     error: phoneError,
                     hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Enter a valid phone number") : nil
