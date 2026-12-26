@@ -378,7 +378,8 @@ class LiveAdapterReturnsUnreachableTests(unittest.TestCase):
                                     '            && (coordinator.serverMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:\n'
                                     '            return .unreachable')
         self.assertLess(unreachable, mapping.index('TicketEntryRefusal.classify('))
-        self.assertIn('case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)', mapping)
+        # u3 all-in 2 orderpages 12-26 (ui-3 rule): a stated reason keeps only a Chinese sentence for people.
+        self.assertIn('case .retryable(let message): return .failed(message: L13LiveText.reason(message) ?? L13LiveText.codeFailed)', mapping)
 
     def test_app_tests_cover_the_three_answers(self):
         tests = (ROOT / 'Tests/AppUnitTests/VerificationPresentationAppTests.swift').read_text(encoding='utf-8')

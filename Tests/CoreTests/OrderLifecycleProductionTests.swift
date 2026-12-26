@@ -439,8 +439,8 @@ import FoundationNetworking
         await coordinator.load(id: 77); coordinator.prepare(.cancel, orderID: 77)
         XCTAssertNil(coordinator.review); XCTAssertEqual(coordinator.issue, .alreadyAttempted)
     }
-    // Sent: one refund. Came back: a refusal with and without a sentence, then no answer at all. The lock stays each
-    // time; only the answered ones count as refused.
+    // Sent: one refund. Came back: a refusal with and without a sentence, then no answer at all. Only the answered
+    // ones count as refused; with the order read back unchanged their lock goes (QA-534), no answer keeps it.
     func testRefusedRefundSaysTheServerAnsweredAndTimeoutDoesNot() async throws {
         defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
         ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
@@ -458,9 +458,10 @@ import FoundationNetworking
             XCTAssertEqual(harness.http.mutations, 1)
             XCTAssertEqual(coordinator.wasRefusedByServer, answered)
             XCTAssertEqual(coordinator.serverMessage, sentence)
-            XCTAssertEqual(coordinator.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+            XCTAssertEqual(coordinator.attempt(orderID: 77), answered ? nil : .outcomeUnknown(localAttemptID: review.localAttemptID))
             coordinator.prepare(.refund, orderID: 77)
             XCTAssertFalse(coordinator.wasRefusedByServer)
+            XCTAssertEqual(coordinator.review != nil, answered)
         }
     }
     // Sent: one cancel. Came back: code 500, but the order now reads differently. Nothing proves the cancel did not
@@ -481,7 +482,8 @@ import FoundationNetworking
         await coordinator.load(id: 77); coordinator.prepare(.cancel, orderID: 77)
         XCTAssertNil(coordinator.review); XCTAssertEqual(harness.http.mutations, 1)
     }
-    // Sent: one cancel-refund. Came back: code 500. Money may have moved, so the refund lock is never freed.
+    // Sent: one cancel-refund. Came back: code 500, and the order now reads with a refund application. Money may have
+    // moved, so the refund lock stays, also for the next launch.
     func testRefusedRefundKeepsLockInFileJournal() async throws {
         defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
         ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
@@ -489,6 +491,8 @@ import FoundationNetworking
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
         let http = HTTP(detail: orderData(paid: true)); http.response = #"{"code":500,"msg":"已超过退款时间"}"#
+        let applied = refundApplied()
+        http.onRequest = { request in if request.url?.path.hasSuffix("/cancel-refund") == true { http.detail = applied } }
         let holder = Holder(try context())
         let dispatcher = try XCTUnwrap(OrderLifecycleProductionFactory.make(configuration: configuration(.refund),
             api: try APIConfiguration(baseURL: context().baseURL), transport: http, journal: journal,
@@ -498,8 +502,230 @@ import FoundationNetworking
         do { _ = try await dispatcher.dispatch(value, visible: { true }); XCTFail("refused") }
         catch { XCTAssertEqual(error as? OrderLifecycleFailure, .response(code: 500, message: "已超过退款时间")) }
         XCTAssertEqual(try dispatcher.pending(orderID: 77)?.attemptID, value.localAttemptID)
-        XCTAssertThrowsError(try journal.releaseRefused(XCTUnwrap(dispatcher.pending(orderID: 77))))
+        let freed = await dispatcher.releaseUntouched(orderID: 77, refused: true)
+        XCTAssertFalse(freed)
+        XCTAssertEqual(try dispatcher.pending(orderID: 77)?.attemptID, value.localAttemptID)
         XCTAssertEqual(http.mutations, 1)
+    }
+    /// The paid order 77 after a refund application was written: the server's info read for a refund on its way.
+    private func refundApplied() -> Data {
+        Data("{\"id\":77,\"ownerType\":2,\"ownerId\":88,\"registrationStatus\":2,\"paymentStatus\":2,\"verificationStatus\":0,\"payableAmount\":20,\"payExpireTime\":\"2099-01-01T00:00:00Z\",\"refundInfo\":{\"refundable\":true,\"deadline\":\"2099-01-01T00:00:00Z\"},\"refundApplication\":{\"status\":0,\"payoutStatus\":0,\"refundAmount\":20}}".utf8)
+    }
+    private func paidHarness() throws -> ReplayHarness {
+        let captured = try context()
+        return ReplayHarness(context: captured, configuration: try replayConfiguration(captured, actions: [.refund]),
+                             detail: try order(paid: true), data: orderData(paid: true), date: date)
+    }
+    // Sent: one cancel-refund. Came back: HTTP 200, code 500 with the server's sentence, and the order reads back
+    // unchanged and still refundable. The lock goes, the sentence stays, and a second refund is sent exactly once.
+    func testRefusedRefundWithUnchangedOrderFreesLockAndSendsOnceMore() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        let coordinator = harness.coordinator
+        harness.http.response = #"{"code":500,"msg":"退款处理中，请稍后再试"}"#
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        let first = try XCTUnwrap(coordinator.review)
+        await coordinator.confirm(reviewID: first.id)
+        XCTAssertTrue(coordinator.wasRefusedByServer)
+        XCTAssertEqual(coordinator.serverMessage, "退款处理中，请稍后再试")
+        XCTAssertNil(coordinator.attempt(orderID: 77))
+        XCTAssertNil(try XCTUnwrap(harness.dispatcher()).pending(orderID: 77))
+        harness.http.response = #"{"code":200,"msg":"已取消，退款处理中","data":{"registrationId":77,"cancellationStatus":"CANCELLED","cashRefundStatus":"PROCESSING","cashRefundAmount":20}}"#
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        let second = try XCTUnwrap(coordinator.review)
+        await coordinator.confirm(reviewID: second.id)
+        XCTAssertNil(coordinator.issue)
+        XCTAssertEqual(harness.http.mutations, 2)
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        XCTAssertNil(coordinator.review); XCTAssertEqual(coordinator.issue, .alreadyAttempted)
+    }
+    // A lock this phone holds from before the repair (no time stamp; a refusal or an old launch). Read: the order is
+    // still refundable, no application, no case. The lock goes on the first load and one refund can be sent.
+    func testOldLockIsFreedWhenAFreshReadShowsTheOrderUntouched() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        let dispatcher = try XCTUnwrap(harness.dispatcher())
+        harness.retainedDispatcher = dispatcher
+        harness.http.failMutation = true
+        let coordinator = harness.coordinator
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        await coordinator.confirm(reviewID: try XCTUnwrap(coordinator.review).id)
+        let held = try XCTUnwrap(dispatcher.pending(orderID: 77))
+        // The same lock as an old file holds it: written without `reservedAt`.
+        var old = held; old.reservedAt = nil
+        try JSONEncoder().encode([old]).write(to: harness.directory.appendingPathComponent("orders.json"))
+        let next = OrderLifecycleCoordinator(reader: harness.reader, now: { [date = self.date] in date }, production: { dispatcher })
+        await next.load(id: 77)
+        XCTAssertNil(next.attempt(orderID: 77))
+        XCTAssertNil(try dispatcher.pending(orderID: 77))
+        next.prepare(.refund, orderID: 77)
+        XCTAssertNotNil(next.review)
+        XCTAssertEqual(harness.http.mutations, 1)
+    }
+    // An old lock, but the order now reads with a refund application: money may be on its way. It stays locked.
+    func testOldLockStaysWhenTheOrderHasARefundApplication() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        let dispatcher = try XCTUnwrap(harness.dispatcher())
+        harness.retainedDispatcher = dispatcher
+        harness.http.failMutation = true
+        let coordinator = harness.coordinator
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        let review = try XCTUnwrap(coordinator.review)
+        await coordinator.confirm(reviewID: review.id)
+        var old = try XCTUnwrap(dispatcher.pending(orderID: 77)); old.reservedAt = nil
+        try JSONEncoder().encode([old]).write(to: harness.directory.appendingPathComponent("orders.json"))
+        harness.http.detail = refundApplied()
+        let next = OrderLifecycleCoordinator(reader: harness.reader, now: { [date = self.date] in date }, production: { dispatcher })
+        await next.load(id: 77)
+        XCTAssertEqual(next.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+        let freed = await dispatcher.releaseUntouched(orderID: 77, refused: true)
+        XCTAssertFalse(freed)
+        XCTAssertEqual(try dispatcher.pending(orderID: 77), old)
+        XCTAssertEqual(harness.http.mutations, 1)
+    }
+    // Sent: one refund, no answer (timeout) in this launch. Loading again never frees it, and a lock from a restart
+    // that is younger than `oldLockAge` stays too: the first request may still be on its way.
+    func testUnansweredRefundStaysLockedOnReloadAndWhileYoung() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        harness.http.failMutation = true
+        let coordinator = harness.coordinator
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        let review = try XCTUnwrap(coordinator.review)
+        await coordinator.confirm(reviewID: review.id)
+        await coordinator.load(id: 77)
+        XCTAssertEqual(coordinator.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+        let dispatcher = try XCTUnwrap(harness.dispatcher())
+        XCTAssertEqual(try dispatcher.pending(orderID: 77)?.reservedAt, date)
+        let restarted = OrderLifecycleCoordinator(reader: harness.reader, now: { [date = self.date] in date }, production: { dispatcher })
+        await restarted.load(id: 77)
+        XCTAssertEqual(restarted.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+        let freed = await dispatcher.releaseUntouched(orderID: 77, refused: false)
+        XCTAssertFalse(freed)
+        XCTAssertEqual(harness.http.mutations, 1)
+    }
+    // Read: refundInfo with the server's manualReview and ratio. Odd values never fail the order.
+    func testRefundInfoKeepsManualReviewAndRatioAndToleratesOddValues() throws {
+        func detail(_ info: String) throws -> OrderLifecycleDetail {
+            try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data("{\"id\":77,\"cancelRefundAmount\":null,\"refundInfo\":\(info)}".utf8))
+        }
+        let half = try detail(#"{"refundable":true,"reason":"r","ratio":0.5,"manualReview":false}"#)
+        XCTAssertEqual(half.refundRatio, Decimal(string: "0.5")); XCTAssertEqual(half.refundManualReview, false)
+        XCTAssertNil(half.cancelRefundAmount)
+        let manual = try detail(#"{"refundable":false,"manualReview":true,"ratio":0}"#)
+        XCTAssertEqual(manual.refundManualReview, true); XCTAssertEqual(manual.refundRatio, 0)
+        let odd = try detail(#"{"refundable":true,"manualReview":"x","ratio":"0.5"}"#)
+        XCTAssertNil(odd.refundManualReview); XCTAssertNil(odd.refundRatio); XCTAssertEqual(odd.refundable, true)
+    }
+    // Came back: cancel-refund data with cashRefundAmount as a number, null or text. Text is no figure, never a failure.
+    func testCancelRefundAnswerKeepsCashRefundAmountOnlyAsANumber() throws {
+        func value(_ amount: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data("{\"registrationId\":77,\"cashRefundStatus\":\"SUCCESS\",\"cashRefundAmount\":\(amount)}".utf8))
+        }
+        XCTAssertEqual(try value("20.5").cashRefundAmount, Decimal(string: "20.5"))
+        XCTAssertNil(try value("null").cashRefundAmount)
+        XCTAssertNil(try value("\"20\"").cashRefundAmount)
+        XCTAssertEqual(try value("null").cashRefundStatus, "SUCCESS")
+    }
+    // Sent: one cancel-refund. Came back: HTTP 200 with code 500 and errorCode INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or
+    // retryable true. The server may still refund, so it is not a refusal: the lock stays, nothing is sent again.
+    func testUnsettledRefundAnswerIsUnknownAndKeepsTheLock() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        for body in [#"{"code":500,"msg":"退款服务繁忙","errorCode":"INTERNAL_ERROR"}"#,
+                     #"{"code":500,"msg":"微信退款暂不可用","errorCode":"UPSTREAM_UNAVAILABLE"}"#,
+                     #"{"code":500,"msg":"请稍后再试","retryable":true}"#] {
+            let harness = try paidHarness(); defer { harness.cleanup() }
+            harness.http.response = body
+            let coordinator = harness.coordinator
+            await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+            let review = try XCTUnwrap(coordinator.review)
+            await coordinator.confirm(reviewID: review.id)
+            XCTAssertFalse(coordinator.wasRefusedByServer)
+            XCTAssertNil(coordinator.serverMessage)
+            XCTAssertEqual(coordinator.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+            await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+            XCTAssertNil(coordinator.review)
+            XCTAssertEqual(harness.http.mutations, 1)
+        }
+        XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":500,"msg":"已超过退款时间","errorCode":"BUSINESS_REJECTED","retryable":false}"#.utf8)))
+        XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":200,"retryable":true}"#.utf8)))
+    }
+    // QA-538: an old refund lock, and the order now has a manual case (or a refund application such as PENDING_MANUAL).
+    // Not paid and untouched any more, so the lock stays and nothing is offered again.
+    func testOldRefundLockStaysWithAManualCase() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        let dispatcher = try XCTUnwrap(harness.dispatcher())
+        harness.retainedDispatcher = dispatcher
+        harness.http.failMutation = true
+        let coordinator = harness.coordinator
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        await coordinator.confirm(reviewID: try XCTUnwrap(coordinator.review).id)
+        var old = try XCTUnwrap(dispatcher.pending(orderID: 77)); old.reservedAt = nil
+        try JSONEncoder().encode([old]).write(to: harness.directory.appendingPathComponent("orders.json"))
+        harness.http.detail = Data("{\"id\":77,\"ownerType\":2,\"ownerId\":88,\"registrationStatus\":2,\"paymentStatus\":2,\"verificationStatus\":0,\"payableAmount\":20,\"refundInfo\":{\"refundable\":true},\"manualRefundCaseStatus\":\"PENDING_ASSESSMENT\"}".utf8)
+        let freed = await dispatcher.releaseUntouched(orderID: 77, refused: true)
+        XCTAssertFalse(freed)
+        XCTAssertEqual(try dispatcher.pending(orderID: 77), old)
+        XCTAssertEqual(harness.http.mutations, 1)
+    }
+    func testJournalNeverFreesAPaymentLock() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
+        let payment = OrderLifecycleReservation(owner: "synthetic", orderID: 77, attemptID: UUID(), action: .payment)
+        try await journal.reserve(payment)
+        XCTAssertThrowsError(try journal.releaseRefused(payment))
+        XCTAssertEqual(try journal.pending(owner: "synthetic", orderID: 77), payment)
+    }
+    // Sent: one api/registration/cancel; the player leaves the page while it runs. Came back: code 500 with the
+    // server's sentence, and the order reads back unchanged. The refusal is still read (not dropped as stale), the
+    // lock goes, so on return the player can cancel again; only that one cancel was sent.
+    func testRefusedCancelAfterLeavingThePageIsStillReadBackAndFreed() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
+        let http = HTTP(detail: orderData()); http.response = #"{"code":500,"msg":"该报名状态已变化,无法取消"}"#
+        let shown = Shown()
+        http.onRequest = { request in if request.url?.path.hasSuffix("/cancel") == true { shown.value = false } }
+        let holder = Holder(try context())
+        let dispatcher = try XCTUnwrap(OrderLifecycleProductionFactory.make(configuration: configuration(.cancel),
+            api: try APIConfiguration(baseURL: context().baseURL), transport: http, journal: journal,
+            document: Document(), provider: Provider(), sharedGate: TopicSelfPlayOperationGate(), selfPlayJournal: TopicJournal(),
+            current: { holder.value }, reviewScope: { self.scope }, now: { self.date }))
+        let value = try review(.cancel)
+        do { _ = try await dispatcher.dispatch(value, visible: { shown.value }); XCTFail("refused") }
+        catch { XCTAssertEqual(error as? OrderLifecycleFailure, .response(code: 500, message: "该报名状态已变化,无法取消")) }
+        XCTAssertNil(try dispatcher.pending(orderID: 77))
+        XCTAssertEqual(http.mutations, 1)
+    }
+    // Sent: one cancel; the account changes while it runs. Came back: code 500. The other account never reads it,
+    // and the lock stays (nothing was read back).
+    func testRefusedCancelAfterAccountChangeIsNotReadAndKeepsLock() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = OrderLifecycleFileJournal(url: directory.appendingPathComponent("orders.json"))
+        let http = HTTP(detail: orderData()); http.response = #"{"code":500,"msg":"该报名状态已变化,无法取消"}"#
+        let holder = Holder(try context())
+        let other = try context(account: 8)
+        http.onRequest = { request in if request.url?.path.hasSuffix("/cancel") == true { holder.value = other } }
+        let dispatcher = try XCTUnwrap(OrderLifecycleProductionFactory.make(configuration: configuration(.cancel),
+            api: try APIConfiguration(baseURL: context().baseURL), transport: http, journal: journal,
+            document: Document(), provider: Provider(), sharedGate: TopicSelfPlayOperationGate(), selfPlayJournal: TopicJournal(),
+            current: { holder.value }, reviewScope: { self.scope }, now: { self.date }))
+        let value = try review(.cancel)
+        do { _ = try await dispatcher.dispatch(value, visible: { true }); XCTFail("stale") }
+        catch { XCTAssertEqual(error as? OrderLifecycleFailure, .stale) }
+        XCTAssertEqual(http.mutations, 1)
+        holder.value = try context()
+        XCTAssertEqual(try dispatcher.pending(orderID: 77)?.attemptID, value.localAttemptID)
     }
     func testPaidHistoryAfterReloginPermitsOnlySeparatelyApprovedRefund() async throws {
         defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
@@ -641,6 +867,7 @@ import FoundationNetworking
         init(value: OrderLifecycleDetail, scope: UUID) { self.value = value; self.scope = scope }
         func detail(id: Int) async throws -> OrderLifecycleDetail { value }
     }
+    @MainActor private final class Shown { var value = true }
     @MainActor private final class Holder { var value: RuntimeDependencyContext?; init(_ value: RuntimeDependencyContext?) { self.value = value } }
     @MainActor private final class Journal: OrderLifecycleJournaling {
         var value: OrderLifecycleReservation?; var afterReserve: (() -> Void)?

@@ -82,8 +82,15 @@ struct L13RefundPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: String
-    /// `RF.why`: the first reason is picked when the page opens.
-    @State private var reason = 0
+    /// Live: the server's refund facts (`api/registration/info`), read when the page opens and again before the
+    /// confirm dialog. Nil: none read (samples, or a provider without them); then no live figure is shown.
+    @State private var quote: L13RefundQuote?
+    /// The facts the player confirmed; the refund is sent only while the server still states them.
+    @State private var confirmed: L13RefundQuote?
+    /// Live: the server's answer to the refund (`msg`, `cashRefundAmount`, `cashRefundStatus`).
+    @State private var receipt: L13RefundReceipt?
+    /// The fresh read before the confirm dialog is running.
+    @State private var checking = false
     @State private var qty = 1
     @State private var note = ""
     @State private var missing: String?
@@ -100,6 +107,7 @@ struct L13RefundPage: View {
         self.order = order
         _live = State(initialValue: state)
     }
+    /// Samples only: live figures come from the server (`quote`, `receipt`), never from price × quantity.
     private var calc: (gross: Double, points: Int, cash: Double) { L13Fixtures.refund(order: order, qty: qty) }
 
     var body: some View {
@@ -161,11 +169,11 @@ struct L13RefundPage: View {
             if let data = session.data {
                 // Live: the reviewed cancel-refund service; the whole order is refunded.
                 let id = order.id
-                let result = await data.refundOrder(id: id)
+                let result = await data.refundOrder(id: id, expecting: confirmed)
                 switch result {
                 case .done:
+                    receipt = data.refundReceipt(id: id)
                     _ = await session.l13LoadOrder(data, id: id)
-                    session.updateOrder(id) { $0.reason = reason >= 0 ? L13Fixtures.reasons[reason] : nil }
                     live = "success"
                     session.pulse(.success)
                 case .needsSignIn:
@@ -185,10 +193,7 @@ struct L13RefundPage: View {
                 return
             }
             try? await Task.sleep(nanoseconds: 1_400_000_000)
-            session.updateOrder(order.id) {
-                $0.status = .refunding
-                $0.reason = reason >= 0 ? L13Fixtures.reasons[reason] : nil
-            }
+            session.updateOrder(order.id) { $0.status = .refunding }
             live = "success"
             session.pulse(.success)
         }
@@ -196,9 +201,26 @@ struct L13RefundPage: View {
 
     /// Live: show 不可退款 when the server says it can't be refunded. The order is read before this page opens
     /// (`L13RefundView`), so a deep link never shows another order.
+    /// Then the server's refund facts: manual review or not refundable is 不可退款 with the reason and no button.
     private func reloadLive() async {
-        guard session.data != nil else { return }
+        guard let data = session.data else { return }
         if live == "normal", order.canRefund == false { live = "closed" }
+        guard live == "normal" else { return }
+        let read = await data.refundQuote(id: order.id)
+        guard live == "normal" else { return }
+        apply(read)
+    }
+
+    private func apply(_ read: CheinLoad<L13RefundQuote>) {
+        switch read {
+        case .loaded(let value):
+            quote = value
+            if !value.offersRefund { live = "closed" }
+        case .failed:
+            live = "error"
+        case .empty, .loading:
+            quote = nil
+        }
     }
 
     private func openOrder() {
@@ -296,15 +318,6 @@ struct L13RefundPage: View {
     private var isForm: Bool { live == "normal" || live == "submitting" || live == "free" }
     private var isFree: Bool { order.free || state == "free" }
     private var formTitle: CheinCopy { isFree ? L13ParityCopy.cancelSignup : L13ParityCopy.requestRefund }
-    /// 行程有变 · 买错场次或票种 · 天气原因 · 其他 (indices into `L13Fixtures.reasons`).
-    private var shownReasons: [Int] { [0, 1, 2, L13Fixtures.reasons.count - 1] }
-
-    /// The list shows the short labels; the stored reason keeps the full sentence.
-    private func reasonLabel(_ index: Int) -> CheinCopy {
-        if index == 0 { return L13ParityCopy.reasonPlansShort }
-        if index == L13Fixtures.reasons.count - 1 { return L13ParityCopy.reasonOtherShort }
-        return L13Fixtures.reasons[index]
-    }
 
     private var windowLine: CheinCopy? {
         guard !isFree else { return nil }
@@ -313,8 +326,13 @@ struct L13RefundPage: View {
         return CheinCopy(zh: line, en: line)
     }
 
-    /// `R.stats([{ cash, 原路退回微信 }, { points, 积分返还 }], { cols: 2 })`.
+    /// `R.stats([{ cash, 原路退回微信 }, { points, 积分返还 }], { cols: 2 })`. Live: only the server's
+    /// `cancelRefundAmount`; none sent is no figure.
     private var backItems: [(value: String, label: String)] {
+        if session.data != nil {
+            guard let amount = quote?.amount else { return [] }
+            return [(value: L13Money.compact(amount), label: L13ParityCopy.toWeChat.text(lang))]
+        }
         var items: [(value: String, label: String)] = [(value: L13Money.compact(calc.cash), label: L13ParityCopy.toWeChat.text(lang))]
         if calc.points > 0 {
             items.append((value: "\(calc.points)", label: L13ParityCopy.pointsBack.text(lang)))
@@ -322,8 +340,18 @@ struct L13RefundPage: View {
         return items
     }
 
+    /// Live, under the figure: a partial share says its percent (0.5 is 50 %); with no amount only the server's
+    /// reason, or our line on an English page.
+    private var quoteLine: CheinCopy? {
+        guard session.data != nil, !isFree, let quote else { return nil }
+        if let percent = quote.percent { return L13Copy.refundShare(percent) }
+        guard quote.amount == nil else { return nil }
+        guard let reason = quote.reason else { return L13Copy.refundByRules }
+        return CheinCopy(zh: reason, en: L13Copy.refundByRules.en)
+    }
+
     private var form: some View {
-        let busy = live == "submitting"
+        let busy = live == "submitting" || checking
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L13ScrollProbe()
@@ -345,31 +373,15 @@ struct L13RefundPage: View {
                     }
                     .buttonStyle(L13RowPressStyle())
                 }
-                if !isFree {
+                // The refund reason is never sent (`cancel-refund` takes only `id`), so no reason list is drawn.
+                if !isFree, !backItems.isEmpty {
                     L13SectionHeading(copy: L13ParityCopy.youGetBack)
                     L13StatRow(items: backItems, columns: 2)
                 }
-                L13SectionHeading(copy: L13ParityCopy.reason)
-                L13ListCard {
-                    ForEach(Array(shownReasons.enumerated()), id: \.element) { row, index in
-                        Button {
-                            guard !busy, reason != index else { return }
-                            reason = index
-                            session.pulse(.selection)
-                        } label: {
-                            L13RowLabel(title: reasonLabel(index).text(lang), divider: row > 0, chevron: false, stacksTrailing: false) {
-                                Image(systemName: "checkmark")
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.accent)
-                                    .opacity(reason == index ? 1 : 0)
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(minHeight: 56)
-                        }
-                        .buttonStyle(L13RowPressStyle())
-                        .disabled(busy)
-                        .accessibilityAddTraits(reason == index ? .isSelected : AccessibilityTraits())
-                    }
+                if let quoteLine {
+                    L13Text(copy: quoteLine, style: .footnote, color: CheinColor.textSecondary)
+                        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+                        .padding(.top, CheinRadius.xs)
                 }
                 if let windowLine {
                     L13Text(copy: windowLine, style: .footnote, color: CheinColor.textTertiary)
@@ -392,32 +404,87 @@ struct L13RefundPage: View {
         }
     }
 
+    /// Live: the server's facts are read again first; the dialog states the fresh amount, and a change to not
+    /// refundable or manual review closes the form instead.
     private func askSubmit() {
-        guard live != "submitting" else { return }
+        guard live != "submitting", !checking else { return }
+        guard let data = session.data else {
+            ask(nil)
+            return
+        }
+        checking = true
+        Task {
+            let read = await data.refundQuote(id: order.id)
+            checking = false
+            guard live == "normal" else { return }
+            apply(read)
+            guard live == "normal" else { return }
+            ask(quote)
+        }
+    }
+
+    private func ask(_ fresh: L13RefundQuote?) {
+        var message = L13ParityCopy.releaseNote
+        if !isFree, let amount = fresh?.amount { message = L13Copy.refundAskAmount(L13Money.exact(amount)) }
         session.ask(L13Dialog(
             title: isFree ? L13ParityCopy.cancelSignupAsk : L13ParityCopy.requestRefundAsk,
-            message: L13ParityCopy.releaseNote,
+            message: message,
             confirm: formTitle,
             cancel: L13ParityCopy.notNow,
             destructive: true,
             onConfirm: {
                 guard live != "submitting" else { return }
+                confirmed = fresh
                 session.pulse(.medium)
                 live = "submitting"
             }
         ))
     }
 
+    /// Live: the server's `msg`, else our line for manual review, an arrived refund or one on its way.
+    private var successTitle: CheinCopy {
+        guard session.data != nil else { return L13Copy.submitted }
+        if receipt?.noRefund == true { return L13Copy.noRefundTitle }
+        return receipt?.manualReview == true ? L13Copy.manualReviewTitle : L13Copy.submitted
+    }
+
+    private var successDetail: CheinCopy {
+        guard session.data != nil else { return L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points) }
+        if let message = receipt?.message { return CheinCopy(zh: message, en: message) }
+        if receipt?.noRefund == true { return L13Copy.noRefundDetail }
+        if receipt?.manualReview == true { return L13Copy.manualReviewDetail }
+        if receipt?.arrived == true { return L13Copy.refundArrived }
+        return L13Copy.refundUnderway
+    }
+
+    /// Only SUCCESS is money that arrived; the amount is the server's `cashRefundAmount`, else none.
+    private var successSteps: [L13TimelineStep] {
+        guard session.data != nil else {
+            return [
+                L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: nil, phase: .done),
+                L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: L13Copy.withinTwoHours, phase: .current),
+                L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
+            ]
+        }
+        let arrived = receipt?.arrived == true
+        let decided = arrived || receipt?.noRefund == true
+        let amount: CheinCopy? = receipt?.amount.map { value in
+            let text = L13Money.exact(value)
+            return CheinCopy(zh: text, en: text)
+        }
+        return [
+            L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: nil, phase: .done),
+            L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: nil, phase: decided ? .done : .current),
+            L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: amount, phase: arrived ? .done : .todo)
+        ]
+    }
+
     private var success: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
-                result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
-                L13Timeline(steps: [
-                    L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
-                    L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: L13Copy.withinTwoHours, phase: .current),
-                    L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
-                ])
+                result(symbol: "checkmark", tint: CheinColor.success, title: successTitle, detail: successDetail)
+                L13Timeline(steps: successSteps)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.vertical, CheinRadius.xs)
                 CheinButton(L13Copy.viewRefund.text(lang)) {
@@ -445,6 +512,7 @@ struct L13RefundPage: View {
                         let next = await session.l13LoadOrder(data, id: order.id)
                         refreshing = false
                         live = next == "normal" ? (order.canRefund == false ? "closed" : "normal") : "failed"
+                        await reloadLive()
                         return
                     }
                     try? await Task.sleep(nanoseconds: 900_000_000)
@@ -464,6 +532,7 @@ struct L13RefundPage: View {
     /// Why the order can't be refunded: the server's own reason; English pages keep our line.
     private var closedReason: CheinCopy? {
         if session.data == nil { return L13Copy.deadlineBanner }
+        if let reason = quote?.reason { return CheinCopy(zh: reason, en: L13Copy.cannotSelfLine.en) }
         guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
         return CheinCopy(zh: line, en: L13Copy.cannotSelfLine.en)
     }

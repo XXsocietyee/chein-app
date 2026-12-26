@@ -24,6 +24,55 @@ public enum L13WriteResult: Sendable {
     case unknown
 }
 
+/// What the server says a refund of one order gives back now (`api/registration/info`: `cancelRefundAmount` and
+/// `refundInfo`). The refund page shows only these facts and reads them again right before it asks to confirm.
+public struct L13RefundQuote: Sendable, Equatable {
+    /// `refundInfo.refundable`: the server refunds this order by itself.
+    public let refundable: Bool
+    /// `refundInfo.manualReview`: the platform checks first; the app offers no refund.
+    public let manualReview: Bool
+    /// `cancelRefundAmount` in yuan; nil: no figure is shown.
+    public let amount: Double?
+    /// `refundInfo.ratio` as a whole percent when it is below 100 (0.5 is 50); nil for a full refund or none sent.
+    public let percent: Int?
+    /// `refundInfo.reason`, kept only as a Chinese sentence for people (the app's rule); nil otherwise.
+    public let reason: String?
+
+    public init(refundable: Bool, manualReview: Bool, amount: Double?, percent: Int?, reason: String?) {
+        self.refundable = refundable
+        self.manualReview = manualReview
+        self.amount = amount
+        self.percent = percent
+        self.reason = reason
+    }
+
+    /// Only then the page draws the refund button.
+    public var offersRefund: Bool { refundable && !manualReview }
+}
+
+/// The server's answer to a cancel-refund (`api/registration/cancel-refund`): its `msg` and `data`.
+public struct L13RefundReceipt: Sendable, Equatable {
+    /// `msg`, kept only as a Chinese sentence for people; nil: the page says its own line.
+    public let message: String?
+    /// `data.cashRefundAmount` in yuan; nil when the server sent none (no figure is shown).
+    public let amount: Double?
+    /// `data.cashRefundStatus` is SUCCESS: the money has arrived. Every other status is still on its way.
+    public let arrived: Bool
+    /// `data.cancellationStatus` or `data.cashRefundStatus` is MANUAL_REVIEW: the platform checks first, nothing was
+    /// refunded yet. Code 200 alone never means refunded.
+    public let manualReview: Bool
+    /// The player's manual case says NO_REFUND: the platform decided that nothing is refunded.
+    public let noRefund: Bool
+
+    public init(message: String?, amount: Double?, arrived: Bool, manualReview: Bool, noRefund: Bool = false) {
+        self.message = message
+        self.amount = amount
+        self.arrived = arrived
+        self.manualReview = manualReview
+        self.noRefund = noRefund
+    }
+}
+
 /// A server-issued entry code for a ticket. Codes live in memory only.
 public enum L13EntryCode: Sendable {
     case code(value: String, seconds: Int)
@@ -138,6 +187,13 @@ public protocol L13OrdersData: AnyObject {
     func cancelOrder(id: String) async -> L13WriteResult
     /// 取消并退款 for a paid order (`api/registration/cancel-refund`). The server refunds the whole order.
     func refundOrder(id: String) async -> L13WriteResult
+    /// What a refund of this order gives back now, read fresh from the server. Defaults to `.empty` (no figure).
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote>
+    /// 取消并退款 that is sent only while the server still states `expecting`; otherwise nothing is sent and the
+    /// result is a refusal with our line. Defaults to `refundOrder(id:)`.
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult
+    /// The server's answer to the last refund of this order that came back done; nil when there is none.
+    func refundReceipt(id: String) -> L13RefundReceipt?
     /// 入场码 for a wallet ticket (`api/verify/dyncode/issue`).
     func entryCode(ticketID: String) async -> L13EntryCode
     /// 出示核销码 for one owned coupon (`coupon-detail?id=`); nil when the app has no coupon-code session to give.
@@ -162,6 +218,9 @@ public extension L13OrdersData {
         }
     }
     func walletSeats() async -> [L13Ticket] { [] }
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> { .empty }
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult { await refundOrder(id: id) }
+    func refundReceipt(id: String) -> L13RefundReceipt? { nil }
 }
 
 /// The own tickets of one 票夹 read: usable (and refunding) ones, upcoming ones, or the read's failure message.
