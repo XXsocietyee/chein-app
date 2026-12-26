@@ -115,6 +115,8 @@ struct DirectorLiveScreen: View {
             live = L09DirLiveState(desk: nil, failure: .missingParam, write: .idle)
             return
         }
+        // A command on its way brings the desk with its answer: a read now would take its place and lose that answer.
+        guard live.write != .sending else { return }
         let ticket = sequencer.next()
         let next: L09DirLiveState = await data.l09Director(activityID: activityID)
         guard sequencer.accept(ticket) else { return }

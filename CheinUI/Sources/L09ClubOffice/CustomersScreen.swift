@@ -108,6 +108,8 @@ struct CustomersScreen: View {
     @State private var liveMonthNew = 0
     @State private var liveHasMore = false
     @State private var livePage = 1
+    /// Raised when page 1 replaces the rows: a later page asked before that belongs to the old list.
+    @State private var liveList = 0
     @State private var liveLoadingMore = false
     @State private var liveMoreFailed = false
     @State private var liveClubID: Int?
@@ -392,6 +394,7 @@ struct CustomersScreen: View {
             return
         case .empty:
             liveRows = []
+            liveList += 1
             liveTotal = 0
             liveMonthNew = 0
             liveHasMore = false
@@ -407,6 +410,7 @@ struct CustomersScreen: View {
             mode = L09ClubResolve.state(for: message)
         case .loaded(let page):
             liveRows = page.rows.map { (row: L09LiveCustomer) -> ClubCustomer in L09CustomersLive.customer(row) }
+            liveList += 1
             liveTotal = page.total
             liveMonthNew = page.monthNew
             liveHasMore = page.hasMore
@@ -423,13 +427,14 @@ struct CustomersScreen: View {
         guard let data = L09CustomersLive.data, let clubID = liveClubID, let current = liveRows,
               liveHasMore, !liveLoadingMore else { return }
         let key: String = liveKey
+        let list: Int = liveList
         let next: Int = livePage + 1
         let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
         liveLoadingMore = true
         liveMoreFailed = false
         let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: next)
         liveLoadingMore = false
-        guard key == liveKey else { return }
+        guard key == liveKey, list == liveList else { return }
         switch result {
         case .loading:
             return
