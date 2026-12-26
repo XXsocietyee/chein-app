@@ -120,7 +120,7 @@ struct JourneySettlePage: View {
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "signed-out":
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Sign in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "not-ended":
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         default:
@@ -155,7 +155,7 @@ struct JourneySettlePage: View {
             L05RptBigStats(items: [
                 L05RptStatItem(value: "\(Int(shownScore.rounded()))", label: CheinCopy(zh: "分数", en: "Score")),
                 L05RptStatItem(value: "6/6", label: CheinCopy(zh: "节点", en: "Stops")),
-                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(3)), label: CheinCopy(zh: "本关", en: "This level")) { state = "rank" }
+                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(3)), label: CheinCopy(zh: "本关", en: "This round")) { state = "rank" }
             ])
             .padding(.top, 22)
             CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
@@ -167,7 +167,7 @@ struct JourneySettlePage: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
-                            L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
+                            L05Text(copy: CheinCopy(zh: "纪念票根", en: "Keepsake stub"), style: .body, weight: .medium, color: CheinPaper.ink)
                             L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -209,7 +209,7 @@ struct JourneySettlePage: View {
                 .padding(.bottom, CheinRadius.s)
             L05RankBoard()
         }
-        .padding(CheinSpace.side)
+        .padding(CheinSpace.side + 2)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 9 + CheinRadius.xs / 4, alignment: .top)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinRadius.s)
@@ -536,7 +536,7 @@ struct JourneySettlePage: View {
         switch stepKey {
         case "rank":
             L05RptCTA {
-                CheinButton(CheinCopy(zh: "评价与分享", en: "Reviews and sharing").text(lang)) { state = "rate" }
+                CheinButton(CheinCopy(zh: "评价与分享", en: "Rate and share").text(lang)) { state = "rate" }
                 L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
             }
         case "rate":

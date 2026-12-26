@@ -157,7 +157,8 @@ import L05Journey
     /// The old screen's sign-in sheet with its reason. Unlike a claim tapped while signed out, it queues no claim:
     /// after sign-in the page reads the landing again and the player taps the claim.
     func l05SignIn() {
-        PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift"))
+        PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift",
+                                                                         locale: L05AppSentence.locale))
     }
 }
 
@@ -181,6 +182,17 @@ enum L05InviteLandingMapping {
         }
     }
 
+    /// `PlayerJourneyProjection.landingStateText`: every sentence of a closed link, for the page's language.
+    static let closedKeys: [String.LocalizationValue] = [
+        "mp.landing.state.giftExpired", "mp.landing.state.giftRevoked", "mp.landing.state.giftProductUnavailable",
+        "mp.landing.state.giftInvalid", "mp.landing.state.inviteRevoked", "mp.landing.state.targetUnavailable",
+        "mp.landing.state.inviterUnavailable", "mp.landing.state.inviteInvalid"
+    ]
+    /// `PlayerJourneyProjection.unavailableText`: why a mode cannot be chosen.
+    static let modeKeys: [String.LocalizationValue] = [
+        "mp.journey.unavailable.teamOff", "mp.journey.unavailable.noSnapshot", "mp.journey.unavailable.generic"
+    ]
+
     /// A landing read as a guest is read again for the account; a claim on its way, or a confirmed one, stays.
     static func readsAgain(_ phase: JourneyLandingPhase) -> Bool {
         guard case .ready(let content) = phase else { return true }
@@ -200,7 +212,7 @@ enum L05InviteLandingMapping {
                 || (link.kind == .gift && reason == PlayerJourneyProjection.landingStateText(kind: .gift, state: "GIFT_EXPIRED")) {
                 return .expired
             }
-            return .closed(reason)
+            return .closed(L05AppSentence.shown(reason, keys: closedKeys))
         case .ready(let content):
             return .ready(ready(content, link: link, target: target, signedIn: signedIn))
         }
@@ -230,7 +242,7 @@ enum L05InviteLandingMapping {
         let avatar = content.inviter?.avatarURL.flatMap { $0.scheme?.lowercased() == "https" ? $0.absoluteString : nil }
         return L05LandingContent(
             kind: kind(link.kind),
-            inviterName: content.inviter?.name,
+            inviterName: content.inviter.map { L05AppSentence.shown($0.name, [{ G8JJ.string("g8jj.landing.friend", locale: $0) }]) },
             inviterAvatar: avatar,
             title: content.title,
             facts: facts,
@@ -240,7 +252,7 @@ enum L05InviteLandingMapping {
             busy: content.busy,
             claimed: content.claimDone,
             seatNo: content.seatNo,
-            actionError: content.actionError,
+            actionError: content.actionError.map { L05AppSentence.shown($0, [{ G1TJ.string("g1tj.landing.claimFailed", locale: $0) }]) },
             unconfirmed: content.primary == .checkClaimResult,
             target: target.map { L05LandingTarget(isActivity: $0.isActivity, id: $0.id) },
             activityID: link.activityID,
@@ -283,7 +295,8 @@ enum L05InviteLandingMapping {
             }
             return L05LandingRule(kind: kind, on: rule.on, count: rule.kind == .team ? rule.teamText : nil)
         }
-        return L05LandingMode(key: tile.key, name: name, note: note, reason: tile.reason, available: tile.available, rules: rules)
+        return L05LandingMode(key: tile.key, name: name, note: note, reason: tile.reason.map { L05AppSentence.shown($0, keys: modeKeys) },
+                             available: tile.available, rules: rules)
     }
 }
 

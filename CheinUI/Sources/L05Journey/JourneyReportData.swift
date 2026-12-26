@@ -441,7 +441,7 @@ enum JourneyReportLiveMapping {
         if report.legacy { return CheinCopy(zh: "主题记录", en: "Theme record") }
         switch report.result {
         case .cleared: return CheinCopy(zh: "通关", en: "Cleared")
-        case .assisted: return CheinCopy(zh: "协助完成", en: "Completed with help")
+        case .assisted: return CheinCopy(zh: "辅助完成", en: "Completed with help")
         case .ended: return CheinCopy(zh: "已结束", en: "Ended")
         case .inProgress: return CheinCopy(zh: "进行中", en: "In progress")
         case .notStarted: return CheinCopy(zh: "未开始", en: "Not started")

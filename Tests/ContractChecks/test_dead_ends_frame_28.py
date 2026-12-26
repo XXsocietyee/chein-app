@@ -103,7 +103,7 @@ class DeadEndsFrame28(unittest.TestCase):
         live = between(promo, 'private func liveBody(', 'private var blockedBody: some View {')
         self.assertIn('if link.active, let shareLink = link.shareLink {', live)
         self.assertIn('sharing = (title, shareLink)', live)
-        self.assertIn('L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }', promo)
+        self.assertIn('L05ShareSheet(name: sharing.title, link: sharing.link) { said($0) }', promo)
         # Without a link of its own the 有效 row has no arrow and no tap.
         state_only = between(live, '} else if link.active {', '} else {')
         self.assertNotIn('chevron', state_only)
