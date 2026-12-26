@@ -1,6 +1,7 @@
 """games-1226: the Christmas hunt on the live play page. The tree book stands only in a run whose server read is the hunt
 and its trees open the page's own stop sheet. Source contract only; it does not compile Swift."""
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -96,6 +97,26 @@ class GamesLiveXmas1226(unittest.TestCase):
         self.assertEqual(len(games), 3)
         for game in games:
             self.assertIn('"%s · 规则": "' % game, read(lane + 'FidDEnglish.swift'))
+
+    def test_a_route_never_opens_the_ticket_of_another_city(self):
+        entry = read('App/MPGap/XmasHunt/XmasHuntEntry.swift')
+        self.assertEqual(entry.count('XmasMapDatum.forDisplay(XmasHuntTopics.current('), 2)
+        table = dict(re.findall(r'"([a-z]+-[a-z])": (9_92\d_\d01)', entry))
+        topics = {route: int(topic.replace('_', '')) for route, topic in table.items()}
+        # City by topic since 2026-12-13 (mini-program data/xmas-tree-hunt.js).
+        order = ['sh'] + ['hk'] * 4 + ['mo'] * 3 + ['bj'] + ['sz'] * 2 + ['gz', 'cd', 'qd', 'tj', 'xa', 'sh']
+        city = {9920001 + index * 100: name for index, name in enumerate(order)}
+        self.assertGreater(len(topics), 10)
+        self.assertEqual(len(set(topics.values())), len(topics))
+        for route, topic in topics.items():
+            self.assertEqual(route.split('-')[0], city[topic], route)
+        catalog = json.loads(read('Resources/XmasHuntCatalog.json'))
+        if any(r.get('topicId') == 9920101 for c in catalog['cities'] if c['id'] == 'sh' for r in c['routes']):
+            self.assertLessEqual(set(topics), {r['id'] for c in catalog['cities'] for r in c['routes']})
+        else:
+            for c in catalog['cities']:
+                for r in c['routes']:
+                    self.assertEqual(c['id'], city[r['topicId']], r['id'])
 
     def test_no_forbidden_word(self):
         self.assertNotIn('阿姨', self.xmas)

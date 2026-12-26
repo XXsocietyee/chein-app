@@ -24,7 +24,7 @@ import FoundationNetworking
     public enum Outcome: Equatable, Sendable {
         /// Matching receipt. MP notice 任务同步已确认 / 已取得本局结算结果 (or 同步结果已确认 / 结算结果已确认 after recovery).
         case confirmed(Kind)
-        /// A confirmed 4xx: nothing ran. MP 没有提交成功，刷新后再试.
+        /// The server said no (`refusedByScoring`): nothing ran. MP 没有提交成功，刷新后再试.
         case rejected
         /// No matching answer yet. The id stays locked. MP 操作结果待确认，请勿重复提交.
         case unknown
@@ -135,7 +135,7 @@ import FoundationNetworking
             pending = nil
             forget()
             return .confirmed(kind)
-        } catch let failure as OrientSessionFailure where Self.confirmedClientError(failure) {
+        } catch let failure as OrientSessionFailure where failure.refusedByScoring {
             pending = nil
             forget()
             return .rejected
@@ -165,13 +165,6 @@ import FoundationNetworking
 
     /// Letters, digits and `-` only, inside `OrientSessionPending`'s 1...96 scored-key rule.
     private static func makeKey() -> String { "os-" + UUID().uuidString.lowercased() }
-
-    /// HTTP 4xx, or an envelope code 4xx on an HTTP 2xx response. 5xx stays unknown.
-    private static func confirmedClientError(_ failure: OrientSessionFailure) -> Bool {
-        if let status = failure.httpStatus, (400..<500).contains(status) { return true }
-        if failure.httpStatus == nil, let code = failure.code, (400..<500).contains(code) { return true }
-        return false
-    }
 
     /// MP `index.js` success check for `requestManualReview`: id, session, member, kind, and status 0 or 1.
     private static func acceptedRecovery(_ value: OrientSessionJSON, sessionID: Int, memberID: Int, kind: String) -> Bool {
