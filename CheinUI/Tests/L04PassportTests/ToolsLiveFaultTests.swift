@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CheinRoute
 @testable import L04Passport
 
 /// Source guards and rules for the faults a player met with live data on 今日城市签, 探索目标, 导出 and 月度回顾 (12-26).
@@ -62,4 +63,27 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let fence = try #require(more.range(of: "guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }"))
     let append = try #require(more.range(of: "liveItems = current + "))
     #expect(fence.lowerBound < append.lowerBound)
+}
+
+/// 探索目标: a page that leaves during its read does not cancel it, and one that opens meanwhile waits for the same answer.
+@MainActor @Test func goalsReadOutlivesItsPageAndIsShared() async {
+    let reads = L04GoalsRead()
+    var asked = 0
+    var cancelled = false
+    let read: @MainActor () async -> CheinLoad<[L04LiveGoal]> = {
+        asked += 1
+        try? await Task.sleep(for: .milliseconds(80))
+        cancelled = Task.isCancelled
+        return .empty
+    }
+    let page = Task { @MainActor in await reads.value(read) }
+    while asked == 0 { await Task.yield() }
+    page.cancel()
+    let again = await reads.value(read)
+    _ = await page.value
+    #expect(asked == 1)
+    #expect(cancelled == false)
+    if case .empty = again {} else { Issue.record("the second page did not get the answer") }
+    _ = await reads.value(read)
+    #expect(asked == 2)
 }

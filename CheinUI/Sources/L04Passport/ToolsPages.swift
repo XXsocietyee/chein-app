@@ -549,7 +549,7 @@ struct GoalsPage: View {
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if liveGoals == nil { mode = "loading" }
-        let result: CheinLoad<[L04LiveGoal]> = await data.l04Goals()
+        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value { await data.l04Goals() }
         if Task.isCancelled { return }
         switch result {
         case .loaded(let value):
@@ -996,6 +996,23 @@ struct GoalsPage: View {
             mode = "normal"
             session.say(L04Copy.goalCreated)
         }
+    }
+}
+
+/// The goals read outlives the page that asked for it. The app keeps one goals coordinator per account, and a read
+/// cancelled with its page left that coordinator loading for ever: the page then said 还没有探索目标 without asking the
+/// server, and no goal could be created. A page opened again while the read runs waits for the same answer.
+@MainActor final class L04GoalsRead {
+    static let shared = L04GoalsRead()
+    private var running: Task<CheinLoad<[L04LiveGoal]>, Never>?
+
+    func value(_ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
+        if let running { return await running.value }
+        let task = Task { @MainActor in await read() }
+        running = task
+        let result = await task.value
+        running = nil
+        return result
     }
 }
 
