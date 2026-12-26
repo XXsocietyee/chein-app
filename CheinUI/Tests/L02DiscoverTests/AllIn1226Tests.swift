@@ -313,3 +313,34 @@ struct AllIn10DiscoverScanTests {
         }
     }
 }
+
+// MARK: u3-allin13 discover (12-26): the Universal Link forms of the ticket pass and roam code, scanned
+
+struct AllIn13DiscoverScanTests {
+    @Test func appLinkTicketOpensTicketDetailOnTheVerifiedDomainOnly() {
+        let domain: String = "links.example.com"
+        #expect(L02SCPlayerLink("https://links.example.com/app/ticket/42", appLinkDomain: domain)
+                == L02SCPlayerLink(page: "ticket-detail", params: ["id": "42"]))
+        #expect(L02SCPlayerLink("https://LINKS.example.com/app/roam/go", appLinkDomain: domain)
+                == L02SCPlayerLink(page: "roam", params: [:]))
+        // Without a configured domain, or on another one, the https form opens nothing.
+        #expect(L02SCPlayerLink("https://links.example.com/app/ticket/42", appLinkDomain: nil) == nil)
+        #expect(L02SCPlayerLink("https://other.example.com/app/ticket/42", appLinkDomain: domain) == nil)
+    }
+
+    @Test func otherAppLinkFormsStayInvalid() {
+        let domain: String = "links.example.com"
+        let rejected: [String] = [
+            "https://links.example.com/ticket/4", "https://links.example.com/app/ticket/0",
+            "https://links.example.com/app/ticket/4/5", "https://links.example.com/app/ticket/4?x=1",
+            "https://links.example.com/app/ticket/", "https://links.example.com/app/roam/stop",
+            "https://links.example.com:8443/app/ticket/4", "http://links.example.com/app/ticket/4",
+            "https://links.example.com/app/club/7",
+        ]
+        for raw in rejected {
+            #expect(L02SCPlayerLink(raw, appLinkDomain: domain) == nil, "\(raw)")
+        }
+        #expect(L02SCPlayerLink.domain("bad domain") == nil)
+        #expect(L02SCPlayerLink.domain(" Links.Example.com ") == "links.example.com")
+    }
+}
