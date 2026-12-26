@@ -19,6 +19,9 @@ extension L18PublishLive {
     static let l18PageKey = "_l18TopicPage"
     /// Marks a kept page form the server already has (the copy written after a cloud save). Local only, like the form.
     static let l18PageSavedKey = "_l18TopicPageSaved"
+    /// Page row id → stored row key, kept with the page form. The server gives chapters and stops new ids at every save,
+    /// so a page restored after a restart can't name its stored rows without it (QA-515). Local only, like the form.
+    static let l18PageRowsKey = "_l18TopicPageRows"
 
     var l18AccountKey: String? {
         guard let session = l18Session, session.isSignedIn, let account = session.account else { return nil }
@@ -129,6 +132,7 @@ extension L18PublishLive {
                 var saved = L18TopicSavedDraft(page: nil, draft: Self.l18Draft(from: baseline.draft), place: .cloud, topicID: topicID)
                 var when = Date.distantPast
                 if case .ready(let envelope) = target.restore {
+                    l18RecallRows(envelope.draft, topicID: topicID, session: session)
                     saved.page = Self.l18Page(envelope.draft)
                     when = envelope.savedAt
                 }
@@ -153,6 +157,7 @@ extension L18PublishLive {
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+            l18KeepRows(&wire, topicID: topicID, session: session)
             guard l18SaveLocal(wire, on: target) else { return .failed }
             // A pass route needs its owned club (the server refuses it at the first save); registration is not needed
             // for a cloud draft.
@@ -161,10 +166,11 @@ extension L18PublishLive {
             }
             await l18ContinueIfAcknowledged(target)
             if let fresh = target.snapshot {
-                l18Remember(draft, topicID: topicID, stored: fresh.draft, session: session)
+                l18Remember(draft, sent: wire, topicID: topicID, stored: fresh.draft, session: session)
                 // Keep this device's copy on the fresh revision, so reopening restores it without a conflict.
                 wire.baseRevision = fresh.draft.baseRevision
                 wire.preserved[Self.l18PageSavedKey] = .string("1")
+                l18KeepRows(&wire, topicID: topicID, session: session)
                 _ = l18SaveLocal(wire, on: target)
             }
             return .saved(.cloud, topicID: topicID)
@@ -183,7 +189,7 @@ extension L18PublishLive {
         // A pass route needs its owned club (the server refuses it at the first save), so without one the draft stays
         // on this device. Registration is not needed for a cloud draft.
         guard !(draft.pass && draft.clubID == nil), await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
-        await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
+        await l18KeepPage(draft, page: page, onCloudDraft: created, written: true, session: session)
         return .saved(.cloud, topicID: created)
     }
 
@@ -268,7 +274,8 @@ extension L18PublishLive {
                 return .unconfirmed(step: .draft, topicID: nil)
             }
         }
-        await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
+        // A create continued from an earlier try may hold older text than the page does now.
+        await l18KeepPage(draft, page: page, onCloudDraft: created, written: !continued, session: session)
         return await l18Publish(draft, page: page, countryCode: countryCode, topicID: created, loaded: nil,
                                 justCreated: !continued, session: session)
     }
@@ -341,6 +348,7 @@ extension L18PublishLive {
             }
             Self.l18Dates(&wire, keepRecruitDeadline: !isDraft)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+            l18KeepRows(&wire, topicID: topicID, session: session)
             _ = l18SaveLocal(wire, on: target)
             let step: L18TopicStep = isDraft ? .draft : .publish
             target.prepare(wire, intent: isDraft && target.canSaveCloudDraft ? .saveCloudDraft : .ordinary)
@@ -350,7 +358,7 @@ extension L18PublishLive {
             switch target.state {
             case .acknowledged:
                 await l18ContinueIfAcknowledged(target)
-                if let stored = target.snapshot?.draft { l18Remember(draft, topicID: topicID, stored: stored, session: session) }
+                if let stored = target.snapshot?.draft { l18Remember(draft, sent: wire, topicID: topicID, stored: stored, session: session) }
                 // The stored draft now is this page: a kept request id goes on with this page's hash.
                 if var kept = l18KeptRequest(topicID: topicID, session: session) {
                     kept.hash = pageHash
@@ -426,7 +434,13 @@ extension L18PublishLive {
         guard let baseline = target.snapshot, target.canSaveCloudDraft else { return false }
         var wire = baseline.draft
         Self.l18Dates(&wire, force: true)
-        return await l18SaveCloud(wire, on: target)
+        guard await l18SaveCloud(wire, on: target) else { return false }
+        // This save numbers the rows again too.
+        await l18ContinueIfAcknowledged(target)
+        if let stored = target.snapshot?.draft {
+            l18NoteRows(Self.l18Learn(page: Self.l18Draft(from: wire), sent: wire, stored: stored), topicID: topicID, session: session)
+        }
+        return true
     }
 
     /// What a kept `publishRequestId` means once `publish-status` is read and the page is compared with the form that
@@ -628,19 +642,26 @@ extension L18PublishLive {
                                     isCloudDraft: baseline.isServerDraft == true, readOnly: readOnly,
                                     limited: baseline.scope == .whitelist)
         if !readOnly, case .ready(let envelope) = target.restore {
+            l18RecallRows(envelope.draft, topicID: topicID, session: session)
             seed.page = Self.l18Page(envelope.draft)
             seed.pageSaved = Self.l18PageSaved(envelope.draft)
         }
+        // The page starts again from what the server has.
+        L18TopicRowMemory.written[l18MemoryKey(topicID, session)] = nil
         return .loaded(seed)
     }
 }
 
 // MARK: - helpers
 
-/// Page row id → stored row key, per account and topic, for this app run (see `l18Remember`). After a restart the
-/// page re-keys a restored cloud draft from the stored draft itself.
+/// Per account and topic, for this app run (see `l18Remember`).
 @MainActor enum L18TopicRowMemory {
+    /// Page row id → stored row key. It also travels with the phone's copy of the page (`l18KeepRows`) and is read back
+    /// from there after a restart (`l18RecallRows`).
     static var maps: [String: [String: String]] = [:]
+    /// The page as the server last acknowledged it in this visit: what the next save compares with, so a value set
+    /// back to the one the page opened with is a change again. Opening the page clears it.
+    static var written: [String: L18TopicDraft] = [:]
 }
 
 extension L18PublishLive {
@@ -679,20 +700,96 @@ extension L18PublishLive {
         _ = await editor.continueAcknowledged(capture)
     }
 
+    func l18MemoryKey(_ topicID: Int, _ session: AppSession) -> String { "\(session.account?.id ?? 0):\(topicID)" }
+
     /// Page row id → stored row key for one topic, learned after each write in this app run (per account).
     func l18Rows(topicID: Int, session: AppSession) -> [String: String] {
-        L18TopicRowMemory.maps["\(session.account?.id ?? 0):\(topicID)"] ?? [:]
+        L18TopicRowMemory.maps[l18MemoryKey(topicID, session)] ?? [:]
     }
 
-    func l18Remember(_ draft: L18TopicDraft, topicID: Int, stored: ProjectEditDraft, session: AppSession) {
-        let key = "\(session.account?.id ?? 0):\(topicID)"
-        let keyed: L18TopicDraft = Self.l18Rekeyed(draft, L18TopicRowMemory.maps[key] ?? [:])
-        var map: [String: String] = L18TopicRowMemory.maps[key] ?? [:]
-        for (pageID, storedKey) in Self.l18Learn(page: keyed, stored: stored) {
-            map[pageID] = storedKey
-            for (original, mapped) in map where mapped == pageID { map[original] = storedKey }
-        }
+    /// After an acknowledged write: `draft` is the page, `sent` the form that went out, `stored` the server's answer.
+    /// `written` is false when the acknowledged write may hold older text than the page.
+    func l18Remember(_ draft: L18TopicDraft, sent: ProjectEditDraft, topicID: Int, stored: ProjectEditDraft, session: AppSession,
+                     written: Bool = true) {
+        let keyed: L18TopicDraft = Self.l18Rekeyed(draft, l18Rows(topicID: topicID, session: session))
+        l18NoteRows(Self.l18Learn(page: keyed, sent: sent, stored: stored), topicID: topicID, session: session)
+        if written { L18TopicRowMemory.written[l18MemoryKey(topicID, session)] = draft }
+    }
+
+    func l18NoteRows(_ learned: [String: String], topicID: Int, session: AppSession) {
+        guard !learned.isEmpty else { return }
+        L18TopicRowMemory.maps[l18MemoryKey(topicID, session)] = Self.l18Chained(l18Rows(topicID: topicID, session: session), learned)
+    }
+
+    /// The row map after new keys were learned: an earlier page id follows its row to the new key.
+    static func l18Chained(_ map: [String: String], _ learned: [String: String]) -> [String: String] {
+        map.mapValues { learned[$0] ?? $0 }.merging(learned) { (_: String, new: String) in new }
+    }
+
+    /// Writes the row map next to the page form in a local copy.
+    func l18KeepRows(_ wire: inout ProjectEditDraft, topicID: Int, session: AppSession) {
+        wire.preserved[Self.l18PageRowsKey] = Self.l18RowsValue(l18Rows(topicID: topicID, session: session))
+    }
+
+    /// Reads the row map back from a local copy after a restart. This app run's own map is newer and stays.
+    func l18RecallRows(_ wire: ProjectEditDraft, topicID: Int, session: AppSession) {
+        let key = l18MemoryKey(topicID, session)
+        guard L18TopicRowMemory.maps[key] == nil, let map = Self.l18RowsMap(wire) else { return }
         L18TopicRowMemory.maps[key] = map
+    }
+
+    static func l18RowsValue(_ map: [String: String]) -> ProjectEditJSON? {
+        guard !map.isEmpty, let data = try? JSONEncoder().encode(map) else { return nil }
+        return .string(data.base64EncodedString())
+    }
+
+    static func l18RowsMap(_ wire: ProjectEditDraft) -> [String: String]? {
+        guard let text = wire.preserved[l18PageRowsKey]?.text, let data = Data(base64Encoded: text) else { return nil }
+        return try? JSONDecoder().decode([String: String].self, from: data)
+    }
+
+    /// The page's rows on the stored rows' keys. A row id of an earlier save (`s<number>`) the stored route no longer has
+    /// is matched by the server's own order: it numbers the rows of a save one after another, so the n-th old number is
+    /// the n-th stored row nothing else names. Counts that disagree, or old rows in another order than their numbers
+    /// (in the stop list or in the story flow, whichever was sent), give nil: such a row must never go out as a new one or as another row, because the server would fill what the
+    /// page doesn't show with its defaults (QA-515).
+    static func l18Settled(_ page: L18TopicDraft, stored: ProjectEditDraft) -> [String: String]? {
+        func number(_ key: String) -> Int? { key.hasPrefix("s") ? Int(key.dropFirst()) : nil }
+        func match(_ pageIDs: [String], _ keys: [String]) -> [String: String]? {
+            let named: Set<String> = Set(pageIDs)
+            let known: Set<String> = Set(keys)
+            let gone: [String] = pageIDs.filter { number($0) != nil && !known.contains($0) }
+            guard !gone.isEmpty else { return [:] }
+            let numbers: [Int] = gone.compactMap { number($0) }
+            guard zip(numbers, numbers.dropFirst()).allSatisfy({ $0.0 < $0.1 }) else { return nil }
+            let free: [String] = known.subtracting(named).filter { number($0) != nil }
+                .sorted { (number($0) ?? 0) < (number($1) ?? 0) }
+            guard gone.count == free.count else { return nil }
+            return Dictionary(uniqueKeysWithValues: zip(gone, free))
+        }
+        guard let chapters = match(page.chapters.map(\.id), stored.chapters.map { l18Key($0) }),
+              let stops = match(page.chapters.flatMap { $0.stops.map(\.id) }, stored.chapters.flatMap { $0.nodes.map { l18Key($0) } }),
+              let flow = match(page.chapters.flatMap { l18FlowStops($0) }, stored.chapters.flatMap { $0.nodes.map { l18Key($0) } }),
+              flow == stops,
+              let tickets = match(page.tickets.map(\.id), stored.tickets.map { l18Key($0) }) else { return nil }
+        return [chapters, stops, tickets].reduce(into: [:]) { (all: inout [String: String], part: [String: String]) in
+            all.merge(part) { (first: String, _: String) in first }
+        }
+    }
+
+    /// A page chapter's stops in story-flow order: the ones its blocks name first, then the rest.
+    static func l18FlowStops(_ chapter: L18TopicChapter) -> [String] {
+        let ids: [String] = chapter.stops.map(\.id)
+        let named: [String] = chapter.blocks.filter { $0.kind == .node && ids.contains($0.stopID) }.map(\.stopID)
+        return named + ids.filter { !named.contains($0) }
+    }
+
+    /// A chapter's stops in the order the request sends them (`ProjectEditContract.chapterPayload`), which is the order
+    /// the server stores and numbers them in.
+    static func l18SentNodes(_ chapter: ProjectEditChapter) -> [ProjectEditNode] {
+        let ids: [String] = (chapter.blocks ?? []).filter { $0.kind == .node }.map(\.nodeID)
+        let first: [ProjectEditNode] = ids.compactMap { id in chapter.nodes.first { $0.id == id } }
+        return first + chapter.nodes.filter { !ids.contains($0.id) }
     }
 
     /// The cloud draft a new-route editor created: its acknowledged `saveDraft = 1` record.
@@ -724,24 +821,31 @@ extension L18PublishLive {
     }
 
     /// The page form travels with the cloud draft: its editor's local copy, on the server draft's own revision.
-    func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, session: AppSession) async {
+    func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, written: Bool, session: AppSession) async {
         guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
-        l18Remember(draft, topicID: topicID, stored: baseline.draft, session: session)
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
+        l18Remember(draft, sent: wire, topicID: topicID, stored: baseline.draft, session: session, written: written)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         wire.preserved[Self.l18PageSavedKey] = .string("1")
+        l18KeepRows(&wire, topicID: topicID, session: session)
         _ = l18SaveLocal(wire, on: target)
     }
 
     /// The page's change on a stored route: every stored value whose page field still equals what the page loaded is
     /// kept, so content the page can't show (or shows rounded) is never overwritten and unchanged chapters, stops and
-    /// tickets keep their server ids. `loaded` is the page's own echo of an opened route; for the cloud draft the page
-    /// created, the stored draft read back in the page's shape stands in for it.
+    /// tickets keep their server ids. The page is compared with what this visit last wrote, else with `loaded`, the page's
+    /// own echo of an opened route, else with the stored draft read back in the page's shape.
     func l18Compose(_ draft: L18TopicDraft, loaded: L18TopicDraft?, baseline: ProjectEditSnapshot,
                     coordinator: ProjectEditCoordinator, session: AppSession) async -> ProjectEditDraft? {
-        let keyed: L18TopicDraft = Self.l18Rekeyed(draft, baseline.topicID.map { l18Rows(topicID: $0, session: session) } ?? [:])
+        let rows: [String: String] = baseline.topicID.map { l18Rows(topicID: $0, session: session) } ?? [:]
+        let named: L18TopicDraft = Self.l18Rekeyed(draft, rows)
+        guard let settled = Self.l18Settled(named, stored: baseline.draft) else { return nil }
+        let keyed: L18TopicDraft = Self.l18Rekeyed(named, settled)
+        if let topicID = baseline.topicID { l18NoteRows(settled, topicID: topicID, session: session) }
         guard let fresh = await l18Wire(keyed, baseline: baseline, coordinator: coordinator, session: session) else { return nil }
-        let reference: L18TopicDraft = loaded ?? Self.l18Draft(from: baseline.draft)
+        // Under the same keys, so an unchanged row still reads as unchanged after a save.
+        let written: L18TopicDraft? = baseline.topicID.flatMap { L18TopicRowMemory.written[l18MemoryKey($0, session)] }
+        let reference: L18TopicDraft = (written ?? loaded).map { Self.l18Rekeyed(Self.l18Rekeyed($0, rows), settled) } ?? Self.l18Draft(from: baseline.draft)
         return Self.l18Merge(page: keyed, loaded: reference, baseline: baseline.draft, fresh: fresh)
     }
 
@@ -858,11 +962,15 @@ extension L18PublishLive {
                 }
                 let present: Set<String> = Set(blocks.filter { $0.kind == .node }.map(\.nodeID))
                 for node in nodes where !present.contains(node.id) { blocks.append(ProjectEditBlock(kind: .node, nodeID: node.id)) }
-                // The stop blocks follow the page's stop order; the text around them stays where it is.
+                // Stops moved in the stop list take their blocks with them; the text around them stays where it is.
+                // Otherwise the stored flow keeps its own order.
+                let ids: [String] = row.stops.map(\.id)
+                let earlier: [String] = was?.stops.map(\.id) ?? []
+                let unmoved: Bool = was != nil && ids == earlier.filter { ids.contains($0) } + ids.filter { !earlier.contains($0) }
                 var byNode: [String: ProjectEditBlock] = [:]
                 for block in blocks where block.kind == .node { byNode[block.nodeID] = block }
                 let slots: [Int] = blocks.indices.filter { blocks[$0].kind == .node }
-                let order: [ProjectEditBlock] = nodes.compactMap { byNode[$0.id] }
+                let order: [ProjectEditBlock] = unmoved ? [] : nodes.compactMap { byNode[$0.id] }
                 for (slot, position) in slots.enumerated() where slot < order.count { blocks[position] = order[slot] }
                 chapter.blocks = blocks
             }
@@ -907,15 +1015,27 @@ extension L18PublishLive {
     static func l18Key(_ node: ProjectEditNode) -> String { node.localMetadata["id"]?.integer.map { "s\($0)" } ?? node.id }
     static func l18Key(_ ticket: ProjectEditTicket) -> String { ticket.localMetadata["id"]?.integer.map { "s\($0)" } ?? ticket.id }
 
-    /// After a write of `page`, the stored rows are in the order they were sent: page row id → stored key, for rows
-    /// whose list lengths agree (any doubt maps nothing, and the row stays new).
-    static func l18Learn(page: L18TopicDraft, stored: ProjectEditDraft) -> [String: String] {
+    /// After a write, the stored rows are in the order they were sent: page row id → stored key, for rows whose list
+    /// lengths agree (any doubt maps nothing, and the row stays new). `page` carries the keys `sent` was built with; a
+    /// stop is found in `sent` by its key, a new one by its place among the new ones.
+    static func l18Learn(page: L18TopicDraft, sent: ProjectEditDraft, stored: ProjectEditDraft) -> [String: String] {
         var map: [String: String] = [:]
-        if page.chapters.count == stored.chapters.count {
-            for (row, chapter) in zip(page.chapters, stored.chapters) {
+        if page.chapters.count == stored.chapters.count, sent.chapters.count == stored.chapters.count {
+            for (index, row) in page.chapters.enumerated() {
+                let form: ProjectEditChapter = sent.chapters[index]
+                let chapter: ProjectEditChapter = stored.chapters[index]
                 if !row.id.isEmpty { map[row.id] = l18Key(chapter) }
-                guard row.stops.count == chapter.nodes.count else { continue }
-                for (stop, node) in zip(row.stops, chapter.nodes) where !stop.id.isEmpty { map[stop.id] = l18Key(node) }
+                guard row.stops.count == chapter.nodes.count, form.nodes.count == chapter.nodes.count else { continue }
+                let pageIDs: [String] = row.stops.map(\.id)
+                let keys: Set<String> = Set(form.nodes.map { l18Key($0) })
+                let unnamed: [String] = pageIDs.filter { !keys.contains($0) }
+                let added: [ProjectEditNode] = form.nodes.filter { !pageIDs.contains(l18Key($0)) }
+                guard unnamed.count == added.count else { continue }
+                let new: [String: String] = Dictionary(zip(added.map(\.id), unnamed), uniquingKeysWith: { (first: String, _: String) in first })
+                for (node, answer) in zip(l18SentNodes(form), chapter.nodes) {
+                    let pageID: String = new[node.id] ?? l18Key(node)
+                    if !pageID.isEmpty { map[pageID] = l18Key(answer) }
+                }
             }
         }
         if page.tickets.count == stored.tickets.count {
