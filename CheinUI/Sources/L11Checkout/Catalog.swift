@@ -113,8 +113,13 @@ public struct L11CheckoutRoot: View {
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
             // QA-201: the event pages read the server (guests too); a field it does not send stays hidden.
             L11LiveDetailRoot(pageID: pageID, rawID: params["id"], data: data, asksCancel: params["cancel"] == "1")
+        } else if L11OfficialLive.serves(pageID), let ops = CheinData.resolve(L11OfficialOpsData.self) {
+            // 官方活动邀约 / 我发布的 read and answer the server (`L11OfficialOpsData`); the lane stack carries the page's
+            // toasts, confirmations and the push to 登录. The pages draw no sample while `l11OfficialOps` is set.
+            L11CheckoutPreview(pageID: pageID, state: "normal", params: [:])
+                .environment(\.l11OfficialOps, ops)
         } else if L11Official.ids.contains(pageID) {
-            // No official-ops route in the data layer yet: the honest state, never sample duties.
+            // 主办控制台 has no native live route yet (the old console opens by link): the honest state, never samples.
             L11OfficialUnavailable(pageID: pageID)
         } else {
             // PR #1104: no way into this branch is left in Release (checkout / checkout-success / participant-pick are

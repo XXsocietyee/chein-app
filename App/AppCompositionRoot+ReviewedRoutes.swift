@@ -69,6 +69,9 @@ enum ReviewedOrientOfficialRoute {
             let id = String(parts.path.dropFirst(prefix.count).dropLast("/publish-check".count))
             return positive(id)
         }
+        // 官方活动邀约 (MP pages/activity/official-inbox/index.js:62): the signed-in member's own party inbox, also the
+        // read-back of its accept / decline / withdraw (`OfficialActionProductionApproval.readPaths`). Exact path, no query.
+        if exact("api/official/v2/party-inbox") { return parts.query == nil }
         return false
     }
 
