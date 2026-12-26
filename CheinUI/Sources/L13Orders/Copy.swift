@@ -364,6 +364,8 @@ enum L13Copy {
     static let dynamicNote = CheinCopy(zh: "动态码每 30 秒刷新一次，截图无效。请向工作人员出示，核销后自动跳转。", en: "The dynamic code refreshes every 30 seconds, so screenshots won't work. Show it to staff and you'll be taken forward automatically after redemption.")
     static let codeRefreshed = CheinCopy(zh: "二维码已刷新", en: "QR code refreshed")
     /// QA-573: the line over the kept wallet list.
+    /// Live without a connection: no entry code is shown (each code lives 60 s), 重试 in its place.
+    static let codeNeedsNetwork = CheinCopy(zh: "入场码需要联网", en: "Connect to show your entry code")
     static let offlineShort = CheinCopy(zh: "网络未连接", en: "You're offline")
     static let offlineBanner = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing saved content")
     static let dash = CheinCopy(zh: "—", en: "—")

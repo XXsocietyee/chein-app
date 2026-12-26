@@ -1231,9 +1231,11 @@ struct L13TicketWalletView: View {
             flipped = false
             session.toast(L13ReadOnlyRules.alreadyCheckedIn, haptic: .warning)
         case .unreachable:
+            // No connection: the server issues each code for 60 s, so no code is shown, not an old one either;
+            // the card says 入场码需要联网 with 重试 in the place of the code.
             liveCode = nil
-            qr = "error"
-            session.toast(L13Copy.codeFailed, haptic: .error)
+            qr = "offline"
+            session.pulse(.error)
         case .failed(let message):
             liveCode = nil
             qr = "error"
@@ -1519,6 +1521,11 @@ private struct L13TicketFace: View {
             codeContent
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)
+        } else if typeSize.isAccessibilitySize && qr == "offline" {
+            // 入场码需要联网 · 重试 grows with its text in the same way.
+            codeContent
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)
         } else {
             codeContent
                 .frame(width: 176, height: 176)
@@ -1552,6 +1559,33 @@ private struct L13TicketFace: View {
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "重新生成入场码", en: "Regenerate the entry code").text(lang)))
+            } else if qr == "offline" {
+                // Live without a connection (`L13EntryCode.unreachable`): no code, 重试 in its place.
+                Button(action: onRetry) {
+                    VStack(spacing: 8) {
+                        Image(systemName: "wifi.slash")
+                            .font(.chein(.title3))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .accessibilityHidden(true)
+                        Text(L13Copy.codeNeedsNetwork.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L13StateCopy.tryAgain.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(CheinPaper.fill, in: Capsule())
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L13PressStyle())
+                .accessibilityLabel(Text(L13Copy.codeNeedsNetwork.text(lang)))
+                .accessibilityHint(Text(L13StateCopy.tryAgain.text(lang)))
             } else if qr == "ready" {
                 Button(action: onFlip) {
                     Group {
@@ -1619,6 +1653,8 @@ struct L13TicketDetailView: View {
     /// Live: the server-issued entry code (memory only); nil while issuing.
     @State private var liveCode: String?
     @State private var issuing = false
+    /// Live: the last issue found no connection; the error block says 入场码需要联网 with 重试 (no old code).
+    @State private var noNetwork = false
 
     let ticket: L13Ticket
 
@@ -1926,13 +1962,13 @@ struct L13TicketDetailView: View {
 
     private var retryPrompt: some View {
         VStack(spacing: CheinRadius.xs) {
-            Text(L13Copy.codeFailed.text(lang))
+            Text((noNetwork ? L13Copy.codeNeedsNetwork : L13Copy.codeFailed).text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.onPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: retry) {
-                Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
+                Text((retrying ? L13Copy.generating : (noNetwork ? L13StateCopy.tryAgain : L13Copy.tapRetry)).text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
@@ -1953,7 +1989,8 @@ struct L13TicketDetailView: View {
                 if offline {
                     Text(L13Copy.offlineCode.text(lang))
                 } else if live == "error" {
-                    Text(L13Copy.codeMissing.text(lang))
+                    // Without a connection the code plate already says 入场码需要联网; no second line.
+                    if !noNetwork { Text(L13Copy.codeMissing.text(lang)) }
                 } else {
                     let seconds = Self.paddedSeconds(left, total: total)
                     Text(CheinCopy(zh: "\(seconds) 秒后自动刷新", en: "Refreshes in \(seconds) s").text(lang))
@@ -2141,6 +2178,7 @@ struct L13TicketDetailView: View {
         switch result {
         case .code(let value, let seconds):
             liveCode = value
+            noNetwork = false
             left = max(seconds, 1)
             total = left
             if live == "error" { live = "normal" }
@@ -2156,9 +2194,12 @@ struct L13TicketDetailView: View {
             live = "used"
             session.pulse(.warning)
         case .unreachable:
+            // The server issues each code for 60 s: without a connection no code shows, not an old one either.
+            noNetwork = true
             live = "error"
-            session.toast(L13Copy.codeFailed, haptic: .error)
+            session.pulse(.error)
         case .failed(let message):
+            noNetwork = false
             live = "error"
             session.toast(CheinCopy(zh: message, en: message), haptic: .error)
         }
@@ -2181,6 +2222,7 @@ struct L13TicketDetailView: View {
         switch result {
         case .code(let value, let seconds):
             liveCode = value
+            noNetwork = false
             left = max(seconds, 1)
             total = left
             if live == "error" { live = "normal" }
@@ -2188,6 +2230,7 @@ struct L13TicketDetailView: View {
         case .unreachable:
             if liveCode == nil || Date() >= validUntil {
                 liveCode = nil
+                noNetwork = true
                 live = "error"
             }
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)

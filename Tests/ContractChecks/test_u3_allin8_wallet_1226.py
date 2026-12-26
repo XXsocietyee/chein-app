@@ -83,5 +83,38 @@ class KeptWalletTests(unittest.TestCase):
         self.assertIn("team: nil", kept)
 
 
+class EntryCodeOfflineTests(unittest.TestCase):
+    """Point 2: each code lives 60 s, so without a connection no code shows, not an old one either."""
+
+    def test_wallet_card_says_it_needs_a_connection_with_retry(self):
+        views = read(L13 + "TicketViews.swift")
+        live = between(views, "private func resolveLiveCode(_ data: L13OrdersData) async {", "private func finishLaunch()")
+        lost = between(live, "case .unreachable:", "case .failed(let message):")
+        self.assertIn("liveCode = nil", lost)
+        self.assertIn('qr = "offline"', lost)
+        content = between(views, "private var codeContent: some View {", "/// `.tb2-link`")
+        offline = between(content, '} else if qr == "offline" {', '} else if qr == "ready" {')
+        self.assertIn("Button(action: onRetry)", offline)
+        self.assertIn("L13Copy.codeNeedsNetwork", offline)
+        self.assertIn("L13StateCopy.tryAgain", offline)
+        self.assertNotIn("liveCode", offline)
+        self.assertIn('static let codeNeedsNetwork = CheinCopy(zh: "入场码需要联网", en: "Connect to show your entry code")',
+                      read(L13 + "Copy.swift"))
+
+    def test_ticket_detail_drops_the_code_and_says_it(self):
+        views = read(L13 + "TicketViews.swift")
+        issue = between(views, "private func issueLive(announce: Bool = false) async {", "private func pullCode(")
+        self.assertIn("liveCode = nil", issue)
+        lost = between(issue, "case .unreachable:", "case .failed(let message):")
+        self.assertIn("noNetwork = true", lost)
+        self.assertIn('live = "error"', lost)
+        prompt = between(views, "private var retryPrompt: some View {", "/// `.tb2-cd`")
+        self.assertIn("noNetwork ? L13Copy.codeNeedsNetwork : L13Copy.codeFailed", prompt)
+        self.assertIn("noNetwork ? L13StateCopy.tryAgain : L13Copy.tapRetry", prompt)
+        # A pull keeps a code only while its own time lasts.
+        pull = between(views, "private func pullCode(_ data: L13OrdersData) async -> Bool {", "private func retry()")
+        self.assertIn("if liveCode == nil || Date() >= validUntil {", pull)
+
+
 if __name__ == "__main__":
     unittest.main()
