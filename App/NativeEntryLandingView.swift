@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// No tracking provider is approved in the current app. Never simulate successful cleanup.
@@ -80,8 +81,14 @@ struct NativeEntryPageLeaves: PreferenceKey {
                         } else {
                             SessionTeamDetailView(lookup: .invitation(route.code)).id(session.teamViewIdentity)
                         }
-                    case .publicMerchant(let target):
-                        PublicMerchantHomeView(target: target, context: session.publicMerchantHomeContext).id(session.sessionRevision)
+                    case .publicMerchant(.ownerMemberID(let owner)):
+                        SessionMemberPage(memberID: owner.rawValue).id(session.sessionRevision)
+                    case .publicMerchant(.legacyMerchantRowID(let row)):
+                        ShopMemberPage(session: session, row: row, opened: openMember).id(session.sessionRevision)
+                    case .miniProgramPage(let link) where Self.shopRow(link) != nil:
+                        if let row = Self.shopRow(link) {
+                            ShopMemberPage(session: session, row: row, opened: openMember).id(session.sessionRevision)
+                        }
                     case .content(let target):
                         AuditedContentEntry(target: target, session: session, goHome: goHome)
                     case .miniProgramPage(let link):
@@ -199,6 +206,17 @@ struct NativeEntryPageLeaves: PreferenceKey {
                 || (link.page == "subpackageJourney/pages/settle/index" && link.query["pub"] == "1")
         }
         return false
+    }
+
+    /// QA-554: the shop's member is known: the entry closes and the native member page opens in the shell.
+    private func openMember(_ id: Int) {
+        session.dismissNativeEntry()
+        QuestAppIntentInbox.shared.post(CheinOpenRequest(page: "member-profile", params: ["id": String(id)]))
+    }
+    /// The shop number of a `pages/merchant/profile/index?id=` link; nil for any other link or a form the page refuses.
+    static func shopRow(_ link: MiniProgramPageLink) -> PublicMerchantRowID? {
+        guard link.page == "pages/merchant/profile/index", link.query["poiId"] == nil else { return nil }
+        return NativeSessionLinkPage.canonicalID(link.query["id"]).flatMap(PublicMerchantRowID.init)
     }
 
     private var doorScene: String? {

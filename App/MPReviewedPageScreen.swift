@@ -711,8 +711,8 @@ import SwiftUI
             // MC7-03-2 (profile/index.js:39-64): ?id= is the legacy merchant row; poiId (MC-G03, Gemini) and both/neither
             // stay on the invalid state.
             if query["poiId"] == nil, let id = reviewedID(query), let row = PublicMerchantRowID(id) {
-                PublicMerchantHomeView(target: .legacyMerchantRowID(row), context: session.publicMerchantHomeContext)
-                    .cyPushedChrome()
+                // QA-554: the shop's member page (the shop page comes after 1.0).
+                ShopMemberPage(session: session, row: row)
             } else { unavailable }
         case "pages/merchant/ledger/index":
             // MC8-06-2 (ledger/index.js:64-82): `view` picks the segment (settlement → 结算). A rejected ledger link shows
@@ -1087,14 +1087,11 @@ import SwiftUI
         case "pages/userinfo/userinfo":
             // A2-01: MP share links use `userId`; `id` is the older key. `tab` picks the first tab (A2-06).
             if let id = positiveID(query["userId"]) ?? reviewedID(query) {
-                // r9 A2-02b / A2-10: a merchant subject swaps to the public merchant home (+ 发起合作 for visitors).
-                R9MerchantAwareProfileHost(session: session, memberID: id) {
-                    SocialPublicProfileView(memberID: id, reader: session.socialAccountReader, squareReader: session.squareReader,
-                                            actions: session.socialActionCoordinator, initialTab: query["tab"])
-                        .environment(\.socialConversationDestination, session.socialConversationDestination) // A2-03 发消息
-                        // QA-165: the 举报 sheet reads this context; without it a signed-in viewer was told to sign in.
-                        .environment(\.ugcSafetyContext, session.makeUGCSafetyContext())
-                }
+                SocialPublicProfileView(memberID: id, reader: session.socialAccountReader, squareReader: session.squareReader,
+                                        actions: session.socialActionCoordinator, initialTab: query["tab"])
+                    .environment(\.socialConversationDestination, session.socialConversationDestination) // A2-03 发消息
+                    // QA-165: the 举报 sheet reads this context; without it a signed-in viewer was told to sign in.
+                    .environment(\.ugcSafetyContext, session.makeUGCSafetyContext())
             } else { MPUserInfoMissingView() }
         case "subpackageRoam/history/index":
             if session.account == nil {
