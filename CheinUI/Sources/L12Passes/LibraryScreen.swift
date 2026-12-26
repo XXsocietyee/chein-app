@@ -101,10 +101,10 @@ struct MarketLibraryScreen: View {
                 retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
-                    Task { @MainActor in await loadLive() }
-                } else {
-                    live = "normal"
+                    return await loadLive()
                 }
+                live = "normal"
+                return true
             }
         } else if live == "empty" || themes.isEmpty {
             L12Unavailable(symbol: "flag.fill", title: L12Copy.r2EmptyKind.text(lang))
@@ -216,22 +216,23 @@ struct L12RetryStatus: View {
     let title: String
     let detail: String
     let retryTitle: String
-    let retry: () -> Void
+    /// Runs the real read and answers whether it succeeded. No haptic or timer of its own decides the outcome.
+    let retry: @MainActor () async -> Bool
     @State private var busy = false
-    @State private var finished = 0
+    @State private var failedAgain = 0
 
     var body: some View {
         L12Unavailable(symbol: symbol, title: title, detail: detail, actionTitle: retryTitle, busy: busy, action: run)
-            .cheinHaptic(.success, trigger: finished)
+            .cheinHaptic(.error, trigger: failedAgain)
     }
 
     private func run() {
+        guard !busy else { return }
         busy = true
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            let read: Bool = await retry()
             busy = false
-            finished += 1
-            retry()
+            if !read { failedAgain += 1 }
         }
     }
 }

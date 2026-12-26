@@ -152,10 +152,11 @@ struct ParticipationListScreen: View {
                 retryTitle: L12Copy.r2TryAgain.text(lang)
             ) {
                 if L12Live.data != nil {
-                    Task { @MainActor in await loadLive(quiet: true) }
-                } else {
-                    live = "normal"
+                    await loadLive(quiet: true)
+                    return live != "error"
                 }
+                live = "normal"
+                return true
             }
         } else if live == "empty" || records.isEmpty {
             L12Unavailable(
