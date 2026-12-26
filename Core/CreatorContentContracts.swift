@@ -50,6 +50,9 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
     public let pendingVerifyCount: Int?
     /// A theme saved as a template. The server lists it with bizType `topic`; it is not one of the running themes.
     public let isTemplate: Bool
+    /// `api/project/my` rows (`ApiProjectController.attachProjectTimes`): `timezone`, `startAtUtc`, `endAtUtc`.
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public var destination: CreatorContentDestination? {
         guard sourceID > 0 else { return nil }
         switch bizType {
@@ -93,6 +96,7 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
         longitude = Self.finite(c, .longitude)
         pendingVerifyCount = (try? c.decodeIfPresent(Int.self, forKey: .pendingVerifyCount)) ?? nil
         isTemplate = (try? c.decodeIfPresent(Bool.self, forKey: .isTemplate)) ?? false
+        placeTime = PlaceTimeFields(lenient: decoder)
     }
 
     private static func finite(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Double? {

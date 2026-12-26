@@ -110,6 +110,10 @@ public struct OfficialEvent: Decodable, Equatable, Identifiable {
     public let contractVersion: Int?
     public let activityStart: OfficialEventTime?
     public let activityEnd: OfficialEventTime?
+    /// `api/official/events`, `/events/{id}`, `/my-events` (`OfficialEventServiceImpl.attachEventTimes`): `timezone`,
+    /// `startAtUtc` / `endAtUtc` / `signupStartUtc` for `activityStart` / `activityEnd` / `signupStart`.
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public let bannerEnabled: Bool
     public let participantAvatars: [String]
     public let missions: [OfficialMission]
@@ -153,6 +157,7 @@ public struct OfficialEvent: Decodable, Equatable, Identifiable {
         eligible = c.flag("eligible"); contractVersion = c.integer("contractVersion")
         activityStart = try? c.decode(OfficialEventTime.self, forKey: OfficialKey("activityStart"))
         activityEnd = try? c.decode(OfficialEventTime.self, forKey: OfficialKey("activityEnd"))
+        placeTime = PlaceTimeFields(lenient: decoder)
         bannerEnabled = c.flag("bannerEnabled") == true || c.integer("bannerEnabled") == 1 || c.text("bannerEnabled") == "1"
         let avatars: [String] = try c.list("participantAvatars")
         participantAvatars = avatars.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
