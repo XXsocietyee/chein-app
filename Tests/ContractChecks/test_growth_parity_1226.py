@@ -185,7 +185,7 @@ class Growth(unittest.TestCase):
 
 
 class DatesInEnglish(unittest.TestCase):
-    """TRANSLATION.md: 「12月5日 19:30」 is Dec 5, 7:30 PM."""
+    """TRANSLATION.md: 「12月5日 19:30」 is Dec 5, 19:30."""
 
     def test_report_and_appeal_days(self) -> None:
         page = read("ReportPages.swift")

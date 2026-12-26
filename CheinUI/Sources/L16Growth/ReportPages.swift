@@ -1454,7 +1454,7 @@ enum L16ReportDate {
         return CheinCopy(zh: "\(month)月\(date)日", en: "\(names[month - 1]) \(date)")
     }
 
-    /// The clock of a `yyyy-MM-dd HH:mm…` stamp: 20:14 / 8:14 PM (TRANSLATION.md); nil without one.
+    /// The clock of a `yyyy-MM-dd HH:mm…` stamp, 20:14 in both languages as on every page; nil without one.
     private static func clock(_ stamp: String) -> CheinCopy? {
         let words = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).map(String.init)
         guard words.count == 2 else { return nil }
@@ -1463,11 +1463,10 @@ enum L16ReportDate {
               (0...23).contains(hour), (0...59).contains(minute) else { return nil }
         let two = minute < 10 ? "0\(minute)" : "\(minute)"
         let shown = hour < 10 ? "0\(hour)" : "\(hour)"
-        let half = hour % 12 == 0 ? 12 : hour % 12
-        return CheinCopy(zh: "\(shown):\(two)", en: "\(half):\(two) \(hour < 12 ? "AM" : "PM")")
+        return CheinCopy(zh: "\(shown):\(two)", en: "\(shown):\(two)")
     }
 
-    /// 12月9日 20:14 / Dec 9, 8:14 PM; nil when the stamp cannot be read.
+    /// 12月9日 20:14 / Dec 9, 20:14; nil when the stamp cannot be read.
     static func moment(_ stamp: String) -> CheinCopy? {
         guard let day = Self.day(stamp) else { return nil }
         guard let clock = Self.clock(stamp) else { return day }

@@ -195,11 +195,11 @@ import L04Passport
     // MARK: 月度回顾
 
     func l04RecapMonths() -> [String] {
-        // Every month the read accepts (from 2000), newest first: the mini-program's 上个月 has no end either.
+        // Three years, newest first. The mini-program's 上个月 has no end; a list needs one.
         let current = RoamShanghaiCalendar.month(now: Date())
         guard let (year, month) = RoamShanghaiCalendar.parseMonth(current), year >= 2000 else { return [current] }
         let newest = year * 12 + month - 1
-        return stride(from: newest, through: 2000 * 12, by: -1).map { index in
+        return stride(from: newest, to: newest - 36, by: -1).map { index in
             String(format: "%04d-%02d", index / 12, index % 12 + 1)
         }
     }

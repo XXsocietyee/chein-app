@@ -15,11 +15,11 @@ import Testing
 
 @Test func stampsAreWrittenInTheReadersLanguage() {
     #expect(L16ReportDate.full("2026-12-02 21:14").zh == "2026-12-02 21:14")
-    #expect(L16ReportDate.full("2026-12-02 21:14").en == "Dec 2, 2026, 9:14 PM")
+    #expect(L16ReportDate.full("2026-12-02 21:14").en == "Dec 2, 2026, 21:14")
     #expect(L16ReportDate.full("刚刚").en == "刚刚")
     #expect(L16ReportDate.moment("2026-12-09 00:05:00")?.zh == "12月9日 00:05")
-    #expect(L16ReportDate.moment("2026-12-09 00:05:00")?.en == "Dec 9, 12:05 AM")
-    #expect(L16ReportDate.moment("2026-12-09T12:30:00")?.en == "Dec 9, 12:30 PM")
+    #expect(L16ReportDate.moment("2026-12-09 00:05:00")?.en == "Dec 9, 00:05")
+    #expect(L16ReportDate.moment("2026-12-09T12:30:00")?.en == "Dec 9, 12:30")
     #expect(L16ReportDate.moment("2026-12-09")?.en == "Dec 9")
     #expect(L16ReportDate.moment("soon") == nil)
 }
