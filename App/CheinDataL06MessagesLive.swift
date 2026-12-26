@@ -75,6 +75,8 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
                                    unread: max(0, row.unread ?? 0), muted: row.muted ?? false,
+                                   // 12-26 requests: under 消息请求 only what the server marks RECIPIENT + PENDING (MP `isIncomingRequest`).
+                                   isRequest: kind == .direct && row.dmRequest?.isIncomingPending == true,
                                    line: Self.line(row, viewer: viewer))
     }
 
@@ -501,6 +503,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private var histories: [Int: MessagingHistory] = [:]
     /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
     private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
+    /// The message request of a conversation as the last newest page said it; absent = the server did not say.
+    private var requests: [Int: U3ChatLiveRequest] = [:]
+    /// Conversations whose 接受 / 拒绝 is waiting for the server: one request at a time.
+    private var deciding: Set<Int> = []
     /// Conversations the server refused, closed or that were deleted here: never shown from memory again until it
     /// answers with their messages. The history itself stays, a closed chat on screen still needs it (举报).
     private var refused: Set<Int> = []
@@ -538,6 +544,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         key = now
         histories = [:]
         blocks = [:]
+        requests = [:]
+        deciding = []
         refused = []
         rows = [:]
         rowsReadAt = nil
@@ -582,6 +590,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             blocks[id] = (page.blocked, page.blockedByMe)
+            if page.carriesDMRequest { requests[id] = Self.request(page.dmRequest) }
             refused.remove(id)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
@@ -796,6 +805,118 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return outcome
     }
 
+    // MARK: review log (12-26)
+
+    var offersReviewLog: Bool {
+        guard let session, session.account != nil, session.regionalConfiguration?.apiConfiguration != nil else { return false }
+        return true
+    }
+
+    /// `GET api/audit/{taskId}/detail` (`IMReviewAuditDetail`), one read with the signed-in member's own token. Only the
+    /// server's code 200 with this very task is a record; 403 and 404 are not asked again (MP `isRetryableAuditError`).
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead {
+        sync()
+        guard taskID > 0, let session, session.account != nil, let token = session.token,
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              let request = try? IMReviewAuditDetail.request(baseURL: configuration.baseURL, taskID: String(taskID), token: token) else {
+            return .signedOut
+        }
+        let captured = accountKey
+        let answer: (Data, Int)
+        do {
+            answer = try await session.runtimeHTTPTransport.send(request)
+        } catch {
+            return still(captured) ? .failed(reason: nil, retry: true) : .signedOut
+        }
+        guard still(captured), session.token == token else { return .signedOut }
+        return Self.reviewRead(data: answer.0, status: answer.1, taskID: taskID, chinese: chinese)
+    }
+
+    private struct ReviewReply: Decodable {
+        struct Payload: Decodable {
+            struct Task: Decodable {
+                let id: Int64?
+                private enum CodingKeys: String, CodingKey { case id }
+                init(from decoder: Decoder) throws {
+                    let c = try decoder.container(keyedBy: CodingKeys.self)
+                    if let number = try? c.decode(Int64.self, forKey: .id) { id = number }
+                    else if let text = try? c.decode(String.self, forKey: .id) { id = Int64(text) }
+                    else { id = nil }
+                }
+            }
+            let task: Task?
+        }
+        let code: Int?
+        let msg: String?
+        let data: Payload?
+    }
+
+    static func reviewRead(data: Data, status: Int, taskID: Int, chinese: Bool) -> U3ChatLiveReviewRead {
+        if status == 401 { return .signedOut }
+        guard (200..<300).contains(status) else {
+            return .failed(reason: nil, retry: status != 403 && status != 404)
+        }
+        guard let reply = try? JSONDecoder().decode(ReviewReply.self, from: data), let code = reply.code else {
+            return .failed(reason: nil, retry: true)
+        }
+        if code == 401 { return .signedOut }
+        guard code == 200 else { return .failed(reason: reply.msg, retry: code != 403 && code != 404) }
+        // MP: a record of another task is not this card's record.
+        guard reply.data?.task?.id == Int64(taskID),
+              let record = try? IMReviewAuditDetail.record(json: data, locale: Locale(identifier: chinese ? "zh-Hans" : "en")) else {
+            return .failed(reason: nil, retry: false)
+        }
+        let status: String? = record.statusLabel.flatMap { $0 == IMReviewAuditDetail.unknown ? nil : $0 }
+        let steps: [U3ChatLiveReviewLog.Step] = record.timeline.map { step in
+            U3ChatLiveReviewLog.Step(time: step.time, label: step.label, reason: step.reason)
+        }
+        return .loaded(U3ChatLiveReviewLog(status: status, steps: steps))
+    }
+
+    // MARK: message requests (12-26)
+
+    static func request(_ value: MessagingDMRequest?) -> U3ChatLiveRequest {
+        guard let state = value?.state else { return U3ChatLiveRequest.none }
+        switch state {
+        case .incoming: return U3ChatLiveRequest.incoming
+        case .waiting: return U3ChatLiveRequest.waiting
+        case .none: return U3ChatLiveRequest.none
+        }
+    }
+
+    func request(conversationID id: Int) -> U3ChatLiveRequest? {
+        sync()
+        return requests[id]
+    }
+
+    /// 接受 / 拒绝 (`POST api/im/dm/request/accept|decline`), once per conversation while it runs. Only the server's
+    /// code 200 is done; the page reads the chat again for what it shows.
+    func decideRequest(accept: Bool, conversationID id: Int) async -> U3ChatLiveRequestAnswer {
+        sync()
+        guard id > 0, let session, session.account != nil else { return .signedOut }
+        guard !deciding.contains(id) else { return .unavailable }
+        deciding.insert(id)
+        defer { deciding.remove(id) }
+        let captured = accountKey
+        let answer: MessagingDMRequestAnswer = await session.messagingReader.decideDMRequest(conversationID: id, accept: accept)
+        guard still(captured) else { return .signedOut }
+        rowsReadAt = nil
+        switch answer {
+        case .done:
+            requests[id] = U3ChatLiveRequest.none
+            if !accept { forget(conversationID: id) }
+            return .done
+        case .refused(let code, let message):
+            // MP: a request that is gone or was decided elsewhere is read again (`IM_DM_REQUEST_NOT_FOUND`, `_FORBIDDEN`).
+            let changed: Bool = code == "IM_DM_REQUEST_NOT_FOUND" || code == "IM_DM_REQUEST_FORBIDDEN"
+            return .refused(reason: message, changed: changed)
+        case .notConfirmed:
+            return .notConfirmed
+        case .signedOut:
+            return .signedOut
+        }
+    }
+
     func hide(conversationID id: Int) async -> U3ChatLiveOutcome {
         sync()
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
@@ -815,9 +936,37 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// a mark-read). nil when signed out or the account changed while it was read.
     func reportUnread() async -> Int? {
         guard let session, let owner = session.account?.id else { return nil }
-        let count: Int? = await CloudB3SessionBridge.reportUnread(session)
+        // Decided 12-26: the badge counts the newest row per report, as the mini-program does (`report-notices.js`
+        // `reportNoticeRows`: governance rows, first row per reportId, then the unread ones). Same read as
+        // `CloudB3SessionBridge.reportUnread` (read grant only, never a mark-read).
+        guard let service = session.squareGovernance()?.service, service.readsEnabled else { return nil }
+        let access = session.squareGovernanceAccess()
+        guard let token = access.token, AuthRequestBuilder.isValidToken(token) else { return nil }
+        let rows: [SquareGovernanceNotification]
+        do {
+            rows = try await service.notifications(token: token) {
+                guard session.account?.id == owner else { throw SquareGovernanceFailure.signedOut }
+            }
+        } catch {
+            return nil
+        }
         guard session.account?.id == owner else { return nil }
-        return count
+        return Self.newestReportUnread(rows)
+    }
+
+    /// Unread rows among the newest governance row of each report (`payload_json.reportId`, action `REPORT_*`).
+    static func newestReportUnread(_ rows: [SquareGovernanceNotification]) -> Int {
+        var seen: Set<Int> = []
+        var unread = 0
+        for row in rows {
+            guard row.raw["notification_type"].string?.trimmingCharacters(in: .whitespacesAndNewlines) == "SYSTEM_GOVERNANCE",
+                  row.action.hasPrefix("REPORT_") else { continue }
+            let report: Int? = row.payload["reportId"].int ?? row.payload["reportId"].string.flatMap { Int($0) }
+            guard let report, report > 0, !seen.contains(report) else { continue }
+            seen.insert(report)
+            if row.unread { unread += 1 }
+        }
+        return unread
     }
 
     /// FN F-im row 49: the notice click as the mini-program counts it (`_openCardTarget`), through the reader's own
@@ -1350,9 +1499,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
             // Row 7: what to do next and the task number the follow-up sentence asks for.
             let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
+            // 12-26 requests: 查看生成时记录 reads the task's current record, except on the cards to the reported side, whom the
+            // server answers 403 (MP audit-detail.js `NO_DETAIL_CARD_TITLES`).
+            let reviewTask: Int? = IMReviewAuditDetail.hidesDetail(cardTitle: card.title) ? nil : task
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
                                   target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task,
-                                  broadcastID: card.broadcastID)
+                                  broadcastID: card.broadcastID, reviewTask: reviewTask)
         }
     }
 

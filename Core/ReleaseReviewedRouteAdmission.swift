@@ -122,6 +122,20 @@ public enum ReleaseReviewedRouteAdmission {
         // only the signed-in member's own row (`getAppUserId`). No money. Bodies: `privacyAnalyticsBodyFits`.
         "POST /api/privacy/analytics/state",
         "POST /api/privacy/analytics/set",
+        // 12-26 requests (wish 4 of #1429): the official notice click (ApiOfficialEventController @RequestMapping("/api/official")
+        // @PostMapping("/broadcast/{id}/click")). It only counts a click of the signed-in member (`markClicked`); no money.
+        // Body: exactly `IMBroadcastClick.body` (`exactJSONBodies`).
+        "POST /api/official/broadcast/{}/click",
+        // 12-26 requests (wish 1 of #1429): 接受 / 拒绝 a message request (ApiImController @RequestMapping("/api/im")
+        // @PostMapping("/dm/request/accept"), @PostMapping("/dm/request/decline"), form `conversation_id`). The server lets
+        // only the request's recipient decide (`lockOwnIncoming`), both are idempotent and move no money.
+        // Body: `IMDMRequestDecision.request`, exactly (`conversationForms`).
+        "POST /api/im/dm/request/accept",
+        "POST /api/im/dm/request/decline",
+        // 12-26 requests (wish 2 of #1429): the review log of a review result card (ApiAuditController
+        // @RequestMapping("/api/audit") @GetMapping("/{taskId}/detail")). The server answers only the task's own submitter
+        // (403 otherwise). A GET with no body and no query (`bodylessReads`, `exactReads`), as `IMReviewAuditDetail` sends it.
+        "GET /api/audit/{}/detail",
     ]
 
     /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
@@ -130,6 +144,12 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/native/blacklist/list",
         "GET /api/native/blacklist/current",
         "GET /api/native/blacklist/receipt",
+        "GET /api/audit/{}/detail",
+    ].compactMap(ReleaseReviewedRouteAdmission.key))
+
+    /// 12-26 requests: reads that take no query at all.
+    static let exactReads: Set<String> = Set([
+        "GET /api/audit/{}/detail",
     ].compactMap(ReleaseReviewedRouteAdmission.key))
 
     /// Server #438 writes (`consumes = "application/json"`, `@RequestHeader("X-Audit-Log-Reason")`): the reason each route
@@ -152,6 +172,40 @@ public enum ReleaseReviewedRouteAdmission {
         return [peer, expected].allSatisfy { (number: NSNumber) -> Bool in
             CFGetTypeID(number) != CFBooleanGetTypeID() && number.int64Value > 0 && number.stringValue == String(number.int64Value)
         }
+    }
+
+    /// 12-26 requests: routes whose JSON body has one fixed form, byte for byte as the app writes it. JSON content type,
+    /// no query, no stream.
+    static let exactJSONBodies: [String: Data] = Dictionary(uniqueKeysWithValues: [
+        ("POST /api/official/broadcast/{}/click", IMBroadcastClick.body),
+    ].compactMap { (entry: (String, Data)) -> (String, Data)? in
+        ReleaseReviewedRouteAdmission.key(entry.0).map { ($0, entry.1) }
+    })
+
+    /// 12-26 requests: routes sent as the one-field multipart form `conversation_id=<positive id>`, byte for byte as
+    /// `IMDMRequestDecision.request` writes it (`AuthRequestBuilder.makeFormRequest`), no query, no stream.
+    static let conversationForms: Set<String> = Set([
+        "POST /api/im/dm/request/accept",
+        "POST /api/im/dm/request/decline",
+    ].compactMap(ReleaseReviewedRouteAdmission.key))
+
+    /// The form body with the boundary of its Content-Type: one positive integer `conversation_id`, nothing else.
+    static func isConversationForm(_ request: URLRequest) -> Bool {
+        let prefix = "multipart/form-data; boundary="
+        guard request.httpBodyStream == nil, request.url?.query == nil,
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
+              let body = request.httpBody, !body.isEmpty, body.count <= 512, let url = request.url,
+              let text = String(data: body, encoding: .utf8) else { return false }
+        let boundary = String(type.dropFirst(prefix.count))
+        let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"conversation_id\"\r\n\r\n"
+        guard text.hasPrefix(marker) else { return false }
+        let rest: Substring = text.dropFirst(marker.count)
+        guard let end = rest.range(of: "\r\n") else { return false }
+        let raw = String(rest[rest.startIndex..<end.lowerBound])
+        guard raw.utf8.count <= 18, let id = Int64(raw), id > 0, String(id) == raw,
+              let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: ["conversation_id": raw],
+                                                                      token: nil, boundary: boundary) else { return false }
+        return canonical.httpBody == body
     }
 
     /// 使用数据, as `PlayerGapService.privacyAnalyticsState` / `privacyAnalyticsSet` send them (JSON, no query).
@@ -232,6 +286,9 @@ public enum ReleaseReviewedRouteAdmission {
         if communityReads.contains(entry) || bodylessReads.contains(entry) { return body?.isEmpty ?? true }
         if blacklistWriteReasons[entry] != nil { return isBlacklistCommand(body) }
         if let fits = privacyAnalyticsBodyFits(entry, body) { return fits }
+        if let exact = exactJSONBodies[entry] { return body == exact }
+        // A form needs its Content-Type to be read: only the request form below admits it.
+        if conversationForms.contains(entry) { return false }
         return true
     }
 
@@ -268,6 +325,16 @@ public enum ReleaseReviewedRouteAdmission {
         if privacyAnalyticsBodyFits(entry, nil) != nil,
            request.httpBodyStream != nil || url.query != nil
             || (!(request.httpBody?.isEmpty ?? true) && request.value(forHTTPHeaderField: "Content-Type") != "application/json") { return false }
+        // 12-26 requests: a read without a query.
+        if exactReads.contains(entry), url.query != nil { return false }
+        // 12-26 requests: the one-field `conversation_id` form, exactly.
+        if conversationForms.contains(entry) {
+            return signedInRoutes.contains(entry) && !relative.contains("..") && !relative.contains("//") && isConversationForm(request)
+        }
+        // 12-26 requests: a fixed JSON body, JSON content type, no query, no stream.
+        if exactJSONBodies[entry] != nil,
+           request.httpBodyStream != nil || url.query != nil
+            || request.value(forHTTPHeaderField: "Content-Type") != "application/json" { return false }
         return admitsSignedInRoute(relative: relative, method: request.httpMethod ?? "GET", body: request.httpBody)
     }
 }
