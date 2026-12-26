@@ -131,11 +131,15 @@ struct PlayHUDNextStopCard: View {
     private var surface: CYDSSurface { CYDSSurface(look: look) }
     @QuestifyReduceMotion private var reduceMotion
     @ScaledMetric(relativeTo: .title2) private var arrowSide: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Unwrapped so the arrow always takes the short way round.
     @State private var shownDegrees: Double = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: CYSpacing.md) {
+        // Largest text: the distance goes under the name, and the name is never cut.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))
+        layout {
             VStack(alignment: .leading, spacing: CYSpacing.xxs) {
                 Text("playHUD.next")
                     .cyText(.meta)
@@ -145,7 +149,7 @@ struct PlayHUDNextStopCard: View {
                     .cyText(.cardTitle)
                     .foregroundStyle(surface.text)
                     .cyLookTitle()
-                    .lineLimit(2)
+                    .lineLimit(large ? nil : 2)
                     .cyTextSwap(value: stop.name)
                     .accessibilityAddTraits(.isHeader)
                 if let caption {
@@ -158,7 +162,7 @@ struct PlayHUDNextStopCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if stop.distanceText != nil || stop.arrowDegrees != nil {
-                VStack(alignment: .trailing, spacing: CYSpacing.xxs) {
+                VStack(alignment: large ? .leading : .trailing, spacing: CYSpacing.xxs) {
                     if stop.arrowDegrees != nil {
                         Image(systemName: "location.north.fill")
                             .cyText(.sheetTitle)
@@ -363,6 +367,7 @@ struct PlayHUDBar<Team: View>: View {
     @State private var showOperatingSystem = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var currentStop: PlayHUDNextStop {
         PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: elapsedSeconds,
@@ -380,9 +385,11 @@ struct PlayHUDBar<Team: View>: View {
                     .buttonStyle(.cyPressable)
                     .accessibilityHint(Text("referenceTask.open"))
                     .accessibilityIdentifier("playHUD.open")
-                HStack(spacing: CYDS.Space.x2) {
+                // Largest text: the run button above the helpers; side by side they leave the screen.
+                let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x2)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
+                row {
                     primary()
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     PlayHUDBar(onHint: onHint, onBackpack: onBackpack, onOperatingSystem: {
                         showOperatingSystem = true
                     }, team: team)
@@ -594,16 +601,19 @@ extension EnvironmentValues {
 private struct PlayAttributeHUDLine: View {
     let display: PlayAttributeHUDDisplay
     var onTap: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Button { onTap?() } label: {
-            switch display {
+            Group { switch display {
             case .loading:
                 Text("play.hud.attributes.loading").foregroundStyle(.secondary)
             case .failed:
                 Text("play.hud.attributes.unavailable").foregroundStyle(.secondary)
             case .ready(let initial, let rows):
-                HStack(spacing: CYSpacing.sm) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                layout {
                     if !initial.isEmpty {
                         Text(verbatim: initial)
                             .frame(width: 22, height: 22)
@@ -629,11 +639,15 @@ private struct PlayAttributeHUDLine: View {
                         }
                     }
                 }
-            }
+            } }
+            .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(onTap == nil || display == .loading)
         .accessibilityLabel(accessibilityLabel)
+        // The label names the button; the attributes on it are its value.
+        .accessibilityValue(Text(verbatim: spoken))
         .accessibilityIdentifier("playReaderHUD.attributes")
     }
 
@@ -643,6 +657,14 @@ private struct PlayAttributeHUDLine: View {
         case .failed: return Text("play.hud.attributes.retryA11y")
         case .ready: return Text("play.hud.attributes.openA11y")
         }
+    }
+
+    private var spoken: String {
+        guard case .ready(_, let rows) = display else { return "" }
+        return appJoinedList(rows.map { row in
+            let value = row.numberText ?? row.barPercent.map { "\($0)%" } ?? (row.stars > 0 ? "\(row.starsFilled)/\(row.stars)" : "")
+            return value.isEmpty ? row.label : row.label + " " + value
+        }, locale: locale)
     }
 
     private func attributeBar(_ percent: Int) -> some View {
@@ -870,9 +892,6 @@ struct CYPlayOperatingSystemSummary: Equatable {
 
     private var headerBlock: some View {
         VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            Text("playHUD.os.privateBuild")
-                .cyText(.micro)
-                .foregroundStyle(CYDS.Tone.text3)
             Text("playHUD.os.title")
                 .cyText(.sheetTitle)
                 .foregroundStyle(CYDS.Tone.text)
@@ -881,7 +900,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                 Text(verbatim: topicName)
                     .cyText(.meta)
                     .foregroundStyle(CYDS.Tone.text2)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -899,7 +918,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     Text(verbatim: stop.name)
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.text)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -1083,7 +1102,7 @@ struct CYPlayOperatingSystemSummary: Equatable {
                     Text(verbatim: subtitle)
                         .cyText(.caption)
                         .foregroundStyle(CYDS.Tone.text2)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CYDS.Size.touch, alignment: .leading)

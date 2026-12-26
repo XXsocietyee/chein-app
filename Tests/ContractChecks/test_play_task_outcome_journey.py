@@ -51,6 +51,11 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
                 row = strings[key]['localizations'][lang]['stringUnit']
                 self.assertEqual(row['state'], 'translated'); self.assertTrue(row['value'])
         self.assertIn('doesn’t send it again', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
+        # The page's own title (本站任务) says what failed; the second line is the one every page uses.
+        for key, zh, en in [('state.failed', '本站任务加载失败', 'Couldn’t load the task at this stop'),
+                            ('detail.failed', '检查网络后重试', 'Check your connection and try again')]:
+            row = strings[key]['localizations']
+            self.assertEqual((row['zh-Hans']['stringUnit']['value'], row['en']['stringUnit']['value']), (zh, en))
         # QA-494: only the states and continuations that have a text ask for one; a finished stop has one way back.
         app = self.read('App/PlayTaskOutcomeSection.swift')
         self.assertIn('if [.unknown, .failed].contains(result.state) {', app)

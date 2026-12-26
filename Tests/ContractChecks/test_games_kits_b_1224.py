@@ -36,6 +36,14 @@ class SensorKitHaptics(unittest.TestCase):
         self.assertIn('trigger: kind == .ballShake ? stage.ball.hits : 0, where: CYHapticTransition.increased', source)
 
 
+class SensorSamplesRedrawOnlyTheirOwnView(unittest.TestCase):
+    def test_the_whole_screen_reads_no_live_run(self):
+        source = read(SENSOR)
+        body = source[source.index('    var body: some View {\n        container(AnyView(rows))'):source.index('/// Permission denied / no sensor')]
+        for run in ('stage.ball', 'stage.quiet', 'stage.shout', 'stage.compass'):
+            self.assertNotIn(run, '\n'.join(l.split('//', 1)[0] for l in body.splitlines()))
+
+
 class SensorKitRefusedMicrophone(unittest.TestCase):
     def test_refused_microphone_offers_settings_in_both_audio_kits(self):
         source = read(SENSOR)

@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load progress"
+            "value": "Couldn’t load the task at this stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败"
+            "value": "本站任务加载失败"
           }
         }
       }
@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check your network and try again."
+            "value": "Check your connection and try again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查网络后重试。"
+            "value": "检查网络后重试"
           }
         }
       }

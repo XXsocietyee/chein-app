@@ -345,6 +345,50 @@ import UIKit
                                                           make: { _ in calls.made += 1; return 1 })
         XCTAssertNil(done); XCTAssertEqual(calls.encounters, 1)
     }
+    /// The page's task starts again with every route version. A question in flight survives that and is asked once;
+    /// the arrival replaces a question from before it.
+    func testCheckQuestionSurvivesANewRouteVersion() async {
+        let ask = PlayCheckAsk(), check = LiveStopLoaderCalls(), calls = LiveStopLoaderCalls(), gone = LiveStopLoaderCalls()
+        let slow: @MainActor () async -> Void = {
+            calls.encounters += 1
+            guard calls.made == 0 else { return } // the coordinator does not repeat an answered question
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled { gone.made += 1 } else { calls.made += 1 }
+        }
+        let first = Task { await ask.ask(for: check, arrived: true, slow) }
+        try? await Task.sleep(for: .milliseconds(30))
+        first.cancel()
+        let second = Task { await ask.ask(for: check, arrived: true, slow) }
+        await first.value; await second.value
+        XCTAssertEqual(gone.made, 0); XCTAssertEqual(calls.made, 1); XCTAssertEqual(calls.encounters, 2)
+
+        calls.made = 0; calls.encounters = 0
+        let before = Task { await ask.ask(for: check, arrived: false, slow) }
+        try? await Task.sleep(for: .milliseconds(30))
+        await ask.ask(for: check, arrived: true, slow)
+        await before.value
+        XCTAssertEqual(gone.made, 1); XCTAssertEqual(calls.made, 1)
+    }
+    func testContinueWithoutPhotoIsDoneOnlyWhenRecorded() {
+        func step(_ phase: String, can: Bool = false, own: Bool = false, asked: Bool = true, recorded: Bool = false) -> PlayContinueWithoutPhoto.Step {
+            PlayContinueWithoutPhoto.step(phase: phase, canInteract: can, own: own, asked: asked, recorded: recorded)
+        }
+        XCTAssertEqual(step("idle", asked: false), .hidden)
+        XCTAssertEqual(step("ready", can: true, asked: false), .offer)
+        XCTAssertEqual(step("submitting", own: true), .sending)
+        XCTAssertEqual(step("unknown", own: true), .check)
+        XCTAssertEqual(step("retryable", own: true), .retry)
+        XCTAssertEqual(step("rejected"), .refused)
+        XCTAssertEqual(step("stale", own: true), .hidden)
+        XCTAssertEqual(step("ready", recorded: true), .done)
+    }
+    func testUnsentSubmissionHasALineAndASentOneHasNone() {
+        let zh = Locale(identifier: "zh-Hans")
+        for quiet in [nil, .unauthorized, .rejected(400, "x")] as [PlayExperienceError?] { XCTAssertNil(PlayUnsentLine.text(quiet, locale: zh)) }
+        for said in [.staleSession, .unknownResult, .invalidAction, .disabled] as [PlayExperienceError] {
+            XCTAssertEqual(PlayUnsentLine.text(said, locale: zh)?.isEmpty, false)
+        }
+    }
     /// games-1223 #4: the appeal host starts with no flow, its load key changes when the gap service arrives, and a
     /// second load for the same owner keeps the one flow (the server alone decides eligibility and the submitted state).
     func testGuardAppealHostLoadsFromNothingAndAgainWhenTheServiceArrives() async throws {

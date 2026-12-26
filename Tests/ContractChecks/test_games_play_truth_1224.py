@@ -68,7 +68,21 @@ class GamesPlayTruth1224(unittest.TestCase):
 
     def test_continue_without_photo_only_where_it_can_be_recorded(self):
         page = read('App/PlayExperienceView.swift')
-        self.assertIn('if model.extras[node.id]?.photoCheckMode == "RECORD", advanced != nil {\n                Button("playkit.photo.continueWithout")', page)
+        self.assertIn('if model.extras[node.id]?.photoCheckMode == "RECORD", let advanced {\n                PlayContinueWithoutPhoto(advanced: advanced)', page)
+        # Said only after the server recorded it; an open request is checked, then repeated with its own key.
+        control = struct_body(page, '@MainActor struct PlayContinueWithoutPhoto: View {')
+        self.assertIn('recorded: advanced.state?.playKit["photoCheck"]["passed"].bool == true)', control)
+        self.assertIn('Task { await advanced.recover() }', control)
+        self.assertIn('Task { await advanced.retryExact() }', control)
+        self.assertNotIn('continuedWithoutPhoto', page)
+
+    def test_an_unsent_submission_and_an_unended_run_say_so(self):
+        page = read('App/PlayExperienceView.swift')
+        self.assertIn('if model.phase == .reviewing { model.cancelReview() }', page)
+        self.assertIn('PlayUnsentLine.text(model.submitUnsent, locale: locale)', page)
+        ending = page.split('private func endRunAndOpenFinish() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(ending.index('playx.run.end.failed'), ending.index('finishScreen = true'))
+        self.assertEqual(page.count('.cyToast(verbatimMessage: $runEndLine)'), 2)
 
     def test_appeal_section_says_only_what_is_true(self):
         tail = read('App/PlayCreatorTailViews.swift')

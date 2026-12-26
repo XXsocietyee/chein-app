@@ -29,6 +29,8 @@ extension EnvironmentValues {
     /// The host could not open a card read (not approved, signed out): MP has no `hudChar`, so the line is hidden.
     @State private var unavailable = false
     @State private var showsCard = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     private enum LineState: Equatable {
         case loading
@@ -64,6 +66,8 @@ extension EnvironmentValues {
             .buttonStyle(.cyPressable)
             .disabled(current == .loading)
             .accessibilityLabel(Text(current == .failed ? "playHUD.character.failed.a11y" : "playHUD.character.title"))
+            // The label names the button; the attributes on it are its value.
+            .accessibilityValue(Text(verbatim: spoken(current)))
             .accessibilityIdentifier("playHUD.character")
             .cyAnimation(CYMotion.smooth, value: current)
             .task(id: topicID) { await reload() }
@@ -77,7 +81,10 @@ extension EnvironmentValues {
     }
 
     @ViewBuilder private func line(_ current: LineState) -> some View {
-        HStack(spacing: CYDS.Space.x2) {
+        // Largest text: one attribute under the other, so none is cut.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x1)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x2))
+        layout {
             switch current {
             case .ready(let attributes):
                 Image(systemName: "person.crop.circle.fill")
@@ -92,8 +99,14 @@ extension EnvironmentValues {
         }
         .cyText(.label)
         .padding(.horizontal, CYDS.Space.x3)
+        .padding(.vertical, large ? CYDS.Space.x2 : 0)
         .frame(minHeight: CYDS.Size.touch)
-        .cyGlass(in: Capsule())
+        .cyGlass(in: RoundedRectangle(cornerRadius: large ? CYDS.Radius.card : CYDS.Size.touch / 2, style: .continuous))
+    }
+
+    private func spoken(_ current: LineState) -> String {
+        guard case .ready(let attributes) = current else { return "" }
+        return appJoinedList(attributes.map { "\($0.label) \($0.value)" }, locale: locale)
     }
 
     /// MP `hud2-stat`: label + number, label + stars, or label + bar, by the attribute's `displayType`.
