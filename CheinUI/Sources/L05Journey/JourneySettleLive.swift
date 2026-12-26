@@ -1415,6 +1415,12 @@ struct L05SettleRankBoard: View {
         return lang == .en ? "\(who), \(entry.score)" : "\(who)，\(entry.score)"
     }
 
+    private func mineSpeech(_ entry: L05SettleRankEntry) -> String {
+        let who = Self.mineCopy(team: rank.scope == .teams).text(lang)
+        let said = speech(entry)
+        return lang == .en ? "\(who), \(said)" : "\(who)，\(said)"
+    }
+
     private func podiumColumn(_ entry: L05SettleRankEntry, place: Int, block: CGFloat, ring: Color) -> some View {
         VStack(spacing: CheinRadius.xs - 2) {
             L05SettleAvatar(entry: entry, size: place == 1 ? CheinSpace.rowHeight + CheinRadius.s - 2 : CheinSpace.fieldHeight, ring: ring)
@@ -1508,7 +1514,7 @@ struct L05SettleRankBoard: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(Self.mineCopy(team: rank.scope == .teams).text(lang) + (lang == .en ? ", " : "，") + speech(entry)))
+        .accessibilityLabel(Text(mineSpeech(entry)))
     }
 }
 
