@@ -211,3 +211,30 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "书店").map(\.id) == ["3"])
     #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2", "3"])
 }
+
+/// Themes and events of the mini-program's nearby map: listed under 地点玩法 by kind, opened on their own page.
+@Test func nearbyThemesAndEventsStandUnderPlaces() {
+    let theme = L03LivePlace(id: "1", name: "胶片计划", isShop: false, address: "", found: false, pendingRedeem: false, kind: .theme(free: true))
+    let event = L03LivePlace(id: "1", name: "夜行", isShop: false, address: "", found: false, pendingRedeem: false, kind: .event)
+    let rows = [livePlace("1", tags: ["里弄建筑"]), theme, event]
+    #expect(Set(rows.map(\.nearbyID)).count == 3)
+    #expect(L03NearbyPlaces.tags(rows) == ["主题", "活动", "里弄建筑"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 2, tag: "活动").map(\.nearbyID) == ["event-1"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").isEmpty)
+    #expect(theme.ownPage == "topic-detail")
+    #expect(event.ownPage == "activity-detail")
+    #expect(rows[0].ownPage == nil)
+    #expect(L03NearbyPlaces.badge(theme) == L03NearbyCopy.freeExplore)
+    #expect(L03NearbyPlaces.word("主题").en == "Theme")
+}
+
+/// One read without an answer keeps the rows of the other and says that something is missing.
+@Test func nearbyJoinsItsTwoReads() {
+    let one = L03NearbyPlaces.joined(.loaded([livePlace("1")]), .failed(message: ""))
+    #expect(one.cut)
+    if case .loaded(let rows) = one.load { #expect(rows.count == 1) } else { Issue.record("rows are lost") }
+    let none = L03NearbyPlaces.joined(.empty, .failed(message: ""))
+    if case .failed = none.load {} else { Issue.record("a failed read is not an empty area") }
+    let empty = L03NearbyPlaces.joined(.empty, .empty)
+    if case .empty = empty.load {} else { Issue.record("two empty answers are an empty area") }
+}

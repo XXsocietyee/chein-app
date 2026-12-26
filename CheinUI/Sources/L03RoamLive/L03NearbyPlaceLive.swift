@@ -5,8 +5,41 @@ import CheinDesign
 // as the teams (`L03RoamLiveData.nearbyPlaces`). What the page shows of them, apart from the view so a test can pin it.
 
 extension L03LivePlace {
-    /// Teams and places count their own ids; in one strip a place keeps its own.
-    var nearbyID: String { "place-" + id }
+    /// Teams, places, themes and events count their own ids; in one strip each keeps its own.
+    var nearbyID: String {
+        switch kind {
+        case .place: return "place-" + id
+        case .theme: return "theme-" + id
+        case .event: return "event-" + id
+        }
+    }
+
+    /// The kinds it is listed under: the server's tags, or 主题 / 活动.
+    var kindWords: [String] {
+        switch kind {
+        case .place: return tags
+        case .theme: return [L03NearbyCopy.theme.zh]
+        case .event: return [L03NearbyCopy.event.zh]
+        }
+    }
+
+    /// The page a theme or an event opens; nil for a place, which opens its card.
+    var ownPage: String? {
+        switch kind {
+        case .place: return nil
+        case .theme: return "topic-detail"
+        case .event: return "activity-detail"
+        }
+    }
+
+    /// The mark of a row without a picture.
+    var symbol: String {
+        switch kind {
+        case .place: return isShop ? "storefront" : "mappin"
+        case .theme: return "flag"
+        case .event: return "ticket"
+        }
+    }
     var located: Bool { latitude != nil && longitude != nil }
 }
 
@@ -15,7 +48,7 @@ enum L03NearbyPlaces {
     static func shown(_ places: [L03LivePlace], filter: Int, tag: String) -> [L03LivePlace] {
         switch filter {
         case 0: return places
-        case 2: return places.filter { !$0.isShop && (tag.isEmpty || $0.tags.contains(tag)) }
+        case 2: return places.filter { !$0.isShop && (tag.isEmpty || $0.kindWords.contains(tag)) }
         case 3: return places.filter { $0.isShop && (tag.isEmpty || $0.tags.contains(tag)) }
         default: return []
         }
@@ -24,13 +57,40 @@ enum L03NearbyPlaces {
     /// The mini-program lists at most twelve kinds under a chip.
     static let kindLimit = 12
 
-    /// The options under 地点玩法 or 商家: the server's own words, each once, in the order they come.
+    /// The options under 地点玩法 or 商家: 主题 and 活动 where there are any, then the server's own words, each once, in the
+    /// order they come.
     static func tags(_ places: [L03LivePlace], shops: Bool = false) -> [String] {
         var out: [String] = []
+        for place in places where !shops && place.kind != .place {
+            for word in place.kindWords where !out.contains(word) { out.append(word) }
+        }
         for place in places where place.isShop == shops {
             for tag in place.tags where !out.contains(tag) { out.append(tag) }
         }
         return Array(out.prefix(kindLimit))
+    }
+
+    /// The label of a kind: 主题 and 活动 are ours, every other word is the server's.
+    static func word(_ tag: String) -> CheinCopy {
+        for own in [L03NearbyCopy.theme, L03NearbyCopy.event] where own.zh == tag { return own }
+        return CheinCopy(zh: tag, en: tag)
+    }
+
+    /// The places and the themes and events as one answer. One read without an answer leaves the rows of the other;
+    /// `cut` says that something is missing.
+    static func joined(_ places: CheinLoad<[L03LivePlace]>, _ events: CheinLoad<[L03LivePlace]>) -> (load: CheinLoad<[L03LivePlace]>, cut: Bool) {
+        var rows: [L03LivePlace] = []
+        var cut = false
+        for load in [places, events] {
+            switch load {
+            case .loading: return (.loading, false)
+            case .loaded(let more): rows += more
+            case .empty: break
+            case .failed: cut = true
+            }
+        }
+        if !rows.isEmpty { return (.loaded(rows), cut) }
+        return cut ? (.failed(message: ""), false) : (.empty, false)
     }
 
     /// Nearest first; places without a point last, in the server's order.
@@ -57,8 +117,13 @@ enum L03NearbyPlaces {
         Array(places.lazy.filter { $0.located }.prefix(pinLimit))
     }
 
-    /// `.xcxn-badge` / `.xcxn-chip2`: 商家, or the place's first tag.
+    /// `.xcxn-badge` / `.xcxn-chip2`: 商家, the place's first tag, or what kind of theme or event it is.
     static func badge(_ place: L03LivePlace) -> CheinCopy {
+        switch place.kind {
+        case .theme(let free): return free ? L03NearbyCopy.freeExplore : L03NearbyCopy.orienteering
+        case .event: return L03NearbyCopy.popularEvent
+        case .place: break
+        }
         if place.isShop { return L03NearbyCopy.shop }
         guard let tag = place.tags.first else { return L03POILiveCopy.cityNode }
         return CheinCopy(zh: tag, en: tag)

@@ -147,6 +147,27 @@ class NearbyParity(unittest.TestCase):
         page = read("RoamNearbyView.swift")
         self.assertIn("menuChip(shopChip, index: 3, options: shopOptions, counts: shopCounts)", page)
 
+    def test_themes_and_events_are_on_the_map_and_in_the_list(self):
+        app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
+        reads = part(app, "func nearbyEvents(", "private static func tags(")
+        self.assertIn("session.roamNearbyEventsReader", reads)
+        self.assertIn("reader.roamEvents(radiusM: radius)", reads)
+        # `isMapItem`: every event, and a theme only with its kind of play.
+        for case in ('case ("activity", _): kind = .event', 'case ("topic", 1?)', 'case ("topic", 2?)', "default: return nil"):
+            self.assertIn(case, reads)
+        routes = (ROOT / "Core/ChinaReviewedRouteCapability.swift").read_text(encoding="utf-8")
+        self.assertIn('"/api/roam/hangout/nearby": .liveInProduction', routes)
+        page = read("RoamNearbyView.swift")
+        self.assertIn("L03NearbyPlaces.joined(pois, events)", part(page, "private func loadPlaces() async", "private func applyLive("))
+        opened = part(page, "private func openLivePlace(", "private func readPicked(")
+        self.assertIn("if let page = place.ownPage {", opened)
+
+    def test_half_an_answer_is_said(self):
+        page = read("RoamNearbyView.swift")
+        self.assertIn("if answer.cut, !places.isEmpty { return }", page)
+        self.assertIn("placesCut && !shownPlaces.isEmpty { placesNote }", page)
+        self.assertIn("(placesCut && shownPlaces.isEmpty)", page)
+
 
 if __name__ == "__main__":
     unittest.main()

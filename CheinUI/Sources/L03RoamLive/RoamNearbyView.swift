@@ -77,6 +77,8 @@ struct RoamNearbyPage: View {
     @State private var withdrawing = false
     /// Live 地点玩法 / 商家 around the same point (nil = not read yet), nearest first.
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
+    /// One of the two reads behind the places gave no answer: the rows of the other are there, and the list says so.
+    @State private var placesCut = false
     /// The place page or the challenge was opened from a card: the places are read again when this page is back.
     @State private var placesStale = false
     /// The picked option of 地点玩法 or 商家 (a kind of the read; empty = all).
@@ -104,7 +106,10 @@ struct RoamNearbyPage: View {
         return false
     }
     /// 地点玩法 / 商家 without an answer yet: nothing may say there are none.
-    private var placesUnanswered: Bool { isLive && filter >= 2 && (livePlaces == nil || placesFailed) }
+    private var placesUnanswered: Bool {
+        guard isLive, filter >= 2 else { return false }
+        return livePlaces == nil || placesFailed || (placesCut && shownPlaces.isEmpty)
+    }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
     /// The activity 去买这场的票 / 去买票 open for team `id`: the live team's own (nil hides the button), the sample's
     /// `a1` in previews (the same sample activity the team pages open).
@@ -401,17 +406,24 @@ struct RoamNearbyPage: View {
         if L03NearbyRule.answered(mode: mode), livePlaces == nil { await loadPlaces() }
     }
 
-    /// `GET /api/roam/pois` around the same point and radius. A read that was cut off leaves the places as they were.
+    /// `GET /api/roam/pois` and the themes and events of `GET /api/roam/hangout/nearby` around the same point and radius.
+    /// A read that was cut off leaves the places as they were.
     private func loadPlaces() async {
         guard let data = L03Wire.data else { return }
         let seq = liveSeq
         let radius = self.radius
-        let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: radius)
+        let pois: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: radius)
         guard seq == liveSeq else { return }
-        switch result {
+        let events: CheinLoad<[L03LivePlace]> = await data.nearbyEvents(radiusMeters: radius)
+        guard seq == liveSeq else { return }
+        let answer = L03NearbyPlaces.joined(pois, events)
+        placesCut = answer.cut
+        switch answer.load {
         case .loading:
             if !Task.isCancelled { livePlaces = .failed(message: "") }
         case .loaded(let rows):
+            // Half an answer never takes away places that are there.
+            if answer.cut, !places.isEmpty { return }
             placesStale = false
             livePlaces = .loaded(L03NearbyPlaces.nearestFirst(rows, latitude: nearbyArea.latitude, longitude: nearbyArea.longitude))
             // The picked option is no longer in the answer.
@@ -511,7 +523,7 @@ struct RoamNearbyPage: View {
     /// 全部地点 and the kinds under it; live the kinds are the read places' own tags.
     private var placeOptions: [CheinCopy] {
         guard isLive else { return L03NearbyCopy.placeKinds }
-        return [L03NearbyCopy.placeKinds[0]] + L03NearbyPlaces.tags(places).map { CheinCopy(zh: $0, en: $0) }
+        return [L03NearbyCopy.placeKinds[0]] + L03NearbyPlaces.tags(places).map { L03NearbyPlaces.word($0) }
     }
 
     /// The number beside each option; empty until the places have answered.
@@ -539,7 +551,7 @@ struct RoamNearbyPage: View {
 
     /// 地点玩法, or the picked kind.
     private var placeChip: String {
-        filter == 2 && !placeTag.isEmpty ? placeTag : L03Text.placeGame.text(lang)
+        filter == 2 && !placeTag.isEmpty ? L03NearbyPlaces.word(placeTag).text(lang) : L03Text.placeGame.text(lang)
     }
 
     /// 商家, or the picked kind.
@@ -757,7 +769,7 @@ struct RoamNearbyPage: View {
 
     /// 地点玩法 / 商家 while they are read, and without an answer: 重试 reads them again.
     @ViewBuilder private var placesNote: some View {
-        if placesFailed {
+        if placesFailed || placesCut {
             VStack(spacing: CheinSpace.cardGap) {
                 Text(L03Text.nearbyFail.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -766,6 +778,7 @@ struct RoamNearbyPage: View {
                     .l03Fit()
                 CheinButton(L03Text.retry.text(lang)) {
                     livePlaces = nil
+                    placesCut = false
                     Task { await loadPlaces() }
                 }
             }
@@ -1108,6 +1121,7 @@ struct RoamNearbyPage: View {
             }
             // The teams are there but the places did not answer: the list says so instead of looking complete.
             if isLive && filter == 0 && placesFailed && !teams.isEmpty { placesNote }
+            if isLive && filter != 1 && placesCut && !shownPlaces.isEmpty { placesNote }
         }
     }
 
@@ -1163,7 +1177,7 @@ struct RoamNearbyPage: View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             Group {
                 if place.photo.isEmpty {
-                    L03HexBadge(symbol: place.isShop ? "storefront" : "mappin")
+                    L03HexBadge(symbol: place.symbol)
                 } else {
                     L03Picture(place.photo)
                         .clipShape(Circle())
@@ -1376,8 +1390,13 @@ struct RoamNearbyPage: View {
         .task(id: picked?.id) { await readPicked() }
     }
 
-    /// The card of a live place: what the list knows at once, its challenge as soon as the place read answers.
+    /// The card of a live place: what the list knows at once, its challenge as soon as the place read answers. A theme or
+    /// an event opens its own page.
     private func openLivePlace(_ place: L03LivePlace) {
+        if let page = place.ownPage {
+            chrome.go(CheinLink.to(page), params: ["id": place.id])
+            return
+        }
         picked = place
         placeFacts = nil
         openPlace(game: false, stage: "poi")
@@ -1652,6 +1671,11 @@ enum L03NearbyCopy {
     static func rangeText(_ meters: Int) -> CheinCopy {
         CheinCopy(zh: "\(meters / 1000) 公里", en: "\(meters / 1000) km")
     }
+    static let theme = CheinCopy(zh: "主题", en: "Theme")
+    static let event = CheinCopy(zh: "活动", en: "Event")
+    static let freeExplore = CheinCopy(zh: "自由探索", en: "Free explore")
+    static let orienteering = CheinCopy(zh: "城市定向", en: "City Orienteering")
+    static let popularEvent = CheinCopy(zh: "热门活动", en: "Popular event")
     static let mapMode = CheinCopy(zh: "地图", en: "Map")
     static let listMode = CheinCopy(zh: "列表", en: "List")
     static let nearby = CheinCopy(zh: "附近", en: "Nearby")
