@@ -29,6 +29,11 @@ enum MyDataCopyInk {
     /// `.dc-r`: 52 pt rows, 11 / 14 pt padding inside that height.
     static let rowHeight: CGFloat = 52
     static let footTop: CGFloat = 28
+    /// `.dc-sk`: the list while it loads.
+    static let loadingList: CGFloat = 208
+    static let cardTop: CGFloat = 22
+    /// `.dc-btn[aria-busy]`, `.dc-alt[aria-busy]`.
+    static let busyOpacity: Double = 0.55
     static let boxW: CGFloat = 42
     static let boxH: CGFloat = 54
 }
@@ -111,18 +116,16 @@ struct MyDataCopyScreen: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            fan(done: false).redacted(reason: .placeholder)
-            ProgressView().padding(.top, CheinSpace.sectionTop)
-                .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
+            loadingView
         case .signedOut:
-            AccountStatus(systemImage: "person", title: C("登录后申请资料副本", "Sign in to request a copy"),
-                          actionTitle: C("登录", "Sign in")) { hub.go("login") }
+            L15SettingsPlainStatus(title: C("登录后申请资料副本", "Sign in to request a copy"),
+                                   actionTitle: C("登录", "Sign in")) { hub.go("login") }
         case .unavailable:
             // Switch off or no proof this phone can give: the entry is hidden; a deep link lands here. Not an error.
-            AccountStatus(systemImage: "arrow.down.doc", title: C("暂不支持申请资料副本", "Data copies aren't available right now"))
+            L15SettingsPlainStatus(title: C("暂不支持申请资料副本", "Data copies aren't available right now"))
         case .failed:
-            AccountStatus(systemImage: "wifi.exclamationmark", title: C("加载失败", "Couldn't load"),
-                          actionTitle: C("重试", "Retry")) { Task { await load() } }
+            L15SettingsPlainStatus(title: C("加载失败", "Couldn't load"),
+                                   actionTitle: C("重试", "Retry")) { Task { await load() } }
         case .apply:
             fan(done: false)
             title(C("我的资料副本", "Copy of my data"))
@@ -141,21 +144,20 @@ struct MyDataCopyScreen: View {
             Button {
                 run(action)
             } label: {
-                HStack(spacing: CheinSpace.side / 2) {
-                    if busy { ProgressView().tint(Color.black) }
-                    Text(hub.text(action.title))
-                        .font(.chein(.body, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinSpace.side / 2)
-                .padding(.horizontal, CheinSpace.side)
-                .foregroundStyle(Color.black)
-                .background(MyDataCopyInk.ink, in: Capsule())
-                .contentShape(Capsule())
+                Text(hub.text(action.title))
+                    .font(.chein(.body, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinSpace.side / 2)
+                    .padding(.horizontal, CheinSpace.side)
+                    .foregroundStyle(Color.black)
+                    .background(MyDataCopyInk.ink, in: Capsule())
+                    .contentShape(Capsule())
             }
             .buttonStyle(AccountPressStyle())
+            .opacity(busy ? MyDataCopyInk.busyOpacity : 1)
             .disabled(busy)
+            .accessibilityValue(Text(hub.text(busy ? C("正在下载", "Downloading") : C("", ""))))
             .padding(.horizontal, CheinSpace.side)
             // `.dc-foot`: 28 pt under the list (or the line under it).
             .padding(.top, MyDataCopyInk.footTop)
@@ -163,6 +165,23 @@ struct MyDataCopyScreen: View {
     }
 
     // MARK: pieces
+
+    /// `.dc-sk`: one tile and the list as grey blocks.
+    private var loadingView: some View {
+        VStack(spacing: MyDataCopyInk.cardTop) {
+            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
+                .fill(MyDataCopyInk.card)
+                .frame(width: MyDataCopyInk.tileW, height: MyDataCopyInk.tileH)
+            RoundedRectangle(cornerRadius: AccountMetrics.glassListRadius, style: .continuous)
+                .fill(MyDataCopyInk.card)
+                .frame(maxWidth: .infinity)
+                .frame(height: MyDataCopyInk.loadingList)
+                .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.top, MyDataCopyInk.cardTop)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
+    }
 
     private func fan(done: Bool) -> some View {
         let tile = { (path: String, grey: Bool) in
@@ -203,7 +222,7 @@ struct MyDataCopyScreen: View {
     private func card(_ rows: [(CheinCopy, String?)]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { Divider().overlay(MyDataCopyInk.well) }
+                if index > 0 { Rectangle().fill(CheinPaper.line).frame(height: 1).accessibilityHidden(true) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: CheinRadius.s) { label(row.0); Spacer(minLength: CheinRadius.s); value(row.1) }
                     VStack(alignment: .leading, spacing: 2) { label(row.0); value(row.1) }
@@ -216,38 +235,39 @@ struct MyDataCopyScreen: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .background(MyDataCopyInk.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(MyDataCopyInk.card, in: RoundedRectangle(cornerRadius: AccountMetrics.glassListRadius, style: .continuous))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 22)
+        .padding(.top, MyDataCopyInk.cardTop)
     }
 
     private func label(_ copy: CheinCopy) -> some View {
-        Text(hub.text(copy)).font(.chein(.body)).foregroundStyle(MyDataCopyInk.ink)
+        // `.dc-r`: 15.5 pt.
+        Text(hub.text(copy)).font(.chein(.subhead)).foregroundStyle(MyDataCopyInk.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func value(_ text: String?) -> some View {
         if let text {
-            Text(text).font(.chein(.body)).monospacedDigit().foregroundStyle(MyDataCopyInk.ink2)
+            Text(text).font(.chein(.subhead)).monospacedDigit().foregroundStyle(MyDataCopyInk.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private var lineView: some View {
         if let line {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                Text(hub.text(line.text))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(line.isError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if line.remedy == .signIn {
-                    Button(hub.text(C("登录", "Sign in"))) { hub.go("login") }
-                        .font(.chein(.subhead, weight: .semibold)).foregroundStyle(MyDataCopyInk.ink)
-                        .frame(minHeight: CheinHit.minimum)
-                } else if line.remedy == .contactSupport {
-                    Button(hub.text(C("联系客服", "Contact support"))) { hub.go("complaint") }
-                        .font(.chein(.subhead, weight: .semibold)).foregroundStyle(MyDataCopyInk.ink)
-                        .frame(minHeight: CheinHit.minimum)
+            // `.dc-line`: the action ends the line; where both do not fit it stands under the text, also at the trailing edge.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinRadius.xs) {
+                    lineText(line).fixedSize()
+                    Spacer(minLength: 0)
+                    lineAction(line)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    lineText(line).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        lineAction(line)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -256,8 +276,34 @@ struct MyDataCopyScreen: View {
             .background(MyDataCopyInk.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 14)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
+    }
+
+    private func lineText(_ line: Line) -> some View {
+        Text(hub.text(line.text))
+            .font(.chein(.subhead))
+            .foregroundStyle(line.isError ? MyDataCopyInk.error : MyDataCopyInk.ink)
+    }
+
+    @ViewBuilder private func lineAction(_ line: Line) -> some View {
+        switch line.remedy {
+        case .signIn: lineButton(C("登录", "Sign in"), page: "login")
+        case .contactSupport: lineButton(C("联系客服", "Contact support"), page: "complaint")
+        case .none, .requestAgain: EmptyView()
+        }
+    }
+
+    private func lineButton(_ title: CheinCopy, page: String) -> some View {
+        Button { hub.go(page) } label: {
+            Text(hub.text(title))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(MyDataCopyInk.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(AccountPressStyle())
     }
 
     private func rows(for status: MyDataCopyStatus) -> [(CheinCopy, String?)] {
@@ -571,7 +617,7 @@ struct MyDataCopyVerifySheet: View {
                             .accessibilityHidden(resendAt == nil)
                     }
                 } else if let note {
-                    noteLine(note).padding(.top, 14)
+                    noteLine(note).padding(.top, CheinRadius.s)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -689,7 +735,7 @@ struct MyDataCopyVerifySheet: View {
             ForEach(range, id: \.self) { i in
                 let chars = Array(code)
                 Text(i < chars.count ? String(chars[i]) : " ")
-                    .font(.chein(.title2, weight: .semibold))
+                    .font(.cheinFigure(MyDataCopyInk.titleSize, weight: .semibold, relativeTo: .title2))
                     .foregroundStyle(MyDataCopyInk.ink)
                     .frame(minWidth: MyDataCopyInk.boxW, minHeight: MyDataCopyInk.boxH)
                     .background(MyDataCopyInk.well, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -719,8 +765,9 @@ struct MyDataCopyVerifySheet: View {
                 .background(MyDataCopyInk.ink, in: Capsule())
         }
         .buttonStyle(AccountPressStyle())
+        .opacity(working ? MyDataCopyInk.busyOpacity : 1)
         .disabled(working)
-        .padding(.top, 26)
+        .padding(.top, MyDataCopyInk.cardTop)
     }
 
     @ViewBuilder private var appleBody: some View {
