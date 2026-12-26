@@ -75,6 +75,8 @@ struct ClubsPage: View {
         let result = await provider.l01Clubs()
         // Cancelled (page left): nothing to say.
         guard !Task.isCancelled else { return true }
+        // The saved sign-in may have been confirmed while this read waited for it.
+        liveSignedIn = provider.l01IsSignedIn
         if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
