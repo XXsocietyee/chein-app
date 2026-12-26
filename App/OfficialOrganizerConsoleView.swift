@@ -155,7 +155,25 @@ import UIKit
         busy = true; defer { busy = false }
         recoveryRequestID = intent.requestId
         let command = OfficialOrganizerCommand(eventID: eventID, action: action, requestId: intent.requestId, fields: intent.fields)
-        let receipt = try? await access.command(command, mode: mode)
+        let receipt: OfficialOrganizerReceipt?
+        do {
+            receipt = try await access.command(command, mode: mode)
+        } catch let failure as OfficialOrganizerFailure where Self.provesNotSent(failure) {
+            // `OfficialOrganizerHTTPAccess.command` throws these before a request exists: nothing went out, so this
+            // attempt is not "unknown". A first submit leaves no open request behind; an earlier send stays open.
+            unconfirmedMessage = nil
+            if freshSubmit {
+                saveIntent(nil)
+                recoveryRequestID = nil
+            }
+            if failure == .unauthorized {
+                state = nil
+                phase = .signedOut
+            }
+            return
+        } catch {
+            receipt = nil
+        }
         guard let receipt else {
             unconfirmedMessage = "unknown"   // outcome unknown: keep the intent, never claim success or rollback
             return
@@ -172,6 +190,15 @@ import UIKit
         case .cancelled: outcome = .cancelled; saveIntent(nil)
         }
     }
+    /// The failures `OfficialOrganizerHTTPAccess.command` raises before it sends (disabled, no valid token, bad id).
+    /// `.network` and anything else may come after the request left: those stay unknown.
+    nonisolated static func provesNotSent(_ failure: OfficialOrganizerFailure) -> Bool {
+        switch failure {
+        case .disabled, .invalid, .unauthorized: return true
+        case .network: return false
+        }
+    }
+
     private func clearForm(_ action: OfficialOrganizerAction) {
         switch action {
         case .pause: for f in OfficialOrganizerRules.pauseFields { pause[f] = OfficialOrganizerPauseEntry() }
