@@ -43,5 +43,24 @@ class Words(unittest.TestCase):
         self.assertIn('"Lv \\(number(profile?.level)) City Explorer"', frame("L01MeLive.swift"))
 
 
+class Posts(unittest.TestCase):
+    def test_no_way_to_post_while_the_server_closed_writing(self):
+        read = part(live(), "func l01PostWritingClosed() async -> Bool? {", "\n    }\n")
+        self.assertIn("session.squareReader.communityFeatures()", read)
+        self.assertIn("return !features.write", read)
+        page = part(frame("L01PostFeed.swift"), "struct PostFeedPage: View {", "enum L01FeedPages {")
+        self.assertRegex(page, r"if !session\.postWritingClosed \{\n\s+L01FeedComposeRow\(\)")
+        self.assertIn('actionTitle: session.postWritingClosed ? nil : CheinCopy(zh: "发帖", en: "Post"),', page)
+        self.assertEqual(page.count('session.open("post-compose")'), 1)
+
+    def test_an_unknown_answer_changes_nothing(self):
+        read = part(frame("L01PostFeed.swift"), "private func readWriting() async {", "\n    }\n")
+        self.assertIn("guard !Task.isCancelled, let closed else { return }", read)
+
+    def test_the_bar_stays_when_no_plus_replaces_it(self):
+        scroll = part(frame("Session.swift"), "func updateScroll(_ y: CGFloat) {", "func noteFeed(")
+        self.assertIn('if rootID == "post-feed" && !postWritingClosed {', scroll)
+
+
 if __name__ == "__main__":
     unittest.main()

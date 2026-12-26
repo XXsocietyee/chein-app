@@ -292,6 +292,15 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return (.done, object?["data"] as? [String: Any])
     }
 
+    /// The server's own switch for this player (`POST api/config/features`, `communityPostWrite`), the read 漫游's 发到广场
+    /// uses too. The answer of a player who left meanwhile is dropped.
+    func l01PostWritingClosed() async -> Bool? {
+        guard let session, let owner = session.account?.id else { return nil }
+        let features: SquareCommunityFeatures? = try? await session.squareReader.communityFeatures()
+        guard let features, session.account?.id == owner else { return nil }
+        return !features.write
+    }
+
     /// MP utils/post-feed-actions.js `follow` (「+」 on a card): `POST api/user/follow/action` through the social
     /// coordinator the profile page uses (`L15AccountProfileLive.setFollow`). It reads the author first: already
     /// followed sends nothing. Only follows; the profile unfollows.

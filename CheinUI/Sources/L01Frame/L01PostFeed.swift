@@ -129,6 +129,8 @@ struct PostFeedPage: View {
     @State private var olderFailed = false
     /// Whose feed is shown (nil: a guest's).
     @State private var shownFor: Int?
+    /// Whose `session.postWritingClosed` is.
+    @State private var writingFor: Int?
     /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
     @State private var followedAuthors: Set<Int> = []
     @State private var followingAuthors: Set<Int> = []
@@ -311,6 +313,20 @@ struct PostFeedPage: View {
         }
     }
 
+    /// MP `syncComposeAccess`: 发帖 leaves the page once the server said that writing is closed for this player. An
+    /// answer that did not come changes nothing: the composer then says what the server says.
+    private func readWriting() async {
+        let person = source.account?.id
+        if person != writingFor {
+            writingFor = person
+            session.postWritingClosed = false
+        }
+        guard person != nil, let feed = L01Live.provider as? L01PostFeedData else { return }
+        let closed: Bool? = await feed.l01PostWritingClosed()
+        guard !Task.isCancelled, let closed else { return }
+        session.postWritingClosed = closed
+    }
+
     private func followAction(_ member: Int?) -> (() -> Void)? {
         guard let member else { return nil }
         return { follow(member) }
@@ -372,8 +388,10 @@ struct PostFeedPage: View {
                     // threads.js: the feed opens straight on the compose row (no store card above it).
                     if shown == "refreshing" { refreshBanner }
                     // `.lt` ends at 96.4 and `.th2-compose` starts at 116.4; the first post follows it without a gap.
-                    L01FeedComposeRow()
-                        .padding(.top, CheinRadius.xs * 2)
+                    if !session.postWritingClosed {
+                        L01FeedComposeRow()
+                            .padding(.top, CheinRadius.xs * 2)
+                    }
                     if shown == "loading" {
                         L01ClubsSkeleton(kind: .list)
                     } else if shown == "error" {
@@ -382,7 +400,7 @@ struct PostFeedPage: View {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
-                            actionTitle: CheinCopy(zh: "发帖", en: "Post"),
+                            actionTitle: session.postWritingClosed ? nil : CheinCopy(zh: "发帖", en: "Post"),
                             halo: true
                         ) { session.open("post-compose") }
                         .padding(.top, L01FeedSize.stateTop)
@@ -395,6 +413,7 @@ struct PostFeedPage: View {
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
         // Another person (in, out or changed) reads again: likes and own posts belong to the person.
         .task(id: "\(reloads) \(source.account?.id ?? 0)") { await load() }
+        .task(id: source.account?.id) { await readWriting() }
         // 新建帖文 is a sheet, so this page never leaves the screen for it: a post just published or edited is read here.
         .onChange(of: session.composePresented) { _, open in if !open && live != nil { reloads += 1 } }
         .task(id: state) {
@@ -2087,6 +2106,9 @@ public enum L01FeedLanes {
 /// author. Paging stays with `L01FrameData.l01PostsPage`.
 @MainActor
 public protocol L01PostFeedData: AnyObject {
+    /// MP talent/list `syncComposeAccess`: true when the server closed community writing for the signed-in player
+    /// (`communityPostWrite`). Nil: a guest, who is asked to sign in first, or the switches were not read.
+    func l01PostWritingClosed() async -> Bool?
     /// MP utils/post-feed-actions.js `toggleLike` for a club post: `POST api/club/post/like` `{liked, postId}`. Done only
     /// when the server answers the asked state; no answer is `.unconfirmed`, never failed.
     func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult

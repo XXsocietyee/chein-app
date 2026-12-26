@@ -188,6 +188,15 @@ final class L01Session: ObservableObject {
     @Published var contentScrolled = false
     @Published var homeInFeed = false
     @Published var plusVisible = false
+    /// 帖文: the server closed community writing for this player, so the page offers no 发帖. Its bar then folds on a
+    /// scroll as on the other tabs, because no + takes its place.
+    @Published var postWritingClosed = false {
+        didSet {
+            guard rootID == "post-feed", postWritingClosed != oldValue else { return }
+            plusVisible = false
+            dockCollapsed = false
+        }
+    }
     @Published var outcome: CheinCopy?
     @Published var sheet: L01Sheet?
     /// 新建帖文 is a system sheet (R3), not a pushed page.
@@ -606,7 +615,7 @@ final class L01Session: ObservableObject {
         guard stack.isEmpty else { return }
         let scrolled = y < -CheinSpace.hit
         contentScrolled = scrolled
-        if rootID == "post-feed" {
+        if rootID == "post-feed" && !postWritingClosed {
             // proto.js restores the dock when scrolling back, even far from the top.
             let distance = -y
             let delta = distance - feedOffset

@@ -75,6 +75,19 @@ enum L01FrameContract {
     #expect(!session.plusVisible)
 }
 
+/// The server closed community writing: no + on 帖文, so the bar must not leave for it.
+@MainActor @Test func closedWritingKeepsTheTabBarOnPosts() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.updateScroll(-120)
+    #expect(session.plusVisible)
+    session.postWritingClosed = true
+    #expect(!session.plusVisible && !session.hidesDock)
+    session.updateScroll(-200)
+    #expect(!session.plusVisible && !session.hidesDock)
+    #expect(session.dockCollapsed)
+}
+
 @MainActor @Test func postShortcutsCarryThePrototypeParameters() {
     let parameters = [[:], ["photo": "1"], ["poll": "1"]]
     for (index, params) in parameters.enumerated() {
