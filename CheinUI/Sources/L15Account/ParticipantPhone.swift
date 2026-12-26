@@ -49,7 +49,7 @@ enum ParticipantPhone: String, CaseIterable {
     }
 
     var invalid: CheinCopy {
-        self == .china ? C("请输入 11 位手机号", "Enter an 11-digit mobile number") : C("请输入 10 位美国手机号", "Enter a 10-digit US phone number")
+        self == .china ? C("请输入 11 位手机号", "Enter an 11-digit phone number") : C("请输入 10 位美国手机号", "Enter a 10-digit US phone number")
     }
 
     /// The national digits of a typed, pasted or stored number, without its country code.
