@@ -159,7 +159,7 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CheinSpace.side)""", text)
+        .padding(.horizontal, CheinSpace.side + 2)""", text)
 
     def test_xmas_city_card_says_lit_count(self) -> None:
         text = read(L05 / "JourneyXmas.swift")
@@ -193,7 +193,7 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
     def test_l16_decoration_hidden(self) -> None:
         self.assertIn(""".foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)""", read(L16 / "AppealPage.swift"))
-        self.assertIn(""".foregroundStyle(CheinColor.destructive)
+        self.assertIn(""".foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text((liveFailure""", read(L16 / "ComplaintPage.swift"))
 
@@ -205,8 +205,10 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
 
     def test_badge_wall_chevron_hidden(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
-        self.assertIn(""".font(.chein(.footnote, weight: .semibold))
-                                .accessibilityHidden(true)""", text)
+        button = text.split("查看 3D 徽章\", en:", 1)[1].split("primaryFill", 1)[0]
+        lines = [line.strip() for line in button.splitlines()]
+        chevron = lines.index('Image(systemName: "chevron.right")')
+        self.assertEqual(lines[chevron + 2], ".accessibilityHidden(true)")
 
 
 class RowsStackAtLargestText(unittest.TestCase):
@@ -275,8 +277,11 @@ class RowsStackAtLargestText(unittest.TestCase):
     def test_report_bar_stacks(self) -> None:
         text = read(L16 / "ReportPages.swift")
         self.assertIn("@Environment(\\.dynamicTypeSize) private var typeSize", text[text.index("struct ReportPage: View"):])
+        # The approved form has one button; its 举报原因 row is the title and value that stack.
         bar = text[text.index("private var bar: some View"):]
-        self.assertIn("AnyLayout(VStackLayout(spacing: CheinRadius.s))", bar[:600])
+        self.assertNotIn("HStackLayout", bar[:bar.index("// MARK: - report-list")])
+        cell = text[text.index("private func reasonCell("):]
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))", cell[:900])
 
     def test_bounty_submission_row_stacks(self) -> None:
         text = read(L16 / "VideoBountyPage.swift")

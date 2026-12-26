@@ -160,7 +160,7 @@ struct CityCodePage: View {
                     .foregroundStyle(cardInk)
                     .padding(.top, CheinSpace.side)
                 Text(failure.text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)
                 L04SpinButton(title: L04Copy.retry, compact: true) {
@@ -237,6 +237,8 @@ struct CityCodePage: View {
         // `.§qr`: black modules straight on the white card, no tinted well.
         .frame(width: L04Metric.qr, height: L04Metric.qr)
         .background(CheinCityStamp.paper)
+        // `.§qr` waiting: the tinted well has 12 pt corners; the code itself is square.
+        .clipShape(CheinRadius.continuous(mode == "loading" ? CheinRadius.s : 0))
     }
 
     private var mark: some View {

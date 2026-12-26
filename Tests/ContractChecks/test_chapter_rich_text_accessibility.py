@@ -37,7 +37,7 @@ class ChapterRichTextAccessibilityTests(unittest.TestCase):
         self.assertNotIn("DisclosureGroup {", reveal)
         self.assertIn("Array(lines.enumerated())", reveal)
         self.assertNotIn(".accessibilityElement(children: .combine)", reveal)
-        self.assertIn("ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader)", dream)
+        self.assertIn("ChapterStoryArtwork(url: item.url, alt: item.line, reader: imageReader, name: pictureName(item.line))", dream)
         self.assertNotIn(".accessibilityElement(children: .combine)", dream)
         self.assertIn(".accessibilityAddTraits(.isHeader)", dream)
 

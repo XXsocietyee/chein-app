@@ -84,16 +84,25 @@ if __name__ == '__main__': unittest.main()
 class WaitlistCancellationReviewContractTests(unittest.TestCase):
     def test_destructive_button_only_prepares_and_alert_dispatches(self):
         view = (ROOT / 'App/RegistrationSheetView.swift').read_text()
-        button = view.split('Button("registration.waitlist.cancel", role: .destructive)')[1].split('.accessibilityIdentifier')[0]
-        self.assertIn('flow.prepareWaitlistCancellation()', button)
-        self.assertNotIn('await flow.cancelWaitlist()', button)
-        # R10-PC-C-N8: the leave-waitlist review is a system `.confirmationDialog` with a destructive 退出候补
-        # (MP uses the native `wx.showModal`, pages/activity/baoming/baoming.js); dispatch still happens only there.
-        dialog = view.split('private var waitlistQuitButtons: some View {')[1].split('private var registrationPopups')[0]
+        # Every leave-the-waitlist button (退出候补 while queued, 放弃名额 while a place is held, the host reservation's
+        # cancel) only prepares the review and opens it; none dispatches.
+        for title in ('Button("registration.waitlist.cancel", role: .destructive)',
+                      'Button("registration.waitlist.releaseOffer", role: .destructive)',
+                      'Button("registration.hostReservation.cancel", role: .destructive)'):
+            self.assertEqual(view.count(title), 1, title)
+            button = view.split(title)[1].split('.accessibilityIdentifier')[0]
+            self.assertIn('if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }', button)
+            self.assertNotIn('cancelWaitlist()', button)
+        self.assertEqual(view.count('flow.prepareWaitlistCancellation()'), 3)
+        # R10-PC-C-N8 made the review a system `.confirmationDialog`; native audit 1224 #8 moved it to the shared
+        # system alert (CheinAlertHost, as the native L11 pages host theirs) with one destructive 退出候补
+        # (MP `wx.showModal`, pages/activity/baoming/baoming.js); dispatch still happens only there.
+        dialog = view.split('if showingWaitlistCancellation {\n                CheinAlertHost(')[1].split('// MP `_paymentUnknownDialog`')[0]
         self.assertIn('role: .destructive', dialog)
-        self.assertIn('await flow.cancelWaitlist()', dialog)
-        self.assertIn('.accessibilityIdentifier("registration.waitlist.confirmCancel")', dialog)
-        self.assertIn('.confirmationDialog(', view)
+        self.assertEqual(dialog.count('CheinPopupAction('), 1)
+        self.assertIn('CheinPopupAction(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale), role: .destructive) {\n                            showingWaitlistCancellation = false\n                            Task { await flow.cancelWaitlist() }', dialog)
+        self.assertIn('flow.dismissWaitlistCancellation()', dialog)
+        self.assertEqual(view.count('await flow.cancelWaitlist()'), 1)
         flow = (ROOT / 'Core/RegistrationUIFlow.swift').read_text()
         cancel = flow.split('public func cancelWaitlist()')[1].split('private func mutateWaitlist')[0]
         for fence in ('review.identity == openedIdentity', 'review.status == waitlistStatus', 'latest == review.status', 'waitlistStamp == waitlistGeneration', '!Task.isCancelled', 'waitlistCancellation = nil'):

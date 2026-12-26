@@ -93,10 +93,9 @@ struct L13CouponWalletView: View {
         case "no-permission":
             L13BusyStatus(title: L13StateCopy.couponsNoPerm, detail: L13StateCopy.noPermDetail, symbol: "lock.fill")
         case "loading":
+            // The skeleton says 加载中 itself; a label of 优惠券 here read the page as loaded.
             L13Skeleton(rows: 5)
                 .padding(.top, CheinRadius.xs)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
             L13BusyStatus(title: L13StateCopy.couponsError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 if session.data != nil {
@@ -669,6 +668,30 @@ struct L13CouponDetailView: View {
     }
 
     private var squareCode: some View {
+        VStack(spacing: CheinSpace.side) {
+            squareWell
+            // AX sizes: the live line (loading / paused / service off) sits under the well, never clipped inside it.
+            if liveLineBelow {
+                L13Text(copy: liveCodeLine, style: .footnote, color: CheinColor.primaryText, alignment: .center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// Live, no code drawn, and accessibility text: the line leaves the 230 pt well.
+    private var liveLineBelow: Bool {
+        guard session.data != nil, typeSize.isAccessibilitySize else { return false }
+        return !liveCodeDrawn
+    }
+
+    private var liveCodeDrawn: Bool {
+        guard code.phase == .ready else { return false }
+        if code.token != nil { return true }
+        guard let bytes = code.image else { return false }
+        return UIImage(data: bytes) != nil
+    }
+
+    private var squareWell: some View {
         ZStack {
             if session.data != nil {
                 liveCode
@@ -713,8 +736,10 @@ struct L13CouponDetailView: View {
                 .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
                 .blur(radius: CheinRadius.s / 2)
                 .accessibilityHidden(true)
-            L13Text(copy: liveCodeLine, style: .footnote, color: CheinColor.primaryText, alignment: .center)
-                .padding(CheinSpace.side)
+            if !typeSize.isAccessibilitySize {
+                L13Text(copy: liveCodeLine, style: .footnote, color: CheinColor.primaryText, alignment: .center)
+                    .padding(CheinSpace.side)
+            }
         }
     }
 

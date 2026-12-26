@@ -273,9 +273,12 @@ final class L03Chrome: ObservableObject {
 }
 
 struct L03PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
@@ -724,6 +727,8 @@ struct L03Banner: View {
     let text: String
     var symbol = "location"
     var tone: Tone = .warning
+    /// The whole banner is a button that opens a page: a chevron says so.
+    var opens = false
     var actionTitle: String?
     var action: (() -> Void)?
 
@@ -746,6 +751,9 @@ struct L03Banner: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
                 .buttonStyle(L03PressStyle())
+            } else if opens {
+                L03Glyph("chevron.right", .footnote, weight: .semibold)
+                    .foregroundStyle(CheinColor.textTertiary)
             }
         }
         .padding(CheinSpace.side)
@@ -771,33 +779,34 @@ struct L03StateBox: View {
     var disabledReason: String?
     /// The 12-20 error references (poi-detail, official-routes, official-route) show no icon above the title.
     var icon = true
-    /// An auto-width capsule (`.state-box .btn{width:auto}`) instead of the full-width button.
+    /// An auto-width capsule (`.state-box .btn{width:auto}`); the box with its tile always has it.
     var pill = false
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// poi-detail@error alone: a 17 pt title, a 13 pt line and the full-width button.
+    private var plain: Bool { !icon && !pill }
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: plain ? CheinRadius.s : L03Measure.tight) {
             if icon {
-                L03Glyph(symbol, .title2, weight: .semibold)
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .background(CheinColor.surface, in: Circle())
-                    .accessibilityHidden(true)
+                // `ui.empty`: the raised tile inside two faint rings.
+                L03HaloTile(symbol: symbol)
             }
             Text(title)
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(plain ? .body : .title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.chein(.body))
+                    .font(.chein(plain ? .footnote : .subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
-                if pill {
+                if !plain {
                     Button(action: action) {
                         Text(actionTitle)
                             .font(.chein(.body, weight: .semibold))
@@ -809,15 +818,31 @@ struct L03StateBox: View {
                     }
                     .buttonStyle(L03PressStyle())
                     .disabled(!enabled)
+                    .padding(.top, 14)
                 } else {
                     CheinButton(actionTitle, enabled: enabled, disabledReason: disabledReason, action: action)
                 }
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, plain ? CheinSpace.titleToContent : CheinSpace.side)
+        .padding(.vertical, 28)
         .frame(maxWidth: .infinity)
-        // RJ.error sits in the upper third of the page in the references, not under the title.
-        .padding(.top, icon ? 0 : CheinSpace.rowHeight * 1.8)
+        // RJ.error sits in the upper third of the page in the references, not under the title; at the accessibility
+        // sizes the words need that room.
+        .padding(.top, icon || typeSize.isAccessibilitySize ? 0 : CheinSpace.rowHeight * 1.8)
+    }
+}
+
+/// A state that fills the page: it scrolls when the words outgrow a small phone, and a pull reads again where the page
+/// is `refreshable`.
+struct L03StatePage<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            content()
+                .frame(maxWidth: .infinity)
+        }
     }
 }
 
@@ -1296,9 +1321,8 @@ struct L03HaloTile: View {
     private static let outer: CGFloat = 148
 
     var body: some View {
-        Image(systemName: symbol)
+        L03Glyph(symbol, .title3, weight: .semibold)
             .symbolVariant(.fill)
-            .font(.chein(.title3, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: Self.tile, height: Self.tile)
             .background(

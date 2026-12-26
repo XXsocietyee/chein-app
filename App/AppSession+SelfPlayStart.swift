@@ -61,7 +61,7 @@ import QuestifyCore
         return pass.desk.snapshot.forSaleToNewMember
     }
 
-    static func closed(_ topic: TopicDetail) -> Bool { L17TopicsLiveFormat.ended(topic.saleEndAt ?? topic.endDate) }
+    static func closed(_ topic: TopicDetail) -> Bool { PlaceTimeLive.routeEnded(topic) ?? L17TopicsLiveFormat.ended(topic.saleEndAt ?? topic.endDate) }
 
     /// A route read that says "signed up" ends a start whose answer was lost. Nothing is sent.
     func read(_ topic: TopicDetail) {

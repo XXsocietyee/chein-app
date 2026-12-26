@@ -33,4 +33,55 @@ private func livePost(id: String = "4021", mine: Bool = false, authorID: Int? = 
     #expect(L01LivePostAction.offered(mine: true, canCopyLink: false) == [.edit, .delete])
     #expect(L01LivePostAction.offered(mine: false, canCopyLink: false) == [.block, .report])
     #expect(L01LivePostAction.offered(mine: true, canCopyLink: true) == [.copyLink, .edit, .delete])
+    // An author without a member id cannot be blocked: no 屏蔽 that only refuses.
+    #expect(L01LivePostAction.offered(mine: false, canCopyLink: true, canBlock: false) == [.copyLink, .report])
+}
+
+// MARK: - 帖文 cards of both lanes (u3 all-in 5 feed, rebuilt in all-in 7)
+
+private func feedRow(_ id: String, at time: String, club: Int? = nil, repost: Int? = nil) -> L01FeedRow {
+    let post = L01LivePost(id: id, author: "城瘾玩家", topic: nil, createTime: time, body: "今天打卡", likes: 0,
+                           comments: 0, reposts: 0, verified: false, photoURLs: [], avatarURL: nil)
+    return L01FeedRow(post: post, clubID: club, repostID: repost)
+}
+
+/// A club row and a community row with one number are two cards.
+@MainActor
+@Test func clubAndCommunityRowsAreTwoCards() {
+    #expect(PostFeedPage.card(feedRow("5", at: "2026-12-20 10:00:00")).id == "live-5")
+    #expect(PostFeedPage.card(feedRow("5", at: "2026-12-20 10:00:00", club: 2)).id == "live-club-5")
+}
+
+/// MP cy-post-card: 「+」 only when the server says the viewer does not follow the author; never on an own post.
+@MainActor
+@Test func liveCardOffersFollowOnlyWhenTheServerSaysNotFollowed() {
+    let other = livePost()
+    #expect(PostFeedPage.card(L01FeedRow(post: other, followsAuthor: false)).follow?.zh == "关注 城瘾玩家")
+    #expect(PostFeedPage.card(L01FeedRow(post: other, followsAuthor: true)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: other)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: livePost(mine: true), followsAuthor: false)).follow == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: livePost(authorID: nil), followsAuthor: false)).follow == nil)
+}
+
+/// MP onPostReference: a post that refers to a theme shows its card; without an id or a name it stays a plain post.
+@MainActor
+@Test func liveCardShowsTheThemeItRefersTo() {
+    let post = livePost()
+    let card = PostFeedPage.card(L01FeedRow(post: post, topicID: 55, topicTitle: "老城寻宝"))
+    #expect(card.play?.title.zh == "老城寻宝")
+    #expect(card.play?.kind.zh == "主题")
+    #expect(card.play?.host == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 55)).play == nil)
+    #expect(PostFeedPage.card(L01FeedRow(post: post, topicID: 0, topicTitle: "老城寻宝")).play == nil)
+}
+
+/// MP club-post-repost.js: the counter never goes below zero; a repost entry and its original share one state.
+@Test func repostStateNeverCountsBelowZero() {
+    #expect(L01FeedRepost(reposted: false, count: -1).count == 0)
+    #expect(L01RepostAnswer.done(L01FeedRepost(reposted: true, count: 4)) != .busy)
+    let original = feedRow("40", at: "2026-12-01 10:00:00", club: 7)
+    let entry = feedRow("40", at: "2026-12-21 09:00:00", club: 7, repost: 88)
+    #expect(original.post.id == entry.post.id)
+    #expect(original.id != entry.id)
+    #expect(entry.id == "club-r88")
 }

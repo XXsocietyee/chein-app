@@ -219,6 +219,8 @@ struct L08Post: Identifiable {
     var picture: String = ""
     /// Live author member id (nil for sample posts).
     var authorID: Int? = nil
+    /// Live repost and follow facts for the post actions (nil for sample posts, which keep their local toggles).
+    var acts: L08PostActFacts? = nil
 
     func body(_ lang: CheinLang) -> String { bodyOverride ?? text.text(lang) }
 

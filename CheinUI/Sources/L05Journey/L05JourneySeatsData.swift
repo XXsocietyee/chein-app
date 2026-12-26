@@ -123,6 +123,8 @@ public enum L05SeatsLive: Sendable, Equatable {
     case denied(String?)
     /// The read failed: 席位暂未加载 · 重新加载.
     case failed
+    /// This build cannot read lobbies (outside the China market): 此页面暂不可用.
+    case unavailable
     case ready(L05SeatsContent)
 }
 

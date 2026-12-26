@@ -102,7 +102,55 @@ final class MessageActionServiceTests:XCTestCase {
         return try JSONDecoder().decode(Wrapper.self,from:Data(json.utf8)).data
     }
 }
+/// The server refuses with an answer of its own; `stored` is what the receipt of the same client id says.
+@MainActor private final class RefusingWriter:MessageActionWriting,MessageSentReading {
+    var isConfigured=true
+    var identity:MessagingReadIdentity? = .init(accountID:7,epoch:1)
+    var intents:[MessageTextIntent]=[]
+    var failure:Error=MessagingReadFailure(code:500,message:"内容审核服务暂不可用")
+    var stored:Result<MessagingMessage?,Error> = .success(nil)
+    var receiptReads=0
+    func send(_ intent:MessageTextIntent,expectedIdentity:MessagingReadIdentity) async throws -> MessagingMessage {
+        intents.append(intent);throw failure
+    }
+    func readSent(_ intent:MessageTextIntent,expectedIdentity:MessagingReadIdentity) async throws -> MessagingMessage? {
+        receiptReads+=1;return try stored.get()
+    }
+}
 @MainActor final class MessageActionCoordinatorTests:XCTestCase {
+    /// QA-523: a refused text (code 500, 409 or 429) that the server does not hold is a failure with its reason, and the
+    /// next message can be sent.
+    func testARefusedMessageDoesNotHoldTheChat() async {
+        for code in [500,409,429] {
+            let writer=RefusingWriter();writer.failure=MessagingReadFailure(code:code,message:"请稍后再发")
+            let flow=MessageActionCoordinator(accountID:7,conversationID:9,writer:writer)
+            let sent=await flow.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+            XCTAssertFalse(sent);XCTAssertEqual(flow.visibleState,.rejected);XCTAssertEqual(flow.refusal,"请稍后再发")
+            XCTAssertEqual(writer.receiptReads,1)
+            _=await flow.sendNew("next",conversationReady:true,expectedIdentity:identity)
+            XCTAssertEqual(writer.intents.map(\.content),["hello","next"])
+        }
+    }
+    func testARefusalWithAStoredMessageCountsAsSent() async throws {
+        let writer=RefusingWriter();writer.stored = .success(try messageReceipt())
+        let flow=MessageActionCoordinator(accountID:7,conversationID:9,writer:writer)
+        let sent=await flow.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+        XCTAssertTrue(sent);XCTAssertEqual(flow.visibleState,.acknowledged(try messageReceipt()));XCTAssertNil(flow.refusal)
+    }
+    func testWithoutAReceiptAnswerOrWithAGatewayErrorItStaysUnknown() async {
+        let silent=RefusingWriter();silent.stored = .failure(URLError(.timedOut))
+        let first=MessageActionCoordinator(accountID:7,conversationID:9,writer:silent)
+        _=await first.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+        XCTAssertEqual(first.visibleState,.outcomeUnknown);XCTAssertNil(first.refusal)
+        let gateway=RefusingWriter();gateway.failure=MessagingReadFailure(httpStatus:502)
+        let second=MessageActionCoordinator(accountID:7,conversationID:9,writer:gateway)
+        _=await second.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+        XCTAssertEqual(second.visibleState,.outcomeUnknown);XCTAssertEqual(gateway.receiptReads,0)
+        let lost=RefusingWriter();lost.failure=URLError(.timedOut)
+        let third=MessageActionCoordinator(accountID:7,conversationID:9,writer:lost)
+        _=await third.sendNew("hello",conversationReady:true,expectedIdentity:identity)
+        XCTAssertEqual(third.visibleState,.outcomeUnknown);XCTAssertEqual(lost.receiptReads,0);XCTAssertEqual(lost.intents.count,1)
+    }
     private let identity=MessagingReadIdentity(accountID:7,epoch:1)
     func testDuplicateTapWhileSuspendedSendsOnce() async throws {
         let writer=MessageWriter();writer.suspended=true

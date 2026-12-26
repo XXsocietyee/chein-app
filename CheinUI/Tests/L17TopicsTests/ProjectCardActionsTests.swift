@@ -56,6 +56,20 @@ import Testing
         #expect(!names("notStarted", writes: true, cancel: false).contains("cancel"))
     }
 
+    /// QA-558: 取消活动 opens the event page's own form (reason, refund count); the card sends nothing itself.
+    @Test func cancelOpensTheEventPagesForm() throws {
+        let box = SessionBox()
+        let session: Binding<L17Session> = Binding(get: { box.page }, set: { box.page = $0 })
+        let cancel = L17ProjAction(id: "cancel-live-activity-411", title: L17Copy("取消活动", "Cancel event"), symbol: "xmark.circle") {}
+        let actions: [L17ProjAction] = L17ProjOps.live([cancel], kind: "activity", serverID: 411, sold: true, writes: true,
+                                                       cancel: true, session: session)
+        try #require(actions.count == 1)
+        actions[0].run()
+        #expect(box.page.destination == CheinLink.to("activity-detail"))
+        #expect(box.page.destinationParams == ["id": "411", "cancel": "1"])
+        #expect(box.page.dialog == nil)
+    }
+
     /// 编辑 opens 发布活动 on the server's event; with a sign-up it says why not (mini-program 我的项目).
     @Test func editOpensTheEventUnlessTicketsAreSold() throws {
         let box = SessionBox()

@@ -228,3 +228,106 @@ private final class OrderedAccountWire: HTTPTransport {
         }
     }
 }
+
+private final class OwnFaceVault: AppTokenStorage {
+    var value: String? = "synthetic-7"
+    func read() throws -> String? { value }
+    func write(_ token: String) throws { value = token }
+    func clear() throws { value = nil }
+}
+
+private final class OwnFaceWire: HTTPTransport {
+    var accountID = 7
+    var failing = false, deferred = false
+    var body = #"{"code":200,"data":{"id":7,"nickname":"小城","avatar":"https://example.test/a.jpg"}}"#
+    var pending: CheckedContinuation<(Data, Int), Error>?
+    func send(_ request: URLRequest) async throws -> (Data, Int) { try await main(request) }
+    @MainActor private func main(_ request: URLRequest) async throws -> (Data, Int) {
+        let path = request.url?.path ?? ""
+        // As on the server: the session answer has no name and no photo.
+        if path.hasSuffix("/api/userInfo") { return (Data(#"{"code":200,"appUser":{"id":\#(accountID),"role":"player"}}"#.utf8), 200) }
+        if path.hasSuffix("/api/user/info") {
+            if failing { throw URLError(.timedOut) }
+            if deferred { return try await withCheckedThrowingContinuation { pending = $0 } }
+            return (Data(body.utf8), 200)
+        }
+        if path.hasSuffix("/api/login/phone") {
+            return (Data(#"{"code":200,"token":"synthetic-\#(accountID)","data":{"id":\#(accountID),"role":"player"}}"#.utf8), 200)
+        }
+        if path.hasSuffix("/api/logout") { return (Data(#"{"code":200}"#.utf8), 200) }
+        throw APIError.invalidRequest
+    }
+}
+
+/// QA-517: 主页 said 未设置昵称 for every member.
+@MainActor final class OwnFaceTests: XCTestCase {
+    private func fixture() async throws -> (AppSession, OwnFaceWire, () -> AppSession) {
+        let suite = "own-face-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let endpoint = "https://example.test/own-face"
+        let deployment = try ReviewedAppDeployment(market: .china, baseURL: endpoint,
+            approvedBaseURLs: [.china: [endpoint]], verifiedCapabilities: [.domesticChinaPhone],
+            // As in Release: without both the app's own gate refuses the profile read.
+            bundleIdentifier: "test.own-face", realm: "synthetic", productionGatesEnabled: true, playerWritesEnabled: true)
+        let wire = OwnFaceWire(), vault = OwnFaceVault()
+        let make = {
+            AppCompositionRoot(deployment: .reviewed(deployment),
+                storage: .init(defaults: defaults, tokenStore: { _ in vault }), makeTransport: { wire }).makeSession()
+        }
+        let session = make()
+        await session.bootstrap()
+        XCTAssertEqual(session.account?.id, 7)
+        return (session, wire, make)
+    }
+
+    func testTheProfileReadGivesTheNameAndASessionRefreshKeepsIt() async throws {
+        let (session, _, _) = try await fixture()
+        XCTAssertEqual(session.account?.nickname, ""); XCTAssertFalse(session.ownFaceKnown)
+        await session.loadOwnFace()
+        XCTAssertEqual(session.account?.nickname, "小城"); XCTAssertTrue(session.ownFaceKnown)
+        await session.refreshOwnAccount()
+        XCTAssertEqual(session.account?.nickname, "小城")
+        XCTAssertEqual(session.account?.avatar, "https://example.test/a.jpg")
+    }
+
+    func testAnAnswerWithoutTheNameFieldIsUnknown() async throws {
+        let (session, wire, _) = try await fixture()
+        wire.body = #"{"code":200,"data":{"id":7}}"#
+        await session.loadOwnFace()
+        XCTAssertFalse(session.ownFaceKnown)
+    }
+
+    func testALateAnswerNeverLandsOnTheNextAccount() async throws {
+        let (session, wire, _) = try await fixture()
+        wire.deferred = true
+        let read = Task { await session.loadOwnFace() }
+        for _ in 0..<1_000 where wire.pending == nil { await Task.yield() }
+        await session.logout()
+        wire.accountID = 8
+        await session.authChannels.loginWithPhone(phone: "10000000000", code: "123456")
+        XCTAssertEqual(session.account?.id, 8)
+        try XCTUnwrap(wire.pending).resume(returning: (Data(wire.body.utf8), 200))
+        await read.value
+        XCTAssertEqual(session.account?.id, 8); XCTAssertEqual(session.account?.nickname, "")
+    }
+
+    func testAFailedReadKeepsTheNameAndTheSession() async throws {
+        let (session, wire, _) = try await fixture()
+        await session.loadOwnFace()
+        wire.failing = true
+        await session.loadOwnFace()
+        XCTAssertEqual(session.account?.nickname, "小城"); XCTAssertNotNil(session.token)
+    }
+
+    func testAChangedNameShowsAndSurvivesARestart() async throws {
+        let (session, wire, make) = try await fixture()
+        await session.loadOwnFace()
+        wire.body = #"{"code":200,"data":{"id":7,"nickname":"新名字","avatar":""}}"#
+        await session.loadOwnFace()
+        XCTAssertEqual(session.account?.nickname, "新名字")
+        let next = make()
+        await next.bootstrap()
+        XCTAssertEqual(next.account?.nickname, "新名字")
+    }
+}

@@ -173,6 +173,50 @@ final class ClubCommunityPendingJournalTests: XCTestCase {
         XCTAssertEqual(coordinatorAfterRestart.outcome, .rejected)
     }
 
+    private func makeCoordinator(_ transport: CL3FakeTransport, journal: ClubCommunityStoredPendingJournal) throws -> ClubCommunityCoordinator {
+        let session = try ClubCommunitySession(identity: identity5, token: "token-5")
+        let service = ClubCommunityService(dormantBaseURL: URL(string: "https://fixture.invalid")!, transport: transport, grant: .reviewedInjection)
+        return ClubCommunityCoordinator(service: service, currentSession: { session }, refreshEvidence: { $0 }, journal: journal)
+    }
+
+    func testALostNewPostCanBeSentOnceMoreOnlyAfterThePersonConfirmed() async throws {
+        var rawStore: [String: Data] = [:]
+        let journal = ClubCommunityStoredPendingJournal(read: { rawStore[$0] }, write: { data, key in rawStore[key] = data })
+        let transport = CL3FakeTransport()
+        transport.failWithTimeout = true
+        let coordinator = try makeCoordinator(transport, journal: journal)
+        let evidence = makeEvidence()
+        let operation = ClubCommunityOperation.create(content: "hi", images: [])
+        let review = try await coordinator.prepare(operation, evidence: evidence)
+        do { try await coordinator.confirm(review); XCTFail("lost answer") } catch { XCTAssertEqual(error as? ClubCommunityFailure, .unknown) }
+        // A new post is not repeatable: the fresh read alone keeps it locked.
+        try coordinator.releaseRepeatableLock(for: evidence)
+        XCTAssertTrue(coordinator.isLocked(evidence))
+        try coordinator.releaseAfterPersonConfirmed(for: evidence)
+        XCTAssertFalse(coordinator.isLocked(evidence))
+        XCTAssertTrue(rawStore.isEmpty)
+        transport.failWithTimeout = false
+        let again = try await coordinator.prepare(operation, evidence: evidence)
+        try await coordinator.confirm(again)
+        XCTAssertEqual(coordinator.outcome, .acknowledgedRefreshRequired)
+        XCTAssertEqual(transport.requests.count, 2)
+    }
+
+    func testALostRepostIsSentAndItsLockEndsWithTheFreshRead() async throws {
+        var rawStore: [String: Data] = [:]
+        let journal = ClubCommunityStoredPendingJournal(read: { rawStore[$0] }, write: { data, key in rawStore[key] = data })
+        let transport = CL3FakeTransport()
+        transport.failWithTimeout = true
+        let coordinator = try makeCoordinator(transport, journal: journal)
+        let evidence = makeEvidence(post: try makePost())
+        let review = try await coordinator.prepare(.repost(true), evidence: evidence)
+        do { try await coordinator.confirm(review); XCTFail("lost answer") } catch { XCTAssertEqual(error as? ClubCommunityFailure, .unknown) }
+        XCTAssertEqual(transport.requests.count, 1, "a repost must reach the server: its kind belongs in the journal")
+        XCTAssertTrue(coordinator.isLocked(evidence))
+        try coordinator.releaseRepeatableLock(for: evidence)
+        XCTAssertFalse(coordinator.isLocked(evidence))
+    }
+
     func testPersistenceFailureBeforeSendBlocksNetworkDispatch() async throws {
         let failingJournal = ClubCommunityStoredPendingJournal(
             read: { _ in nil },

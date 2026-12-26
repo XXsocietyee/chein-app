@@ -9,10 +9,13 @@ import Observation
 /// in CheinHost and previews only. No real player, address or place of a player: public places and generic names.
 /// The app never shows it (DEBUG only; `L05JourneyFlow` installs it only for the state `live`).
 @MainActor enum L05LiveSample {
-    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards", "journey-landing", "journey-seats"]
+    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards", "journey-landing", "journey-seats", "journey-xmas-city"]
 
     /// batch 28: journey-seats has one picture state per outcome the live page draws (`live`, `live-unknown`, …).
     static let seatStates: Set<String> = ["live", "live-unknown", "live-refused", "live-signed-out", "live-denied", "live-error", "live-missing"]
+
+    /// The lobby picture opens at its message, which stands below the fold (journey-seats only).
+    private(set) static var opensAtMessage = false
 
     /// Whether `state` asks for the live view of `pageID`.
     static func isLive(pageID: String, state: String) -> Bool {
@@ -27,6 +30,7 @@ import Observation
     /// For `state == "live"` on one of `pages`: registers the scripted providers and answers the state the page
     /// opens in (`normal`), else returns `state` unchanged.
     static func start(pageID: String, state: String) -> String {
+        opensAtMessage = pageID == "journey-seats" && ["live-refused", "live-unknown"].contains(state)
         // batch 28: journey-settle has one picture per outcome (`live`, `live-rank`, `live-share`, `live-rate-failed`,
         // `live-signed-out`); the page keeps the state name so it opens on that step.
         if isSettleLive(pageID: pageID, state: state) {
@@ -40,6 +44,7 @@ import Observation
         if pageID == "journey-landing" { CheinData.register(L05JourneyInviteData.self, L05InviteLiveSampleData()) }
         // batch 28: one buyer's lobby, read late; invitation, withdrawal and hand-over answer after the same wait.
         if pageID == "journey-seats" { CheinData.register(L05JourneySeatsData.self, L05SeatsLiveSampleData(scenario: state)) }
+        if pageID == "journey-xmas-city" { CheinData.register(L05XmasHuntData.self, L05XmasHuntLiveSampleData()) }
         return "normal"
     }
 
@@ -380,6 +385,21 @@ import Observation
     }
 
     func l05SignIn() {}
+}
+/// `journey-xmas-city@live`: the sample city with a published topic for each route and a paused run on the first one.
+@MainActor private final class L05XmasHuntLiveSampleData: L05XmasHuntData {
+    func l05XmasCity(id: String) async -> CheinLoad<L05City> {
+        await L05LiveSample.late()
+        guard let city = L05Xmas.city(id) else { return .empty }
+        return .loaded(L05City(
+            id: city.id, name: city.name, blurb: city.blurb, best: city.best, trees: city.trees,
+            routes: city.routes.enumerated().map { index, route in
+                L05Route(name: route.name, kilometers: route.kilometers, minutes: route.minutes, story: route.story, rests: route.rests,
+                         from: route.from, fit: route.fit, paid: route.paid, stops: route.stops, topicID: String(701 + index))
+            }))
+    }
+
+    func l05XmasUnfinished(topicIDs: [String]) async -> String? { topicIDs.first }
 }
 /// `journey-settle@live…`: one finished run, read after a short wait; the board, a rating and a share link answer
 /// the same way. Generic names and a public route only.

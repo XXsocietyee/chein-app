@@ -617,7 +617,7 @@ struct RoamSessionPage: View {
                         chrome.say(L03Text.laterToast, lang)
                     }
                     .frame(width: unit)
-                    L03SealHoldButton(title: L03Text.checkShort.text(lang), plain: true) { beginSeal(id) }
+                    L03SealHoldButton(title: L03Text.checkShort.text(lang), mark: false) { beginSeal(id) }
                         .frame(width: unit * 2)
                 }
             }

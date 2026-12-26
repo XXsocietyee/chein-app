@@ -49,6 +49,7 @@ import AVFoundation
                     session.requestRecordPermission { reply.resume(returning: $0) }
                 }
                 guard allowed else { throw PlayKitSensorError.permissionDenied }
+                await waitUntilActive()
             @unknown default: throw PlayKitSensorError.permissionDenied
             }
         case .heading:
@@ -63,10 +64,20 @@ import AVFoundation
                 try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Void, Error>) in
                     headingPermission = reply; manager.requestWhenInUseAuthorization()
                 }
+                await waitUntilActive()
             @unknown default: throw PlayKitSensorError.permissionDenied
             }
         }
         guard !Task.isCancelled, generation == token, UIApplication.shared.applicationState == .active else { throw PlayKitSensorError.interrupted }
+    }
+
+    /// The answer to a system prompt can arrive while the app is still inactive behind it; without this the first 开始
+    /// after 允许 would end as an interruption.
+    private func waitUntilActive() async {
+        for _ in 0..<20 {
+            if UIApplication.shared.applicationState == .active || Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     func samples(_ kind: PlayKitSensorKind) -> AsyncThrowingStream<PlayKitSensorSample, Error> {

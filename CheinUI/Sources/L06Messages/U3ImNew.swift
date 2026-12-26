@@ -57,7 +57,7 @@ struct U3ImNewPage: View {
                 session.back()
                 session.go("im-requests", state: "waiting", context: sent.params)
             },
-            scan: { session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner")) },
+            scan: { session.go(CheinLink.to("scan-entry")) },
             findClub: { if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") } }
         ))
     }

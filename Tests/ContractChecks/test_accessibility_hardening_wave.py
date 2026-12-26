@@ -1,5 +1,6 @@
 """Static guards for the accessibility and hardening wave (FP-A1..A6, FP-M5..M7, FP-M12, FP-X1)."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,11 +40,21 @@ class FPA2HomeSearchAndPublish(unittest.TestCase):
         s = src('App/HomeSearchTabParityViews.swift')
         self.assertNotIn('"homeIndex.hero.searchEntry"', s)
         self.assertNotIn('.accessibilityAddTraits(.isSearchField)', s)
-        home = src('App/SessionHomeFeedView.swift')
-        self.assertIn('.globalSearchField(search)', home)
-        field = src('App/NativeR2/Search/GlobalSearchSession.swift')
-        self.assertIn('.searchable(text: $session.keyword, isPresented: $session.isPresented', field)
-        self.assertIn('prompt: Text("searchMap.placeholder.player")', field)
+        # PR #179 (be3b3ed6c): 首页 is the native L02 home-feed. Its entry is the labelled 44 pt 搜索 button that opens
+        # the native `search` page; no hand-drawn capsule fakes the search trait there. The search page itself is a
+        # real text field (Dynamic Type font, return key 搜索, submits the query, labelled 搜索).
+        home = src('CheinUI/Sources/L02Discover/HomeFeed.swift')
+        self.assertIn('L02SNGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }', home)
+        self.assertNotIn('.accessibilityAddTraits(.isSearchField)', home)
+        field = src('CheinUI/Sources/L02Discover/Search.swift')
+        bar = field.split('private var searchBar: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('TextField(', bar)
+        self.assertIn('prompt: Text(CheinCopy(zh: "主题、活动、店铺", en: "Themes, events, shops").l02(lang))', bar)
+        self.assertIn('.font(.chein(.body))', bar)
+        self.assertIn('.submitLabel(.search)', bar)
+        self.assertIn('.onSubmit { go(query) }', bar)
+        self.assertIn('.accessibilityLabel(Text(L02Copy.search.l02(lang)))', bar)
+        self.assertNotIn('.font(.system(size:', bar)
 
 
 class FPA3ClubChannelMessaging(unittest.TestCase):
@@ -52,8 +63,12 @@ class FPA3ClubChannelMessaging(unittest.TestCase):
         self.assertIn('@Environment(\\.accessibilityReduceMotion) private var reduceMotion', s)
         self.assertNotIn('withAnimation(.easeInOut', s)
         self.assertNotIn('withAnimation(.easeOut', s)
-        gated = s.count('withAnimation(reduceMotion ? nil :')
+        # Three of the four animations now go through the shared helper, which returns the reduced animation
+        # under Reduce Motion; the fourth keeps the literal ternary. Every withAnimation must be one of the two.
+        gated = s.count('withAnimation(reduceMotion ? nil :') + len(re.findall(r'withAnimation\(CYMotion\.token\(\.\w+, reduceMotion: reduceMotion\)\)', s))
         self.assertGreaterEqual(gated, 1)
+        self.assertIn('func resolved(reduceMotion: Bool) -> Animation { reduceMotion ? reduced : animation }', src('App/DesignSystem/CYMotion.swift'))
+        self.assertIn('static func token(_ token: Token, reduceMotion: Bool) -> Animation { token.resolved(reduceMotion: reduceMotion) }', src('App/DesignSystem/CYMotion.swift'))
         self.assertEqual(s.count('withAnimation('), gated)  # every animation is reduce-motion gated
 
     def test_jump_pill_uses_tokens(self):
@@ -61,7 +76,8 @@ class FPA3ClubChannelMessaging(unittest.TestCase):
         pill = s[s.index('showNewMessageJumpBanner {'):s.index('channelComposerBar: some View')]
         # native-r2 club (5a223a87b): the pill is an Apple .borderedProminent capsule button, so the system
         # resolves its tint/foreground contrast; still never a raw accent or white literal.
-        self.assertIn('.buttonStyle(.borderedProminent)', pill)
+        # The pill now uses the design-system primary button style (CYDS tokens resolve tint and contrast).
+        self.assertIn('.buttonStyle(.cy(.primary))', pill)
         self.assertIn('.frame(minHeight: 44)', pill)
         self.assertNotIn('Color.accentColor', pill)
         self.assertNotIn('.foregroundStyle(.white)', pill)
@@ -96,7 +112,13 @@ class FPA4ActivityDetail(unittest.TestCase):
         # restyle/r1-player-front: the sheets use the shared cySheet chrome, which applies detents and the visible indicator.
         self.assertIn('.presentationDragIndicator(.visible)', src('App/DesignSystem/CYSheetModal.swift').split('func cySheet(', 1)[1].split('\n}\n', 1)[0])
         self.assertGreaterEqual(s.count('.presentationDragIndicator(.visible)') + s.count('.cySheet('), 2)
-        self.assertIn('Button("action.close"', src('App/RegistrationSheetView.swift'))
+        # Registration is a pushed page now (approved `checkout`): the system back leaves it; after a confirmed
+        # result the back is hidden and a labelled 完成 button on the bar dismisses it.
+        reg = src('App/RegistrationSheetView.swift')
+        self.assertIn('.navigationBarBackButtonHidden(resultConfirmed)', reg)
+        toolbar = reg.split('.toolbar {\n            if resultConfirmed {', 1)[1].split('.onPreferenceChange(', 1)[0]
+        self.assertIn('Button(PlayCloseCopy.text("完成", "Done", locale)) { dismiss() }', toolbar)
+        self.assertIn('.accessibilityIdentifier("registration.result.done")', toolbar)
         self.assertIn('Button("action.close", action: onClose)', src('App/TicketWalletView.swift'))
 
 

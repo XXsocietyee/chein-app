@@ -1163,7 +1163,8 @@ extension PlayKitScreen {
                     if let overlay = PlayKitScanOverlay(segment: raw, approvedHosts: approvedArtworkHosts) {
                         PlayKitCameraOverlayButton(overlay: overlay, identity: runtimeIdentity,
                             cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent,
-                            autoOpen: presentation != .inline)
+                            // An AR stop keeps the page in front: opening by itself, this camera would cover the AR button.
+                            autoOpen: presentation != .inline && !["PLANE", "MARKER"].contains(raw["arMode"].text ?? ""))
                     }
                     artwork(raw["overlayUrl"].text)
                     // MP `sc__bub`: the 显形 reply sits with the revealed picture.

@@ -19,6 +19,7 @@ struct PostComposeView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinMe) private var me
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.l06Presentation) private var presentation
@@ -54,6 +55,10 @@ struct PostComposeView: View {
     @State private var failed = false
     /// The lane's reason for the failure, shown in the failed line itself (发布失败：<reason>).
     @State private var failReason: String?
+    /// QA-541: the post did not go out and it was not the network (a refusal with the server's sentence, or another).
+    @State private var failKind: L06PostComposeFailure?
+    /// A publish got no answer: this editor sends no second one (it would be a new post), it points to the Plaza.
+    @State private var publishUnconfirmed = false
     /// The draft this editor came from (保存草稿 updates it; 不保存 and a published post remove it, and only it).
     @State private var desk = L06PostDraftDesk()
     /// Place, activity, topic and club: previews only until the publish call sends them.
@@ -90,6 +95,24 @@ struct PostComposeView: View {
     private var showsExtras: Bool { samples }
     private var layout: U3PostEditorLayout { .make(editing: editing, extras: showsExtras, failed: failed) }
 
+    /// post.js `cmpCancel`: 保存草稿 / 不保存. The draft stays reachable from 草稿箱. `editing` is read when the
+    /// list opens, so a later change of the page cannot turn 放弃 into 不保存.
+    private var discardActions: [CheinPopupAction] {
+        let editingNow: Bool = editing
+        var list: [CheinPopupAction] = []
+        if !editingNow {
+            list.append(CheinPopupAction(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
+                if keepDraft() { closeComposer() }
+            })
+        }
+        let dropTitle: CheinCopy = editingNow ? CheinCopy(zh: "放弃", en: "Discard") : CheinCopy(zh: "不保存", en: "Don't save")
+        list.append(CheinPopupAction(dropTitle.text(lang), role: .destructive) {
+            if !editingNow { dropDraft() }
+            closeComposer()
+        })
+        return list
+    }
+
     var body: some View {
         CheinNavigationRoot {
             content
@@ -110,25 +133,14 @@ struct PostComposeView: View {
                             .disabled(busy && !uploading)
                             .accessibilityIdentifier("post-compose.cancel")
                             // The question opens at 取消 (anchored to its button, not the middle of the page).
-                            .confirmationDialog(
+                            // QA-564: the kit's list, a full-width sheet at the accessibility text sizes.
+                            .cheinActions(
                                 (editing ? CheinCopy(zh: "放弃这篇帖文？", en: "Discard this post?")
                                          : CheinCopy(zh: "要保存为草稿吗？", en: "Save as a draft?")).text(lang),
                                 isPresented: $confirmDiscard,
-                                titleVisibility: .visible
-                            ) {
-                                // post.js `cmpCancel`: 保存草稿 / 不保存. The draft stays reachable from 草稿箱.
-                                if !editing {
-                                    Button(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
-                                        if keepDraft() { closeComposer() }
-                                    }
-                                    .accessibilityIdentifier("post-compose.save-draft")
-                                }
-                                Button((editing ? CheinCopy(zh: "放弃", en: "Discard") : CheinCopy(zh: "不保存", en: "Don't save")).text(lang), role: .destructive) {
-                                    if !editing { dropDraft() }
-                                    closeComposer()
-                                }
-                                Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
-                            }
+                                actions: discardActions,
+                                cancel: CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang)
+                            )
                     }
                     }
                     // threads.js `.th2-cbar .r`: 草稿箱 (not while editing) and ⋯ (only where it has entries).
@@ -238,7 +250,7 @@ struct PostComposeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if layout.failed {
-                    U3PostFailedLine(reason: failReason) { publish() }
+                    U3PostFailedLine(reason: failReason, failure: failKind) { publish() }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 6)
                 }
@@ -265,16 +277,7 @@ struct PostComposeView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            U3PostFoot(
-                layout: layout,
-                audience: audience,
-                count: text.count,
-                canPublish: canPublish,
-                busy: busy,
-                audienceShown: $audiencePicker,
-                audienceActions: audienceActions,
-                publish: { publish() }
-            )
+            foot(typeSize.isAccessibilitySize ? U3PostFoot.Part.send : .all)
         }
         .cheinSheet(item: $sheet) { item in
             editorSheet(item)
@@ -330,14 +333,34 @@ struct PostComposeView: View {
                 )
                 .padding(.top, 6)
             }
+            if typeSize.isAccessibilitySize, layout.options || layout.audience {
+                foot(.choices)
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func foot(_ part: U3PostFoot.Part) -> some View {
+        U3PostFoot(
+            part: part,
+            layout: layout,
+            audience: audience,
+            count: text.count,
+            canPublish: canPublish,
+            busy: busy,
+            audienceShown: $audiencePicker,
+            audienceActions: audienceActions,
+            publish: { publish() }
+        )
+    }
+
     /// The signed-in nickname; the sample 探索者 only on preview pages.
     private var identityName: String {
-        L06PostComposeRules.identityName(liveRegistered: liveRegistered, signedIn: signedIn, viewerName: liveData?.viewerName,
-                                         accountName: me?.nickname, preview: samples) ?? L06PostComposeRules.fallbackName
+        let name = L06PostComposeRules.identityName(liveRegistered: liveRegistered, signedIn: signedIn, viewerName: liveData?.viewerName,
+                                                    accountName: me?.nickname, preview: samples) ?? L06PostComposeRules.fallbackName
+        // QA-562: an account without a name is Chein player on the English page.
+        return name == L06PostComposeRules.fallbackName ? CheinCopy(zh: name, en: "Chein player").text(lang) : name
     }
 
     /// Inline body error: empty after the first blur (or the f-error fixture), or over the limit.
@@ -475,6 +498,7 @@ struct PostComposeView: View {
     private func settlePick() {
         failed = false
         failReason = nil
+        failKind = nil
         status = nil
         draftsShown = false
     }
@@ -745,6 +769,7 @@ struct PostComposeView: View {
             if state == "failed" {
                 failed = true
                 failReason = nil
+                failKind = nil
             }
             // The open 草稿箱 (picture run states `drafts`: the two sample rows; `drafts-empty`: 还没有草稿).
             if state == "drafts" || state == "drafts-empty" {
@@ -796,6 +821,7 @@ struct PostComposeView: View {
         status = nil
         failed = false
         failReason = nil
+        failKind = nil
         extras = U3PostExtras()
         desk.detach()
         phase = "normal"
@@ -869,6 +895,7 @@ struct PostComposeView: View {
         typing = false
         failed = false
         failReason = nil
+        failKind = nil
         phase = "submitting"
         submission?.cancel()
         submission = Task { @MainActor in
@@ -881,12 +908,17 @@ struct PostComposeView: View {
 
     private func livePublish() {
         guard let data = liveData else { return }
+        guard !publishUnconfirmed else {
+            status = Self.unconfirmedLine.text(lang)
+            return
+        }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         typing = false
         phase = "submitting"
         status = nil
         failed = false
         failReason = nil
+        failKind = nil
         let editID: Int? = editing ? route.params["edit"].flatMap { Int($0) } : nil
         let images = photos.map(\.upload)
         let visibility = liveVisibility
@@ -925,7 +957,8 @@ struct PostComposeView: View {
                 // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
                 // stays in the editor.
                 failed = true
-                failReason = message.isEmpty ? nil : message
+                failKind = L06PostComposeFailure(message: message)
+                failReason = (message.isEmpty || failKind != nil) ? nil : message
                 status = nil
             }
         }
@@ -963,16 +996,28 @@ struct PostComposeView: View {
             case .stale:
                 phase = "normal"
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
+            case .unconfirmed:
+                // No answer is neither failed nor done: no 重试 (it would be a second post), the text stays.
+                phase = "normal"
+                failed = false
+                failReason = nil
+                failKind = nil
+                publishUnconfirmed = true
+                status = Self.unconfirmedLine.text(lang)
             case .failed(let message):
                 phase = "normal"
                 // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
                 // stays in the editor.
                 failed = true
-                failReason = message.isEmpty ? nil : message
+                failKind = L06PostComposeFailure(message: message)
+                failReason = (message.isEmpty || failKind != nil) ? nil : message
                 status = nil
             }
         }
     }
+
+    private static let unconfirmedLine = CheinCopy(zh: "暂时无法确认是否已发布，请先到广场查看",
+                                                   en: "We couldn't confirm the post. Check the Plaza first.")
 
     private func goFeed() {
         let message = L06PostComposeRules.feedArrival(phase: phase)

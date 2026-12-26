@@ -32,6 +32,9 @@ public protocol L18PublishData: AnyObject {
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
 
+    /// The server takes the place's zone with the times (its `clubEventTimezone` switch). False: times as today.
+    func l18PlaceTimes() async -> Bool
+
     /// 编辑 of one of the account's own events (`api/activity/info`, `api/activity/update`).
     func l18LoadActivity(id: Int) async -> L18ActivityLoad
     /// `.published` = stored. After `.unknown` the same form may be saved again; the server stores it once.
@@ -82,6 +85,9 @@ public protocol L18PublishData: AnyObject {
     func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
 
     // publish-topic saving and sending (types and defaults in L18TopicSend.swift).
+
+    /// After a send: how many files `publish-check` only warns about (no source on record). 0 when it can't be read.
+    func l18SourceNotes(topicID: Int) async -> Int
 
     /// Changes when the signed-in account changes (nil when signed out).
     var l18AccountKey: String? { get }
@@ -357,6 +363,7 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public func l18PlaceTimes() async -> Bool { false }
     public func l18LoadActivity(id: Int) async -> L18ActivityLoad { .failed }
     public func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
     public func l18ClubCreation() async -> L18ClubCreation { .unknown }
@@ -622,10 +629,12 @@ public struct L18TopicStop: Sendable, Equatable {
     public var templateID: Int?
     /// The stop's one photo (`imgUrl`), nil when none.
     public var photoURL: String?
+    /// IANA zone of the picked place (`L18PublishPlace.timeZone`), nil when unknown.
+    public var timeZone: String?
 
     public init(name: String, address: String, about: String, minutes: Int, id: String = "",
                 latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil, templateID: Int? = nil,
-                photoURL: String? = nil) {
+                photoURL: String? = nil, timeZone: String? = nil) {
         self.name = name
         self.address = address
         self.about = about
@@ -636,6 +645,7 @@ public struct L18TopicStop: Sendable, Equatable {
         self.countryCode = countryCode
         self.templateID = templateID
         self.photoURL = photoURL
+        self.timeZone = CheinPlaceTime.zone(timeZone)?.identifier
     }
 }
 
@@ -825,13 +835,17 @@ public struct L18PublishPlace: Sendable, Equatable {
     public var longitude: Double?
     /// ISO 3166 alpha-2 from the map item's placemark, nil when missing or not two capital letters.
     public var countryCode: String?
+    /// IANA zone of the place from the map item (`CheinPlaceTime.zone`), nil when unknown. Never guessed.
+    public var timeZone: String?
 
-    public init(name: String, address: String, latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil) {
+    public init(name: String, address: String, latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil,
+                timeZone: String? = nil) {
         self.name = name
         self.address = address
         self.latitude = latitude
         self.longitude = longitude
         self.countryCode = L18PublishPlace.normalizedCountry(countryCode)
+        self.timeZone = CheinPlaceTime.zone(timeZone)?.identifier
     }
 }
 
@@ -850,10 +864,13 @@ public struct L18ActivityDraft: Sendable, Equatable {
     public var coverURL: String?
     /// The place picked in the search, with its address and coordinates; `nil` for a sample place.
     public var place: L18PublishPlace?
+    /// IANA zone `start` and `end` are picked in, set only while the server takes one (`l18PlaceTimes`). Nil: the
+    /// texts go out as today.
+    public var timeZone: String?
 
     public init(name: String, about: String, placeName: String, start: String, end: String,
                 categoryIDs: [Int], templateID: Int?, collaboratorIDs: [Int],
-                tickets: [L18ActivityTicket], coverURL: String?, place: L18PublishPlace? = nil) {
+                tickets: [L18ActivityTicket], coverURL: String?, place: L18PublishPlace? = nil, timeZone: String? = nil) {
         self.name = name
         self.about = about
         self.placeName = placeName
@@ -865,6 +882,7 @@ public struct L18ActivityDraft: Sendable, Equatable {
         self.tickets = tickets
         self.coverURL = coverURL
         self.place = place
+        self.timeZone = timeZone
     }
 }
 

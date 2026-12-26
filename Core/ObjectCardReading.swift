@@ -1,15 +1,16 @@
 import Foundation
 
 public struct ObjectCardService {
+    public static let pageSize = 40
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
     public init(configuration: APIConfiguration, transport: any HTTPTransport) {
         self.configuration = configuration; self.transport = transport
     }
-    /// Source intentionally returns latest 40 in each category, not unlimited history.
+    /// One page of a category, newest first: 40 cards a page, page 1 is the newest.
     /// Owner is derived exclusively from JWT, never a caller-supplied user ID.
-    public func list(category: ObjectCardCategory, token: String) async throws -> ObjectCardCollection {
-        guard AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
+    public func list(category: ObjectCardCategory, page: Int = 1, token: String) async throws -> ObjectCardCollection {
+        guard AuthRequestBuilder.isValidToken(token), page > 0 else { throw APIError.invalidRequest }
         var request = try AuthRequestBuilder.makeFormRequest(
             url: configuration.baseURL.appendingPathComponent("api/object-card/list"),
             fields: [:], token: token, includesBody: false)
@@ -17,7 +18,7 @@ public struct ObjectCardService {
         guard let encodedCategory = category.rawValue.addingPercentEncoding(withAllowedCharacters: allowed) else { throw APIError.invalidRequest }
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpShouldHandleCookies = false
-        request.httpBody = Data("pageNum=1&pageSize=40&category=\(encodedCategory)".utf8)
+        request.httpBody = Data("pageNum=\(page)&pageSize=\(Self.pageSize)&category=\(encodedCategory)".utf8)
         try Task.checkCancellation()
         let (data, status) = try await transport.send(request)
         try Task.checkCancellation()
@@ -64,6 +65,41 @@ public struct ObjectCardSession: Equatable {
     var isConfigured: Bool { get }
     var isAuthenticated: Bool { get }
     func list(category: ObjectCardCategory) async throws -> ObjectCardCollection
+    /// `page` 1 is `list(category:)`.
+    func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection
+}
+extension ObjectCardReading {
+    /// A reader that sends every card at once has no later page.
+    public func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection {
+        guard page > 1 else { return try await list(category: category) }
+        return try ObjectCardCollection(cards: [], total: 0)
+    }
+    /// The cards of a category, read page after page until the server's total is reached, a page brings nothing new, or
+    /// `pageLimit` pages are read. Without a total the next page is read while a page is full. A later page that fails is a
+    /// failed read, never a shorter list. Another account in between ends the read.
+    public func everyCard(category: ObjectCardCategory, pageLimit: Int = 5) async throws -> [ObjectCard] {
+        let captured = scope
+        var cards: [ObjectCard] = []
+        var seen: Set<String> = []
+        var page = 1
+        while true {
+            let listed: [ObjectCard]
+            let total: Int?
+            do {
+                let value = try await list(category: category, page: page)
+                listed = value.cards; total = value.total
+            } catch let partial as ObjectCardTotalUnknown {
+                // A withheld total still lists the cards (not an empty album).
+                listed = partial.cards; total = nil
+            }
+            guard scope == captured else { throw CancellationError() }
+            let fresh = listed.filter { seen.insert($0.id).inserted }
+            cards += fresh
+            let more = total.map { $0 > cards.count } ?? (listed.count >= ObjectCardService.pageSize)
+            guard more, !fresh.isEmpty, page < pageLimit else { return cards }
+            page += 1
+        }
+    }
 }
 @MainActor public final class ObjectCardSessionReader: ObjectCardReading {
     private let serviceProvider: () -> ObjectCardService?
@@ -99,13 +135,16 @@ public struct ObjectCardSession: Equatable {
         snapshot = currentSession()
     }
     public func list(category: ObjectCardCategory) async throws -> ObjectCardCollection {
+        try await list(category: category, page: 1)
+    }
+    public func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection {
         guard let session = currentSession() else { throw APIError.unauthorized }
         let context = currentContext()
         guard !requiresContext || context != nil else { throw APIError.notConfigured }
         guard let service = serviceProvider() else { throw APIError.notConfigured }
         let captured = scope
         do {
-            let result = try await service.list(category: category, token: session.token)
+            let result = try await service.list(category: category, page: page, token: session.token)
             // This MainActor fence is after the nonisolated service has decoded. A
             // transport-only check leaves a window for role/realm changes and old 401s.
             try Task.checkCancellation()
@@ -159,11 +198,14 @@ public struct ProfileObjectCardsContext: Hashable {
     public var isAuthenticated: Bool { associationIsCurrent && reader.isAuthenticated }
     public var isConfigured: Bool { associationIsCurrent && reader.isConfigured }
     public func list(category: ObjectCardCategory) async throws -> ObjectCardCollection {
+        try await list(category: category, page: 1)
+    }
+    public func list(category: ObjectCardCategory, page: Int) async throws -> ObjectCardCollection {
         try Task.checkCancellation()
         guard associationIsCurrent else { throw CancellationError() }
         guard isConfigured else { throw APIError.notConfigured }
         do {
-            let value = try await reader.list(category: category)
+            let value = try await reader.list(category: category, page: page)
             try Task.checkCancellation()
             guard associationIsCurrent else { throw CancellationError() }
             return value

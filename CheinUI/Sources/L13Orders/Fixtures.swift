@@ -19,6 +19,9 @@ public enum L13OrderStatus: String, Sendable {
     case cancelled
     case nonRefundable = "non_refundable"
     case manualRefund = "manual_refund"
+    /// Live only: the order read came back with a state the app cannot place. It is never called 进行中 and
+    /// offers no write; a later read shows the server's state.
+    case unknown
 
     var text: CheinCopy {
         switch self {
@@ -31,6 +34,7 @@ public enum L13OrderStatus: String, Sendable {
         case .cancelled: L13Copy.cancelled
         case .nonRefundable: L13Copy.nonRefundable
         case .manualRefund: L13Copy.manual
+        case .unknown: L13Copy.statusUnknown
         }
     }
 
@@ -45,6 +49,7 @@ public enum L13OrderStatus: String, Sendable {
         case .cancelled: L13Copy.orderCancelled
         case .nonRefundable: L13Copy.nonRefundable
         case .manualRefund: CheinCopy(zh: "售后处理进度", en: "After-sales progress")
+        case .unknown: L13Copy.statusUnknown
         }
     }
 
@@ -68,6 +73,8 @@ public enum L13OrderStatus: String, Sendable {
             CheinCopy(zh: "已过退款截止时间（开场前 24 小时），如有问题请联系客服", en: "Past the refund deadline (24 hours before start); contact Support if you have questions")
         case .manualRefund:
             CheinCopy(zh: "客服正在核对，处理结果会通过站内消息通知你", en: "Support is checking; you'll be notified of the outcome via in-app message")
+        case .unknown:
+            L13Copy.statusUnknownLine
         }
     }
 
@@ -76,7 +83,7 @@ public enum L13OrderStatus: String, Sendable {
         case .pendingPayment, .refunding: .warn
         case .notStarted: .info
         case .inProgress, .completed: .ok
-        case .refunded, .cancelled, .nonRefundable, .manualRefund: .mute
+        case .refunded, .cancelled, .nonRefundable, .manualRefund, .unknown: .mute
         }
     }
 }
@@ -174,12 +181,20 @@ public struct L13OrderFacts: Sendable {
     var validUntil: String?
     /// The server's refund window line (`refundDeadlineDisplay`), e.g. "可免费取消至 2026-12-11 19:30". Nil hides it.
     var refundDeadline: String?
+    /// The server's `firstSuccessfulScanAt`, only when it is a real moment; nil: there was no scan (QA-584: a pass
+    /// started with one tap has none).
+    var firstScanAt: String?
+    /// QA-584: a self-play pass started with one tap (server `playStartedAt`, no scan). The timeline shows the started
+    /// step without a time; nothing about money reads it.
+    var playStarted: Bool
 
     public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?,
-                refundDeadline: String? = nil) {
+                refundDeadline: String? = nil, playStarted: Bool = false, firstScanAt: String? = nil) {
         self.paidAt = paidAt; self.registrant = registrant; self.phone = phone
         self.signupDate = signupDate; self.redeemedAt = redeemedAt; self.validUntil = validUntil
         self.refundDeadline = refundDeadline
+        self.firstScanAt = firstScanAt
+        self.playStarted = playStarted
     }
 }
 
@@ -293,6 +308,28 @@ enum L13Money {
             return "¥\(Int(value.rounded()))"
         }
         return exact(value)
+    }
+
+    /// The server's order `currency` (ISO 4217); nil, empty or CNY is ¥ as before. USD reads US$; any other code
+    /// is written before the figure, so an amount never shows a currency it is not in.
+    static func symbol(_ currency: String?) -> String {
+        let code: String = (currency ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if code.isEmpty || code == "CNY" || code == "RMB" { return "¥" }
+        if code == "USD" { return "US$" }
+        return code + " "
+    }
+
+    static func exact(_ value: Double, currency: String?) -> String {
+        let figure: String = String(format: "%.2f", value)
+        return symbol(currency) + figure
+    }
+
+    static func compact(_ value: Double, currency: String?) -> String {
+        if abs(value.rounded() - value) < 0.001 {
+            let whole: Int = Int(value.rounded())
+            return symbol(currency) + "\(whole)"
+        }
+        return exact(value, currency: currency)
     }
 }
 

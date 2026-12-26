@@ -42,9 +42,9 @@ private final class PhoneLinkWire: HTTPTransport {
 /// Phone linking on a real `AppSession` with a synthetic server: the new token, a changed member, and the flag.
 @MainActor final class AppSessionPhoneLinkTests: XCTestCase {
     private let phone = "13800008001"
-    /// Phone linking is off in 1.0 (#768): the app's network gate admits neither link route. Set to false together with the
-    /// branch that admits them (6fa2cd0a4), after its own review and the owner's yes.
-    private static let linkRoutesClosed = true
+    /// The app's network gate admits the two link routes (`AccountPhoneLinkContract.accepts`). If that branch is taken out
+    /// again, set this back to true: the tests that need the routes are then skipped and the closed gate is checked.
+    private static let linkRoutesClosed = false
     private func needsLinkRoutes() throws {
         try XCTSkipIf(Self.linkRoutesClosed, "Phone linking is off in 1.0, the network gate refuses its routes")
     }
@@ -105,6 +105,7 @@ private final class PhoneLinkWire: HTTPTransport {
         PlayNodesFileCache.shared.write(.object(["a": .bool(true)]), key: run)
         UserDefaults.standard.set(Data("{}".utf8), forKey: titles)
         UserDefaults.standard.set(Data("{}".utf8), forKey: counts)
+        UserDefaults.standard.set(true, forKey: DeletedAccountLocalData.scanUploadConsentKey)
         session.pendingDeepLink = .roamGo
         return {
             var left: [String] = []
@@ -112,6 +113,7 @@ private final class PhoneLinkWire: HTTPTransport {
             if PlayNodesFileCache.shared.read(key: run) != nil { left.append("offline play") }
             if UserDefaults.standard.object(forKey: titles) != nil { left.append("ticket titles") }
             if UserDefaults.standard.object(forKey: counts) != nil { left.append("head counts") }
+            if UserDefaults.standard.bool(forKey: DeletedAccountLocalData.scanUploadConsentKey) { left.append("upload consent") }
             if session.pendingDeepLink != nil { left.append("link") }
             return left
         }

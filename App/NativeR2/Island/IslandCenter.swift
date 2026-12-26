@@ -30,7 +30,10 @@ import UIKit
     private init() {}
 
     /// The island is off when the rollout flag is off; callers then keep their old presentation.
-    static var isEnabled: Bool { NativeR2Flags.island }
+    /// allin9 root (4): it also needs its window. The old root installed it (`islandRoot()`, retired 2e431d2a3) and the
+    /// review keeps it retired, so without a window App toasts keep their own visible toast and a foreground push shows
+    /// the system banner. Live Activities follow `NativeR2Flags.island` alone and keep running.
+    static var isEnabled: Bool { NativeR2Flags.island && IslandWindowRegistry.hasWindow }
 
     // MARK: Showing
 

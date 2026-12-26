@@ -18,11 +18,11 @@ class SquarePostLocalMediaAppSourceTests(unittest.TestCase):
         s = self.host()
         for value in ['SquarePostLocalMediaPresentation()', 'SquarePostLocalMediaPreview(model: localMedia)',
                       'SquarePostLocalMediaPicker(request: request)', 'localMedia.accept(provider:',
-                      'coordinator.upload(bytes: selected.bytes, mimeType: selected.mimeType',
+                      'let bytes: Data = selected.bytes, mimeType: String = selected.mimeType', 'L06PictureFile.safeToSend(bytes, mimeType: mimeType)', 'coordinator.upload(bytes: file.data, mimeType: file.mimeType',
                       'localMedia.applyUploadAcknowledgment(selected, apply: { draft.media.append(result) })', 'localMedia.remove()',
                       'draft.media.count >= 6', 'maximumImageBytes: SquareWorkspaceService.maximumUploadImageBytes']:
             self.assertIn(value, s)
-        self.assertEqual(s.count('localMediaScopeIsCurrent(selected.scope)'), 2)
+        self.assertEqual(s.count('localMediaScopeIsCurrent(selected.scope)'), 3)  # before drawing, before and after the upload
         self.assertNotIn('selectedBytes', s)
     def test_mini_order_is_preview_then_tools_then_uploaded_rows(self):
         s = self.host()

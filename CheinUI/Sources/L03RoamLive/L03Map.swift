@@ -505,6 +505,8 @@ struct L03HexShape: Shape {
 /// The app-wide pin sheet (`rjpoi`): spot page, maps, and a city fortune.
 struct L03RoamPinSheet: View {
     let poi: L03POI
+    /// The real place's coordinate for the map apps; nil searches by name.
+    var point: CheinMapPoint?
     var onClose: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
@@ -533,7 +535,7 @@ struct L03RoamPinSheet: View {
                 // The kit's map-app rows, as `L03Chrome.maps` hands them out (the place sheet of the roam map does the same).
                 CheinButton(L03Text.navigate.text(lang)) {
                     onClose()
-                    chrome.maps(for: poi.name.text(lang), lang: lang)
+                    chrome.maps(for: poi.name.text(lang), address: point == nil ? "" : poi.sub.text(lang), point: point, lang: lang)
                 }
             }
             if CheinCityStampGate.isOpen {
@@ -969,6 +971,8 @@ struct L03MistRing: View {
                     .minimumScaleFactor(0.7)
             }
         }
+        // A ring of one size on the map: its figures stop growing before they leave it.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(width: 76, height: 76)
         .background(L03MapInk.mistBack, in: Circle())
         .background(.ultraThinMaterial, in: Circle())

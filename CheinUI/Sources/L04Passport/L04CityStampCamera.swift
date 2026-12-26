@@ -4,6 +4,7 @@ import CheinAssets
 #if os(iOS)
 import UIKit
 import AVFoundation
+import Photos
 #endif
 
 /// city-stamp, live only: the system camera for the stamp photo. The app crops it to 4:5, strips the
@@ -28,6 +29,21 @@ enum L04CameraAccess {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
         }
+        #endif
+    }
+}
+
+/// 保存到相册 adds only (`RoamSharePhotoLibraryWriter` asks for the same level).
+enum L04PhotosAccess {
+    /// The player, or a restriction on this phone, does not let the app add to Photos.
+    @MainActor static var refused: Bool {
+        #if os(iOS)
+        switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
+        case .denied, .restricted: return true
+        default: return false
+        }
+        #else
+        return false
         #endif
     }
 }
@@ -78,19 +94,16 @@ struct L04CameraPicker: UIViewControllerRepresentable {
 }
 #endif
 
-/// The received ticket picture (approved https URL from the app), with the prototype picture as placeholder.
+/// The received ticket picture (approved https URL from the app). Without an address the neutral stand-in, never a
+/// stock photo that looks like the other player's.
 struct L04RemotePicture: View {
     let url: String
-    let placeholder: String
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        if let link = URL(string: url), url.isEmpty == false {
-            CheinRemotePicture(url: link, label: CheinCopy(zh: "交换的照片", en: "Exchanged photo").text(lang),
-                               fill: CheinColor.surface, ink: CheinColor.textSecondary)
-        } else {
-            CheinPicture(placeholder)
-        }
+        CheinRemotePicture(url: url.isEmpty ? nil : URL(string: url),
+                           label: CheinCopy(zh: "交换的照片", en: "Exchanged photo").text(lang),
+                           fill: CheinColor.surface, ink: CheinColor.textSecondary)
     }
 }
 

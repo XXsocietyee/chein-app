@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 #if canImport(QuestifyCore)
 import QuestifyCore
@@ -181,6 +182,42 @@ import QuestifyCore
     private func lookUp() {
         guard canLookUp else { return }
         Task { await model.load(number) }
+    }
+}
+
+/// links-1226: an order link by trade number (`subpackageMember/orderinfo/orderinfo?outTradeNo=`, a payment receipt)
+/// opens the native pages. The number is looked up with the same granted read as the screen above: a registration order
+/// hands its id to order-detail. Any other kind, a refusal, no grant or no answer in time opens 我的订单.
+@MainActor enum OrderTradeNumberLink {
+    /// How long the link waits for the answer before 我的订单 opens.
+    static let limit: UInt64 = 4_000_000_000
+
+    /// The trade number of a link that names no order id, in the form the server takes.
+    static func number(_ intent: NativeEntryIntent) -> String? {
+        guard case .miniProgramPage(let link) = intent, link.page == "subpackageMember/orderinfo/orderinfo",
+              (link.query["id"] ?? "").isEmpty, let number = link.query["outTradeNo"],
+              OrderCenterDetailService.validOutTradeNo(number) else { return nil }
+        return number
+    }
+
+    static func request(kind: OrderCenterSummary.Kind?, id: String) -> CheinOpenRequest {
+        guard kind == .registration, let id = NotificationTapPage.digits(id) else { return CheinOpenRequest(page: "order-list") }
+        return CheinOpenRequest(page: "order-detail", params: ["id": id])
+    }
+
+    static func resolve(_ number: String, session: AppSession) async -> CheinOpenRequest {
+        guard let service = CreatorEditorProduction.orderCenter(session: session) else { return request(kind: nil, id: "") }
+        let read = Task { @MainActor () -> CheinOpenRequest in
+            let summary = try? await service.detail(outTradeNo: number)
+            return request(kind: summary?.kind, id: summary?.id ?? "")
+        }
+        let clock = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: limit)
+            read.cancel()
+        }
+        let found = await read.value
+        clock.cancel()
+        return found
     }
 }
 
