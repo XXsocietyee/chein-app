@@ -489,10 +489,11 @@ struct LeaderboardPage: View {
         if L16Live.data != nil { return [] }
         return total ? L16Library.totalBoard : L16Library.weekBoard
     }
-    /// My place; nil (live) when the server sends no own rank, and the 我 row is hidden.
+    /// My place; nil (live) when the server sends no own rank, or when the list already shows me (view-model.js
+    /// `shouldPinMe`), and the 我 row is hidden.
     private var me: (rank: Int, points: Int?)? {
         if let liveBoard {
-            guard let rank = liveBoard.myRank, rank > 0 else { return nil }
+            guard let rank = liveBoard.myRank, rank > 0, !rows.contains(where: { $0.mine }) else { return nil }
             return (rank: rank, points: liveBoard.myPoints)
         }
         if L16Live.data != nil { return nil }
@@ -671,7 +672,7 @@ struct LeaderboardPage: View {
                 L16ListCard {
                     ForEach(Array(rest.enumerated()), id: \.offset) { offset, row in
                         if offset > 0 { L16Hairline() }
-                        rankRow(place: offset + (hasPodium ? 4 : 1), row: row)
+                        rankRow(at: offset + (hasPodium ? 4 : 1), row: row)
                             .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
                     }
                 }
@@ -699,11 +700,8 @@ struct LeaderboardPage: View {
     private func podiumColumn(_ row: L16BoardRow, rank: Int) -> some View {
         let side = rank == 1 ? CheinSpace.cta * 2 - CheinSpace.side - CheinRadius.xs / 2 : CheinSpace.fieldHeight + CheinRadius.xs * 3 / 4
         let column = VStack(spacing: CheinRadius.xs * 3 / 4) {
-                Text(row.mark)
-                    .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
-                    .foregroundStyle(L16Ink.avatarInk)
-                    .frame(width: side, height: side)
-                    .background(L16Ink.avatar(row.mark), in: Circle())
+                face(row.mark, url: row.avatarURL, size: side,
+                     font: rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
                     .overlay(alignment: .bottomTrailing) {
                         L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
@@ -743,11 +741,28 @@ struct LeaderboardPage: View {
         }
     }
 
+    /// A player's picture in the round frame of the approved page; without one the letter circle of the name.
+    private func face(_ mark: String, url: String?, mine: Bool = false, size: CGFloat, font: Font) -> some View {
+        CheinRemotePicture(url: url.flatMap { URL(string: $0) }) { _ in
+            Text(mark)
+                .font(font)
+                .foregroundStyle(L16Ink.avatarInk)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(L16Ink.avatar(mark, mine: mine))
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    /// `at`: the place in the list, for a row without the server's own.
     @ViewBuilder
-    private func rankRow(place: Int, row: L16BoardRow) -> some View {
+    private func rankRow(at: Int, row: L16BoardRow) -> some View {
+        let place = row.rank ?? at
+        let shown = row.name.text(lang)
+        let name = row.mine ? shown + " · " + CheinCopy(zh: "我", en: "Me").text(lang) : shown
         if let id = profileID(row, sample: "u5") {
             Button { openProfile(id) } label: {
-                rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false, opens: true)
+                rankLine(place: place, name: name, mark: row.mark, url: row.avatarURL, points: score(row.points), mine: row.mine, opens: true)
                     .padding(.horizontal, L16Metric.rowInset)
                     .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: L16Metric.rowHeight)
@@ -755,7 +770,7 @@ struct LeaderboardPage: View {
             }
             .buttonStyle(L16BoardRowPress())
         } else {
-            rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false, opens: false)
+            rankLine(place: place, name: name, mark: row.mark, url: row.avatarURL, points: score(row.points), mine: row.mine, opens: false)
                 .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
@@ -784,18 +799,14 @@ struct LeaderboardPage: View {
     }
 
     /// `.r5-item` rank row: 26 pt place, 44 pt mark avatar, name, score, chevron (only on a row that opens something).
-    private func rankLine(place: Int, name: String, mark: String, points: Int?, mine: Bool, opens: Bool) -> some View {
+    private func rankLine(place: Int, name: String, mark: String, url: String? = nil, points: Int?, mine: Bool, opens: Bool) -> some View {
         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text("\(place)")
                 .font(.chein(.body, weight: .bold).monospacedDigit())
                 .foregroundStyle(mine ? CheinColor.accent : CheinColor.textSecondary)
                 .frame(minWidth: CheinSpace.titleToContent + CheinRadius.xs / 4)
                 .contentTransition(.numericText())
-            Text(mark)
-                .font(.chein(mine && lang == .en ? .caption : .body, weight: .bold))
-                .foregroundStyle(L16Ink.avatarInk)
-                .frame(width: L16Metric.tile, height: L16Metric.tile)
-                .background(L16Ink.avatar(mark, mine: mine), in: Circle())
+            face(mark, url: url, mine: mine, size: L16Metric.tile, font: .chein(mark.count > 1 ? .caption : .body, weight: .bold))
                 .accessibilityHidden(true)
             // At the accessibility sizes the score stands under the name, so neither breaks letter by letter.
             (typeSize.isAccessibilitySize

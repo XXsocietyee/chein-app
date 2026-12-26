@@ -121,7 +121,8 @@ import L16Growth
                                             points: max(0, entry.score ?? 0), memberID: member))
             }
             if rows.isEmpty { return .empty }
-            return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))
+            let mine = board.me.memberID.flatMap { $0 > 0 ? String($0) : nil }
+            return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score, myMemberID: mine))
         } catch is CancellationError {
             return Self.interrupted()
         } catch {

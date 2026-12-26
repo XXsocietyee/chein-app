@@ -89,6 +89,12 @@ struct L16BoardRow: Identifiable {
     let points: Int
     /// Live: the member id the server sent (nil: the row opens nothing).
     var memberID: String? = nil
+    /// Live: the player's picture from the server (nil: the letter circle of the name).
+    var avatarURL: String? = nil
+    /// Live: the place the server gave (two equal scores share one); nil: the place in the list.
+    var rank: Int? = nil
+    /// Live: this row is the signed-in player.
+    var mine = false
 }
 
 enum L16Library {

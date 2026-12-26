@@ -83,8 +83,10 @@ public struct L16LiveBoard: Sendable, Equatable {
     public let rows: [L16LiveBoardRow]
     public let myRank: Int?
     public let myPoints: Int?
-    public init(rows: [L16LiveBoardRow], myRank: Int?, myPoints: Int?) {
-        self.rows = rows; self.myRank = myRank; self.myPoints = myPoints
+    /// The player's own member id as the board sends it: the list then marks that row instead of adding a second one.
+    public let myMemberID: String?
+    public init(rows: [L16LiveBoardRow], myRank: Int?, myPoints: Int?, myMemberID: String? = nil) {
+        self.rows = rows; self.myRank = myRank; self.myPoints = myPoints; self.myMemberID = myMemberID
     }
 }
 

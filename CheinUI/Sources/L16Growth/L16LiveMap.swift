@@ -74,8 +74,11 @@ enum L16LiveMap {
 
     static func boardRows(_ live: L16LiveBoard) -> [L16BoardRow] {
         live.rows.enumerated().map { pair in
-            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points,
-                        memberID: pair.element.memberID)
+            let row = pair.element
+            let picture = row.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
+            let mine = live.myMemberID != nil && row.memberID == live.myMemberID
+            return L16BoardRow(name: same(row.name), mark: mark(row.name), tone: tone(pair.offset), points: row.points,
+                               memberID: row.memberID, avatarURL: picture, rank: row.rank, mine: mine)
         }
     }
 

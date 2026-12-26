@@ -176,6 +176,18 @@ enum L16GrowthContract {
     #expect(L16LiveMap.boardRows(board).map(\.memberID) == ["42", nil])
 }
 
+@Test func liveBoardRowsKeepThePictureTheRankAndTheOwnRow() {
+    let board = L16LiveBoard(rows: [
+        L16LiveBoardRow(rank: 1, name: "城", avatarURL: "https://example.invalid/a.png", points: 10, memberID: "42"),
+        L16LiveBoardRow(rank: 1, name: "街", avatarURL: "", points: 10, memberID: "43"),
+    ], myRank: 1, myPoints: 10, myMemberID: "43")
+    let rows = L16LiveMap.boardRows(board)
+    #expect(rows.map(\.avatarURL) == ["https://example.invalid/a.png", nil])
+    // Two equal scores share the server's place.
+    #expect(rows.map(\.rank) == [1, 1])
+    #expect(rows.map(\.mine) == [false, true])
+}
+
 @Test func liveBadgesKeepTheirPicture() {
     let badge = L16LiveMap.badge(L16LiveBadge(code: "b", name: "夜行者", nameEn: nil, iconURL: "https://example.invalid/b.png",
                                               earnedAt: "2026.12.01", about: nil, condition: nil, group: ""), index: 0)

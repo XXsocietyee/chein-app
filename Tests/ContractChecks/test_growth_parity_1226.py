@@ -45,5 +45,24 @@ class OneEnglishWordPerTerm(unittest.TestCase):
         self.assertNotIn('zh: "藏品", en: "Collection"', read("BadgesPage.swift"))
 
 
+class Leaderboard(unittest.TestCase):
+    """growthcenter/leaderboard: pictures, the server's rank and one row for the player."""
+
+    def setUp(self) -> None:
+        page = read("GrowthPages.swift")
+        self.board = page[page.index("struct LeaderboardPage: View"):]
+
+    def test_the_servers_picture_and_rank_reach_the_row(self) -> None:
+        rows = block(read("L16LiveMap.swift"), "static func boardRows(")
+        self.assertIn("avatarURL: picture, rank: row.rank, mine: mine)", rows)
+        self.assertIn("let place = row.rank ?? at", self.board)
+        self.assertIn("CheinRemotePicture(url: url", block(self.board, "private func face("))
+        self.assertIn("url: row.avatarURL", block(self.board, "private func podiumColumn("))
+
+    def test_a_player_in_the_list_has_no_second_row(self) -> None:
+        self.assertIn("!rows.contains(where: { $0.mine })", block(self.board, "private var me: (rank: Int, points: Int?)?"))
+        self.assertIn("myMemberID: mine)", read(LIVE))
+
+
 if __name__ == "__main__":
     unittest.main()
