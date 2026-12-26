@@ -48,4 +48,8 @@ import CheinRoute
         XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.invalidResponse), .failed(message: nil))
         XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.signedOut), .signedOut)
     }
+
+    func testAWriteWithoutAReadableAnswerIsNotConfirmed() {
+        XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.notConfirmed), .unconfirmed)
+    }
 }

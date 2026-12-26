@@ -272,6 +272,7 @@ final class CheinSafetyLive: CheinSafetyData {
         if CheinSafety.isUnconfirmed(error) { return .unconfirmed }
         switch error as? UGCContentSafetyError {
         case .signedOut?: return .signedOut
+        case .notConfirmed?: return .unconfirmed
         case .serverRejected(let message)?: return .failed(message: message)
         default: return .failed(message: nil)
         }
