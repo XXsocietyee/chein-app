@@ -32,7 +32,7 @@ import QuestifyCore
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
         run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), tradeTool(run),
-                         plansTool(run), recordTool(run), leaderboardTool(run)]
+                         plansTool(run), characterTool(session, run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -47,6 +47,7 @@ import QuestifyCore
         case .teamBackpack: page = teamBackpackPage(run)
         case .trade: page = tradePage(session, run)
         case .plans: page = plansPage(session, run, runtime)
+        case .character: page = characterPage(session, run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
         }

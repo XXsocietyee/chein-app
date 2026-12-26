@@ -37,6 +37,27 @@ extension PlayLiveTools {
             })
         })
     }
+
+    // MARK: 我的角色卡
+
+    /// As the old 游玩工具 row: only a route that gives the player attributes, and only where the session may read the card.
+    func characterTool(_ session: AppSession, _ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard let snapshot = run.runtime?.snapshot, !PlayJournal.attributes(in: snapshot).isEmpty,
+              Self.characterCard(session, run) != nil else { return nil }
+        return L19LiveTool(id: .character, title: Self.words("characterCard.title"), symbol: "person.crop.circle")
+    }
+
+    func characterPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+        Self.characterCard(session, run).map { AnyView(PlayLiveCharacterPage(session: session, card: $0)) }
+    }
+
+    /// The factory call of `SessionPlayRuntimeView` (`characterReadback`).
+    private static func characterCard(_ session: AppSession, _ run: PlayLiveToolsRun) -> CharacterCardReadback? {
+        guard let topicID = run.topicID, topicID > 0 else { return nil }
+        var activityID: Int?
+        if case .activity(let id) = run.scope { activityID = id }
+        return session.characterCardReadback(topicID: topicID, activityID: activityID, scope: run.scope)
+    }
 }
 
 /// What these tools know about one run. `look` is called once per read of the play and asks again, because offers
@@ -157,4 +178,18 @@ extension PlayLiveTools {
         flow?.suspend()
         flow = nil
     }
+}
+
+/// `CharacterCardReadbackView` keeps the card it was opened with: the view reads once, and ends that card when it goes,
+/// so a redraw must not hand it another one.
+@MainActor private struct PlayLiveCharacterPage: View {
+    let session: AppSession
+    @State private var card: CharacterCardReadback
+
+    init(session: AppSession, card: CharacterCardReadback) {
+        self.session = session
+        _card = State(initialValue: card)
+    }
+
+    var body: some View { CharacterCardReadbackView(session: session, model: card) }
 }

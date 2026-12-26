@@ -17,6 +17,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case trade
     /// 共同方案 of the teams in one world.
     case plans
+    /// 我的角色卡: the attributes this route gives the player.
+    case character
     case record
     case leaderboard
 

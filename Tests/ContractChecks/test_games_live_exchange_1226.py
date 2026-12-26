@@ -54,6 +54,14 @@ class GamesLiveExchange1226(unittest.TestCase):
         self.assertIn('.onDisappear { end() }', page)
         self.assertIn('flow?.suspend()', page)
 
+    def test_character_is_the_card_view_and_keeps_its_card(self):
+        self.assertIn('CharacterCardReadbackView(session: session, model: card)', struct(self.exchange, 'PlayLiveCharacterPage'))
+        self.assertIn('@State private var card: CharacterCardReadback', self.exchange)
+        self.assertIn('struct CharacterCardReadbackView', read('App/CharacterCardReadbackView.swift'))
+        tool = func(self.exchange, 'characterTool')
+        self.assertIn('!PlayJournal.attributes(in: snapshot).isEmpty', tool)
+        self.assertIn('Self.characterCard(session, run) != nil else { return nil }', tool)
+
 
 if __name__ == '__main__':
     unittest.main()
