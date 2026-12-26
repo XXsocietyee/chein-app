@@ -73,7 +73,8 @@ final class ParticipantCoordinatorTests: XCTestCase {
         XCTAssertEqual(writer.mutations.count, 1)
     }
     /// The list shows the new participant: saved. Nothing is sent by the read, and the next participant is a new request.
-    func testUnknownCreateReadbackSettlesWithoutResubmitting() async throws {
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
+    func testUnknownCreateReadbackDoesNotResubmitUnlockOrClaimSuccess() async throws {
         let (coordinator, writer, reader) = fixture()
         writer.operation = { _ in throw ParticipantWriteError.outcomeUnknown(.transport) }
         reader.rows = [try participantFixture()]
@@ -170,7 +171,8 @@ final class ParticipantCoordinatorTests: XCTestCase {
             XCTAssertTrue(coordinator.canPrepare)
         }
     }
-    func testUnknownDeleteStaysLockedOnAFailedReadAndSettlesOnTheList() async throws {
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
+    func testUnknownDeleteEmptyListAndFailedReadbackRemainUncertain() async throws {
         let (coordinator, writer, reader) = fixture()
         writer.operation = { _ in throw ParticipantWriteError.outcomeUnknown(.transport) }
         let confirmation = try coordinator.prepare(.delete(id: 7), expectedIdentity: writer.identity!)

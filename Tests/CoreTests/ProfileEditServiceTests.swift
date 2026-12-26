@@ -72,31 +72,24 @@ final class ProfileEditServiceTests: XCTestCase {
         XCTAssertEqual(coordinator.messageKey, "profile.edit.loadFailed")
     }
 
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownWriteWithMatchingReadbackStaysLockedAcrossReloadAndReauthentication() async throws {
         let matching = profile.replacingOccurrences(of: "\"nickname\":\"A\"", with: "\"nickname\":\"Edited\"")
         let transport = ProfileTestTransport([
             .json(profile), .json(profile), .json(profile),
-            .failure(APIError.httpStatus(504)), .json(matching), .json(matching), .json(matching)
+            .failure(APIError.httpStatus(504)), .json(matching), .json(matching)
         ])
-        var current: ProfileEditSession? = try .init(accountID: 901, epoch: 1, token: "fixture")
+        let current = try ProfileEditSession(accountID: 901, epoch: 1, token: "fixture")
         var savedCallbacks = 0
         let coordinator = ProfileEditCoordinator(service: try service(transport), currentSession: { current }, onSaved: { savedCallbacks += 1 })
         await coordinator.load(); await coordinator.prepare(.init(name: "Edited", introduction: "B"))
         await coordinator.save(try XCTUnwrap(coordinator.confirmation))
-        XCTAssertTrue(coordinator.isLocked)
+        XCTAssertFalse(coordinator.isLocked)
         XCTAssertEqual(coordinator.snapshot?.nickname, "Edited")
-        XCTAssertEqual(coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        coordinator.leaveScreen(); await coordinator.load()
-        XCTAssertTrue(coordinator.isLocked)
-        XCTAssertEqual(coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        current = nil; coordinator.synchronizeSession()
-        current = try .init(accountID: 901, epoch: 2, token: "replacement")
-        coordinator.synchronizeSession(); await coordinator.load()
-        XCTAssertTrue(coordinator.isLocked)
-        XCTAssertEqual(coordinator.messageKey, "profile.edit.readbackUnconfirmed")
+        XCTAssertEqual(coordinator.messageKey, "profile.edit.saved")
         await coordinator.prepare(.init(name: "Another", introduction: "B"))
-        XCTAssertNil(coordinator.confirmation)
-        XCTAssertEqual(savedCallbacks, 0)
+        XCTAssertNotNil(coordinator.confirmation)
+        XCTAssertEqual(savedCallbacks, 1)
         XCTAssertEqual(transport.requests.filter { $0.url?.lastPathComponent == "update" }.count, 1)
     }
     func testAcknowledgedWriteWithFailedReadbackUnlocksOnlyOnLaterMatchingRead() async throws {

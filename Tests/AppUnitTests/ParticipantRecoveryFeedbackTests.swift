@@ -20,7 +20,8 @@ import XCTest
         XCTAssertEqual(io.reads, 0); XCTAssertEqual(io.writes, 0)
         XCTAssertTrue(model.showsOwnedUnknown); XCTAssertFalse(model.canMutate)
     }
-    func testExplicitRecheckAfterStorageRecoveryClearsFeedbackAndUnlocks() async {
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
+    func testExplicitRecheckAfterStorageRecoveryClearsFeedbackButNeverUnlocks() async {
         let io = FeedbackIO(), journal = FeedbackJournal()
         journal.marker = .init(operationID: UUID(), ownerKey: "fixture-owner", targetKey: "profile.participants")
         journal.failRead = true

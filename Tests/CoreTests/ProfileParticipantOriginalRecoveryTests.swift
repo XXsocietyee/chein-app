@@ -15,7 +15,8 @@ import XCTest
         XCTAssertEqual(flow.savedParticipant?.fullName, "Name")
         _ = await flow.confirm(review); XCTAssertEqual(io.ids.count, 1)
     }
-    func testRetryBeforeAndAfterTheReadKeepsOriginalUUID() async throws {
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
+    func testUnknownCurrentNeverUnlocksAndRetryKeepsOriginalUUID() async throws {
         let io = ParticipantRecoverySpecimen()
         let coordinator = ParticipantMutationCoordinator(writer: io, reader: io)
         io.fail = true

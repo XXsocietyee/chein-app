@@ -7,7 +7,7 @@ import XCTest
         let h = try ParticipantHostSpecimen(); addTeardownBlock { @MainActor in h.cleanup() }
         let session = await h.login(); h.install(session, writes: true); return (h, session)
     }
-    func testOriginalCreateUnknownFailedReadRetryAndSameUUID() async throws {
+    func testOriginalCreateUnknownReadbackRetryAndSameUUID() async throws {
         let (h, session) = try await setup()
         let model = ParticipantFormModel(id: nil, reader: session.participantReader, coordinator: session.participantCoordinator)
         await model.load(); model.draft = ParticipantHostSpecimen.draft(); model.prepareSave()

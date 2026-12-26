@@ -37,5 +37,16 @@ class SignInCodeStep(unittest.TestCase):
         self.assertNotIn('resetPhoneFeedback', change)
 
 
+class ProfileLocks(unittest.TestCase):
+    def test_a_save_without_an_answer_is_settled_only_after_its_request_ended(self):
+        source = read('Core/ProfileEditCoordinator.swift')
+        self.assertIn('unresolved.ended, unresolved.payload.matches(value)', between(source, 'private func acknowledgeShown(', '\n    }\n'))
+        release = between(source, 'private func releaseUnsaved(', '\n    }\n')
+        self.assertIn('unresolved.ended', release)
+        # The read right after the save may be too early to say "not saved": only `load` may.
+        self.assertEqual(source.count('releaseUnsaved('), 2)
+        self.assertIn('releaseUnsaved(value', between(source, 'public func load(resendsUploads: Bool)', '\n    }\n'))
+
+
 if __name__ == '__main__':
     unittest.main()

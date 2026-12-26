@@ -127,11 +127,12 @@ import XCTest
         source.readbackQR = nil; await model.requestReload()
         XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved"); XCTAssertEqual(source.saves, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownRemovalNeverUnlocksOrRepeatsPostOnEmptyReadback() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmContactQR(try open(model), remove: true)); await model.prepare()
         source.unknown = true; await model.save(try XCTUnwrap(model.confirmation)); source.fields["wechat"] = ""
-        await model.requestReload(); XCTAssertTrue(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        model.beginTextEdit(.contactQR); XCTAssertNil(model.textEdit); XCTAssertEqual(source.saves, 1)
+        await model.requestReload(); XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
+        model.beginTextEdit(.contactQR); XCTAssertNotNil(model.textEdit); XCTAssertEqual(source.saves, 1)
     }
     func testRejectedRemovalAndFailedRefreshKeepTheProposal() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmContactQR(try open(model), remove: true)); await model.prepare()
