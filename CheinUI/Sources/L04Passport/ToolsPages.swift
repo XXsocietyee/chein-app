@@ -2054,7 +2054,7 @@ struct ExportPage: View {
         switch index {
         case 0: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
         case 1: return L04Copy.c("探索记录 · 今年", "Exploration log · This year")
-        case 2: return L04Copy.c("探索记录 · 近一年", "Exploration log · Last year")
+        case 2: return L04Copy.c("探索记录 · 近一年", "Exploration log · Last 12 months")
         default: return L04Copy.c("探索记录 · \(startDate) – \(endDate)", "Exploration log · \(startDate) – \(endDate)")
         }
     }
