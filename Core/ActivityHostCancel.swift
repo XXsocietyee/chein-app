@@ -42,7 +42,8 @@ public enum ActivityHostCancelOutcome: Equatable { case cancelled(String?), reje
 /// `scope` request field of `/api/activity/cancel_preview` and `/api/activity/cancel`. The merchant host flow
 /// (`subpackageA/pages/myproject`) sends `'MERCHANT'`; the club-host flow (`scene-play-activity-detail`) sends no scope.
 public enum ActivityHostCancelScope: String, Equatable { case merchant = "MERCHANT" }
-public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid, network, unauthorized }
+/// `busy`: a cancel for this event is already on its way and has not answered. Nothing was sent.
+public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid, network, unauthorized, busy }
 
 @MainActor public protocol ActivityHostCancelAccess: AnyObject {
     var enabled: Bool { get }
@@ -58,6 +59,9 @@ public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid
     private let isEnabled: @MainActor () -> Bool
     /// Opt-in merchant scope. nil (default) = club-host flow, no `scope` field, exactly like `scene-play-activity-detail`.
     public var operationScope: ActivityHostCancelScope?
+    /// Events whose cancel (a refund for every paid player) is on its way. Shared by every access, because the
+    /// session makes a new one for each page: leaving the page and opening it again never sends a second cancel.
+    private static var cancelsInFlight: Set<Int> = []
     public var enabled: Bool { isEnabled() }
     public var accountID: Int? { session()?.accountID }
     public init(configuration: APIConfiguration, transport: any HTTPTransport, enabled: @escaping @MainActor () -> Bool,
@@ -90,6 +94,9 @@ public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid
         guard activityID > 0, !text.isEmpty, text.count <= ActivityHostCancelRules.reasonLimit else { throw ActivityHostCancelFailure.invalid }
         // Host-cancel refunds are money. Off unless a TEST derivation opens this kind. Preview stays a read.
         guard ReleaseMoneyWriteSwitch.isEnabled(.hostCancelRefund) else { throw ActivityHostCancelFailure.disabled }
+        guard !Self.cancelsInFlight.contains(activityID) else { throw ActivityHostCancelFailure.busy }
+        Self.cancelsInFlight.insert(activityID)
+        defer { Self.cancelsInFlight.remove(activityID) }
         let r = try await post("api/activity/cancel", ["id": String(activityID), "reason": text])
         return r.code == 200 ? .cancelled(r.msg) : .rejected(r.msg)
     }
