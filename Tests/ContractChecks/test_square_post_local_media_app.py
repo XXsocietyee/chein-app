@@ -18,7 +18,7 @@ class SquarePostLocalMediaAppSourceTests(unittest.TestCase):
         s = self.host()
         for value in ['SquarePostLocalMediaPresentation()', 'SquarePostLocalMediaPreview(model: localMedia)',
                       'SquarePostLocalMediaPicker(request: request)', 'localMedia.accept(provider:',
-                      'coordinator.upload(bytes: selected.bytes, mimeType: selected.mimeType',
+                      'L06PictureFile.safeToSend(selected.bytes, mimeType: selected.mimeType)', 'coordinator.upload(bytes: file.data, mimeType: file.mimeType',
                       'localMedia.applyUploadAcknowledgment(selected, apply: { draft.media.append(result) })', 'localMedia.remove()',
                       'draft.media.count >= 6', 'maximumImageBytes: SquareWorkspaceService.maximumUploadImageBytes']:
             self.assertIn(value, s)
