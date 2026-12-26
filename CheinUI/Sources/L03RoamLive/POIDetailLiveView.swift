@@ -342,6 +342,9 @@ struct POIDetailLivePage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
+                if place.closed {
+                    L03R4Dot(word: L03PartsCopy.offline.text(lang), tone: CheinColor.textTertiary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             progressReader { snapshot in

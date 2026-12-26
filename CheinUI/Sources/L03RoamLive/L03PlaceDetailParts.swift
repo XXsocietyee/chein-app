@@ -413,6 +413,7 @@ enum L03PartsCopy {
     static let writeReview = CheinCopy(zh: "写评价", en: "Write a review")
     static let reviewPublished = CheinCopy(zh: "评价已发布", en: "Review published")
     static let quotes = CheinCopy(zh: "网上怎么说", en: "What people say online")
+    static let offline = CheinCopy(zh: "已下线 · 保留历史记录", en: "Offline · history kept")
     static let readSource = CheinCopy(zh: "查看原文", en: "Read source")
     static let sourcesShow = CheinCopy(zh: "资料来源 展开", en: "Sources · Show")
     static let sourcesHide = CheinCopy(zh: "资料来源 收起", en: "Sources · Hide")

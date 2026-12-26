@@ -32,6 +32,8 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
     public let merchantID: Int?
     /// The node is published (`status` 1): only then are check-in and the challenge offered.
     public let published: Bool
+    /// Taken offline (`status` 0) after the player's visit: the server still sends it, with the history.
+    public let closed: Bool
     /// How a visit is checked (`validationMethod`, `photoRequired`, the quiz, `radiusM`).
     public let checkIn: L03CheckInRule
 
@@ -39,7 +41,7 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         id: Int, name: String, merchantName: String?, address: String?, description: String?, tags: [String],
         challengeTitle: String?, completed: Bool, pendingRedeem: Bool, favourited: Bool, rating: String?,
         latitude: Double?, longitude: Double?, merchantID: Int? = nil, published: Bool = true,
-        checkIn: L03CheckInRule = .plain, ratingCount: Int? = nil
+        checkIn: L03CheckInRule = .plain, ratingCount: Int? = nil, closed: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -57,6 +59,7 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         self.longitude = longitude
         self.merchantID = merchantID.flatMap { $0 > 0 ? $0 : nil }
         self.published = published
+        self.closed = closed
         self.checkIn = checkIn
     }
 

@@ -551,7 +551,8 @@ import QuestifyCore
             merchantID: node.merchantId,
             published: node.isPublished,
             checkIn: checkInRule(node),
-            ratingCount: node.ratingCount
+            ratingCount: node.ratingCount,
+            closed: node.status == 0
         )
     }
 

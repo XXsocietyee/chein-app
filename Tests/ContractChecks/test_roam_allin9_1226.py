@@ -203,6 +203,12 @@ class PlaceParity(unittest.TestCase):
         card = part(page, "private func challengeCard(", "private func openChallenge(")
         self.assertLess(card.index("if redeem {\n                        if parts?.codeOpen"), card.index("else { openChallenge(place) }"))
 
+    def test_a_place_taken_offline_says_so(self):
+        head = part(read("POIDetailLiveView.swift"), "private func header(", "private func businessLine(")
+        self.assertIn("if place.closed {", head)
+        app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
+        self.assertIn("closed: node.status == 0", app)
+
 
 if __name__ == "__main__":
     unittest.main()
