@@ -17,3 +17,10 @@ import Testing
     #expect(L15ALive.copy(.nameRefused(taken: false, message: nil)).zh == "昵称不符合规则")
     #expect(L15ALive.copy(.nameRefused(taken: true, message: nil)).zh == "这个昵称已被占用，换一个试试")
 }
+
+@Test func theEnglishPageNeverShowsTheChineseReason() {
+    #expect(L15ALive.copy(.nameRefused(taken: false, message: "昵称包含违规内容")).en == "This nickname doesn't meet the rules.")
+    #expect(L15ALive.copy(.rejected(message: "昵称包含违规内容")).en == "Not accepted. Check and try again")
+    #expect(L15ALive.copy(.rejected(message: "Too long")).en == "Too long")
+    #expect(L15ALive.copy(.rejected(message: "")).en == "Not accepted. Check and try again")
+}
