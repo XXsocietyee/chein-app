@@ -1,5 +1,6 @@
 import CheinDesign
 import SwiftUI
+import UIKit
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -20,7 +21,8 @@ enum PlayLiveTeamWords {
 }
 
 /// Behind the live play page for as long as it holds the run (`L19GamesData.l19RunHost`): the two team reads
-/// `PlayExperienceView` has on its page, one after each read of the play and the 4 s poll while a team exists.
+/// `PlayExperienceView` has on its page (one after each read of the play, and the 4 s poll while a team exists), and the
+/// team trail. The page owns the trail, so no row and no sheet can end it or start it again.
 @MainActor struct PlayLiveTeamHost: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
@@ -29,21 +31,67 @@ enum PlayLiveTeamWords {
         // A layout container that is always there: a view that draws nothing would never run the reads.
         ZStack {
             Color.clear
-            if let runtime = session.playExperience(for: scope) {
-                // Another sign-in or role has another coordinator, and with it a new run.
-                PlayLiveTeamReads(model: runtime).id(ObjectIdentifier(runtime))
+            if case .activity(let activityID) = scope, let run = PlayLiveTools.of(session).run(scope), let runtime = run.runtime {
+                // Another sign-in or role has another coordinator: the earlier visit ends and a new one begins.
+                PlayLiveTeamVisit(session: session, run: run, model: runtime, activityID: activityID).id(ObjectIdentifier(runtime))
             }
         }
     }
 }
 
-@MainActor private struct PlayLiveTeamReads: View {
+@MainActor private struct PlayLiveTeamVisit: View {
+    let session: AppSession
+    let run: PlayLiveToolsRun
     let model: PlayExperienceCoordinator
+    let activityID: Int
+    @State private var trail = TeamTrailHost()
 
     var body: some View {
-        Color.clear
-            .task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }
-            .modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))
+        PlayLiveVisitMark(opened: { [session, run, trail, model, activityID] in
+            run.trail = trail
+            trail.start(service: run.trailService(session), activityID: activityID, done: { [weak model] in
+                guard let snapshot = model?.snapshot else { return 0 }
+                return snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+            })
+        }, closed: { [run, trail] in
+            // The player left the run: sharing ends now, and the stop goes to the server.
+            trail.end()
+            if run.trail === trail { run.trail = nil }
+        })
+        .task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }
+        .modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))
+        .modifier(TeamTrailHosting(host: trail))
+    }
+}
+
+/// Open for exactly as long as the page exists. Not onAppear / onDisappear: those also fire when a full page covers this
+/// one or another tab is shown, and the run is not left then (as `L19CityVisitMark`).
+private struct PlayLiveVisitMark: UIViewRepresentable {
+    let opened: @MainActor () -> Void
+    let closed: @MainActor () -> Void
+
+    @MainActor final class Visit {
+        let closed: @MainActor () -> Void
+        var over = false
+        init(closed: @escaping @MainActor () -> Void) { self.closed = closed }
+    }
+
+    func makeCoordinator() -> Visit { Visit(closed: closed) }
+
+    func makeUIView(context: Context) -> UIView {
+        let visit = context.coordinator, begin = self.opened
+        // The next turn of the main queue: a SwiftUI update must not write observed state.
+        Task { @MainActor in if !visit.over { begin() } }
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+
+    static func dismantleUIView(_ view: UIView, coordinator: Visit) {
+        coordinator.over = true
+        Task { @MainActor in coordinator.closed() }
     }
 }
 
@@ -133,7 +181,7 @@ enum PlayLiveTeamWords {
             if model.phase == .failed, let issue = model.issue { refused(issue) }
             PlayLeadSection(model: model)
         }
-        // The team trail belongs to the page behind this sheet (`PlayLiveTeamHost`), not to a row of this list.
+        // The team trail belongs to the page behind this sheet (`PlayLiveTeamVisit`), not to a row of this list.
         .environment(\.teamTrailHeldByPage, true)
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
@@ -162,5 +210,25 @@ enum PlayLiveTeamWords {
             }
             .accessibilityIdentifier("play.live.lead.reload")
         }
+    }
+}
+
+/// 队友位置: the old page's trail section on the trail the live page holds. Closing it changes nothing about sharing.
+@MainActor struct PlayLiveTrailPage: View {
+    let run: PlayLiveToolsRun
+
+    var body: some View {
+        List {
+            if let trail = run.trail, trail.model?.state.available == true {
+                TeamTrailRows(host: trail)
+            } else {
+                Text("playMode.unavailable")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(CYColor.bgPage)
+        .navigationTitle(Text("playerGap.trail.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("play.live.trail")
     }
 }

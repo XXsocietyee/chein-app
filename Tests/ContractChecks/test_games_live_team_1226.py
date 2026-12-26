@@ -54,8 +54,39 @@ class GamesLiveTeam1226(unittest.TestCase):
         self.assertIn('case .rejected(_, let message) = issue, let line = PlayerSafeMessage.display(message)', refused)
         self.assertNotIn('RequestReferenceRow', self.team)
 
+    def test_no_row_and_no_sheet_owns_the_trail(self):
+        gap = read('App/PlayerGapViews.swift')
+        rows, page = struct(gap, 'TeamTrailRows'), struct(self.team, 'PlayLiveTrailPage')
+        for source in (rows, page):
+            for word in ['.onDisappear', '.task', 'TeamTrailHost()', 'TeamTrailForegroundRecorder()', '.finish(', '.end()', 'TeamTrailHosting(']:
+                self.assertNotIn(word, source, word)
+        self.assertIn('TeamTrailRows(host: trail)', page)
+        self.assertIn('.environment(\\.teamTrailHeldByPage, true)', struct(self.team, 'PlayLiveLeadPage'))
+        self.assertIn('if !heldByPage {', struct(gap, 'TeamTrailSection'))
+        host = struct(gap, 'TeamTrailHost')
+        for word in ['TeamTrailModel(service:', 'recorder.start()', 'recorder.stop()', 'await model.finish()']:
+            self.assertIn(word, host, word)
+
+    def test_leaving_the_run_ends_the_trail(self):
+        visit, mark = struct(self.team, 'PlayLiveTeamVisit'), struct(self.team, 'PlayLiveVisitMark')
+        self.assertIn('@State private var trail = TeamTrailHost()', visit)
+        self.assertIn('.modifier(TeamTrailHosting(host: trail))', visit)
+        self.assertIn('trail.end()', visit.split('closed: {', 1)[1])
+        self.assertIn('coordinator.closed()', mark.split('static func dismantleUIView', 1)[1])
+        self.assertNotIn('.onDisappear', self.team)
+        end = func(read('App/PlayerGapViews.swift'), 'end')
+        self.assertIn('visit?.cancel()', end)
+        self.assertIn('finish()', end)
+
+    def test_the_trail_row_needs_the_servers_yes_and_the_question_is_unchanged(self):
+        self.assertIn('trail.state.available else { return nil }', func(self.tools, 'trailTool'))
+        question = read('App/PlayerGapViews.swift').split('private func consentSheet', 1)[1].split('\n// MARK: club lead', 1)[0]
+        for word in ['Toggle("playerGap.trail.share", isOn: $share)', 'if choice, await !UsageConsentLocationGate.ensure() { return }',
+                     'await model.consent(choice)', 'Text("playerGap.trail.confirm")']:
+            self.assertIn(word, question, word)
+
     def test_the_run_reads_the_team_as_the_play_page_does(self):
-        reads, old = struct(self.team, 'PlayLiveTeamReads'), read('App/PlayExperienceView.swift')
+        reads, old = struct(self.team, 'PlayLiveTeamVisit'), read('App/PlayExperienceView.swift')
         for word in ['.task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }',
                      '.modifier(PlayLeadProgressPollingModifier(model: model, context: model.interactionContext))']:
             self.assertIn(word, reads)

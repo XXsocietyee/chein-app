@@ -12,6 +12,7 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case run
     case team
     case lead
+    case trail
     case clues
     case backpack
     case teamBackpack

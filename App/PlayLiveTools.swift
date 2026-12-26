@@ -31,7 +31,7 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), leadTool(run), teamTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), leadTool(run), teamTool(run), trailTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -43,6 +43,7 @@ import QuestifyCore
         case .run: page = runPage(runtime)
         case .team: page = teamPage(session, run, runtime)
         case .lead: page = leadPage(session, runtime)
+        case .trail: page = trailPage(run)
         case .clues: page = cluesPage(run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
@@ -63,7 +64,7 @@ import QuestifyCore
 
     /// The state of one run. `playExperience` hands out another coordinator after a sign-out, a new sign-in or a role
     /// change, and with it everything read for the earlier one goes.
-    private func run(_ scope: PlaySessionScope) -> PlayLiveToolsRun? {
+    func run(_ scope: PlaySessionScope) -> PlayLiveToolsRun? {
         guard let runtime = session?.playExperience(for: scope) else { runs = [:]; return nil }
         if let known = runs[scope], known.runtime === runtime { return known }
         let created = PlayLiveToolsRun(scope: scope, runtime: runtime)
@@ -112,6 +113,19 @@ import QuestifyCore
 
     private func leadPage(_ session: AppSession, _ runtime: PlayExperienceCoordinator) -> AnyView? {
         AnyView(PlayLiveLeadPage(model: runtime).environment(\.playerGapService, session.playerGapService))
+    }
+
+    // MARK: 队友位置 (PlayLiveTeamTools.swift)
+
+    /// Only while the page's own trail read says this team has it.
+    private func trailTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard let trail = run.trail?.model, trail.state.available else { return nil }
+        return L19LiveTool(id: .trail, title: Self.words("playerGap.trail.title"),
+                           subtitle: trail.showsSharingIndicator ? CheinCopy(zh: "正在共享大致位置", en: "Sharing your area") : nil, symbol: "location")
+    }
+
+    private func trailPage(_ run: PlayLiveToolsRun) -> AnyView? {
+        AnyView(PlayLiveTrailPage(run: run))
     }
 
     // MARK: 本局线索 (线索册: collected clues and evidence cards)
@@ -200,6 +214,9 @@ import QuestifyCore
     /// `restoreRun` has answered at least once; before that the clock's phase is only its default.
     private(set) var clockRead = false
     private(set) var hasBoard = false
+    /// The team trail of the page that holds this run now (`PlayLiveTeamHost`). The page owns it; the tools only show it.
+    var trail: TeamTrailHost?
+    @ObservationIgnored private var gapService: PlayerGapService?
     @ObservationIgnored var lastTools: [L19LiveTool] = []
     @ObservationIgnored private(set) var topicID: Int?
     @ObservationIgnored private(set) var topicName: String?
@@ -213,6 +230,13 @@ import QuestifyCore
     init(scope: PlaySessionScope, runtime: PlayExperienceCoordinator) {
         self.scope = scope
         self.runtime = runtime
+    }
+
+    /// One service for every visit of this run: a stop still on its way to the server (`TeamAreaStopRetry`) is found by
+    /// the service it was sent with, so a new yes can wait for it.
+    func trailService(_ session: AppSession) -> PlayerGapService? {
+        if gapService == nil { gapService = session.playerGapService }
+        return gapService
     }
 
     /// The team backpack exists once a read of it succeeded; a later failed read keeps the row, and the page says so.
