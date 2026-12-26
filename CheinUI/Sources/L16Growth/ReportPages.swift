@@ -1625,6 +1625,11 @@ struct ReportDetailPage: View {
     @State private var liveReport: L16Report?
     @State private var liveTimeline: [L16LiveReportEvent] = []
     @State private var liveTick = 0
+    /// A live appeal is on its way; and one whose answer never came (only the same one may go out again).
+    @State private var sending = false
+    @State private var unconfirmed = false
+    /// Why a live appeal was refused; empty: the page's own line.
+    @State private var refusal = CheinCopy(zh: "", en: "")
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1642,8 +1647,12 @@ struct ReportDetailPage: View {
         return L16Library.report(id: reportID)
     }
 
-    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
-    private func loadLive(refreshing: Bool = false) async {
+    /// The state of a read report: a decision under appeal has its own words (trust.js `appealing`).
+    static func phase(for report: L16LiveReport) -> String { report.stageKey == "APPEALED" ? "appealing" : "normal" }
+
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read. `quiet`: the
+    /// read after an appeal, whose own answer is on the screen.
+    private func loadLive(refreshing: Bool = false, quiet: Bool = false) async {
         guard Self.readsLive else { return }
         guard let data = L16Live.data else { phase = "error"; return }
         guard let reportID, !reportID.isEmpty else { phase = "missing-param"; return }
@@ -1655,12 +1664,13 @@ struct ReportDetailPage: View {
         case .loaded(let value):
             liveReport = L16LiveMap.report(value)
             liveTimeline = value.timeline
-            phase = "normal"
+            unconfirmed = value.appealUnconfirmed
+            phase = Self.phase(for: value)
         case .empty:
             phase = "missing-param"
         case .failed(let message):
             if refreshing, L16Network.keepsPage(message) {
-                bus.say(L16Network.refreshFailed, lang: lang)
+                if !quiet { bus.say(L16Network.refreshFailed, lang: lang) }
                 return
             }
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
@@ -1700,7 +1710,7 @@ struct ReportDetailPage: View {
             .transition(.opacity)
         }
         // The status changes on the server while the player is away: pull to read it again.
-        .refreshable { if phase == "normal" { await loadLive(refreshing: true) } }
+        .refreshable { if phase == "normal" || phase == "appealing" { await loadLive(refreshing: true) } }
         .onAppear(perform: openEntrySheet)
         .l16SwipeBack(enabled: covers.isEmpty)
         .task(id: liveTick) { await loadLive() }
@@ -1788,13 +1798,13 @@ struct ReportDetailPage: View {
             }
         case .ok:
             L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light, fits: true) {
-                L16RepResult(kind: .ok, title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress.")) {
+                L16RepResult(kind: .ok, title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), detail: Self.accepted(live: Self.readsLive)) {
                     L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: acknowledgeAppeal)
                 }
             }
         case .fail:
             L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop, fits: true) {
-                Text(CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later").text(lang))
+                Text((refusal.zh.isEmpty ? CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later") : refusal).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1824,6 +1834,14 @@ struct ReportDetailPage: View {
     }
 
     private func closedCover() {
+        // Live: closing 正在提交申诉 stops nothing and says nothing; `sendLive` shows the answer when it comes.
+        if Self.readsLive, covers.last == .busy {
+            finishAppeal = false
+            clearAll = false
+            afterClose = nil
+            covers = []
+            return
+        }
         // Once the appeal has been sent (busy / accepted layer), any way out of the stack lands on 申诉中:
         // the prototype would otherwise uncover a spinner that never resolves.
         let sent = covers.contains(.busy) || covers.contains(.ok)
@@ -1849,8 +1867,62 @@ struct ReportDetailPage: View {
         dismissSignal += 1
     }
 
+    /// The answer of an accepted appeal. The server sends no case number, so only the sample names one.
+    static func accepted(live: Bool) -> CheinCopy {
+        live ? CheinCopy(zh: "平台会重新调查，结果会更新在举报进度里。", en: "The platform will investigate again, and results will be updated in report progress.")
+            : CheinCopy(zh: "受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。", en: "Case no. AP-0931. The platform will investigate again, and results will be updated in report progress.")
+    }
+
+    /// One appeal at a time. The provider keeps its key, so 再试一次 after an unknown answer repeats the same appeal.
+    private func sendLive(_ data: any L16GrowthData, id: String) {
+        guard !sending else { return }
+        sending = true
+        Task { @MainActor in
+            let result = await data.appealReport(id: id, reason: draft)
+            sending = false
+            switch result {
+            case .done:
+                unconfirmed = false
+                draft = ""
+                if covers.last == .busy {
+                    covers.append(.ok)
+                } else {
+                    withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "appealing" }
+                }
+            case .pending:
+                unconfirmed = true
+                covers = [.unknown]
+            case .rejected(let message):
+                unconfirmed = false
+                refusal = L16LiveMap.message(message, fallback: CheinCopy(zh: "", en: ""))
+                covers = [.fail]
+            case .signedOut:
+                refusal = CheinCopy(zh: "请先登录", en: "Sign in first")
+                covers = [.fail]
+            case .unavailable:
+                refusal = CheinCopy(zh: "", en: "")
+                covers = [.fail]
+            }
+            // What the server holds now: the stage 申诉中, or a decision that still stands.
+            await loadLive(refreshing: true, quiet: true)
+            // The server accepted it: a read that still names the old stage does not offer the appeal again.
+            if case .done = result, phase == "normal" { phase = "appealing" }
+            // The answer was lost, but the server has the appeal: say so instead of offering it again.
+            if case .pending = result, phase == "appealing", covers.last == .unknown {
+                draft = ""
+                covers = [.ok]
+            }
+        }
+    }
+
     private func submitAppeal() {
-        guard covers.last == .confirm else { return }
+        guard covers.last == .confirm, !sending else { return }
+        if Self.readsLive {
+            guard let data = L16Live.data, let reportID else { return }
+            covers.append(.busy)
+            sendLive(data, id: reportID)
+            return
+        }
         covers.append(.busy)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -1866,6 +1938,12 @@ struct ReportDetailPage: View {
     }
 
     private func retryAppeal() {
+        if Self.readsLive {
+            guard !sending, phase != "appealing", let data = L16Live.data, let reportID else { return }
+            covers = [.busy]
+            sendLive(data, id: reportID)
+            return
+        }
         covers = [.busy]
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -1986,7 +2064,8 @@ struct ReportDetailPage: View {
                 if report.appealable && !appealing {
                     L16RepPill(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), kind: .secondary, haptic: .light) {
                         hint = ""
-                        covers = [.form]
+                        // One is on its way, or waits for its answer: never the form for a second one.
+                        covers = [sending ? .busy : (unconfirmed ? .unknown : .form)]
                     }
                     .transition(.opacity)
                 } else if appealing {
@@ -2014,6 +2093,10 @@ struct ReportDetailPage: View {
             var live: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
             for event in liveTimeline {
                 guard let key = event.stageKey, key != "SUBMITTED" else { continue }
+                if key == "APPEALED" {
+                    live.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), event.time ?? ""))
+                    continue
+                }
                 let stage = L16LiveMap.stage(key).0
                 live.append((CheinCopy(zh: "进入「\(stage.zh)」", en: "Enter \"\(stage.en)\""), event.time ?? ""))
             }

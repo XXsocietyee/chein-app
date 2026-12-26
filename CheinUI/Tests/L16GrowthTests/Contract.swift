@@ -83,7 +83,12 @@ enum L16GrowthContract {
     #expect(L16Dest(pageID: "appeal", state: "normal").liveTargetID == "appeal")
     #expect(L16Dest(pageID: "badge-3d", state: "normal", param: "夜行者").liveTargetID == "badge-3d")
     #expect(L16Dest(pageID: "orient-score", state: "normal").liveTargetID == "participation-list")
+    // The role card needs its theme's id (digits); without one the participation list stays the way in.
     #expect(L16Dest(pageID: "character", state: "normal").liveTargetID == "participation-list")
+    #expect(L16Dest(pageID: "character", state: "normal", param: "71").liveTargetID == "character")
+    for bad in ["", "0", "-3", "071", "t1", "夜行侦探"] {
+        #expect(L16Dest(pageID: "character", state: "normal", param: bad).liveTargetID == "participation-list")
+    }
     for (deck, target) in [("seal", "p3-stamp-album"), ("badge", "badges"), ("post", "p3-object-cards"),
                            ("char", "participation-list")] {
         #expect(L16Dest(pageID: "collection-book", state: "normal", param: deck).liveTargetID == target)
@@ -190,5 +195,5 @@ enum L16GrowthContract {
     L16Live.scripted = nil
     L16Live.scriptedSafety = nil
     #expect(L16Growth.pages.filter { $0.states.contains("live") }.map(\.id)
-        == ["badges", "growth", "leaderboard", "report", "report-list", "complaint", "invite"])
+        == ["character", "badges", "growth", "leaderboard", "report", "report-list", "report-detail", "complaint", "invite"])
 }
