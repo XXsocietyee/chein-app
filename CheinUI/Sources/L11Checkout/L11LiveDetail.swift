@@ -69,12 +69,14 @@ struct L11LiveDetailRoot: View {
     let pageID: String
     let rawID: String?
     let data: any L11CheckoutData
+    /// 我的项目 › 取消活动: the host's cancel form is open once the event is read. It only opens; the host still sends it.
+    var asksCancel = false
     @State private var path: [L11Dest] = []
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         CheinLaneStack(path: $path) {
-            L11LiveDetailPage(pageID: pageID, id: L11LiveIDs.valid(rawID), data: data) { path.append($0) }
+            L11LiveDetailPage(pageID: pageID, id: L11LiveIDs.valid(rawID), data: data, asksCancel: asksCancel) { path.append($0) }
         } destination: { dest in
             destination(dest)
         }
@@ -99,6 +101,7 @@ struct L11LiveDetailPage: View {
     let pageID: String
     let id: String?
     let data: any L11CheckoutData
+    let asksCancel: Bool
     let go: (L11Dest) -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -115,6 +118,8 @@ struct L11LiveDetailPage: View {
     @State private var placeOpen = false
     /// 取消活动并退款 of the host opened its reason form.
     @State private var cancelOpen = false
+    /// `asksCancel` opened the form already; 收起 keeps it closed.
+    @State private var cancelAsked = false
     /// QA-521: the waitlist form was opened from here; coming back reads the event again (joined, left, or signed up).
     @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
@@ -123,6 +128,15 @@ struct L11LiveDetailPage: View {
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
     private var hidesTools: Bool { stateWord != "normal" }
+    private var offersHostCancel: Bool {
+        if !isOfficial, case .read(.loaded(let value)) = activity { return value.action == .hostCancel }
+        return false
+    }
+    /// A free event names no refund (QA-558).
+    private var hostEventIsFree: Bool {
+        if case .read(.loaded(let value)) = activity { return value.isFree }
+        return false
+    }
 
     var body: some View {
         L11Scroll(scrollTo: cancelOpen ? L11LiveHostCancelForm.anchor : nil) {
@@ -158,6 +172,11 @@ struct L11LiveDetailPage: View {
             }
         }
         .task(id: loads) { await load() }
+        .onChange(of: offersHostCancel) { _, offers in
+            guard asksCancel, offers, !cancelAsked else { return }
+            cancelAsked = true
+            cancelOpen = true
+        }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
             else if waitlistOpened { Task { await pullRefresh() } }
@@ -408,7 +427,7 @@ struct L11LiveDetailPage: View {
             // The form has its own button.
             if !cancelOpen {
                 L11Dock {
-                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                    L11Pill(title: hostEventIsFree ? t("取消活动", "Cancel event") : t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
                         .accessibilityIdentifier("activity.hostCancel.footer")
                 }
             }
