@@ -99,7 +99,8 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
   1. Ask in private: App/PlayLiveStopHelp.swift.
   2. CheinUI/Sources/L19Games/L19LivePlay.swift:435: 继续 closes the sheet that already has its close button (:246) — two ways out on one sheet. Other rows of this sheet already close it (:444, :480).
   3. The question's sound plays only on a tap (NodeNarrationAVPlayer); the lead decides whether question audio falls under "no sounds".
-- Tests to be green: AppUnitTests PlayLiveStopRulesTests; CheinUI L19GamesTests L19StopStartRefusalTests; Tests/ContractChecks/test_games_w6_play_1226.py.
+- Test gap (CERTAIN): Tests/AppUnitTests/PlayLiveStopRulesTests.swift is not in Questify.xcodeproj/project.pbxproj (App tests are listed one by one there), so it never builds or runs. Repair: add its file reference, build file and AppUnitTests sources entry.
+- Tests to be green: AppUnitTests PlayLiveStopRulesTests (once in the target); CheinUI L19GamesTests L19StopStartRefusalTests; Tests/ContractChecks/test_games_w6_play_1226.py.
 
 ## PR 1613
 - Heads read: 25ee5a91a420ebc572782879dc807939964fbaa8, then up to e071761b6 (ui/allin10-04-links-1226; fast-forward, 3 commits: a team link opens L10 team-detail by `teamId` and waits for sign-in; a shared Christmas city opens journey-xmas-city only for a city of the bundled catalogue, else the list; a shop's `merchantId` share is a link only, not a tap).
@@ -200,7 +201,8 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Faults:
   1. CERTAIN (run) — new red check: Tests/ContractChecks/test_games_play_items_1226.py `test_team_read_runs_on_the_list_not_on_an_empty_row` asserts no `.task` in `PlayTeamBackpackSections`; the new `static func tasks(in:stops:)` called as `Self.tasks(in:` (App/PlayTeamBackpackView.swift:246, :258) matches. No real `.task` modifier was added. Smallest repair: rename the function (for example `questRows`) or make the test look for `.task {` / `.task(id`.
 - Questions: the team 体力 sentence `zero.message` is shown verbatim on every page language (App/PlayTeamBackpackView.swift, `zeroSection`; same as the personal backpack App/PlayThemeBackpackView.swift:646) — rule: Chinese page only, ≤ 80; `releaseCue` wrapped as `CheinCopy(zh: cue, en: cue)` (App/PlayLiveTeamTools.swift:142).
-- Tests to be green: L19TeamNoticeTests, PlayLiveTeamNewsTests, test_games_w6_tools_1226, test_games_play_items_1226.
+  2. CERTAIN — Tests/AppUnitTests/PlayLiveTeamNewsTests.swift is not in Questify.xcodeproj/project.pbxproj, so it never runs. Repair: add it to the AppUnitTests target.
+- Tests to be green: L19TeamNoticeTests, PlayLiveTeamNewsTests (once in the target), test_games_w6_tools_1226, test_games_play_items_1226.
 
 ## PR 1625
 - Head: 0ab8e607ecd6833928b8fab91f6eb460d0274cd2 (ui/games-w6-kits1-1226). Base: e06a80c25. Size: 2 commits, 5 files, +299 −46.
@@ -208,3 +210,27 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Question (LIKELY rule fault): `PlayAdvancedTerminalPanel` adds 关闭 (`playkit.terminal.close`, App/PlayAdvancedView.swift:485) inside sheets that already have the chrome's close (`PlayAdvancedKitSheetChrome`, :299/:313/:350): two ways out of a failed or expired hangman, deduction or album sheet. Repair: drop the panel's close.
 - Places to look: `submitBlocked` (App/PlayKitQuestoViews.swift:746) is never set; a COMPLETED challenge with `canRetry` gets the "failed" title (:469), as the native shell does.
 - Tests to be green: PlayAdvancedPackRulesTests (7). Python: no new red (reader's run).
+
+## PR 1628
+- Head: 2c886201fb20ad391af4acd0a428903afd15c1ce (ui/games-w6-story-1226). Base: e06a80c25. Size: 1 commit, 8 files, +470 −21.
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN — the chapter part is not wired. `PlayLiveChapters` (App/PlayLiveFinish.swift:216-334) and `L19ChapterReadButton` (CheinUI/Sources/L19Games/L19ChapterPage.swift:344) have no caller. The live read still builds chapters with `L19GamesLive.chapters(snapshot, variables:)` (App/CheinDataL19GamesLive.swift:490, 501-520) without `story:`, so the chapter page shows only the short introduction, the new opening rules are not applied and 阅读本章 never shows. Smallest repair: build the chapters at CheinDataL19GamesLive.swift:490 with `PlayLiveChapters.read(snapshot, runtime:)` and mount `L19ChapterReadButton` on the play page. 1634's PlayLiveDataTests.testAChapterOpensOnlyWithAReachedStop pins the old rule and has to follow.
+- What works: the finish page lists the open chapters, a 旅程手记 row opens its sheet (close leading), each stop's result from `completionMode`, and the ending narrative row (a failed read keeps the row).
+- Places to look: L19FinishRecord.swift:157-162 (journal sheet blank if `livePlay` goes nil while open); PlayLiveFinish.swift:58-63 (`hasRecord` reloads the shared narrative coordinator, which clears the document the record page may show).
+- Tests to be green: CheinUI L19ChapterStoryTests, L19PlayChapterTests, L19FinishEndTests. Python: no new red (reader's run).
+
+## PR 1634
+- Head: ea5377d3acd18bb8b90b8eb043e9832081d8de59 (ui/games-w6-tests-1226). Base: e06a80c25. Size: 3 commits, 7 files, +1142, tests only ("not compiled").
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN — the five App test files never build or run: Tests/AppUnitTests/PlayLiveBench.swift, PlayLiveDataTests.swift, PlayLiveEndTests.swift, PlayLivePassOnTests.swift, PlayLiveToolsMenuTests.swift are not in Questify.xcodeproj/project.pbxproj (every other file of that folder is). Repair: add them to the AppUnitTests target.
+- Names used by the tests exist at the head (reader's check: session setup, recovery, L19 data statics, L19GamesUsage, PlayArrivalService, L19GameKeeper). Whether they pass at run time is not known.
+- Must be green once in the target: PlayLiveDataTests, PlayLiveEndTests, PlayLivePassOnTests, PlayLiveToolsMenuTests; CoreTests PlayArrivalAfterLossTests; CheinUI GameKeeperTests. Python: no new red.
+
+## PR 1627
+- Head: 782c2c5ddf163d2a09b739dbeeca2025fdad8ea8 (ui/games-w6-music-1226). Base: e06a80c25. Size: 1 commit, 12 files, +153 −337.
+- Proposal: OK
+- What it does: removes the looping theme and station music (PlayBackgroundMusic.swift → PlaySoundSettings.swift, pbxproj updated in all five places); no Swift file still uses the removed names; nothing new plays sound.
+- Place to look: CheinUI/Sources/L19Games/L19Sheets.swift:66, 98 keep a `.music` sheet case with an empty title and `EmptyView()`, and `L19Model.toggleMusic` still says "Playing"; nothing opens `.music` (dead code, no dead button).
+- Tests to be green: PlayExperiencePresentationMountTests, PlayFullStoryH3Tests, MPGapG1Tests. Python: no new red.
