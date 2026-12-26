@@ -69,6 +69,14 @@ extension L10Teams {
     static let topicPages: Set<String> = ["club-topic-detail", "club-topic-story"]
     /// The pages that read a team code (`code`) from a link: the invitation opens in its sheet over 我的队伍.
     static let codePages: Set<String> = ["team-join", "my-teams"]
+
+    /// The params a root page keeps from another lane or a link. A team link's `teamId` opens that team; the live page
+    /// reads the team itself and says so when it isn't the viewer's. Not a positive number: 我的队伍.
+    static func rootParams(_ pageID: String, _ params: [String: String]) -> [String: String] {
+        let key: String? = pageID == "team-detail" ? "teamId" : topicPages.contains(pageID) ? "topicId"
+            : codePages.contains(pageID) ? "code" : nil
+        return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == key }
+    }
 }
 
 enum L10Entry: Equatable {
@@ -121,7 +129,8 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
-    /// Only `topicId` of club-topic-detail / club-topic-story and `code` of team-join / my-teams cross lanes
+    /// Only `topicId` of club-topic-detail / club-topic-story, `code` of team-join / my-teams and `teamId` of team-detail
+    /// cross lanes
     /// (`L10RootParams`); every other root param is dropped.
     private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
@@ -132,8 +141,7 @@ public struct L10TeamsRoot: View {
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
-        let key: String? = L10Teams.topicPages.contains(pageID) ? "topicId" : L10Teams.codePages.contains(pageID) ? "code" : nil
-        self.rootParams = params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == key }
+        self.rootParams = L10Teams.rootParams(pageID, params)
     }
 
     public var body: some View {
