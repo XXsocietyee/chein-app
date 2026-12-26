@@ -226,6 +226,7 @@ public struct CheinRow: View {
     private let subtitle: String?
     private let value: String?
     private let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, subtitle: String? = nil, value: String? = nil, action: (() -> Void)? = nil) {
         self.title = title
@@ -246,17 +247,20 @@ public struct CheinRow: View {
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
                     }
+                    // Beside the title there is no room for a value at accessibility sizes.
+                    if typeSize.isAccessibilitySize { valueText }
                 }
-                Spacer(minLength: 8)
-                if let value {
-                    Text(value)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                    valueText
                 }
                 if action != nil {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(minHeight: CheinSpace.rowHeight)
@@ -265,6 +269,14 @@ public struct CheinRow: View {
         }
         .buttonStyle(.plain)
         .disabled(action == nil)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if let value {
+            Text(value)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+        }
     }
 }
 

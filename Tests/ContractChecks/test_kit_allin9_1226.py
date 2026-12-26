@@ -108,5 +108,19 @@ class ToggleField(unittest.TestCase):
         self.assertNotIn("Capsule(", field)
 
 
+class RowValue(unittest.TestCase):
+    """The value of a row leaves the title's line at the accessibility sizes, as in CheinPaperA1Row."""
+
+    def assertStacks(self, row, shown, beside):
+        self.assertIn("if typeSize.isAccessibilitySize { " + shown + " }", row)
+        self.assertIn("if !typeSize.isAccessibilitySize {" + beside, row)
+
+    def test_row(self):
+        row = part("CheinDesign/CheinComponents.swift", "public struct CheinRow: View")
+        self.assertStacks(row, "valueText", "\n")
+        chevron = row[row.index('"chevron.right"'):]
+        self.assertIn(".accessibilityHidden(true)", chevron[:chevron.index(".frame(minHeight")])
+
+
 if __name__ == "__main__":
     unittest.main()
