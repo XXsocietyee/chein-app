@@ -25,6 +25,9 @@ import L17Topics
     private weak var session: AppSession?
     /// Topic details `l17Topic` read, by id; the self-play page starts from the same detail.
     private var details: [Int: TopicDetail] = [:]
+    /// 用这个模板, by account and theme: the model keeps the request id of an unanswered copy and the draft of a made one,
+    /// so leaving the page and tapping again never makes a second copy.
+    private var themeUses: [String: TopicTemplateUseModel] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -398,6 +401,38 @@ extension L17TopicsLive {
             return .empty
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+}
+
+extension L17TopicsLive {
+    // MARK: 用这个模板 (mini-program topic-use-flow.js; the same writer as `TopicTemplateUseSection`)
+
+    var l17ThemeUseOpen: Bool { TopicTemplateUseFactory.isLive }
+
+    func l17UseTheme(id: Int) async -> L17ThemeUseResult {
+        guard let session, let account = session.account, l17SignedIn else { return .signIn }
+        guard id > 0, TopicTemplateUseFactory.isLive else { return .refused(message: nil) }
+        let key: String = "\(account.id)-\(id)"
+        let model: TopicTemplateUseModel = themeUses[key] ?? TopicTemplateUseModel(writer: TopicTemplateUseFactory.makeUser(), readOnly: false)
+        themeUses[key] = model
+        guard model.state != .using else { return .busy }
+        await SessionOfflineSyncModel.shared.performWriteOptIn(session: session, routes: ["/api/template/topic-template/use"]) {
+            await model.use(id: id, scope: nil)
+        }
+        return L17ThemeUseMapping.result(model.state)
+    }
+}
+
+/// Core's use state as the page's answer. Only the server's code 200 with a draft is a copy; only its refusal is refused.
+enum L17ThemeUseMapping {
+    static func result(_ state: TopicTemplateUseState) -> L17ThemeUseResult {
+        switch state {
+        case .copied(let receipt): return .copied(topicID: receipt.topicId)
+        case .failed(let message): return .refused(message: message)
+        case .using: return .busy
+        case .readOnly, .unavailable: return .refused(message: nil)
+        case .unknown, .idle: return .unconfirmed
         }
     }
 }

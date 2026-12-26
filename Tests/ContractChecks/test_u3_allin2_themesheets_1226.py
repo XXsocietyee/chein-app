@@ -46,5 +46,38 @@ class TopicReportKeepsTheRule(unittest.TestCase):
         self.assertIn("return CheinCopy(zh: words.zh, en: refused.en)", text)
 
 
+class ThemeUseCopiesOnTheServer(unittest.TestCase):
+    """topic-preview / topic-template-detail 用这个模板: live, `api/template/topic-template/use` makes the draft and
+    publish-topic opens it by `topicId`; before, `fromTemplate` went to a publish form that never reads it."""
+
+    def test_pages_send_the_copy_first(self):
+        for name in ("TemplatesFidPreview.swift", "Templates.swift"):
+            src = read(L17 + name)
+            body = between(src, "private func useTemplate() {", "\n    }\n")
+            self.assertIn("await provider.l17UseTheme(id: id)", body, name)
+            self.assertIn("guard !copying else { return }", body, name)
+            self.assertIn("guard onScreen else { return }", body, name)
+            self.assertIn('case .open(let params): session.go("publish-topic", params: params)', body, name)
+            self.assertTrue("if L17ThemeUse.shows(live: liveMode) {" in src or "hasDock: L17ThemeUse.shows(live: liveMode)" in src, name)
+            self.assertIn(".disabled(copying)", src, name)
+
+    def test_step_rules(self):
+        kit = between(read(L17 + "TemplatesFidKit.swift"), "enum L17ThemeUse {", "\n}\n")
+        self.assertIn('case .copied(let topicID): return .open(["topicId": String(topicID)])', kit)
+        self.assertIn("case .unconfirmed: return .say(unconfirmed)", kit)
+        self.assertIn("return .say(CheinCopy(zh: words.zh, en: refused.en))", kit)
+
+    def test_app_reuses_the_one_copy_model(self):
+        app = read("App/CheinDataL17TopicsLive.swift")
+        body = between(app, "func l17UseTheme(id: Int) async -> L17ThemeUseResult {", "enum L17ThemeUseMapping {")
+        self.assertIn("guard let session, let account = session.account, l17SignedIn else { return .signIn }", body)
+        self.assertIn("themeUses[key] ?? TopicTemplateUseModel(writer: TopicTemplateUseFactory.makeUser(), readOnly: false)", body)
+        self.assertIn("guard model.state != .using else { return .busy }", body)
+        self.assertIn('routes: ["/api/template/topic-template/use"]', body)
+        mapping = between(app, "enum L17ThemeUseMapping {", "@MainActor enum L17TopicsLiveRegistration")
+        self.assertIn("case .unknown, .idle: return .unconfirmed", mapping)
+        self.assertIn("case .copied(let receipt): return .copied(topicID: receipt.topicId)", mapping)
+
+
 if __name__ == "__main__":
     unittest.main()

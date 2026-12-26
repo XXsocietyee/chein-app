@@ -112,3 +112,18 @@ enum L17TopicsContract {
     #expect(L17TdReportText.of(.failed(message: "java.lang.NullPointerException")) == L17TdReportText.refused)
     #expect(L17TdReportText.of(.failed(message: nil)) == L17TdReportText.refused)
 }
+
+@Test func themeUseOpensTheServersDraft() {
+    // The server made the draft: the editor opens on it, never on an empty form.
+    #expect(L17ThemeUse.step(.copied(topicID: 901)) == .open(["topicId": "901"]))
+    // Signed out: sign in first, nothing was sent.
+    #expect(L17ThemeUse.step(.signIn) == .signIn)
+    // The same copy is still on its way: nothing more happens.
+    #expect(L17ThemeUse.step(.busy) == .wait)
+    // No answer: not confirmed, never done or failed.
+    #expect(L17ThemeUse.step(.unconfirmed) == .say(L17ThemeUse.unconfirmed))
+    // A Chinese refusal stays on the Chinese page; the English page and a raw error get our own line.
+    #expect(L17ThemeUse.step(.refused(message: "该主题不是可用模板")) == .say(CheinCopy(zh: "该主题不是可用模板", en: L17ThemeUse.refused.en)))
+    #expect(L17ThemeUse.step(.refused(message: "NullPointerException")) == .say(L17ThemeUse.refused))
+    #expect(L17ThemeUse.step(.refused(message: nil)) == .say(L17ThemeUse.refused))
+}
