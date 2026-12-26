@@ -41,7 +41,8 @@ class NoCrashOnAPushedPage(unittest.TestCase):
         destination closure they are outside the shell's environment and crash without it."""
         found = 0
         for name, text in app_swift():
-            for match in re.finditer(r"AnyView\((SessionRoamStampCameraView\(\)|SessionRoamPosterView\(node: \$0\))", text):
+            # Every place that builds one, with any arguments, in an AnyView or not.
+            for match in re.finditer(r"\b(SessionRoam(?:StampCamera|Poster)View\([^()]*\))", text):
                 found += 1
                 after = text[match.end():match.end() + 40]
                 self.assertTrue(after.startswith(".environmentObject(session)"),

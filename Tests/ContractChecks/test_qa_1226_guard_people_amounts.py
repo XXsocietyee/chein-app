@@ -74,7 +74,10 @@ class SamplesNeverStandInForTheRealOne(unittest.TestCase):
         sheet = block(topics, "struct L17SessionSheet: View")
         self.assertRegex(sheet, r"private var liveTopic: Bool \{ L17Live\.isLive && L17Live\.serverID\(session\.cart\.topic\.id\) != nil \}")
         body = block(sheet, "var body: some View")
-        self.assertTrue(body.split("{", 1)[1].lstrip().startswith("if liveTopic {"))
+        # First the live picker (only for a live topic, #1513), then the live sheet; the samples are the last branch.
+        self.assertRegex(sheet, r"private var pickerID: Int\? \{ liveTopic && ")
+        self.assertRegex(body, r"^var body: some View \{\s*if let pickerID \{\s*L17TopicSessionPicker\(topicID: pickerID, "
+                               r"session: \$session\)\s*\} else if liveTopic \{")
         live, sample = re.split(r"\n\s*\} else \{\n\s*sampleBody\n", body, maxsplit=1)
         # The live sheet lists the topic's own tickets (or 暂无场次), never the fixture days and ticket types.
         self.assertIn("ForEach(liveTickets)", live)
@@ -146,11 +149,14 @@ class AmountsAndCounts(unittest.TestCase):
     def test_qa_155_the_export_counts_the_walks_the_history_lists(self):
         passport = code("App/CheinDataL04PassportLive.swift")
         prepare = passport.split("passportExport = nil")[1][:1200]
-        self.assertIn("await passportRuns(start: start, endExclusive: endExclusive)", prepare)
-        self.assertRegex(prepare, r"if let passport, !passport\.isEmpty, \(serverRows \?\? 0\) < passport\.count",
-                         "QA-155: the export reports the server's 0 / 1 rows while 漫游记录 lists more")
-        self.assertIn("return .prepared(read: 0, expected: file.rows)", prepare)
-        self.assertLess(prepare.index("passportRuns("), prepare.index("if coordinator.phase != .prepared"))
+        self.assertIn("await passportWalks(start: start, endExclusive: endExclusive)", prepare)
+        # The walks of 漫游记录 decide; the server's snapshot is asked only when they give no file.
+        listed = prepare.split("case .read(let walks) where !walks.isEmpty:", 1)
+        self.assertEqual(len(listed), 2, "QA-155: the export reports the server's 0 / 1 rows while 漫游记录 lists more")
+        self.assertLess(listed[1].index("return .prepared(read: 0, expected: file.rows)"), listed[1].index("case .cut"))
+        self.assertLess(prepare.index("passportWalks("), prepare.index("if coordinator.phase != .prepared"))
+        # A history that breaks off is a failure, never a shorter file that passes for the whole range.
+        self.assertRegex(prepare, r"case \.cut\(let message\):\s*return \.failed\(message: message\)")
 
 
 if __name__ == "__main__":

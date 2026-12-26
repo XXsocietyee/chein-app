@@ -4,6 +4,21 @@ Branch `qa/1226-regression-guards`, from `origin/ui/batch-1222-b32`. Tests only;
 QA-520 and QA-523 are left to the other two QA agents (branches qa/1226-dead-triggers, qa/1226-server-answers).
 Dice story play, Monopoly, Mist and Orienteering are skipped.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+**No repair was undone.** Four guards failed after the merge because they pinned words that later work replaced. I read
+the code for each: the fault is still repaired, so the guards (and three of their undo proofs) were updated.
+
+| QA | What changed | Still repaired? |
+|---|---|---|
+| QA-197 | `bec0c7b15c` (#1444): the home read also takes the chosen city | yes: it still waits for the session before it reads |
+| QA-155 | `c507584e61` (#1444): the walks of 漫游记录 decide alone; the server snapshot is asked only when they give no file | yes, and stricter: a history that breaks off is a failure, now guarded too |
+| QA-016 | `6b4ec085ca` (#1513): a live topic opens a real session picker first | yes: picker, then live tickets; the samples are the last branch |
+| QA-200 | `23da8d234d` (#1444): one of the six counted places is gone | yes: the guard now reads every place that builds the camera or poster (7), with any arguments |
+
+Run here: 45 guard tests, OK. `docs/qa/qa_1226_guard_proofs.py`: 74 undos, 70 proven, exit 0; the other four are the
+expected comment-out rows of section 5.
+
 ## 1. Missing or undone repairs
 
 **None found** among the faults checked. Every new guard passes on this branch, so each of those repairs is in place.

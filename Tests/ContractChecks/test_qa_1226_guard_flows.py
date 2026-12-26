@@ -49,7 +49,7 @@ PLAY = "App/PlayExperienceView.swift"
 class SignInAndRestore(unittest.TestCase):
     def test_qa_197_the_home_waits_for_the_session_instead_of_failing(self):
         live = code("App/CheinDataL01FrameLive.swift")
-        for name in ("func l01HomeSection(_ section: L01HomeSection) async", "func l01HomeFeed(activities: Bool, page: Int) async"):
+        for name in ("func l01HomeSection(_ section: L01HomeSection, city: String?) async", "func l01HomeFeed(activities: Bool, page: Int) async"):
             body = block(live, name)
             self.assertIn("if session?.restorationFinished == false { return .loading }", body, f"QA-197: {name}")
             self.assertLess(body.index("restorationFinished == false"), body.index("homeFeedReader"),
