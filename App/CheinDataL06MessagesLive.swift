@@ -1131,7 +1131,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .blocked, .unknown: body = .withheld
         case .normal:
             switch message.type {
-            case 1: body = .text(message.content ?? "")
+            case 1: body = notice(message).map { .card($0) } ?? .text(message.content ?? "")
             case 2: body = .picture
             case 3: body = message.card.map { .card(card($0, message: message)) } ?? .unsupported
             case 4: body = message.pollReference != nil ? .poll(question: message.content ?? "") : .unsupported
@@ -1146,6 +1146,28 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveMessage(id: message.id, sender: sender, body: body, sentAt: at)
     }
 
+    /// Rows 1 and 2 of server-notices-1226: a system text that names its event (`extraJson` `ACTIVITY_CANCELLED`, or
+    /// `CLUB_CAMPAIGN` with `activityId`) is the approved card row, first line as its title (MP `activityNotice`), and its
+    /// 查看详情 opens the ticket wallet or the event. Any other text stays a notice row.
+    static func notice(_ message: MessagingMessage) -> U3ChatLiveCard? {
+        guard let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 1, extraJSON: message.extraJSON),
+              let target = liveTarget(open) else { return nil }
+        let lines: [String] = (message.content ?? "").components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let title: String = lines.first ?? "活动通知"
+        let rest: String = lines.dropFirst().joined(separator: " ")
+        return U3ChatLiveCard(kind: .other, title: title, lines: rest.isEmpty ? [] : [rest], topicID: nil, target: target)
+    }
+
+    private static func liveTarget(_ open: IMSystemCardTarget.LiveOpen) -> U3ChatLiveTarget? {
+        switch open {
+        case .activity(let id): return .activity(id)
+        case .topic(let id): return .topic(id)
+        case .post(let id): return .post(id)
+        case .ticketWallet: return .ticketWallet
+        }
+    }
+
     private static func card(_ card: MessagingCard, message: MessagingMessage) -> U3ChatLiveCard {
         switch card.kind {
         case .location:
@@ -1156,12 +1178,19 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let projection = IMRouteCardProjection.read(message)
             var lines: [String] = []
             if let km = projection?.totalMileage, km > 0 { lines.append(String(format: "%.1f km", km)) }
-            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: card.topicID,
+            // Row 9 of server-notices-1226: the server keeps `topicId` on a route it no longer shows ("路线已不可用",
+            // ImServiceImpl.projectRouteMessage). Without the current projection the card opens nothing.
+            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: projection?.topicID,
                                   cover: IMRemoteAvatar<EmptyView>.url(projection?.imageURL), stops: projection?.locationCount)
         case .signup:
             return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID)
         case .generic:
-            return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil)
+            // Rows 6 and 10: a review result or organizer notice opens the post, theme or event its `result` names.
+            let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
+            // Row 7: what to do next and the task number the follow-up sentence asks for.
+            let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
+            return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
+                                  target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task)
         }
     }
 
