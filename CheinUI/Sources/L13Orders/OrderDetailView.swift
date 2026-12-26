@@ -505,6 +505,13 @@ struct L13OrderDetailPage: View {
         return CheinCopy(zh: "\(L13Copy.playUntil.zh) \(until.zh)", en: "\(L13Copy.playUntil.en)\(until.en)").text(lang)
     }
 
+    /// The server stated a scan of this order: its first successful scan or the staff redemption.
+    private var hasScan: Bool {
+        let first: String = order.facts?.firstScanAt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let redeemed: String = order.facts?.redeemedAt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return !first.isEmpty || !redeemed.isEmpty
+    }
+
     /// The prototype's one-line status (`line` in zzz-r2-1219f.js order-detail).
     private var statusLine: CheinCopy? {
         switch status {
@@ -520,6 +527,8 @@ struct L13OrderDetailPage: View {
             guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
             return CheinCopy(zh: line, en: line)
         case .inProgress:
+            // QA-584: live, only after a scan the server states; a pass started with one tap says nothing here.
+            if session.data != nil, !hasScan { return nil }
             return CheinCopy(zh: "已首次扫码", en: "First check-in done")
         case .completed:
             if walletExpired { return L13Copy.expiredWallet }
@@ -1056,7 +1065,11 @@ struct L13OrderDetailPage: View {
         case .manualRefund:
             steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current))
         case .inProgress, .completed:
-            steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: time(facts?.redeemedAt), phase: .done))
+            // QA-584: 首次扫码 only when the server states a scan (first scan, else the staff redemption); a pass
+            // started with one tap has neither.
+            if let scanned = time(facts?.firstScanAt) ?? time(facts?.redeemedAt) {
+                steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: scanned, phase: .done))
+            }
             steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlaying, time: nil, phase: status == .completed ? .done : .current))
         case .notStarted, .nonRefundable:
             steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
