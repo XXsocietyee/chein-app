@@ -378,9 +378,9 @@ extension L08ClubsLive {
         }
         var notes: [String] = []
         if let refresh = flow.refreshError { notes.append(refresh) }
-        if !flow.unresolved.isEmpty { notes.append(flow.operationMessage ?? ClubBadgeManagementFailure.pending.message) }
         return L08LiveBadgeBoard(clubID: String(flow.clubID), owner: flow.isOwner, canManage: flow.canGrant, badges: rows,
-                                 notice: notes.isEmpty ? nil : notes.joined(separator: "\n"))
+                                 notice: notes.isEmpty ? nil : notes.joined(separator: "\n"),
+                                 unconfirmed: flow.unconfirmed || !flow.unresolved.isEmpty)
     }
 
     private static func badgeResult(_ flow: ClubBadgeManagementFlow) -> L08BadgeWriteResult {
