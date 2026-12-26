@@ -43,7 +43,8 @@ class LinksOpenSomething(unittest.TestCase):
 
     def test_the_nearby_card_opens_an_activity_and_the_finish_loop_a_topic(self):
         host = (ROOT / "App/SessionPlayRuntimeView.swift").read_text(encoding="utf-8")
-        self.assertIn("finishRouteDestination: { activityID in\n                            AnyView(ActivityDetailView(id: activityID", host)
+        self.assertIn('AnyView(CheinRoutedPage(id: "activity-detail", params: ["id": String(activityID)])', host)
+        self.assertNotIn("ActivityDetailView(", host)
         self.assertNotIn("routeDestination: finishRouteDestination", VIEW)
 
     def test_play_again_loads_the_new_run(self):

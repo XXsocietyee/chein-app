@@ -42,7 +42,9 @@ import UIKit
                         circleModel: session.productionPlayCircle(topicID: model.snapshot?.result.topicID) ?? session.playCircle(topicID: model.snapshot?.result.topicID),
                         finishRouteModel: finishRoute,
                         finishRouteDestination: { activityID in
-                            AnyView(ActivityDetailView(id: activityID, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
+                            // The native event page; the old one has the old sign-up.
+                            AnyView(CheinRoutedPage(id: "activity-detail", params: ["id": String(activityID)])
+                                .environment(\.cheinPushedPage, true))
                         },
                         themeRecordsModel: auxiliary.records,
                         backpackModel: auxiliary.backpack,
