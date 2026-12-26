@@ -275,8 +275,11 @@ class RowsStackAtLargestText(unittest.TestCase):
     def test_report_bar_stacks(self) -> None:
         text = read(L16 / "ReportPages.swift")
         self.assertIn("@Environment(\\.dynamicTypeSize) private var typeSize", text[text.index("struct ReportPage: View"):])
+        # The approved form has one button; its 举报原因 row is the title and value that stack.
         bar = text[text.index("private var bar: some View"):]
-        self.assertIn("AnyLayout(VStackLayout(spacing: CheinRadius.s))", bar[:600])
+        self.assertNotIn("HStackLayout", bar[:bar.index("// MARK: - report-list")])
+        cell = text[text.index("private func reasonCell("):]
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))", cell[:900])
 
     def test_bounty_submission_row_stacks(self) -> None:
         text = read(L16 / "VideoBountyPage.swift")

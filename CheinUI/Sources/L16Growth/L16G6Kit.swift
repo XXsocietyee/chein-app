@@ -9,15 +9,15 @@ import CheinAssets
 // - L16DotStatus    `.r5-badge` status as a coloured dot + word, inline in a subtitle line
 // - L16Ticks        `P.c7.ticks` segmented progress
 // - L16Bar          `.g5-bar` 6 pt accent bar
-// - L16ListCard     `.r5-list` grouped card (26 pt radius) with 18 pt row inset and hairlines
+// - L16ListCard     `.r5-list` grouped card (20 pt radius) with 18 pt row inset and hairlines
 // - L16GroupTitle   `.r5-gt` small grey group title above a list
 // - L16SecHeader    `.r5-sec` 22 pt bold section title with an optional trailing link + chevron
 // - L16TintTile     `.r5-im.ic` 44 pt tinted icon tile
 // - L16SealTile     `.r5-seal` seal / gold / jade / off variants
 
 enum L16Metric {
-    /// `.r5-list { border-radius: 26px }`.
-    static let listRadius: CGFloat = CheinRadius.l - CheinRadius.xs / 4
+    /// `.r5-list`, `.r5-card`, `.group`: one 20 pt radius (the forms file, loaded last, sets it over the 26 of the kit).
+    static let listRadius: CGFloat = CheinRadius.card
     /// `.r5-item { padding: 12px 18px }`.
     static let rowInset: CGFloat = CheinSpace.side + CheinRadius.xs / 4
     /// `.r5-item { min-height: 68px }`.

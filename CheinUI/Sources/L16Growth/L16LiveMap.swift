@@ -125,7 +125,7 @@ enum L16LiveMap {
             tone: s.1,
             hint: s.2,
             created: live.created ?? "",
-            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "预计 \($0) 前给出结论", en: "Decision expected by \($0)") },
+            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \($0)") },
             decided: live.decided,
             appealable: live.appealable,
             decision: live.decision.map(same),
