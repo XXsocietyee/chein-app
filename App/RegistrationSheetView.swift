@@ -471,7 +471,7 @@ struct RegistrationSheetView: View {
         let summary = flow.activity.summary
         let name = summary.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
-        let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let dateText = PlaceTimeLive.cardDate(summary.placeTime, utc: summary.placeTime.startAtUtc, chinaText: start, locale: locale) ?? QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         let place = checkout.venue.flatMap { CheinMapApp.usable($0) }
         let title = name.isEmpty ? appLocalized("registrationParity.activityNamePending", locale: locale) : name
         let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: placeAction(place)) {
@@ -527,7 +527,7 @@ struct RegistrationSheetView: View {
     /// Formats time / session meta for a ticket card from its session timestamps, meeting point, or description.
     private func ticketSessionMeta(_ ticket: ActivityTicket) -> String? {
         var parts: [String] = []
-        if let start = ticket.startTime?.trimmingCharacters(in: .whitespacesAndNewlines), !start.isEmpty {
+        if let placed = PlaceTimeLive.cardRange(PlaceTimeLive.fields(ticket.placeTime, parent: flow.activity.summary.placeTime), start: ticket.startTime, end: ticket.endTime, locale: locale) { parts.append(placed) } else if let start = ticket.startTime?.trimmingCharacters(in: .whitespacesAndNewlines), !start.isEmpty {
             let formattedStart = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
             if let end = ticket.endTime?.trimmingCharacters(in: .whitespacesAndNewlines), !end.isEmpty {
                 let formattedEnd = QuestifyCardText.date(end, locale: locale, displayTimeZone: .current) ?? end
@@ -1437,6 +1437,7 @@ struct RegistrationSheetView: View {
     }
     /// 截止日期 value: the ticket's end time, else the activity's end date, in the app language's date format.
     private func signupDeadlineText(_ ticket: ActivityTicket) -> String? {
+        if let placed = PlaceTimeLive.signupDeadline(ticket, summary: flow.activity.summary, locale: locale) { return placed }
         let candidates: [String?] = [ticket.endTime, flow.activity.summary.endDate]
         guard let raw = candidates
             .compactMap({ $0?.trimmingCharacters(in: .whitespacesAndNewlines) })
@@ -2447,7 +2448,7 @@ private struct RegistrationOperationSections: View {
     private var resultEventLine: String? {
         let summary = flow.activity.summary
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
-        let date = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let date = PlaceTimeLive.cardDate(summary.placeTime, utc: summary.placeTime.startAtUtc, chinaText: start, locale: locale) ?? QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
         let facts = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
         let parts = [date, facts.meetingPoint ?? facts.venue].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
