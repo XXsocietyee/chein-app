@@ -101,6 +101,10 @@ public enum L10ThemeTrendResult: Equatable, Sendable {
     func themeStory(clubID: Int, topicID: Int) async -> L10ThemeLoad<L10ThemeStory>
     /// One play node's answer, for a host only.
     func themeNodeAnswer(clubID: Int, topicID: Int, nodeID: Int) async -> L10ThemeLoad<L10NodeAnswer>
+    /// This build can open the end-theme page (结束主题, `ClubThemeEnd.swift`).
+    var themeEndOffered: Bool { get }
+    /// The end-theme page for one theme, or nil when it can't be opened.
+    func themeEndPage(_ target: L10ThemeEndTarget) -> AnyView?
 }
 
 /// A reader without these parts keeps them hidden.
@@ -196,12 +200,15 @@ public struct L10ThemeSettings: Equatable, Sendable {
     /// Not shown here, sent back as read.
     public var coopOpen: Bool
     public let canManage: Bool
+    /// The read's `cancellationEpoch` as decimal text (结束主题 sends it back); nil when the read had none.
+    public let endEpoch: String?
 
-    public init(pinned: Bool, memberOnly: Bool, coopOpen: Bool, canManage: Bool) {
+    public init(pinned: Bool, memberOnly: Bool, coopOpen: Bool, canManage: Bool, endEpoch: String? = nil) {
         self.pinned = pinned
         self.memberOnly = memberOnly
         self.coopOpen = coopOpen
         self.canManage = canManage
+        self.endEpoch = endEpoch
     }
 }
 
@@ -697,6 +704,8 @@ struct ClubThemeConsoleView: View {
     @State private var settingsAttempt = 0
     @State private var push: L10ConsolePush?
     @State private var taps = 0
+    /// The end-theme page shown as a sheet; closing it reads the page again.
+    @State private var ending: L10ThemeEndTarget?
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -730,6 +739,11 @@ struct ClubThemeConsoleView: View {
         .cheinHaptic(.success, trigger: settings.savedTick)
         .navigationDestination(item: $push) { (page: L10ConsolePush) in
             pushed(page)
+        }
+        .sheet(item: $ending, onDismiss: { afterEnd() }) { (target: L10ThemeEndTarget) in
+            if let page: AnyView = data.themeEndPage(target) {
+                page
+            }
         }
     }
 
@@ -1003,8 +1017,29 @@ struct ClubThemeConsoleView: View {
                     L10Foot(copy: notice, tone: .danger)
                         .accessibilityAddTraits(.updatesFrequently)
                 }
+                endRow(shown)
             }
         }
+    }
+
+    /// 结束主题: only for someone the topic-setting read lets manage the theme, never while a switch is saving.
+    @ViewBuilder private func endRow(_ shown: L10ThemeSettings) -> some View {
+        if case .loaded(let console) = model.phase,
+           let target: L10ThemeEndTarget = L10ThemeEndRules.target(clubID: clubID, topicID: topicID, name: console.name,
+                                                                  settings: shown, offered: data.themeEndOffered) {
+            L10ThemeEndRow {
+                guard !settings.saving, ending == nil else { return }
+                taps &+= 1
+                ending = target
+            }
+            .disabled(settings.saving)
+        }
+    }
+
+    /// The end-theme page closed: read the console and the switches again (the theme may have ended).
+    private func afterEnd() {
+        attempt &+= 1
+        if !settings.saving { settingsAttempt &+= 1 }
     }
 
     private func switchRow(_ which: L10ThemeSwitch, shown: L10ThemeSettings) -> some View {

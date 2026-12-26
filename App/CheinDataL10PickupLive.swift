@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinDesign
 import CheinRoute
 import L10Teams
@@ -226,10 +227,40 @@ enum L10PickupLiveRegistration {
         }
         do {
             let confirmed: ClubGovernanceValue = try await coordinator.confirm(review)
-            return .saved(Self.settings(confirmed) ?? settings)
+            guard let saved: L10ThemeSettings = Self.settings(confirmed) else { return .saved(settings) }
+            // A save reply without the epoch keeps the one read before (a switch save ends nothing).
+            return .saved(saved.endEpoch == nil ? Self.keepingEpoch(saved, from: settings) : saved)
         } catch {
             return Self.saveFailure(error, sent: true)
         }
+    }
+
+    // MARK: 结束主题 (the old topic settings' end-topic command, same form and pipeline)
+
+    /// The end route admitted as live and the host-cancel refund switch on (`ClubMPFirstGovernance.moneyOpen`).
+    var themeEndOffered: Bool {
+        themeConsoleAvailable && Self.admits(ClubGovernanceMutation.endTopic.path)
+            && ClubMPFirstGovernance.moneyOpen(.endTopic)
+    }
+
+    /// The governance command form for `.endTopic`, seeded as the old topic settings seed it (the read's
+    /// cancellationEpoch and the theme's name). Its coordinator keeps the durable intent and the lock, asks the
+    /// confirmation and reads the reply with `ClubTopicEndSummary`.
+    func themeEndPage(_ target: L10ThemeEndTarget) -> AnyView? {
+        guard let session, themeEndOffered, target.clubID > 0, target.topicID > 0 else { return nil }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return nil }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: target.clubID, topicID: target.topicID)
+        let seed: [String: ClubGovernanceValue] = [
+            "cancellationEpoch": .string(target.epoch),
+            "topicName": .string(target.name)
+        ]
+        let route: ClubGovernanceFormRoute = ClubGovernanceFormRoute(operation: .endTopic, scope: scope, seed: seed)
+        let form: ClubGovernanceCommandForm = ClubGovernanceCommandForm(route: route, identity: identity, access: access,
+                                                                        coordinator: session.clubGovernanceCoordinator)
+        return AnyView(NavigationStack { form }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible))
     }
 
     func themeStory(clubID: Int, topicID: Int) async -> L10ThemeLoad<L10ThemeStory> {
@@ -311,7 +342,13 @@ enum L10PickupLiveRegistration {
     private static func settings(_ value: ClubGovernanceValue) -> L10ThemeSettings? {
         guard let pinned: Bool = value["pinned"].bool, let memberOnly: Bool = value["memberOnly"].bool,
               let coop: Bool = value["coopOpen"].bool else { return nil }
-        return L10ThemeSettings(pinned: pinned, memberOnly: memberOnly, coopOpen: coop, canManage: value["canManage"].bool == true)
+        return L10ThemeSettings(pinned: pinned, memberOnly: memberOnly, coopOpen: coop, canManage: value["canManage"].bool == true,
+                                endEpoch: value["cancellationEpoch"].text)
+    }
+
+    private static func keepingEpoch(_ saved: L10ThemeSettings, from sent: L10ThemeSettings) -> L10ThemeSettings {
+        L10ThemeSettings(pinned: saved.pinned, memberOnly: saved.memberOnly, coopOpen: saved.coopOpen,
+                         canManage: saved.canManage, endEpoch: sent.endEpoch)
     }
 
     private static func story(_ presentation: ClubStoryPresentation, seesAnswers: Bool) -> L10ThemeStory {

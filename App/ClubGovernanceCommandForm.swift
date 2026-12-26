@@ -213,10 +213,10 @@ import SwiftUI
         commandFormBase
         .clubConsequenceAlert(isPresented: Binding(get: { consequenceReview != nil }, set: { if !$0 { consequenceReview = nil } })) {
             ClubGovernanceConsequence(route.operation).map { kind in
-                kind.sheet(locale: locale, name: consequenceObjectName, alternative: transferInsteadAction) {
+                endTopicLines(kind.sheet(locale: locale, name: consequenceObjectName, alternative: transferInsteadAction) {
                     guard let pending = consequenceReview, pending.id == review?.id else { consequenceReview = nil; return }
                     consequenceReview = nil; consequenceAccepted = pending.id; Task { await confirm(pending) }
-                }
+                })
             }
         }
         .toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -789,6 +789,18 @@ import SwiftUI
                 .disabled(busy || campaignRefreshing)
                 .accessibilityIdentifier("club.notify.retryFailed")
         }
+    }
+    /// 结束主题 also says that every open session is cancelled with a full refund and that it can't be undone.
+    private func endTopicLines(_ sheet: ClubConsequenceSheet) -> ClubConsequenceSheet {
+        guard route.operation == .endTopic else { return sheet }
+        let added: [CYConfirmConsequence] = [
+            CYConfirmConsequence(systemImage: "calendar.badge.minus",
+                                 text: locale.pick("所有未结束的场次将取消并全额退款", "All open sessions are canceled with full refunds")),
+            CYConfirmConsequence(systemImage: "exclamationmark.triangle", text: locale.pick("此操作不可撤销", "This can’t be undone"))
+        ]
+        let lines: [CYConfirmConsequence] = Array(sheet.consequences.prefix(1)) + added + Array(sheet.consequences.dropFirst())
+        return ClubConsequenceSheet(title: sheet.title, objectName: sheet.objectName, consequences: lines,
+                                    confirmTitle: sheet.confirmTitle, onConfirm: sheet.onConfirm)
     }
     private func endTopicResultText(_ receipt: ClubGovernanceValue) -> String {
         ClubTopicEndSummary.parse(receipt, sentEpoch: draft.anchors["cancellationEpoch"]?.int ?? -1)
