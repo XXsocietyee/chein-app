@@ -35,6 +35,19 @@ class PassportHTML1226(unittest.TestCase):
         self.assertIn('session.open(CheinLink.to("roam-session"))', walking)
         self.assertIn("frame(width: 56, height: 56)", walking)
 
+    def test_record_states_of_the_html(self):
+        page = read("L04RecordLive.swift")
+        self.assertIn("L04RecordLoading()", part(page, "case nil:", "case .notFound?:"))
+        loading = part(page, "struct L04RecordLoading", "struct RecordMissingPage")
+        self.assertIn(".font(.chein(.footnote))", loading)
+        self.assertIn("frame(height: 48)", loading)
+        body = part(page, "private func recordBody(", "private func placeRow(")
+        self.assertEqual(body.count("L04SealNote(text:"), 2)
+        for name in ("L04RecordLive.swift", "RecordPage.swift", "L04Chrome.swift"):
+            for box in read(name).split("L04StateBox(")[1:]:
+                if "title: L04Copy.missingRoam" in box[:200]:
+                    self.assertIn("style: .halo", box[:260], name)
+
 
 if __name__ == "__main__":
     unittest.main()

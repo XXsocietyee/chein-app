@@ -475,8 +475,7 @@ struct L04Router: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.thisRoam, back: close)
-                L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                            title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                     session.open(CheinLink.to("roam-history"))
                 }
             }

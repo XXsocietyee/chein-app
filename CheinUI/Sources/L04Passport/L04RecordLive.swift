@@ -227,18 +227,13 @@ struct RecordLivePage: View {
 
     @ViewBuilder private var content: some View {
         if recordID == nil {
-            L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+            L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                 session.pop()
             }
         } else {
             switch read {
             case nil:
-                Text(L04Copy.readingThis.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap()
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.updatesFrequently)
+                L04RecordLoading()
             case .notFound?:
                 L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                     session.pop()
@@ -260,7 +255,7 @@ struct RecordLivePage: View {
 
     private func recordBody(_ record: L04LiveRecord) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L04Moment(title: record.zone.flatMap { $0.isEmpty ? nil : $0 } ?? L04Copy.freeRoam.text(lang),
+            L04Moment(title: record.zone.flatMap { $0.isEmpty ? nil : $0 } ?? L04Copy.cityRoam.text(lang),
                       kicker: L04RecordWire.setOut(record.startedAtMs, startKnown: record.startKnown)?.text(lang))
             Group {
                 if record.track.count >= 2 { map(record) } else { noMap }
@@ -277,24 +272,26 @@ struct RecordLivePage: View {
             .padding(.top, 24)
             if record.knowsPlaces {
                 CheinPaperGroupTitle(L04Copy.placesLit.text(lang))
-                L04SealList {
-                    if record.places.isEmpty {
-                        L04SealRow(lead: .none, title: L04RecordWire.litLine(places: record.newPlaces, tiles: record.newTiles).text(lang))
-                    }
-                    ForEach(Array(record.places.enumerated()), id: \.offset) { index, place in
-                        placeRow(place, divider: index > 0)
+                if record.places.isEmpty {
+                    L04SealNote(text: L04RecordWire.litLine(places: record.newPlaces, tiles: record.newTiles).text(lang))
+                } else {
+                    L04SealList {
+                        ForEach(Array(record.places.enumerated()), id: \.offset) { index, place in
+                            placeRow(place, divider: index > 0)
+                        }
                     }
                 }
             }
             if record.knowsRewards {
                 CheinPaperGroupTitle(L04Copy.rewardsUnlocked.text(lang))
-                L04SealList {
-                    if record.medals.isEmpty {
-                        L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
-                    }
-                    ForEach(Array(record.medals.enumerated()), id: \.offset) { index, medal in
-                        L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.achievement.text(lang), divider: index > 0) {
-                            session.open(CheinLink.to("p3-badge-wall"))
+                if record.medals.isEmpty {
+                    L04SealNote(text: L04Copy.noNewRewards.text(lang))
+                } else {
+                    L04SealList {
+                        ForEach(Array(record.medals.enumerated()), id: \.offset) { index, medal in
+                            L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.achievement.text(lang), divider: index > 0) {
+                                session.open(CheinLink.to("p3-badge-wall"))
+                            }
                         }
                     }
                 }
@@ -312,7 +309,7 @@ struct RecordLivePage: View {
         return L04SealRow(lead: .seal(glyph, .on), title: place.name, sub: L04Copy.litSuffix.text(lang), divider: divider)
     }
 
-    /// `.r4-map`: the 220 pt card (22 pt corners) with the walked line.
+    /// `.r4-map`: the 220 pt card (20 pt corners) with the walked line.
     private func map(_ record: L04LiveRecord) -> some View {
         Map(initialPosition: .rect(RecordShareMapRect.rect(record.track)), interactionModes: []) {
             MapPolyline(coordinates: record.track.map(\.coordinate))
@@ -323,7 +320,7 @@ struct RecordLivePage: View {
         .allowsHitTesting(false)
         .frame(maxWidth: .infinity)
         .frame(height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L04RecordCopy.routeMap.text(lang)))
         .padding(.horizontal, CheinPaperMetric.side)
@@ -344,8 +341,33 @@ struct RecordLivePage: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 30)
         .padding(.horizontal, 16)
-        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .padding(.horizontal, CheinPaperMetric.side)
+    }
+}
+
+/// roam-record@loading: 正在读取本次漫游 over three 48 pt blocks.
+struct L04RecordLoading: View {
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L04Copy.readingThis.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
+                .accessibilityAddTraits(.updatesFrequently)
+            VStack(spacing: 12) {
+                ForEach(0..<3, id: \.self) { _ in
+                    CheinRadius.continuous(CheinRadius.s)
+                        .fill(CheinColor.surface)
+                        .frame(height: 48)
+                }
+            }
+            .l04Shimmer()
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -357,7 +379,7 @@ struct RecordMissingPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.thisRoam)
-                L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                L04StateBox(symbol: "info.circle", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory, style: .halo) {
                     session.open(CheinLink.to("roam-history"))
                 }
             }
