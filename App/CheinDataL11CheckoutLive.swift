@@ -140,8 +140,9 @@ final class L11CheckoutLive: L11CheckoutData {
                              accountID: Int? = nil, hostCancels: Bool = false,
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
-        case .clubRequired(_, let message):
-            return .clubOnly(message: nonempty(message))
+        case .clubRequired(let clubID, let message):
+            // 查看俱乐部 opens L08 `club-detail`, which reads a positive `id`.
+            return .clubOnly(message: nonempty(message), clubID: clubID.flatMap { $0 > 0 ? String($0) : nil })
         case .cancelled:
             return .cancelled
         case .allowed(let detail):

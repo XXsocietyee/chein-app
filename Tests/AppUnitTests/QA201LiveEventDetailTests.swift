@@ -239,7 +239,7 @@ import L11Checkout
         XCTAssertEqual(L11CheckoutLive.officialFailure(URLError(.timedOut)), .failed)
         let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"clubId":3,"message":"加入后查看"}"#),
                                                signedIn: false, merchant: false, now: now, locale: zh)
-        XCTAssertEqual(gate, .clubOnly(message: "加入后查看"))
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: "3"))
         XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: false), signedIn: false, merchant: false, now: now, locale: zh),
                        .cancelled)
     }

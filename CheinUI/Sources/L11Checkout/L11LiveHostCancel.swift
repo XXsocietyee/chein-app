@@ -33,10 +33,9 @@ enum L11LiveHostCancelWords {
             : L11TextPair.text(lang, zh: "活动会下架，不可撤销。", en: "The event is taken down. This can’t be undone.")
     }
 
-    /// A server sentence is Chinese: the English page has its own line.
+    /// A server sentence is Chinese: the English page has its own line (`L11ServerSentence`).
     static func reason(_ server: String?, _ lang: CheinLang, zh: String, en: String) -> String {
-        let text = server?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return lang == .en ? en : (text.isEmpty ? zh : text)
+        L11ServerSentence.shown(server, lang, zh: zh, en: en)
     }
 }
 
