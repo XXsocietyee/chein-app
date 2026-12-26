@@ -424,10 +424,15 @@ struct PostFeedPage: View {
     static func failedDetail(_ live: CheinLoad<[L01LivePost]>?) -> CheinCopy {
         if case .failed(let message)? = live {
             let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !words.isEmpty { return CheinCopy(zh: words, en: words) }
+            if !words.isEmpty {
+                // A Chinese server sentence stays off the English page.
+                return CheinCopy(zh: words, en: CheinSafety.serverSentence(words) == nil ? words : failedOwn.en)
+            }
         }
-        return CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again.")
+        return failedOwn
     }
+
+    private static let failedOwn = CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again.")
 
     /// The cards of the feed. Local drafts and sample posts have no verified account ownership.
     private var cards: [L01Fixtures.FeedCard] {
