@@ -489,7 +489,10 @@ public final class RegistrationCoordinator {
     static func quoteConflictMessage(_ issue: RegistrationCoordinatorIssue) -> String? {
         let code: Int?, message: String?
         switch issue {
-        case .business(let value): code = value.code; message = value.message
+        case .business(let value):
+            // QA-533: a 409 with a machine code is answered by its code (existing order, or no order), not as a price change.
+            if value.existingOrderID != nil || value.provesNoOrderWritten { return nil }
+            code = value.code; message = value.message
         case .http(let value): code = value.response?.code ?? value.statusCode; message = value.response?.message
         default: return nil
         }

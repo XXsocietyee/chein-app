@@ -205,7 +205,8 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
         lastQuote = nil
         let result: RegistrationCreateResult
         do { result = try await registration.create(intent, token: token) }
-        catch let failure as RegistrationResponseFailure where Self.isQuoteConflict(code: failure.code, message: failure.message) {
+        catch let failure as RegistrationResponseFailure where Self.isQuoteConflict(code: failure.code, message: failure.message)
+                    && failure.existingOrderID == nil && !failure.provesNoOrderWritten {
             // R11-PC-C-2: MP baoming.js:1492-1498 — a quote/promotion 409 is a definite refusal; no order exists
             // for this request id. Clear only this record so the sheet can re-quote and confirm again.
             try fence(session, scope: scope, path: path); try journal.clear(pending)
@@ -214,13 +215,15 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
             try fence(session, scope: scope, path: path); try journal.clear(pending)
             throw failure
         } catch let failure as RegistrationResponseFailure {
-            // QA-533 (a): clear only for an `errorCode` the server throws before any order; an existing own order is
-            // kept as this record's receipt. Every other refusal stays pending until `ownRegistrationID` reads the list.
+            // QA-533 (a): an existing own order becomes this record's receipt. The journal outlives a restart, so even an
+            // `errorCode` the server throws before any order clears it only once the own-order read agrees; every other
+            // refusal stays pending until the coordinator's `ownRegistrationID` read.
             try fence(session, scope: scope, path: path)
-            if failure.provesNoOrderWritten {
-                try journal.clear(pending)
-            } else if let existing = failure.existingOrderID {
+            if let existing = failure.existingOrderID {
                 pending.acknowledgedSteps = existing; try journal.write(pending)
+            } else if failure.provesNoOrderWritten, approval.endpoint.paths.isSuperset(of: RegistrationProductionApproval.receiptPaths) {
+                _ = try? await ownRegistrationID(requestID: intent.requestID, activityID: scope.activityID,
+                                                 accountID: session.identity.accountID, token: token)
             }
             throw failure
         }
@@ -234,6 +237,11 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
         guard code == 409 else { return false }
         if case .refreshQuoteAndReconfirm = CheckoutOrderRebuildRule.classifyCreateFailure(code: code, message: message) { return true }
         return false
+    }
+    public func creationLock(_ scope: RegistrationWaitlistScope) throws -> RegistrationDurableCreation {
+        _ = try check(scope, path: "api/registration/create")
+        guard let record = try journal.pending(ownerKey: ownerKey, targetKey: "create|\(scope.activityID)|\(scope.ticketID)") else { return .none }
+        return .pending(registrationID: record.acknowledgedSteps > 0 ? record.acknowledgedSteps : nil)
     }
     static func operationID(_ requestID: String) -> UUID? {
         guard requestID.hasPrefix("app-") else { return nil }
@@ -263,11 +271,6 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
             try journal.clear(target.record)
         }
         return id
-    }
-    public func creationLock(_ scope: RegistrationWaitlistScope) throws -> RegistrationDurableCreation {
-        _ = try check(scope, path: "api/registration/create")
-        guard let record = try journal.pending(ownerKey: ownerKey, targetKey: "create|\(scope.activityID)|\(scope.ticketID)") else { return .none }
-        return .pending(registrationID: record.acknowledgedSteps > 0 ? record.acknowledgedSteps : nil)
     }
     public func readRetainedStatus(_ scope: RegistrationWaitlistScope) async throws -> RegistrationStatusSnapshot {
         let session = try check(scope, path: "api/registration/info")
