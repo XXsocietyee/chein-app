@@ -187,6 +187,7 @@ struct L01ClubsSeal: View {
                     .rotationEffect(.degrees(-90 + angle))
                 Text("印")
                     .font(.chein(.footnote, weight: .heavy))
+                    .cheinBarText()
                     .foregroundStyle(CheinColor.textPrimary)
                     .opacity(Double(progress))
             }

@@ -63,5 +63,11 @@ class Home(unittest.TestCase):
         self.assertIn("page\n                    .presentationDetents([.medium])", sheet)
 
 
+class PullSeal(unittest.TestCase):
+    def test_the_glyph_stays_inside_the_ring(self):
+        seal = part("L01ClubsKit.swift", "struct L01ClubsSeal", "struct L01ClubsShimmer")
+        self.assertLess(seal.index('Text("印")'), seal.index(".cheinBarText()"))
+
+
 if __name__ == "__main__":
     unittest.main()
