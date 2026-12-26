@@ -34,6 +34,9 @@ struct AlbumChips<Tools: View>: View {
                         Spacer(minLength: CheinRadius.xs)
                         HStack(spacing: CheinRadius.xs) { tools() }
                             .fixedSize()
+                            // The tools reach 44 pt, the bar stays 34 pt high: the segments stand at one height on
+                            // all three pages.
+                            .padding(.vertical, -L05AlbSegments.reach)
                     }
                     stacked
                 }
@@ -118,7 +121,7 @@ struct L05AlbSegments: View {
 
     private static let height: CGFloat = 34
     private static let inset: CGFloat = CheinRadius.xs / 4
-    private static let reach: CGFloat = (CheinHit.minimum - height) / 2
+    static let reach: CGFloat = (CheinHit.minimum - height) / 2
 
     var body: some View {
         // A third of the width holds one character of the largest text: there the segments stand under each other.
@@ -340,20 +343,6 @@ struct L05AlbSkeletonCards: View {
     }
 }
 
-/// `.sheet h4`: 17 pt semibold, centred.
-struct L05AlbSheetTitle: View {
-    let copy: CheinCopy
-
-    var body: some View {
-        L05Text(copy: copy, style: .body, weight: .semibold, align: .center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
-            .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// `.group-title`: 15 pt semibold, secondary ink, section-top spacing.
 struct L05AlbGroupTitle: View {
     let copy: CheinCopy
@@ -361,7 +350,7 @@ struct L05AlbGroupTitle: View {
     var body: some View {
         L05Text(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
