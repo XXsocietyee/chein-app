@@ -79,5 +79,34 @@ class GiftRefusalNamesNoCause(unittest.TestCase):
         self.assertNotIn("if let reason", failed)
 
 
+class PollVoteWithoutAnyAnswerStaysNotConfirmed(unittest.TestCase):
+    """#1343: a vote or end without an answer whose read-back failed too was called 投票没有成功，请重试."""
+
+    def setUp(self):
+        self.src = read("App/CheinDataL06MessagesLive.swift")
+
+    def test_vote_and_end_remember_an_unanswered_write_before_the_read(self):
+        for start, end in (("func vote(optionID: Int, messageID: Int, conversationID id: Int)", "func closePoll(messageID: Int"),
+                           ("func closePoll(messageID: Int, conversationID id: Int)", "func createPoll(question:")):
+            fn = body_between(self.src, start, end)
+            self.assertLess(fn.index("let unanswered: Bool = owner.visiblePhase == .unknown"), fn.index("await owner.refresh("))
+            self.assertLess(fn.index("await owner.refresh("),
+                            fn.index("notePollRead(owner, unanswered: unanswered, messageID: messageID, conversationID: id)"))
+
+    def test_only_a_failed_read_keeps_it_and_an_answered_read_ends_it(self):
+        note = body_between(self.src, "private func notePollRead(", "func vote(optionID:")
+        self.assertIn("case .failed, .loading:", note)
+        self.assertIn("if unanswered { unansweredPolls.insert(pollKey) }", note)
+        self.assertIn("unansweredPolls.remove(pollKey)", note)
+        read_fn = body_between(self.src, "func poll(messageID: Int, conversationID id: Int) async", "private func notePollRead(")
+        self.assertIn("notePollRead(owner, unanswered: false,", read_fn)
+
+    def test_the_page_hears_not_confirmed_and_an_account_change_forgets_it(self):
+        ask = body_between(self.src, "func pollNotConfirmed(messageID: Int, conversationID id: Int) -> Bool {", "func pollRefusal(")
+        self.assertIn('owner.visiblePhase == .unknown || unansweredPolls.contains("\\(id):\\(messageID)")', ask)
+        sync = body_between(self.src, "private func sync() {", "private func still(")
+        self.assertIn("unansweredPolls = []", sync)
+
+
 if __name__ == "__main__":
     unittest.main()
