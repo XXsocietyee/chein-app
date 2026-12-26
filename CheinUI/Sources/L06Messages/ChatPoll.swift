@@ -388,6 +388,8 @@ private struct L06ChatPollFields: View {
     @State private var added: UUID?
 
     private func t(_ zh: String, _ en: String) -> String { lang == .en ? en : zh }
+    /// The server's sentence only on the Chinese page and only when a player may read it (`CheinSafety.serverSentence`).
+    private var shownRefusal: String? { lang == .en ? nil : CheinSafety.serverSentence(refusal) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
@@ -409,7 +411,7 @@ private struct L06ChatPollFields: View {
             closing
                 .disabled(resend)
             if failed {
-                CheinFieldFooter(error: refusal ?? t("投票没有发起，请重试", "The poll wasn't started. Try again."))
+                CheinFieldFooter(error: shownRefusal ?? t("投票没有发起，请重试", "The poll wasn't started. Try again."))
             }
             CheinCapsuleButton(resend ? t("重新发送", "Send again") : t("发送", "Send"), isLoading: sending, action: submit)
                 .disabled(!draft.isReady())

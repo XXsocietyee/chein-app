@@ -476,6 +476,9 @@ public protocol U3ChatLiveData: AnyObject {
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome
     /// The server's sentence for the last refused poll of this chat, to show once; nil = none, or not one to show.
     func pollRefusal(conversationID: Int) -> String?
+    /// True when the last vote or end of this poll got no answer (timeout, lost connection, 5xx) and the read since
+    /// shows no change: the server may still apply it, so it is neither failed nor done.
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
@@ -504,6 +507,7 @@ public extension U3ChatLiveData {
     func remembered(conversationID: Int) -> U3ChatLiveMemory? { nil }
     func forget(conversationID: Int) {}
     func pollRefusal(conversationID: Int) -> String? { nil }
+    func pollNotConfirmed(messageID: Int, conversationID: Int) -> Bool { false }
 }
 
 @MainActor
@@ -729,6 +733,8 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var pendingPoll: U3ChatLivePendingPoll?
     /// The server's sentence for the last refused poll, for the form to show once.
     private(set) var pollRefusal: String?
+    /// The last vote or end that went out got no answer: the page says it is not confirmed, never that it failed.
+    private(set) var pollNotConfirmed = false
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
     @Published private(set) var muted = false
@@ -1419,10 +1425,14 @@ final class U3ChatLiveStore: ObservableObject {
               poll.open, poll.myOptionID == nil, poll.options.indices.contains(index), votesHere, !busy, current() else { return nil }
         let option = poll.options[index].id
         busy = true
+        pollNotConfirmed = false
         let fresh = await data.vote(optionID: option, messageID: messageID, conversationID: conversationID)
         busy = false
         guard current() else { return nil }
-        guard let fresh else { return false }
+        guard let fresh else {
+            pollNotConfirmed = data.pollNotConfirmed(messageID: messageID, conversationID: conversationID)
+            return false
+        }
         polls[messageID] = fresh
         // The server's vote, also when it is an earlier one that arrived (a second vote is refused): no error then.
         return fresh.myOptionID != nil
@@ -1433,10 +1443,14 @@ final class U3ChatLiveStore: ObservableObject {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canClose,
               poll.open, votesHere, !busy, current() else { return nil }
         busy = true
+        pollNotConfirmed = false
         let fresh = await data.closePoll(messageID: messageID, conversationID: conversationID)
         busy = false
         guard current() else { return nil }
-        guard let fresh else { return false }
+        guard let fresh else {
+            pollNotConfirmed = data.pollNotConfirmed(messageID: messageID, conversationID: conversationID)
+            return false
+        }
         polls[messageID] = fresh
         return !fresh.open
     }

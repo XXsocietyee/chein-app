@@ -30,4 +30,18 @@ struct CheinSafetyUnconfirmedTests {
         #expect(CheinSafety.failureText(.failed(message: nil)).zh == "没有提交成功，请稍后再试")
         #expect(CheinSafetyResult.unconfirmed != .failed(message: nil))
     }
+
+    /// community-1226: the server's sentence is shown only on the Chinese page, only with Chinese characters, at most 80
+    /// long and without "exception" or "error"; the English page always has our own line.
+    @Test func onlyAReadableChineseSentenceIsShown() {
+        let own: String = "没有提交成功，请稍后再试"
+        #expect(CheinSafety.failureText(.failed(message: "已举报过")).en == "That didn't go through. Try again later.")
+        #expect(CheinSafety.failureText(.failed(message: "Too many requests")).zh == own)
+        #expect(CheinSafety.failureText(.failed(message: "NullPointerException 空指针")).zh == own)
+        #expect(CheinSafety.failureText(.failed(message: "系统 error")).zh == own)
+        #expect(CheinSafety.failureText(.failed(message: String(repeating: "长", count: 81))).zh == own)
+        #expect(CheinSafety.failureText(.failed(message: String(repeating: "长", count: 80))).zh == String(repeating: "长", count: 80))
+        #expect(CheinSafety.failureText(.failed(message: "  ")).zh == own)
+        #expect(CheinSafety.serverSentence(" 该帖文已关闭互动 ") == "该帖文已关闭互动")
+    }
 }

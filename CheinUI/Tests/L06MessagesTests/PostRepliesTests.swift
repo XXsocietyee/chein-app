@@ -318,3 +318,17 @@ private final class PostOnlyCommunity: CheinCommunityData {
     func comment(postID: Int, text: String) async -> CheinSafetyResult { .done }
     func delete(postID: Int) async -> CheinSafetyResult { .done }
 }
+
+/// community-1226: a live post carries its photos to post-detail; only absolute https ones are kept.
+struct L06LivePostPhotosTests {
+    @Test func onlyHTTPSPhotosAreKept() {
+        let post = L06LivePost(id: 7, authorID: 2, authorName: "A", verified: false, topic: "", body: "b", when: "",
+                               likes: 0, comments: 0, reposts: 0, liked: false, mine: false, canComment: true,
+                               photos: ["https://img.example/a.jpg", " http://img.example/b.jpg", "relative/c.jpg", "", "https://"])
+        #expect(post.photos == ["https://img.example/a.jpg"])
+        let none = L06LivePost(id: 7, authorID: 2, authorName: "A", verified: false, topic: "", body: "b", when: "",
+                               likes: 0, comments: 0, reposts: 0, liked: false, mine: false, canComment: true)
+        #expect(none.photos.isEmpty)
+        #expect(L06PostPhoto.remoteURL("fe-night.jpg") == nil)
+    }
+}

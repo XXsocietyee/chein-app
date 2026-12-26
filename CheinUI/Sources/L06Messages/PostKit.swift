@@ -24,7 +24,20 @@ struct L06PostPhoto: View {
     }
 
     var body: some View {
-        CheinPicture(path, mode: mode)
+        if let url = Self.remoteURL(path) {
+            // A live post's photo from the server; the frame keeps its size while it loads or when it fails.
+            CheinRemotePicture(url: url, mode: mode, fill: CheinPaper.well, ink: CheinPaper.ink2)
+        } else {
+            CheinPicture(path, mode: mode)
+        }
+    }
+
+    /// Only an absolute https picture with a host is loaded from the network; every other path is a bundled picture.
+    nonisolated static func remoteURL(_ raw: String) -> URL? {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.lowercased().hasPrefix("https://"), let url = URL(string: text),
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
     }
 
     /// threads.js `FACES`
