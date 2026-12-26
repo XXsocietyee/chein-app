@@ -1,5 +1,6 @@
 import Foundation
 import CheinDesign
+import CheinRoute
 
 /// Maps the live value types (L16GrowthData.swift) into the lane's prototype types so every page keeps its layout.
 enum L16LiveMap {
@@ -41,7 +42,9 @@ enum L16LiveMap {
             rarity: groupTitle(live.group),
             about: same(live.about ?? ""),
             condition: same(live.condition ?? ""),
-            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 }
+            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 },
+            key: "\(index).\(live.code)",
+            pin: CheinBadgePin.path(code: live.code, locked: live.earnedAt == nil)
         )
     }
 
