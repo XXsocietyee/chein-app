@@ -41,8 +41,6 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
-    /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
-    private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
         // QA-093: one stable view (not a `Group`), so the device sheet host below appears and leaves once, not per branch.
@@ -51,13 +49,6 @@ import SwiftUI
             else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
             else { currentContent }
         }
-        // PLAY-r11-1: station 背景音乐 (`playKit.backgroundMusic`, MP pages/play/index.js:4175-4192, :1513-1518).
-        .task(id: PlayThemeMusicKey(url: model.state?.playKit["backgroundMusic"]["audioUrl"].text, enabled: stationBGMOn)) {
-            let music = model.state?.playKit["backgroundMusic"]
-            PlayBackgroundMusic.shared.syncStation(rawURL: music?["audioUrl"].text, loop: music?["loop"].bool != false,
-                                                   enabled: stationBGMOn, approvedHosts: approvedArtworkHosts)
-        }
-        .onDisappear { PlayBackgroundMusic.shared.stopStation() }
         // QA-093: the page hosts the camera / library sheets while no kit sheet is open; an open kit sheet hosts them itself.
         .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
     }
