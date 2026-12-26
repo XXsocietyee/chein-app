@@ -818,16 +818,41 @@ struct L17ProjectCard: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `hs-addr`: the map apps on this phone and 复制地址, as home-feed and the event page offer them.
+    @State private var mapChoice = false
+    @State private var mapApps: [CheinMapApp] = [.apple]
 
     private var actions: [L17ProjAction] {
         project.invite ? [] : L17ProjOps.actions(for: project, session: $session)
     }
 
+    /// 在地图中打开 opens the map-app choice for the project's address (not the roam map, which cannot search it).
     private var liftActions: [L17ProjAction] {
-        guard let address = project.address else { return actions }
+        guard let address = project.address, CheinMapApp.usable(address.text(lang)) != nil else { return actions }
         return actions + [L17ProjAction(id: "map-\(project.id)", title: L17Copy("在地图中打开", "Open in Maps"), symbol: "map") {
-            session.go("roam-map", params: ["q": address.zh])
+            mapApps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+            mapChoice = true
         }]
+    }
+
+    private var mapActions: [CheinPopupAction] {
+        let place: String = project.address?.text(lang) ?? ""
+        let name: String = project.title.text(lang)
+        var rows: [CheinPopupAction] = mapApps.map { app in
+            CheinPopupAction(app.title.text(lang)) {
+                Task { @MainActor in
+                    guard await !app.open(name: name, address: place) else { return }
+                    session.report(app.failure)
+                }
+            }
+        }
+        if let address = CheinMapApp.usable(place) {
+            rows.append(CheinPopupAction(L17Copy("复制地址", "Copy address").text(lang)) {
+                CheinShareTargets.copy(address)
+                session.report(L17Copy("地址已复制", "Address copied"))
+            })
+        }
+        return rows
     }
 
     private var canSwipeDelete: Bool {
@@ -850,6 +875,7 @@ struct L17ProjectCard: View {
         .contentShape(Rectangle())
         .modifier(L17ProjLift(actions: liftActions))
         .modifier(L17ProjSwipe(enabled: canSwipeDelete, title: L17Copy("删除", "Delete"), square: true, onDelete: { onSwipeDelete?() }))
+        .cheinActions(project.title.text(lang), message: project.address?.text(lang), isPresented: $mapChoice, actions: mapActions)
     }
 
     private var face: some View {
