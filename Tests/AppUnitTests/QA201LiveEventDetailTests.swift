@@ -749,3 +749,95 @@ import L11Checkout
                        .refused("签到已截止"))
     }
 }
+
+// ui-3 allin5 officialhost: 官方活动邀约 and 我发布的 over the server (`L11OfficialOpsLive`, `ReviewedOrientOfficialRoute`).
+@MainActor
+final class OfficialHostLivePagesTests: XCTestCase {
+    private let base = URL(string: "https://api.example.test/")!
+    private let token = "unit-test-token"
+
+    private func get(_ path: String, query: String? = nil) -> URLRequest {
+        var parts = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        parts.query = query
+        var request = URLRequest(url: parts.url!)
+        request.httpMethod = "GET"
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func testReleaseAdmitsTheSignedInInboxReadOnly() {
+        XCTAssertEqual(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox"), baseURL: base, token: token), .read)
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox", query: "status=1"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox"), baseURL: base, token: nil))
+    }
+
+    func testReleaseAdmitsOneNoticesStatsOnly() {
+        XCTAssertEqual(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/stats"), baseURL: base, token: token), .read)
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/0/stats"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/abc/stats"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/stats", query: "x=1"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/recover"), baseURL: base, token: token))
+    }
+
+    func testReplyOutcomes() {
+        // Refused by the server: its sentence reaches the card.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.rejected(500, "邀约已失效"), state: .rejected, signedIn: true),
+                       .refused("邀约已失效"))
+        // Sent, no answer that proves anything: not confirmed, never failed.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.unknown, state: .unknown, signedIn: true), .unconfirmed)
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(URLError(.timedOut), state: .unknown, signedIn: true), .unconfirmed)
+        // An earlier reply of this party still open: a second request is never sent.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.locked, state: .idle, signedIn: true), .unconfirmed)
+        // The read before the send failed: nothing went out, 重试 is safe.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(URLError(.notConnectedToInternet), state: .checking, signedIn: true), .notSent)
+        // Not allowed in this build: refused with our own line, no retry loop.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.disabled, state: .reviewing, signedIn: true), .refused(nil))
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.unknown, state: .unknown, signedIn: false), .signedOut)
+    }
+
+    func testInviteRowsFollowTheMiniProgram() throws {
+        let json = """
+        [{"partyId": 7, "partyType": "CLUB", "role": "FULFILLMENT_CLUB", "status": "INVITED", "targetType": "NODE",
+          "eventTitle": "外滩夜行", "capacity": 2, "controlState": "PAUSED"},
+         {"partyId": 8, "partyType": "OFFICIAL", "role": "ORGANIZER", "status": "ACTIVE"},
+         {"partyId": 9, "partyType": "MERCHANT", "role": "SOMETHING", "status": "ODD", "targetType": "ZONE"}]
+        """
+        let rows = try JSONDecoder().decode([OfficialPartyInvite].self, from: Data(json.utf8)).map(L11OfficialOpsLive.invite)
+        XCTAssertEqual(rows[0].role, .fulfillmentClub)
+        XCTAssertEqual(rows[0].scope, .node)
+        XCTAssertEqual(rows[0].actions, [.decline, .accept])
+        XCTAssertEqual(rows[0].capacity, 2)
+        XCTAssertTrue(rows[0].paused)
+        XCTAssertNil(rows[0].city)
+        XCTAssertEqual(rows[0].window.zh, "未限定服务时段")
+        // An accepted organizer hands over first: no withdraw.
+        XCTAssertEqual(rows[1].actions, [])
+        XCTAssertTrue(rows[1].transferNotice)
+        XCTAssertEqual(rows[1].scope, .event)
+        // Unknown values stay unknown and offer nothing.
+        XCTAssertEqual(rows[2].role, .unknown)
+        XCTAssertEqual(rows[2].status, .unknown)
+        XCTAssertEqual(rows[2].scope, .other)
+        XCTAssertEqual(rows[2].actions, [])
+    }
+
+    func testPublishedRowsFollowTheMiniProgram() throws {
+        let json = """
+        {"events": [{"id": 3, "title": " ", "city": "上海", "category": "城市探索", "status": 2}, {"id": 0, "title": "x"}],
+         "broadcasts": [{"id": 5, "title": "集合提醒", "copyMode": 1, "audience": "player,merchant", "status": 2, "reachedCount": 12},
+                        {"id": 6, "title": "", "status": 7}]}
+        """
+        let value = L11OfficialOpsLive.published(try JSONDecoder().decode(OfficialPublished.self, from: Data(json.utf8)))
+        XCTAssertEqual(value.events.map(\.id), [3])
+        XCTAssertEqual(value.events[0].title, "未命名官方活动")
+        XCTAssertEqual(value.events[0].meta.zh, "上海 · 城市探索")
+        XCTAssertEqual(value.events[0].status, L11LiveCopy(zh: "报名中", en: "Registration open"))
+        XCTAssertEqual(value.notices[0].line.zh, "一起发 · 发给 玩家 / 商家 · —")
+        XCTAssertEqual(value.notices[0].reach.zh, "站内触达 12 人")
+        XCTAssertTrue(value.notices[0].sent)
+        XCTAssertEqual(value.notices[1].title, "未命名官方通知")
+        XCTAssertEqual(value.notices[1].status.zh, "状态待确认")
+        XCTAssertEqual(value.notices[1].reach.zh, "站内触达 0 人")
+    }
+}

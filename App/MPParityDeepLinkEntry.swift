@@ -351,6 +351,10 @@ enum NotificationTapPage {
         "pages/club/workbench/index": Row(page: "club-workbench"),
         // An official event: L11 official-detail reads `id` like activity-detail.
         "pages/activity/official-detail/index": Row(page: "official-detail", params: ["id": "id"]),
+        // allin5 officialhost: 官方活动邀约 and 我发布的 are live native pages that read no id. 主办控制台
+        // (`official-organizer?id=`) keeps the reviewed console until its native page reads the server.
+        "pages/activity/official-inbox/index": Row(page: "official-inbox"),
+        "pages/activity/official-mine/index": Row(page: "official-mine"),
 
         // links-native-1224: the review's pages with a live new page that reads no id from a link. Query keys that
         // are free text, a closed set the page does not read, or not an id are not passed on.
