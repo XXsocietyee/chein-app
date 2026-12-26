@@ -45,14 +45,17 @@ struct ClubRolesPage: View {
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
-    init(state: String, clubID: String? = nil) {
+    /// `root`: opened by a link; its `activityId` param (a positive whole number) scopes the roles to one session, and
+    /// it reads no hand-over of the lane. Pushed pages: the route's param wins, then the hand-over (as club-notify).
+    init(state: String, clubID: String? = nil, root: Bool = false, params: [String: String] = [:]) {
         self.state = state
         self.clubID = clubID
         let live = CheinData.resolve(L08ClubsData.self) != nil
         _phase = State(initialValue: live ? "loading" : state)
-        _liveActivity = State(initialValue: L08OpLaunch.activityID)
+        _liveActivity = State(initialValue: L08Launch.pick("activityId", params: params, root: root,
+                                                           handOver: L08OpLaunch.activityID))
         // `params.member` from club-members › 权限 preselects 选择成员.
-        let pre = L08OpLaunch.member
+        let pre = root ? "" : L08OpLaunch.member
         _preName = State(initialValue: pre)
         let preID = live ? "" : (L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? "")
         _memberID = State(initialValue: preID)
@@ -1098,7 +1101,7 @@ struct ClubNotifyPage: View {
         phase = campaign.failed > 0 ? "partial-failed" : "delivered"
         if campaign.failed == 0 {
             successes += 1
-            if announce { session.say(CheinCopy(zh: "已送达 \(campaign.total) 人", en: "Delivered to \(campaign.total) people")) }
+            if announce { session.say(CheinCopy(zh: "已送达 \(campaign.total) 人", en: "Delivered to \(cheinCount(campaign.total, "person", "people"))")) }
         }
     }
 
@@ -1378,7 +1381,7 @@ struct ClubNotifyPage: View {
                 L08Text(copy: count == 0 && !countUnknown ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
                 Spacer(minLength: CheinSpace.side)
                 if !countUnknown {
-                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(cheinCount(count, "person", "people"))"), weight: .bold)
                 }
             }
             if count > 0 && data == nil {
@@ -1406,7 +1409,7 @@ struct ClubNotifyPage: View {
                 metric(CheinCopy(zh: "状态", en: "Status"), deliveryStatus ?? CheinCopy(zh: "投递中", en: "Delivering"))
                 // Not known yet (the preview sent no count): left out until the server's campaign says it.
                 if total > 0 || data == nil {
-                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(cheinCount(total, "person", "people"))"))
                 }
             }
             .padding(.vertical, CheinRadius.xs)
@@ -1606,7 +1609,7 @@ struct ClubNotifyPage: View {
         let total = count
         pop = L08Dialog(
             title: countUnknown ? CheinCopy(zh: "发送通知？", en: "Send this notice?")
-                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
+                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(cheinCount(total, "person", "people"))?"),
             message: CheinCopy(zh: "发出后不能撤回", en: "Can't be recalled once sent"),
             confirmTitle: CheinCopy(zh: "发送", en: "Send"),
             cancelTitle: L08Strings.cancel,
@@ -1674,7 +1677,7 @@ struct ClubNotifyPage: View {
             phase = bad > 0 ? "partial-failed" : "delivered"
             if bad == 0 {
                 successes += 1
-                if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(total) people")) }
+                if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(cheinCount(total, "person", "people"))")) }
             }
         }
     }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L01Frame
 import L06Messages
@@ -9,7 +10,7 @@ import L06Messages
 /// `squareReader` (SessionSquareBrowserView detail) and `squareWorkspace()` (SquareWorkspaceView).
 /// No new endpoints; every write goes through the existing SquareWorkspaceCoordinator.
 @MainActor
-final class L06MessagesLive: L06MessagesData {
+final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData {
     private weak var session: AppSession?
 
     // post-compose: the draft and review prepared for the current publish.
@@ -18,6 +19,12 @@ final class L06MessagesLive: L06MessagesData {
     private var composeReview: SquareWorkspaceReview?
     /// Drafts read for editing, by post id, so the edit keeps its version and lifecycle.
     private var editDrafts: [Int: SquareWorkspaceDraft] = [:]
+    /// post-detail: what the last read of a post carried beyond `L06LivePost` (bookmark, follow, the theme it names).
+    private var postExtras: [Int: L06LivePostExtras] = [:]
+    /// One bookmark write per post and one follow write per person while it runs.
+    private var bookmarking: Set<Int> = []
+    private var following: Set<Int> = []
+    private let socialOwner = UUID()
 
     init(session: AppSession) {
         self.session = session
@@ -30,6 +37,11 @@ final class L06MessagesLive: L06MessagesData {
     var viewerName: String? {
         guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
         return name
+    }
+    /// QA-550: the account's own picture, the one 个人主页 and the frame's own face show (`Account.avatar`).
+    var viewerAvatarURL: String? {
+        guard let address = session?.account?.avatar.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty else { return nil }
+        return address
     }
 
     // MARK: im-list
@@ -64,6 +76,8 @@ final class L06MessagesLive: L06MessagesData {
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
                                    unread: max(0, row.unread ?? 0), muted: row.muted ?? false,
+                                   // 12-26 requests: under 消息请求 only what the server marks RECIPIENT + PENDING (MP `isIncomingRequest`).
+                                   isRequest: kind == .direct && row.dmRequest?.isIncomingPending == true,
                                    line: Self.line(row, viewer: viewer))
     }
 
@@ -79,8 +93,8 @@ final class L06MessagesLive: L06MessagesData {
 
     func postDetail(id: Int, community: Bool) async -> L06LivePostRead {
         guard id > 0, let session else { return .failed(.missing) }
-        let reader: SquareSessionReader = session.squareReader
         let route = SquareContentRoute(id: id, generation: community ? .communityV1 : .legacySquare)
+        let reader: any SquareReading = Self.reader(for: route, session: session)
         let post: SquarePost
         do {
             post = try await reader.squareDetail(route: route)
@@ -112,13 +126,106 @@ final class L06MessagesLive: L06MessagesData {
             commentsFailed = true
         }
         let topic: String = post.clubName ?? post.referenceTitle ?? ""
+        postExtras[id] = Self.extras(post, viewer: viewer)
         let live = L06LivePost(id: post.id, authorID: post.memberID, authorName: post.nickname ?? "", verified: post.verified,
                                topic: topic, body: post.contents ?? "", when: post.createTime,
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
                                canComment: post.viewerCanComment,
-                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF")
+                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF",
+                               photos: post.images)
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
+    }
+
+    // MARK: post-detail: bookmark, follow, the theme a post names (all-in 5 posts)
+
+    func postExtras(id: Int) -> L06LivePostExtras? { postExtras[id] }
+
+    /// MP square/detail `favoriteClick`, as the old screen sends it (`SquareDetailView.bookmarkTapped`): the community
+    /// writer's BOOKMARK action on a versioned community post. An old-square post has no bookmark.
+    func setBookmark(postID: Int, on: Bool) async -> CheinSafetyResult {
+        guard postID > 0, let session else { return .failed(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard postExtras[postID]?.bookmarked != nil else { return .failed(message: nil) }
+        guard bookmarking.insert(postID).inserted else { return .failed(message: nil) }
+        defer { bookmarking.remove(postID) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let target: SocialActionTarget = .post(postID)
+        let command: SocialActionCommand = .action(.bookmark, enabled: on)
+        guard coordinator.availability(for: command, target: target) == .approved else { return .failed(message: nil) }
+        let outcome = await coordinator.sendImmediately(command, target: target, ownerID: socialOwner)
+        let refusal: String? = outcome == .rejected ? coordinator.refusal(target: target, generation: command.requiredGeneration) : nil
+        return CheinCommunityLive.result(outcome, refusal: refusal)
+    }
+
+    /// MP square/detail follow (`api/user/follow/action`), through the same reviewed toggle as 个人主页
+    /// (`L15AccountProfileLive.setFollow`): read the person first, send only when the state differs, and take the
+    /// receipt's own `followed` as the answer.
+    func setFollow(memberID: Int, on: Bool) async -> CheinSafetyResult {
+        guard memberID > 0, let session else { return .failed(message: nil) }
+        guard let viewer = session.account?.id, viewer > 0 else { return .signedOut }
+        guard memberID != viewer else { return .failed(message: nil) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let target: SocialActionTarget = .member(memberID)
+        // An earlier follow of this person without an answer: nothing new is sent.
+        if coordinator.state(target: target) == .outcomeUnknown { return .unconfirmed }
+        guard following.insert(memberID).inserted else { return .failed(message: nil) }
+        defer { following.remove(memberID) }
+        let identity: SocialAccountIdentity = coordinator.identity
+        guard identity.accountID != nil else { return .signedOut }
+        let review: SocialActionReview
+        do {
+            review = try await coordinator.prepare(.toggleFollow, target: target, ownerID: socialOwner, expectedIdentity: identity)
+        } catch {
+            return coordinator.identity == identity ? .failed(message: nil) : .signedOut
+        }
+        if let current = review.snapshot.profile?.isFollowed, current == on {
+            coordinator.cancel(review)
+            return .done
+        }
+        guard coordinator.identity == identity else {
+            coordinator.cancel(review)
+            return .signedOut
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged(let receipt):
+            if let followed = receipt.followed, followed != on { return .unconfirmed }
+            return .done
+        case .rejected:
+            return .failed(message: coordinator.refusal(target: target))
+        case .notSent:
+            return .failed(message: nil)
+        default:
+            return .unconfirmed
+        }
+    }
+
+    /// The bookmark only on a versioned community post (`SquareContentGeneration.showsBookmark`); the follow state only for
+    /// someone else's post; the theme the post names.
+    private static func extras(_ post: SquarePost, viewer: Int?) -> L06LivePostExtras {
+        let mine: Bool = viewer != nil && post.memberID == viewer
+        let follows: Bool? = mine ? nil : post.isFollowTheUser.map { $0 == 1 }
+        // `SquarePost.topicID`: `sportTopicId`, else a TOPIC reference (the list opens the theme from the same field).
+        let topicID: Int? = post.topicID.flatMap { $0 > 0 ? $0 : nil }
+        // The reference's title names the theme only for a TOPIC reference.
+        let named: Bool = post.referenceType?.uppercased() == "TOPIC"
+        let title: String? = named ? post.referenceTitle?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        return L06LivePostExtras(bookmarked: post.generation.showsBookmark ? post.isBookmarked == 1 : nil,
+                                 followsAuthor: follows, topicID: topicID,
+                                 topicTitle: topicID == nil || title?.isEmpty != false ? nil : title,
+                                 topicCover: named ? post.referenceCover : nil)
+    }
+
+    /// GATE B2: an old-square post from 我的收藏 is read only through the saved list's own scoped reader (the old screen's
+    /// `makeProfileFavoriteDetailReader`); Release refuses `api/creativesquare/info` and `api/comment/list` on the root
+    /// transport. The selection needs the post in the saved list this session read last (my-likes); any other post keeps
+    /// the general reader.
+    private static func reader(for route: SquareContentRoute, session: AppSession) -> any SquareReading {
+        guard route.generation == .legacySquare else { return session.squareReader }
+        let favorites: ProfileFavoritesReader = session.profileFavoritesReader
+        guard let selection = favorites.selectPost(route, renderedScope: favorites.scope) else { return session.squareReader }
+        return session.makeProfileFavoriteDetailReader(selection)
     }
 
     private static func isOwn(_ comment: SquareComment, viewer: Int?) -> Bool {
@@ -127,9 +234,10 @@ final class L06MessagesLive: L06MessagesData {
     }
 
     /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
-    /// target the deletion writer allows, or an old-square comment (`POST api/comment/delete`).
+    /// target the deletion writer allows. An old-square comment is not offered: the server refuses
+    /// `POST api/comment/delete` for it while `community.post.legacy-writes-enabled` is off (its default), so it could only fail.
     private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
-        if comment.generation == .legacySquare { return true }
+        if comment.generation == .legacySquare { return false }
         guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
         return deletion.isAllowed(target)
     }
@@ -256,11 +364,17 @@ final class L06MessagesLive: L06MessagesData {
             case .invalid, .missingMediaProof: return .invalid
             case .disabled: return .unavailable
             case .sessionChanged: return .signedOut
-            default: return .failed(message: "")
+            // QA-541: not the network, so the editor does not say so.
+            default: return .failed(message: L06PostComposeFailure.other.message)
             }
         } catch {
-            return .failed(message: "")
+            return .failed(message: Self.composeFailureMessage(error))
         }
+    }
+
+    /// QA-541: an empty message is the network line of the editor; only a connection error gets it.
+    private static func composeFailureMessage(_ error: Error) -> String {
+        error is URLError ? "" : L06PostComposeFailure.other.message
     }
 
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult {
@@ -284,12 +398,38 @@ final class L06MessagesLive: L06MessagesData {
             case .staleReview, .pending: return .stale
             case .disabled: return .unavailable
             case .sessionChanged: return .signedOut
+            // A publish with no answer (timeout, lost connection, unreadable read-back) may be out already.
+            case .unknown:
+                composeDraft = nil
+                return .unconfirmed
+            // QA-541 (F10): the server refused (HTTP 200, another code), so this text was not published. The coordinator
+            // keeps the server's sentence (`lastRefusal`) and no longer marks the refused draft as sent. An edit also
+            // reads its post again for a fresh draft (a new id, the server's current version), so 重试 sends the edited
+            // text without closing the editor. A new post gets a new draft on every prepare already.
+            case .rejected:
+                composeDraft = nil
+                let sentence: String? = coordinator.lastRefusal
+                if let id = draft.postID {
+                    await renewEditDraft(postID: id, lane: draft.sourceLane ?? .communityV1, coordinator: coordinator)
+                }
+                return .failed(message: L06PostComposeFailure.refused(sentence).message)
+            // Not the network either: an unreadable answer or a draft the server cannot take.
+            case .invalid, .missingMediaProof, .malformed:
+                return .failed(message: L06PostComposeFailure.other.message)
             default: return .failed(message: "")
             }
         } catch {
             composeReview = nil
-            return .failed(message: "")
+            return .failed(message: Self.composeFailureMessage(error))
         }
+    }
+
+    /// After a refused edit: the post's own draft read again, only while the same account's workspace is current. A
+    /// failed read keeps the old draft (重试 then answers as before and the editor can be opened again).
+    private func renewEditDraft(postID: Int, lane: SquareWorkspaceLane, coordinator: SquareWorkspaceCoordinator) async {
+        guard let fresh = try? await coordinator.editableDraft(postID: postID, lane: lane) else { return }
+        guard coordinator === session?.squareWorkspace(), fresh.postID == postID else { return }
+        editDrafts[postID] = fresh
     }
 
     /// V17: what the upload actually hit, instead of a bare 发布失败 (`uploadOSS` 503 arrives as a dropped mutation).
@@ -374,6 +514,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private var histories: [Int: MessagingHistory] = [:]
     /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
     private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
+    /// The message request of a conversation as the last newest page said it; absent = the server did not say.
+    private var requests: [Int: U3ChatLiveRequest] = [:]
+    /// Conversations whose 接受 / 拒绝 is waiting for the server: one request at a time.
+    private var deciding: Set<Int> = []
     /// Conversations the server refused, closed or that were deleted here: never shown from memory again until it
     /// answers with their messages. The history itself stays, a closed chat on screen still needs it (举报).
     private var refused: Set<Int> = []
@@ -386,6 +530,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// Client message ids still waiting for an answer (`IMSendRecoveryLedger`): a retry may only use one stored here.
     private var ledger = IMSendRecoveryLedger()
     private var key: String?
+    /// Polls ("conversation:message") whose last vote or end got no answer and whose read-back failed too: nothing proves
+    /// the write failed, so it stays "not confirmed" until a read of that poll answers (#1343).
+    private var unansweredPolls: Set<String> = []
 
     init(session: AppSession) {
         self.session = session
@@ -408,10 +555,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         key = now
         histories = [:]
         blocks = [:]
+        requests = [:]
+        deciding = []
         refused = []
         rows = [:]
         rowsReadAt = nil
         heldAttachment = [:]
+        unansweredPolls = []
         ledger.invalidate()
         ledger = IMSendRecoveryLedger()
     }
@@ -451,6 +601,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             blocks[id] = (page.blocked, page.blockedByMe)
+            if page.carriesDMRequest { requests[id] = Self.request(page.dmRequest) }
             refused.remove(id)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
@@ -546,7 +697,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return U3ChatLiveSend(clientID: nil, result: .failed)
         }
         _ = ledger.begin(owner: String(identity.accountID), conversation: String(id), id: clientID)
-        return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
+        return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id), reason: sender.refusal)
     }
 
     func retry(clientID: String, text: String, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
@@ -573,7 +724,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         // The coordinator reads `api/im/send-receipt` first and posts the same client id again only on a miss.
         let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
         guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
-        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
+        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id), reason: sender.refusal)
     }
 
     private func settle(_ sender: MessageActionCoordinator, ok: Bool, clientID: String, conversationID id: Int) -> U3ChatLiveSendResult {
@@ -665,6 +816,118 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return outcome
     }
 
+    // MARK: review log (12-26)
+
+    var offersReviewLog: Bool {
+        guard let session, session.account != nil, session.regionalConfiguration?.apiConfiguration != nil else { return false }
+        return true
+    }
+
+    /// `GET api/audit/{taskId}/detail` (`IMReviewAuditDetail`), one read with the signed-in member's own token. Only the
+    /// server's code 200 with this very task is a record; 403 and 404 are not asked again (MP `isRetryableAuditError`).
+    func reviewLog(taskID: Int, chinese: Bool) async -> U3ChatLiveReviewRead {
+        sync()
+        guard taskID > 0, let session, session.account != nil, let token = session.token,
+              let configuration = session.regionalConfiguration?.apiConfiguration,
+              let request = try? IMReviewAuditDetail.request(baseURL: configuration.baseURL, taskID: String(taskID), token: token) else {
+            return .signedOut
+        }
+        let captured = accountKey
+        let answer: (Data, Int)
+        do {
+            answer = try await session.runtimeHTTPTransport.send(request)
+        } catch {
+            return still(captured) ? .failed(reason: nil, retry: true) : .signedOut
+        }
+        guard still(captured), session.token == token else { return .signedOut }
+        return Self.reviewRead(data: answer.0, status: answer.1, taskID: taskID, chinese: chinese)
+    }
+
+    private struct ReviewReply: Decodable {
+        struct Payload: Decodable {
+            struct Task: Decodable {
+                let id: Int64?
+                private enum CodingKeys: String, CodingKey { case id }
+                init(from decoder: Decoder) throws {
+                    let c = try decoder.container(keyedBy: CodingKeys.self)
+                    if let number = try? c.decode(Int64.self, forKey: .id) { id = number }
+                    else if let text = try? c.decode(String.self, forKey: .id) { id = Int64(text) }
+                    else { id = nil }
+                }
+            }
+            let task: Task?
+        }
+        let code: Int?
+        let msg: String?
+        let data: Payload?
+    }
+
+    static func reviewRead(data: Data, status: Int, taskID: Int, chinese: Bool) -> U3ChatLiveReviewRead {
+        if status == 401 { return .signedOut }
+        guard (200..<300).contains(status) else {
+            return .failed(reason: nil, retry: status != 403 && status != 404)
+        }
+        guard let reply = try? JSONDecoder().decode(ReviewReply.self, from: data), let code = reply.code else {
+            return .failed(reason: nil, retry: true)
+        }
+        if code == 401 { return .signedOut }
+        guard code == 200 else { return .failed(reason: reply.msg, retry: code != 403 && code != 404) }
+        // MP: a record of another task is not this card's record.
+        guard reply.data?.task?.id == Int64(taskID),
+              let record = try? IMReviewAuditDetail.record(json: data, locale: Locale(identifier: chinese ? "zh-Hans" : "en")) else {
+            return .failed(reason: nil, retry: false)
+        }
+        let status: String? = record.statusLabel.flatMap { $0 == IMReviewAuditDetail.unknown ? nil : $0 }
+        let steps: [U3ChatLiveReviewLog.Step] = record.timeline.map { step in
+            U3ChatLiveReviewLog.Step(time: step.time, label: step.label, reason: step.reason)
+        }
+        return .loaded(U3ChatLiveReviewLog(status: status, steps: steps))
+    }
+
+    // MARK: message requests (12-26)
+
+    static func request(_ value: MessagingDMRequest?) -> U3ChatLiveRequest {
+        guard let state = value?.state else { return U3ChatLiveRequest.none }
+        switch state {
+        case .incoming: return U3ChatLiveRequest.incoming
+        case .waiting: return U3ChatLiveRequest.waiting
+        case .none: return U3ChatLiveRequest.none
+        }
+    }
+
+    func request(conversationID id: Int) -> U3ChatLiveRequest? {
+        sync()
+        return requests[id]
+    }
+
+    /// 接受 / 拒绝 (`POST api/im/dm/request/accept|decline`), once per conversation while it runs. Only the server's
+    /// code 200 is done; the page reads the chat again for what it shows.
+    func decideRequest(accept: Bool, conversationID id: Int) async -> U3ChatLiveRequestAnswer {
+        sync()
+        guard id > 0, let session, session.account != nil else { return .signedOut }
+        guard !deciding.contains(id) else { return .unavailable }
+        deciding.insert(id)
+        defer { deciding.remove(id) }
+        let captured = accountKey
+        let answer: MessagingDMRequestAnswer = await session.messagingReader.decideDMRequest(conversationID: id, accept: accept)
+        guard still(captured) else { return .signedOut }
+        rowsReadAt = nil
+        switch answer {
+        case .done:
+            requests[id] = U3ChatLiveRequest.none
+            if !accept { forget(conversationID: id) }
+            return .done
+        case .refused(let code, let message):
+            // MP: a request that is gone or was decided elsewhere is read again (`IM_DM_REQUEST_NOT_FOUND`, `_FORBIDDEN`).
+            let changed: Bool = code == "IM_DM_REQUEST_NOT_FOUND" || code == "IM_DM_REQUEST_FORBIDDEN"
+            return .refused(reason: message, changed: changed)
+        case .notConfirmed:
+            return .notConfirmed
+        case .signedOut:
+            return .signedOut
+        }
+    }
+
     func hide(conversationID id: Int) async -> U3ChatLiveOutcome {
         sync()
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
@@ -678,6 +941,50 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     func forget(conversationID id: Int) {
         sync()
         refused.insert(id)
+    }
+
+    /// FN F-im row 22: the 我的举报 count of the system chat, through the existing unread reader (read grant only, never
+    /// a mark-read). nil when signed out or the account changed while it was read.
+    func reportUnread() async -> Int? {
+        guard let session, let owner = session.account?.id else { return nil }
+        // Decided 12-26: the badge counts the newest row per report, as the mini-program does (`report-notices.js`
+        // `reportNoticeRows`: governance rows, first row per reportId, then the unread ones). Same read as
+        // `CloudB3SessionBridge.reportUnread` (read grant only, never a mark-read).
+        guard let service = session.squareGovernance()?.service, service.readsEnabled else { return nil }
+        let access = session.squareGovernanceAccess()
+        guard let token = access.token, AuthRequestBuilder.isValidToken(token) else { return nil }
+        let rows: [SquareGovernanceNotification]
+        do {
+            rows = try await service.notifications(token: token) {
+                guard session.account?.id == owner else { throw SquareGovernanceFailure.signedOut }
+            }
+        } catch {
+            return nil
+        }
+        guard session.account?.id == owner else { return nil }
+        return Self.newestReportUnread(rows)
+    }
+
+    /// Unread rows among the newest governance row of each report (`payload_json.reportId`, action `REPORT_*`).
+    static func newestReportUnread(_ rows: [SquareGovernanceNotification]) -> Int {
+        var seen: Set<Int> = []
+        var unread = 0
+        for row in rows {
+            guard row.raw["notification_type"].string?.trimmingCharacters(in: .whitespacesAndNewlines) == "SYSTEM_GOVERNANCE",
+                  row.action.hasPrefix("REPORT_") else { continue }
+            let report: Int? = row.payload["reportId"].int ?? row.payload["reportId"].string.flatMap { Int($0) }
+            guard let report, report > 0, !seen.contains(report) else { continue }
+            seen.insert(report)
+            if row.unread { unread += 1 }
+        }
+        return unread
+    }
+
+    /// FN F-im row 49: the notice click as the mini-program counts it (`_openCardTarget`), through the reader's own
+    /// best-effort request; its answer is never shown.
+    func noticeOpened(broadcastID id: Int) async {
+        guard let session, session.account != nil, id > 0 else { return }
+        await session.messagingReader.reportBroadcastClick(id: id)
     }
 
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
@@ -714,7 +1021,20 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let captured = accountKey
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: false, messageID: messageID, conversationID: id)
         return Self.poll(owner, messageID: messageID, accountID: accountID)
+    }
+
+    /// After a poll read: a vote or end without an answer whose read failed as well stays unanswered; any read that
+    /// answered (the poll's owner decides from the server's poll) ends that.
+    private func notePollRead(_ owner: GroupPollCoordinator, unanswered: Bool, messageID: Int, conversationID id: Int) {
+        let pollKey: String = "\(id):\(messageID)"
+        switch owner.visiblePhase {
+        case .failed, .loading:
+            if unanswered { unansweredPolls.insert(pollKey) }
+        default:
+            unansweredPolls.remove(pollKey)
+        }
     }
 
     func vote(optionID: Int, messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
@@ -726,7 +1046,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
         let acknowledged = owner.visiblePhase == .acknowledged
+        let unanswered: Bool = owner.visiblePhase == .unknown
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: unanswered, messageID: messageID, conversationID: id)
         // Refused because an earlier vote of this person did arrive: the card shows the vote the server has.
         guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || poll.myOptionID != nil else { return nil }
         return poll
@@ -741,7 +1064,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard still(captured) else { return nil }
         let acknowledged = owner.visiblePhase == .acknowledged
+        let unanswered: Bool = owner.visiblePhase == .unknown
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return nil }
+        notePollRead(owner, unanswered: unanswered, messageID: messageID, conversationID: id)
         // Refused because an earlier end did arrive: the card shows the poll ended.
         guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || !poll.open else { return nil }
         return poll
@@ -793,6 +1119,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         }
     }
 
+    /// A vote or end whose answer was lost: after the read the poll's owner still holds it as unknown (nothing on the
+    /// server shows it, and nothing proves it failed).
+    func pollNotConfirmed(messageID: Int, conversationID id: Int) -> Bool {
+        sync()
+        guard let owner = pollOwner(messageID: messageID, conversationID: id) else { return false }
+        return owner.visiblePhase == .unknown || unansweredPolls.contains("\(id):\(messageID)")
+    }
+
     /// The server's sentence for the last refused create of this chat, to show once in the form.
     func pollRefusal(conversationID id: Int) -> String? {
         sync()
@@ -827,6 +1161,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     }
 
     func pickPicture(conversationID id: Int) async -> U3ChatLivePick {
+        // The row that asks for a picture stands in a menu that is still closing: the picker opens after it (QA-575).
+        await CheinSystemPopupGate.closed()
         sync()
         guard let session, let upload = session.imImageUploadCoordinator(for: id), upload.isCurrent, upload.isConfigured else { return .unavailable }
         // A picture still uploading (the chat was closed and opened again) is left alone: clear() would turn it into
@@ -974,7 +1310,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if message.card?.kind == .route { owner.finishRouteResult() }
             owner.finishStaticLocationResult()
             return U3ChatLiveSend(clientID: clientID, result: .sent(Self.message(message, accountID: accountID)))
-        case .rejected: return U3ChatLiveSend(clientID: clientID, result: .failed)
+        case .rejected: return U3ChatLiveSend(clientID: clientID, result: .failed, reason: owner.refusal)
         case .closed: return U3ChatLiveSend(clientID: clientID, result: .closed)
         default:
             // Submitting, unknown or anything else: no answer means not confirmed.
@@ -1118,7 +1454,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .blocked, .unknown: body = .withheld
         case .normal:
             switch message.type {
-            case 1: body = .text(message.content ?? "")
+            case 1: body = notice(message).map { .card($0) } ?? .text(message.content ?? "")
             case 2: body = .picture
             case 3: body = message.card.map { .card(card($0, message: message)) } ?? .unsupported
             case 4: body = message.pollReference != nil ? .poll(question: message.content ?? "") : .unsupported
@@ -1133,6 +1469,28 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveMessage(id: message.id, sender: sender, body: body, sentAt: at)
     }
 
+    /// Rows 1 and 2 of server-notices-1226: a system text that names its event (`extraJson` `ACTIVITY_CANCELLED`, or
+    /// `CLUB_CAMPAIGN` with `activityId`) is the approved card row, first line as its title (MP `activityNotice`), and its
+    /// 查看详情 opens the ticket wallet or the event. Any other text stays a notice row.
+    static func notice(_ message: MessagingMessage) -> U3ChatLiveCard? {
+        guard let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 1, extraJSON: message.extraJSON),
+              let target = liveTarget(open) else { return nil }
+        let lines: [String] = (message.content ?? "").components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let title: String = lines.first ?? "活动通知"
+        let rest: String = lines.dropFirst().joined(separator: " ")
+        return U3ChatLiveCard(kind: .other, title: title, lines: rest.isEmpty ? [] : [rest], topicID: nil, target: target)
+    }
+
+    private static func liveTarget(_ open: IMSystemCardTarget.LiveOpen) -> U3ChatLiveTarget? {
+        switch open {
+        case .activity(let id): return .activity(id)
+        case .topic(let id): return .topic(id)
+        case .post(let id): return .post(id)
+        case .ticketWallet: return .ticketWallet
+        }
+    }
+
     private static func card(_ card: MessagingCard, message: MessagingMessage) -> U3ChatLiveCard {
         switch card.kind {
         case .location:
@@ -1143,12 +1501,23 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let projection = IMRouteCardProjection.read(message)
             var lines: [String] = []
             if let km = projection?.totalMileage, km > 0 { lines.append(String(format: "%.1f km", km)) }
-            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: card.topicID,
+            // Row 9 of server-notices-1226: the server keeps `topicId` on a route it no longer shows ("路线已不可用",
+            // ImServiceImpl.projectRouteMessage). Without the current projection the card opens nothing.
+            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: projection?.topicID,
                                   cover: IMRemoteAvatar<EmptyView>.url(projection?.imageURL), stops: projection?.locationCount)
         case .signup:
-            return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID)
+            return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID, broadcastID: card.broadcastID)
         case .generic:
-            return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil)
+            // Rows 6 and 10: a review result or organizer notice opens the post, theme or event its `result` names.
+            let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
+            // Row 7: what to do next and the task number the follow-up sentence asks for.
+            let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
+            // 12-26 requests: 查看生成时记录 reads the task's current record, except on the cards to the reported side, whom the
+            // server answers 403 (MP audit-detail.js `NO_DETAIL_CARD_TITLES`).
+            let reviewTask: Int? = IMReviewAuditDetail.hidesDetail(cardTitle: card.title) ? nil : task
+            return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
+                                  target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task,
+                                  broadcastID: card.broadcastID, reviewTask: reviewTask)
         }
     }
 

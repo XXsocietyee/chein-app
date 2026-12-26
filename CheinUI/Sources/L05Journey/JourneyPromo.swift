@@ -10,6 +10,8 @@ struct JourneyPromoPage: View {
     @State private var summary: L05JourneyPromoLive?
     /// The invitation a live 有效 row shares: its title and its own link. Nil: the prototype share.
     @State private var sharing: (title: CheinCopy, link: String)?
+    /// Counts the reads: only the newest one draws (an answer for the account before may still arrive).
+    @State private var reads = 0
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
@@ -39,12 +41,21 @@ struct JourneyPromoPage: View {
         }
         .l05Toast($toast)
         .task { await load() }
+        .onChange(of: accountEpoch) { _, _ in
+            Task { await load() }
+        }
     }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
 
     /// Pull to refresh: the shown summary stays while reading; a failed read keeps it and says so once.
     private func refresh() async {
         guard let data = L05JourneyLive.data, data.l05IsSignedIn else { return }
-        switch await data.l05Promo() {
+        reads += 1
+        let read = reads
+        let answer = await data.l05Promo()
+        guard read == reads, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             summary = value
             state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
@@ -66,24 +77,42 @@ struct JourneyPromoPage: View {
     /// Live: `affiliate/summary`. Signed out or 401 → `signed-out`; links alone still read 暂无可核实记录 (MP `hasRecords`).
     private func load() async {
         guard let data = L05JourneyLive.data else { return }
+        reads += 1
+        let read = reads
+        // Before the sign-in: nobody signs in for a page that cannot be read here.
+        guard !L05JourneyLive.runsClosed else {
+            summary = nil
+            state = "unavailable"
+            return
+        }
         guard data.l05IsSignedIn else {
+            summary = nil
             state = "signed-out"
             return
         }
         state = "loading"
-        switch await data.l05Promo() {
+        let answer = await data.l05Promo()
+        // Left the page while reading: it reads again when it comes back.
+        guard read == reads, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let value):
             summary = value
             state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
         case .empty:
             state = "empty"
         case .failed(let message):
-            // journey-promo has no `no-permission` state: show the error box instead of a blank page.
-            let failed: String = L05JourneyLive.failedState(message)
-            state = failed == "no-permission" ? "error" : failed
+            state = Self.failedState(message)
         case .loading:
             state = "loading"
         }
+    }
+
+    /// journey-promo has no `no-permission` state: the error box instead of a blank page. A build without the read has
+    /// no retry.
+    static func failedState(_ message: String) -> String {
+        if message == L05JourneyLive.unavailable { return "unavailable" }
+        let failed: String = L05JourneyLive.failedState(message)
+        return failed == "no-permission" ? "error" : failed
     }
 
     private func retry() {
@@ -226,6 +255,8 @@ struct JourneyPromoPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                 l05.back()
             }
+        case "unavailable":
+            L05Unavailable()
         case "empty":
             L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
         default:

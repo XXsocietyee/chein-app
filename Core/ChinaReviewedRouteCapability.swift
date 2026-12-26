@@ -1195,7 +1195,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
-        "/api/club/badge/original-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/badge/original-receipt": .liveInProduction, // chengyin master 11606cb8 (server #985) ApiClubController @PostMapping("/badge/original-receipt"); was .missing. An older server answers without it: the badge page keeps the result as unconfirmed
         "/api/club/become-leader": .liveInProduction,
         "/api/club/calendar/sessions": .liveInProduction,
         "/api/club/channels": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130

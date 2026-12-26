@@ -7,6 +7,12 @@ import SwiftUI
     let load: () async -> PlayScoreScreen?
     var disputeDestination: (() -> AnyView)? = nil
     @State private var phase: Phase = .loading
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// One ranking row; under each other at accessibility sizes.
+    private var boardLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+    }
     private enum Phase: Equatable { case loading, ready(PlayScoreScreen), failed }
 
     var body: some View {
@@ -78,12 +84,12 @@ import SwiftUI
         if !screen.board.isEmpty {
             Section("playScore.board") {
                 ForEach(screen.board) { row in
-                    HStack(spacing: CYSpacing.md) {
+                    boardLayout {
                         Text(verbatim: String(row.rank)).monospacedDigit().frame(minWidth: 24, alignment: .leading)
                             .foregroundStyle(row.rank == 1 ? CYColor.brand : CYColor.textSecondary)
                         Text(LocalizedStringKey(row.mine ? "playScore.you" : "playScore.companion"))
                             .fontWeight(row.mine ? .semibold : .regular)
-                        Spacer(minLength: CYSpacing.sm)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
                         if let time = row.time { Text(verbatim: time).cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit() }
                         Text(verbatim: row.score).monospacedDigit()
                     }

@@ -498,6 +498,20 @@ public enum L17TemplateCopyResult: Sendable, Equatable {
     case unconfirmed
 }
 
+/// The answer to 用这个模板 (`L17TopicsData.l17UseTheme`).
+public enum L17ThemeUseResult: Sendable, Equatable {
+    /// The server made the draft (`data.topicId`), or this is the draft an earlier tap made.
+    case copied(topicID: Int)
+    /// Signed out: nothing was sent.
+    case signIn
+    /// The server refused; nothing was made. Its own sentence when it sent one.
+    case refused(message: String?)
+    /// Sent without a known answer (timeout, lost connection, 5xx, unreadable answer): a draft may exist.
+    case unconfirmed
+    /// The same copy is still on its way: nothing more was sent.
+    case busy
+}
+
 /// Public topic template detail (`PublicTopicTemplateDetail`).
 public struct L17LiveThemeDetail: Sendable {
     public let theme: L17LiveTheme
@@ -546,6 +560,11 @@ public struct L17LiveThemeDetail: Sendable {
     func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult
     /// Public topic template detail.
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail>
+    /// 用这个模板 can reach the server in this build (`api/template/topic-template/use`).
+    var l17ThemeUseOpen: Bool { get }
+    /// 用这个模板: the server copies the theme into a draft of this account. One copy per intent: a second call while
+    /// one runs answers `.busy`, after a lost answer it asks again for the same copy, after a copy it hands that draft back.
+    func l17UseTheme(id: Int) async -> L17ThemeUseResult
     /// The app's free self-play sign-up for a topic `l17Topic` read; nil while it can't open (signed out, not
     /// free, not approved). It owns its navigation, so the lane presents it as a sheet.
     func l17SelfPlayPage(topicID: Int) -> AnyView?
@@ -578,6 +597,9 @@ public extension L17TopicsData {
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
     func l17SelfPlayOpens(topicID: Int) -> Bool { false }
+    /// Conformers without the copy draw no 用这个模板 on a live theme.
+    var l17ThemeUseOpen: Bool { false }
+    func l17UseTheme(id: Int) async -> L17ThemeUseResult { .unconfirmed }
 }
 
 // MARK: - Lane-side cache
@@ -945,16 +967,23 @@ enum L17LiveCache {
     }
 
     /// Shelf games keep the curated shelf order, group, symbol and copy; the server decides which are listed
-    /// and supplies the use count and duration.
+    /// and supplies the use count and duration. Server-only games follow them under their live id (`live-12`), as
+    /// server-only themes do, so a listed game is never hidden and a list of new games never reads as empty.
     static func shelf(_ live: [L17LiveGame], samples: [L17Game]) -> [L17Game] {
         var rows: [L17Game] = []
+        var used: Set<Int> = []
         for sample in samples {
             guard let match = live.first(where: { $0.title == sample.title.zh }) else { continue }
+            used.insert(match.id)
             L17LiveCache.gameServerIDs[sample.id] = match.id
             var game = sample
             game.uses = match.uses
             if match.minutes > 0 { game.minutes = match.minutes }
             rows.append(game)
+        }
+        for match in live where !used.contains(match.id) && match.id > 0 {
+            used.insert(match.id)
+            rows.append(game(match, samples: []))
         }
         return rows
     }

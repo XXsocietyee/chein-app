@@ -16,11 +16,14 @@ import L05Journey
     /// One source per session: its request store remembers an invitation or hand-over whose answer is still
     /// unknown, so the next tap asks again with the same request id instead of sending a new one.
     @ObservationIgnored private var source: JourneyLoopSource?
+    /// The account whose requests `source` remembers; another account gets a source of its own.
+    @ObservationIgnored private var sourceAccount: Int?
     /// The account the page was opened for; `NativeSessionLinkIntake` updates it (`accountChanged`).
     private(set) var l05SeatsAccount: String?
 
     init(session: AppSession) {
         self.session = session
+        sourceAccount = session.account?.id
         l05SeatsAccount = L05JourneyInviteLive.owner(session)
     }
 
@@ -31,13 +34,26 @@ import L05Journey
         return made
     }
 
+    /// The same person back after an expired sign-in keeps the requests whose answer is unknown; another account never
+    /// sends or sees them (a hand-over's key holds a companion's name and phone).
+    private func keepRequests(for account: Int?) {
+        guard let account else { return }
+        if let last = sourceAccount, last != account { source = nil }
+        sourceAccount = account
+    }
+
     /// The lobby can open in this build (a journey source exists), as the old order detail's `journeySeats != nil`.
     var opens: Bool { session != nil && journeySource() != nil }
 
     func l05Lobby(registrationID: String) -> (any L05SeatsLobby)? {
         guard l05SeatsPlainID(registrationID), let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
-        let model = PlayerJourneySeatsModel(registrationID: registrationID, source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneySeatsModel(registrationID: registrationID, source: source, token: { [weak session] in session?.token },
+                                            onSignInExpired: { [weak session] credential in
+            // The app's own expiry, as journey-landing does it: the page shows 登录后进入开局大厅.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         return L05SeatsLobbyLive(model: model)
     }
 
@@ -54,6 +70,8 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes: the open page closes its hand-over form and reads again.
     static func accountChanged(_ session: AppSession) {
         guard let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive else { return }
+        // First: the open page makes its new lobby as soon as the account below changes.
+        seats.keepRequests(for: session.account?.id)
         seats.l05SeatsAccount = L05JourneyInviteLive.owner(session)
     }
 }
@@ -68,6 +86,9 @@ import L05Journey
 /// `model.writing` (`@Observable`), so the page redraws whenever the model changes.
 @MainActor final class L05SeatsLobbyLive: L05SeatsLobby {
     private let model: PlayerJourneySeatsModel
+    /// The seat whose hand-over got no clear answer. A read since then may show it as given away: 查询结果 must still
+    /// ask the server, not answer 转赠失败 by itself.
+    private var unclearSeat: Int?
 
     init(model: PlayerJourneySeatsModel) {
         self.model = model
@@ -104,11 +125,18 @@ import L05Journey
     }
 
     func l05Transfer(seat: Int, name: String, phone: String) async -> L05SeatTransferResult {
-        guard let transfer = model.transferSeat, model.phase.l05Content?.transferable.contains(seat) == true else { return .failed(nil) }
+        guard let transfer = model.transferSeat,
+              unclearSeat == seat || model.phase.l05Content?.transferable.contains(seat) == true else { return .failed(nil) }
         switch await transfer(seat, name, phone) {
-        case .sent: return .sent
-        case .unconfirmed: return .unconfirmed
-        case .failed(let message): return .failed(message)
+        case .sent:
+            unclearSeat = nil
+            return .sent
+        case .unconfirmed:
+            unclearSeat = seat
+            return .unconfirmed
+        case .failed(let message):
+            unclearSeat = nil
+            return .failed(message)
         }
     }
 

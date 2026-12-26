@@ -775,7 +775,7 @@ struct DirectorScreen: View {
 
     private var previewCount: CheinCopy {
         guard let receivers else { return CheinCopy(zh: "未选择", en: "None") }
-        return CheinCopy(zh: "\(receivers.people) 人 · \(receivers.teams) 队", en: "\(receivers.people) people · \(receivers.teams) teams")
+        return CheinCopy(zh: "\(receivers.people) 人 · \(receivers.teams) 队", en: "\(cheinCount(receivers.people, "person", "people")) · \(cheinCount(receivers.teams, "team", "teams"))")
     }
 
     // MARK: - Actions
@@ -869,7 +869,7 @@ struct DirectorScreen: View {
         sheet = nil
         // Previews only: the button is hidden in Release and live sessions (the broadcast reaches nobody).
         guard CheinData.samplesAllowed else { return }
-        office.report(CheinCopy(zh: "已发送给 \(receivers.people) 人", en: "Sent to \(receivers.people) people"), .success)
+        office.report(CheinCopy(zh: "已发送给 \(receivers.people) 人", en: "Sent to \(cheinCount(receivers.people, "person", "people"))"), .success)
     }
 }
 

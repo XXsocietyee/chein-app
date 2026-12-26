@@ -407,24 +407,18 @@ struct L02Square: View {
     private func loadLive(first: Bool) async {
         guard let data = L02SocialLive.data else { return }
         if first { mode = "loading" }
+        let frame: UUID? = session.stack.last?.token
         let result: CheinLoad<L02LiveSquarePost> = await data.squarePost(id: params["id"])
+        // The player may have gone back or opened another page meanwhile: that page is never replaced.
+        guard !Task.isCancelled, session.stack.last?.token == frame else { return }
         switch result {
         case .loaded(let post):
-            livePost = post
-            liked = post.liked
-            likeCount = post.likes
-            commentCount = post.commentTotal
-            commentsFailed = post.commentsFailed
-            commentAuthors = Dictionary(post.comments.compactMap { item in item.authorID.map { (item.id, $0) } },
-                                        uniquingKeysWith: { first, _ in first })
-            comments = post.comments.map { item in
-                L02Comment(id: item.id, who: CheinCopy(zh: item.author, en: item.author), when: CheinCopy(zh: item.when, en: item.when),
-                           text: item.removed ? CheinCopy(zh: "该评论已删除", en: "This comment has been deleted") : CheinCopy(zh: item.text, en: item.text),
-                           likes: item.likes, liked: item.liked, followed: item.mine, mine: item.mine, removed: item.removed)
-            }
-            // Owner edit / delete have no live write here yet, so a live post always opens as a reader.
-            withAnimation(CheinMotion.push) { mode = "normal" }
-            if !first { buzz(.success) }
+            // u3-allin2-1226: a live post belongs on post-detail (L06), which reads and writes the real post (like,
+            // comment, reply, report, block, owner edit and delete). This page only finds it and hands it over, so no
+            // live action of the sample thread is reachable.
+            var next: [String: String] = ["id": post.id]
+            if post.legacy { next["generation"] = "legacy" }
+            session.replaceFrame("post-detail", params: next)
         case .empty:
             withAnimation(CheinMotion.push) { mode = "gone" }
         case .failed:
@@ -451,19 +445,12 @@ struct L02Square: View {
     private func writeFailure(_ result: L02LiveWrite) -> CheinCopy {
         switch result {
         case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
-        case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
+        case .failed(let message) where !message.isEmpty:
+            // u3-allin-1226: only a short Chinese reason of the server, on the Chinese page; English gets our line.
+            return L02Reason.copy(message, else: CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
         case .unknown: return CheinCopy(zh: "结果待确认，请稍后刷新", en: "Not confirmed yet. Refresh later.")
         default: return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
-    }
-
-    /// Live posts: actions without a live write say so instead of pretending to succeed.
-    @discardableResult
-    private func notLiveYet() -> Bool {
-        guard livePost != nil else { return false }
-        buzz(.warning)
-        say(CheinCopy(zh: "这个操作暂时还不能用", en: "This action isn't available yet"))
-        return true
     }
 
     // MARK: Thread
@@ -509,7 +496,9 @@ struct L02Square: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: L02SQMetric.gap) {
-                    if !own { followPill }
+                    // u3-allin-1226: following is not in 1.0 and has no live write; a live post shows no 关注 (the
+                    // person menu already drops it), so no tap ends in 这个操作暂时还不能用.
+                    if !own && livePost == nil { followPill }
                     L02SQGlassButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions").text(lang)) {
                         openPop(.postMenu)
                     }
@@ -523,7 +512,6 @@ struct L02Square: View {
 
     private var followPill: some View {
         Button {
-            if notLiveYet() { return }
             withAnimation(CheinMotion.pop) { followed.toggle() }
             buzz(.selection)
             say(followed ? L02Copy.following : L02Copy.unfollowed)
@@ -677,7 +665,6 @@ struct L02Square: View {
                 bursts: true,
                 haptic: .light
             ) {
-                if notLiveYet() { return }
                 withAnimation(CheinMotion.pop) { saved.toggle() }
                 say(saved ? CheinCopy(zh: "已收藏，可在「我的收藏」查看", en: "Saved; find it in My Saved") : CheinCopy(zh: "已取消收藏", en: "Removed from saved"))
             }
@@ -797,7 +784,7 @@ struct L02Square: View {
         .buttonStyle(L02PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
         .overlay {
-            if !item.mine && !item.followed && !item.removed {
+            if !item.mine && !item.followed && !item.removed && livePost == nil {
                 followBadge(item)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
@@ -809,7 +796,6 @@ struct L02Square: View {
         let badge = L02SQMetric.badge
         let shift = CheinHit.minimum - badge
         return Button {
-            if notLiveYet() { return }
             if let at = index(of: item.id) {
                 withAnimation(CheinMotion.pop) { comments[at].followed = true }
             }
@@ -848,7 +834,6 @@ struct L02Square: View {
                 isOn: item.liked,
                 haptic: .light
             ) {
-                if notLiveYet() { return }
                 if let at = index(of: item.id) {
                     withAnimation(CheinMotion.pop) { comments[at].liked.toggle() }
                 }
@@ -1152,7 +1137,8 @@ struct L02Square: View {
         if livePost != nil {
             guard let target = reportTarget, let picked = reason, let safety = CheinSafety.data else {
                 reportBusy = false
-                notLiveYet()
+                buzz(.warning)
+                say(writeFailure(.failed(message: "")))
                 return
             }
             Task { @MainActor in
@@ -1195,7 +1181,11 @@ struct L02Square: View {
             return
         }
         guard let id = livePost?.authorID, let safety = CheinSafety.data else {
-            if livePost != nil { notLiveYet(); return }
+            if livePost != nil {
+                buzz(.warning)
+                say(writeFailure(.failed(message: "")))
+                return
+            }
             buzz(.warning)
             say(CheinCopy(zh: "已拉黑 \(author.zh)", en: "Blocked \(author.en)"))
             return
@@ -1248,7 +1238,6 @@ struct L02Square: View {
             say(CheinCopy(zh: "先写点什么吧", en: "Write something first"))
             return
         }
-        if notLiveYet() { return }
         replyBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
@@ -1361,7 +1350,6 @@ struct L02Square: View {
             say(CheinCopy(zh: "先写点什么吧", en: "Write something first"))
             return
         }
-        if notLiveYet() { return }
         editBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
@@ -1417,7 +1405,6 @@ struct L02Square: View {
                 danger: true,
                 onConfirm: {
                     closePop()
-                    if notLiveYet() { return }
                     if let at = index(of: id) {
                         withAnimation(CheinMotion.push) {
                             comments[at].removed = true
@@ -1501,7 +1488,6 @@ struct L02Square: View {
             }),
             (L02Copy.follow.text(lang), false, {
                 closePop()
-                if notLiveYet() { return }
                 withAnimation(CheinMotion.pop) { followed = true }
                 buzz(.selection)
                 say(CheinCopy(zh: "已关注 \(author.zh)", en: "Following \(author.en)"))
@@ -1796,12 +1782,18 @@ private struct L02SQAvatar: View {
     let size: CGFloat
     var mine = false
 
-    /// social.js: every author, commenter and `me` uses `assets/avatar.jpg`.
+    /// social.js: every author, commenter and `me` uses `assets/avatar.jpg`. all-in 6 reasons (QA-550): that sample face
+    /// only where samples are allowed; a live build draws the letter of the name, as the saved list's live cards do
+    /// (the live post itself opens on post-detail, which draws the account's own picture).
     var body: some View {
-        CheinPicture(L02Pic.avatar)
-            .frame(width: size, height: size)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        if CheinData.samplesAllowed {
+            CheinPicture(L02Pic.avatar)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            L02SNFace(name: name, url: nil, size: size)
+        }
     }
 }
 

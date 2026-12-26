@@ -328,9 +328,17 @@ struct U3ChannelLivePage: View {
         }
         guard entering == nil else { return }
         entering = club.id
+        // LATE L01-2: where the player is now. A late answer opens the chat only on this same page, never over the
+        // tab or page the player moved to while it was asked.
+        let root: String = session.rootID
+        let depth: [String] = session.stack
         Task { @MainActor in
             let id = await store.clubChat(club.id)
             entering = nil
+            guard session.rootID == root, session.stack == depth else {
+                if id != nil { await store.load(force: true) }
+                return
+            }
             guard let id else {
                 session.toast(Self.chatNotOpened)
                 return
@@ -523,8 +531,11 @@ struct U3ChannelLivePage: View {
 
     private func readAll(_ list: [U3ChannelLiveChat], done: CheinCopy = CheinCopy(zh: "已全部标为已读", en: "All marked as read")) {
         run(done) {
-            var all = true
-            for chat in list where chat.unread > 0 { all = await store.markRead(chat.id) && all }
+            var all: U3ChannelLiveWrite = .done
+            for chat in list where chat.unread > 0 {
+                let one: U3ChannelLiveWrite = await store.markReadOutcome(chat.id)
+                all = .worst(all, one)
+            }
             return all
         }
     }
@@ -533,8 +544,11 @@ struct U3ChannelLivePage: View {
 
     private func mute(_ list: [U3ChannelLiveChat], _ muted: Bool) {
         run(muted ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已关闭免打扰", en: "Do Not Disturb turned off")) {
-            var all = true
-            for chat in list { all = await store.setMuted(muted, chat.id) && all }
+            var all: U3ChannelLiveWrite = .done
+            for chat in list {
+                let one: U3ChannelLiveWrite = await store.setMutedOutcome(muted, chat.id)
+                all = .worst(all, one)
+            }
             return all
         }
     }
@@ -545,17 +559,23 @@ struct U3ChannelLivePage: View {
             message: CheinCopy(zh: "有新消息时会再次出现。", en: "It'll come back when there's a new message."),
             confirm: CheinCopy(zh: "删除", en: "Delete"),
             destructive: true,
-            action: { run(CheinCopy(zh: "已删除", en: "Deleted")) { await store.remove(chat.id) } }
+            action: { run(CheinCopy(zh: "已删除", en: "Deleted")) { await store.removeOutcome(chat.id) } }
         ))
     }
 
-    /// The result is said after the server's answer; the row itself changes at once.
-    private func run(_ done: CheinCopy, _ work: @escaping @MainActor () async -> Bool) {
+    /// The result is said after the server's answer; the row itself changes at once. No answer is said as not confirmed.
+    private func run(_ done: CheinCopy, _ work: @escaping @MainActor () async -> U3ChannelLiveWrite) {
         Task { @MainActor in
-            let ok = await work()
-            session.toast(ok ? done : CheinCopy(zh: "操作失败，请重试", en: "That didn’t work. Try again."))
+            switch await work() {
+            case .done: session.toast(done)
+            case .refused: session.toast(CheinCopy(zh: "操作失败，请重试", en: "That didn’t work. Try again."))
+            case .unconfirmed: session.toast(Self.unconfirmed)
+            case .gone: break
+            }
         }
     }
+
+    static let unconfirmed = CheinCopy(zh: "尚未确认，下拉刷新查看", en: "Not confirmed yet. Pull to refresh.")
 
     private func present(_ next: L01ChanLift) {
         guard !next.items.isEmpty else { return }

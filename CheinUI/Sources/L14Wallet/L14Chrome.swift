@@ -25,6 +25,7 @@ struct L14LargeTitle: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, compact ? 0 : CheinRadius.xs)
@@ -330,6 +331,8 @@ struct L14Banner: View {
                 .font(.chein(.body))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(ink)
+                // Decoration: the message says it.
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: compact ? 4 : CheinRadius.xs) {
                 Text(title)
                     .font(.chein(compact ? .footnote : .subhead, weight: compact ? .regular : .semibold))

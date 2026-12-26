@@ -2763,7 +2763,11 @@ struct ClubDetailPage: View {
             } else if let liveData, let live {
                 withAnimation(CheinMotion.press) { joinPhase = 1 }
                 Task { @MainActor in
-                    let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    // As 退出: a join without a readable answer is checked by a club read, so a landed join is not
+                    // offered again as 加入 (a second tap would be answered as a refusal).
+                    if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                       L08WriteCheck.landed(.join, fresh: fresh) { result = .done }
                     guard result == .done else {
                         withAnimation(CheinMotion.push) { joinPhase = 0 }
                         sayWrite(result)
@@ -2984,7 +2988,7 @@ struct ClubDetailPage: View {
                         }
                     }
                     if full || p.members || p.roles {
-                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people").text(lang)) {
+                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))").text(lang)) {
                             goAfterSheet("club-members", state: "manage", params: ["id": club.id])
                         }
                     }
@@ -3188,7 +3192,7 @@ struct ClubDetailPage: View {
         ]
         if fullManager || p.members || p.roles {
             rows.append(L08ChannelAdminRow(id: "members", title: CheinCopy(zh: "成员管理", en: "Member management"),
-                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people"), symbol: "person.2") {
+                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))"), symbol: "person.2") {
                 go("club-members", state: "manage", params: ["id": club.id])
             })
         }
@@ -3621,7 +3625,7 @@ struct ClubDetailPage: View {
             }
             L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
             L08Text(
-                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(memberCount) members"),
+                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(cheinCount(memberCount, "member", "members"))"),
                 style: .subhead,
                 color: ink
             )
@@ -4021,7 +4025,10 @@ struct ClubDetailPage: View {
             guard busyKey == nil else { return }
             busyKey = "apply"
             Task { @MainActor in
-                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                // As 退出: an application without a readable answer is checked by a club read (pending = it landed).
+                if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                   L08WriteCheck.landed(.apply, fresh: fresh) { result = .done }
                 busyKey = nil
                 if result == .done { finishApply() } else { sayWrite(result) }
             }

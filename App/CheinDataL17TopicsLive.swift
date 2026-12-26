@@ -25,6 +25,9 @@ import L17Topics
     private weak var session: AppSession?
     /// Topic details `l17Topic` read, by id; the self-play page starts from the same detail.
     private var details: [Int: TopicDetail] = [:]
+    /// 用这个模板, by account and theme: the model keeps the request id of an unanswered copy and the draft of a made one,
+    /// so leaving the page and tapping again never makes a second copy.
+    private var themeUses: [String: TopicTemplateUseModel] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -278,7 +281,9 @@ extension L17TopicsLive {
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
-        case .done: return .done
+        case .done:
+            if case .delete(let kind, let id) = action, kind == MyProjectBiz.topic.rawValue { forgetThemeUses(ofDraft: id) }
+            return .done
         case .failed(let message): return .failed(message: message)
         case .unavailable: return .unavailable
         }
@@ -331,7 +336,9 @@ extension L17TopicsLive {
 
     func l17SelfPlayPage(topicID: Int) -> AnyView? {
         guard let session, let detail = details[topicID], session.topicSelfPlayFlow(topic: detail) != nil else { return nil }
-        return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
+        // waysin-1226: a 带票分享 link's club source goes into the order body, as on the old theme page.
+        let source: TopicClubShareLink? = TopicTicketSourceHandoff.shared.source(topicID: topicID, accountID: session.account?.id)
+        return AnyView(SessionTopicSelfPlayView(session: session, topic: detail, ticketSource: source))
     }
 
     /// Signed in: the same check `l17SelfPlayPage` makes, without building the page (the flow it creates is retained per
@@ -372,14 +379,26 @@ extension L17TopicsLive {
         do {
             let read: DiscoveryPlayTemplateRead = try await session.discoveryPlayTemplateRead(id: id)
             return .loaded(L17TopicsLiveFormat.game(read.template, rating: read.extras?.rating))
+        } catch let refusal as DiscoveryTemplateUnavailable where !refusal.retryable {
+            // The server's own answer: taken down, deleted or never there. The page's 链接已失效, not a 重试 that fails again.
+            return .empty
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
     }
 
     /// 复制为新模板: the copy 仅为本站另存副本 makes (`author-myinfo`, then `POST api/template/draft`), personal scope.
+    /// The source read rides the composition transport (play grant); the draft goes only through the 创建玩法 sender
+    /// (`makeL18TemplateWriteSend`), the one Release gate that admits `api/template/draft`. Without it nothing is sent.
     func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult {
-        guard let session, session.isSignedIn, let client = session.playerCapabilityClient() else { return .sourceUnavailable }
+        guard let session, session.isSignedIn, let context = session.currentRuntimeDependencyContext,
+              let approval = session.composition.templateAuthoringOriginalSubmitApproval(context),
+              let draftSend = session.compositionTransport.makeL18TemplateWriteSend(context: context, approval: approval,
+                  path: TemplateAdoptionService.templateDraftPath,
+                  currentRuntime: { [weak session] in session?.currentRuntimeDependencyContext }) else { return .sourceUnavailable }
+        let transport = L17TemplateCopyTransport(reads: session.compositionTransport, draftPath: TemplateAdoptionService.templateDraftPath,
+                                                 draftSend: draftSend)
+        let client = PlayerCapabilityClient(context: context, transport: transport)
         return await L17TemplateCopy.run { try await TemplateAdoptionService(client: client).copyForNode(sourceID: id, scope: "") }
     }
 
@@ -390,8 +409,52 @@ extension L17TopicsLive {
         do {
             let detail: PublicTopicTemplateDetail = try await session.discoveryTopicTemplateDetail(id: id)
             return .loaded(L17TopicsLiveFormat.theme(detail))
+        } catch let refusal as DiscoveryTemplateUnavailable where !refusal.retryable {
+            // Taken down, deleted or never there (the server said so): the page's missing state, not 重试.
+            return .empty
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+}
+
+extension L17TopicsLive {
+    // MARK: 用这个模板 (mini-program topic-use-flow.js; the same writer as `TopicTemplateUseSection`)
+
+    var l17ThemeUseOpen: Bool { TopicTemplateUseFactory.isLive }
+
+    /// 用这个模板 keeps the draft its copy made, so a second tap opens it instead of copying again. Once that draft is
+    /// deleted, the kept copy goes too: the next tap makes a new copy instead of opening a draft that is gone (#1361).
+    private func forgetThemeUses(ofDraft topicID: Int) {
+        guard topicID > 0 else { return }
+        var keys: [String] = []
+        for (key, model) in themeUses where model.copiedReceipt?.topicId == topicID { keys.append(key) }
+        for key in keys { themeUses[key] = nil }
+    }
+
+    func l17UseTheme(id: Int) async -> L17ThemeUseResult {
+        guard let session, let account = session.account, l17SignedIn else { return .signIn }
+        guard id > 0, TopicTemplateUseFactory.isLive else { return .refused(message: nil) }
+        let key: String = "\(account.id)-\(id)"
+        let model: TopicTemplateUseModel = themeUses[key] ?? TopicTemplateUseModel(writer: TopicTemplateUseFactory.makeUser(), readOnly: false)
+        themeUses[key] = model
+        guard model.state != .using else { return .busy }
+        await SessionOfflineSyncModel.shared.performWriteOptIn(session: session, routes: ["/api/template/topic-template/use"]) {
+            await model.use(id: id, scope: nil)
+        }
+        return L17ThemeUseMapping.result(model.state)
+    }
+}
+
+/// Core's use state as the page's answer. Only the server's code 200 with a draft is a copy; only its refusal is refused.
+enum L17ThemeUseMapping {
+    static func result(_ state: TopicTemplateUseState) -> L17ThemeUseResult {
+        switch state {
+        case .copied(let receipt): return .copied(topicID: receipt.topicId)
+        case .failed(let message): return .refused(message: message)
+        case .using: return .busy
+        case .readOnly, .unavailable: return .refused(message: nil)
+        case .unknown, .idle: return .unconfirmed
         }
     }
 }
@@ -401,6 +464,61 @@ extension L17TopicsLive {
         // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
         CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+    }
+}
+
+/// topic-detail 游玩记录 and its 战报 card (GATE E1): exactly `GET api/play/theme/history?topicId=&limit=[&beforeSessionId=]`
+/// and `GET api/play/theme/card?sessionId=`, as `TopicService.themeHistory` / `themeCard` build them, with the signed-in
+/// player's own token and no body (`ApiThemeRuntimeController`, the member's own sessions only). Nothing else.
+enum ReviewedThemeHistoryReadRoute {
+    static let historyPath = "api/play/theme/history"
+    static let cardPath = "api/play/theme/card"
+
+    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              request.httpMethod == "GET", request.httpBody == nil, request.httpBodyStream == nil,
+              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
+              request.value(forHTTPHeaderField: "Cookie") == nil,
+              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
+              let url = request.url, url.fragment == nil,
+              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil,
+              let items = parts.queryItems, !items.isEmpty else { return false }
+        var values: [String: String] = [:]
+        for item in items {
+            guard values[item.name] == nil, let value = item.value, positive(value) else { return false }
+            values[item.name] = value
+        }
+        let names: Set<String> = Set(values.keys)
+        if parts.path == baseURL.appendingPathComponent(historyPath).path {
+            return names == ["topicId", "limit"] || names == ["topicId", "limit", "beforeSessionId"]
+        }
+        if parts.path == baseURL.appendingPathComponent(cardPath).path {
+            return names == ["sessionId"]
+        }
+        return false
+    }
+
+    private static func positive(_ text: String) -> Bool {
+        guard (1...19).contains(text.count), text.first != "0", text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        return Int64(text).map { $0 > 0 } ?? false
+    }
+}
+
+/// 复制为新模板: the draft write goes to its own approved sender, every other request (the `author-myinfo` read) to the
+/// composition transport. A request for the draft path never reaches the general transport, which refuses it in Release.
+struct L17TemplateCopyTransport: HTTPTransport {
+    let reads: any HTTPTransport
+    let draftPath: String
+    let draftSend: (URLRequest) async throws -> (Data, Int)
+
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        let path: String = request.url?.path ?? ""
+        if path.hasSuffix("/" + draftPath) {
+            return try await draftSend(request)
+        }
+        return try await reads.send(request)
     }
 }
 
@@ -697,7 +815,7 @@ enum L17TopicsLiveFormat {
                             place: trimmed(detail.addressName),
                             chapters: chapters,
                             soldOut: soldOut,
-                            ended: ended(detail.saleEndAt ?? detail.endDate),
+                            ended: PlaceTimeLive.routeEnded(detail) ?? ended(detail.saleEndAt ?? detail.endDate),
                             signedUp: detail.isSignUp,
                             coverURL: detail.imageURL,
                             selfPlayPrice: selfPlayPrice(detail),
@@ -705,7 +823,7 @@ enum L17TopicsLiveFormat {
                                 L17LiveTicket(id: ticket.id,
                                               name: trimmed(ticket.name),
                                               price: yuan(ticket.price),
-                                              time: L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
+                                              time: PlaceTimeLive.ticketTime(PlaceTimeLive.fields(ticket.placeTime, parent: detail.placeTime), start: ticket.startTime, end: ticket.endTime) ?? L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },

@@ -10,8 +10,11 @@ public struct IMExpandedSession: Equatable {
     }
 }
 @MainActor public protocol IMSentReading: AnyObject {
+    /// `readSent` really asks the server; without the receipt route its nil proves nothing.
+    var canReadSent: Bool { get }
     func readSent(_ intent: IMOutgoingIntent, expectedIdentity: MessagingReadIdentity) async throws -> MessagingMessage?
 }
+public extension IMSentReading { var canReadSent: Bool { false } }
 @MainActor public protocol IMExpandedWriting: AnyObject {
     var identity: MessagingReadIdentity? { get }
     var isConfigured: Bool { get }
@@ -266,6 +269,7 @@ public extension IMExpandedWriting {
             throw error
         }
     }
+    public var canReadSent: Bool { service?.canReadSent == true }
     public func readSent(_ intent: IMOutgoingIntent, expectedIdentity: MessagingReadIdentity) async throws -> MessagingMessage? {
         guard let service else { throw APIError.notConfigured }
         guard let snapshot = session(), snapshot.identity == expectedIdentity, intent.scope.identity == expectedIdentity else { throw APIError.unauthorized }
@@ -293,6 +297,8 @@ public enum IMReviewState: Equatable { case idle, reviewing(IMMutation), submitt
     public let scope: IMScope
     public let writer: any IMExpandedWriting
     private var state: IMReviewState = .idle
+    /// The server's own sentence for the last refused send; nil once another send starts.
+    public private(set) var refusal: String?
     private var ordinaryReceiptGeneration = UUID()
     private var ordinaryReceiptInFlight = false
     public private(set) var ordinaryReceiptState: OrdinaryIMReceiptReadState = .idle
@@ -808,7 +814,7 @@ public enum IMReviewState: Equatable { case idle, reviewing(IMMutation), submitt
         } else { operation = nil }
         defer { if let operation { recovery?.endOperation(operation) } }
         if case .send(let intent) = mutation, case .image = intent.payload { ordinaryReceiptState = .unknown }
-        state = .submitting(mutation); onChange?()
+        state = .submitting(mutation); refusal = nil; onChange?()
         do {
             let receipt: IMMutationReceipt
             var confirmedOrdinaryMuteRequestID: String?
@@ -847,10 +853,27 @@ public enum IMReviewState: Equatable { case idle, reviewing(IMMutation), submitt
             }
         } catch {
             if isCurrent, let failure = error as? MessagingReadFailure, failure.httpStatus == nil, failure.isClosed { state = .closed }
-            else if isCurrent, let failure = error as? MessagingReadFailure, failure.httpStatus == nil, let code = failure.code, [400,401,403,404].contains(code) { state = .rejected(mutation) }
+            else if isCurrent, let failure = error as? MessagingReadFailure, failure.httpStatus == nil, let code = failure.code, [400,401,403,404].contains(code) { state = .rejected(mutation); refusal = failure.message }
+            else if isCurrent, let failure = error as? MessagingReadFailure, failure.isServerAnswer, let settled = await settleRefusal(mutation) {
+                state = settled
+                if case .rejected = settled { refusal = failure.message }
+            }
             else { state = .outcomeUnknown(mutation) }
         }
         onChange?()
+    }
+    /// QA-523: a refused picture or route card answers with code 500, 409 or 429, the same codes as a server fault. The
+    /// receipt of this client id decides: no such message = refused. Nil = not known. An owner with a journal keeps its
+    /// own recovery.
+    private func settleRefusal(_ mutation: IMMutation) async -> IMReviewState? {
+        guard recovery == nil, case .send(let intent) = mutation, let reader = writer as? IMSentReading, reader.canReadSent else { return nil }
+        do {
+            let stored = try await reader.readSent(intent, expectedIdentity: scope.identity)
+            guard isCurrent, !Task.isCancelled else { return nil }
+            guard let stored else { return .rejected(mutation) }
+            guard stored.senderID == scope.identity.accountID else { return nil }
+            return stored.isPayloadVisible ? .acknowledged(.sent(stored)) : .rejected(mutation)
+        } catch { return nil }
     }
 }
 /// Source uses explicit latest-page refresh, not realtime. Generation protects against old

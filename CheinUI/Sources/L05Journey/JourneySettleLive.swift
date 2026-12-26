@@ -17,9 +17,14 @@ struct JourneySettleLivePage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
     @State private var run: (any L05SettleRun)?
     @State private var openedEpoch: Int?
+    /// The app went to the background with this page open.
+    @State private var left = false
+    /// The server said 这一局还没结束: a read again that is on its way, or that fails, keeps the page.
+    @State private var unfinished = false
     @State private var step: Step = .normal
     @State private var thanksShown = false
     @State private var covers: [L05Cover] = []
@@ -83,12 +88,27 @@ struct JourneySettleLivePage: View {
 
     private var live: L05SettleLive {
         guard ask != nil else { return .missing }
-        if let run { return run.l05Live }
-        // The run could not be opened (no reader in this build): 结算暂未加载 · 重新加载, never a loading for ever.
-        return openedEpoch == nil ? .loading : .failed
+        if let run { return Self.shown(run.l05Live, unfinished: unfinished) }
+        // The run could not be opened (no reader in this build): never a loading for ever, and no retry that cannot help.
+        return openedEpoch == nil ? .loading : .unavailable
+    }
+
+    /// 这一局还没结束 stays on screen while the run is read again and when that read fails; every real answer replaces it.
+    static func shown(_ read: L05SettleLive, unfinished: Bool) -> L05SettleLive {
+        unfinished && (read == .loading || read == .failed) ? .notFinished : read
+    }
+
+    /// The run's own last answer: only it decides whether 这一局还没结束 is kept.
+    private func noteUnfinished(_ read: L05SettleLive?) {
+        guard let read, read != .loading, read != .failed else { return }
+        unfinished = read == .notFinished
     }
 
     private var rank: L05SettleRank { run?.l05Rank ?? L05SettleRank() }
+    /// A run without a board to read (an event link that names no route, no team) has no way in to 排行榜: the board could
+    /// only say 榜单还没有人, which the server never answered.
+    private var hasBoard: Bool { Self.hasBoard(rank) }
+    static func hasBoard(_ rank: L05SettleRank) -> Bool { !rank.tabs.isEmpty }
     private var rate: L05SettleRate { run?.l05Rate ?? .idle }
     private var signInShown: Bool { run?.l05SignInShown ?? false }
 
@@ -104,6 +124,7 @@ struct JourneySettleLivePage: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { cta(content) }
             } else {
                 ScrollView { blockedBody }
+                    .modifier(L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() })
             }
         }
         .overlay {
@@ -139,6 +160,15 @@ struct JourneySettleLivePage: View {
                 run?.l05Load()
             }
         }
+        // 这一局还没结束: back from another app the result may be ready. (iOS comes back by way of `.inactive`.)
+        .onChange(of: scenePhase) { _, now in
+            if now == .background { left = true }
+            if now == .active && left {
+                left = false
+                if live == .notFinished { Task { await refreshResult() } }
+            }
+        }
+        .onChange(of: run?.l05Live) { _, now in noteUnfinished(now) }
         .onChange(of: rate) { was, now in
             if now == .thanks && was != .thanks && step == .rate { thanksShown = true; successes += 1 }
             if case .failed = now, was == .busy { warnings += 1 }
@@ -167,6 +197,7 @@ struct JourneySettleLivePage: View {
         issued = nil
         lastBoard = nil
         shownScore = 0
+        unfinished = false
         guard let ask else { run = nil; return }
         run = provider.l05OpenSettle(ask)
         run?.l05Load()
@@ -182,6 +213,26 @@ struct JourneySettleLivePage: View {
             run = provider.l05OpenSettle(ask)
             run?.l05Load()
         }
+    }
+
+    /// 这一局还没结束 can be pulled to read again; the pull stays while that read is on its way.
+    static func waitsForResult(_ live: L05SettleLive) -> Bool {
+        live == .notFinished || live == .loading
+    }
+
+    /// Reads a run that was not finished again (pull, or back from another app): one read, ending with its answer (at
+    /// most 15 s). No answer keeps the page and says so once.
+    private func refreshResult() async {
+        guard let run else { return }
+        noteUnfinished(run.l05Live)
+        if run.l05Live != .loading { run.l05Load() }
+        for _ in 0..<150 {
+            guard run.l05Live == .loading, !Task.isCancelled else { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        guard !Task.isCancelled, unfinished, run === self.run, run.l05Live == .loading || run.l05Live == .failed else { return }
+        toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+        warnings += 1
     }
 
     private func closeShare() {
@@ -213,7 +264,7 @@ struct JourneySettleLivePage: View {
         case .missing: return "missing-param"
         case .signedOut: return "signed-out"
         case .notFinished: return "not-ended"
-        case .failed, .gone: return "error"
+        case .failed, .gone, .unavailable: return "error"
         case .ready:
             guard step == .rate else { return step.rawValue }
             switch rate {
@@ -237,6 +288,8 @@ struct JourneySettleLivePage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .signedOut:
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
+        case .unavailable:
+            L05Unavailable()
         case .notFinished:
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         case .gone:
@@ -295,7 +348,8 @@ struct JourneySettleLivePage: View {
             items.append(L05RptStatItem(value: nodes, label: CheinCopy(zh: "节点", en: "Stops")))
         }
         if let place = content.rank, place > 0 {
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
+            let open: (() -> Void)? = hasBoard ? { go(.rank) } : nil
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level"), action: open))
         }
         return items
     }
@@ -346,12 +400,14 @@ struct JourneySettleLivePage: View {
                     L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Souvenir stub"),
                                    subtitle: CheinCopy(zh: "保存或分享", en: "Save or share")) { go(.share) }
                 }
-                L05RptPaperRow(
-                    lead: .icon("medal"),
-                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: JourneyReportLiveMapping.rank(content.rank),
-                    divider: true
-                ) { go(.rank) }
+                if hasBoard {
+                    L05RptPaperRow(
+                        lead: .icon("medal"),
+                        title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                        value: JourneyReportLiveMapping.rank(content.rank),
+                        divider: true
+                    ) { go(.rank) }
+                }
                 // What the old screen showed and the approved page has no cell for: plain rows of the same list.
                 if content.assistedCount > 0 {
                     L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Assisted"),
@@ -449,7 +505,7 @@ struct JourneySettleLivePage: View {
 
     private func keepBoard(_ now: L05SettleRank) {
         if case .ready(let entries) = now.phase { lastBoard = (Self.boardKey(now), entries) }
-        if now.phase == .empty { lastBoard = nil }
+        if now.phase == .empty || now.phase == .membersOnly { lastBoard = nil }
     }
 
     // MARK: rate
@@ -462,10 +518,12 @@ struct JourneySettleLivePage: View {
         switch note {
         case .kept: return CheinCopy(zh: "网络异常，星级和文字已保留，请重试", en: "Network error. Your stars and text are kept. Try again.")
         case .blocked: return CheinCopy(zh: "这一局暂时不能评价", en: "This run can't be reviewed right now")
-        case .denied: return CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
-        case .server(let text): return CheinCopy(zh: text, en: text)
+        case .denied: return Self.rateDenied
+        case .server(let text): return L05ServerLine.copy(text, or: Self.rateDenied)
         }
     }
+
+    private static let rateDenied = CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
 
     private var rateBody: some View {
         VStack(spacing: 0) {
@@ -720,7 +778,8 @@ struct JourneySettleLivePage: View {
                 let saved = await CheinPhotoSave.save(ticket(content))
                 saving = false
                 if saved { successes += 1 } else { warnings += 1 }
-                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+                // Refused access to Photos never gets better by trying again: the kit's line names Settings.
+                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinPhotoSave.denied
             }
         } label: {
             HStack(spacing: CheinRadius.xs) {
@@ -836,7 +895,8 @@ struct JourneySettleLivePage: View {
     }
 }
 
-/// Pull to refresh on the board step only (its list comes from the server and changes); the board stays on screen.
+/// Pull to refresh only where the server's answer changes: the board step (the board stays on screen) and a run that is
+/// not finished yet.
 private struct L05SettleRankRefresh: ViewModifier {
     let on: Bool
     let refresh: () async -> Void
@@ -949,6 +1009,8 @@ struct L05SettleTicket: View {
             }
             // Without a place the title stands there, so the saved or shared picture is never an empty card.
             L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
+                // The card is a picture of a fixed size: above this a longer route name ran out of it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
                 .padding(CheinSpace.side)
         }
@@ -1008,6 +1070,8 @@ struct L05SettleRankBoard: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
                 case .empty:
                     emptyState
+                case .membersOnly:
+                    L05Status(symbol: "lock", title: CheinCopy(zh: "队内榜仅本队成员可看", en: "Only members of this team can see the in-team board"))
                 case .failed:
                     L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "榜单暂未加载", en: "The leaderboard hasn't loaded yet"),
                               actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: onRetry)
@@ -1071,7 +1135,7 @@ struct L05SettleRankBoard: View {
     @ViewBuilder
     private func everyone(_ entries: [L05SettleRankEntry]) -> some View {
         let top = Self.podium(entries)
-        let rest = top == nil ? entries : entries.filter { ![1, 2, 3].contains($0.place ?? 0) }
+        let rest = Self.below(entries)
         let me = entries.first(where: \.mine)
         VStack(spacing: 0) {
             if let top {
@@ -1098,6 +1162,13 @@ struct L05SettleRankBoard: View {
               let second = entries.first(where: { $0.place == 2 }),
               let third = entries.first(where: { $0.place == 3 }) else { return nil }
         return (first, second, third)
+    }
+
+    /// The rows under the podium: everyone who does not stand on it. A second player on the same place stays in the list.
+    static func below(_ entries: [L05SettleRankEntry]) -> [L05SettleRankEntry] {
+        guard let top = podium(entries) else { return entries }
+        let standing: Set<String> = [top.0.id, top.1.id, top.2.id]
+        return entries.filter { !standing.contains($0.id) }
     }
 
     @ViewBuilder

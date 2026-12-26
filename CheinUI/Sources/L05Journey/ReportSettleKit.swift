@@ -73,6 +73,7 @@ struct L05RptTabs: View {
     let titles: [CheinCopy]
     @Binding var index: Int
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var taps = 0
 
     private var bar: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
@@ -93,6 +94,8 @@ struct L05RptTabs: View {
                         align: .center
                     )
                     .lineLimit(1)
+                    // One line each; at the accessibility sizes a tab shrinks to its half instead of losing its end.
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
                     .contentShape(Rectangle())
                 }

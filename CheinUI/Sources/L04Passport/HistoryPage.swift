@@ -22,6 +22,10 @@ struct HistoryPage: View {
     /// Server passport totals, so the summary shows even when this device holds no walks.
     @State private var summary: L04LiveSummary?
     @State private var toolTaps = 0
+    /// Live: the cursor of the walks older than the ones read so far; nil once the last page was read.
+    @State private var nextBefore: String?
+    /// The account (`l04AccountEpoch`) the walks belong to; nil until the first read.
+    @State private var readEpoch: Int?
 
     init(state: String) {
         self.state = state
@@ -45,6 +49,7 @@ struct HistoryPage: View {
                 } else if mode == "error" {
                     historyState(symbol: nil, title: L04Copy.historyFailed, detail: L04Copy.networkAgain, actionTitle: L04Copy.retry) {
                         if isLive {
+                            interruptedReads = 0
                             liveTick += 1
                             return
                         }
@@ -115,12 +120,24 @@ struct HistoryPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .background(CheinPaper.ground.ignoresSafeArea())
-        .task(id: liveTick) { await loadLive() }
+        // Also when the account changes: opened before the saved sign-in is back, the page reads once it is.
+        .task(id: "\(liveTick)-\(accountEpoch)") { await loadLive() }
         // Native behaviour 7: the live walks read again on a pull; previews have nothing to read.
         .refreshable { if isLive { await refresh() } }
     }
 
     private var isLive: Bool { l04Live(L04PassportData.self) != nil }
+    private var accountEpoch: Int { l04Live(L04PassportData.self)?.l04AccountEpoch ?? 0 }
+
+    /// Another account may sign in from here: nothing of the last one stays.
+    private func forget() {
+        live = nil
+        runs = []
+        summary = nil
+        loadedTick = nil
+        interruptedReads = 0
+        showMore(from: nil)
+    }
 
     /// A pull to refresh reads again even after a finished read; a failed read keeps the rows and says so once.
     private func refresh() async {
@@ -130,17 +147,28 @@ struct HistoryPage: View {
 
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
+        let epoch = accountEpoch
+        if readEpoch != epoch {
+            forget()
+            readEpoch = epoch
+        }
         guard data.l04SignedIn else {
+            forget()
             mode = "signed-out"
             return
         }
-        guard loadedTick != liveTick else { return }
+        guard loadedTick != liveTick || L04HistoryLive.readsAgain(live) else { return }
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveHistory> = await data.l04History()
-        if Task.isCancelled { return }
-        if case .loaded(let value) = await data.l04Summary(), !Task.isCancelled { summary = value }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
+        let sums: CheinLoad<L04LiveSummary> = await data.l04Summary()
+        guard epoch == accountEpoch else { return }
+        if case .loaded(let value) = sums, !Task.isCancelled { summary = value }
         switch result {
-        case .loaded, .empty: loadedTick = liveTick
+        case .loaded, .empty:
+            loadedTick = liveTick
+            interruptedReads = 0
         case .failed, .loading: break
         }
         switch result {
@@ -148,32 +176,36 @@ struct HistoryPage: View {
             if value.runs.isEmpty {
                 live = []
                 runs = []
-                canLoadMore = false
+                showMore(from: nil)
                 mode = value.walkInProgress ? "in-progress" : "empty"
             } else {
                 let unique = L04HistoryLive.unique(value.runs)
                 live = unique
                 runs = L04HistoryLive.runs(unique)
-                canLoadMore = false
-                withAnimation(CheinMotion.push) { mode = "normal" }
+                showMore(from: value.nextBefore)
+                withAnimation(CheinMotion.push) { mode = value.listState }
             }
         case .empty:
             live = []
             runs = []
-            canLoadMore = false
+            showMore(from: nil)
             mode = "empty"
         case .failed:
-            // A failed refresh keeps the rows already on screen; only a first read with nothing shown is an error.
-            if live?.isEmpty == false || (refreshing && live != nil) {
+            // A failed read keeps what an earlier one showed (rows, 正在漫游, no walks yet); only a first read is an error.
+            if live != nil {
                 if refreshing { session.say(L04Copy.refreshFailed) }
                 break
             }
             mode = "error"
         case .loading:
-            // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice.
-            if live == nil, interruptedReads < 2 {
+            // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice,
+            // then the error with its retry; the loading line never stays for good.
+            guard live == nil else { break }
+            if interruptedReads < 2 {
                 interruptedReads += 1
                 liveTick += 1
+            } else {
+                mode = "error"
             }
         }
     }
@@ -203,14 +235,16 @@ struct HistoryPage: View {
     /// `R4.stats([总距离 km, 次漫游, 用时], { cols: 3, cls: 'big' })`: 40 pt values. A reading the server did not
     /// send is left out rather than shown as a placeholder.
     private var totals: some View {
-        let trips: String
+        let trips: String?
         let time: String?
         if let summary, settled?.isEmpty ?? true {
             trips = "\(summary.trips)"
             time = nil
         } else if let settled {
-            trips = "\(max(settled.count, summary?.trips ?? 0))"
-            time = L04HistoryLive.totalTime(settled)
+            // While older walks are unread their count and time are not known here: only the server's totals show.
+            let whole = nextBefore == nil
+            trips = whole || summary != nil ? "\(max(settled.count, summary?.trips ?? 0))" : nil
+            time = whole ? L04HistoryLive.totalTime(settled) : nil
         } else {
             trips = "4"
             time = "5:11"
@@ -219,7 +253,9 @@ struct HistoryPage: View {
         if let km = totalKilometers {
             items.append(CheinPaperStat(L04Copy.totalDistance.text(lang), value: km, unit: "km"))
         }
-        items.append(CheinPaperStat(L04Copy.roamCount.text(lang), value: trips))
+        if let trips {
+            items.append(CheinPaperStat(L04Copy.roamCount.text(lang), value: trips))
+        }
         if let time {
             items.append(CheinPaperStat(L04Copy.timeTaken.text(lang), value: time))
         }
@@ -229,7 +265,7 @@ struct HistoryPage: View {
     /// Server distance first (all walks); confirmed device walks only when the server did not send it.
     private var totalKilometers: String? {
         if let km = summary?.kilometers { return String(format: "%.1f", km) }
-        if let settled { return L04HistoryLive.totalKilometers(settled) }
+        if let settled { return nextBefore == nil ? L04HistoryLive.totalKilometers(settled) : nil }
         return summary == nil ? "13.6" : nil
     }
 
@@ -304,7 +340,8 @@ struct HistoryPage: View {
         ) {
             Text(verbatim: run.syncing ? L04Copy.syncing.text(lang) : "\(run.km) km · \(run.time)")
                 .monospacedDigit()
-                .lineLimit(1)
+                // At accessibility sizes the value stands under the date and may take two lines.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang))"))
         .accessibilityValue(Text(run.syncing ? L04Copy.syncing.text(lang) : runSummary(run)))
@@ -374,11 +411,44 @@ struct HistoryPage: View {
     private func loadMore() {
         guard loadingMore == false else { return }
         loadingMore = true
+        if isLive {
+            Task { @MainActor in
+                await loadMoreLive()
+                loadingMore = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
             runs.append(L04Data.extraRun)
             loadingMore = false
             canLoadMore = false
+        }
+    }
+
+    private func showMore(from cursor: String?) {
+        nextBefore = cursor
+        canLoadMore = cursor != nil
+    }
+
+    /// The next older walks under the ones shown. A failed read keeps the button, so the next tap reads the same page.
+    private func loadMoreLive() async {
+        guard let data = l04Live(L04PassportData.self), let before = nextBefore else { return }
+        let epoch = accountEpoch
+        let result: CheinLoad<L04LiveHistory> = await data.l04MoreHistory(before: before)
+        guard epoch == accountEpoch else { return }
+        // A pull or a sign-out answered first: this page belongs to a list that is gone.
+        guard nextBefore == before, let shown = live else { return }
+        switch result {
+        case .loaded(let value):
+            let unique = L04HistoryLive.unique(shown + value.runs)
+            live = unique
+            runs = L04HistoryLive.runs(unique)
+            showMore(from: value.nextBefore)
+        case .empty:
+            showMore(from: nil)
+        case .failed, .loading:
+            session.say(L04Copy.historyFailed)
         }
     }
 }
@@ -392,6 +462,13 @@ enum L04HistoryCopy {
 /// Maps live walks onto the prototype run cards.
 enum L04HistoryLive {
     private static let routeKeys: [String] = ["a", "b", "c", "d"]
+
+    /// A finished read is not restarted on the way back (QA-109), except where a walk may have changed what it said:
+    /// no walks yet, 正在漫游 (both hold no rows), or a walk still 同步中.
+    static func readsAgain(_ live: [L04LiveRun]?) -> Bool {
+        guard let live else { return true }
+        return live.isEmpty || live.contains(where: \.syncing)
+    }
 
     /// One row per walk, newest first. The first record of an id wins (the reader lists server walks before this
     /// device's syncing ones), so a walk read twice is neither listed twice nor counted twice in the totals, and the

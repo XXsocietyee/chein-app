@@ -126,6 +126,8 @@ public enum L05SettleLive: Sendable, Equatable {
     case gone
     /// The read failed: 结算暂未加载 · 重新加载.
     case failed
+    /// This build cannot read runs (outside the China market): 此页面暂不可用, without a retry that could not help.
+    case unavailable
     /// The run is still going: 这一局还没结束.
     case notFinished
     case ready(L05SettleContent)
@@ -170,6 +172,8 @@ public struct L05SettleRankEntry: Sendable, Equatable, Identifiable {
 public enum L05SettleRankPhase: Sendable, Equatable {
     case loading
     case failed
+    /// The server refuses the team board to anyone outside the team: reading it again changes nothing.
+    case membersOnly
     case empty
     case ready([L05SettleRankEntry])
 }
@@ -272,12 +276,19 @@ public enum L05SettleRate: Sendable, Equatable {
 @MainActor public protocol L05JourneySettleData: AnyObject {
     /// Opens the settle of one run. Nil only when this build cannot read runs.
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)?
+    /// This build can read runs, seats and invitations at all. Outside the China market it cannot, and no retry helps.
+    var l05ReadsRuns: Bool { get }
     /// Changes on a real sign-out or another account (read in the page's body, Observation): the open page then
     /// drops what it shows, the rating draft included, and reads the run again for the new account.
     var l05SettleAccountEpoch: Int { get }
     /// Changes when the same person signs in again after an expired sign-in: the open page keeps its step and the
     /// rating draft and only reads the run again.
     var l05SettleReadAgain: Int { get }
+}
+
+public extension L05JourneySettleData {
+    /// Samples and test doubles always can.
+    var l05ReadsRuns: Bool { true }
 }
 
 /// How a pull to refresh of the board ended.

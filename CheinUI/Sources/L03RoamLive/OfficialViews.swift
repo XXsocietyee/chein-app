@@ -10,10 +10,11 @@ struct OfficialRoutesPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Live routes (nil = sample data: previews, CheinHost, tests).
+    /// Live city routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveRoutes: [L03Official]?
-    /// Live ids that are platform city topics (they open the topic page).
-    @State private var liveTopics: Set<String> = []
+    /// Live platform city topics (they open the topic page). Kept apart from the routes: both count their own ids, so a
+    /// route and a topic can carry the same number.
+    @State private var liveTopics: [L03Official] = []
     /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
     @State private var liveHunt = false
     @State private var liveSeq = 0
@@ -70,12 +71,13 @@ struct OfficialRoutesPage: View {
         guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            // A pull that was cut off keeps the list: with routes on screen nothing would read them again.
+            if liveRoutes == nil { mode = L03CutRead.mode(left: Task.isCancelled) }
         case .loaded(let rows):
             let plan = L03OfficialHunt.plan(rows)
             liveHunt = plan.showsHunt
-            liveTopics = Set(plan.rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = plan.rows.map { L03Wire.official($0) }
+            liveTopics = plan.topics.map { L03Wire.official($0) }
+            liveRoutes = plan.routes.map { L03Wire.official($0) }
             mode = plan.isEmpty ? "empty" : "normal"
         case .empty:
             liveHunt = false
@@ -97,10 +99,7 @@ struct OfficialRoutesPage: View {
 
     /// Platform city topics (open `topic-detail`) and city routes (open `official-route`).
     private var topics: [L03Official] {
-        liveRoutes == nil ? L03OfficialFixture.topics : routes.filter { liveTopics.contains($0.id) }
-    }
-    private var presets: [L03Official] {
-        liveRoutes == nil ? routes : routes.filter { !liveTopics.contains($0.id) }
+        liveRoutes == nil ? L03OfficialFixture.topics : liveTopics
     }
 
     /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first three topics), 城市线路 seal list, 更多主题 list.
@@ -108,10 +107,10 @@ struct OfficialRoutesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if showsHunt || !topics.isEmpty { stamps }
-                if !presets.isEmpty {
+                if !routes.isEmpty {
                     L03R4Header(text: L03OfficialFixture.cityRoutes.text(lang))
                     L03R4Group {
-                        ForEach(Array(presets.enumerated()), id: \.element.id) { index, route in
+                        ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                             Button { open(route) } label: {
                                 L03R4Row(
                                     lead: .seal(L03OfficialFixture.glyph(route), .todo),
@@ -198,12 +197,8 @@ struct OfficialRoutesPage: View {
     }
 
     private func open(_ route: L03Official) {
-        if liveTopics.contains(route.id) {
-            openTopic(route)
-        } else {
-            chrome.routeID = route.id
-            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-        }
+        chrome.routeID = route.id
+        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
     }
 
     private func openTopic(_ route: L03Official) {
@@ -240,8 +235,11 @@ struct OfficialRoutePage: View {
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
     @State private var isLive = false
+    @State private var liveSeq = 0
     /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
     @State private var liveLine = false
+    /// The live route as the walk draws it: its located stops and the line through them.
+    @State private var liveWalk: L03WalkRoute?
 
     /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
     private var shown: String { mode ?? (L03Wire.data != nil && !isLive ? "loading" : state) }
@@ -357,17 +355,23 @@ struct OfficialRoutePage: View {
             mode = "notfound"
             return
         }
+        liveSeq += 1
+        let seq = liveSeq
         mode = "loading"
         let result: CheinLoad<L03LiveRouteDetail> = await data.officialRoute(id: id)
+        // Back on the page before the cut-off read ended: only the newer read may answer.
+        guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            mode = L03CutRead.mode(left: Task.isCancelled)
         case .loaded(let detail):
             route = L03Wire.official(detail)
             var stops: [Int: L03LiveStop] = [:]
             for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
             liveStops = stops
-            liveLine = L03WalkRoute(detail: detail).drawsLine
+            let walk = L03WalkRoute(detail: detail)
+            liveWalk = walk
+            liveLine = walk.drawsLine
             isLive = true
             mode = detail.stops.isEmpty ? "no-nodes" : "normal"
         case .empty:
@@ -405,24 +409,13 @@ struct OfficialRoutePage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 6)
                 // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
-                // Live: the sample lit districts and the sample route line are not this route's; the map stays plain.
-                L03Map(
-                    lit: isLive ? [] : L03Data.litLive,
-                    showRoute: !isLive,
-                    routeProgress: 0,
-                    pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
-                    viewport: L03Viewport(
-                        x: L03Data.routeViewport.x,
-                        y: L03Data.routeViewport.y,
-                        w: L03Data.routeViewport.w,
-                        h: L03Data.routeViewport.h
-                    ),
-                    onPin: { present(.pin($0.id)) }
-                )
-                .frame(height: 180)
-                .clipShape(CheinRadius.continuous(22))
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 18)
+                // Live: the street map with this route's own stops; without two located ones the drawing stays plain (the
+                // sample lit districts and the sample line are not this route's).
+                routeMap
+                    .frame(height: 180)
+                    .clipShape(CheinRadius.continuous(22))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 18)
                 L03R4Stats(items: stats)
                     .padding(.top, 22)
                 if nodes.isEmpty {
@@ -438,6 +431,26 @@ struct OfficialRoutePage: View {
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    @ViewBuilder private var routeMap: some View {
+        if isLive, let liveWalk, liveWalk.drawsLine {
+            L03RouteStopsMap(route: liveWalk)
+        } else {
+            L03Map(
+                lit: isLive ? [] : L03Data.litLive,
+                showRoute: !isLive,
+                routeProgress: 0,
+                pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
+                viewport: L03Viewport(
+                    x: L03Data.routeViewport.x,
+                    y: L03Data.routeViewport.y,
+                    w: L03Data.routeViewport.w,
+                    h: L03Data.routeViewport.h
+                ),
+                onPin: { present(.pin($0.id)) }
+            )
         }
     }
 

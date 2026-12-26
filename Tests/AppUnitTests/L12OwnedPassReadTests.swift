@@ -33,4 +33,73 @@ import L12Passes
         guard case .loaded(let page) = L12PassesLive.ownedOnly(overview(active: true, merchant: true)) else { return XCTFail("Expected loaded") }
         XCTAssertEqual(page.pageState, "merchant")
     }
+
+    // MARK: All-in 12-26 (market): no answer on redeem codes is never 兑换暂不可用
+
+    private final class RedeemStatusTransport: HTTPTransport {
+        let reply: String?
+        let http: Int
+        var sent = 0
+        init(reply: String?, http: Int = 200) {
+            self.reply = reply
+            self.http = http
+        }
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            sent += 1
+            guard let reply else { throw URLError(.timedOut) }
+            return (Data(reply.utf8), http)
+        }
+    }
+
+    private func redeemOpen(_ transport: RedeemStatusTransport) async throws -> Bool? {
+        let configuration = try APIConfiguration(baseURL: URL(string: "https://redeem.example.test/")!)
+        let source = ChannelRedeemSource(configuration: configuration, transport: transport)
+        return await L12PassesLive.redeemOpen(source, token: nil)
+    }
+
+    func testRedeemStatusOnIsOpen() async throws {
+        let transport = RedeemStatusTransport(reply: "{\"code\":200,\"data\":{\"platformCodeEnabled\":true}}")
+        let open = try await redeemOpen(transport)
+        XCTAssertEqual(open, true)
+        XCTAssertEqual(transport.sent, 1)
+    }
+
+    func testRedeemStatusOffIsClosed() async throws {
+        let open = try await redeemOpen(RedeemStatusTransport(reply: "{\"code\":200,\"data\":{\"platformCodeEnabled\":false}}"))
+        XCTAssertEqual(open, false)
+    }
+
+    func testRedeemStatusWithoutAnAnswerIsUnknownNotClosed() async throws {
+        let transport = RedeemStatusTransport(reply: nil)
+        let open = try await redeemOpen(transport)
+        XCTAssertNil(open)
+        XCTAssertEqual(transport.sent, 1)
+    }
+
+    func testRedeemStatusAfterAServerErrorIsUnknownNotClosed() async throws {
+        let transport = RedeemStatusTransport(reply: "{\"code\":500}", http: 502)
+        let open = try await redeemOpen(transport)
+        XCTAssertNil(open)
+        let gateway = try await redeemOpen(RedeemStatusTransport(reply: "<html>bad gateway</html>"))
+        XCTAssertNil(gateway)
+    }
+
+    // MARK: waysin-1226, 我的角色卡
+
+    private func registration(member: Int?, owner: Int = 77, topic: Int = 77) throws -> ParticipationDetail {
+        var object: [String: Any] = ["id": 11, "ownerType": 1, "ownerId": owner, "registrationStatus": 2, "paymentStatus": 2,
+                                     "cmsTopic": ["id": topic, "name": "Synthetic topic"]]
+        if let member { object["memberId"] = member }
+        return try JSONDecoder().decode(ParticipationDetail.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testRoleCardThemeIsTheViewersOwnRecordOnly() throws {
+        XCTAssertEqual(L12PassesLive.characterTopic(try registration(member: 5), viewerID: 5), 77)
+        XCTAssertEqual(L12PassesLive.characterTopic(try registration(member: 5), viewerID: nil), 77)
+        // MP: another member's record, or one without a member, has no role-card entry.
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: 6), viewerID: 5))
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: nil), viewerID: 5))
+        // A theme that does not match the owner is no theme id.
+        XCTAssertNil(L12PassesLive.characterTopic(try registration(member: 5, owner: 77, topic: 78), viewerID: 5))
+    }
 }

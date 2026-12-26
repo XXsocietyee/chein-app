@@ -517,7 +517,7 @@ struct L17TopicDetail: View {
         ]
         // Live: roam-map shows the city map, not this route, so 查看路线地图 is left out.
         if !liveMode { items.append(L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map"))) }
-        items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true))
+        if reportOpen { items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true)) }
         session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
 
@@ -536,8 +536,8 @@ struct L17TopicDetail: View {
             if liveMode { return reportTopic(Self.reportReasons[pick ?? ""] ?? "其他") }
             session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
         case "tdt-review-spam", "tdt-review-false", "tdt-review-abuse", "tdt-review-other":
-            // Reviews on a live topic are still the sample list, so there is nothing real to report.
-            if liveMode { return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet")) }
+            // A live topic draws no reviews (they are samples), so no live review report can come here.
+            if liveMode { return }
             if pick == "tdt-review-other" { return session.go(CheinLink.to("report")) }
             session.report(L17Copy("已提交举报", "Report submitted"))
         case "tdt-report-other":
@@ -553,19 +553,16 @@ struct L17TopicDetail: View {
         "tdt-report-rights": "侵犯他人权益"
     ]
 
+    /// 举报 is drawn only where it sends: a sample, or a live topic with the app's report writer.
+    private var reportOpen: Bool { !liveMode || (L17Live.serverID(topicID) != nil && CheinSafety.data != nil) }
+
     /// `api/topic/report` with the picked reason; the server answers "already reported" itself.
     private func reportTopic(_ reason: String) {
-        guard let id = L17Live.serverID(topicID), let safety = CheinSafety.data else {
-            return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet"))
-        }
+        guard let id = L17Live.serverID(topicID), let safety = CheinSafety.data else { return }
         Task { @MainActor in
-            let result = await safety.report(.topic(id: id), reason: reason, note: "")
-            if result == .done {
-                session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
-            } else {
-                let text = CheinSafety.failureText(result)
-                session.report(L17Copy(text.zh, text.en))
-            }
+            let result: CheinSafetyResult = await safety.report(.topic(id: id), reason: reason, note: "")
+            if result == .signedOut { return session.go(CheinLink.to("login")) }
+            session.report(L17TdReportText.of(result))
         }
     }
 
@@ -601,7 +598,7 @@ struct L17TopicDetail: View {
     private var topicLine: CheinCopy {
         let count = L17Data.chapters.count
         guard count > 0 else { return L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)") }
-        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(count) 章", "\(topic.city.en) · \(topic.type.en) · \(count) chapters")
+        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(count) 章", "\(topic.city.en) · \(topic.type.en) · \(count) \(count == 1 ? "chapter" : "chapters")")
     }
 
     /// A live topic whose route has no chapters yet.
@@ -1487,16 +1484,18 @@ struct L17TopicDetail: View {
                 reviews
             }
             buyNote
-            Button(action: { session.present(.menu(reportMenu(page: true))) }) {
-                Text(L17Copy("举报", "Report").text(lang))
-                    .font(.chein(.footnote))
-                    .underline()
-                    .foregroundStyle(CheinPaper.ink3)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            if reportOpen {
+                Button(action: { session.present(.menu(reportMenu(page: true))) }) {
+                    Text(L17Copy("举报", "Report").text(lang))
+                        .font(.chein(.footnote))
+                        .underline()
+                        .foregroundStyle(CheinPaper.ink3)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L17PressStyle())
+                .cheinMenuSource()
+                .padding(.top, 8)
             }
-            .buttonStyle(L17PressStyle())
-            .cheinMenuSource()
-            .padding(.top, 8)
         }
     }
 
@@ -2218,6 +2217,25 @@ fileprivate enum L17TdSampleRoute {
     #endif
 }
 
+/// What the page says after a live topic report: done, our line for no answer, and a refusal with the server's
+/// sentence on the Chinese page only (`L17Reason`); the English page always has our own line.
+enum L17TdReportText {
+    static let done = L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon")
+    static let refused = L17Copy("没有提交成功，请稍后再试", "That didn't go through. Try again later.")
+    static let unconfirmed = L17Copy(CheinSafety.reportUnconfirmedTitle.zh, CheinSafety.reportUnconfirmedTitle.en)
+
+    static func of(_ result: CheinSafetyResult) -> CheinCopy {
+        switch result {
+        case .done: return done
+        case .unconfirmed: return unconfirmed
+        case .failed(let message):
+            let words: CheinCopy = L17Reason.words(message, else: refused)
+            return CheinCopy(zh: words.zh, en: refused.en)
+        case .signedOut: return L17Copy("请先登录", "Sign in first")
+        }
+    }
+}
+
 fileprivate func l17TdYuan(_ value: Double) -> String {
     if value == value.rounded() { return "¥\(Int(value))" }
     return String(format: "¥%.1f", value)
@@ -2235,7 +2253,7 @@ struct L17BuySheet: View {
         guard L17Live.isLive else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
         var out: [CheinCopy] = []
         let count = L17Data.chapters.count
-        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) chapters")) }
+        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) \(count == 1 ? "chapter" : "chapters")")) }
         if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
         return out
     }
@@ -2586,7 +2604,7 @@ struct L17CheckoutSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         L17Text(topic.title, style: .title3, weight: .bold)
                         HStack(spacing: 6) {
-                            ForEach([topic.type, L17Copy("\(L17Data.chapters.count) 章", "\(L17Data.chapters.count) chapters"), topic.city], id: \.zh) { pill in
+                            ForEach([topic.type, L17Copy("\(L17Data.chapters.count) 章", "\(L17Data.chapters.count) \(L17Data.chapters.count == 1 ? "chapter" : "chapters")"), topic.city], id: \.zh) { pill in
                                 L17Text(pill, style: .caption)
                                     .padding(.horizontal, L17Metric.tight)
                                     .padding(.vertical, 2)
@@ -2798,20 +2816,26 @@ struct L17CheckoutSheet: View {
             }
         }
         .navigationDestination(isPresented: $linking) { linkForm }
-        .confirmationDialog(supportTitle.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
-            // The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
-            // complaint page. No support number reaches this page, so 复制号码 stays in previews only.
-            Button(CheinPhoneLinkText.feedback.text(lang)) {
-                session.dismissSheets()
-                session.go(CheinLink.to("complaint"))
-            }
-            if CheinData.samplesAllowed {
-                Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
-            }
-        }
+        // QA-564: the kit's list, a full-width sheet at the accessibility text sizes.
+        .cheinActions(supportTitle.text(lang), isPresented: $asksSupport, actions: supportActions)
         #if DEBUG
         .onAppear(perform: seedLink)
         #endif
+    }
+
+    /// The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
+    /// complaint page. No support number reaches this page, so 复制号码 stays in previews only.
+    private var supportActions: [CheinPopupAction] {
+        var list: [CheinPopupAction] = [
+            CheinPopupAction(CheinPhoneLinkText.feedback.text(lang)) {
+                session.dismissSheets()
+                session.go(CheinLink.to("complaint"))
+            }
+        ]
+        if CheinData.samplesAllowed {
+            list.append(CheinPopupAction(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) })
+        }
+        return list
     }
 
     /// Without a number to call the title names no hours (ProfilePhoneLink: 联系我们).
@@ -3152,6 +3176,7 @@ struct L17PrepSheet: View {
     @ObservedObject private var store = L17PrepStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// 安全预检 in flight (topic.js `prep-start` busy, 700 ms).
     @State private var checking = false
     private var checks: [Bool] { store.checks }
@@ -3172,62 +3197,73 @@ struct L17PrepSheet: View {
         return L17Copy("请勾选全部准备项", "Check every prep item")
     }
 
+    /// Label and hours side by side; the hours go under the label at accessibility sizes.
+    private var hoursLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout())
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
-                .padding(.bottom, L17Metric.tight)
-            HStack {
-                L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
-                Spacer()
-                // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
-                L17Text(
-                    store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
-                    style: .footnote,
-                    color: CheinColor.textSecondary
-                )
-            }
-            .padding(.vertical, CheinRadius.s)
-            ForEach(items.indices, id: \.self) { index in
-                Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
-                Button(action: {
-                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
-                }) {
-                    HStack(spacing: CheinRadius.s - 2) {
-                        ZStack {
-                            Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
-                            Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
-                            if checks[index] {
-                                L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
-                        .frame(width: CheinSpace.side + 6, height: CheinSpace.side + 6)
-                        L17Text(items[index], style: .body)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: CheinSpace.cta)
-                    .contentShape(Rectangle())
+        // Scrolls at the largest text sizes, so 开始游玩 stays reachable under the three checks.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L17SheetHeader(title: L17Copy("开局前准备", "Before you start"), onClose: { session.dismissSheet() })
+                    .padding(.bottom, L17Metric.tight)
+                hoursLayout {
+                    L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
+                    L17Text(
+                        store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
+                        style: .footnote,
+                        color: CheinColor.textSecondary
+                    )
                 }
-                .buttonStyle(L17PressStyle())
-                .accessibilityAddTraits(checks[index] ? .isSelected : [])
-                .accessibilityIdentifier("topic.prep.item.\(index)")
-            }
-            // `isLoading` already shows the spinner, takes no taps and ignores a second activation (kit); only a
-            // checklist that isn't ready dims the button.
-            CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
-                .disabled(!ready)
-                .accessibilityIdentifier("topic.prep.start")
-                .padding(.top, CheinRadius.s)
-            if store.refused {
-                // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
-                L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-                    .frame(maxWidth: .infinity)
+                .padding(.vertical, CheinRadius.s)
+                ForEach(items.indices, id: \.self) { index in
+                    Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+                    Button(action: {
+                        withAnimation(reduceMotion ? nil : CheinMotion.glass) { store.checks[index].toggle() }
+                    }) {
+                        HStack(spacing: CheinRadius.s - 2) {
+                            ZStack {
+                                Circle().fill(checks[index] ? CheinColor.success : CheinColor.ground.opacity(0))
+                                Circle().stroke(checks[index] ? CheinColor.success : CheinColor.textPrimary.opacity(0.4), lineWidth: 1.5)
+                                if checks[index] {
+                                    L17Icon(name: "checkmark", style: .caption, color: CheinColor.primaryText)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                            }
+                            .frame(width: CheinSpace.side + 6, height: CheinSpace.side + 6)
+                            L17Text(items[index], style: .body)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CheinSpace.cta)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .accessibilityAddTraits(checks[index] ? .isSelected : [])
+                    .accessibilityIdentifier("topic.prep.item.\(index)")
+                }
+                // `isLoading` already shows the spinner, takes no taps and ignores a second activation (kit); only a
+                // checklist that isn't ready dims the button.
+                CheinCapsuleButton(L17Copy("开始游玩", "Start playing").text(lang), isLoading: checking, action: start)
+                    .disabled(!ready)
+                    .accessibilityIdentifier("topic.prep.start")
                     .padding(.top, CheinRadius.s)
-                    .transition(.opacity)
+                if store.refused {
+                    // 安全预检 refusal: a neutral note, the sheet stays (未成年夜间等规则只在服务端判).
+                    L17Text(L17Copy("按平台规则，现在不能开始这个主题。", "Platform rules don’t allow starting this theme right now."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinRadius.s)
+                        .transition(.opacity)
+                }
             }
+            .padding(L17Metric.inset)
         }
-        .padding(L17Metric.inset)
+        .scrollBounceBehavior(.basedOnSize)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: store.refused)
     }
 

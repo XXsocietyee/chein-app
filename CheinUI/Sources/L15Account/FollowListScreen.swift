@@ -18,6 +18,8 @@ struct FollowListScreen: View {
     @State private var liveLoadingMore = false
     @State private var liveSelf: L15ASelfProfile?
     @State private var reloadTick = 0
+    /// Counts the first-page reads. Each one starts the list anew, so a 加载更多 from before it has no place in it.
+    @State private var listRead = 0
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -66,7 +68,7 @@ struct FollowListScreen: View {
                         list(fans: tab == 1)
                             .id(tab)
                             .transition(.opacity)
-                        if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty {
+                        if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty || visible.isEmpty {
                             moreButton
                         }
                     }
@@ -96,10 +98,22 @@ struct FollowListScreen: View {
             return
         }
         if showLoading || liveRows == nil { phase = "loading" }
-        if liveSelf == nil, case .loaded(let me) = await data.selfProfile() { liveSelf = me }
-        let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: false)
-        guard !Task.isCancelled else { return }
+        // Pull to refresh is not cancelled by a tap on the other tab: an answer counts only for the tab that asked.
+        let asked = tab
+        listRead += 1
+        liveLoadingMore = false
+        let firstRead = liveSelf == nil
+        if firstRead { await readCounts(data) }
+        guard !Task.isCancelled, asked == tab else { return }
+        let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: asked == 1, more: false)
+        guard !Task.isCancelled, asked == tab else { return }
         applyLive(result)
+        if !firstRead { await readCounts(data) }
+    }
+
+    /// The name and the numbers on the tabs.
+    @MainActor private func readCounts(_ data: any L15AccountProfileData) async {
+        if case .loaded(let me) = await data.selfProfile() { liveSelf = me }
     }
 
     @MainActor private func applyLive(_ result: CheinLoad<L15AFollowPage>) {
@@ -109,6 +123,8 @@ struct FollowListScreen: View {
         case .loaded(let page):
             liveRows = page.rows
             liveHasMore = page.hasMore
+            // The server's word replaces what was tapped before: the person may have been followed or not elsewhere since.
+            for row in page.rows where row.id != busyID { hub.following[row.id] = nil }
             phase = page.rows.isEmpty ? "empty" : "normal"
         case .empty:
             liveRows = []
@@ -130,9 +146,13 @@ struct FollowListScreen: View {
             guard !liveLoadingMore, let data = L15ALive.data else { return }
             liveLoadingMore = true
             hub.pulse(.light)
+            let asked = tab
+            let read = listRead
             Task { @MainActor in
-                let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: true)
+                let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: asked == 1, more: true)
+                guard read == listRead else { return }
                 liveLoadingMore = false
+                guard asked == tab else { return }
                 if case .loaded(let page) = result {
                     withAnimation(CheinMotion.glass) {
                         liveRows = page.rows
@@ -215,6 +235,9 @@ struct FollowListScreen: View {
                 title: fans ? C("还没有粉丝", "No followers yet") : C("还没有关注任何人", "You're not following anyone yet"),
                 actionTitle: C("去发现", "Discover")
             ) { hub.go("clubs") }
+        } else if phase == "normal", liveRows != nil, visible.isEmpty, !query.isEmpty {
+            // The search looks through the rows read so far; 加载更多 below reads the next ones.
+            AccountStatus(systemImage: "magnifyingglass", title: C("没有找到这位玩家", "Can't find this player"))
         } else if phase == "normal" {
             VStack(spacing: 0) {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, person in
@@ -346,6 +369,7 @@ struct FollowListScreen: View {
 
     /// proto followRow: M.busy(500), then the pill flips and the outcome toasts.
     private func flip(_ person: AccountPerson, to next: Bool) {
+        guard busyID == nil else { return }
         busyID = person.id
         hub.pulse(.light)
         if let data = L15ALive.data {
@@ -355,6 +379,7 @@ struct FollowListScreen: View {
                 if result == .done {
                     hub.following[person.id] = next
                     hub.say(next ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+                    await readCounts(data)
                 } else {
                     hub.say(L15ALive.copy(result), haptic: .warning)
                 }

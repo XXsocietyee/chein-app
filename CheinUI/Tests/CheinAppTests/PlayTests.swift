@@ -46,12 +46,13 @@ import Testing
     #expect(L19RootParams.filter("play-session", pushed) == ["topicId": "992001"])
     #expect(L19RootParams.filter("play-session", ["activityId": "7", "id": "1"]) == ["activityId": "7"])
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
+    #expect(L19RootParams.filter("play-nav", ["tn": "team", "topicId": "1"]) == ["tn": "team"])
 }
 
 /// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a
-/// scope for the finish page's 查看成绩 and never opens a play alone; `inviteCode` never reaches play-session
-/// (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
-@Test func playSessionTakesARegistrationOnlyWithItsScopeAndNoInviteCode() {
+/// scope for the finish page's 查看成绩 and never opens a play alone. games-1226: `inviteCode` comes along only with a
+/// topic's play (`NotificationTapPage.playSessionReadsInvite` is on), never with an activity's or alone.
+@Test func playSessionTakesARegistrationAndAnInviteOnlyWithTheirScope() {
     let pushed = ["activityId": "9", "topicId": "4", "registrationId": "77", "inviteCode": "ab-12"]
     #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["activityId": "9", "registrationId": "07x"]) == ["activityId": "9"])
@@ -59,6 +60,8 @@ import Testing
     #expect(L19FinishRecordView.reportParams(["activityId": "9", "registrationId": "77", "title": "x"])
         == ["activityId": "9", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["inviteCode": "ab-12"]).isEmpty)
+    #expect(L19RootParams.filter("play-session", ["topicId": "4", "inviteCode": "ab-12"]) == ["topicId": "4", "inviteCode": "ab-12"])
+    #expect(L19RootParams.filter("theme-picker", ["topicId": "4", "inviteCode": "ab-12"]).isEmpty)
 }
 
 /// std-roam-1223: a place opened from search, the passport or a topic keeps its node id; a walk's 查看本次记录 keeps
@@ -75,6 +78,8 @@ import Testing
     #expect(L04RootParams.filter("roam-record", ["ts": "server:9001", "id": "1"]) == ["ts": "server:9001"])
     #expect(L04RootParams.filter("citynode-code", ["poiId": "3", "id": "1"]) == ["poiId": "3"])
     #expect(L04RootParams.filter("roam-passport", ["ts": "1"]).isEmpty)
+    // params-1226: the stamp written after a place challenge carries that place.
+    #expect(L04RootParams.filter("city-stamp", ["kind": "sign", "place": "河畔咖啡", "id": "1"]) == ["kind": "sign", "place": "河畔咖啡"])
 }
 
 /// std-poi-detail-1223: the place page's challenge card opens poi-challenge with the node; play-merchant keeps its id.
@@ -127,16 +132,43 @@ import Testing
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
 }
 
+/// params-1226: 本场名册 keeps the date line of its session; every other office page keeps ids only. Made-up values.
+@Test func rosterKeepsTheDateOfItsSession() {
+    let pushed = ["clubId": "7", "activityId": "41", "when": "12月26日 19:30", "name": "x"]
+    #expect(L09RootParams.filter("club-event-ops", pushed) == ["clubId": "7", "activityId": "41", "when": "12月26日 19:30"])
+    #expect(L09RootParams.filter("club-customers", pushed) == ["clubId": "7", "activityId": "41"])
+    #expect(L09RootParams.filter("club-event-ops", ["clubId": "c1"]).isEmpty)
+}
+
+/// params-1226: 去申请 on an order opens the form with that order; an invoice link opens that invoice. Made-up ids.
+@Test func invoicePagesKeepTheirOrderAndInvoice() {
+    let pushed = ["id": "8797", "order": "41", "title": "x"]
+    #expect(L14RootParams.filter("invoice-apply", pushed) == ["order": "41"])
+    #expect(L14RootParams.filter("invoice-detail", pushed) == ["id": "8797"])
+    #expect(L14RootParams.filter("invoice-list", pushed).isEmpty)
+    #expect(L14RootParams.filter("withdraw-apply", pushed).isEmpty)
+}
+
+/// params-1226: 定价 keeps the theme it was opened for; no other key crosses. Made-up values.
+@Test func pricingKeepsItsTheme() {
+    #expect(L18RootParams.filter("topic-pricing", ["id": "41", "name": "x"]) == ["id": "41"])
+    #expect(L18RootParams.filter("topic-pricing", ["topicId": "41"]) == ["topicId": "41"])
+    #expect(L18RootParams.filter("publish-map", ["id": "41"]).isEmpty)
+}
+
 /// links-next-1224: a team code reaches team-join and my-teams (both look the invitation up); the two 项目 console pages
-/// keep their topic id (#935); nothing else crosses into L10. Made-up values.
-@Test func teamPagesKeepOnlyTheirCode() {
+/// keep their topic id (#935); nothing else but a team's own id crosses into L10. Made-up values.
+@Test func teamPagesKeepOnlyTheirCodeAndTeam() {
     let pushed = ["code": "AB23CD", "tab": "recruit", "teamId": "7", "topicId": "8", "ownerId": "9"]
     #expect(L10RootParams.filter("team-join", pushed) == ["code": "AB23CD"])
     #expect(L10RootParams.filter("my-teams", pushed) == ["code": "AB23CD"])
     #expect(L10RootParams.filter("club-topic-detail", pushed) == ["topicId": "8"])
     #expect(L10RootParams.filter("club-topic-story", pushed) == ["topicId": "8"])
-    #expect(L10RootParams.filter("team-detail", pushed).isEmpty)
+    // params-1226: a team row of another lane names its team; 创建队伍 keeps the size and visibility it was opened with.
+    #expect(L10RootParams.filter("team-detail", pushed) == ["teamId": "7"])
     #expect(L10RootParams.filter("team-create", pushed).isEmpty)
+    #expect(L10RootParams.filter("team-create", ["size": "3", "inviteOnly": "1", "order": "o1"]) == ["size": "3", "inviteOnly": "1"])
+    #expect(L10RootParams.filter("pickup-teams", pushed).isEmpty)
     #expect(L10RootParams.filter("team-join", ["tab": "recruit"]).isEmpty)
 }
 

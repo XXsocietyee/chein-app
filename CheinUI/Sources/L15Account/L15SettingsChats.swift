@@ -9,7 +9,7 @@ public struct L15SettingsChatRecord: Sendable, Equatable, Identifiable {
     public let id: String
     public let ask: String?
     public let reply: String?
-    /// The server's own time text.
+    /// Day and hour, ready to show; nil when the server sent nothing readable.
     public let time: String?
 
     public init(id: String, ask: String?, reply: String?, time: String?) {

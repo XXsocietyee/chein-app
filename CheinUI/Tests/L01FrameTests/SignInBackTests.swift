@@ -7,3 +7,11 @@ import Testing
     #expect(L01SignInForm.drawsOwnBack(pushed: true) == false)
     #expect(L01SignInForm.drawsOwnBack(pushed: false) == true)
 }
+
+/// A link or a notification opened over the code step makes the host drop the number. Back on the page, the code step
+/// without a number could neither sign in nor resend; the form asks for the number again. A finished sign-in stays put.
+@Test func theCodeStepNeedsItsNumber() {
+    #expect(L01SignInForm.codeStepLostNumber(phone: "", authenticated: false))
+    #expect(!L01SignInForm.codeStepLostNumber(phone: "13800000000", authenticated: false))
+    #expect(!L01SignInForm.codeStepLostNumber(phone: "", authenticated: true))
+}

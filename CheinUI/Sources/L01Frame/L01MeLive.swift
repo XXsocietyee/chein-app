@@ -35,8 +35,12 @@ struct L01MeLive: View {
     @State private var ownPosts: CheinLoad<L01LiveOwnPosts>?
     @State private var ownPostsOwner: Int?
     @State private var readingMorePosts = false
+    /// The next page of own posts did not come: the list offers 重试 instead of ending as if there were no more.
+    @State private var morePostsFailed = false
     /// The local posts' revision the list was read at: publishing or deleting a post reads it again.
     @State private var ownPostsRevision = ""
+    /// Times the composer sheet closed over this page.
+    @State private var composes = 0
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -94,10 +98,9 @@ struct L01MeLive: View {
             guard session.meTab == 2, previewProfile == nil else { return }
             guard L01MePostsRead.needsRead(ownPosts, owner: ownPostsOwner, account: account.id, revision: postsRevision,
                                           readAt: ownPostsRevision) else { return }
-            ownPostsOwner = account.id
-            ownPostsRevision = postsRevision
             await loadPosts()
         }
+        .onChange(of: session.composePresented) { _, open in if !open { composes += 1 } }
         .task(id: account.id) {
             pass = nil
             guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
@@ -107,8 +110,9 @@ struct L01MeLive: View {
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
-    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`).
-    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)" }
+    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`), and when the composer
+    /// closes: a live post goes to the server only, never into `posts.items`.
+    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)-\(composes)" }
 
     private func load() async {
         guard let provider = L01Live.provider else {
@@ -118,6 +122,8 @@ struct L01MeLive: View {
         if profile == nil { live = .loading }
         let result = await provider.l01Profile()
         guard !Task.isCancelled else { return }
+        // Back from a pushed page while offline: the shown profile stays (`L01MeReload.replaces`), as after a pull.
+        if profile != nil && !L01MeReload.replaces(result) { return }
         live = result
     }
 
@@ -134,40 +140,62 @@ struct L01MeLive: View {
         guard L01MeReload.replaces(result) else { return false }
         live = result
         if session.meTab == 2 {
+            let revision = postsRevision
             let posts = await provider.l01OwnPosts(more: false)
             guard !Task.isCancelled else { return true }
             // A last post deleted elsewhere answers `.empty`: the list follows it.
             switch posts {
-            case .loaded, .empty: ownPosts = posts
-            case .loading, .failed: break
+            case .loaded, .empty:
+                ownPosts = posts
+                ownPostsOwner = account.id
+                ownPostsRevision = revision
+                morePostsFailed = false
+            case .failed: return false
+            case .loading: break
             }
         }
         return true
     }
 
     /// The first page again. A read that was cancelled (tab left, page opened) leaves nothing behind, so the next
-    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`).
+    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`). After the composer closed the shown posts
+    /// stay when the read fails, with the short line; the revision counts as read only when an answer came, so the next
+    /// visit of the tab asks again.
     private func loadPosts() async {
         guard let provider = L01Live.provider else {
             ownPosts = .failed(message: "")
             return
         }
+        let revision = postsRevision
+        morePostsFailed = false
         if case .loaded? = ownPosts {} else { ownPosts = .loading }
         let result = await provider.l01OwnPosts(more: false)
         guard !Task.isCancelled else {
             if case .loading? = ownPosts { ownPosts = nil }
             return
         }
+        if L01PullKeep.keepsShown(ownPosts, after: result) {
+            session.toast(L01PullKeep.refreshFailed)
+            return
+        }
         ownPosts = result
+        guard !L01PullKeep.isFailed(result) else { return }
+        ownPostsOwner = account.id
+        ownPostsRevision = revision
     }
 
     /// The next page, when the last card appears. A failed or cancelled page keeps the rows already shown.
     private func loadMorePosts() async {
         guard !readingMorePosts, let provider = L01Live.provider, case .loaded(let value)? = ownPosts, value.hasMore else { return }
         readingMorePosts = true
+        morePostsFailed = false
         defer { readingMorePosts = false }
         let result = await provider.l01OwnPosts(more: true)
-        guard !Task.isCancelled, case .loaded = result else { return }
+        guard !Task.isCancelled else { return }
+        guard case .loaded = result else {
+            morePostsFailed = true
+            return
+        }
         ownPosts = result
     }
 
@@ -329,9 +357,9 @@ struct L01MeLive: View {
                 ) { session.open("points-history") }
                 L01MeTile(
                     title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: profile?.pointsRank.map { CheinCopy(zh: "第 \($0) 名", en: "#\($0)") } ?? CheinCopy(zh: "未上榜", en: "Not ranked"),
+                    value: L01MeFormat.rank(profile) ?? CheinCopy(zh: number(nil), en: number(nil)),
                     note: CheinCopy(zh: "积分排名", en: "Points rank"),
-                    spoken: profile?.pointsRank.map { CheinCopy(zh: "排行榜第 \($0) 名", en: "Leaderboard rank \($0)") } ?? CheinCopy(zh: "还没有上榜", en: "Not ranked yet")
+                    spoken: L01MeFormat.spokenRank(profile)
                 ) { session.open("leaderboard") }
             }
             .padding(.horizontal, CheinPaper.side)
@@ -349,7 +377,8 @@ struct L01MeLive: View {
         switch ownPosts {
         case .loaded(let value)?:
             let cards = value.rows.map(PostFeedPage.card)
-            VStack(alignment: .leading, spacing: 0) {
+            // Lazy: a plain stack puts every card on screen at once, so the last one asked for page after page.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 CheinPaperHead(t("已发布", "Published"))
                     .padding(.top, 24)
                 ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
@@ -364,6 +393,16 @@ struct L01MeLive: View {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .accessibilityLabel(Text(t("正在加载更多帖文", "Loading more posts")))
+                } else if morePostsFailed {
+                    Button { Task { await loadMorePosts() } } label: {
+                        Text(t("加载失败，轻点重试", "Couldn't load. Tap to retry"))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L01HomeFadeStyle())
                 }
             }
         case .empty?:
@@ -385,17 +424,28 @@ struct L01MeLive: View {
     // MARK: 关于
 
     private var about: some View {
-        let intro = profile?.intro ?? ""
-        return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-            CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true,
-                          action: { session.open("profile-edit") })
-            // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
-            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
-                Text(verbatim: profile?.city ?? "—")
+        // Not read yet, or not readable: no claim that the player wrote none.
+        let intro = L01MeFormat.intro(profile)?.text(lang) ?? number(nil)
+        return VStack(alignment: .leading, spacing: 12) {
+            CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
+                              action: { session.open("profile-edit") })
+                // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
+                CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
+                    Text(verbatim: profile?.city ?? "—")
+                }
+                if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
+                    CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
+                                  action: nil, value: { Text(verbatim: joined) })
+                }
             }
-            if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
-                CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
-                              action: nil, value: { Text(verbatim: joined) })
+            if L01Live.provider?.l01PlayerCodeOpen == true {
+                CheinPaperList(radius: CheinPaperMetric.a1Radius) {
+                    CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
+                                  sub: t("分享你的玩家码", "Share your player code"),
+                                  action: { session.presentSheet(.playerCode) })
+                }
+                .accessibilityIdentifier("me.playerCode")
             }
         }
         .padding(.top, 24)
@@ -403,6 +453,25 @@ struct L01MeLive: View {
 }
 
 enum L01MeFormat {
+    /// 第 N 名, or 未上榜 when the leaderboard answered without a rank. nil: it was not read, so nothing is claimed.
+    static func rank(_ profile: L01LiveProfile?) -> CheinCopy? {
+        guard let profile else { return nil }
+        if let rank = profile.pointsRank { return CheinCopy(zh: "第 \(rank) 名", en: "#\(rank)") }
+        return profile.rankRead ? CheinCopy(zh: "未上榜", en: "Not ranked") : nil
+    }
+
+    static func spokenRank(_ profile: L01LiveProfile?) -> CheinCopy {
+        if let rank = profile?.pointsRank { return CheinCopy(zh: "排行榜第 \(rank) 名", en: "Leaderboard rank \(rank)") }
+        return profile?.rankRead == true
+            ? CheinCopy(zh: "还没有上榜", en: "Not ranked yet") : CheinCopy(zh: "排行榜", en: "Leaderboard")
+    }
+
+    /// The bio, or 还没有填写简介 when the profile answered without one. nil: it was not read.
+    static func intro(_ profile: L01LiveProfile?) -> CheinCopy? {
+        guard let profile else { return nil }
+        if !profile.intro.isEmpty { return CheinCopy(zh: profile.intro, en: profile.intro) }
+        return profile.aboutRead ? CheinCopy(zh: "还没有填写简介", en: "No bio yet") : nil
+    }
     /// "2026-12-12…" → "12月12日" / "Dec 12".
     static func day(_ raw: String?, lang: CheinLang) -> String? {
         guard let raw, raw.count >= 10,

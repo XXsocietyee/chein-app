@@ -102,6 +102,8 @@ struct PoiChallengePage: View {
         .cheinHaptic(.success, trigger: finished)
         .task(id: session.params["poiId"] ?? "") {
             guard session.pageID == "poi-challenge", let data else { return }
+            // Back from 徽章墙 or 城市签: the finished place stays as it is, no second read (offline it would turn into an error).
+            guard !L20PoiLiveRule.keepsFinished(state: session.state, loaded: live.loadedID, wanted: poiID) else { return }
             await load(data)
         }
     }
@@ -223,6 +225,7 @@ struct PoiChallengePage: View {
                 finished += 1
                 session.setState(alreadyClaimed ? "repeat" : "done")
             case .rejected(let message):
+                if L20PoiLiveRule.isWrongAnswer(message) { live.wrongAnswers += 1 }
                 live.note = message
                 if session.state == "too-far" { session.setState(current) }
             case .retakePhoto(let message):
@@ -231,11 +234,15 @@ struct PoiChallengePage: View {
                 live.step = "photo"
                 live.note = message
                 session.setState("photo")
-            case .tooFar(let gap, let message):
+            case .tooFar(.none, let message):
+                // No location at all (refused, or no fix): nobody measured a distance, so no 还没到这里 pill.
+                live.gapMeters = nil
+                live.note = message
+                if session.state == "too-far" { session.setState(current) }
+            case .tooFar(.some(let gap), _):
                 live.gapMeters = gap
                 // The quiz step stays the quiz step (also after 答案不正确), so the distance pill is drawn under it.
                 live.step = current == "wrong" ? "quiz" : current
-                if gap == nil { live.note = message }
                 session.setState("too-far")
             case .failed(let message):
                 live.note = message
@@ -316,7 +323,11 @@ struct PoiChallengePage: View {
         )
         .padding(.top, PlayMeasure.tile - CheinRadius.s)
         .cheinHaptic(.success, trigger: retried)
-        .onDisappear { cancelRetry() }
+        .onDisappear {
+            // Live: the read itself replaces this box with the skeleton. Cancelling it here dropped its answer, and the
+            // page stayed on the skeleton for good; 返回地图 cancels it, and `load` ignores an answer for another page.
+            if data == nil { cancelRetry() }
+        }
     }
 
     private func retryFailed() {

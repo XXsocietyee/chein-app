@@ -1,0 +1,146 @@
+appId: invalid.example.questify.ios
+name: QA-521 the waitlist of a full event can be reached, joined and left
+tags:
+  - qa-1226
+  - qa-521
+env:
+  TEST_HOST: ${TEST_HOST}
+  EVENT_ID: ${EVENT_ID}
+---
+# QA-521 (PR #1306, commit fd5daef81). Not run on any device yet.
+#
+# BEFORE
+#   - Simulator signed in to the TEST server (never signed in or out here, the app is never cleared).
+#   - ${EVENT_ID}: an event open for sign-up whose every selectable ticket is sold out, with the waitlist on for that
+#     ticket, FREE tickets only (a paid ticket is left out of the check while payment is off, see the report).
+#     This account is not signed up and not on its waitlist (state 未加入候补), and is not a merchant account.
+#   - Opened with --open-page "activity-detail?id=${EVENT_ID}" (CheinUI/Sources/L11Checkout/Catalog.swift:113).
+#
+# WRITES TO THE SERVER (2 taps)
+#   W1 "WRITE 1": 加入候补 (registration.waitlist.join) — joins the waitlist.
+#   W2 "WRITE 2 (LAST WRITE)": 退出候补 in the 退出候补队列? alert — leaves it again.
+#   Nothing in this flow confirms a place, signs up, pays or refunds. 确认名额 is never tapped.
+#
+# PASS
+#   1 the event page shows the button activity.waitlist reading 加入候补 (before: 暂无可报名票种, greyed, no way in);
+#   2 the sign-up form opens on the full ticket with the 候补 card, its dock says 等待候补名额, no price line;
+#   3 after 加入候补: 候补排队中 on the form (card and dock), and 查看候补 on the event page;
+#   4 after 退出候补: 已退出候补 on the form, and 加入候补 on the event page again.
+# FAIL  暂无可报名票种 still after 30 s, no 候补 card, any other button text, or a price / pay button on the form.
+#
+# LEAVES BEHIND  this account's waitlist entry on that ticket in state 已退出候补 (cancelled). If you stop before W2,
+#   the account stays queued (候补排队中) — leave it later from the same form.
+
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "activity-detail?id=${EVENT_ID}"
+- runFlow: subflows/consent-if-shown.yaml
+# CHECK 1: the waitlist button (the waitlist answer comes after the event itself: wait for it).
+- extendedWaitUntil:
+    visible:
+      id: "activity.waitlist"
+    timeout: 30000
+- assertVisible:
+    id: "activity.waitlist"
+    text: "加入候补"
+- assertNotVisible:
+    id: "activity.signup"
+- takeScreenshot: qa521-01-detail-join-button
+- tapOn:
+    id: "activity.waitlist"
+# CHECK 2: the form on the full ticket, waitlist only.
+- extendedWaitUntil:
+    visible:
+      id: "registration.waitlist.join"
+    timeout: 30000
+- assertVisible: "未加入候补"
+- assertVisible:
+    id: "registration.waitlist.dock"
+    text: "等待候补名额"
+- assertNotVisible:
+    id: "registration.form.paidTicketLocked"
+- assertNotVisible:
+    id: "registration.waitlist.confirmPlace"
+- takeScreenshot: qa521-02-form-waitlist-only
+# >>> WRITE 1 <<<
+- tapOn:
+    id: "registration.waitlist.join"
+# CHECK 3a: the state after joining.
+- extendedWaitUntil:
+    visible:
+      id: "registration.waitlist.cancel"
+    timeout: 30000
+- assertVisible: "候补排队中"
+- assertVisible:
+    id: "registration.waitlist.dock"
+    text: "候补排队中"
+- takeScreenshot: qa521-03-form-joined
+# Back to the event page: it reads the event again on return (waitlistOpened).
+- runFlow:
+    when:
+      visible:
+        id: "nav.back"
+    commands:
+      - tapOn:
+          id: "nav.back"
+- runFlow:
+    when:
+      notVisible:
+        id: "activity.waitlist"
+    commands:
+      - tapOn: "返回"
+# CHECK 3b: the event page after joining.
+- extendedWaitUntil:
+    visible:
+      id: "activity.waitlist"
+      text: "查看候补"
+    timeout: 30000
+- takeScreenshot: qa521-04-detail-view-waitlist
+- tapOn:
+    id: "activity.waitlist"
+- extendedWaitUntil:
+    visible:
+      id: "registration.waitlist.cancel"
+    timeout: 30000
+- takeScreenshot: qa521-05-form-before-leave
+- tapOn:
+    id: "registration.waitlist.cancel"
+- extendedWaitUntil:
+    visible: "退出候补队列?"
+    timeout: 10000
+- takeScreenshot: qa521-06-leave-alert
+# >>> WRITE 2 (LAST WRITE) <<<  Tap 取消 instead (or stop here) to stay on the waitlist.
+# The alert has no identifier (CheinUI/Sources/CheinDesign/CheinPopupHost.swift): its button is taken by text,
+# below the alert's own message, so the form's 退出候补 button behind it is not hit.
+- tapOn:
+    text: "^退出候补$"
+    below: "已保留的名额会立即让给下一位.*"
+# ---------- reads only from here ----------
+# CHECK 4a: the state after leaving.
+- extendedWaitUntil:
+    visible: "已退出候补"
+    timeout: 30000
+- takeScreenshot: qa521-07-form-left
+# CHECK 4b: a fresh start reads the event page again.
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "activity-detail?id=${EVENT_ID}"
+- runFlow: subflows/consent-if-shown.yaml
+- extendedWaitUntil:
+    visible:
+      id: "activity.waitlist"
+      text: "加入候补"
+    timeout: 30000
+- takeScreenshot: qa521-08-detail-join-again

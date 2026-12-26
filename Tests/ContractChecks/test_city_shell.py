@@ -175,9 +175,9 @@ class CityShell(unittest.TestCase):
     def test_the_games_own_round_button_is_hidden_from_the_app_side(self):
         # owner, 12-24: ◐ is hidden in the app; the file itself is pinned by test_owner_games_untouched.py
         tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
-        self.assertIn('static let hidden = ".sidebtn"', tidy)
+        self.assertIn('static let hidden = ".sidebtn,', tidy)
         self.assertIn("s.textContent='\\(hidden){display:none!important}'", tidy)
-        # one rule for one button, nothing else: no other selector, no text, no listener
+        # one display rule, nothing else: no text, no listener
         self.assertEqual(tidy.count('display:none'), 1)
         for word in ['innerHTML', 'addEventListener', '.remove(', 'querySelector', 'classList']:
             self.assertNotIn(word, tidy)
@@ -194,6 +194,21 @@ class CityShell(unittest.TestCase):
             self.assertIn(page, applies)
         self.assertNotIn('monopoly', applies)
         self.assertNotIn('city-fog', applies)
+
+    def test_the_player_number_and_the_makers_gallery_are_hidden_from_the_app_side(self):
+        # owner, 12-25 (QA-500): the number is worked out from the theme's id, 组件库 is for makers
+        tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
+        self.assertIn('static let hidden = ".sidebtn,.tkh__lib,.tkh__live"', tidy)
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        # the classes stand for these two things only, on the ticket page that replaces the first theme page
+        self.assertEqual(game.count("class: 'tkh__lib'"), 1)
+        self.assertIn("h('button', {class: 'tkh__lib', onclick: showGallery, text: '组件库'})", game)
+        self.assertEqual(game.count("class: 'tkh__live'"), 1)
+        self.assertIn("live = g.live || (P.app ? n + ' 人正在玩这条线'", game)
+        self.assertEqual(game.count('showHome = function () {'), 1)
+        # the one ticket with a true text in that line is not in the app's version of the page
+        self.assertEqual(game.count("live: '"), 1)
+        self.assertRegex(game, r"function homeExtras\(\) \{\s+if \(!XM \|\| P\.app\) return \[\];")
 
     def test_the_channel_button_takes_the_place_of_the_games_own(self):
         column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')

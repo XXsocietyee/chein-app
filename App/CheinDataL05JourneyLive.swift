@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UIKit
 import CheinRoute
 import L05Journey
@@ -8,8 +9,10 @@ import L05Journey
 /// `PlayerJourneyPromoModel` (affiliate summary), `PlayerChristmasRoutes` / `XmasHuntHomeView`,
 /// `ProfileBadgesView`, `RoamStampAlbumView` / `RoamAlbumMetadataDestination`, `SessionRoamStampCameraView`
 /// and `SessionObjectCardsView` / `ObjectCardDetail` rename. No new endpoints; writes only through Core services.
-@MainActor final class L05JourneyLive: L05JourneyData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L05JourneyLive: L05JourneyData, L05StampAlbumData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
+    private(set) var l05AccountEpoch = 0
 
     init(session: AppSession) {
         self.session = session
@@ -20,6 +23,13 @@ import L05Journey
         return session.account != nil && session.token != nil
     }
 
+    /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(L05JourneyData.self) as? L05JourneyLive)?.l05AccountEpoch += 1
+        // The roam tools of the passport have the same cold start.
+        L04PassportLive.accountChanged()
+    }
+
     // MARK: journey-promo
 
     func l05Promo() async -> CheinLoad<L05JourneyPromoLive> {
@@ -28,14 +38,19 @@ import L05Journey
             return .failed(message: L05JourneySignedOut)
         }
         guard let source = session.composition.playerJourneySource() else { return .failed(message: "unavailable") }
+        let account = session.account?.id
         let envelope: JourneyEnvelope
         do {
             envelope = try await source.affiliate(token: token)
         } catch {
             return .failed(message: "network")
         }
+        // The answer belongs to the account that asked; a switch during the read drops it.
+        guard session.account?.id == account else { return .failed(message: L05JourneySignedOut) }
         switch PlayerJourneyPromoProjection.phase(envelope) {
         case .auth:
+            // The server ended this sign-in: it expires here as elsewhere, so 登录 can sign in again.
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: token)
             return .failed(message: L05JourneySignedOut)
         case .failed, .loading:
             return .failed(message: "error")
@@ -49,12 +64,14 @@ import L05Journey
             L05JourneyPromoBucket(kind: bucket.kind.rawValue, amount: bucket.amountText,
                                   multiCurrency: bucket.multiCurrency, count: bucket.count)
         }
-        let deals: [L05JourneyPromoDeal] = content.campaigns.map { campaign in
-            L05JourneyPromoDeal(id: campaign.id, title: campaign.title, attributed: campaign.attributed,
+        // The row's place goes into its id: the server names no id, and two rows of one campaign and target, or two links
+        // issued in one second, had the same one (the list then drew one row twice).
+        let deals: [L05JourneyPromoDeal] = content.campaigns.enumerated().map { index, campaign in
+            L05JourneyPromoDeal(id: "\(index).\(campaign.id)", title: campaign.title, attributed: campaign.attributed,
                                 paid: campaign.paid, refunded: campaign.refunded)
         }
-        let links: [L05JourneyPromoLink] = content.links.map { link in
-            L05JourneyPromoLink(id: link.id, title: link.title, active: link.active, expires: link.expiresText,
+        let links: [L05JourneyPromoLink] = content.links.enumerated().map { index, link in
+            L05JourneyPromoLink(id: "\(index).\(link.id)", title: link.title, active: link.active, expires: link.expiresText,
                                 shareLink: link.shareURL?.url.absoluteString)
         }
         return L05JourneyPromoLive(buckets: buckets, heldOrders: content.heldOrders, deals: deals, links: links)
@@ -125,6 +142,8 @@ import L05Journey
 
     // MARK: p3-stamp-album
 
+    @ObservationIgnored private(set) var l05StampTotal: Int?
+
     func l05Stamps(page: Int, pageSize: Int) async -> CheinLoad<L05JourneyStampPageLive> {
         guard let session else { return .failed(message: "unavailable") }
         // Same album as the account passport pile: the metadata album when configured, else the roam album.
@@ -140,8 +159,10 @@ import L05Journey
         do {
             result = try await reader.album(page: max(page, 1), pageSize: max(pageSize, 1))
         } catch {
+            l05StampTotal = nil
             return .failed(message: Self.issue(error))
         }
+        l05StampTotal = result.total
         let origins = approvedImageOrigins(session)
         let stamps: [L05JourneyStampLive] = result.list.filter { $0.isVisible }.map { stamp in
             L05JourneyStampLive(id: String(stamp.id), picture: Self.approved(stamp.picUrl, origins: origins),
@@ -156,19 +177,37 @@ import L05Journey
     var l05StampCameraEnabled: Bool { session?.stampCameraEnabled ?? false }
 
     func l05SaveStamp(jpeg: Data, caption: String) async -> L05JourneyStampSaveResult {
-        guard let session, session.stampCameraEnabled,
-              let coordinator = session.makeRoamStampCaptureCoordinator() else { return .unavailable }
-        defer { if case .created = coordinator.phase {} else { coordinator.cancel() } }
+        switch await l05SaveStampAnswer(jpeg: jpeg, caption: caption) {
+        case .saved(let id): return .saved(id: id)
+        case .unavailable: return .unavailable
+        case .noAnswer, .unconfirmed, .refused, .signedOut, .notStored: return .failed
+        }
+    }
+
+    /// Through `RoamStampSaver`: a create without an answer is finished first with its kept key, then this photo is sent.
+    func l05SaveStampAnswer(jpeg: Data, caption: String) async -> L05StampSaveAnswer {
+        guard let session else { return .unavailable }
+        guard l05IsSignedIn else { return .signedOut }
+        guard session.stampCameraEnabled else { return .unavailable }
         // Same 4:5 crop, resize and metadata strip as the old camera (RoamStampPixelCrop).
-        guard let image = UIImage(data: jpeg), let selection = try? RoamStampPixelCrop.render(image) else { return .failed }
-        coordinator.captured(selection)
-        coordinator.updateCaption(caption)
-        guard coordinator.canUpload else { return .failed }
-        await coordinator.upload()
-        guard coordinator.phase == .awaitingCreate else { return .failed }
-        await coordinator.create()
-        if case .created(let id) = coordinator.phase { return .saved(id: id) }
-        return .failed
+        let account = session.account?.id
+        let refusal = RoamStampRefusal()
+        let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: caption, make: { [weak session] in
+            // Another account signed in while this save waited its turn: nothing is sent for it.
+            guard let session, session.account?.id == account else { return nil }
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
+        }, render: { data in
+            UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
+        })
+        switch outcome {
+        case .saved(let id): return .saved(id: id)
+        case .unavailable: return .unavailable
+        case .noAnswer: return .noAnswer
+        case .unconfirmed: return .unconfirmed
+        case .refused(let message): return .refused(message: message ?? refusal.sentence)
+        case .signedOut: return .signedOut
+        case .notStored: return .notStored
+        }
     }
 
     // MARK: p3-object-cards
@@ -180,10 +219,8 @@ import L05Journey
         guard reader.isConfigured else { return .failed(message: "unavailable") }
         let cards: [ObjectCard]
         do {
-            cards = try await reader.list(category: Self.coreCategory(category)).cards
-        } catch let partial as ObjectCardTotalUnknown {
-            // A withheld total still lists the cards (not an empty album).
-            cards = partial.cards
+            // Every page of the category: the pile has no 读取更多, so the list must come whole.
+            cards = try await reader.everyCard(category: Self.coreCategory(category))
         } catch {
             return .failed(message: Self.issue(error))
         }
@@ -333,8 +370,10 @@ extension L05JourneyReportLive {
 /// - nearby: `finishNearbyRouteEnabled` + `ProductionPlayFinishRouteReader` + `PlayFinishRouteCard.pick`
 ///   (as `SessionPlayRuntimeView.mountTeamAndFinish`).
 /// Read only: no write, no new endpoint. Every value the server does not send stays nil.
-@MainActor final class L05JourneyReportLive: JourneyReportData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L05JourneyReportLive: JourneyReportData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, signed out).
+    private(set) var journeyReportAccountEpoch = 0
 
     init(session: AppSession) {
         self.session = session
@@ -345,6 +384,11 @@ extension L05JourneyReportLive {
         guard let session, let token = session.token, AuthRequestBuilder.isValidToken(token),
               let account = session.account else { return nil }
         return String(account.id)
+    }
+
+    /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(JourneyReportData.self) as? L05JourneyReportLive)?.journeyReportAccountEpoch += 1
     }
 
     private func scope(_ ask: JourneyReportAsk) -> JourneyRunScope {
@@ -379,6 +423,8 @@ extension L05JourneyReportLive {
             let finishedAt = PostGameRunReport.decode(envelope.dataJSON)?.completedAt
             return .loaded(Self.head(report, account: account, shareURL: share, finishedAt: finishedAt))
         case .auth:
+            // The server ended this sign-in: it expires here as elsewhere, so 登录 can sign in again.
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: token)
             return .failed(message: JourneyReportFailure.signedOut.rawValue)
         case .missing:
             return .failed(message: JourneyReportFailure.missing.rawValue)

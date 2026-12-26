@@ -230,11 +230,14 @@ public struct ProfileOrder: Decodable, Equatable, Identifiable {
             refundAmount = try c.profileOrderMoney(.refundAmount)
         }
     }
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         historyFacts = try ProfileOrderHistoryFacts(from: decoder)
         detailFacts = try ProfileOrderDetailFacts(from: decoder)
+        placeTime = PlaceTimeFields(lenient: decoder)
         guard id > 0 else { throw APIError.malformedResponse }
         memberID = try c.decodeIfPresent(Int.self, forKey: .memberId)
         ticketID = try c.decodeIfPresent(Int.self, forKey: .ticketId)

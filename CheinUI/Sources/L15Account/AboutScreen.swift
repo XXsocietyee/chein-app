@@ -169,7 +169,10 @@ struct AboutScreen: View {
             }
         }
         .task {
-            if let data = L15SettingsSource.data { live = await data.settingsAbout() }
+            guard let data = L15SettingsSource.data else { return }
+            // The phone number and the ICP row need no request: they do not wait for the filing number.
+            if live == nil { live = data.settingsAboutNow() }
+            live = await data.settingsAbout()
         }
         .task(id: updating) {
             guard updating else { return }

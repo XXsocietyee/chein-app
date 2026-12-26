@@ -21,6 +21,7 @@ struct RoamPassportPane: View {
     var guest = false
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var book: L01LiveStampBook?
     @State private var taps = 0
 
@@ -142,9 +143,13 @@ struct RoamPassportPane: View {
             .accessibilityHidden(true)
     }
 
-    /// `.st4`: four equal columns, 20 pt bold figures, 11 pt labels.
+    /// `.st4`: four equal columns, 20 pt bold figures, 11 pt labels. At the accessibility sizes one total under the
+    /// other: a quarter of the width breaks a figure.
     private func totalsRow(_ items: [Total]) -> some View {
-        HStack(alignment: .top, spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
             ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: item.value)
@@ -176,10 +181,9 @@ struct RoamPassportPane: View {
                                 .frame(width: RoamTabTokens.tile, height: RoamTabTokens.tile)
                                 .background(RoamTabTokens.tileGround)
                                 .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
-                            L01Text(tile.title)
+                            tileName(tile.title)
                                 .font(.chein(.caption, weight: .semibold))
                                 .foregroundStyle(RoamTabTokens.ink)
-                                .frame(width: RoamTabTokens.tile, alignment: .leading)
                         }
                         .contentShape(Rectangle())
                     }
@@ -190,6 +194,19 @@ struct RoamPassportPane: View {
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .padding(.top, 16)
+    }
+
+    /// The name under a tile. At the accessibility sizes the tile's width breaks its words, so it stands on one line and
+    /// the row scrolls further.
+    @ViewBuilder private func tileName(_ title: CheinCopy) -> some View {
+        if typeSize.isAccessibilitySize {
+            L01Text(title)
+                .fixedSize()
+                .frame(minWidth: RoamTabTokens.tile, alignment: .leading)
+        } else {
+            L01Text(title)
+                .frame(width: RoamTabTokens.tile, alignment: .leading)
+        }
     }
 
     /// Where a tile goes: its page, or 登录 while signed out (`tileOn` in xcx-roam-root.js).

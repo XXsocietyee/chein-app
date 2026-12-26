@@ -33,6 +33,7 @@ public struct PlaceCardSheet: View {
 
     @StateObject private var route = PlaceCardRouteModel()
     @State private var favourited: Bool
+    @State private var favouritedKnown: Bool
     @State private var favouriteBusy = false
     @State private var favouriteHaptic = 0
     @State private var favouriteFailed = 0
@@ -59,6 +60,7 @@ public struct PlaceCardSheet: View {
         self.place = place
         self.fixture = fixture
         _favourited = State(initialValue: fixture?.favourited ?? place.favourited)
+        _favouritedKnown = State(initialValue: fixture != nil || place.favouritedKnown)
         _camera = State(initialValue: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 700, longitudinalMeters: 700)))
     }
 
@@ -90,6 +92,7 @@ public struct PlaceCardSheet: View {
         .cheinHaptic(.success, trigger: favouriteHaptic)
         .cheinHaptic(.error, trigger: favouriteFailed)
         .task { await start() }
+        .task { await loadFavourite() }
         .onChange(of: route.phase) { _, phase in frame(phase) }
     }
 
@@ -155,18 +158,26 @@ public struct PlaceCardSheet: View {
             : AnyLayout(HStackLayout(spacing: PlaceCardMetric.buttonGap))
     }
 
+    private var routeActions: [CheinPopupAction] {
+        var actions = [CheinPopupAction(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }]
+        if amapInstalled, let url = place.amapURL {
+            actions.append(CheinPopupAction(PlaceCardText.amap.text(lang)) { openURL(url) })
+        }
+        return actions
+    }
+
     @ViewBuilder private var buttons: some View {
         stackLayout {
             Button { routeMenu = true } label: {
                 PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
             }
-            .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
-                Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
-                if amapInstalled, let url = place.amapURL {
-                    Button(PlaceCardText.amap.text(lang)) { openURL(url) }
-                }
-                Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
-            }
+            // The menu at the button shows no title; the list of the largest text covers the button, so it names itself.
+            .cheinActions(
+                typeSize.isAccessibilitySize ? PlaceCardText.routeMenu.text(lang) : nil,
+                isPresented: $routeMenu,
+                actions: routeActions,
+                cancel: PlaceCardText.cancel.text(lang)
+            )
             if let url = place.phoneURL {
                 Button { openURL(url) } label: {
                     PlaceCardButtonLabel(symbol: "phone", title: PlaceCardText.call.text(lang), primary: false)
@@ -205,6 +216,20 @@ public struct PlaceCardSheet: View {
         return data.isAvailable
     }
 
+    /// The node's own flag (`api/city/nodes/{id}`, the place page's read); nil without an answer.
+    private func readFavourite(_ poi: Int) async -> Bool? {
+        guard let data = l03Live(L03PlaceDetailData.self),
+              case .loaded(let detail) = await data.place(id: String(poi)) else { return nil }
+        return detail.favourited
+    }
+
+    private func loadFavourite() async {
+        guard !favouritedKnown, showsFavourite, let poi = place.poiID else { return }
+        guard let saved = await readFavourite(poi), !favouritedKnown, !favouriteBusy else { return }
+        favourited = saved
+        favouritedKnown = true
+    }
+
     private func toggleFavourite() {
         if fixture != nil {
             favourited.toggle()
@@ -217,6 +242,15 @@ public struct PlaceCardSheet: View {
         Task { @MainActor in
             defer { favouriteBusy = false }
             do {
+                if !favouritedKnown {
+                    // The write only toggles: a place that is already saved must not be taken out by this tap.
+                    guard let saved = await readFavourite(poi) else { throw PlaceCardFavouriteUnread() }
+                    favouritedKnown = true
+                    if saved {
+                        favourited = true
+                        return
+                    }
+                }
                 favourited = try await data.toggle(poiID: poi)
                 if favourited { favouriteHaptic += 1 }
             } catch {
@@ -400,6 +434,9 @@ public struct PlaceCardSheet: View {
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
     }
 }
+
+/// The saved flag could not be read, so nothing was written.
+private struct PlaceCardFavouriteUnread: Error {}
 
 // MARK: - Pieces
 

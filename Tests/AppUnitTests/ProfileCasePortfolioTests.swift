@@ -139,12 +139,13 @@ import XCTest
         XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
         XCTAssertEqual(source.saves, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownWriteNeverUnlocksEvenWhenCaseReadbackMatches() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmTextEdit(try open(model), text: "Unknown"))
         await model.prepare(); source.unknown = true; await model.save(try XCTUnwrap(model.confirmation))
         source.fields["caseIntroducton"] = "Unknown"; await model.requestReload()
-        XCTAssertTrue(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        model.beginTextEdit(.caseIntroduction); XCTAssertNil(model.textEdit); XCTAssertEqual(source.saves, 1)
+        XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
+        model.beginTextEdit(.caseIntroduction); XCTAssertNotNil(model.textEdit); XCTAssertEqual(source.saves, 1)
     }
     func testRejectedSaveAndFailedRefreshKeepCaseDraft() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmTextEdit(try open(model), text: "Retained"))

@@ -22,6 +22,11 @@ extension L06ChatView {
         return "\(live.conversationID)"
     }
 
+    var liveReportKey: String? {
+        guard live.isOn, isSystem, live.phase == .ready else { return nil }
+        return "\(live.conversationID)-\(reportReads)"
+    }
+
     func liveLayer(_ page: some View) -> some View {
         page
             .task(id: livePollKey) {
@@ -41,7 +46,15 @@ extension L06ChatView {
             .onChange(of: live.pendingPoll) { _, waiting in
                 if waiting == nil, pollForm?.pending != nil { pollForm = nil }
             }
-            .onAppear { live.setOnScreen(true) }
+            // The system chat's 我的举报 count, read again on every show (also back from report-list).
+            .task(id: liveReportKey) {
+                guard liveReportKey != nil else { return }
+                await live.readReportUnread()
+            }
+            .onAppear {
+                live.setOnScreen(true)
+                reportReads += 1
+            }
             .onDisappear { live.setOnScreen(false) }
     }
 
@@ -221,9 +234,30 @@ extension L06ChatView {
             }
             session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: items)
         case .route, .card:
-            if let topic = bubble.topicID { session.go("topic-detail", context: ["topic": topic], zoom: true) }
+            // FN F-im row 49: opening an official notice's card counts its click, as the mini-program does.
+            if let target = bubble.opens {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
+                openTarget(target)
+            } else if let topic = bubble.topicID {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
+                session.go("topic-detail", context: ["topic": topic], zoom: true)
+            }
         default:
             break
+        }
+    }
+
+    /// A system card opens the page its server id names; `session.go` says so instead of opening a page closed in 1.0.
+    func openTarget(_ target: U3ChatLiveTarget) {
+        switch target {
+        case .activity(let id):
+            session.go("activity-detail", context: ["id": String(id)], zoom: true)
+        case .topic(let id):
+            session.go("topic-detail", context: ["topic": String(id)], zoom: true)
+        case .post(let id):
+            session.go("post-detail", context: ["post": String(id)], zoom: true)
+        case .ticketWallet:
+            session.go("ticket-wallet", zoom: true)
         }
     }
 
@@ -299,6 +333,9 @@ extension L06ChatView {
                 if let title = poll.options.first(where: { $0.id == chosen })?.title {
                     AccessibilityNotification.Announcement(CheinCopy(zh: "已投票：\(title.zh)", en: "Voted: \(title.en)").text(lang)).post()
                 }
+            } else if live.pollNotConfirmed {
+                // No answer: the vote may still arrive, so it is not called failed.
+                session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
             } else {
                 session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
             }
@@ -311,6 +348,8 @@ extension L06ChatView {
                 guard let done = await live.closePoll(pollItemID: pollID), live.onScreen else { return }
                 if done {
                     session.bump(.success)
+                } else if live.pollNotConfirmed {
+                    session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
                 } else {
                     session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
                 }
@@ -382,7 +421,9 @@ extension L06ChatView {
     func reportSend(_ result: U3ChatLiveSendResult?) {
         switch result {
         case .busy?: session.toast("上一条消息还没有发出", "Your last message hasn't been sent yet", haptic: .warning)
-        case .failed?: session.toast("发送失败，点红色图标重试", "Couldn't send. Tap the red icon to retry.", haptic: .error)
+        case .failed?:
+            session.toast(CheinCopy(zh: live.refusal(nil) ?? "发送失败，点红色图标重试",
+                                    en: "Couldn't send. Tap the red icon to retry."), haptic: .error)
         case .notConfirmed?: session.toast(Self.unconfirmedLine, haptic: .warning)
         case .closed?: session.toast("聊天已结束，消息没有发出", "The chat has ended. The message wasn't sent", haptic: .error)
         case .sent?: session.bump(.light)
@@ -403,7 +444,7 @@ extension L06ChatView {
         let again = live.needsChoosingAgain(id)
             ? L06MenuItem("重新选择图片", "Choose again") { Task { @MainActor in reportPick(await live.chooseAgain(id)) } }
             : L06MenuItem("重新发送", "Resend") { Task { @MainActor in await live.retry(id) } }
-        session.showMenu(CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"), items: [
+        session.showMenu(CheinCopy(zh: live.refusal(id) ?? "这条消息没有发送成功", en: "This message wasn't sent"), items: [
             again,
             L06MenuItem("删除", "Delete", destructive: true) {
                 if !live.discard(id) { session.toast("没有删除，请重试", "Couldn't delete it. Try again.", haptic: .error) }
@@ -456,8 +497,100 @@ extension L06ChatView {
         session.ask(CheinCopy(zh: "隐藏这个会话？", en: "Hide this chat?"), message: CheinCopy(zh: "有新消息时会重新出现在消息列表。", en: "It will reappear in your message list when there's a new message."), confirm: CheinCopy(zh: "隐藏", en: "Hide")) {
             Task { @MainActor in
                 let outcome = await live.hide()
-                if outcome == .done { session.back() }
+                // LATE L06-1: the answer can come after the player left this chat and opened another one; only the
+                // chat that was hidden closes, never the one on screen now.
+                if outcome == .done && live.onScreen { session.back() }
                 liveOutcome(outcome, done: CheinCopy(zh: "已隐藏会话", en: "Chat hidden"), failed: CheinCopy(zh: "没有隐藏", en: "Couldn't hide"))
+            }
+        }
+    }
+
+    // MARK: - Review log (12-26)
+
+    /// _shared.js `reviewLog`: what the card said when it was sent, then 当前审核记录 as the server reads it now.
+    @ViewBuilder
+    var liveReviewSheet: some View {
+        if let review = live.review {
+            L06Label(review.title, style: .body, weight: .semibold)
+            ForEach(Array(review.lines.enumerated()), id: \.offset) { _, line in
+                L06Label(line, style: .footnote, color: CheinColor.textSecondary)
+            }
+            L06Label(CheinCopy(zh: "当前审核记录", en: "Current review record"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.top, CheinRadius.s)
+                .accessibilityAddTraits(.isHeader)
+            liveReviewDetail(review.phase)
+        }
+    }
+
+    @ViewBuilder
+    func liveReviewDetail(_ phase: U3ChatLiveStore.Review.Phase) -> some View {
+        switch phase {
+        case .loading:
+            HStack(spacing: CheinRadius.xs) {
+                ProgressView().tint(CheinColor.textSecondary)
+                L06Label(CheinCopy(zh: "正在读取当前审核记录…", en: "Reading the current review record…"), style: .footnote, color: CheinColor.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+        case .failed(let reason, let retry):
+            L06Banner(text: CheinCopy(zh: "审核记录没有加载", en: "Couldn't load the review record"))
+            L06Label(Self.reviewFailureLine(reason, retry: retry), style: .footnote, color: CheinColor.destructive)
+            if retry {
+                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { live.retryReview(chinese: lang == .zh) }
+            }
+        case .ready(let log):
+            if let status = log.status {
+                L06Label(CheinCopy(zh: "当前审核状态：\(status)", en: "Current status: \(status)"), style: .footnote)
+            }
+            ForEach(Array(log.steps.enumerated()), id: \.offset) { _, step in
+                L06Label(Self.reviewStepLine(step), style: .footnote, color: CheinColor.textSecondary)
+            }
+            if log.status == nil && log.steps.isEmpty {
+                L06Label(CheinCopy(zh: "暂无审核记录", en: "No review record yet"), style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
+    }
+
+    /// The server's sentence on the Chinese page when a player may read it; else our own line.
+    nonisolated static func reviewFailureLine(_ reason: String?, retry: Bool) -> CheinCopy {
+        let own: CheinCopy = retry
+            ? CheinCopy(zh: "网络异常，审核记录没有加载", en: "Check your connection and try again.")
+            : CheinCopy(zh: "审核记录暂时无法读取", en: "This record can't be read.")
+        guard let sentence = CheinSafety.serverSentence(reason) else { return own }
+        return CheinCopy(zh: sentence, en: own.en)
+    }
+
+    nonisolated static func reviewStepLine(_ step: U3ChatLiveReviewLog.Step) -> CheinCopy {
+        let reason: String = step.reason.map { (text: String) -> String in "：" + text } ?? ""
+        let reasonEn: String = step.reason.map { (text: String) -> String in ": " + text } ?? ""
+        return CheinCopy(zh: step.time + " " + step.label + reason, en: step.time + " " + step.label + reasonEn)
+    }
+
+    // MARK: - Message requests (12-26)
+
+    /// 接受 or 删除 (拒绝) the message request of this chat. Only the server's code 200 says done; a refusal keeps its
+    /// sentence on the Chinese page; no answer is not confirmed and the bar stays as the re-read shows it.
+    func decideLiveRequest(accept: Bool) {
+        live.decideRequest(accept: accept) { answer in
+            switch answer {
+            case .done:
+                if accept {
+                    session.toast("已接受，现在可以聊天了", "Accepted. You can chat now", haptic: .success)
+                } else {
+                    // The server hides a declined request from this person's list (MP: back to the list).
+                    if live.onScreen { session.back() }
+                    session.toast("已删除请求", "Request deleted")
+                }
+            case .refused(let reason, _):
+                let own: CheinCopy = accept ? CheinCopy(zh: "没有接受，请重试", en: "Couldn't accept. Try again.")
+                    : CheinCopy(zh: "没有删除，请重试", en: "Couldn't delete it. Try again.")
+                let line: CheinCopy = CheinSafety.serverSentence(reason).map { CheinCopy(zh: $0, en: own.en) } ?? own
+                session.toast(line, haptic: .error)
+            case .notConfirmed:
+                session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning)
+            case .signedOut:
+                session.toast("请先登录", "Sign in first", haptic: .warning)
+            case .unavailable:
+                break
             }
         }
     }

@@ -16,8 +16,8 @@ public struct ProfileEditConfirmation: Identifiable, Equatable {
     fileprivate let avatarValidity: ProfileAvatarSaveValidity?
     public var reviewSummary: ProfileEditReviewSummary { .init(snapshot: snapshot, payload: payload) }
 }
-/// Retain in AppSession, not the navigation destination. Unknown writes remain locked even
-/// through navigation and same-account reauthentication. Reconciliation never repeats a POST.
+/// Retain in AppSession, not the navigation destination. A write without an answer stays locked through
+/// navigation and same-account reauthentication until a read of the profile settles it. A read never repeats a POST.
 @MainActor
 public final class ProfileEditCoordinator {
     private let service: (any ProfileEditServing)?
@@ -29,9 +29,10 @@ public final class ProfileEditCoordinator {
     private var savedReturn: ProfileSavedReturn?
     private struct PendingWrite {
         let payload: ProfileEditPayload
-        // A matching read does not establish that a timed-out POST has finished.
-        // Only a terminal successful acknowledgment permits reconciliation to unlock.
+        /// The server answered 200, or its profile shows the save after the request had ended.
         var acknowledged: Bool = false
+        /// The request itself has ended, with or without an answer. No read settles it before that.
+        var ended: Bool = false
     }
     private var pending: [Int: PendingWrite] = [:]
     public private(set) var snapshot: ProfileEditSnapshot?
@@ -109,7 +110,10 @@ public final class ProfileEditCoordinator {
     }
     /// True only when this invocation publishes a fresh, same-session snapshot.
     /// A retained snapshot after an error must never be mistaken for a successful reload.
-    @discardableResult public func load() async -> Bool {
+    @discardableResult public func load() async -> Bool { await load(resendsPhotos: false) }
+    /// It also settles a save without an answer. `resendsPhotos`: the caller keeps the staged photos and photo removals
+    /// and offers them again. Without it such a save that is not on the server stays locked, so none is lost silently.
+    @discardableResult public func load(resendsPhotos: Bool) async -> Bool {
         savedReturn = nil
         synchronizeSession()
         guard !isBusy, let expected = session else { return false }
@@ -120,7 +124,8 @@ public final class ProfileEditCoordinator {
             let value = try await read(expected)
             guard active(expected, request) else { return false }
             snapshot = value
-            reconcile(value)
+            acknowledgeShown(value)
+            if !reconcile(value) { releaseUnsaved(value, resendsPhotos: resendsPhotos) }
             return true
         } catch {
             guard active(expected, request) else { return false }
@@ -233,18 +238,20 @@ public final class ProfileEditCoordinator {
                     else if failure.errorCode == "NICKNAME_INVALID" { messageKey = "profile.edit.nicknameInvalid" }
                     if failure.isUnauthorized { onUnauthorized(expected) }
                 }
-            case .outcomeUnknown: break
+            case .outcomeUnknown: pending[expected.identity.accountID]?.ended = true
             }
             guard active(expected, request) else { return nil }
             if pending[expected.identity.accountID] == nil {
                 if messageKey == nil { messageKey = "profile.edit.notSent" }; return nil
             }
         } catch { /* Unknown transport implementations must also fail closed. */ }
+        pending[expected.identity.accountID]?.ended = true
         guard active(expected, request) else { return nil }
         do {
             let latest = try await read(expected)
             guard active(expected, request) else { return nil }
             snapshot = latest
+            acknowledgeShown(latest)
             if reconcile(latest), active(expected, request),
                currentSession()?.token.utf8.elementsEqual(expected.token.utf8) == true {
                 let receipt = ProfileSavedReturn(reviewID: value.id, session: expected,
@@ -258,6 +265,21 @@ public final class ProfileEditCoordinator {
             messageKey = "profile.edit.unknown"
         }
         return nil
+    }
+    /// A save starts only with a change against the fresh profile, so its values on the server are this save.
+    private func acknowledgeShown(_ value: ProfileEditSnapshot) {
+        guard let unresolved = pending[value.id], unresolved.ended, unresolved.payload.matches(value) else { return }
+        pending[value.id]?.acknowledged = true
+    }
+    /// A later read without the new values: the save is over and is not there, so the player may save again. The read right
+    /// after the save does not come here, the server may still be working. Every save replaces the whole profile, so a
+    /// second one never doubles anything.
+    private func releaseUnsaved(_ value: ProfileEditSnapshot, resendsPhotos: Bool) {
+        guard let unresolved = pending[value.id], unresolved.ended else { return }
+        let photos = unresolved.payload.carriesUpload || unresolved.payload.removesContactQR || unresolved.payload.changesCasePictures
+        guard unresolved.acknowledged || resendsPhotos || !photos else { return }
+        pending[value.id] = nil
+        messageKey = unresolved.acknowledged ? "profile.edit.changed" : "profile.edit.saveFailed"
     }
     /// Only the explicit server-facing explanation is presentable. Transport/debug
     /// descriptions can contain URLs or credentials and must never become UI text.

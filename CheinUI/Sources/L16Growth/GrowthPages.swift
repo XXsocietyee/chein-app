@@ -51,6 +51,8 @@ struct GrowthCenterPage: View {
 
     private var title: CheinCopy { CheinCopy(zh: "成长中心", en: "Growth") }
     private var empty: Bool { phase == "empty" }
+    /// The page is there but its badges could not be read: not the same as 还没有点亮徽章.
+    private var badgesUnread: Bool { phase == "normal" && live != nil && live?.badgeCount == nil }
     private var featured: [L16Badge] {
         if let live { return live.badges.enumerated().map { L16LiveMap.badge($0.element, index: $0.offset) }.filter { !$0.locked } }
         if L16Live.data != nil { return [] }
@@ -151,7 +153,7 @@ struct GrowthCenterPage: View {
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
     private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
-        guard data.isSignedIn else { phase = "signed-out"; return }
+        guard data.isSignedIn else { live = nil; phase = "signed-out"; return }
         if !refreshing { phase = "loading" }
         let result = await data.growth()
         guard !Task.isCancelled else { return }
@@ -159,8 +161,7 @@ struct GrowthCenterPage: View {
         case .loaded(let value):
             live = value
             // Points alone are progress too: the score is shown whenever the server sends one.
-            phase = value.badges.isEmpty && (value.experience ?? 0) == 0 && (value.completedTopics ?? 0) == 0
-                && (value.points ?? 0) == 0 ? "empty" : "normal"
+            phase = L16LiveMap.isNewPlayer(value) ? "empty" : "normal"
         case .empty:
             phase = "empty"
         case .failed(let message):
@@ -168,6 +169,8 @@ struct GrowthCenterPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            // Refused: the record of the account before does not stay behind (its name stood over the next read).
+            if !L16Network.keepsPage(message) { live = nil }
             phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
         case .loading:
             break
@@ -267,7 +270,8 @@ struct GrowthCenterPage: View {
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载足迹", en: "Loading footprints").text(lang)))
         } else {
             L16StatGrid(stats: stats.map { row -> L16Stat in
-                let value = phase == "error" ? "—" : (empty ? "0" : row.2)
+                // A new player's zeros, but never for a number the server did not send.
+                let value = phase == "error" ? "—" : (empty && row.2 != "—" ? "0" : row.2)
                 let unit = row.3 == "km" ? "km" : nil
                 return L16Stat(value: value, unit: unit, label: row.1.text(lang))
             }) { index in
@@ -331,7 +335,7 @@ struct GrowthCenterPage: View {
                 .frame(height: CheinHit.minimum * 3 - CheinRadius.s)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在加载徽章", en: "Loading badges").text(lang)))
-        } else if phase == "error" {
+        } else if phase == "error" || badgesUnread {
             L16InlineEmpty(
                 symbol: "wifi.slash",
                 title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
@@ -494,8 +498,9 @@ struct LeaderboardPage: View {
     /// after a failed read.
     private func loadLive(refreshing: Bool = false) async {
         guard state == "normal" || state == "total", showsBoard, let data = L16Live.data else { return }
+        // Signed out: the boards read before carry that account's own place.
+        guard data.isSignedIn else { liveBoards = [:]; liveStatus = "no-permission"; return }
         guard refreshing || liveBoards[liveKey] == nil else { liveStatus = nil; return }
-        guard data.isSignedIn else { liveStatus = "no-permission"; return }
         let key = liveKey
         if !refreshing { liveStatus = "loading" }
         let result = await data.leaderboard(total: total, experience: growth)
@@ -511,6 +516,7 @@ struct LeaderboardPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            if !L16Network.keepsPage(message) { liveBoards = [:] }
             liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
         case .loading:
             break
