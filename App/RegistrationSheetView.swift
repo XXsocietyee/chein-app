@@ -842,12 +842,20 @@ struct RegistrationSheetView: View {
     private func footerNoticeText(_ notice: RegistrationCheckoutFooterNotice, _ copy: CoreLoopCopy) -> String {
         switch notice {
         case .checkingPrice: return appLocalized("registration.sheet.checkingPrice", locale: locale)
-        case .priceRefused(let message?): return copy.tr(message)
-        case .priceRefused(.none): return appLocalized("registration.sheet.notice.priceRefused", locale: locale)
+        case .priceRefused(let message): return Self.serverLine(message, copy) ?? appLocalized("registration.sheet.notice.priceRefused", locale: locale)
         case .priceNeeded: return appLocalized("registration.sheet.notice.priceNeeded", locale: locale)
         case .consentBeforePrice: return appLocalized("registration.sheet.notice.consentBeforePrice", locale: locale)
-        case .paymentUnavailable(let message): return message.map { copy.tr($0) } ?? appLocalized("registration.sheet.notice.paymentUnavailable", locale: locale)
+        case .paymentUnavailable(let message): return Self.serverLine(message, copy) ?? appLocalized("registration.sheet.notice.paymentUnavailable", locale: locale)
         }
+    }
+
+    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
+    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
+    /// translates. Nil: the caller's own line.
+    static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {
+        guard let sentence = L11ServerSentence.usable(message) else { return nil }
+        let shown = copy.tr(sentence)
+        return copy.isChinese || shown != sentence ? shown : nil
     }
     @State private var blockedTaps = 0
     private var submitPhase: CYSubmitPhase {
@@ -1268,7 +1276,8 @@ struct RegistrationSheetView: View {
             if !sentence.isEmpty {
                 // MP hides the inline error when quoteRefusal is set and the viewer is already signed up.
                 if alreadyRegistered { return nil }
-                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: sentence)
+                // u3-allin 1226: still a refusal; the sentence only as `serverLine` allows it, else the title alone.
+                return RegistrationSubmitFailure(quoteRefusal: true, subtitle: Self.serverLine(sentence, CoreLoopCopy(locale: locale)))
             }
         }
         if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
@@ -2188,10 +2197,10 @@ private struct RegistrationAmountRow: View {
 private struct RegistrationIssueText: View {
     @Environment(\.locale) private var locale
     let issue: RegistrationCoordinatorIssue
-    private var message: String? { issue.serverMessage }
+    private var message: String? { RegistrationSheetView.serverLine(issue.serverMessage, CoreLoopCopy(locale: locale)) }
     var body: some View {
         if let message {
-            Text(verbatim: CoreLoopCopy(locale: locale).tr(message)).cyText(.body).foregroundStyle(.secondary)
+            Text(verbatim: message).cyText(.body).foregroundStyle(.secondary)
         }
     }
 }

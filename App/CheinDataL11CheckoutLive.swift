@@ -140,8 +140,9 @@ final class L11CheckoutLive: L11CheckoutData {
                              accountID: Int? = nil, hostCancels: Bool = false,
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
-        case .clubRequired(_, let message):
-            return .clubOnly(message: nonempty(message))
+        case .clubRequired(let clubID, let message):
+            // 查看俱乐部 opens L08 `club-detail`, which reads a positive `id`.
+            return .clubOnly(message: nonempty(message), clubID: clubID.flatMap { $0 > 0 ? String($0) : nil })
         case .cancelled:
             return .cancelled
         case .allowed(let detail):
@@ -686,7 +687,9 @@ private struct L11OfficialSignupRecovery: View {
     private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
     @ViewBuilder private var kept: some View {
-        let message = model.flow?.failureMessage ?? ""
+        // The server's sentence on the Chinese page only, as `L11ServerSentence` allows it; the title says the rest.
+        let sentence: String? = lang == .en ? nil : L11ServerSentence.usable(model.flow?.failureMessage)
+        let message: String = sentence ?? ""
         CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
         CheinPaperList {
             if !message.isEmpty {
@@ -738,7 +741,9 @@ private struct L11OfficialSignupRecovery: View {
     /// The server's own sentence for a refusal.
     private var resultTitle: String {
         if case .settled(.cancelled, _)? = model.flow?.phase { return appLocalized("playerGap.signup.cancelled", locale: locale) }
-        if case .settled(_, let message)? = model.flow?.phase, let sentence = PlayerGapReply.sentence(message) { return sentence }
+        if lang != .en, case .settled(_, let message)? = model.flow?.phase, let sentence = L11ServerSentence.usable(message) {
+            return sentence
+        }
         return appLocalized("playerGap.signup.rejected", locale: locale)
     }
 

@@ -13,8 +13,9 @@ public enum L11LiveRead<Value: Sendable & Equatable>: Sendable, Equatable {
     case loaded(Value)
     /// The id does not exist (or is no longer public): 活动不存在.
     case notFound
-    /// A club-only activity for a viewer outside the club: the server sends no body, only its gate sentence.
-    case clubOnly(message: String?)
+    /// A club-only activity for a viewer outside the club: the server sends no body, only its gate sentence and the
+    /// club's id (`clubId`, positive digits; nil when it sends none), which 查看俱乐部 opens.
+    case clubOnly(message: String?, clubID: String? = nil)
     /// The host cancelled it and the server sends no body (`errorCode == ACTIVITY_CANCELLED`).
     case cancelled
     /// Offline, refused or unreadable. The page offers 重试.
@@ -55,6 +56,29 @@ public enum L11LiveWaitlist: Sendable, Equatable {
         case .waiting: CheinCopy(zh: "查看候补", en: "View waitlist")
         case .offered: CheinCopy(zh: "确认名额", en: "Confirm your spot")
         }
+    }
+}
+
+/// A server sentence of a refusal or a gate, as a page may show it: on the Chinese page only a sentence with Chinese
+/// characters, at most 80 of them, that names no "exception" or "error"; the English page always has its own line.
+public enum L11ServerSentence {
+    public static let limit = 80
+
+    public static func shown(_ server: String?, _ lang: CheinLang, zh: String, en: String) -> String {
+        guard lang != .en, let text = usable(server) else { return lang == .en ? en : zh }
+        return text
+    }
+
+    /// The trimmed sentence when it may be shown on the Chinese page; nil otherwise.
+    public static func usable(_ server: String?) -> String? {
+        let text = server?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !text.isEmpty, text.count <= limit else { return nil }
+        let lower = text.lowercased()
+        guard !lower.contains("exception"), !lower.contains("error") else { return nil }
+        let han = text.unicodeScalars.contains { scalar in
+            (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
+        }
+        return han ? text : nil
     }
 }
 
