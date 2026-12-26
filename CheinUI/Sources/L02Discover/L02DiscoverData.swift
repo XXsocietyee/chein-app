@@ -307,6 +307,8 @@ public enum L02LiveLocate: Sendable, Equatable {
     /// u3-allin2-1226: club hosting is open (the gate Settings and the Clubs ＋ menu use for club-apply); home-feed
     /// draws 创建俱乐部 only then.
     var l02ClubHostingOpen: Bool { get }
+    /// u3-allin2-1226: the 品类 of the map's 商家发现 as the server names them (type=MERCHANT).
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]>
 }
 
 public extension L02DiscoverData {
@@ -314,6 +316,7 @@ public extension L02DiscoverData {
     var l02LocationAllowed: Bool { false }
     func l02Locate() async -> L02LiveLocate { .failed }
     var l02ClubHostingOpen: Bool { false }
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> { .failed(message: "notConfigured") }
 }
 
 // MARK: - lane helpers

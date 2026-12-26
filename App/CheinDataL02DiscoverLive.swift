@@ -162,11 +162,20 @@ import L02Discover
         // else the roam area, else 上海 (`SearchMapStartArea`, MP pages/searchmap/index.js). Only a centre is sent.
         guard let area = Self.area(query, roamArea: session.roamArea) else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
         do {
-            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else {
-                // No 品类 of that name on the server: no shop can be in it.
-                return .loaded(L02LiveMap(points: [], areaLabel: area.label, centre: Self.centre(area)))
+            let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)
+            let result: CityNodeSearchResults
+            switch try await Self.shopCategory(query, reader: reader) {
+            case .any:
+                result = try await reader.citySearch(city)
+            case .id(let id):
+                // u3-allin2-1226, MP pages/searchmap/index.js (L05-155): the 品类 of 商家发现 is a merchant industry
+                // id (type=MERCHANT). It filters the shops only and never goes into the activities' category_id.
+                let shops: CityNodeSearchResults = try await reader.citySearch(try Self.cityQuery(query, area: area, shopCategoryID: id))
+                result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+            case .missing:
+                // No 品类 of that name on the server: no shop can be in it; the activities stay.
+                result = try await Self.withActivities(of: city, nodes: nil, reader: reader)
             }
-            let result = try await reader.citySearch(city)
             if result.activityFailure != nil && result.nodeFailure != nil { return .failed(message: "unavailable") }
             var points = Self.points(result.activities)
             for node in result.nodes {
@@ -200,7 +209,8 @@ import L02Discover
         guard reader.isConfigured, page > 1 else { return .failed(message: "notConfigured") }
         guard let area = Self.area(query, roamArea: session.roamArea) else { return .failed(message: "noArea") }
         do {
-            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else { return .empty }
+            // Only the activity layer is paged; it never carries the shops' 品类.
+            let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)
             let next = try await reader.cityActivityPage(city, page: page)
             return .loaded(L02LiveMap(points: Self.points(next.rows), areaLabel: area.label, centre: Self.centre(area), hasMore: next.hasMore))
         } catch {
@@ -245,16 +255,26 @@ import L02Discover
         L02LiveArea(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)
     }
 
-    /// The city search with the filter of 筛选: 探索标签, 城市角色 and the 品类, whose id is the server's
-    /// (`merchantCategories`, as SearchMapExplorerView reads it). Nil when the server has no 品类 of that name.
-    private static func cityQuery(_ query: L02LiveSearchQuery, area: RoamSearchArea, reader: any SearchMapReading) async throws -> CityNodeSearchQuery? {
-        var filter = Self.query(query)
+    /// The 品类 of 商家发现: none picked, the server's id of that name, or a name the server does not have.
+    private enum ShopCategory {
+        case any
+        case id(Int)
+        case missing
+    }
+
+    /// The id is the server's (`merchantCategories`, as SearchMapExplorerView reads it).
+    private static func shopCategory(_ query: L02LiveSearchQuery, reader: any SearchMapReading) async throws -> ShopCategory {
         let name = query.merchantCategory.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty {
-            let categories = try await reader.merchantCategories()
-            guard let match = categories.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name }) else { return nil }
-            filter.categoryID = match.id
-        }
+        guard !name.isEmpty else { return .any }
+        let categories = try await reader.merchantCategories()
+        guard let match = categories.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name }) else { return .missing }
+        return .id(match.id)
+    }
+
+    /// The city search with the filter of 筛选: 探索标签, 城市角色 and, for the shop read only, the 品类 id.
+    private static func cityQuery(_ query: L02LiveSearchQuery, area: RoamSearchArea, shopCategoryID: Int? = nil) throws -> CityNodeSearchQuery {
+        var filter = Self.query(query)
+        if let shopCategoryID { filter.categoryID = shopCategoryID }
         try filter.validate()
         return CityNodeSearchQuery(
             filter: filter,
@@ -263,6 +283,39 @@ import L02Discover
             cityRole: query.cityRole.trimmingCharacters(in: .whitespacesAndNewlines),
             sortType: 1
         )
+    }
+
+    /// The first activity page of `city` (without the shops' 品类) with the shops of `nodes` (nil: no shop matches).
+    private static func withActivities(of city: CityNodeSearchQuery, nodes: CityNodeSearchResults?,
+                                       reader: any SearchMapReading) async throws -> CityNodeSearchResults {
+        var page: SearchMapActivityPage?
+        var failure: SearchMapFailure?
+        do {
+            page = try await reader.cityActivityPage(city, page: 1)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Signed-out answers end the search as citySearch does; anything else leaves the shops on the map.
+            if error as? APIError == .unauthorized { throw error }
+            failure = .unavailable
+        }
+        return CityNodeSearchResults(activities: page?.rows ?? [], nodes: nodes?.nodes ?? [], activityFailure: failure,
+                                     nodeFailure: nodes?.nodeFailure, activityPage: page)
+    }
+
+    /// The 品类 of 商家发现 as the server names them (MP cy-category-sheet type=MERCHANT).
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> {
+        guard let reader = session?.searchMapReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        do {
+            let rows: [DiscoveryCategory] = try await reader.merchantCategories()
+            let items: [L02LiveCategory] = rows.compactMap { row in
+                let name = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                return name.isEmpty ? nil : L02LiveCategory(id: row.id, name: name)
+            }
+            return items.isEmpty ? .empty : .loaded(items)
+        } catch {
+            return .failed(message: Self.message(error))
+        }
     }
 
     private static func points(_ activities: [ActivitySummary]) -> [L02LiveMapPoint] {

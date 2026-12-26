@@ -93,5 +93,41 @@ class HomeFeedSeason(unittest.TestCase):
         self.assertIn('return now < end', showing)
 
 
+class SearchMapShopCategory(unittest.TestCase):
+    def setUp(self):
+        self.live = strip_comments(read(APP / 'CheinDataL02DiscoverLive.swift'))
+
+    def test_shop_category_id_never_reaches_the_activities(self):
+        search = between(self.live, 'func l02SearchMap(_ query: L02LiveSearchQuery) async', 'func l02SearchMapMore(')
+        self.assertIn('let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)', search)
+        self.assertIn('try Self.cityQuery(query, area: area, shopCategoryID: id)', search)
+        self.assertIn('result = try await Self.withActivities(of: city, nodes: shops, reader: reader)', search)
+        more = between(self.live, 'func l02SearchMapMore(', 'var l02LocationAllowed')
+        self.assertIn('let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)', more)
+        self.assertNotIn('shopCategoryID', more)
+
+    def test_unknown_name_keeps_the_activities(self):
+        search = between(self.live, 'func l02SearchMap(_ query: L02LiveSearchQuery) async', 'func l02SearchMapMore(')
+        missing = between(search, 'case .missing:', 'if result.activityFailure')
+        self.assertIn('Self.withActivities(of: city, nodes: nil, reader: reader)', missing)
+        self.assertNotIn('areaLabel: area.label, centre: Self.centre(area)))\n            }', search)
+        self.assertEqual(search.count('L02LiveMap(points: [],'), 1)
+
+    def test_activity_read_failure_is_not_a_success(self):
+        body = between(self.live, 'private static func withActivities(', 'func l02MapCategories()')
+        self.assertIn('page = try await reader.cityActivityPage(city, page: 1)', body)
+        self.assertIn('if error as? APIError == .unauthorized { throw error }', body)
+        self.assertIn('failure = .unavailable', body)
+        self.assertIn('activityFailure: failure', body)
+
+    def test_filter_lists_the_server_names(self):
+        live = between(self.live, 'func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> {', '\n    }\n')
+        self.assertIn('try await reader.merchantCategories()', live)
+        sheet = strip_comments(read(L02 / 'Search.swift'))
+        self.assertIn('private var categories: [String] { isLive ? liveCategories : sampleCategories }', sheet)
+        self.assertIn('await data.l02MapCategories()', sheet)
+        self.assertIn('if !categories.isEmpty || !draft.category.isEmpty {', between(sheet, 'private var merchantBlock: some View {', 'private var dateRange'))
+
+
 if __name__ == '__main__':
     unittest.main()

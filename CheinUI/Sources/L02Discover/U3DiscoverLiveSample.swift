@@ -262,6 +262,15 @@ final class U3DiscoverLiveSample: L02DiscoverData {
         }
     }
 
+    /// Server 品类 names of type=MERCHANT (migration_20261102_merchant_industry_categories.sql).
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> {
+        .loaded([
+            L02LiveCategory(id: 61, name: "咖啡茶饮"), L02LiveCategory(id: 62, name: "书店"),
+            L02LiveCategory(id: 63, name: "文创杂货"), L02LiveCategory(id: 64, name: "酒馆小酌"),
+            L02LiveCategory(id: 65, name: "烘焙甜品"), L02LiveCategory(id: 66, name: "花店")
+        ])
+    }
+
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {
         switch mode {
         case .failed: return .failed(message: "")
