@@ -73,5 +73,21 @@ class PhoneLinkFormTests(unittest.TestCase):
         self.assertIn('sent: Bool, unconfirmed: Bool = false, locked: Bool,', read('CheinUI/Sources/L01Frame/L01PhoneLink.swift'))
 
 
+ROOT_FILE = 'CheinUI/Sources/CheinApp/CheinAppRoot.swift'
+
+
+class RootParamTests(unittest.TestCase):
+    """What another lane or a link sends reaches the page that reads it."""
+    root = read(ROOT_FILE)
+
+    def filter(self, name):
+        return block(self.root, 'enum %s {' % name, '\n}\n')
+
+    def test_a_team_row_names_its_team(self):
+        self.assertIn('case "team-detail": keys = ["teamId"]', self.filter('L10RootParams'))
+        self.assertIn('params: ["teamId": team.id]', read('CheinUI/Sources/L03RoamLive/RoamNearbyView.swift'))
+        self.assertIn('teamID: params["teamId"].flatMap(Int.init)', read('CheinUI/Sources/L10Teams/Catalog.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()

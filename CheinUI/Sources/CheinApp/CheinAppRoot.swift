@@ -182,14 +182,19 @@ enum L20RootParams {
 
 /// Which push params reach an L10 page from the root router (links-next-1224): team-join's and my-teams' `code` (a
 /// team code: both pages look the invitation up and the player joins in its sheet; the app's link table hands a code
-/// over only in the form Core's join-code rule gives, the same check the page's live adapter makes), and the topic id
-/// of the two 项目 console pages the club office opens (#935). Every other L10 page gets no params.
+/// over only in the form Core's join-code rule gives, the same check the page's live adapter makes), the topic id
+/// of the two 项目 console pages the club office opens (#935), and params-1226: the team of team-detail and what
+/// team-create starts with. Every other L10 page gets no params.
 enum L10RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "team-join", "my-teams": keys = ["code"]
         case "club-topic-detail", "club-topic-story": keys = ["topicId"]
+        // The team a row of another lane opens (附近队伍, an invitation, 群资料), and the size and visibility 创建队伍 starts
+        // with; `L10TeamsRoot` reads both names.
+        case "team-detail": keys = ["teamId"]
+        case "team-create": keys = ["size", "inviteOnly"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
