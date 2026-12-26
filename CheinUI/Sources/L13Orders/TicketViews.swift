@@ -373,6 +373,8 @@ private struct L13TicketGesture: UIGestureRecognizerRepresentable {
 #endif
 
 struct L13TicketWalletView: View {
+    /// Set while the app's own offline bar is up (QA-598).
+    @Environment(\.cheinTopBanner) private var appOfflineBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: String
     @EnvironmentObject private var session: L13Session
@@ -676,9 +678,10 @@ struct L13TicketWalletView: View {
     }
 
     /// QA-573: over the kept list, one short line with 重试 (the page's existing offline banner); nothing else changes.
+    /// QA-598: not under the app's own 当前离线 bar, which says the same.
     @ViewBuilder
     private var offlineLine: some View {
-        if live == "offline" {
+        if live == "offline", appOfflineBar == nil {
             L13ErrBanner(copy: L13Copy.offlineShort, actionTitle: L13StateCopy.tryAgain) { retryLive() }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.s)
