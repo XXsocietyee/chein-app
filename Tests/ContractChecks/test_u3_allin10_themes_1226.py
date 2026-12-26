@@ -38,5 +38,16 @@ class SoldOutSessionsKeepFreeSelfPlay(unittest.TestCase):
         self.assertIn("func soldOutSessionsLeaveFreeSelfPlayOpen()", tests)
 
 
+class TemplateShareWaitsForItsMenu(unittest.TestCase):
+    """template-detail ⋯ / 管理 › 分享玩法: the share sheet opens after the menu has closed (QA-575), as on topic-detail."""
+
+    def test_share_row_waits_for_the_popup_gate(self):
+        body = between(read(L17 + "Templates.swift"),
+                       ".onChange(of: session.menuTick) { _, _ in",
+                       ".onChange(of: session.dialogTick)")
+        self.assertIn('guard session.menuPick == "tpl-share" else { return handleMenu() }', body)
+        self.assertLess(body.index("await CheinSystemPopupGate.closed()"), body.rindex("handleMenu()"))
+
+
 if __name__ == "__main__":
     unittest.main()
