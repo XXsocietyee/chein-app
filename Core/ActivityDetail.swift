@@ -37,6 +37,8 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
         let boundary = startTime.flatMap(RegistrationWaitlistStatus.parseDeadline) ?? end
         return boundary.map { now >= $0 } ?? false
     }
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .none
     private enum CodingKeys: String, CodingKey { case id,name,price,remainingInventory,description,startTime,endTime,selfGuided,signupDeadline,meetingPoint,cmsRegistrationList,childCount,childAgeMin,childAgeMax }
     public init(from decoder:Decoder) throws {
         let c=try decoder.container(keyedBy:CodingKeys.self)
@@ -49,6 +51,7 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
         endTime=try c.decodeIfPresent(String.self,forKey:.endTime)
         selfGuided=try c.decodeIfPresent(Bool.self,forKey:.selfGuided)
         signupDeadline=try c.decodeIfPresent(String.self,forKey:.signupDeadline)
+        placeTime = PlaceTimeFields(lenient: decoder)
         // Optional display text must not invalidate an otherwise valid ticket.
         let point = ((try? c.decodeIfPresent(String.self,forKey:.meetingPoint)) ?? nil)?.trimmingCharacters(in:.whitespacesAndNewlines)
         meetingPoint = point.flatMap { $0.isEmpty ? nil : $0 }

@@ -107,10 +107,13 @@ public struct TicketWalletTicket: Decodable, Equatable, Identifiable {
         default: return .unknown
         }
     }
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .none
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: TicketWalletKey.self)
         id = try c.requiredID("id")
         ownerType = try c.integer("ownerType"); ownerID = try c.integer("ownerId")
+        placeTime = PlaceTimeFields(lenient: decoder)
         activityID = try c.integer("activityId"); topicID = try c.integer("topicId")
         registrationNumber = try c.text("registrationNo")
         registrationStatus = try c.integer("registrationStatus")
