@@ -842,7 +842,7 @@ struct PlayThemeMusicKey: Equatable {
                                     ChapterStoryView(chapterID: chapter.id, nodeID: node.id, model: model,
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                                        castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                                        imageReader: narrativeImageReader, castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
                                         .playPushedRuntime(pushedRuntime)
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
@@ -1722,7 +1722,7 @@ struct PlayThemeMusicKey: Equatable {
             ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                 advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                 makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
-                castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) },
+                imageReader: narrativeImageReader, castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) },
                 // r17 #6: 「去起点」 card at the end of the chapter holding the start (city orientation, run not started).
                 startLocation: model.gameplayMode == .cityOrientation ? cityLocation : nil, makeExternalMaps: makeExternalMaps,
                 onArriveAtStart: { id in
@@ -1745,7 +1745,7 @@ struct PlayThemeMusicKey: Equatable {
                           model.chapterStories[chapterID] != nil else { return nil }
                     return AnyView(ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                         mediaScope: mediaScope, makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts,
-                        castModel: castModel,
+                        imageReader: narrativeImageReader, castModel: castModel,
                         nodeDestination: { AnyView(freeStoreDestination($0)) }).playPushedRuntime(pushedRuntime))
                 }, storeDayModel: storeDayModel,
                 arrivalLocation: RuntimeNativeLocationProvider(enabled: true))

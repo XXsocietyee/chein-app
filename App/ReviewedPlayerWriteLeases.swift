@@ -1795,6 +1795,12 @@ enum ReviewedPlayerReadRoute {
         return playerReads.socialReader(context, endpoints: endpoints)
     }
 
+    /// games-1226 (decision on #1372): story pictures load like the mini-program's, from the play picture hosts only.
+    func storyPictureReader(_ context: RuntimeDependencyContext) -> (any RetainedPublicImageReading)? {
+        guard let hosts = playConfiguration(context)?.artworkHosts, !hosts.isEmpty else { return nil }
+        return RetainedPublicImageReader(enabled: true, origins: Set(hosts.map { "https://" + $0 }))
+    }
+
     func sessionDependencies(_ context: RuntimeDependencyContext) -> NativeRuntimeDependencies {
         guard context.market == .china else { return .dormant }
         let couponPaths: Set<String> = ["api/coupon/qr-token", "api/coupon/status"]
@@ -1865,6 +1871,7 @@ enum ReviewedPlayerReadRoute {
             merchantBusinessApproval: MPFirstMerchantApprovals.business(context),
             merchantEngagementApproval: MPFirstMerchantApprovals.engagement(context),
             orderLifecycleConfiguration: orderConfiguration,
+            journeyNarrativeImageReader: storyPictureReader(context),
             nonCashRewardApproved: rewardPledge, nonCashRewardClaimApproved: rewardPledge,
             nonCashRewardPreviewApproved: rewardPledge, nonCashRewardRedeemApproved: rewardPledge,
             nonCashRewardDraftApproved: rewardPledge, nonCashRewardFreezeApproved: rewardPledge,
