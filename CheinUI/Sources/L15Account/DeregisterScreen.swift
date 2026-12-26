@@ -139,7 +139,7 @@ struct DeregisterScreen: View {
                 case .moved(let stage):
                     apply(stage)
                 case .failed(let message):
-                    formNote = message
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("验证码没有发送", "The code wasn't sent")))
                     hub.pulse(.warning)
                 }
                 return
@@ -170,7 +170,8 @@ struct DeregisterScreen: View {
                 case .failed(let message):
                     // The form stays; the server's reason sits under the button.
                     withAnimation(CheinMotion.pop) { phase = formPhase }
-                    formNote = message
+                    // Not "not submitted": after a lost answer the reason can be that the status could not be read.
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again.")))
                     dropCode()
                     hub.pulse(.warning)
                 case .form:
@@ -752,7 +753,7 @@ extension DeregisterScreen {
         if let data = L15SettingsSource.data {
             let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
             if case .failed(let message) = stage {
-                return C(message, message)
+                return L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again."))
             }
             switch stage {
             case .form, .formViaWeChat:
@@ -805,7 +806,7 @@ extension DeregisterScreen {
             liveError = hub.text(C("本机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
-            liveError = message
+            liveError = hub.text(L15ALive.serverCopy(message, or: C("注销条件没有核验成功，请重试", "Couldn't check deletion conditions. Try again.")))
             next = "error"
         }
         withAnimation(CheinMotion.pop) { phase = next }

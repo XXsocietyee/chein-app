@@ -120,11 +120,12 @@ struct SettingsScreen: View {
                         AccountGroup(rise: 3) {
                             AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", action: language)
                                 // At the row, so the dialog points at it (QA-378).
-                                .confirmationDialog(hub.text(C("选择语言", "Choose language")), isPresented: $choosingLanguage, titleVisibility: .visible) {
-                                    Button(hub.text(C("简体中文", "简体中文"))) { choose(.zh) }
-                                    Button(hub.text(C("English", "English"))) { choose(.en) }
-                                    Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
-                                }
+                                .cheinActions(
+                                    hub.text(C("选择语言", "Choose language")),
+                                    isPresented: $choosingLanguage,
+                                    actions: languageActions,
+                                    cancel: hub.text(C("取消", "Cancel"))
+                                )
                             AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", action: clearCache)
                         }
                         AccountGroup(rise: 4) {
@@ -415,6 +416,13 @@ struct SettingsScreen: View {
         choosingLanguage = true
     }
 
+    private var languageActions: [CheinPopupAction] {
+        [
+            CheinPopupAction(hub.text(C("简体中文", "简体中文"))) { choose(.zh) },
+            CheinPopupAction(hub.text(C("English", "English"))) { choose(.en) }
+        ]
+    }
+
     private func choose(_ lang: CheinLang) {
         withAnimation(CheinMotion.glass) { hub.lang = lang }
         setLang?(lang)
@@ -521,7 +529,8 @@ struct SettingsScreen: View {
 
     private func goClub(_ route: L15SettingsClubRoute) {
         if case .failed(let message) = route {
-            hub.say(C(message, message), haptic: .warning)
+            // Core's own lines are Chinese only.
+            hub.say(L15ALive.serverCopy(message, or: C("俱乐部信息加载失败", "Couldn't load your clubs. Try again.")), haptic: .warning)
             return
         }
         guard let target = Self.clubTarget(route, createOpen: Self.clubPageOpen("club-create"),
@@ -954,7 +963,7 @@ private struct GovernanceSheet: View {
                 rows = []
                 mode = "gov-signed-out"
             case .failed(let message):
-                if rows.isEmpty { mode = "gov-error" } else { hub.say(C(message, message), haptic: .warning) }
+                if rows.isEmpty { mode = "gov-error" } else { hub.say(L15ALive.serverCopy(message, or: C("处置记录暂未取回", "Couldn't load post actions. Try again.")), haptic: .warning) }
             case .loaded(let records):
                 rows = records.map(GovRecord.init(live:))
                 mode = rows.isEmpty ? "gov-empty" : "list"
@@ -1110,10 +1119,10 @@ private struct GovernanceSheet: View {
                     await loadLive()
                 case .unconfirmed(let message):
                     reasons[id] = nil
-                    hub.say(C(message, message), haptic: .warning)
+                    hub.say(L15ALive.serverCopy(message, or: C("提交结果暂未确认，请稍后刷新确认", "Submission not confirmed yet. Refresh later to check.")), haptic: .warning)
                     await loadLive()
                 case .failed(let message):
-                    hub.say(C(message, message), haptic: .warning)
+                    hub.say(L15ALive.serverCopy(message, or: C("申诉没有提交成功，请重试", "The appeal wasn't submitted. Try again.")), haptic: .warning)
                 }
             }
             return
