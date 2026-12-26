@@ -205,6 +205,15 @@
       "deletion": "n/a"
     },
     {
+      "file": "App/RoamWalkSeconds.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Walked seconds of the open roam walk (roam.walk.seconds.v1) under that walk's random client key, so 时长 survives a restart; no account, place or date",
+      "retention": "One record: replaced by the next walk, removed when the walk is settled",
+      "deletion": "RoamWalkSeconds.forget() when the walk is settled"
+    },
+    {
       "file": "App/UserMarketMemory.swift",
       "kinds": [
         "userDefaults"
