@@ -78,7 +78,8 @@ struct SignedInDevicesScreen: View {
         }
         // Re-runs when the person signs in from the signed-out state (sign-in can be a sheet over this page).
         .task(id: signedIn) { await load(first: true) }
-        .refreshable { await load(first: false) }
+        // Its own task: a pull whose page redraws is cancelled by the system, and the answer would be dropped.
+        .refreshable { await Task { @MainActor in await load(first: false) }.value }
     }
 
     // MARK: Content
@@ -385,7 +386,7 @@ struct SignedInDevicesScreen: View {
             #endif
         case .live(let data):
             guard data.isSignedIn else { forget(); return }
-            if devices.isEmpty { phase = .loading }
+            if first && devices.isEmpty { phase = .loading }
             let read = await data.devicesList()
             guard !Task.isCancelled else { return }
             apply(read)

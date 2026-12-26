@@ -38,7 +38,8 @@ struct ConsentRecordScreen: View {
                 content
             }
             // Records come from the server: pull to read them again (the rows stay while reading).
-            .refreshable { await load() }
+            // Its own task: a pull whose page redraws is cancelled by the system, and the answer would be dropped.
+            .refreshable { await Task { @MainActor in await load() }.value }
         }
         .task(id: state) { await load() }
         .modifier(LaneChrome())
