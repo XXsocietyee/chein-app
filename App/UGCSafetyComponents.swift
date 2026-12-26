@@ -183,9 +183,38 @@ final class UGCSafetyContext {
 struct UGCBlockFailure: Equatable {
     let unblock: Bool
     let signedOut: Bool
+    /// No answer (HTTP 5xx, a body without a code, a timeout or a connection lost after sending): the server may have
+    /// made the change, so this is neither done nor failed. `api/im/block` and `unblock` are idempotent on the server
+    /// (insert … on duplicate key update, delete), so a retry is safe.
+    var unconfirmed: Bool = false
+    /// The server's own sentence of a refusal, when a player may read it (`SocialActionRefusal`).
+    var reason: String? = nil
 
     var titleKey: String { unblock ? "ugc.safety.unblock.failed" : "ugc.safety.block.failed" }
     var messageKey: String { signedOut ? "ugc.safety.error.signedOut" : "ugc.safety.error.submitFailed" }
+
+    /// Title for a result without an answer; nil when `titleKey` applies.
+    func unconfirmedTitle(locale: Locale) -> String? {
+        guard unconfirmed else { return nil }
+        return ChannelCopy.text("暂时无法确认结果", "Result not confirmed", locale: locale)
+    }
+
+    /// The one line under the title in our own words; nil when `messageKey` applies. The server's sentence only on
+    /// the Chinese page.
+    func line(locale: Locale) -> String? {
+        if unconfirmed {
+            return ChannelCopy.text("可在设置的黑名单中查看", "Check your blocked list in Settings.", locale: locale)
+        }
+        if let reason, ChannelCopy.isChinese(locale) { return reason }
+        return nil
+    }
+
+    /// True for an error after which the change may have reached the server.
+    static func isUnconfirmed(_ error: Error) -> Bool {
+        if let safetyError = error as? UGCContentSafetyError, safetyError == .notConfirmed { return true }
+        guard let transport = error as? URLError else { return false }
+        return transport.code == .timedOut || transport.code == .networkConnectionLost
+    }
 
     /// Sends the change and returns nil only when the server confirmed it.
     @MainActor
@@ -206,8 +235,11 @@ struct UGCBlockFailure: Equatable {
             return nil
         } catch UGCContentSafetyError.signedOut {
             return UGCBlockFailure(unblock: unblock, signedOut: true)
+        } catch UGCContentSafetyError.serverRejected(let message) {
+            let sentence: String? = SocialActionRefusal(serverMessage: message)?.sentence
+            return UGCBlockFailure(unblock: unblock, signedOut: false, reason: sentence)
         } catch {
-            return UGCBlockFailure(unblock: unblock, signedOut: false)
+            return UGCBlockFailure(unblock: unblock, signedOut: false, unconfirmed: isUnconfirmed(error))
         }
     }
 }
@@ -219,7 +251,7 @@ private struct UGCBlockFailureAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            Text(verbatim: safetyText(failure?.titleKey ?? "ugc.safety.block.failed")),
+            Text(verbatim: failure?.unconfirmedTitle(locale: locale) ?? safetyText(failure?.titleKey ?? "ugc.safety.block.failed")),
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
             presenting: failure
         ) { shown in
@@ -230,7 +262,7 @@ private struct UGCBlockFailureAlert: ViewModifier {
                 Button(role: .cancel) {} label: { Text(verbatim: actionText("action.cancel")) }
             }
         } message: { shown in
-            Text(verbatim: safetyText(shown.messageKey))
+            Text(verbatim: shown.line(locale: locale) ?? safetyText(shown.messageKey))
         }
     }
 
