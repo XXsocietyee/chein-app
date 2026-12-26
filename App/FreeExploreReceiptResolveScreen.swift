@@ -16,6 +16,7 @@ import SwiftUI
     private enum Phase: Equatable { case loading, signedOut, pending, unreadable, failed(String?), found(Int) }
     @State private var phase: Phase = .loading
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     /// MP `index.js:29`: `/^[A-Za-z0-9_-]{1,64}$/`; anything else is a missing parameter.
     static func isValid(_ id: String) -> Bool {
@@ -64,8 +65,8 @@ import SwiftUI
         case .unreadable:
             receiptFailure("freeBundle.receipt.unreadable")
         case .failed(let message):
-            if let message, !message.isEmpty {
-                CYEmptyState(systemImage: "exclamationmark.triangle", LocalizedStringKey(message),
+            if let message = FreeExploreServerReason.text(message, locale: locale) {
+                CYEmptyState(systemImage: "exclamationmark.triangle", "freeBundle.catalog.loadFailed", detailVerbatim: message,
                              messageIdentifier: "freeBundle.receipt.failed",
                              actionTitle: "刷新", actionIdentifier: "freeBundle.receipt.reload",
                              kind: .failure, action: reload)

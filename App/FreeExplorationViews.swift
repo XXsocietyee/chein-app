@@ -27,7 +27,8 @@ import UIKit
             VStack(alignment: .leading, spacing: 20) {
                 // mp-journey r3 (MP pages/play/index.wxml `fx`, mode 2): before the pack opens the screen holds only the
                 // pack; the pass head (claim · sub · ring or 已解锁 · meta) and 探索节点 arrive with the first card.
-                if packOpen || skipsPack || presentation.stores.isEmpty || snapshot.availability == .registrationRequired {
+                // At accessibility text sizes the pack's printed name cannot grow, so the head stands above it in full.
+                if packOpen || skipsPack || typeSize.isAccessibilitySize || presentation.stores.isEmpty || snapshot.availability == .registrationRequired {
                     passHead(presentation)
                 }
                 if snapshot.availability == .registrationRequired { Text("playFree.registrationRequired") }
@@ -68,13 +69,33 @@ import UIKit
     }
 
     private func storeCard(node: PlayNode, index: Int) -> some View {
+        // At accessibility sizes the words stand under the photo in full; on the photo they would be cut.
+        let wordsBelow = typeSize.isAccessibilitySize
+        let isDone = snapshot.isDone(node)
+        return Button { onSelect(node.id) } label: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                storePhoto(node: node, index: index, wordsBelow: wordsBelow)
+                if wordsBelow {
+                    if let label = Self.chapterLabel(for: node, in: snapshot) { label.cyText(.micro).foregroundStyle(CYDS.Tone.text2) }
+                    storeWords(node, isDone: isDone)
+                    if !isDone, let open = node.openStatus, !open.isEmpty {
+                        Text(verbatim: open).cyText(.micro).foregroundStyle(CYDS.Tone.text2)
+                    }
+                }
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("playFree.store.\(node.id)")
+    }
+
+    private func storePhoto(node: PlayNode, index: Int, wordsBelow: Bool) -> some View {
         let isDone = snapshot.isDone(node)
         let resolved = PlayStationImageResolver.station(for: node, in: snapshot.result)
         let imageURL = resolved.source.flatMap { QuestifyCardArtwork.safeURL(PlayStationImageResolver.secured($0)) }
         let fallback = Self.fallbackArtwork(at: index)
         let openDotColor: Color = Self.isStoreOpen(node.openStatus) ? CYDS.Tone.success : CYDS.Tone.text3
-        return Button { onSelect(node.id) } label: {
-            Color.clear
+        return Color.clear
                 .aspectRatio(0.78, contentMode: .fit)
                 .overlay {
                     ZStack {
@@ -98,7 +119,7 @@ import UIKit
                 .overlay { if node.locked == true { FreeExplorationTileLock() } }
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 6) {
-                        if let label = Self.chapterLabel(for: node, in: snapshot) {
+                        if !wordsBelow, let label = Self.chapterLabel(for: node, in: snapshot) {
                             label
                                 .cyText(.micro, weight: .semibold)
                                 .foregroundStyle(CYDS.Tone.onMedia)
@@ -107,7 +128,7 @@ import UIKit
                                 .padding(.vertical, CYDS.Space.x1)
                                 .background(Color.black.opacity(0.52), in: Capsule())
                         }
-                        if !isDone, let open = node.openStatus, !open.isEmpty {
+                        if !wordsBelow, !isDone, let open = node.openStatus, !open.isEmpty {
                             HStack(spacing: 5) {
                                 Circle()
                                     .fill(openDotColor)
@@ -168,26 +189,26 @@ import UIKit
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        FreeExplorationStoreName(name: node.playerName)
-                            .cyText(.cardTitle)
-                            .foregroundStyle(isDone ? CYDS.Tone.text2 : CYDS.Tone.onMedia)
-                            .lineLimit(1)
-                        if let title = node.gameTitle, !title.isEmpty {
-                            Text(verbatim: title)
-                                .cyText(.caption)
-                                .foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
-                                .lineLimit(1)
-                        }
+                    if !wordsBelow {
+                        storeWords(node, isDone: isDone).lineLimit(2).padding(CYDS.Space.x3)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(CYDS.Space.x3)
                 }
                 .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+    }
+
+    private func storeWords(_ node: PlayNode, isDone: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            FreeExplorationStoreName(name: node.playerName)
+                .cyText(.cardTitle)
+                .foregroundStyle(isDone ? CYDS.Tone.text2 : CYDS.Tone.onMedia)
+            if let title = node.gameTitle, !title.isEmpty {
+                Text(verbatim: title)
+                    .cyText(.caption)
+                    .foregroundStyle(CYDS.Tone.onMedia.opacity(0.72))
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("playFree.store.\(node.id)")
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private static func fallbackArtwork(at index: Int) -> Image {
@@ -214,7 +235,7 @@ import UIKit
 }
 
 /// Interactive vertical metallic foil booster pack (MP `.fx-pack` + `PackOpeningIntro` cues):
-/// diagonal laser-foil shimmer sweep, tactile metallic crimps, graduated `UIImpactFeedbackGenerator`
+/// diagonal laser-foil shimmer sweep, tactile metallic crimps, graduated
 /// ratchet tear haptics, and clean top crimp-strip detachment.
 @MainActor private struct FreeExplorationFoilPack: View {
     let topicName: String
@@ -242,7 +263,7 @@ import UIKit
                 burstRays
             }
             Button {
-                triggerDetachHaptic()
+                CYHaptics.impactHeavy.play()
                 if !reduceMotion {
                     withAnimation(CYMotion.morph) { stripDetached = true }
                 } else {
@@ -272,7 +293,9 @@ import UIKit
             }
             .buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
             .simultaneousGesture(tearDragGesture)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityLabel(Text("playFree.pack.open"))
+            .accessibilityValue(Text(verbatim: topicName))
             .accessibilityIdentifier("playFree.pack.open")
         }
     }
@@ -295,6 +318,7 @@ import UIKit
                     .cyText(.display)
                     .foregroundStyle(Color.black)
                     .lineLimit(3)
+                    .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.leading)
                 if chapterCount > 0 {
                     Text("playFree.meta.chaptersStores \(chapterCount) \(storeCount)")
@@ -557,7 +581,7 @@ import UIKit
                 if !isDragging {
                     isDragging = true
                     lastHapticStep = 0
-                    triggerTearTick(style: .light, intensity: 0.55)
+                    CYHaptics.impactLight.play()
                 }
                 let progress = max(0, min(1, value.translation.width / 170))
                 tearPct = progress
@@ -565,9 +589,9 @@ import UIKit
                 if step > lastHapticStep {
                     lastHapticStep = step
                     if step >= 3 {
-                        triggerTearTick(style: .medium, intensity: 0.9)
+                        CYHaptics.impactMedium.play()
                     } else {
-                        triggerTearTick(style: .rigid, intensity: 0.55 + CGFloat(step) * 0.12)
+                        CYHaptics.impactRigid.play()
                     }
                 }
             }
@@ -576,14 +600,14 @@ import UIKit
                 isDragging = false
                 lastHapticStep = 0
                 if shouldTear {
-                    triggerDetachHaptic()
+                    CYHaptics.impactHeavy.play()
                     withAnimation(reduceMotion ? nil : CYMotion.morph) {
                         tearPct = 1
                         stripDetached = true
                     }
                     onOpen()
                 } else {
-                    triggerTearTick(style: .soft, intensity: 0.45)
+                    CYHaptics.impactLight.play()
                     withAnimation(reduceMotion ? nil : CYMotion.morph) { tearPct = 0 }
                 }
             }
@@ -595,18 +619,6 @@ import UIKit
         if progress >= 0.36 { return 2 }
         if progress >= 0.18 { return 1 }
         return 0
-    }
-
-    private func triggerTearTick(style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat) {
-        let generator = UIImpactFeedbackGenerator(style: style)
-        generator.prepare()
-        generator.impactOccurred(intensity: intensity)
-    }
-
-    private func triggerDetachHaptic() {
-        let generator = UIImpactFeedbackGenerator(style: .heavy)
-        generator.prepare()
-        generator.impactOccurred(intensity: 0.95)
     }
 }
 
@@ -892,7 +904,7 @@ private struct FreeExplorationAmbientBackdrop: View {
                 let nextBack = Self.showsBack(nextRy)
                 if nextBack != lastShownBack {
                     lastShownBack = nextBack
-                    triggerFlipHaptic(style: .light, intensity: 0.7)
+                    CYHaptics.impactLight.play()
                 }
                 ry = nextRy
                 if !reduceMotion {
@@ -904,7 +916,7 @@ private struct FreeExplorationAmbientBackdrop: View {
                 dragStartRy = nil
                 isDragging = false
                 lastShownBack = Self.showsBack(snapped)
-                triggerFlipHaptic(style: .soft, intensity: 0.6)
+                CYHaptics.impactLight.play()
                 withAnimation(reduceMotion ? CYMotion.fade : CYMotion.morph) {
                     ry = snapped
                     tiltX = 0
@@ -916,17 +928,11 @@ private struct FreeExplorationAmbientBackdrop: View {
         let snapped = Self.snapRy(ry)
         let target = snapped + 180
         lastShownBack = Self.showsBack(target)
-        triggerFlipHaptic(style: .light, intensity: 0.8)
+        CYHaptics.impactLight.play()
         withAnimation(reduceMotion ? CYMotion.fade : CYMotion.morph) {
             ry = target
             tiltX = 0
         }
-    }
-
-    private func triggerFlipHaptic(style: UIImpactFeedbackGenerator.FeedbackStyle, intensity: CGFloat) {
-        let generator = UIImpactFeedbackGenerator(style: style)
-        generator.prepare()
-        generator.impactOccurred(intensity: intensity)
     }
 
     private static func dragRy(startRy: Double, dx: Double) -> Double {
@@ -1190,17 +1196,24 @@ extension FreeExplorationCardBrowser {
             if let description = snapshot.result.topicDescription ?? snapshot.result.chapters.first?.description, !description.isEmpty {
                 Text(verbatim: description).cyText(.body).foregroundStyle(CYDS.Tone.text2)
             }
-            HStack(spacing: CYDS.Space.x4) {
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x4))
+            row {
                 if !facts.isPerkOnly, let unlocked = facts.storyUnlocked, let total = facts.storyTotal {
                     Text("playFree.story.unlocked.count \(unlocked) \(total)")
                         .cyText(.bodyCompact, monospacedDigit: true)
                         .accessibilityIdentifier("playFree.story.unlocked.count")
                 } else if !facts.isPerkOnly, let done = presentation.redeemed, let total = presentation.total {
                     // MP `.fx-ring`: segmented green completion ring (1 arc per store, 10° gaps).
-                    FreeExplorationSegmentedRing(done: done, total: total)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("playFree.redeemed.count \(done) \(total)"))
-                        .accessibilityIdentifier("playFree.redeemed.count")
+                    Group {
+                        if typeSize.isAccessibilitySize {
+                            Text("playFree.redeemed.count \(done) \(total)").cyText(.bodyCompact, monospacedDigit: true)
+                        } else {
+                            FreeExplorationSegmentedRing(done: done, total: total)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playFree.redeemed.count \(done) \(total)"))
+                    .accessibilityIdentifier("playFree.redeemed.count")
                 }
                 VStack(alignment: .leading, spacing: CYDS.Space.x1) {
                     if snapshot.result.selfPlay == true, let expiry = snapshot.result.expiresAt, !expiry.isEmpty {
@@ -1287,6 +1300,7 @@ struct FreeExplorationStoreName: View {
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.playThemePresentationReader) private var themeReader
     private var themeFacts: PlayThemePresentationFacts? {
@@ -1309,18 +1323,52 @@ struct FreeExplorationStoreName: View {
         }
         return nil
     }
+    /// A live read, or the last good read kept while offline. The coordinator refuses every write on the latter.
+    private var canBrowse: Bool { model.hasCurrentMediaSnapshot || model.showsLastGoodRead }
+    /// Nothing of the run can be shown, so the page itself carries the reason and the retry.
+    private var showsLoadFailure: Bool {
+        guard model.available, model.snapshot == nil, model.storyArchive == nil else { return false }
+        return model.phase == .failed || model.phase == .needsReadback || model.phase == .unknown
+    }
+    @ViewBuilder private var loadFailure: some View {
+        if let pass = PlayEmptyKind.failure(model.issue) {
+            PlayEmptyStateCard(kind: pass, topicID: { if case .topic(let id) = model.scope { return id }; return nil }())
+        } else {
+            CYEmptyState(systemImage: "exclamationmark.triangle", "playx.error.mp", actionTitle: "action.reload",
+                         actionIdentifier: "playFree.load.retry", kind: .failure) {
+                Task { await model.load() }
+            }
+            if let issue = model.issue, issue != .unknownResult, issue != .malformed { PlayExperienceIssueView(issue: issue) }
+        }
+    }
+    private var storeReload: some View {
+        ScrollView {
+            VStack(spacing: CYDS.Space.x4) {
+                if model.phase == .loading || model.phase == .submitting { CYSkeleton(label: "playx.loading") } else { loadFailure }
+            }
+            .padding(CYSpacing.pageHorizontal)
+        }
+        .cyPageTitle("playFree.store.title")
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if model.phase == .loading { CYSkeleton(label: "playx.loading") }
-                if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                if showsLoadFailure { loadFailure }
+                else if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if model.snapshot == nil, model.storyArchive != nil { FreeExplorationArchiveCards(model: model) }
                 if !model.available { CYEmptyState(systemImage: "nosign", "playx.disabled") }
-                if model.hasCurrentMediaSnapshot, let snapshot = model.snapshot {
+                if canBrowse, let snapshot = model.snapshot {
                     FreeExplorationCardBrowser(snapshot: snapshot, packOpen: $packOpen, chapterFilter: chapterFilter,
                                                skipsPack: themeFacts?.skipsCardPack == true, roleName: resolvedRoleName) { id in
-                        guard model.hasCurrentMediaSnapshot, model.snapshot == snapshot, model.gameplayMode == .freeExploration else { return }
+                        guard canBrowse, model.snapshot == snapshot, model.gameplayMode == .freeExploration else { return }
                         selectedStore = id
+                    }
+                    if snapshot.availability == .registrationRequired {
+                        // Same way out as the other modes: back to the page that sells the pass.
+                        Button("playx.empty.signup.action") { dismiss() }
+                            .buttonStyle(.cy(.primary, .l))
+                            .accessibilityIdentifier("playFree.registrationRequired.action")
                     }
                     if let reward = model.reward {
                         if let drop = PlayRewardDrop.fromReward(reward) {
@@ -1355,7 +1403,7 @@ struct FreeExplorationStoreName: View {
                                 Button("action.reload") { Task { await model.loadFreeExplorationEnding() } }
                                     .accessibilityIdentifier("playFree.ending.retry")
                             }
-                        } else if model.ending == nil {
+                        } else if model.ending == nil, model.hasCurrentMediaSnapshot {
                             CYSkeleton(variant: .row, label: "playx.freeEnding.loading").accessibilityIdentifier("playFree.ending.loading")
                                 .task { await model.loadFreeExplorationEnding() }
                         }
@@ -1426,8 +1474,10 @@ struct FreeExplorationStoreName: View {
             fragment = next
         }
         .cySheet(item: $fragment) { item in
-            FreeExplorationFragmentCard(fragment: item) { fragment = nil }
-                .cySheet(detents: [.medium])
+            // A long fragment, or a large text size, scrolls instead of being cut by the half sheet.
+            ScrollView { FreeExplorationFragmentCard(fragment: item) { fragment = nil } }
+                .scrollBounceBehavior(.basedOnSize)
+                .cySheet(detents: [.medium, .large])
         }
         .sheet(isPresented: $showPlayTools) {
             // G8 tools_popups #1, #8, #17: the same data-guarded rows as city orientation (MP mode 2 shares them).
@@ -1481,7 +1531,10 @@ struct FreeExplorationStoreName: View {
         }
         .cyThemeLook(themeFacts?.look)
         .accessibilityIdentifier("playFree.overview")
-            .navigationDestination(item: $selectedStore) { id in storeDestination(id) }
+            .navigationDestination(item: $selectedStore) { id in
+                // A reload clears the run first; the open store page waits here, or carries the retry when the read failed.
+                if model.snapshot == nil { storeReload } else { storeDestination(id) }
+            }
             .onChange(of: model.identity) { _, _ in selectedStore = nil; packOpen = false; chapterFilter = nil }
             .onChange(of: model.gameplayMode) { _, mode in if mode != nil && mode != .freeExploration { selectedStore = nil; packOpen = false } }
             .cyDarkOnlyScreen()
@@ -1508,6 +1561,7 @@ struct FreeExplorationStoreName: View {
     @State private var storeToastMessage: String?
     @State private var openMerchant = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var node: PlayNode? {
         guard model.gameplayMode == .freeExploration else { return nil }
         return model.snapshot?.visibleNodes.first { $0.id == nodeID }
@@ -1548,7 +1602,7 @@ struct FreeExplorationStoreName: View {
                         if let perkName = node.perk?.name, !perkName.isEmpty {
                             perkCard(name: perkName, rule: node.perk?.redeemRule)
                         }
-                        if arrival?.offer(for: node.id) == nil, node.done != true, node.selfReported != true,
+                        if !model.showsLastGoodRead, arrival?.offer(for: node.id) == nil, node.done != true, node.selfReported != true,
                            let task = FreeExplorationPresentation.evidenceTask(for: node, in: snapshot), let device {
                             CYGroupedSectionCard {
                                 PlayDeviceTaskSection(model: device, task: task, interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) })
@@ -1571,7 +1625,8 @@ struct FreeExplorationStoreName: View {
                     CYSkeleton(label: "playx.loading")
                         .padding(.horizontal, CYDS.Space.pageX)
                 } else {
-                    CYEmptyState(systemImage: "storefront", "playFree.store.unavailable")
+                    CYEmptyState(systemImage: "storefront", "playFree.store.unavailable", actionTitle: "action.reload",
+                                 actionIdentifier: "playFree.store.retry") { reload() }
                         .padding(.horizontal, CYDS.Space.pageX)
                 }
             }
@@ -1599,7 +1654,7 @@ struct FreeExplorationStoreName: View {
         .refreshable { if model.phase != .loading && model.phase != .submitting { await model.load() } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { Task { await model.load() } } label: { Label("playx.refresh", systemImage: "arrow.clockwise") }
+                Button { reload() } label: { Label("playx.refresh", systemImage: "arrow.clockwise") }
                     .disabled(model.phase == .loading || model.phase == .submitting)
             }
         }
@@ -1615,7 +1670,11 @@ struct FreeExplorationStoreName: View {
                     showingReview = false
                     guard let review else { return }
                     self.review = nil
-                    Task { await model.submit(review) }
+                    Task {
+                        await model.submit(review)
+                        // A refusal used to end silently here; an unconfirmed result has its own line above.
+                        issue = model.unresolved ? nil : model.issue
+                    }
                 }
             )
             .onChange(of: model.reward) { _, reward in
@@ -1632,6 +1691,12 @@ struct FreeExplorationStoreName: View {
             // QA-093: the store page is pushed, so it hosts its own camera sheet; the 探店日 page pushed from here
             // uses the same device and keeps a capture it started.
             .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
+    }
+
+    private func reload() {
+        guard model.phase != .loading, model.phase != .submitting else { return }
+        issue = nil
+        Task { await model.load() }
     }
 
     private func heroFlipCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
@@ -1657,7 +1722,7 @@ struct FreeExplorationStoreName: View {
                         .cyText(.cardTitle)
                         .foregroundStyle(CYDS.Tone.onMedia)
                         .lineLimit(2)
-                    Text(verbatim: W8Text.t("拖拽或轻触翻转看章节引子", "Drag or tap to flip for intro"))
+                    Text("objects.flip")
                         .cyText(.micro)
                         .foregroundStyle(CYDS.Tone.onMedia.opacity(0.74))
                 }
@@ -1684,7 +1749,7 @@ struct FreeExplorationStoreName: View {
                         .foregroundStyle(CYDS.Tone.text)
                 }
                 Spacer(minLength: 0)
-                Text(verbatim: W8Text.t("拖拽或轻触翻回封面", "Drag or tap to flip back"))
+                Text("objects.flip")
                     .cyText(.micro)
                     .foregroundStyle(CYDS.Tone.text3)
             }
@@ -1692,6 +1757,14 @@ struct FreeExplorationStoreName: View {
             .frame(width: 240, height: 310, alignment: .topLeading)
             .background(CYDS.Tone.card)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// The card's intro when no other section of the page prints it: the card itself has room for nine lines only.
+    private func uncutIntro(node: PlayNode, snapshot: PlaySnapshot) -> String? {
+        let closed = snapshot.isLocked(node) || snapshot.isStoryLocked(node)
+        if let description = node.playerDescription { return closed ? description : nil }
+        return node.hookText == nil && !snapshot.isStoryLocked(node) ? node.cardHookLong : nil
     }
 
     private func chapterAndHookCard(node: PlayNode, snapshot: PlaySnapshot) -> some View {
@@ -1720,6 +1793,10 @@ struct FreeExplorationStoreName: View {
                             .foregroundStyle(CYDS.Tone.text)
                     }
                     .accessibilityElement(children: .combine)
+                }
+                if let intro = uncutIntro(node: node, snapshot: snapshot), !intro.isEmpty {
+                    Divider()
+                    Text(verbatim: intro).cyText(.bodyCompact).foregroundStyle(CYDS.Tone.text)
                 }
             }
         }
@@ -1882,7 +1959,8 @@ struct FreeExplorationStoreName: View {
                 )
                 visitStepRow(index: 3, done: node.done == true, titleKey: "playx.merchant.verify", detail: nil, detailKey: "playx.merchant.verify.detail")
                 Divider()
-                HStack(spacing: CYDS.Space.x3) {
+                let stats = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))
+                stats {
                     referenceStat(value: PlayNode.formatQueueCount(node.inStoreLoad), labelKey: "playx.merchant.stat.load")
                     referenceStat(value: FreeExplorationVisitSteps.formatStat(node.servicePerHour), labelKey: "playx.merchant.stat.perHour")
                     referenceStat(value: PlayNode.formatQueueCount(node.expectedWaitMinutes), labelKey: "playx.merchant.stat.wait")
@@ -1971,7 +2049,7 @@ struct FreeExplorationStoreName: View {
             Button {
                 openMerchant = true
             } label: {
-                Text(verbatim: isDone ? W8Text.t("已核销", "Redeemed") : W8Text.t("开始互动 获得奖励！", "Start & Earn Rewards!"))
+                Text(verbatim: isDone ? W8Text.t("已核销", "Redeemed") : W8Text.t("开始互动", "Start"))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cyPrimary(fullWidth: true))
@@ -2027,6 +2105,7 @@ struct FreeExplorationStoreName: View {
     let context: PlayInteractionContext?
     @State private var scanning = false
     @State private var noCode = false
+    @Environment(\.locale) private var locale
 
     private var isScanPlace: Bool { node.visitCheck == .scan || node.visitCheck == .online }
     private var fallbackOffered: Bool {
@@ -2048,10 +2127,10 @@ struct FreeExplorationStoreName: View {
                     case .succeeded: Text("playArrival.succeeded").font(.body)
                     case .unknown:
                         Text("playFree.scan.unknown").font(.subheadline)
-                        Button("playArrival.reread") { Task { await arrival.reread() } }
+                        Button { Task { await arrival.reread() } } label: { Text("playArrival.reread").frame(minHeight: 44).contentShape(Rectangle()) }
                     case .unavailable: Text("playFree.scan.retry").font(.subheadline)
                     case .rejected(let rejection):
-                        if let message = rejection.message, !message.isEmpty { Text(verbatim: message).font(.body) }
+                        if let message = FreeExploreServerReason.text(rejection.message, locale: locale) { Text(verbatim: message).font(.body) }
                         else { Text(LocalizedStringKey(rejection.reason.localizationKey)).font(.body) }
                     default: EmptyView()
                     }
@@ -2168,6 +2247,17 @@ private struct PlayArrivalPurposeSheet: View {
     }
 }
 
+/// The server's reason as a player may read it: as sent on a Chinese page. On an English page a Chinese sentence or a
+/// bare code gives nil and the caller shows its own line.
+enum FreeExploreServerReason {
+    static func text(_ message: String?, locale: Locale) -> String? {
+        if LocaleDisplay.isChinese(locale) { return PlayerSafeMessage.display(message) }
+        guard let message = message?.trimmingCharacters(in: .whitespacesAndNewlines), message.contains(" "),
+              message.range(of: "\\p{Han}", options: .regularExpression) == nil else { return nil }
+        return message
+    }
+}
+
 /// 「我已到达」. One control. The device scan/arrive row is hidden while this offer is up.
 @MainActor struct PlayArrivalControl: View {
     @Bindable var arrival: PlayArrivalService
@@ -2180,6 +2270,7 @@ private struct PlayArrivalPurposeSheet: View {
     var visitRadius: Int? = nil
     /// MP 扫码到达 (`onScanArrive`, mode != 2): replaces the main button when location can't be read; nil hides it.
     var onScan: (() -> Void)? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
@@ -2196,19 +2287,22 @@ private struct PlayArrivalPurposeSheet: View {
                 case .submitting: ProgressView("playArrival.submitting")
                 case .succeeded: Text("playArrival.succeeded").font(.body)
                 case .rejected(let rejection):
-                    if let message = rejection.message, !message.isEmpty { Text(verbatim: message).font(.body) }
+                    if let message = FreeExploreServerReason.text(rejection.message, locale: locale) { Text(verbatim: message).font(.body) }
                     else { Text(LocalizedStringKey(rejection.reason.localizationKey)).font(.body) }
                     if let distance = rejection.distanceMeters { Text("playArrival.distance \(distance)").font(.subheadline) }
                 case .unknown:
                     Text("playArrival.unknown").font(.subheadline)
-                    Button("playArrival.reread") { Task { await arrival.reread() } }
+                    Button { Task { await arrival.reread() } } label: { Text("playArrival.reread").frame(minHeight: 44).contentShape(Rectangle()) }
                 case .unavailable: Text("playArrival.unavailable").font(.subheadline)
+                case .locationUnavailable where FreeExplorationExperienceView.freeLocationAuthorized:
+                    // Allowed, but no usable fix (weak signal or timeout): Settings would not help, trying again does.
+                    Text("playArrival.rejected.ARRIVE_LOCATION_MISSING").font(.subheadline)
                 case .locationUnavailable:
                     // MP play-location-once.js GUIDE (打开定位 · 去设置 / 扫站点码); native: the app's own Settings page.
                     Text("playArrival.location.unavailable").font(.subheadline)
-                    Button("playArrival.location.settings") {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }
+                    } label: { Text("playArrival.location.settings").frame(minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityIdentifier("playArrival.settings")
                 case .idle: EmptyView()
                 }
@@ -2436,6 +2530,6 @@ struct FreeExplorationFragmentCard: View {
             guard !reduceMotion else { flipped = true; return }
             withAnimation(CYMotion.morph) { flipped = true }
         }
-        .sensoryFeedback(.success, trigger: flipped)
+        .cyHaptic(.success, trigger: flipped)
     }
 }
