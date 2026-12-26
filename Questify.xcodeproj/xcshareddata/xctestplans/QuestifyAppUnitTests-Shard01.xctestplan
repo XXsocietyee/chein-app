@@ -609,6 +609,7 @@
         "RoamTileIntentLifetimeTests",
         "RoamTileMemoryReadAccessTests",
         "RoamUnitedStatesReleaseCompositionTests",
+        "RoamWalkSecondsTests",
         "RuntimeSessionRoleConsistencyTests",
         "SQLiteAndJSONJournalCorruptionRecoverySectionViewTests",
         "SearchMapActivityCardTests",

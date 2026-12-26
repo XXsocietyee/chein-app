@@ -591,6 +591,7 @@
         "RoamTileIntentLifetimeTests",
         "RoamTileMemoryReadAccessTests",
         "RoamUnitedStatesReleaseCompositionTests",
+        "RoamWalkSecondsTests",
         "RootPresentationCoordinatorTests",
         "RuntimeDependencyAppTests",
         "SearchCategorySymbolTests",
