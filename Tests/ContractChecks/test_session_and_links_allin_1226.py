@@ -24,6 +24,17 @@ class SessionAndLinks(unittest.TestCase):
         # An expiry keeps the copies for the same person, so it must keep the id as well.
         self.assertNotIn('lastMemberID', between(source, 'func expireIfMatching(', '\n    }\n'))
 
+    def test_no_participant_list_is_kept_on_the_phone(self):
+        """QA-535: only the server list. The old key is removed at launch and never read or written."""
+        account = read('App/AccountView.swift')
+        self.assertNotIn('CYParticipant', account)
+        self.assertIn('ProfileParticipantsView(', between(account, 'memberQuickAccessLinks', 'account.participantAddresses'))
+        self.assertIn('removeObject(forKey: DeletedAccountLocalData.sharedParticipantsKey)',
+                      between(read('App/QuestifyApp.swift'), 'init() {', 'var body: some Scene'))
+        holders = [path.name for folder in ('App', 'Core', 'CheinUI/Sources') for path in (ROOT / folder).rglob('*.swift')
+                   if 'cy.member.participants.v1' in path.read_text(encoding='utf-8')]
+        self.assertEqual(holders, ['DeletedAccountLocalData.swift'])
+
     def test_every_page_opened_from_outside_closes_the_sheets_first(self):
         intake = between(read('App/NativeSessionLinkIntake.swift'), 'func body(content: Content)', 'private func takeDeepLink()')
         self.assertIn('.onChange(of: open?.id)', intake)

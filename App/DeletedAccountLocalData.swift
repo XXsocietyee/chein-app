@@ -10,6 +10,10 @@ enum DeletedAccountLocalData {
     /// plans (`Studio2ResultsPlanStore`), place checks with their photos (`Studio2SiteStore`), the post drafts with their pictures (`L06PostComposeDraftStore`).
     static let studioFolders = ["Studio2Drafts", "Studio2Results", "Studio2Site", "PostComposeDrafts"]
 
+    /// The old 常用参与人 list: one for every member of the phone. Nothing reads it any more; `QuestifyApp` also removes it
+    /// at launch from phones that still hold it.
+    static let sharedParticipantsKey = "cy.member.participants.v1"
+
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
         MyDataCopyCleanup.purge()
@@ -17,6 +21,7 @@ enum DeletedAccountLocalData {
         PlayNodesFileCache.shared.removeAll()
         QuestCertLabels.clearAll(defaults: defaults)
         LeadGroupOutboxStore.clearAll(defaults: defaults)
+        defaults.removeObject(forKey: sharedParticipantsKey)
         NPCChatRecordsAsks.shared.reset(NPCChatRecordsAnswer(defaults: defaults))
     }
 
