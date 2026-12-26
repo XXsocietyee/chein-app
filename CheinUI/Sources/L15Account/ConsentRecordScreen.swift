@@ -57,7 +57,7 @@ struct ConsentRecordScreen: View {
             AccountSkeleton(kind: .list)
         case "error":
             AccountStatus(systemImage: "exclamationmark.triangle", title: C("同意记录加载失败", "Couldn't load your consent history"),
-                          detail: C("网络异常，请稍后重试", "Network error. Please try again later"), actionTitle: C("重试", "Try again")) {
+                          detail: C("网络异常，请稍后重试", "Network error. Please try again later"), actionTitle: C("重试", "Retry")) {
                 Task { @MainActor in await load(force: true) }
             }
         case "empty":
@@ -95,7 +95,7 @@ struct ConsentRecordScreen: View {
                 moreFailed = false
                 loadMore()
             } label: {
-                Text(hub.text(C("重试", "Try again")))
+                Text(hub.text(C("重试", "Retry")))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)

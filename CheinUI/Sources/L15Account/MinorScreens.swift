@@ -155,7 +155,7 @@ struct AgeGateScreen: View {
             }
         }
         if open && !externalGame {
-            MinorAuthList(title: C("监护人会授权", "What the guardian authorises"))
+            MinorAuthList(title: C("监护人会授权", "What the guardian authorizes"))
             MinorSectionTitle(title: C("怎么授权", "How it works"))
             MinorCard {
                 MinorLinkRow(symbol: "1.circle", tint: CheinPaper.leadWell, title: C("监护人生成邀请码", "Guardian creates a code"), sub: C("设置 → 未成年模式 → 我是监护人", "Settings → Minor mode → I’m a guardian"))

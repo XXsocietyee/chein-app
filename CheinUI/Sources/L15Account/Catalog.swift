@@ -157,11 +157,12 @@ struct AccountPageBody: View {
             } else if L15ALive.data != nil, let member = L15AMember.data {
                 // Live: a digits id is that player (`member-profile/<id>` opens this), the viewer's own id or no person
                 // is the own profile, anything else (a sample id, a name) names nobody the server knows.
+                let tab: [String: String] = route.params.filter { $0.key == "tab" }
                 switch L15AMember.subject(params: route.params, viewerID: member.viewerID) {
                 case .own:
-                    UserProfileScreen(state: "self", params: ["self": "1"])
+                    UserProfileScreen(state: "self", params: tab.merging(["self": "1"]) { _, own in own })
                 case .member(let id):
-                    UserProfileScreen(state: "loading", params: ["id": String(id)])
+                    UserProfileScreen(state: "loading", params: tab.merging(["id": String(id)]) { _, own in own })
                         .id("user-profile-\(id)")
                 case .invalid:
                     UserProfileScreen(state: "missing-param", params: [:])

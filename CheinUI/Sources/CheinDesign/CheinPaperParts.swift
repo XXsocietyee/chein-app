@@ -167,6 +167,7 @@ public struct CheinPaperChoiceRow: View {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.chein(.subhead, weight: .semibold))
+                        .cheinBarText()
                         .foregroundStyle(CheinPaper.ink)
                         .frame(width: 36, height: 36)
                         .background(CheinPaper.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

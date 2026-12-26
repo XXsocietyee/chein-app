@@ -18,12 +18,14 @@ public struct L01PhoneRegion: Sendable {
     /// `+86 138 0000 0000`
     public func full(_ raw: String) -> String { dialCode + " " + display(raw) }
 
+    private static let elevenDigits = CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit phone number")
+
     public static let mainlandChina = L01PhoneRegion(
         id: "CN",
         name: CheinCopy(zh: "中国大陆", en: "Mainland China"),
         dialCode: "+86",
-        rule: .mobile,
-        invalid: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number"),
+        rule: CheinFieldRule(pattern: .mobile, message: elevenDigits),
+        invalid: elevenDigits,
         smsNote: CheinCopy(zh: "我们会发送一条短信验证码，可能产生运营商短信费用。", en: "We'll send a text with a code; carrier fees may apply."),
         typing: { $0 },
         display: { L01SignInForm.grouped($0) }

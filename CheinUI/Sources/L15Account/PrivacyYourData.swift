@@ -182,7 +182,7 @@ struct PrivacyYourDataGroup: View {
                 }
             }
             if model.failed {
-                AccountBanner(tone: .plain, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: model.saving, glyph: "exclamationmark.triangle") {
+                AccountBanner(tone: .plain, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Retry"), busy: model.saving, glyph: "exclamationmark.triangle") {
                     set(!model.usageOn)
                 }
                 // `.pad > .banner`: 32 pt from the edge.

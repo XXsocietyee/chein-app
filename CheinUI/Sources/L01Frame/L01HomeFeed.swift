@@ -911,7 +911,7 @@ enum L01HomeData {
     static let eventHeight: CGFloat = 307
     static let xmasWidth: CGFloat = 309
 
-    private static let free = CheinCopy(zh: "自由探索", en: "Free explore")
+    private static let free = CheinCopy(zh: "自由探索", en: "Free Explore")
     private static let orienteering = CheinCopy(zh: "城市定向", en: "City Orienteering")
     private static let always = CheinCopy(zh: "长期开放", en: "Always open")
 

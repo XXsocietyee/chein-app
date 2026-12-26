@@ -33,7 +33,7 @@ import L15Account
 
     /// The server sends a text or a number of seconds or milliseconds; the row shows a day and an hour, or nothing.
     static func time(_ raw: String?) -> String? {
-        DeregistrationStatusRules.timestamp(raw).map { LocaleDisplay.dayTime($0, locale: .current) }
+        DeregistrationStatusRules.timestamp(raw).map { LocaleDisplay.dayTime($0, locale: cheinLiveLocale) }
     }
 
     /// For the row in Settings. `NPCChatRecordsAsks` decides whether the server is asked at all: the export address has no

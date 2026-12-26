@@ -261,6 +261,35 @@ struct CheinImageBox: Hashable {
 
 struct CheinImageLoadError: Error {}
 
+/// One more try for a picture that did not load. The view's `.task` runs it, so it ends when the view leaves the screen
+/// or its address changes.
+enum CheinImageRetry {
+    static let pause = Duration.seconds(2)
+
+    /// Only a secure address with a host is asked again; any other is refused before it reaches a server.
+    static func allows(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && !(url.host() ?? "").isEmpty
+    }
+
+    /// `load`, and once more after `wait` when the first gives nothing and `mayRetry`: two loads at most.
+    /// `onFailure` runs after the first failed load, before the wait. A cancelled load is no failure.
+    @MainActor static func load<Picture>(
+        _ url: URL,
+        mayRetry: Bool,
+        wait: @MainActor () async throws -> Void = { try await Task.sleep(for: CheinImageRetry.pause) },
+        onFailure: @MainActor () -> Void,
+        load: @MainActor () async -> Picture?
+    ) async -> Picture? {
+        if let picture = await load() { return picture }
+        if Task.isCancelled { return nil }
+        onFailure()
+        guard mayRetry, allows(url) else { return nil }
+        do { try await wait() } catch { return nil }
+        if Task.isCancelled { return nil }
+        return await load()
+    }
+}
+
 /// PERF-1224: a drop-in for `AsyncImage` that goes through `CheinImagePipeline` (shared in-flight download,
 /// decoded-image cache, downsampled to the drawn size, decoded off the main thread). Same phases, same content
 /// closure, no default animation, so call sites only change the type name.
@@ -272,6 +301,8 @@ public struct CheinAsyncImage<Content: View>: View {
     @State private var box: CGSize = .zero
     @State private var loaded: (url: URL, image: CGImage)?
     @State private var failed: URL?
+    /// The address whose one retry is used up, also when a new size restarts the load during the wait.
+    @State private var retried: URL?
 
     public init(url: URL?, @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
         self.url = url
@@ -304,11 +335,15 @@ public struct CheinAsyncImage<Content: View>: View {
                     try? await Task.sleep(nanoseconds: 50_000_000)
                     if Task.isCancelled { return }
                 }
-                if let image = await CheinImagePipeline.shared.image(.remote(url), points: key.points, scale: key.scale) {
-                    if !Task.isCancelled { loaded = (url, image); failed = nil }
-                } else if !Task.isCancelled, loaded?.url != url {
+                let isNew = loaded?.url != url
+                let image = await CheinImageRetry.load(url, mayRetry: isNew && retried != url, onFailure: {
+                    guard isNew else { return }
                     failed = url
-                }
+                    retried = url
+                }, load: {
+                    await CheinImagePipeline.shared.image(.remote(url), points: key.points, scale: key.scale)
+                })
+                if let image, !Task.isCancelled { loaded = (url, image); failed = nil }
             }
     }
 

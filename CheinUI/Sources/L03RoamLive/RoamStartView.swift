@@ -328,24 +328,26 @@ struct RoamStartPage: View {
         Button(action: action) {
             HStack(spacing: CheinSpace.cardGap) {
                 L03CellIcon(symbol: symbol)
-                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                    Text(title)
-                        .font(.chein(.body, weight: .medium))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let sub {
-                        Text(sub)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
+                L03AdaptiveRow(spacing: L03Measure.tight) {
+                    VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                        Text(title)
+                            .font(.chein(.body, weight: .medium))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let sub {
+                            Text(sub)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let value {
+                        Text(value)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                Spacer(minLength: L03Measure.tight)
-                if let value {
-                    Text(value)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))

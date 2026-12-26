@@ -178,6 +178,7 @@ enum PlaceCardText {
     static let distance = CheinCopy(zh: "距离", en: "Distance")
     static let open = CheinCopy(zh: "开放", en: "Open")
     static let address = CheinCopy(zh: "地址", en: "Address")
+    static let rating = CheinCopy(zh: "评分", en: "Rating")
     static let meet = CheinCopy(zh: "集合", en: "Meet")
     static let share = CheinCopy(zh: "分享", en: "Share")
     static let close = CheinCopy(zh: "关闭", en: "Close")
