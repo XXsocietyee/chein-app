@@ -321,13 +321,18 @@ struct L13SectionHeading: View {
 struct L13StatRow: View {
     let items: [(value: String, label: String)]
     var columns = 3
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // AX sizes: the numbers stack, one per line, instead of breaking mid-word in three columns.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))
+        return layout {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 CheinPlayStat(item.value, label: item.label)
             }
-            if items.count < columns {
+            if !typeSize.isAccessibilitySize, items.count < columns {
                 ForEach(0..<(columns - items.count), id: \.self) { _ in
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                         .accessibilityHidden(true)
