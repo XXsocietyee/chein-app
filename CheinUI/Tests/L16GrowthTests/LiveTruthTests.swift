@@ -39,3 +39,8 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(live(nil).heading(.zh) == "帖文举报")
     #expect(live("骚扰或人身攻击").heading(.zh) == "帖文举报 · 骚扰或人身攻击")
 }
+
+@Test @MainActor func onlyAReadInviteHistoryOffersTheShare() {
+    for phase in ["normal", "pending-sync", "empty"] { #expect(InvitePage.sharesLink(phase)) }
+    for phase in ["loading", "error", "signed-out", "no-permission"] { #expect(!InvitePage.sharesLink(phase)) }
+}

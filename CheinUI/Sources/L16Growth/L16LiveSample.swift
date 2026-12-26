@@ -35,6 +35,8 @@ private final class L16LiveSampleData: L16GrowthData {
     static let shared = L16LiveSampleData()
 
     let isSignedIn = true
+    /// The share button of `invite@live`; the address leads nowhere.
+    let inviteLink: String? = "https://share.example.invalid/pages/index/index?inviter=1"
 
     private func badge(_ code: String, _ name: String, earned: String?, group: String, about: String, condition: String) -> L16LiveBadge {
         L16LiveBadge(code: code, name: name, nameEn: nil, iconURL: nil, earnedAt: earned, about: about, condition: condition, group: group)

@@ -279,7 +279,7 @@ public struct L16LiveBounties: Sendable, Equatable {
     /// Appeal a refused entry with the player's note (required, at most 140 characters).
     func appealBounty(id: String, note: String) async -> L16LiveWrite
     /// QA-164: the signed-in player's public invite link (MP myinvite shares `/pages/index/index?inviter=<userId>`);
-    /// nil while signed out or without a share base, which hides 复制链接.
+    /// nil while signed out or without a share base, which hides the share button of 邀请记录.
     var inviteLink: String? { get }
     /// True for a player of the US market (the app's `UserMarketMemory.legalDocumentMarket`, as for the legal
     /// documents): the complaint's contact field asks for an e-mail address instead of 手机号/微信.
