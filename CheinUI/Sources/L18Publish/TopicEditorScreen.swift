@@ -6487,10 +6487,10 @@ extension TopicEditorScreen {
         }
     }
 
-    /// `date-ok` in zz-opt.js: writes the picked value as is (no range check). A sale-window edit returns to the open ticket sheet.
     /// The wheel sheet's today: the real day in China time on the live page; the prototype's own day on the sample page.
     private var wheelToday: (y: Int, m: Int, d: Int) { liveSend == nil ? (2026, 12, 12) : L18TopicPass.today() }
 
+    /// `date-ok` in zz-opt.js: writes the picked value as is (no range check). A sale-window edit returns to the open ticket sheet.
     private func confirmWheelDate() {
         let value = wheelValue
         switch wheel.key {
