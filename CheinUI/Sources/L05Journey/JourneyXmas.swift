@@ -385,10 +385,12 @@ struct JourneyXmasCityPage: View {
         guard let hunt, !Task.isCancelled else { return }
         let answer = await hunt.l05XmasCity(id: l05.cityID)
         guard !Task.isCancelled else { return }
+        let topics: [String]
         switch answer {
         case .loaded(let value) where !value.routes.isEmpty:
             liveCity = value
             cityFailed = false
+            topics = value.routes.compactMap(\.topicID)
         case .loaded, .empty:
             state = "notfound"
             return
@@ -398,7 +400,7 @@ struct JourneyXmasCityPage: View {
         case .loading:
             return
         }
-        let paused = await hunt.l05XmasUnfinished(topicIDs: city.routes.compactMap(\.topicID))
+        let paused = await hunt.l05XmasUnfinished(topicIDs: topics)
         guard !Task.isCancelled else { return }
         unfinished = paused
     }
