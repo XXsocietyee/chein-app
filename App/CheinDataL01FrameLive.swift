@@ -146,7 +146,28 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 模板
 
-    func l01Templates() async -> CheinLoad<L01LiveTemplates> {
+    /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
+    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
+    /// and reads again when the viewer changed during the read.
+    private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
+        guard let session else { return await read() }
+        var waits = 0
+        while !session.restorationFinished, waits < 100 {
+            if Task.isCancelled { return .loading }
+            waits += 1
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        for _ in 0..<2 {
+            let stamp: UInt64 = session.sessionRevision, viewer: UInt64 = session.compositionViewerRevision
+            let result: CheinLoad<Value> = await read()
+            if Task.isCancelled || (session.sessionRevision == stamp && session.compositionViewerRevision == viewer) { return result }
+        }
+        return await read()
+    }
+
+    func l01Templates() async -> CheinLoad<L01LiveTemplates> { await settled { await self.readTemplates() } }
+
+    private func readTemplates() async -> CheinLoad<L01LiveTemplates> {
         guard let session, session.isConfigured else { return .failed(message: "") }
         async let topicsRead = try? session.discoveryTopicTemplates()
         async let playsRead = try? session.discoveryPlayTemplates(keyword: "", packType: .single)
@@ -227,7 +248,9 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 漫游
 
-    func l01Roam() async -> CheinLoad<L01LiveRoam> {
+    func l01Roam() async -> CheinLoad<L01LiveRoam> { await settled { await self.readRoam() } }
+
+    private func readRoam() async -> CheinLoad<L01LiveRoam> {
         guard let session else { return .failed(message: "") }
         async let topicsRead = roamTopics(session)
         async let activitiesRead = roamNearby(session)
