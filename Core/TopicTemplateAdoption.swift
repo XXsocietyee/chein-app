@@ -502,13 +502,13 @@ public struct TopicTemplateAdoptionService: TopicTemplateUsing, TopicLocationBin
     }
 
     public func use(_ request: TopicTemplateUseRequest) async -> TopicTemplateUseOutcome {
-        let response: (code: Int, msg: String?, data: Data)
+        let response: (code: Int, msg: String?, data: Data, status: Int)
         do { response = try await send(request.path, fields: request.formFields) }
         catch let error as APIError where error == .invalidRequest || error == .notConfigured {
             return .failed(message: W8Text.t("使用模板失败", "Could not use this template"))
         } catch { return .unknown }
         guard response.code == 200 else {
-            if response.code >= 500 { return .unknown }
+            if response.code >= 500, !Self.isClearUseRefusal(status: response.status, data: response.data) { return .unknown }
             return .failed(message: response.msg ?? "")
         }
         guard let receipt = try? JSONDecoder().decode(AdoptionDataEnvelope<TopicTemplateUseReceipt>.self, from: response.data).data else {
@@ -555,14 +555,26 @@ public struct TopicTemplateAdoptionService: TopicTemplateUsing, TopicLocationBin
         return MediaAttributionCredit.text(attribution: envelope.data?.attribution, aiGenerated: envelope.data?.aiGenerated == true)
     }
 
-    private func send(_ path: String, fields: [String: String]) async throws -> (code: Int, msg: String?, data: Data) {
+    private func send(_ path: String, fields: [String: String]) async throws -> (code: Int, msg: String?, data: Data, status: Int) {
         let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path
         let request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent(relative), fields: fields, token: token())
         let (data, status) = try await transport.send(request)
-        if status == 401 { return (401, nil, data) }
-        guard (200..<300).contains(status) else { return (status, nil, data) }
+        if status == 401 { return (401, nil, data, status) }
+        guard (200..<300).contains(status) else { return (status, nil, data, status) }
         guard let envelope = try? JSONDecoder().decode(AdoptionStatusEnvelope.self, from: data) else { throw APIError.malformedResponse }
-        return (envelope.code, envelope.msg, data)
+        return (envelope.code, envelope.msg, data, status)
+    }
+
+    /// `ApiTopicTemplateController.use` refuses with `AjaxResult.error(msg)`: envelope code 500 inside an HTTP 2xx (请先登录,
+    /// 缺少模板ID, 该主题不是可用模板, a copy refusal), and a refused first attempt rolls its receipt back. Only an HTTP 5xx, or
+    /// the global exception handler's `errorCode` INTERNAL_ERROR / UPSTREAM_UNAVAILABLE or `retryable: true`, leaves the
+    /// copy unknown (the write may have run).
+    static func isClearUseRefusal(status: Int, data: Data) -> Bool {
+        guard (200..<300).contains(status),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        if let retryable = object["retryable"] as? Bool, retryable { return false }
+        if let errorCode = object["errorCode"] as? String, ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"].contains(errorCode) { return false }
+        return true
     }
 }
 
