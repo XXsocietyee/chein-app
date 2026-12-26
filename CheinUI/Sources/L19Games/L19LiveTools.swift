@@ -13,8 +13,16 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case clues
     case backpack
     case teamBackpack
+    /// 物资交换 with another team.
+    case trade
+    /// 共同方案 of the teams in one world.
+    case plans
+    /// 我的角色卡: the attributes this route gives the player.
+    case character
     case record
     case leaderboard
+    /// 联系主办 / 联系商家.
+    case contact
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { self == .run }
