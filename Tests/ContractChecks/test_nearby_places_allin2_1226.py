@@ -58,5 +58,24 @@ class TopicList(unittest.TestCase):
         self.assertIn("return .failed", season)
 
 
+class OwnReview(unittest.TestCase):
+    def test_delete_goes_to_the_server_and_the_list_is_read_again(self):
+        app = part(read("App/CheinDataL03PlaceDetailPartsLive.swift"), "final class L03PlaceExtrasLive", "override func review(")
+        delete = part(app, "override func delete(", "/// The native row carries")
+        self.assertIn("review.memberID == viewer", delete)
+        self.assertIn("deleteOwnLegacyComment(commentID: id)", delete)
+        self.assertLess(delete.index("deleteOwnLegacyComment"), delete.index("reviews.removeAll"))
+        # An unknown outcome and a deleted review both read the list again.
+        self.assertEqual(delete.count("production.load()"), 2)
+        self.assertIn('"/api/comment/delete": .liveInProduction', read("Core/ChinaReviewedRouteCapability.swift"))
+
+    def test_the_page_asks_first(self):
+        page = read(LANE + "POIDetailLiveParts.swift")
+        ask = part(page, "private func askDelete(", "private func report(")
+        self.assertIn("title: L03Text.deleteReview", ask)
+        self.assertIn("chrome.say(L03OwnReview.reply(result), lang)", ask)
+        self.assertEqual(page.count("extras.delete(review)"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

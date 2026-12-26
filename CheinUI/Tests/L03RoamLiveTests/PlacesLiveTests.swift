@@ -89,3 +89,21 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     let plain = try #require(PlaceCardPlace(params: base))
     #expect(plain.favouritedKnown)
 }
+
+/// 删除 stands only on the player's own review, and 评价已删除 only follows the server's yes.
+@MainActor @Test func onlyMyOwnReviewCanBeDeleted() async {
+    func review(_ id: String, by member: Int?) -> L03LiveReview {
+        L03LiveReview(id: id, memberID: member, name: nil, time: nil, stars: 4, text: "好")
+    }
+    #expect(L03OwnReview.deletable(review("31", by: 7), viewerID: 7, open: true))
+    #expect(!L03OwnReview.deletable(review("31", by: 7), viewerID: 7, open: false))
+    #expect(!L03OwnReview.deletable(review("31", by: 8), viewerID: 7, open: true))
+    #expect(!L03OwnReview.deletable(review("31", by: nil), viewerID: nil, open: true))
+    #expect(!L03OwnReview.deletable(review("r-1", by: 7), viewerID: 7, open: true))
+    #expect(L03OwnReview.reply(.done) == L03Text.deleted)
+    #expect(L03OwnReview.reply(.unconfirmed) != L03Text.deleted)
+    // Without the app's provider nothing is deleted.
+    let base = L03PlaceExtras()
+    #expect(!base.canDeleteReviews)
+    #expect(await base.delete(review("31", by: 7)) == .failed(message: nil))
+}
