@@ -771,6 +771,11 @@ struct L02SCPlayerLink: Equatable {
     let page: String
     let params: [String: String]
 
+    init(page: String, params: [String: String]) {
+        self.page = page
+        self.params = params
+    }
+
     init?(_ raw: String) {
         let text: String = raw.trimmingCharacters(in: .whitespaces)
         guard text.utf8.count <= 512,
