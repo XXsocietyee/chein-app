@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-/// 圣诞寻树 previews (`--design-fixture xmas-…`) until the 31 server topics exist. Synthetic city, made-up tree names
+/// 圣诞寻树 previews (`--design-fixture xmas-…`) without the server. Synthetic city, made-up tree names
 /// and coordinates, image URLs that point at a placeholder OSS path (no bundled photos, no story text — the repo is
 /// public). `xmas-cities`, `xmas-route` (route picker), `xmas-route-picked`, `xmas-finale`, `xmas-card`,
 /// `xmas-done`, `xmas-gate` (knitted chapter opener), `xmas-reading` (knit + calm snow), `xmas-pop` (the 圣诞 pop-up).

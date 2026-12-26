@@ -5,10 +5,10 @@ import QuestifyCore
 #endif
 
 // 圣诞寻树 entry (wave-2 default: same place as the mini-program — the 官方线路 list — plus a 继续 row).
-// MP `subpackageRoam/official-routes` folds the 31 topics into ONE 圣诞寻树 card that appears once any of them is
-// published; the card opens the city list (`subpackageJourney/pages/xmas`), whose top row 继续 goes back to the last
-// run. Here: `XmasHuntEntrySection` in `RoamMapHomeRoutesList` → `XmasHuntHomeView` (cities → route map) → the
-// route's `TopicDetailView` (bought for ¥9.9 and played there).
+// MP `subpackageRoam/official-routes` folds the 17 topics into ONE 圣诞寻树 card that appears once any of them is
+// published; the card opens the city list (`subpackageJourney/pages/xmas`), where a city opens its topic at once.
+// Here: `XmasHuntEntrySection` in `RoamMapHomeRoutesList` → `XmasHuntHomeView` (cities) → the city's
+// `TopicDetailView` (bought and played there).
 
 // MARK: - Map datum
 
@@ -79,14 +79,26 @@ enum XmasHuntCatalogSource {
     }
 
     static func load(session: URLSession = .shared) async -> XmasHuntCatalog? {
+        let local = bundled()
         var request = URLRequest(url: XmasHuntCatalog.remoteURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 6)
         request.httpMethod = "GET"
         if let (data, response) = try? await session.data(for: request),
            (response as? HTTPURLResponse)?.statusCode == 200,
-           let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty {
+           let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty, keepsTopics(of: local, in: remote) {
             return XmasMapDatum.forDisplay(remote)
         }
-        return bundled()
+        return local
+    }
+
+    /// An online copy that lacks a bundled topic, or has it in another city, is older than the app and is not read
+    /// (9920101 was a Shanghai route before it became Hong Kong).
+    static func keepsTopics(of local: XmasHuntCatalog?, in remote: XmasHuntCatalog) -> Bool {
+        guard let local else { return true }
+        return local.cities.allSatisfy { city in
+            city.routes.compactMap(\.topicId).allSatisfy { topic in
+                remote.route(topicID: topic)?.city.id == city.id
+            }
+        }
     }
 
     /// Topic ids of the hunt (the mini-program `xmas-entry.js` id list), from the bundled catalogue.
@@ -261,23 +273,26 @@ struct XmasHuntEntrySection<Value: Hashable>: View {
     }
 }
 
-/// Cities → route map → the route's topic. 我的圣诞卡 opens over it.
+/// Cities → the city's topic (MP `soloRouteUrl`: the topic of its first route). A city without a topic id shows its
+/// route map. 我的圣诞卡 opens over it.
 struct XmasHuntHomeView: View {
     let account: String
     let topicDestination: (Int) -> AnyView
     @State private var catalog: XmasHuntCatalog? = XmasHuntCatalogSource.bundled()
     @State private var city: XmasCity?
+    @State private var openTopic: Int?
     @State private var showsCards = false
 
     var body: some View {
         Group {
             if let catalog {
                 XmasCityListView(catalog: catalog, cardCount: XmasCardStore(account: account).all().count,
-                                 onMyCards: { showsCards = true }) { city = $0 }
+                                 onMyCards: { showsCards = true }) { openCity($0) }
             } else {
                 CYEmptyState(systemImage: "tree", "xmasHunt.unavailable")
             }
         }
+        .navigationDestination(item: $openTopic) { id in topicDestination(id) }
         .navigationDestination(item: $city) { city in
             PlayXmasRoutePicker(city: city, topicDestination: topicDestination,
                                 onChoose: { route in route.topicId.map { XmasResumeStore(account: account).note(topicID: $0) } })
@@ -294,5 +309,14 @@ struct XmasHuntHomeView: View {
             if let remote = await XmasHuntCatalogSource.load(), remote != catalog { catalog = remote }
         }
         .accessibilityIdentifier("xmasHunt.home")
+    }
+
+    private func openCity(_ picked: XmasCity) {
+        guard let topic = picked.routes.first?.topicId else {
+            city = picked
+            return
+        }
+        XmasResumeStore(account: account).note(topicID: topic)
+        openTopic = topic
     }
 }

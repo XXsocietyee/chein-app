@@ -7,7 +7,7 @@ import MapKit
 // letter, a tree or a list row picks the route: the map zooms to it and the floating card turns into the route's
 // details with 返回 / 选择这条路线 (→ the route's own topic detail, where it is bought for ¥9.9 and played).
 
-/// The cities of the catalogue. Picking one opens its route map.
+/// The cities of the catalogue. Picking one opens its topic (`XmasHuntHomeView`).
 struct XmasCityListView: View {
     let catalog: XmasHuntCatalog
     var cardCount: Int = 0
@@ -34,8 +34,6 @@ struct XmasCityListView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("xmasHunt.city." + city.id)
                 }
-            } footer: {
-                Text("xmasHunt.city.footer")
             }
             if let onMyCards {
                 Section {

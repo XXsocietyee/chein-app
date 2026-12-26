@@ -20,6 +20,8 @@ struct JourneyXmasPage: View {
     @State private var unavailable = false
     /// This build has no route list to ask (no 重试 could help).
     @State private var closed = false
+    /// Live: the read of a tapped city's topic. One at a time; leaving the page stops it.
+    @State private var opening: Task<Void, Never>?
 
     /// Live, before the first answer: nobody knows yet whether a hunt topic is published, so no city can be opened.
     private var reading: Bool { L05JourneyLive.data != nil && liveCities == nil }
@@ -78,6 +80,29 @@ struct JourneyXmasPage: View {
             withAnimation(reduce ? nil : CheinMotion.pop) { risen = true }
         }
         .task { await load() }
+        .onDisappear {
+            opening?.cancel()
+            opening = nil
+        }
+    }
+
+    /// Live: a city opens its topic at once (mini-program `openCity`). The city page stays for a city without a
+    /// published topic, for a failed read (it has 重试) and for samples.
+    private func openCity(_ id: String) {
+        guard opening == nil else { return }
+        l05.chooseCity(id)
+        guard let hunt = CheinData.resolve(L05XmasHuntData.self) else {
+            l05.open(CheinLink.to("journey-xmas-city"))
+            return
+        }
+        opening = Task { @MainActor in
+            let answer = await hunt.l05XmasCity(id: id)
+            guard !Task.isCancelled else { return }
+            opening = nil
+            var topic: String?
+            if case .loaded(let city) = answer { topic = L05XmasWays.topic(of: city) }
+            l05.open(topic ?? CheinLink.to("journey-xmas-city"))
+        }
     }
 
     /// Live: the routes are published (the first route's topic reads), with per-city counts and cards on this device.
@@ -183,8 +208,7 @@ struct JourneyXmasPage: View {
         let knit = index % 5 == 4
         let shown = reduce || risen
         return L05XmsTap(scale: 0.96) {
-            l05.chooseCity(city.id)
-            l05.open(CheinLink.to("journey-xmas-city"))
+            openCity(city.id)
         } label: {
             Color.clear
                 .aspectRatio(typeSize.isAccessibilitySize ? 1.25 : 1 / 0.92, contentMode: .fit)

@@ -27,6 +27,16 @@ private func route(_ topicID: String?) -> L05Route {
     #expect(L05XmasWays.topic(route("7&x=1")) == nil)
 }
 
+@Test func aCityOpensItsFirstPublishedTopic() {
+    func city(_ topics: [String?]) -> L05City {
+        let name = CheinCopy(zh: "香港", en: "Hong Kong")
+        return L05City(id: "hk", name: name, blurb: name, best: name, trees: [], routes: topics.map { route($0) })
+    }
+    #expect(L05XmasWays.topic(of: city(["9920101", "9920201"])) == "topic-detail?id=9920101")
+    #expect(L05XmasWays.topic(of: city([nil, "9920201"])) == "topic-detail?id=9920201")
+    #expect(L05XmasWays.topic(of: city([nil, nil])) == nil)
+}
+
 /// The system bar of a pushed page is in the safe area already: it is not counted a second time.
 @MainActor @Test func theHuntStartsRightUnderTheBar() {
     #expect(L05XmsNav.ownBar(systemBack: true) == 0)
