@@ -29,5 +29,24 @@ class SegmentTapAreaTests(unittest.TestCase):
         self.assertNotIn("        .padding(3)\n", bar)
 
 
+class RefundCurrencyTests(unittest.TestCase):
+    """refund: the server's `currency` of `api/registration/info` reaches every live figure of the page."""
+
+    def test_quote_carries_the_currency(self):
+        data = read("CheinUI/Sources/L13Orders/L13OrdersData.swift")
+        self.assertIn("public let currency: String?", body(data, "public struct L13RefundQuote", "\n}\n"))
+        live = read("App/CheinDataL13OrdersLive.swift")
+        self.assertIn("currency: detail.currency)", body(live, "static func quote("))
+
+    def test_live_figures_use_it(self):
+        src = read("CheinUI/Sources/L13Orders/RefundView.swift")
+        self.assertIn("quote?.currency ?? confirmed?.currency", src)
+        self.assertIn("L13Money.compact(amount, currency: currency)", body(src, "private var backItems"))
+        self.assertIn("L13Money.exact(amount, currency: fresh?.currency)", body(src, "private func ask("))
+        self.assertIn("L13Money.exact(value, currency: currency)", body(src, "private var successSteps"))
+        money = read("CheinUI/Sources/L13Orders/Fixtures.swift")
+        self.assertIn('if code == "USD" { return "US$" }', money)
+
+
 if __name__ == "__main__":
     unittest.main()

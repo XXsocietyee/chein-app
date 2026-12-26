@@ -37,13 +37,16 @@ public struct L13RefundQuote: Sendable, Equatable {
     public let percent: Int?
     /// `refundInfo.reason`, kept only as a Chinese sentence for people (the app's rule); nil otherwise.
     public let reason: String?
+    /// The order's `currency` from the same read (ISO 4217, e.g. USD); nil is CNY.
+    public let currency: String?
 
-    public init(refundable: Bool, manualReview: Bool, amount: Double?, percent: Int?, reason: String?) {
+    public init(refundable: Bool, manualReview: Bool, amount: Double?, percent: Int?, reason: String?, currency: String? = nil) {
         self.refundable = refundable
         self.manualReview = manualReview
         self.amount = amount
         self.percent = percent
         self.reason = reason
+        self.currency = currency
     }
 
     /// Only then the page draws the refund button.

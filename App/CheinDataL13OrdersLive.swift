@@ -493,7 +493,8 @@ enum L13LiveMap {
         }
         return L13RefundQuote(refundable: detail.refundable == true, manualReview: detail.refundManualReview == true,
                               amount: amount, percent: percent,
-                              reason: L13LiveText.reason(detail.refundReason, chinese: chinese))
+                              reason: L13LiveText.reason(detail.refundReason, chinese: chinese),
+                              currency: detail.currency)
     }
 
     /// The cancel-refund answer: `msg` by the sentence rule, `cashRefundAmount` only when sent, and of

@@ -301,6 +301,28 @@ enum L13Money {
         }
         return exact(value)
     }
+
+    /// The server's order `currency` (ISO 4217); nil, empty or CNY is ¥ as before. USD reads US$; any other code
+    /// is written before the figure, so an amount never shows a currency it is not in.
+    static func symbol(_ currency: String?) -> String {
+        let code: String = (currency ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if code.isEmpty || code == "CNY" || code == "RMB" { return "¥" }
+        if code == "USD" { return "US$" }
+        return code + " "
+    }
+
+    static func exact(_ value: Double, currency: String?) -> String {
+        let figure: String = String(format: "%.2f", value)
+        return symbol(currency) + figure
+    }
+
+    static func compact(_ value: Double, currency: String?) -> String {
+        if abs(value.rounded() - value) < 0.001 {
+            let whole: Int = Int(value.rounded())
+            return symbol(currency) + "\(whole)"
+        }
+        return exact(value, currency: currency)
+    }
 }
 
 enum L13Fixtures {
