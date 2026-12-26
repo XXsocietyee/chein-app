@@ -81,7 +81,7 @@ struct ClubRolesPage: View {
     private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
-            phase = "no-permission"
+            phase = "signed-out"
             return
         }
         reloading = true
@@ -114,7 +114,8 @@ struct ClubRolesPage: View {
             phase = "no-permission"
         case .failed(let message):
             switch message {
-            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.signedOut: phase = "signed-out"
+            case L08LiveFail.forbidden: phase = "no-permission"
             case L08LiveFail.offline: phase = "offline"
             case L08LiveFail.gone: phase = "expired"
             default: phase = "error"
@@ -159,7 +160,8 @@ struct ClubRolesPage: View {
             L08OpLaunch.activityID = nil
         }
         .task {
-            guard data != nil, !liveStarted else { return }
+            // Runs again when the sign-in page closes: a signed-out page reads again.
+            guard data != nil, !liveStarted || phase == "signed-out" else { return }
             liveStarted = true
             await loadLive()
         }
@@ -185,6 +187,10 @@ struct ClubRolesPage: View {
         case "expired":
             L08OpStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), primary: L08OpCopy.toClub) {
                 session.open(CheinLink.to("club-detail"), clubID: clubID)
+            }
+        case "signed-out":
+            L08OpStateBox(symbol: "person", title: CheinCopy(zh: "登录后管理角色", en: "Sign in to manage roles"), primary: L08RsCopy.logIn) {
+                session.open("login")
             }
         case "no-permission":
             L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理角色", en: "Your current role can't manage roles"), primary: L08OpCopy.toClub) {
@@ -1067,7 +1073,7 @@ struct ClubNotifyPage: View {
     private func loadLive() async {
         guard let data else { return }
         guard data.isSignedIn else {
-            phase = "no-permission"
+            phase = "signed-out"
             return
         }
         reloading = true
@@ -1081,7 +1087,8 @@ struct ClubNotifyPage: View {
             phase = "no-permission"
         case .failed(let message):
             switch message {
-            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.signedOut: phase = "signed-out"
+            case L08LiveFail.forbidden: phase = "no-permission"
             case L08LiveFail.offline: phase = "offline"
             default: phase = "error"
             }
@@ -1228,7 +1235,8 @@ struct ClubNotifyPage: View {
             }
         }
         .task {
-            guard data != nil, !liveStarted else { return }
+            // Runs again when the sign-in page closes: a signed-out page reads again.
+            guard data != nil, !liveStarted || phase == "signed-out" else { return }
             liveStarted = true
             await loadLive()
         }
@@ -1248,6 +1256,10 @@ struct ClubNotifyPage: View {
         switch phase {
         case "loading":
             L08OpSkeleton()
+        case "signed-out":
+            L08OpStateBox(symbol: "person", title: CheinCopy(zh: "登录后发通知", en: "Sign in to send notices"), primary: L08RsCopy.logIn) {
+                session.open("login")
+            }
         case "no-permission":
             L08OpStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发通知", en: "Your current role can't send notices"), primary: L08OpCopy.toClub) {
                 session.open(CheinLink.to("club-detail"), clubID: clubID)

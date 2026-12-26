@@ -391,17 +391,21 @@ public struct L08CodeSession: Sendable, Equatable, Identifiable {
     /// The server's start: `startDate` ("yyyy-MM-dd", maybe with a time) and `startTime` ("HH:mm"), China time.
     public let startDate: String?
     public let startTime: String?
-    /// The route's zone (`timezone` of the topic answer, IANA) when the server names one; nil keeps China time.
+    /// The place's zone (the play's `timezone`, else the topic answer's; IANA) when the server names one; nil keeps
+    /// China time.
     public let timezone: String?
+    /// The play's start as a UTC instant (`startAtUtc`) when the server sends it.
+    public let startAtUtc: String?
 
     public init(id: String, label: String, name: String? = nil, startDate: String? = nil, startTime: String? = nil,
-                timezone: String? = nil) {
+                timezone: String? = nil, startAtUtc: String? = nil) {
         self.id = id
         self.label = label
         self.name = name
         self.startDate = startDate
         self.startTime = startTime
         self.timezone = timezone
+        self.startAtUtc = startAtUtc
     }
 
     /// True when the server's fields were passed (else only `label` is known).

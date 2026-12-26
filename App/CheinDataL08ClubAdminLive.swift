@@ -736,9 +736,14 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
+                // A play's own zone and UTC start (absent when unknown); the topic's zone otherwise.
+                let ownZone: String? = row["timezone"].string.flatMap { (text: String) -> String? in
+                    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+                }
+                let playZone: String? = ownZone ?? zone
                 sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
                                                startDate: row["startDate"].string, startTime: row["startTime"].string,
-                                               timezone: zone))
+                                               timezone: playZone, startAtUtc: row["startAtUtc"].string))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {

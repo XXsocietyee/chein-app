@@ -180,7 +180,8 @@ enum ClubDatesSessions {
                 state: state, coverURL: row["coverUrl"] as? String, placeName: row["placeName"] as? String,
                 myReply: row["myReply"] as? String, attended: row["attended"] as? Bool,
                 timeZone: (row["timezone"] as? String) ?? (row["timeZone"] as? String),
-                startAt: row["startAt"] as? String, endAt: row["endAt"] as? String,
+                startAt: (row["startAtUtc"] as? String) ?? (row["startAt"] as? String),
+                endAt: (row["endAtUtc"] as? String) ?? (row["endAt"] as? String),
                 topicID: int(row["topicId"]).flatMap { $0 > 0 ? $0 : nil }
             ))
         }
