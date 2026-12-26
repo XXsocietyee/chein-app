@@ -117,7 +117,7 @@ struct L13Page: View {
                     if reason == L13Copy.focusMissing {
                         L13TicketFocusMissing()
                     } else {
-                        L13TicketNoCode(reason: reason)
+                        L13TicketNoCode(reason: reason, ticketID: ref)
                     }
                 } else {
                     L13TicketDetailView(state: state, ticket: ticket)
@@ -161,12 +161,13 @@ struct L13TicketFocusMissing: View {
 /// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
 struct L13TicketNoCode: View {
     let reason: CheinCopy
+    let ticketID: String
     @EnvironmentObject private var session: L13Session
 
     var body: some View {
         L13StatusBlock(title: reason, detail: reason == L13Copy.focusMissing ? L13Copy.focusMissingDetail : nil,
                        actionTitle: L13Copy.goTickets) {
-            session.goTickets()
+            session.goTickets(focus: ticketID)
         }
         .modifier(L13Chrome(title: L13Copy.entryCode, inline: true))
     }

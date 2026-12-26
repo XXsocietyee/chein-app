@@ -574,7 +574,8 @@ struct MyDataCopyVerifySheet: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            // QA-498: the number pad covers the foot of the sheet; with this room 重新发送 stays above it.
+            .padding(.bottom, method == .sms ? CheinHit.minimum : CheinSpace.side)
             .cheinSheetBody()
             .cheinSheetBar(hub.text(C("身份验证", "Verify your identity"))) { finish(.cancelled) }
         }

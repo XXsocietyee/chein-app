@@ -53,12 +53,12 @@ struct BadgeWallPage: View {
         switch await data.l05Badges() {
         case .loaded(let wall):
             let badges = wall.badges.map { L05JourneyLive.badge($0) }
-            L05AlbBadgeArt.pictures = wall.badges.map { $0.image }
+            L05AlbBadgeArt.show(wall.badges)
             L05JourneyLiveCache.badges = badges
             live = badges
             state = wall.partial ? "partial" : (badges.isEmpty ? "empty" : "normal")
         case .empty:
-            L05AlbBadgeArt.pictures = []
+            L05AlbBadgeArt.show([])
             L05JourneyLiveCache.badges = []
             live = []
             state = "empty"
@@ -134,6 +134,7 @@ struct BadgeWallPage: View {
 /// landing) round the serif count, then the 已点亮 section as a 2-column grid of square tilted cards (15 pt corners,
 /// pin inset 14 %), each with its serif name and date centred under it. Badges not lit yet follow under 未点亮.
 private struct L05AlbBadgeWall: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let badges: [L05Badge]
     var pick: (Int) -> Void
     @Environment(\.cheinLang) private var lang
@@ -185,7 +186,27 @@ private struct L05AlbBadgeWall: View {
     private var ring: some View {
         let on = Int((Double(lit) / Double(max(total, 1)) * Double(dots)).rounded())
         let dot = CheinRadius.xs * 0.625
-        return ZStack {
+        // At the accessibility sizes 共 5 stands beside the ring: inside, it lay on the dots.
+        return HStack(spacing: CheinSpace.side) {
+            ringFace(on: on, dot: dot)
+            if typeSize.isAccessibilitySize { ringTotal }
+        }
+        .padding(.leading, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.top, CheinRadius.xs * 0.75)
+        .padding(.bottom, CheinRadius.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
+    }
+
+    private var ringTotal: some View {
+        Text(lang == .en ? "of \(total)" : "共 \(total)")
+            .font(.chein(.caption))
+            .foregroundStyle(CheinColor.textTertiary)
+            .fixedSize()
+    }
+
+    private func ringFace(on: Int, dot: CGFloat) -> some View {
+        ZStack {
             ForEach(0..<dots, id: \.self) { index in
                 let litDot = ringOn && index < on
                 Circle()
@@ -202,18 +223,13 @@ private struct L05AlbBadgeWall: View {
                     .font(.cheinNumber(28, relativeTo: .title))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                Text(lang == .en ? "of \(total)" : "共 \(total)")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .frame(maxWidth: ringSize * 0.72)
+                if !typeSize.isAccessibilitySize { ringTotal }
             }
         }
         .frame(width: ringSize, height: ringSize)
-        .padding(.leading, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.top, CheinRadius.xs * 0.75)
-        .padding(.bottom, CheinRadius.xs)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
     }
 
     private func cell(_ item: L05Badge, index: Int) -> some View {

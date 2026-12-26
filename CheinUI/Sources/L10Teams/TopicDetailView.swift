@@ -86,10 +86,19 @@ struct TopicDetailView: View {
             }
         }
         .topicSwipeBack(enabled: pile.isEmpty && dialog == nil) { router.back() }
-        .overlay(alignment: .topTrailing) {
-            TopicShareButton(glass: live) { present(.share) }
-                .padding(.trailing, CheinRadius.xs)
+        #if os(iOS)
+        .toolbar {
+            // In the row of the back button, as the HTML.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { present(.share) } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                }
+                    .accessibilityLabel(Text(L10Word.share.text(lang)))
+            }
         }
+        #endif
         .overlay {
             TopicDeck(items: $pile, full: { $0.full }) { item in
                 sheetBody(item)
@@ -1840,34 +1849,6 @@ struct TopicSheetTitle: View {
         .padding(.horizontal, CheinRadius.xs)
         .padding(.top, CheinRadius.s)
         .animation(CheinMotion.glass, value: title.zh)
-    }
-}
-
-struct TopicShareButton: View {
-    /// Glass disc while the button floats over the hero picture (prototype `nav.clear`).
-    var glass: Bool = false
-    let action: () -> Void
-
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background {
-                    if glass { Circle().fill(.ultraThinMaterial) }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(L10Press())
-        .accessibilityLabel(Text(L10Word.share.text(lang)))
-        .cheinHaptic(.light, trigger: taps)
     }
 }
 

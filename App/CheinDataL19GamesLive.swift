@@ -465,6 +465,9 @@ import QuestifyCore
     /// L19 sheet cannot finish also opens that page so the player is never left on a banner with no action.
     static func needsStationPage(_ node: PlayNode, task: PlayNodeTask, mode: Int?) -> Bool {
         if mode == 2 { return true }
+        // QA-482: the server offers a check between arrival and the answer, and only the station page can roll it.
+        // A stop that is done on arrival never gets one (as in the mini-program), so it keeps the sheet.
+        if task == .answer && node.hasEnabledCheck { return true }
         return node.hasAdvancedPrerequisite || ![.answer, .arrive, .scan].contains(task)
     }
 

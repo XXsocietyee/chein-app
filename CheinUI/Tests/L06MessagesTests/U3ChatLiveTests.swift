@@ -565,6 +565,22 @@ private func waitUntil(_ condition: () -> Bool) async {
     #expect(routeBubble.topicID == "12")
     // No bundled cover stands in for a real route.
     #expect(routeBubble.src == nil)
+    #expect(routeBubble.cover == nil)
+    #expect(routeBubble.detail?.zh == "3.2 km")
+}
+
+/// The approved chat page and the mini-program: a route card shows the theme's cover, the length and the stops.
+@MainActor
+@Test func aRouteCardKeepsItsCoverAndStops() {
+    let cover = URL(string: "https://media.example.test/route.jpg")
+    func bubble(_ lines: [String], stops: Int?) -> L06Bubble {
+        let card = U3ChatLiveCard(kind: .route, title: "老城", lines: lines, topicID: 12, cover: cover, stops: stops)
+        return U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 6, sender: peer, body: .card(card), sentAt: nil), conversationID: 7, kind: .direct)
+    }
+    #expect(bubble(["3.2 km"], stops: 5).cover == cover)
+    #expect(bubble(["3.2 km"], stops: 5).detail == CheinCopy(zh: "3.2 km · 5 个点", en: "3.2 km · 5 stops"))
+    #expect(bubble([], stops: 1).detail == CheinCopy(zh: "1 个点", en: "1 stop"))
+    #expect(bubble([], stops: 0).detail == nil)
 }
 
 @MainActor

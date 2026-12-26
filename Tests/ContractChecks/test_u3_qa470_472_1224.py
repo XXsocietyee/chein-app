@@ -17,6 +17,10 @@ class OwnTicketAndSystemChat(unittest.TestCase):
         self.assertIn('session.go(CheinLink.to("ticket-wallet"), params: ["focusId": order.id])', entry)
         self.assertNotIn('session.go(CheinLink.to("ticket-wallet"))', entry)
 
+    def test_the_wallet_opens_on_the_ticket_without_a_code(self):
+        self.assertIn("session.goTickets(focus: ticketID)", read("CheinUI/Sources/L13Orders/Screen.swift"))
+        self.assertIn('go(wallet, params: focus.map { ["focusId": $0] } ?? [:])', read("CheinUI/Sources/L13Orders/Session.swift"))
+
     def test_the_held_row_outlives_the_read(self):
         src = read("CheinUI/Sources/L06Messages/ChatLive.swift")
         load = src.split("func loadLiveEarlier() {")[1].split("// MARK:")[0]
@@ -24,7 +28,8 @@ class OwnTicketAndSystemChat(unittest.TestCase):
 
     def test_a_real_system_chat_opens_at_the_newest_message(self):
         src = read("CheinUI/Sources/L06Messages/ChatView.swift")
-        self.assertIn('.defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)', src)
+        self.assertIn('var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }', src)
+        self.assertIn('.defaultScrollAnchor(opensAtEnd ? .bottom : .top)', src)
 
     def test_a_chat_being_read_is_not_called_unavailable(self):
         # QA-476: 会话不可用 stood in the bar for the seconds of the first read.

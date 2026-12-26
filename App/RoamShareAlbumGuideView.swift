@@ -67,12 +67,16 @@ enum RoamShareAlbumGuideCopy {
     }
 
     /// Current-session walks say 今天. An earlier day is `M月D日`, as the history card prints it.
+    /// The word follows `locale`, as the rest of the line does (`appLocalized`): `ChannelCopy` follows the app-wide
+    /// language instead, and the two gave "Today点亮了 …" when they differed.
     private static func dateWord(_ date: Date?, locale: Locale, now: Date, zone: TimeZone) -> String {
-        guard let date else { return ChannelCopy.text("今天", "Today", locale: locale) }
+        let chinese = LocaleDisplay.isChinese(locale)
+        let today = chinese ? "今天" : "Today"
+        guard let date else { return today }
         // CheinZone rule 1 (replaces QA-261): one phone-day rule for 今天 and the date, in both languages.
         let zone = CheinZone.fixed(zone)
-        if CheinZone.calendar(zone).isDate(date, inSameDayAs: now) { return ChannelCopy.text("今天", "Today", locale: locale) }
-        if ChannelCopy.isChinese(locale) {
+        if CheinZone.calendar(zone).isDate(date, inSameDayAs: now) { return today }
+        if chinese {
             return LocaleDisplay.monthDay(date, locale: locale, timeZone: zone)
         }
         return CheinZone.formatted(date, .dateTime.month(.abbreviated).day().locale(locale), zone: zone)

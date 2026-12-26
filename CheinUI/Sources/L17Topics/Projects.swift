@@ -17,6 +17,9 @@ struct L17MyProjects: View {
     @State private var publishTaps = 0
     /// Live read (`L17TopicsData.l17MyProjects`, `api/project/my` like the old list): phase per tab.
     @State private var livePhase: [Int: String] = [:]
+    /// Counts the reads that landed. The rows live in `L17LiveCache`, which the view does not observe: without this a
+    /// new read over shown rows (same phase) would not be drawn (QA-492).
+    @State private var rowsRead = 0
     /// A card write is on its way: the cards take no tap until its answer and the re-read are in.
     @State private var writing = false
 
@@ -48,9 +51,11 @@ struct L17MyProjects: View {
             L17LiveCache.projects[kind] = rows.map { L17Live.project($0) }
             for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
             livePhase[tab] = "normal"
+            rowsRead += 1
         case .empty:
             L17LiveCache.projects[kind] = []
             livePhase[tab] = "normal"
+            rowsRead += 1
         case .failed:
             livePhase[tab] = L17LiveCache.projects[kind] == nil ? "error" : "normal"
             return false
@@ -69,6 +74,7 @@ struct L17MyProjects: View {
             L17LiveCache.projects[kind] = rows.map { L17Live.project($0) }
             for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
             livePhase[tab] = "normal"
+            rowsRead += 1
         } else {
             livePhase[tab] = "error"
         }
@@ -276,7 +282,8 @@ struct L17MyProjects: View {
     }
 
     private func live(_ kind: String) -> [L17Project] {
-        L17Data.projects
+        _ = rowsRead
+        return L17Data.projects
             .filter { $0.kind == kind && !session.removed.contains($0.id) }
             .map { project in
                 var copy = project
@@ -1155,6 +1162,10 @@ struct L17ProjectDetail: View {
     @State private var writing = false
     /// Live read for a `live-<kind>-<id>` row (`api/project/my`, the old list's reader): loading / normal / no-permission / error.
     @State private var livePhase = "loading"
+    /// Counts the reads that landed, so a new title is drawn although the phase stays the same (QA-492).
+    @State private var rowsRead = 0
+    /// The page was shown before: coming back (from 编辑) reads the project again.
+    @State private var shownBefore = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -1163,7 +1174,10 @@ struct L17ProjectDetail: View {
         _baseStatus = State(initialValue: L17ProjHandoff.status)
     }
 
-    private var project: L17Project { L17Data.project(projectID) }
+    private var project: L17Project {
+        _ = rowsRead
+        return L17Data.project(projectID)
+    }
 
     /// Kind and server id of a live row (`live-topic-12`).
     private var liveRef: (kind: String, id: Int)? {
@@ -1212,11 +1226,14 @@ struct L17ProjectDetail: View {
         }
         let found = (L17LiveCache.projects[ref.kind] ?? []).first(where: { $0.id == projectID })
         guard let found else { livePhase = "no-permission"; return }
-        if session.pageState == "normal", let state = L17ProjOps.detailState(for: found.status) {
+        // Also back to normal: a draft that was just published no longer reads 草稿.
+        let state: String = L17ProjOps.detailState(for: found.status) ?? "normal"
+        if ["normal", "review", "rejected", "draft"].contains(session.pageState), session.pageState != state {
             session.pageState = state
         }
         baseStatus = found.status
         livePhase = "normal"
+        rowsRead += 1
     }
 
     /// Pull to refresh: the project's tab is read again while the page stays; a failed read keeps what is shown.
@@ -1289,7 +1306,9 @@ struct L17ProjectDetail: View {
         .toolbar { toolbarItems }
         .l17HidesTabBar()
         .onAppear(perform: adoptHandoff)
-        .task { await load() }
+        .task {
+            if shownBefore, livePhase == "normal" { await refresh() } else { shownBefore = true; await load() }
+        }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
     }
 

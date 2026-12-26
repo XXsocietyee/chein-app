@@ -171,6 +171,13 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     editor.prepare(wire, intent: .saveCloudDraft)
     let payload = try #require(editor.confirmation).payload
     #expect(payload[L18PublishLive.l18PageKey] == nil)
+    // Only the copy written after a cloud save counts as saved; that mark stays on the device too.
+    #expect(!L18PublishLive.l18PageSaved(wire))
+    var kept = wire
+    kept.preserved[L18PublishLive.l18PageSavedKey] = .string("1")
+    #expect(L18PublishLive.l18PageSaved(kept))
+    editor.prepare(kept, intent: .saveCloudDraft)
+    #expect(try #require(editor.confirmation).payload[L18PublishLive.l18PageSavedKey] == nil)
     let reopened = topicSendEditor(service, storage: storage, owner: owner)
     await reopened.load()
     guard case .ready(let envelope) = reopened.restore else {
@@ -453,10 +460,11 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 @MainActor @Test func aStoryThePageCannotShowOpensViewOnly() {
     var draft = ProjectEditDraft(product: .city)
     var chapter = ProjectEditChapter()
-    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .image, url: "https://media.example/a.jpg")]
+    // A picture row (gallery) has no block on the page; a single picture has one.
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .gallery)]
     draft.chapters = [chapter]
     #expect(L18PublishLive.l18Representable(draft) == false)
-    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一")]
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .image, url: "https://media.example/a.jpg")]
     draft.chapters = [chapter]
     #expect(L18PublishLive.l18Representable(draft) == true)
 }

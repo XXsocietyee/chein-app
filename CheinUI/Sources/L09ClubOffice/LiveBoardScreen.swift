@@ -71,11 +71,13 @@ struct LiveBoardScreen: View {
                     refreshTick += 1
                     Task { @MainActor in await reload(spinner: true) }
                 } label: {
+                    // The bar gives the glass; a disc of its own would lie inside it, cut off.
                     Image(systemName: "arrow.clockwise")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
                         .rotationEffect(.degrees(refreshing && !reduceMotion ? 360 : 0))
                         .animation(refreshing && !reduceMotion ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: refreshing)
                 }
-                .buttonStyle(CheinPaperCircleStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "刷新", en: "Refresh").text(lang)))
             }
         }
@@ -361,8 +363,7 @@ struct LiveBoardScreen: View {
                 .background(color.opacity(0.16), in: Capsule())
             }
             HStack(spacing: 6) {
-                Image(systemName: "mappin")
-                    .font(.chein(.caption))
+                CheinPin(style: .caption)
                     .foregroundStyle(CheinColor.textTertiary)
                 Text(team.issue ?? team.whereText ?? placeFallback(team.state))
                     .font(.chein(.subhead))

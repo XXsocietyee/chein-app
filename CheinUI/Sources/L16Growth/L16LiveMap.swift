@@ -19,7 +19,16 @@ enum L16LiveMap {
         switch raw {
         case "medal": return CheinCopy(zh: "活动勋章", en: "Event badges")
         case "": return CheinCopy(zh: "徽章", en: "Badges")
-        default: return same(raw)
+        // The server's category codes, in the mini-program's words (badge-wall `tierZh`).
+        case "EXPLORE": return CheinCopy(zh: "探索", en: "Explore")
+        case "CREATE": return CheinCopy(zh: "创造", en: "Create")
+        case "ORGANIZE": return CheinCopy(zh: "组织", en: "Organize")
+        case "CONNECT": return CheinCopy(zh: "连接", en: "Connect")
+        case "CO_CREATE", "CO-CREATE", "COCREATE": return CheinCopy(zh: "共创", en: "Co-create")
+        default:
+            // A code this build does not know is never shown to the player.
+            let isCode = raw.allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_" || $0 == "-") }
+            return isCode ? CheinCopy(zh: "徽章", en: "Badges") : same(raw)
         }
     }
 
@@ -37,13 +46,15 @@ enum L16LiveMap {
     }
 
     static func badgeGroups(_ live: [L16LiveBadge]) -> [L16BadgeGroup] {
-        var order: [String] = []
+        var order: [CheinCopy] = []
         var buckets: [String: [L16Badge]] = [:]
         for (i, item) in live.enumerated() {
-            if buckets[item.group] == nil { order.append(item.group); buckets[item.group] = [] }
-            buckets[item.group]?.append(badge(item, index: i))
+            // By the shown title: two codes with the same words are one group (a group's id is its title).
+            let title = groupTitle(item.group)
+            if buckets[title.zh] == nil { order.append(title); buckets[title.zh] = [] }
+            buckets[title.zh]?.append(badge(item, index: i))
         }
-        return order.map { key in L16BadgeGroup(title: groupTitle(key), items: buckets[key] ?? []) }
+        return order.map { title in L16BadgeGroup(title: title, items: buckets[title.zh] ?? []) }
     }
 
     // MARK: leaderboard

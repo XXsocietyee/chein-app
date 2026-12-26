@@ -501,6 +501,7 @@ struct L05SeatsCover: View {
 /// `.§seat` with a live seat: the buyer's picture or letter with 房主, a dashed + for an open seat, the seat number
 /// for the others; the caption under it. Only the buyer's seat and an open seat the buyer can invite into are buttons.
 struct L05LiveSeat: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let circle: L05SeatCircle
     let meName: String?
     let action: () -> Void
@@ -574,22 +575,27 @@ struct L05LiveSeat: View {
                 }
                 .frame(width: L05InvSize.seatCircle, height: L05InvSize.seatCircle)
                 .opacity(circle.kind == .expired ? 0.45 : 1)
-                if circle.kind == .me {
-                    L05Text(copy: CheinCopy(zh: "房主", en: "Host"), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
-                        .fixedSize()
-                        .padding(.horizontal, CheinRadius.xs / 2 + 1)
-                        .padding(.vertical, 1)
-                        // 房主 chip: black, white and grey only (colour rule).
-                            .background(CheinColor.settingsGround, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
-                        .offset(y: CheinRadius.xs / 2)
+                if circle.kind == .me, !typeSize.isAccessibilitySize {
+                    hostTag.offset(y: CheinRadius.xs / 2)
                 }
             }
+            // At the accessibility sizes 房主 stands under the face: over it, it hid the avatar.
+            if circle.kind == .me, typeSize.isAccessibilitySize { hostTag }
             L05Text(copy: caption, style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
         }
-        .frame(width: L05InvSize.seatColumn)
+        .frame(width: typeSize.isAccessibilitySize ? L05InvSize.seatColumn * 2.5 : L05InvSize.seatColumn)
         .frame(minHeight: CheinSpace.hit)
         .contentShape(Rectangle())
+    }
+
+    /// 房主 chip: black, white and grey only (colour rule).
+    private var hostTag: some View {
+        L05Text(copy: CheinCopy(zh: "房主", en: "Host"), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
+            .fixedSize()
+            .padding(.horizontal, CheinRadius.xs / 2 + 1)
+            .padding(.vertical, 1)
+            .background(CheinColor.settingsGround, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
     }
 }
 

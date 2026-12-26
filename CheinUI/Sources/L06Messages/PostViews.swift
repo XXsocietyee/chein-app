@@ -274,12 +274,21 @@ struct PostDetailView: View {
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
                 .frame(maxWidth: .infinity)
                 .allowsHitTesting(false)
-                .ignoresSafeArea(edges: .bottom)
+            // The fade has a fixed height and ends at the home indicator's area: go on in its last tone to the screen's
+            // edge, or a comment reads between the reply bar and the edge.
+            Color.clear
+                .frame(height: 0)
+                .frame(maxWidth: .infinity)
+                .background(CheinPaper.ground.opacity(0.92), ignoresSafeAreaEdges: .bottom)
+                .allowsHitTesting(false)
             // v36 hides the floating compose button on detail. The reply bar opens the full editor.
             if !typeSize.isAccessibilitySize { replySlot }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if typeSize.isAccessibilitySize { replySlot }
+            if typeSize.isAccessibilitySize {
+                // The bar is tall here: the page's ground behind it, or the post shows between it and the screen's edge.
+                replySlot.background { CheinPaper.ground.ignoresSafeArea(edges: .bottom) }
+            }
         }
     }
 

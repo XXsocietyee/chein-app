@@ -23,6 +23,8 @@ struct L06Bubble: Identifiable, Equatable {
     var expanded = false
     /// Prototype `m.src` (path under `assets/`) for image bubbles.
     var src: String? = nil
+    /// A live `.route` card: the theme's cover from the server.
+    var cover: URL? = nil
     /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
     var invite: L06TeamInvite? = nil
 }
@@ -70,6 +72,7 @@ struct L06ChatView: View {
     @State var atBottom = true
     /// Message rows on screen (live only); a plain box, so scrolling redraws nothing.
     @State var rowsOnScreen = L06ChatRowsOnScreen()
+    @State var foot = L06ChatFoot()
     /// The message scroll's visible height: a short conversation fills it from the top.
     @State var viewportHeight: CGFloat = 0
     /// The page's width, for the room's name in the system bar.
@@ -325,6 +328,8 @@ struct L06ChatView: View {
         }
     }
 
+    var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }
+
     var messageScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -358,11 +363,20 @@ struct L06ChatView: View {
                 // A short conversation starts under the title, as in chat.js; the bottom anchor below only decides
                 // where a long one opens. Without this it sat at the bottom with empty space above (im-chat@live).
                 .frame(minHeight: viewportHeight, alignment: .top)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(L06ChatFoot.space)) } action: { frame in
+                    let list = L06ChatFoot.Rows(first: model.messages.first?.id, count: model.messages.count, typing: model.typing)
+                    guard foot.laidOut(height: frame.height, bottom: frame.maxY, list: list), opensAtEnd else { return }
+                    Task { @MainActor in proxy.scrollTo(L06ChatView.bottomID, anchor: .bottom) }
+                }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            .coordinateSpace(name: L06ChatFoot.space)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                viewportHeight = $0
+                foot.viewport = $0
+            }
             // QA-471: a real 城瘾小助手 opens at its newest message, as every real chat does; opened at the top, the page
             // took itself for being at the bottom (`atBottom`) and jumped there with the first older page.
-            .defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)
+            .defaultScrollAnchor(opensAtEnd ? .bottom : .top)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
                 if kind == .room, !atBottom {
@@ -897,6 +911,9 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             if !live.isOn {
                 L06ChatPhoto(bubble: bubble)
+                    .frame(height: 120)
+            } else if let cover = bubble.cover {
+                L06ChatRouteCover(url: cover)
                     .frame(height: 120)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -2354,6 +2371,47 @@ enum L06ChatSheet: String, Identifiable {
         case .roster: CheinCopy(zh: "成员", en: "Members")
         case .review: CheinCopy(zh: "生成时记录", en: "Record from when it was generated")
         }
+    }
+}
+
+/// Keeps a chat at its newest message while rows find their real height. The lazy list opens on estimated heights and
+/// a picture grows once it is read; the default anchor missed both, and the last bubble stood behind the composer.
+final class L06ChatFoot {
+    static let space = "l06.chat.scroll"
+
+    /// New rows and the typing row have their own scrolling; only growth of the same list counts here.
+    struct Rows: Equatable {
+        var first: String?
+        var count = 0
+        var typing = false
+    }
+
+    var viewport: CGFloat = 0
+    private var height: CGFloat = 0
+    private var list = Rows()
+    private var bottom: CGFloat = 0
+    /// The reader is at the newest message, or on the way there; only scrolling away from it changes this.
+    private(set) var atEnd = true
+
+    /// True when the same list grew and left a reader at the end short of it.
+    func laidOut(height: CGFloat, bottom: CGFloat, list: Rows) -> Bool {
+        let grew = height > self.height + 0.5
+        let reached = bottom <= viewport + 1
+        let opening = self.list.count == 0
+        // A growing row moves the end by its growth at most; scrolling up moves it further, also in the same frame.
+        // The first layout has nothing to compare with.
+        let away = !opening && bottom - self.bottom > height - self.height + 0.5
+        let older = !opening && list.first != self.list.first
+        let same = opening || list == self.list
+        self.height = height
+        self.bottom = bottom
+        self.list = list
+        if reached {
+            atEnd = true
+        } else if older || away {
+            atEnd = false
+        }
+        return same && grew && atEnd && !reached
     }
 }
 

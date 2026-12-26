@@ -340,7 +340,8 @@ struct PrivacyScreen: View {
                         .frame(maxWidth: .infinity)
                         .padding(CheinSpace.side)
                 }
-            } else {
+            } else if !media.isEmpty {
+                // QA-477: the card comes with its rows. An empty card has no width, so it grew sideways and cut every status.
                 AccountGroup(rise: 2) {
                     ForEach(media) { item in
                         mediaRow(item)
@@ -445,7 +446,7 @@ struct PrivacyScreen: View {
                     Text(hub.text(hub.roamWithdrawn
                         ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
                         : C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -567,7 +568,10 @@ struct PrivacyScreen: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // QA-477: the row always asks for the card's whole width.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, AccountMetrics.tight)
     }

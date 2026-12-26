@@ -137,6 +137,8 @@ struct L19GameShell: View {
         if !CheinData.samplesAllowed {
             return L19PlayScope.from(params: model.routeParams) != nil && CheinData.resolve(L19TeamPanelData.self) != nil
         }
+        // The review app's plain state is the theme list: no play, so no team. The team states keep the sample team.
+        if model.pageID == "play-session", model.state == "normal" { return false }
         return L19TeamPanelInfo.current(state: model.state).team != nil
     }
 

@@ -370,6 +370,8 @@ struct RoamNearbyPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
+        // The controls over the map stop growing, as a system bar does (and as on `RoamMapPage`): they have one row.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     /// `.xcxn-top`: 全部 / 主题队伍 / 地点玩法 ▾ / 商家 ▾ chips, then the map | list switch.
@@ -389,8 +391,10 @@ struct RoamNearbyPage: View {
             }
             // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
             modeSwitch
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .padding(.horizontal, CheinSpace.side)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// 主题队伍 is the `teams` state; 全部 goes back to `normal` (prototype chips' `data-state`).
@@ -523,6 +527,7 @@ struct RoamNearbyPage: View {
                 .background(CheinColor.ground, in: Circle())
         }
         .buttonStyle(L03L03MapPressStyle())
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel(label)
     }
 

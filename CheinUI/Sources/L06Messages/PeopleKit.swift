@@ -84,6 +84,8 @@ struct L06PeopleAvatar: View {
             } else {
                 Text(letter ?? L06People.letter(id))
                     .font(.chein(style, weight: .bold))
+                    // The circle keeps its size, so its letter stops growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }

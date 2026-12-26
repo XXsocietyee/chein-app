@@ -146,8 +146,9 @@ public struct L11LiveValueRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // No layout priority here: the greedy title took the whole row and a value that may wrap stood in no width,
+            // one character per line (QA-487).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
             valueText
             if action != nil {
                 Image(systemName: "chevron.right")
@@ -169,6 +170,8 @@ public struct L11LiveValueRow: View {
                 .monospacedDigit()
                 .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         } else {
             Text(value)
                 .font(.chein(.body, weight: .bold))
@@ -803,7 +806,8 @@ public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
             }
         }
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        // `checkout-success` has no bar title: an empty large one would push its own title 60 pt down.
+        .navigationBarTitleDisplayMode(title.isEmpty ? .inline : .large)
     }
 }
 

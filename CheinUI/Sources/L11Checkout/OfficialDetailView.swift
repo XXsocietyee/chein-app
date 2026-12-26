@@ -373,7 +373,8 @@ struct OfficialDetailView: View {
             title: t("外滩夜行档案", "Bund Night Files"),
             sub: t("一个月内，沿黄浦江完成四项城市任务", "Four city tasks along the Huangpu in one month")
         ) {
-            L11Kicker(status: statusWord.word, tone: statusWord.tone, words: [t("城瘾官方", "Chein official"), t("城市探索", "City exploring")])
+            L11Kicker(status: statusWord.word, tone: statusWord.tone, words: [t("城瘾官方", "Chein official"), t("城市探索", "City exploring")],
+                      stacksAtAccessibilitySize: true)
         } meta: {
             HStack(spacing: 16) {
                 Label {

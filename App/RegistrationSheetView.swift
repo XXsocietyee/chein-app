@@ -130,7 +130,10 @@ struct RegistrationSheetView: View {
         let _ = model.revision
         // pq-social: no default iOS Form (std-refs). Every section — this sheet's and the ones embedded from the
         // pay / promotion / readiness / offline-write views — draws as a Liquid Dark grouped card on the canvas.
-        RegistrationLiquidSections(title: pageTitle, showsDock: showsCheckoutBar, dock: { checkoutBar }) {
+        RegistrationLiquidSections(title: pageTitle, showsDock: showsCheckoutBar || confirmedRegistrationID != nil, dock: {
+            // `checkout-success`: 查看票夹 is the page's one main button.
+            if let confirmedRegistrationID { RegistrationTicketDock(registrationID: confirmedRegistrationID) } else { checkoutBar }
+        }) {
             if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
                 Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
             }
@@ -232,7 +235,7 @@ struct RegistrationSheetView: View {
         // Approved `checkout`: system back, then the 34 pt large title 结算 that glides to the bar on scroll.
         // `checkout-success`: no title, no back, 完成 on the right that leaves the sign-up.
         .navigationTitle(pageTitle)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(resultConfirmed ? .inline : .large)
         .navigationBarBackButtonHidden(resultConfirmed)
         .toolbar {
             if resultConfirmed {
@@ -429,6 +432,10 @@ struct RegistrationSheetView: View {
     }
     /// Paid or free and read back: the page becomes `checkout-success`.
     private var resultConfirmed: Bool { resultDisplay?.confirmed == true }
+    private var confirmedRegistrationID: Int? {
+        guard resultConfirmed, case .responseReceived(_, let result) = flow.creationState else { return nil }
+        return result.registrationID
+    }
     /// 结算 for the form, 报名已提交 while the answer waits for payment or the read-back, none for a done result.
     private var pageTitle: String {
         if resultConfirmed { return "" }
@@ -661,7 +668,9 @@ struct RegistrationSheetView: View {
     }
     private var confirmationMessage: String {
         guard let review = flow.confirmation else { return "" }
-        let base = "\(flow.activity.summary.name)\n\(flow.selectedTicket?.name ?? "")\n\(review.draft.trimmedName)\n\(review.draft.trimmedPhone)\n"
+        // QA-496: a saved person's number is masked as on the form; a number typed here stays whole, to be checked.
+        let phone = selectedParticipantRow.map { Self.maskedPhone($0.mobilePhone) } ?? review.draft.trimmedPhone
+        let base = "\(flow.activity.summary.name)\n\(flow.selectedTicket?.name ?? "")\n\(review.draft.trimmedName)\n\(phone)\n"
         let nonRefundableSuffix = (!paymentsOpen && review.quote.requiresNonRefundableConfirmation)
             ? "\n\(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalTitle)): \(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalContent))"
             : ""
@@ -1437,9 +1446,17 @@ struct RegistrationSheetView: View {
         flow.block == .waitlistUnavailable && flow.waitlistStatus == nil && !flow.waitlistOutcomeUnknown
             && !flow.isReadingWaitlist && !flow.isMutatingWaitlist
     }
+    /// QA-496: with places left the block stays away unless the player is, or may go, on the waitlist (未加入候补 and
+    /// 本活动没有候补 say nothing to someone who can simply sign up).
+    private var holdsWaitlistPlace: Bool {
+        // Leaving or joining without a clear answer blocks the sign-up: 刷新状态 is the way on.
+        if flow.waitlistOutcomeUnknown { return true }
+        guard let status = flow.waitlistStatus else { return false }
+        return status.state != .none || status.eligibility == .eligible
+    }
     @ViewBuilder private var waitlistSection: some View {
         // MP baoming.wxml:249 `!hostResv.show`: when 主持预约 is shown it takes over the 候补状态 card.
-        if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || flow.waitlistStatus != nil {
+        if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || holdsWaitlistPlace {
             Section {
                 if !flow.waitlistAvailable {
                     Text("registration.waitlist.disabled").foregroundStyle(.secondary)
@@ -2222,7 +2239,7 @@ private struct RegistrationOperationSections: View {
             let display = RegistrationReceiptDisplay(result: result, readback: flow.readbackState)
             let showsPaymentSection = (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters
             // Approved `checkout-success`: kicker, serif moment title, one line, then the entry ticket (no code stub:
-            // the wallet holds the code), then the 订单 group with 查看门票 / 查看订单.
+            // the wallet holds the code), then the 订单 group with 查看订单; 查看票夹 in the dock.
             // ui-3: the header and the ticket card only once there is a ticket (paid or free, read back); before that
             // the page is 报名已提交 with the event row, the amount and the pay step.
             if display.confirmed {
@@ -2248,7 +2265,6 @@ private struct RegistrationOperationSections: View {
                     RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount,
                                           verbatimLabel: display == .paid ? PlayCloseCopy.text("实付", "Paid", locale) : nil)
                 }
-                if display == .zeroDue { RegistrationFreeTicketLink(registrationID: result.registrationID) }
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
                 if let orderReader, flow.resultOrderDestination == nil {
                     NavigationLink {
@@ -2269,7 +2285,7 @@ private struct RegistrationOperationSections: View {
                         LabeledContent("registration.form.registrationNumber", value: number)
                     }
                     RegistrationPaperAction("registration.form.readStatus") { Task { await flow.readKnownStatus() } }
-                        .disabled(!flow.canReadStatus).accessibilityIdentifier("registration.form.readStatus")
+                        .disabled(!flow.canReadStatus || display.confirmed).accessibilityIdentifier("registration.form.readStatus")
                 }
                 #endif
             } header: { Text(verbatim: PlayCloseCopy.text("订单", "Order", locale)) }
@@ -2281,7 +2297,8 @@ private struct RegistrationOperationSections: View {
                     bizID: MiniProgramAnalytics.bizID(flow.activity.summary.id), pagePath: "/pages/activity/baoming/baoming",
                     properties: properties, idempotencyKey: "signup_submit_registration_\(result.registrationID)")
             }
-            if showsPaymentSection {
+            // Paid and read back: the header says 支付成功 and the dock opens the ticket, so the pay step goes.
+            if showsPaymentSection, !display.confirmed {
                 RegistrationPaySection(
                     registrationID: result.registrationID,
                     payableAmount: result.payableAmount,

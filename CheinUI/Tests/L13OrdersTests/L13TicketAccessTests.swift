@@ -60,8 +60,9 @@ import Testing
 @MainActor @Test func aTicketWithoutACodeLeadsToTheWallet() {
     let link = L13Session()
     link.rootPage = "ticket-detail"
-    link.goTickets()
+    link.goTickets(focus: "t2")
     #expect(link.path.map(\.id) == ["ticket-wallet"])
+    #expect(link.path.last?.params["focusId"] == "t2")
 
     let wallet = L13Session()
     wallet.rootPage = "ticket-wallet"

@@ -17,6 +17,8 @@ import L18Publish
 extension L18PublishLive {
     /// The page's own form inside a local envelope. Local only: `ProjectEditContract.payload` copies listed keys only.
     static let l18PageKey = "_l18TopicPage"
+    /// Marks a kept page form the server already has (the copy written after a cloud save). Local only, like the form.
+    static let l18PageSavedKey = "_l18TopicPageSaved"
 
     var l18AccountKey: String? {
         guard let session = l18Session, session.isSignedIn, let account = session.account else { return nil }
@@ -162,6 +164,7 @@ extension L18PublishLive {
                 l18Remember(draft, topicID: topicID, stored: fresh.draft, session: session)
                 // Keep this device's copy on the fresh revision, so reopening restores it without a conflict.
                 wire.baseRevision = fresh.draft.baseRevision
+                wire.preserved[Self.l18PageSavedKey] = .string("1")
                 _ = l18SaveLocal(wire, on: target)
             }
             return .saved(.cloud, topicID: topicID)
@@ -602,16 +605,32 @@ extension L18PublishLive {
 
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> {
         guard let session = l18Session, session.isSignedIn else { return .failed(message: "") }
-        guard session.projectEditorIsConfigured, let target = await l18Target(session, topicID: topicID) else {
-            return .failed(message: Self.l18Text("projectRemote.stale") ?? "")
+        let stale: String = Self.l18Text("projectRemote.stale") ?? ""
+        guard session.projectEditorIsConfigured,
+              let remote = ProjectEditRemoteTarget(topicID: topicID, owner: .personal, readerScope: session.creatorContentReader.scope),
+              let editor = session.projectEditor(target: remote) else { return .failed(message: stale) }
+        editor.synchronizeSession()
+        let readBefore: Bool = editor.snapshot != nil && editor.state != .blocked
+        let target: ProjectEditCoordinator = await l18Loaded(editor)
+        // A change whose answer was lost is settled first; then the page opens on the server's own copy, never on the
+        // one read earlier in this app run (QA-485).
+        if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
+        if target.isLocked { await target.resolveStaleUpdate() }
+        if target.state == .acknowledged {
+            await l18ContinueIfAcknowledged(target)
+        } else if readBefore {
+            await target.load()
+            if target.state == .blocked { return .failed(message: Self.l18Text(target.messageKey) ?? "") }
         }
-        await l18ContinueIfAcknowledged(target)
         guard let baseline = target.snapshot else { return .failed(message: Self.l18Text(target.messageKey) ?? "") }
         let readOnly: Bool = target.isReadOnly || baseline.draft.owner != .personal || !Self.l18Representable(baseline.draft)
         var seed = L18TopicEditSeed(topicID: topicID, draft: Self.l18Draft(from: baseline.draft),
                                     isCloudDraft: baseline.isServerDraft == true, readOnly: readOnly,
                                     limited: baseline.scope == .whitelist)
-        if !readOnly, case .ready(let envelope) = target.restore { seed.page = Self.l18Page(envelope.draft) }
+        if !readOnly, case .ready(let envelope) = target.restore {
+            seed.page = Self.l18Page(envelope.draft)
+            seed.pageSaved = Self.l18PageSaved(envelope.draft)
+        }
         return .loaded(seed)
     }
 }
@@ -710,6 +729,7 @@ extension L18PublishLive {
         l18Remember(draft, topicID: topicID, stored: baseline.draft, session: session)
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        wire.preserved[Self.l18PageSavedKey] = .string("1")
         _ = l18SaveLocal(wire, on: target)
     }
 
@@ -1017,6 +1037,8 @@ extension L18PublishLive {
         guard let text = wire.preserved[l18PageKey]?.text else { return nil }
         return Data(base64Encoded: text)
     }
+
+    static func l18PageSaved(_ wire: ProjectEditDraft) -> Bool { wire.preserved[l18PageSavedKey]?.text == "1" }
 
     /// A blank new-route envelope (only the active-draft pointer's placeholder) is not a draft to offer.
     static func l18IsBlank(_ wire: ProjectEditDraft) -> Bool {

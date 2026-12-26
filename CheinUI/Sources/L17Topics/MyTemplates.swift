@@ -439,6 +439,12 @@ struct L17MyTemplates: View {
 
     // MARK: row
 
+    private var statusLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs * 0.75))
+    }
+
     private func rowView(_ row: L17MyTplRow, in list: L17MyTplList) -> some View {
         HStack(spacing: L17MyTplMetric.rowGap) {
             Button { open(row, in: list) } label: {
@@ -453,12 +459,15 @@ struct L17MyTemplates: View {
                             .l17OneLine()
                             .truncationMode(.tail)
                         // `.mt-st` dot + word, `·`, then the note on one line (kobra Item subtitle).
-                        HStack(spacing: CheinRadius.xs * 0.75) {
+                        // Largest text: the note goes under the status.
+                        statusLayout {
                             if let status = row.status {
                                 dot(status)
-                                Text(verbatim: "·")
-                                    .foregroundStyle(CheinColor.textTertiary)
-                                    .accessibilityHidden(true)
+                                if !typeSize.isAccessibilitySize {
+                                    Text(verbatim: "·")
+                                        .foregroundStyle(CheinColor.textTertiary)
+                                        .accessibilityHidden(true)
+                                }
                             }
                             Text(row.note.text(lang))
                                 .foregroundStyle(CheinColor.textSecondary)
@@ -478,6 +487,8 @@ struct L17MyTemplates: View {
             Button { showMenu(row, in: list) } label: {
                 Image(systemName: "ellipsis")
                     .font(.chein(.subhead, weight: .semibold))
+                    // The circle keeps its size, so its dots stop growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L17MyTplMetric.more, height: L17MyTplMetric.more)
                     .background(CheinPaper.fill, in: Circle())

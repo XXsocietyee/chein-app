@@ -646,11 +646,15 @@ struct L17Segment: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var thumb
     @State private var taps = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: 0) {
+        // Largest text: one tab a line, so no name is cut to ….
+        let stacked = typeSize.isAccessibilitySize
+        let track = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(alignment: .center, spacing: 0))
+        return track {
             ForEach(titles.indices, id: \.self) { index in
                 let on = selection == index
                 Button(action: {
@@ -662,7 +666,7 @@ struct L17Segment: View {
                         .font(.chein(.subhead, weight: on ? .bold : .semibold))
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(1)
+                        .lineLimit(stacked ? nil : 1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: L17Metric.segmentThumb)
                         .padding(.horizontal, L17Metric.tight)
@@ -680,7 +684,7 @@ struct L17Segment: View {
             }
         }
         .padding(L17Metric.segmentInset)
-        .background(CheinColor.surface, in: Capsule())
+        .background(CheinColor.surface, in: CheinRadius.continuous(stacked ? CheinRadius.card : L17Metric.segmentThumb / 2 + L17Metric.segmentInset))
         .accessibilityElement(children: .contain)
         .cheinHaptic(.selection, trigger: taps)
     }

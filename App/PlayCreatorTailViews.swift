@@ -99,6 +99,8 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
     var flow: PlayGuardAppealFlow?
     var composing = false
     var reason = ""
+    /// The account and play `flow` was made for. An empty flow has no entry to tell its owner, so the host remembers it.
+    @ObservationIgnored private var flowKey: LoadKey?
 
     struct LoadKey: Hashable { let account: Int?; let scope: String; let reference: PlayGuardAppealReference? }
     static func sessionKey(_ scope: PlaySessionScope) -> String { (scope.fields.keys.first ?? "scope") + ":" + String(scope.id) }
@@ -108,8 +110,10 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
 
     func load(service: PlayerGapService?, scope: PlaySessionScope, reference: PlayGuardAppealReference?,
               store: PlayCreatorTailDefaultsStore? = nil) async {
-        guard let service else { flow = nil; return }
-        if flow == nil || flow?.entry?.owner != service.accountID {
+        guard let service else { flow = nil; flowKey = nil; return }
+        let key = Self.loadKey(service: service, scope: scope, reference: nil)
+        if flow == nil || flowKey != key {
+            flowKey = key
             flow = PlayGuardAppealFlow(service: service, store: store ?? PlayCreatorTailDefaultsStore(), session: Self.sessionKey(scope))
         }
         if let reference { flow?.reference(reference) }

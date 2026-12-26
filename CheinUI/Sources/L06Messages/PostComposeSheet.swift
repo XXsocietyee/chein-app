@@ -40,6 +40,8 @@ struct PostComposeView: View {
     @State private var showGuideline = false
     @State private var submission: Task<Void, Never>?
     @State private var photoPickerPresented = false
+    /// The page was filled once: draft, sample text, the photo request of 发照片.
+    @State private var seeded = false
     /// V17: pictures are uploading (the only stage 取消 may stop; the publish write itself is never interrupted).
     @State private var uploading = false
     @State private var sheet: U3PostEditorSheet?
@@ -93,6 +95,10 @@ struct PostComposeView: View {
             content
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
+                // Pushed: 取消 (with its question) and 完成 are the ways out, never a second back beside them.
+                .navigationBarBackButtonHidden(true) // native-ok: 取消 is the way out: it asks about unsaved words, and a second back beside it would skip the question
+                // As `interactiveDismissDisabled` below for the sheet: an edge swipe never drops what was typed.
+                .cheinSystemSwipeBack(dirty || busy ? false : nil)
                 .navigationDestination(isPresented: $draftsShown) {
                     L06PostDraftsPage(entries: draftEntries, pick: pickDraft, remove: removeDraft)
                 }
@@ -149,7 +155,8 @@ struct PostComposeView: View {
                     }
                 }
         }
-        .cheinOwnsNavigation()
+        // No `cheinOwnsNavigation()` here: the lane around the page has the stack, its own in a sheet and the host's
+        // after a push. A second stack inside a pushed page left the page under it on screen.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinColor.ground)
@@ -174,7 +181,13 @@ struct PostComposeView: View {
             maxSelectionCount: max(1, L06PostComposeRules.remainingPhotoSlots(current: photos.count)),
             matching: .images
         )
-        .onAppear(perform: seed)
+        .onAppear {
+            // Again on the way back from 草稿箱: only the account is checked then.
+            if seeded { checkAccount() } else {
+                seeded = true
+                seed()
+            }
+        }
         .cheinResumesAfterSignIn($signInResume) { next in
             guard claim() else { return }
             phase = next
@@ -404,6 +417,12 @@ struct PostComposeView: View {
 
     private func openDrafts() {
         reloadDrafts()
+        // QA-499: with the keyboard up, the system brings it back on the return without its height, and the foot with 发布
+        // lies behind it. So it closes before the push (at once: `typing` alone only acts in the next update).
+        typing = false
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
         draftsShown = true
     }
 
@@ -665,13 +684,20 @@ struct PostComposeView: View {
     /// Only choices the live call sends are offered there (`U3PostAudience.choices`); club members never leave a preview.
     private var liveVisibility: L06PostComposeVisibility { audience.live }
 
+    /// False when nobody is signed in, or the page closes with the other account's post.
+    @discardableResult
+    private func checkAccount() -> Bool {
+        guard liveRegistered else { return true }
+        guard signedIn else {
+            phase = "signed-out"
+            return false
+        }
+        return claim()
+    }
+
     private func seed() {
         if liveRegistered {
-            guard signedIn else {
-                phase = "signed-out"
-                return
-            }
-            guard claim() else { return }
+            guard checkAccount() else { return }
             if let raw = route.params["edit"], let id = Int(raw), id > 0, let data = liveData {
                 editing = true
                 seedLiveEdit(id, data: data)

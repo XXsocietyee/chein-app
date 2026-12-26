@@ -354,7 +354,17 @@ public struct L01SignInForm: View {
         .scrollDismissesKeyboard(.interactively)
         .background { CheinFlowGlow() }
         .cheinFormDock { dock }
-        .safeAreaInset(edge: .top, spacing: 0) { if link == nil { topBar } }
+        .safeAreaInset(edge: .top, spacing: 0) { if link == nil, !pushed { topBar } }
+        .toolbar {
+            // Pushed: the system bar has the back, so ? stands beside it there (pictures 30: it had a row of its own).
+            if link == nil, pushed, region != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { helpSheet = true } label: { Image(systemName: "questionmark") }
+                        .tint(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "帮助", en: "Help").text(lang)))
+                }
+            }
+        }
         .modifier(L01PhoneLinkCancel(link: link, busy: signingIn, codeStep: codeStep, backToNumber: backToNumber))
         .environment(\.openURL, OpenURLAction { url in
             openLegal(privacy: url.host == "privacy")
@@ -423,6 +433,7 @@ public struct L01SignInForm: View {
     /// 更换手机号 still returns to the number.
     static func drawsOwnBack(pushed: Bool) -> Bool { !pushed }
 
+    /// Drawn only without a system bar.
     private var topBar: some View {
         HStack {
             if Self.drawsOwnBack(pushed: pushed) {

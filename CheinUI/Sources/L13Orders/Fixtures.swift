@@ -209,6 +209,8 @@ public struct L13Ticket: Identifiable, Sendable {
     let play: [String: String]
     /// The event this ticket is for, in digits (`play` is empty until its play opens); nil for a theme.
     let eventID: String?
+    /// The route this ticket is for, in digits; nil for an event.
+    let topicID: String?
     /// Live seats only: the seat's https cover (tickets take their order's).
     let coverURL: String?
     /// A claimed companion seat (`L13CompanionSeat`): no order, no entry code, no refund, no team.
@@ -216,8 +218,8 @@ public struct L13Ticket: Identifiable, Sendable {
 
     public init(id: String, title: CheinCopy, subtitle: CheinCopy, tag: CheinCopy?, expiry: CheinCopy?, tone: L13Tone,
                 team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool, play: [String: String] = [:],
-                coverURL: String? = nil, seat: Bool = false, eventID: String? = nil) {
-        self.eventID = eventID
+                coverURL: String? = nil, seat: Bool = false, eventID: String? = nil, topicID: String? = nil) {
+        self.eventID = eventID; self.topicID = topicID
         self.id = id; self.title = title; self.subtitle = subtitle; self.tag = tag; self.expiry = expiry
         self.tone = tone; self.team = team; self.orderID = orderID; self.locked = locked
         self.completed = completed; self.noGame = noGame; self.play = play

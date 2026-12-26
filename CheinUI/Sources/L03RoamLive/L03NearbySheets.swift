@@ -145,11 +145,6 @@ struct L03NearbyFailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(L03NearbyStateCopy.failSub.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
             HStack(alignment: .top, spacing: 10) {
                 if canBuy {
                     CheinButton(L03NearbyStateCopy.buyTicket.text(lang), action: onBuy)

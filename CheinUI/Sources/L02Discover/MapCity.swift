@@ -768,7 +768,8 @@ struct L02CityPicker: View {
                 .scrollDismissesKeyboard(.immediately)
                 // The A–Z index sits in its own 44 pt column, grey, centred on the screen height (as the prototype shot shows).
                 .overlay(alignment: .trailing) {
-                    if !letters.isEmpty {
+                    // Largest text: no index (as the system's lists), its letters lay on each other; search stays.
+                    if !letters.isEmpty, !typeSize.isAccessibilitySize {
                         indexStrip(proxy)
                             .padding(.top, CheinSpace.sectionTop)
                     }
@@ -932,12 +933,16 @@ struct L02CityPicker: View {
     }
 
     private var current: some View {
-        HStack(spacing: CheinRadius.s - 2) {
+        // Largest text: the city and its buttons one under the other, so no button is cut to ….
+        let stacked = typeSize.isAccessibilitySize
+        let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                           : AnyLayout(HStackLayout(spacing: CheinRadius.s - 2))
+        return line {
             currentInner
         }
         .font(.chein(.body))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.xs / 2)
+        .padding(.vertical, stacked ? CheinRadius.s : CheinRadius.xs / 2)
         .frame(minHeight: CheinSpace.rowHeight)
         // `.ccur{margin:0 20px;border-radius:20px;background:var(--a1-card);min-height:56px}`: full width.
         .background(CheinPaper.card, in: CheinRadius.continuous(CheinPaperMetric.a1Radius))

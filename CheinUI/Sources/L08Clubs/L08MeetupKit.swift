@@ -104,16 +104,16 @@ enum L08MeetFixture {
         L08MeetEvent(
             id: "e2", title: CheinCopy(zh: "苏州河胶片散步", en: "Suzhou Creek film walk"), cover: "city-camera.jpg",
             month: "12", day: "27",
-            dateLine: CheinCopy(zh: "12月27日 周六", en: "Sat, Dec 27"), timeLine: CheinCopy(zh: "14:00", en: "14:00"),
-            rowLine: CheinCopy(zh: "周六 14:00 · 四行仓库", en: "Sat 14:00 · Sihang Warehouse"),
+            dateLine: CheinCopy(zh: "12月27日 周日", en: "Sun, Dec 27"), timeLine: CheinCopy(zh: "14:00", en: "14:00"),
+            rowLine: CheinCopy(zh: "周日 14:00 · 四行仓库", en: "Sun 14:00 · Sihang Warehouse"),
             place: CheinCopy(zh: "四行仓库", en: "Sihang Warehouse"), address: CheinCopy(zh: "静安区光复路", en: "Guangfu Rd, Jing'an"),
             going: nil, cap: nil, ended: false, reply: .interested, start: nil, end: nil, topicState: "normal"
         ),
         L08MeetEvent(
             id: "e3", title: CheinCopy(zh: "新年第一局 · 豫园寻宝", en: "New Year hunt · Yuyuan"), cover: "treasure-hunter.jpg",
             month: "01", day: "03",
-            dateLine: CheinCopy(zh: "1月3日 周六", en: "Sat, Jan 3"), timeLine: CheinCopy(zh: "10:00", en: "10:00"),
-            rowLine: CheinCopy(zh: "周六 10:00 · 豫园九曲桥", en: "Sat 10:00 · Zigzag Bridge, Yuyuan"),
+            dateLine: CheinCopy(zh: "1月3日 周日", en: "Sun, Jan 3"), timeLine: CheinCopy(zh: "10:00", en: "10:00"),
+            rowLine: CheinCopy(zh: "周日 10:00 · 豫园九曲桥", en: "Sun 10:00 · Zigzag Bridge, Yuyuan"),
             place: CheinCopy(zh: "豫园九曲桥", en: "Zigzag Bridge, Yuyuan"), address: CheinCopy(zh: "黄浦区", en: "Huangpu"),
             going: nil, cap: nil, ended: false, reply: nil, start: nil, end: nil, topicState: "normal"
         )
@@ -123,16 +123,16 @@ enum L08MeetFixture {
         L08MeetEvent(
             id: "p1", title: CheinCopy(zh: "外滩夜行档案 · 霓虹拾光", en: "Bund night files · Neon"), cover: "fe-night.jpg",
             month: "12", day: "13",
-            dateLine: CheinCopy(zh: "12月13日 周五", en: "Fri, Dec 13"), timeLine: CheinCopy(zh: "19:30", en: "19:30"),
-            rowLine: CheinCopy(zh: "周五 19:30 · 照片墙 28 张", en: "Fri 19:30 · 28 photos"),
+            dateLine: CheinCopy(zh: "12月13日 周日", en: "Sun, Dec 13"), timeLine: CheinCopy(zh: "19:30", en: "19:30"),
+            rowLine: CheinCopy(zh: "周日 19:30 · 照片墙 28 张", en: "Sun 19:30 · 28 photos"),
             place: CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), address: CheinCopy(zh: "黄浦区", en: "Huangpu"),
             going: nil, cap: nil, ended: true, reply: nil, start: nil, end: nil, topicState: "club-ended"
         ),
         L08MeetEvent(
             id: "p2", title: CheinCopy(zh: "北外滩老建筑漫步", en: "North Bund architecture walk"), cover: "shanghai-slice.jpg",
             month: "12", day: "06",
-            dateLine: CheinCopy(zh: "12月6日 周六", en: "Sat, Dec 6"), timeLine: CheinCopy(zh: "15:00", en: "15:00"),
-            rowLine: CheinCopy(zh: "周六 15:00 · 照片墙 41 张", en: "Sat 15:00 · 41 photos"),
+            dateLine: CheinCopy(zh: "12月6日 周日", en: "Sun, Dec 6"), timeLine: CheinCopy(zh: "15:00", en: "15:00"),
+            rowLine: CheinCopy(zh: "周日 15:00 · 照片墙 41 张", en: "Sun 15:00 · 41 photos"),
             place: CheinCopy(zh: "北外滩", en: "North Bund"), address: CheinCopy(zh: "虹口区", en: "Hongkou"),
             going: nil, cap: nil, ended: true, reply: nil, start: nil, end: nil, topicState: "club-ended"
         )
@@ -339,6 +339,9 @@ struct L08MeetFaces: View {
             if more > 0 {
                 Text(verbatim: "+\(more)")
                     .font(.chein(.caption, weight: .semibold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinPaper.ink2)
                     .frame(width: side, height: side)
                     .background(CheinPaper.raised, in: Circle())

@@ -492,8 +492,7 @@ extension L06ChatView {
             L06Label(dcEmbedTitle(bubble), style: .caption, color: L06ChatInk.muted)
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 if bubble.kind == .location {
-                    Image(systemName: "mappin")
-                        .font(.chein(.body, weight: .semibold))
+                    CheinPin(style: .body)
                         .foregroundStyle(L06ChatInk.muted)
                         .frame(width: 36, height: 36)
                         .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
@@ -508,6 +507,11 @@ extension L06ChatView {
             .padding(.vertical, 6)
             if bubble.kind == .route, !live.isOn {
                 L06ChatPhoto(bubble: bubble)
+                    .frame(height: 112)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    .padding(.top, CheinRadius.xs / 2)
+            } else if bubble.kind == .route, let cover = bubble.cover {
+                L06ChatRouteCover(url: cover)
                     .frame(height: 112)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .padding(.top, CheinRadius.xs / 2)

@@ -160,7 +160,7 @@ class StatsKeepAGap(unittest.TestCase):
         self.assertIn('HStack(alignment: .top, spacing: Self.gap) {', stats)
         self.assertNotIn('HStack(alignment: .top, spacing: 0)', stats)
         self.assertIn('GridItem(.flexible(), spacing: Self.gap, alignment: .leading)', stats)
-        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)', stats)
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 0.6)', stats)
         self.assertIn('.accessibilityLabel(Text("\\(item.label) \\(item.value)\\(item.unit ?? "")"))', stats)
 
     def test_no_second_km(self):

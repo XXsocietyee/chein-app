@@ -376,7 +376,7 @@ public struct CheinPaperStats: View {
             }
         }
         .lineLimit(1)
-        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
+        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 0.6)
         let label = Text(item.label)
             .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink2)

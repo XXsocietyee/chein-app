@@ -23,6 +23,9 @@ enum MPCommerceGate {
     /// show 通行证暂未开放 with no price and no buy button, whatever `api/platform-pass` or the product list answers
     /// (TEST answers `enabled: true` with plans). Their reads are not sent.
     static let passesSoldOnIOS = false
+    /// Owner 2026-12-25: the pass sold through Apple stays off in 1.0, in the US too, whatever the server and the
+    /// App Store answer. Off, `ApplePassDesk` reads and offers nothing; a pass the player already owns stays readable.
+    static let applePassOnSale = false
 }
 
 // MARK: - Load phase

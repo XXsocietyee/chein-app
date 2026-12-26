@@ -261,7 +261,7 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let sourceID: String
     public let isTopic: Bool
     public let name: String
-    /// Order state code: notStarted, inProgress, completed, pendingPayment, cancelled, expired, refunding, refunded,
+    /// Order state code: notStarted, passReady (a pass never played), inProgress, completed, pendingPayment, cancelled, expired, refunding, refunded,
     /// manualRefund, nonRefundable, unknown. The lane words it in both languages.
     public let state: String
     /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
@@ -295,7 +295,7 @@ public struct L12LiveRecord: Sendable, Hashable {
     /// The list tab: 1 未开始, 2 进行中, 3 已完成, 0 only under 全部.
     public var tab: Int {
         switch state {
-        case "notStarted": return 1
+        case "notStarted", "passReady": return 1
         case "inProgress": return 2
         case "completed": return 3
         default: return 0
@@ -395,6 +395,7 @@ enum L12Live {
     static func recordState(_ code: String) -> CheinCopy {
         switch code {
         case "notStarted": return L12Copy.notStarted
+        case "passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
         case "inProgress": return L12Copy.inProgress
         case "completed": return L12Copy.completed
         case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")
@@ -411,7 +412,7 @@ enum L12Live {
     static func recordKind(_ code: String) -> CheinCopy {
         switch code {
         case "explore": return L12Copy.freeExplore
-        case "topic": return CheinCopy(zh: "主题", en: "Theme")
+        case "topic": return L12Copy.orienteering
         default: return CheinCopy(zh: "活动", en: "Event")
         }
     }

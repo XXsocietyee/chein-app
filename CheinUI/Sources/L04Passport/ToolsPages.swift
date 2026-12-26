@@ -777,16 +777,21 @@ struct GoalsPage: View {
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
-            HStack(spacing: CheinRadius.xs) {
-                ForEach(periods.indices, id: \.self) { index in
-                    let item = periods[index]
-                    L04Chip(title: item.0.text(lang), isOn: period == index) {
-                        period = index
-                        startDate = item.1
-                        endDate = item.2
+            // The chips scroll sideways, as on 月度回顾 and 导出: at large text none is cut to "…".
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinRadius.xs) {
+                    ForEach(periods.indices, id: \.self) { index in
+                        let item = periods[index]
+                        L04Chip(title: item.0.text(lang), isOn: period == index) {
+                            period = index
+                            startDate = item.1
+                            endDate = item.2
+                        }
                     }
                 }
+                .padding(.horizontal, CheinSpace.side)
             }
+            .padding(.horizontal, -CheinSpace.side)
             VStack(spacing: 0) {
                 CheinRow(L04Copy.start.text(lang), value: startDate) { dateField = .start }
                 CheinRow(L04Copy.endExclusive.text(lang), value: endDate) { dateField = .end }
@@ -1031,6 +1036,7 @@ enum L04GoalsLive {
 }
 
 struct AnniversaryPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
@@ -1144,14 +1150,17 @@ struct AnniversaryPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 L04Header(title: L04Copy.anniversary)
                 // `900 italic 64px/1` date beside a `.§pill`, 20pt in.
-                HStack(alignment: .center, spacing: CheinSpace.side) {
+                // The date has one fixed size; at the accessibility sizes the pill goes under it instead of cutting it.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))) {
                     Text(heading)
                         .font(L04Font(.largeTitle, weight: .black, italic: true))
                         .dynamicTypeSize(.accessibility5)
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
                         .lineLimit(1)
-                    Spacer(minLength: CheinSpace.side)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinSpace.side) }
                     L04Hit(haptic: .selection) { picking = true } label: {
                         L04AnnPill(title: L04Copy.pickDay.text(lang))
                     }
