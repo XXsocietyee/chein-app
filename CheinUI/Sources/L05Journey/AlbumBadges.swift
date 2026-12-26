@@ -488,6 +488,7 @@ struct Badge3DPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     L05AlbMedalStage(badge: badge, index: min(max(l05.badgeIndex, 0), L05Badges.current.count - 1), state: state)
+                        .padding(.top, CheinSpace.side)
                     L05Text(copy: badge.name, style: .title3, weight: .bold, align: .center)
                         .padding(.horizontal, CheinSpace.side)
                     L05Text(copy: badge.rarity, style: .subhead, color: CheinColor.textSecondary, align: .center)
@@ -499,7 +500,7 @@ struct Badge3DPage: View {
                         .padding(.bottom, CheinSpace.titleToContent)
                         .padding(.horizontal, CheinSpace.side)
                     if interactive {
-                        HStack(spacing: CheinRadius.s) {
+                        HStack(spacing: CheinRadius.xs + 2) {
                             L05HitButton(haptic: .medium) { share = true } label: {
                                 HStack(spacing: CheinRadius.xs) {
                                     Image(systemName: "square.and.arrow.up")
@@ -532,7 +533,7 @@ struct Badge3DPage: View {
         case "loading": CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…")
         case "fallback": CheinCopy(zh: "静态预览", en: "Static preview")
         case _ where systemReduce || state == "reduced":
-            CheinCopy(zh: "已减少动态效果，点一下翻面", en: "Reduced motion on. Tap to flip.")
+            CheinCopy(zh: "已减少动态效果", en: "Reduced motion on")
         default: CheinCopy(zh: "点一下转一圈，左右拖动", en: "Tap to spin once, drag left or right")
         }
     }
