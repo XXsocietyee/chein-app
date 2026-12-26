@@ -602,6 +602,8 @@ struct ParticipationDetailScreen: View {
     }
 
     private func simulateScan() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !scanBusy else { return }
         scanBusy = true
         Task { @MainActor in
@@ -609,9 +611,12 @@ struct ParticipationDetailScreen: View {
             scanBusy = false
             session.report(L12Copy.checkedIn, lang: lang, haptic: .success)
         }
+        #endif
     }
 
     private func saveEdits() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !saveBusy else { return }
         saveBusy = true
         Task { @MainActor in
@@ -619,6 +624,7 @@ struct ParticipationDetailScreen: View {
             saveBusy = false
             session.report(L12Copy.editsSaved, lang: lang, haptic: .success)
         }
+        #endif
     }
 }
 

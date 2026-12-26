@@ -402,6 +402,8 @@ struct MarketPassScreen: View {
     }
 
     private func retryQuote() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         busy = "retry"
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
@@ -409,9 +411,12 @@ struct MarketPassScreen: View {
             live = "normal"
             successTick += 1
         }
+        #endif
     }
 
     private func buy(points: Bool) {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard busy == nil else { return }
         if points, let cost = product.points, session.points < cost {
             dialog = .points(need: cost, have: session.points)
@@ -441,6 +446,7 @@ struct MarketPassScreen: View {
                 session.open(CheinLink.to("pass-reveal"), state: "active")
             }
         }
+        #endif
     }
 }
 
