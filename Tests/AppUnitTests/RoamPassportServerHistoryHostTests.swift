@@ -217,14 +217,13 @@ import UIKit
     }
 
     /// 去走走: the first open event and the number of city routes, with https pictures only.
-    func testThePassportCardsAreBuiltFromTheReads() throws {
-        let json = #"[{"id":7,"title":" 外滩夜行 ","coverImg":"http://img.example/a.jpg"},{"id":8,"title":"寻宝"}]"#
-        let rows = try JSONDecoder().decode([OfficialEvent].self, from: Data(json.utf8))
-        guard case .loaded(let events) = L04PassportLive.activeEvents(rows) else { return XCTFail("events") }
+    func testThePassportCardsAreBuiltFromTheReads() {
+        let card = OfficialRoamActiveCard(firstTitle: "外滩夜行", count: 2, cover: "http://img.example/a.jpg", eventID: nil)
+        guard case .loaded(let events) = L04PassportLive.activeEvents(card) else { return XCTFail("events") }
         XCTAssertEqual(events.title, "外滩夜行")
         XCTAssertEqual(events.count, 2)
         XCTAssertEqual(events.cover, "https://img.example/a.jpg")
-        guard case .empty = L04PassportLive.activeEvents([]) else { return XCTFail("no event") }
+        guard case .empty = L04PassportLive.activeEvents(nil) else { return XCTFail("no event") }
         func route(_ id: String, _ kind: OfficialRoute.Kind) -> OfficialRoute {
             OfficialRoute(id: id, name: id, city: "", previewImage: "cover/a.jpg", distanceKm: 0, totalMinutes: 0, kind: kind)
         }

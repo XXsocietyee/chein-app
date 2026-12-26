@@ -74,23 +74,16 @@ import L04Passport
 
     // MARK: 去走走 (the passport's cards)
 
-    /// MP `activeRoamEventCard`: the first open event names the card, its picture is the cover.
+    /// The read the card's own page decides with (`RoamPassportOfficialEventEntry`), so both speak of the same events.
+    /// It does not tell a failed read from no event: either way the card keeps its own line and picture.
     func l04ActiveEvents() async -> CheinLoad<L04LiveActiveEvents> {
         guard let session, session.account != nil else { return .failed(message: "") }
-        let reader = session.officialEventReader
-        guard reader.isConfigured else { return .empty }
-        do {
-            let rows: [OfficialEvent] = try await reader.activeForRoam()
-            return Self.activeEvents(rows)
-        } catch {
-            return .failed(message: "")
-        }
+        return Self.activeEvents(await session.playerGapService?.activeOfficialForRoam())
     }
 
-    static func activeEvents(_ rows: [OfficialEvent]) -> CheinLoad<L04LiveActiveEvents> {
-        guard let first = rows.first else { return .empty }
-        let title: String = first.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return .loaded(L04LiveActiveEvents(title: title, count: rows.count, cover: cover(first.coverImage)))
+    static func activeEvents(_ card: OfficialRoamActiveCard?) -> CheinLoad<L04LiveActiveEvents> {
+        guard let card else { return .empty }
+        return .loaded(L04LiveActiveEvents(title: card.firstTitle, count: card.count, cover: cover(card.cover)))
     }
 
     /// The city routes only (城市线路 of 官方路线): platform topics on that page are not routes, as in the mini-program.

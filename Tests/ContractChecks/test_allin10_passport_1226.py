@@ -50,8 +50,10 @@ class PassportCards(unittest.TestCase):
 
     def test_the_cards_use_the_existing_reads(self):
         reads = part(self.adapter, "// MARK: 去走走", "// MARK: 漫游记录")
-        self.assertIn("session.officialEventReader", reads)
-        self.assertIn("reader.activeForRoam()", reads)
+        self.assertIn("session.playerGapService?.activeOfficialForRoam()", reads)
+        # The page the card opens decides with the same read.
+        entry = part(read("App/PlayerGapViews.swift"), "struct RoamPassportOfficialEventEntry", "// MARK: team")
+        self.assertIn("session.playerGapService?.activeOfficialForRoam()", entry)
         self.assertIn("session.officialRouteReader", reads)
         self.assertIn("$0.kind == .preset", reads)
 
