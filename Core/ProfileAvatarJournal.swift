@@ -110,6 +110,8 @@ public struct ProfileAvatarJournalEntry: Codable, Equatable {
         let permitted: Bool
         switch (old.phase, phase) {
         case (.pending, .acknowledged), (.pending, .rejected), (.acknowledged, .stageReserved), (.stageReserved, .locallyStaged): permitted = true
+        // Uploaded, but its editor closed before the photo went into the draft.
+        case (.acknowledged, .rejected), (.stageReserved, .rejected): permitted = true
         default: permitted = false
         }
         guard permitted else { throw ProfileAvatarFailure.storage }

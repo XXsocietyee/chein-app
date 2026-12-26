@@ -35,6 +35,12 @@ class WaitingPhotos(unittest.TestCase):
         self.assertIn('staged: envelope.staged ?? [])', body(self.journal, 'public func record('))
         self.assertIn('waiting: waiting)', body(self.flow, 'public func confirm('))
 
+    def test_an_uploaded_photo_that_was_not_used_frees_the_next(self):
+        close = body(self.flow, 'public func close()')
+        self.assertIn('if state != .staged, let receipt {', close)
+        self.assertLess(close.index('phase: .rejected'), close.index('receipt = nil'))
+        self.assertIn('case (.acknowledged, .rejected), (.stageReserved, .rejected): permitted = true', self.journal)
+
     def test_the_old_stored_form_stays_readable(self):
         self.assertIn('var staged: [Staged]?', self.journal)
         self.assertIn('value.version == 1', body(self.journal, 'private func stored('))

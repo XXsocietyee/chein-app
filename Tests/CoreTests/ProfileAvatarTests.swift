@@ -248,6 +248,30 @@ import FoundationNetworking
             XCTAssertEqual(try h.journal.entry(for: key)?.phase, .rejected); XCTAssertTrue(try h.flow().canSelect)
         }
     }
+    /// The player closed the editor after the upload without using the photo: that blocked every later one until a restart.
+    func testAnUploadedPhotoThatWasNotUsedBlocksNothing() async throws {
+        let h = try AvatarHarness(); let flow = try await h.uploaded(); let key = ProfileAvatarJournalKey(scope: flow.target.scope)
+        XCTAssertFalse(try h.flow().canSelect)
+        flow.close()
+        XCTAssertEqual(try h.journal.entry(for: key)?.phase, .rejected); XCTAssertTrue(try h.flow().canSelect)
+        _ = try await h.staged(); XCTAssertEqual(h.upload.forwarded.count, 2)
+    }
+    /// The draft got the photo but the journal did not record it: that photo stays unusable, the next one is free.
+    func testAPhotoWhoseStagingWasNotRecordedBlocksNothing() async throws {
+        let h = try AvatarHarness(); let flow = try await h.uploaded(); h.rejectPhase = .locallyStaged; flow.stage()
+        XCTAssertEqual(flow.state, .unknown); let lost = try XCTUnwrap(h.draft.avatarReplacement)
+        flow.close(); h.rejectPhase = nil
+        XCTAssertFalse(lost.permits(session: h.session, snapshot: try h.plain.snapshot()))
+        XCTAssertTrue(try h.flow(target: h.mediaTarget()).canSelect)
+    }
+    func testClosingAStagedOrUnansweredPhotoChangesNoEntry() async throws {
+        let h = try AvatarHarness(); let staged = try await h.uploaded(); staged.stage(); staged.close()
+        let key = ProfileAvatarJournalKey(scope: staged.target.scope)
+        XCTAssertEqual(try h.journal.entry(for: key)?.phase, .locallyStaged)
+        let other = try AvatarHarness(); other.upload.failAfterForward = true
+        let open = try other.flow(); open.prepare(try other.image()); await open.confirm(try XCTUnwrap(open.review)); open.close()
+        XCTAssertEqual(try other.journal.entry(for: key)?.phase, .pending)
+    }
     func testJournalEntryOfAnOlderVersionBlocksNothing() async throws {
         let h = try AvatarHarness(); h.upload.failAfterForward = true
         let flow = try h.flow(); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review))

@@ -107,6 +107,8 @@ import Foundation
         } catch { state = .unknown }
     }
     public func close() {
+        // The answer came and the photo did not go into the draft: this attempt is over, so it blocks no later photo.
+        if state != .staged, let receipt { try? journal?.record(key: key, attemptID: receipt.id, phase: .rejected) }
         task?.cancel(); task = nil; pickerID = nil; review = nil; receipt = nil
         state = .closed // Never reset/remove a durable pending or uncertain attempt.
     }
