@@ -128,8 +128,13 @@ class FPA5WalletAndGrowth(unittest.TestCase):
         wallet = src('App/WalletCommerceViews.swift')
         self.assertNotIn('.system(size:', wallet)
         self.assertIn('.cyText(.data2XL, monospacedDigit: true)', wallet)
-        # restyle/r6-system-rest: GrowthCenterView spells the token .cyText(.data2XL) (native restyle r1).
-        self.assertIn('.cyText(.data2XL)', src('App/GrowthCenterView.swift'))
+        # restyle/r6-system-rest: GrowthCenterView spelled the token .cyText(.data2XL) (native restyle r1).
+        # e63b316ff (mp-9, MP .gc-score-value 36px / 600) moved both score lines, the read and the failed
+        # rank read, to the scalable display token with tabular figures; still no fixed size.
+        growth = src('App/GrowthCenterView.swift')
+        self.assertEqual(growth.count('.cyText(.display, weight: .semibold, monospacedDigit: true)'), 2)
+        self.assertIn('GrowthCenterInteger(value: board.me.score)\n                        // MP .gc-score-value 36px / 600, tabular figures.\n                        .cyText(.display, weight: .semibold, monospacedDigit: true)', growth)
+        self.assertIn('GrowthCenterInteger(value: nil)\n                            .cyText(.display, weight: .semibold, monospacedDigit: true)', growth)
 
     def test_wallet_posts_announcement_when_loaded(self):
         s = src('App/WalletCommerceViews.swift')
