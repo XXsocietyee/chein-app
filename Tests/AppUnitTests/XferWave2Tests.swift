@@ -7,12 +7,20 @@ import CoreLocation
 /// override, per-look chapter gates, the souvenir card turn, walk mode rules, kind badges, the 每一站 recap and
 /// the OSS art helpers.
 @MainActor final class XferWave2XmasEntryTests: XCTestCase {
-    func testBundledCatalogueHasThirtyOneRoutesWithTopics() throws {
+    /// Topic ids name a ticket, so a route may only carry the topic of its own area as it is sold now.
+    func testBundledCatalogueOpensOnlyTopicsOfItsOwnCity() throws {
         let catalog = try XCTUnwrap(XmasHuntCatalogSource.bundled(Bundle(for: Self.self)) ?? XmasHuntCatalogSource.bundled())
-        XCTAssertEqual(catalog.cities.count, 11)
-        XCTAssertEqual(catalog.topicIDs.count, 31)
-        XCTAssertEqual(Set(catalog.topicIDs).count, 31)
-        XCTAssertEqual(catalog.topicIDs.min(), 9_920_001)
+        XCTAssertFalse(catalog.topicIDs.isEmpty)
+        XCTAssertEqual(Set(catalog.topicIDs).count, catalog.topicIDs.count)
+        XCTAssertTrue(XmasHuntTopics.all.isSuperset(of: catalog.topicIDs))
+        let cities: [String: ClosedRange<Int>] = ["hk": 9_920_101...9_920_401, "mo": 9_920_501...9_920_701, "bj": 9_920_801...9_920_801,
+                                                  "sz": 9_920_901...9_921_001, "gz": 9_921_101...9_921_101, "cd": 9_921_201...9_921_201,
+                                                  "qd": 9_921_301...9_921_301, "tj": 9_921_401...9_921_401, "xa": 9_921_501...9_921_501]
+        for city in catalog.cities {
+            for topic in city.routes.compactMap(\.topicId) {
+                XCTAssertTrue(city.id == "sh" ? [9_920_001, 9_921_601].contains(topic) : cities[city.id]?.contains(topic) == true, "\(city.id) \(topic)")
+            }
+        }
         for city in catalog.cities {
             for route in city.routes {
                 XCTAssertEqual(city.trees(of: route).count, route.stops.count, route.id)
@@ -20,6 +28,22 @@ import CoreLocation
             }
         }
         XCTAssertEqual(catalog.route(topicID: 9_920_001)?.city.id, "sh")
+    }
+
+    func testOnlyTheOldNumberingIsCorrected() {
+        func catalog(_ rows: [(String, String, Int)]) -> XmasHuntCatalog {
+            XmasHuntCatalog(cities: rows.map { city, route, topic in
+                XmasCity(id: city, name: city, trees: [], routes: [
+                    XmasRoute(id: route, name: route, km: 1, mins: 1, start: .init(name: "", lat: 0, lng: 0), stops: [], topicId: topic)
+                ])
+            })
+        }
+        let old = XmasHuntTopics.current(catalog([("sh", "sh-b", 9_920_101), ("hk", "hk-a", 9_920_401), ("hrb", "hrb-a", 9_921_201)]))
+        XCTAssertEqual(old.cities.map { $0.routes[0].topicId }, [nil, 9_920_101, nil])
+        let new = catalog([("hk", "hk-a", 9_920_101), ("cd", "cd-f", 9_921_201)])
+        XCTAssertEqual(XmasHuntTopics.current(new), new)
+        XCTAssertEqual(XmasHuntTopics.all.count, 17)
+        XCTAssertTrue(XmasHuntTopics.all.isSuperset(of: XmasHuntTopics.ofOldRoute.values))
     }
 
     /// WGS-84 → GCJ-02 for the mainland (Apple Maps draws GCJ-02 there); Hong Kong / Macau and GCJ catalogues stay.
@@ -66,7 +90,7 @@ import CoreLocation
         XCTAssertEqual(store.read()?.topicID, 9_920_101)
         XCTAssertEqual(store.read()?.done, false)
         let catalog = XmasHuntCatalogSource.bundled(Bundle(for: Self.self)) ?? XmasHuntCatalogSource.bundled()
-        XCTAssertEqual(store.row(in: catalog)?.city, "上海")
+        XCTAssertEqual(store.row(in: catalog)?.city, "香港")
     }
 
     private struct Issuer: XmasCardIssuing {

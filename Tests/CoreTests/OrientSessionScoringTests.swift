@@ -389,6 +389,24 @@ private func board(rows: [String], me: String = "null", mode: String = "SCORE", 
         XCTAssertEqual(transport.requests[0].url?.path, "/api/orient/scoring/session/9/sync")
     }
 
+    /// 结算 while a task is still in review: the service says no, so the row must not wait on the phone for a receipt that
+    /// never comes and block every later write.
+    func testARefusedSettleLeavesNothingPending() async throws {
+        let journal = ScoreSlotJournal()
+        let transport = OrientTestTransport()
+        let writer = try scoreSettlementWriter(transport, journal: journal)
+        transport.append("null", code: 500, errorCode: "ORIENT_REVIEW_PENDING")
+        let refused = await writer.write(.settle)
+        XCTAssertEqual(refused, .rejected)
+        XCTAssertNil(writer.pending)
+        XCTAssertNil(journal.slot)
+        transport.append("null", code: 500)
+        let lost = await writer.write(.settle)
+        XCTAssertEqual(lost, .unknown)
+        XCTAssertNotNil(writer.pending)
+        XCTAssertEqual(journal.slot?.kind, "SETTLE")
+    }
+
     func testDamagedRequestIdBecomesManualReview() async throws {
         let journal = ScoreSlotJournal()
         journal.slot = OrientScoreSettlementSlot(kind: "SETTLE", requestID: "bad key")

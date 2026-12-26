@@ -172,6 +172,7 @@ enum OrientScoreReadIssue: Equatable {
     @Environment(\.orientScoreSession) private var orientScoreSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.scenePhase) private var scenePhase
     /// PLY-25-2: lives above the ready content so a pending write survives a reload.
     @StateObject private var settlement = OrientScoreSettlementModel()
 
@@ -206,6 +207,10 @@ enum OrientScoreReadIssue: Equatable {
             await reread()
         }
         .cyRefreshable { await reread() }
+        // MP `onShow`: the answer to an appeal is on the page when the player comes back to the app.
+        .onChange(of: scenePhase) { old, _ in
+            if old == .background, !settlement.busy { Task { await reread() } }
+        }
         .onChange(of: model.loadedScore) { _, score in
             settlement.attach(session: orientScoreSession, score: score)
         }

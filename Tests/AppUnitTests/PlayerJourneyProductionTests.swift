@@ -320,7 +320,7 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
 
     func testTheChristmasCityTakesItsRoutesFromTheCatalogueAndTheirPublishedTopics() throws {
         let catalog = try XCTUnwrap(XmasHuntCatalogSource.bundled())
-        let source = try XCTUnwrap(catalog.cities.first { $0.id == "sh" })
+        let source = try XCTUnwrap(catalog.cities.first { $0.id == "hk" })
         let topics = source.routes.compactMap(\.topicId)
         let first = try XCTUnwrap(topics.first)
         func row(_ id: Int, _ kind: OfficialRoute.Kind) -> OfficialRoute {

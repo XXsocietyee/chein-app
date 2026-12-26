@@ -63,6 +63,38 @@ enum XmasMapDatum {
     }
 }
 
+// MARK: - Topics
+
+/// The hunt's topics as the server has them since 2026-12-13 (MP `xmas-tree-hunt.js`, `xmas-entry.js`: 17 areas in 10
+/// cities). The catalogue of 12-10 numbers 31 older routes with the same ids, so its 上海 B names the ticket of 香港 · 中环.
+enum XmasHuntTopics {
+    static let all: Set<Int> = Set((0...16).map { 9_920_001 + $0 * 100 })
+
+    /// The routes of the 12-10 catalogue that lie in an area sold now, by route id. The others are not sold any more.
+    static let ofOldRoute: [String: Int] = [
+        "sh-a": 9_920_001, "hk-a": 9_920_101, "hk-b": 9_920_201, "hk-c": 9_920_301, "hk-d": 9_920_401,
+        "mo-c": 9_920_501, "mo-d": 9_920_601, "bj-c": 9_920_801, "sz-b": 9_920_901, "sz-d": 9_921_001,
+        "gz-a": 9_921_101, "tj-a": 9_921_401, "xa-a": 9_921_501
+    ]
+
+    /// Known by its topic 9920101, which it gives to 上海. A newer catalogue has its own topics and stays as it is.
+    static func isOld(_ catalog: XmasHuntCatalog) -> Bool {
+        catalog.route(topicID: 9_920_101)?.city.id == "sh"
+    }
+
+    /// Every route opens the topic of its own area, or none.
+    static func current(_ catalog: XmasHuntCatalog) -> XmasHuntCatalog {
+        guard isOld(catalog) else { return catalog }
+        var next = catalog
+        for city in next.cities.indices {
+            for route in next.cities[city].routes.indices {
+                next.cities[city].routes[route].topicId = ofOldRoute[next.cities[city].routes[route].id]
+            }
+        }
+        return next
+    }
+}
+
 // MARK: - Catalogue
 
 /// The OSS catalogue when reachable, else the copy bundled with the app (`Resources/XmasHuntCatalog.json`,
@@ -75,7 +107,7 @@ enum XmasHuntCatalogSource {
 
     static func bundled(_ bundle: Bundle = .main) -> XmasHuntCatalog? {
         guard let url = bundledURL(bundle), let data = try? Data(contentsOf: url), let catalog = try? XmasHuntCatalog.decode(data) else { return nil }
-        return XmasMapDatum.forDisplay(catalog)
+        return XmasMapDatum.forDisplay(XmasHuntTopics.current(catalog))
     }
 
     static func load(session: URLSession = .shared) async -> XmasHuntCatalog? {
@@ -84,13 +116,13 @@ enum XmasHuntCatalogSource {
         if let (data, response) = try? await session.data(for: request),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let remote = try? XmasHuntCatalog.decode(data), !remote.cities.isEmpty {
-            return XmasMapDatum.forDisplay(remote)
+            return XmasMapDatum.forDisplay(XmasHuntTopics.current(remote))
         }
         return bundled()
     }
 
-    /// Topic ids of the hunt (the mini-program `xmas-entry.js` id list), from the bundled catalogue.
-    static let topicIDs: Set<Int> = Set(bundled()?.topicIDs ?? [])
+    /// Topic ids of the hunt (the mini-program `xmas-entry.js` id list), with any a newer bundled catalogue adds.
+    static let topicIDs: Set<Int> = XmasHuntTopics.all.union(bundled()?.topicIDs ?? [])
 }
 
 // MARK: - 继续

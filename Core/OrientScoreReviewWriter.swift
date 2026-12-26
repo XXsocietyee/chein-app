@@ -3,8 +3,21 @@ import Foundation
 import FoundationNetworking
 #endif
 
+extension OrientSessionFailure {
+    /// True when the scoring service itself said no, so nothing was written. It answers a refusal (past the deadline, one
+    /// already open, round not ended, tasks in review) with HTTP 200, `code` 500 and its own `errorCode`. Same rule as MP
+    /// `orient-score-view.js` `rejected`. A 5xx without such a code stays unknown.
+    var refusedByScoring: Bool {
+        let named = errorCode ?? err ?? ""
+        if named.hasPrefix("ORIENT_") || named.hasPrefix("FORBIDDEN") { return true }
+        if let status = httpStatus { return (400..<500).contains(status) }
+        if let code { return (400..<500).contains(code) }
+        return false
+    }
+}
+
 /// Owner-approved orient score appeal and dispute.
-/// The request id stays locked until a confirmed 2xx or 4xx. An unknown outcome,
+/// The request id stays locked until a confirmed 2xx or a refusal (`refusedByScoring`). An unknown outcome,
 /// including a transport failure after the request is built, keeps that id and
 /// re-reads `api/orient/scoring/receipt`. This type does not call sync, settle,
 /// purchase, or payout, and it does not report success without a matching record.
@@ -113,11 +126,11 @@ import FoundationNetworking
             saved = nil
         } catch let outcome as OrientScoreReviewOutcome {
             throw outcome
-        } catch let failure as OrientSessionFailure where Self.confirmedClientError(failure) {
+        } catch let failure as OrientSessionFailure where failure.refusedByScoring {
             saved = nil
             // The server's own sentence on a Chinese page when it is one for players; our line everywhere else.
             let said = W8Text.isChinese ? PlayerSafeMessage.display(failure.message) : nil
-            throw OrientScoreReviewOutcome.rejected(said ?? W8Text.t("服务器没有接受这次提交。", "The server did not accept this."))
+            throw OrientScoreReviewOutcome.rejected(said ?? Self.refusalLine(failure))
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -156,10 +169,12 @@ import FoundationNetworking
         return ids
     }
 
-    /// HTTP 4xx, or an envelope code 4xx on an HTTP 2xx response. 5xx stays unknown.
-    private static func confirmedClientError(_ failure: OrientSessionFailure) -> Bool {
-        if let status = failure.httpStatus, (400..<500).contains(status) { return true }
-        if failure.httpStatus == nil, let code = failure.code, (400..<500).contains(code) { return true }
-        return false
+    /// Our own line for a refusal, by the server's code.
+    private static func refusalLine(_ failure: OrientSessionFailure) -> String {
+        switch failure.errorCode ?? failure.err {
+        case "ORIENT_WINDOW_CLOSED": return W8Text.t("已超过提交期限", "The deadline has passed")
+        case "ORIENT_ALREADY_OPEN": return W8Text.t("已有一条申请在处理中", "One request is already being reviewed")
+        default: return W8Text.t("服务器没有接受这次提交。", "The server did not accept this.")
+        }
     }
 }
