@@ -131,5 +131,20 @@ class ThemeUseCode500IsARefusal(unittest.TestCase):
         self.assertIn("func testTopicTemplateUseFaultsWithoutAProvenRefusalStayUnknown()", tests)
 
 
+class ThemeUseForgetsADeletedDraft(unittest.TestCase):
+    """#1361: 用这个模板 kept the made copy per account and theme, so after 删除 of that draft it opened a draft that is gone."""
+
+    def setUp(self):
+        self.src = read("App/CheinDataL17TopicsLive.swift")
+
+    def test_a_deleted_topic_draft_drops_its_kept_copy(self):
+        action = body_between(self.src, "func l17ProjectAction(_ action: L17LiveProjectAction)", "// MARK: topics")
+        done = body_between(action, "case .done:", "case .failed(let message):")
+        self.assertIn("if case .delete(let kind, let id) = action, kind == MyProjectBiz.topic.rawValue { forgetThemeUses(ofDraft: id) }", done)
+        forget = body_between(self.src, "private func forgetThemeUses(ofDraft topicID: Int) {", "func l17UseTheme(id: Int)")
+        self.assertIn("where model.copiedReceipt?.topicId == topicID", forget)
+        self.assertIn("themeUses[key] = nil", forget)
+
+
 if __name__ == "__main__":
     unittest.main()

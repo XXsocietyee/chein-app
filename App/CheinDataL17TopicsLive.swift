@@ -281,7 +281,9 @@ extension L17TopicsLive {
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
-        case .done: return .done
+        case .done:
+            if case .delete(let kind, let id) = action, kind == MyProjectBiz.topic.rawValue { forgetThemeUses(ofDraft: id) }
+            return .done
         case .failed(let message): return .failed(message: message)
         case .unavailable: return .unavailable
         }
@@ -418,6 +420,15 @@ extension L17TopicsLive {
     // MARK: 用这个模板 (mini-program topic-use-flow.js; the same writer as `TopicTemplateUseSection`)
 
     var l17ThemeUseOpen: Bool { TopicTemplateUseFactory.isLive }
+
+    /// 用这个模板 keeps the draft its copy made, so a second tap opens it instead of copying again. Once that draft is
+    /// deleted, the kept copy goes too: the next tap makes a new copy instead of opening a draft that is gone (#1361).
+    private func forgetThemeUses(ofDraft topicID: Int) {
+        guard topicID > 0 else { return }
+        var keys: [String] = []
+        for (key, model) in themeUses where model.copiedReceipt?.topicId == topicID { keys.append(key) }
+        for key in keys { themeUses[key] = nil }
+    }
 
     func l17UseTheme(id: Int) async -> L17ThemeUseResult {
         guard let session, let account = session.account, l17SignedIn else { return .signIn }
