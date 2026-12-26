@@ -45,6 +45,21 @@ public struct ClubRoleRevocationHistory: Identifiable {
         try journal.settle(entry, outcome: "APPLIED", context: context)
         return .object(["requestId": .string(receipt.requestId), "auditId": .integer(receipt.auditId!), "state": .string("APPLIED")])
     }
+    /// Asks for the receipt of every request of this scope that is still unconfirmed, and settles the ones the server
+    /// applied. Reads only. No answer, a refusal or "not known" leaves that request as it is. True when one was settled.
+    @discardableResult
+    public func settleUnconfirmed(scope: ClubGovernanceScope, identity: ClubReadIdentity?) async -> Bool {
+        guard canRead(scope: scope, identity: identity), let context = current(), let club = scope.clubID, let issued = approval(context),
+              let entries = try? journal.read(context, clubID: club) else { return false }
+        var settled = false
+        for entry in entries where entry.scope == scope && entry.outcome == "UNKNOWN" {
+            guard let receipt = try? await client.receipt(entry, context: context) else { continue }
+            guard current() == context, approval(context)?.sameReadAuthority(as: issued) == true, !Task.isCancelled else { return settled }
+            guard receipt.state == "APPLIED" else { continue }
+            if (try? journal.settle(entry, outcome: "APPLIED", context: context)) != nil { settled = true }
+        }
+        return settled
+    }
     public func history(scope: ClubGovernanceScope, identity: ClubReadIdentity?, access: any ClubGovernanceAccess, check: () throws -> Void) async throws -> [ClubRoleRevocationHistory] {
         guard canRead(scope: scope, identity: identity), let context = current(), let club = scope.clubID, let issued = approval(context) else { throw ClubRoleRevocationFailure.unavailable }
         try check()
