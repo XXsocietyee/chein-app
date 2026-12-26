@@ -1234,3 +1234,141 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(wire.tickets?.map(\.id) == [81, nil])
     #expect(wire.tickets?.first?.note == "含饮料")
 }
+
+// MARK: 发布活动 / 编辑活动 at the place's time (plan us-event-timezone-20261224)
+// `draft.timeZone` is set by the page only while the server's `clubEventTimezone` switch is on; nil is today's request.
+// The request never reads the phone's zone: a Los Angeles or a Shanghai phone sends the same bytes.
+
+private let placeLA = L18PublishPlace(name: "Griffith", address: "2800 E Observatory Rd", latitude: 34.1184, longitude: -118.3004,
+                                      countryCode: "US", timeZone: "America/Los_Angeles")
+private let placeSH = L18PublishPlace(name: "外滩源", address: "圆明园路 169 号", latitude: 31.2431, longitude: 121.4862,
+                                      countryCode: "CN", timeZone: "Asia/Shanghai")
+
+@MainActor private func placeForm(_ place: L18PublishPlace?, zone: String?, start: String = "2030-01-05 19:00",
+                                  end: String = "2030-01-05 21:00") -> L18ActivityDraft {
+    var form = activityForm(template: nil, place: place)
+    form.start = start
+    form.end = end
+    form.timeZone = zone
+    return form
+}
+
+@MainActor private func placeBody(_ form: L18ActivityDraft) throws -> [String: ProjectEditJSON] {
+    try L18PublishLive.l18ActivityWire(form, coverURL: "https://media.example/cover.jpg").wire()
+}
+
+@Test @MainActor func switchOffOrNoZoneIsTodaysRequestByteForByte() throws {
+    var bare = placeLA
+    bare.timeZone = nil
+    let today = try placeBody(placeForm(bare, zone: nil))
+    #expect(try placeBody(placeForm(placeLA, zone: nil)) == today)
+    #expect(today["timezone"] == nil)
+    #expect(today["startDate"] == .string("2030-01-05 19:00:00"))
+}
+
+@Test @MainActor func shanghaiPlaceSendsTodaysTimesWithItsZone() throws {
+    let today = try placeBody(placeForm(placeSH, zone: nil))
+    var sent = try placeBody(placeForm(placeSH, zone: "Asia/Shanghai"))
+    #expect(sent.removeValue(forKey: "timezone") == .string("Asia/Shanghai"))
+    #expect(sent == today)
+}
+
+@Test @MainActor func losAngelesPlaceSendsChinaTimeAndTheZone() throws {
+    let sent = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles"))
+    #expect(sent["timezone"] == .string("America/Los_Angeles"))
+    #expect(sent["startDate"] == .string("2030-01-06 11:00:00"))
+    #expect(sent["endDate"] == .string("2030-01-06 13:00:00"))
+    let ticket = sent["tickets"]?.array?.first?.object
+    #expect(ticket?["startTime"] == .string("2030-01-06 11:00:00"))
+    #expect(ticket?["endTime"] == .string("2030-01-06 13:00:00"))
+}
+
+@Test @MainActor func theNightsTheClocksChange() throws {
+    // 2026-03-08 02:30 does not exist in Los Angeles: it is 03:30 PDT. 2026-11-01 01:30 happens twice: the first (PDT).
+    let spring = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-03-08 02:30", end: "2026-03-08 04:00"))
+    #expect(spring["startDate"] == .string("2026-03-08 18:30:00"))
+    #expect(spring["endDate"] == .string("2026-03-08 19:00:00"))
+    let autumn = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-11-01 01:30", end: "2026-11-01 03:00"))
+    #expect(autumn["startDate"] == .string("2026-11-01 16:30:00"))
+    #expect(autumn["endDate"] == .string("2026-11-01 19:00:00"))
+}
+
+@Test func aZoneThatIsNotAnIanaNameIsNotKept() {
+    for value in ["+08:00", "GMT-8", "PST", ""] {
+        #expect(L18PublishPlace(name: "x", address: "", timeZone: value).timeZone == nil, "\(value)")
+    }
+}
+
+@MainActor private func zonedEvent(timezone: String?) throws -> ActivityEditingSnapshot {
+    var body: [String: ProjectEditJSON] = [
+        "id": .number(412), "memberId": .number(7), "timeLocationLocked": .bool(false), "name": .string("Night walk"),
+        "description": .string("Up the hill"), "imgUrl": .string("https://media.example/a.jpg"), "imgArr": .string("https://media.example/a.jpg"),
+        "addressName": .string("Griffith"), "address": .string("2800 E Observatory Rd"),
+        "latitude": .string("34.1184"), "longitude": .string("-118.3004"),
+        "startDate": .string("2030-01-06 11:00:00"), "endDate": .string("2030-01-06 13:00:00"),
+        "startAtUtc": .string("2030-01-06T03:00:00Z"), "endAtUtc": .string("2030-01-06T05:00:00Z"),
+        "categoryIds": .string("3"), "templateId": .number(0),
+        "omsTicketList": .array([.object(["id": .number(91), "name": .string("Standard"), "price": .number(0),
+                                          "totalInventory": .number(20), "startTime": .string("2030-01-06 11:00:00"),
+                                          "endTime": .string("2030-01-06 13:00:00")])]),
+    ]
+    if let timezone { body["timezone"] = .string(timezone) }
+    let session = PublishingSession(namespace: "test", accountID: 7, epoch: UUID(), role: "club", region: .china)
+    return try ActivityEditingSnapshot(id: 412, value: .object(body), session: session)
+}
+
+@MainActor @Test func editingStartsAtThePlaceAndAnUntouchedSaveSendsNothing() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-05 19:00")
+    #expect(seed.end == "2030-01-05 21:00")
+    #expect(seed.timeZone == "America/Los_Angeles")
+    #expect(seed.place?.timeZone == "America/Los_Angeles")
+    let wire = L18PublishLive.l18ActivityEditDraft(seed, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(!wire.changed)
+    #expect(wire.inputs == ActivityEditingDraft(source: source).inputs)
+}
+
+@MainActor @Test func editingWithoutTheSwitchIsTodays() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    #expect(seed.timeZone == nil)
+    var form = seed
+    form.name = "Night walk 2"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.timezone == nil)
+    #expect(wire.text(.startDate) == "2030-01-06 11:00:00")
+}
+
+@MainActor @Test func aNewClockTimeAtThePlaceGoesOutAsChinaTimeWithTheSameZone() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    var form = seed
+    form.start = "2030-01-05 19:30"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-06 11:30:00")
+    #expect(wire.text(.endDate) == "2030-01-06 13:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    var nameOnly = seed
+    nameOnly.name = "Night walk 2"
+    let named = L18PublishLive.l18ActivityEditDraft(nameOnly, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(named.text(.startDate) == "2030-01-06 11:00:00")
+    #expect(named.timezone == "America/Los_Angeles")
+    #expect(named.tickets == nil)
+}
+
+@MainActor @Test func aPlaceInAnotherZoneKeepsTheClockAndMovesTheMoment() throws {
+    // An event without a zone (China time) moved to a Los Angeles place: 11:00 stays 11:00, now in Los Angeles.
+    let source = try zonedEvent(timezone: nil)
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    var form = seed
+    form.place = placeLA
+    form.timeZone = "America/Los_Angeles"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-07 03:00:00")
+    #expect(wire.text(.endDate) == "2030-01-07 05:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    #expect(wire.tickets?.map(\.id) == [91])
+}
