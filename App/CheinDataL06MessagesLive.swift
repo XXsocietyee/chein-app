@@ -327,9 +327,11 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
                     current = index + 1
                     progress(current, images.count)
                     try Task.checkCancellation()
+                    // QA-589: also a draft of an earlier version leaves the phone without place, time and device.
+                    guard let file = L06PictureFile.safeToSend(image.data, mimeType: image.mimeType) else { return .invalid }
                     let media = try await coordinator.upload(
-                        bytes: image.data,
-                        mimeType: image.mimeType,
+                        bytes: file.data,
+                        mimeType: file.mimeType,
                         lane: lane,
                         workflowID: "\(draft.workflowID)-\(index)",
                         explicitIntent: true

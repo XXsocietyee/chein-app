@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
+import L06Messages
 
 @MainActor struct SquareWorkspaceView: View {
     @Bindable var coordinator: SquareWorkspaceCoordinator
@@ -76,7 +77,11 @@ import UniformTypeIdentifiers
                             run {
                                 guard localMediaScopeIsCurrent(selected.scope),
                                       localMedia.isCurrentUpload(selected) else { throw SquareWorkspaceFailure.sessionChanged }
-                                let result = try await coordinator.upload(bytes: selected.bytes, mimeType: selected.mimeType,
+                                // QA-589: the picture leaves the phone without place, time and device.
+                                guard let file = L06PictureFile.safeToSend(selected.bytes, mimeType: selected.mimeType) else {
+                                    throw SquareWorkspaceFailure.invalid
+                                }
+                                let result = try await coordinator.upload(bytes: file.data, mimeType: file.mimeType,
                                     lane: selected.scope.lane, workflowID: selected.scope.draftID, explicitIntent: true)
                                 // Never attach a late acknowledgment to another draft/account/lane.
                                 guard localMediaScopeIsCurrent(selected.scope) else { throw SquareWorkspaceFailure.sessionChanged }
