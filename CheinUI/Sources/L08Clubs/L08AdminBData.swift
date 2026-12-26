@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import CheinRoute
 
@@ -157,11 +158,38 @@ public enum L08NoteResult: Sendable, Equatable {
 
 /// 去重试退款 on a deposit blocker (`api/coop/deposit/refund/retry`).
 public enum L08RefundRetryResult: Sendable, Equatable {
-    case sent
+    /// The server answered; what it did with the refund is in the state.
+    case answered(L08DepositRefundState)
     case signedOut
     case rejected(message: String?)
     case notSent
     case unknown
+}
+
+/// What the server says about the deposit after 重试退款. Only the first two started or continued a refund.
+public enum L08DepositRefundState: Sendable, Equatable, CaseIterable {
+    case registered, processing, refunded, paymentPending, unpaid, notRequired, deducted
+
+    /// The server's own sentences.
+    public var words: CheinCopy {
+        switch self {
+        case .registered: return CheinCopy(zh: "退款申请已登记，等待渠道处理", en: "Refund requested. Waiting for the payment provider")
+        case .processing: return CheinCopy(zh: "保证金退款处理中，请稍后确认", en: "The deposit refund is processing. Check again later")
+        case .refunded: return CheinCopy(zh: "渠道已确认保证金退款成功", en: "The payment provider confirmed the deposit refund")
+        case .paymentPending: return CheinCopy(zh: "保证金支付待确认，尚未发起退款", en: "The deposit payment isn't confirmed yet. No refund was started")
+        case .unpaid: return CheinCopy(zh: "保证金尚未缴纳，无需发起退款", en: "The deposit was never paid. No refund is needed")
+        case .notRequired: return CheinCopy(zh: "该合作无需保证金退款", en: "This partnership needs no deposit refund")
+        case .deducted: return CheinCopy(zh: "保证金已扣划，无法退款，请联系客服", en: "The deposit was deducted and can't be refunded. Contact support")
+        }
+    }
+
+    /// False when nothing was refunded and nothing is on its way.
+    public var isProgress: Bool {
+        switch self {
+        case .registered, .processing, .refunded, .unpaid, .notRequired: return true
+        case .paymentPending, .deducted: return false
+        }
+    }
 }
 
 // MARK: club-create pictures
@@ -257,19 +285,65 @@ public enum L08ImageUploadResult: Sendable, Equatable {
 /// One row of `api/club/dissolution-blockers` (a deposit or a settlement still open).
 public struct L08DissolveBlocker: Sendable, Equatable, Identifiable {
     public let id: String
-    public let title: String
-    public let detail: String
+    public let title: CheinCopy
+    public let detail: CheinCopy
     /// `true` for a settlement (去处理), `false` for a deposit / sign-up refund (去退款).
     public let settlement: Bool
-    /// A deposit whose refund can be tried again here (`inviteId` sent, refunds open in this build).
+    /// A deposit whose refund can be tried again here (the row's `id` is the invite id; the server says `retryable`).
     public let refundInviteID: String?
+    /// An older refund without proof (`depositStatus` 4): the same request only checks it, so the button says so.
+    public let checksRefund: Bool
 
-    public init(id: String, title: String, detail: String, settlement: Bool, refundInviteID: String? = nil) {
+    public init(id: String, title: CheinCopy, detail: CheinCopy, settlement: Bool, refundInviteID: String? = nil,
+                checksRefund: Bool = false) {
         self.id = id
         self.title = title
         self.detail = detail
         self.settlement = settlement
         self.refundInviteID = refundInviteID
+        self.checksRefund = checksRefund
+    }
+
+    /// The word on the refund button.
+    public var refundTitle: CheinCopy {
+        checksRefund ? CheinCopy(zh: "核对退款结果", en: "Check refund") : CheinCopy(zh: "重试退款", en: "Retry refund")
+    }
+
+    /// One `deposits` row (`{id, topicId, depositStatus, amount, retryable}`): the server sends no title or status text.
+    /// `refunds`: this build may send the retry.
+    public static func deposit(id: Int, status: Int?, amount: Double?, retryable: Bool, refunds: Bool) -> L08DissolveBlocker {
+        let words: CheinCopy? = depositWords(status, retryable: retryable)
+        let offered: Bool = refunds && retryable && id > 0
+        return L08DissolveBlocker(id: "d-\(id)", title: CheinCopy(zh: "保证金 #\(id)", en: "Deposit #\(id)"),
+                                  detail: line(words, amount: amount), settlement: false,
+                                  refundInviteID: offered ? String(id) : nil, checksRefund: status == 4)
+    }
+
+    /// One `settlements` row (`{id, topicId, amount, direction}`).
+    public static func openSettlement(id: Int, amount: Double?) -> L08DissolveBlocker {
+        L08DissolveBlocker(id: "s-\(id)", title: CheinCopy(zh: "结算 #\(id)", en: "Settlement #\(id)"),
+                           detail: line(CheinCopy(zh: "未结清", en: "Not settled"), amount: amount), settlement: true)
+    }
+
+    private static func depositWords(_ status: Int?, retryable: Bool) -> CheinCopy? {
+        switch status {
+        case 1: return CheinCopy(zh: "支付待确认", en: "Payment not confirmed")
+        case 2: return CheinCopy(zh: "冻结中", en: "Held")
+        case 3: return CheinCopy(zh: "已扣划", en: "Deducted")
+        case 4: return retryable ? CheinCopy(zh: "退款结果待核对", en: "Refund to be checked")
+                                 : CheinCopy(zh: "联系平台核验", en: "Contact support to verify")
+        case 5: return CheinCopy(zh: "未缴纳", en: "Not paid")
+        default: return nil
+        }
+    }
+
+    private static func line(_ words: CheinCopy?, amount: Double?) -> CheinCopy {
+        let money: String? = amount.flatMap { (value: Double) -> String? in
+            value.isFinite && value >= 0 ? "¥" + String(format: "%.2f", value) : nil
+        }
+        let zh: [String] = [words?.zh, money].compactMap { $0 }
+        let en: [String] = [words?.en, money].compactMap { $0 }
+        return CheinCopy(zh: zh.joined(separator: " · "), en: en.joined(separator: " · "))
     }
 
     /// Where 去处理 / 去退款 leads. The settlement page (club-settlement) is closed in 1.0, so every row opens the workbench.

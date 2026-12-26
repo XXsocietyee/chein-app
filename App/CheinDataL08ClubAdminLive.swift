@@ -322,11 +322,15 @@ final class L08ClubAdminLive: L08ClubAdminData {
             }
             var rows: [L08DissolveBlocker] = []
             let refunds: Bool = chinaWrites([CoopFlowFinancialContract.refundRetryPath])
-            for (index, row) in deposits.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: false, refunds: refunds))
+            // Each row carries ids, a status number and an amount only. A row without an id still blocks, so the read fails.
+            for row in deposits {
+                guard let rowID = row["id"].int else { return .failed(message: "club.gov.malformed") }
+                rows.append(L08DissolveBlocker.deposit(id: rowID, status: row["depositStatus"].int, amount: row["amount"].number,
+                                                       retryable: row["retryable"].bool == true, refunds: refunds))
             }
-            for (index, row) in settlements.enumerated() {
-                rows.append(Self.blocker(row, index: index, settlement: true, refunds: false))
+            for row in settlements {
+                guard let rowID = row["id"].int else { return .failed(message: "club.gov.malformed") }
+                rows.append(L08DissolveBlocker.openSettlement(id: rowID, amount: row["amount"].number))
             }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch let failure as ClubGovernanceFailure {
@@ -339,28 +343,6 @@ final class L08ClubAdminLive: L08ClubAdminData {
         }
     }
 
-    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool, refunds: Bool) -> L08DissolveBlocker {
-        let titleKeys: [String] = ["topicName", "title", "name", "merchantName", "displayName"]
-        let detailKeys: [String] = ["statusText", "amountText", "netAmountText", "settledAmountText", "paidAmountText", "status", "amount"]
-        var title = ""
-        for key in titleKeys {
-            if let text = row[key].text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = text; break }
-        }
-        var details: [String] = []
-        for key in detailKeys {
-            if let text = row[key].text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !details.contains(text) {
-                details.append(text)
-            }
-            if details.count >= 2 { break }
-        }
-        let rowID: String = row["id"].text ?? String(index)
-        // The MP 解散前待处理 sheet retries a deposit refund with the row's `inviteId`.
-        var invite: String?
-        if refunds, !settlement, let value = row["inviteId"].int, value > 0 { invite = String(value) }
-        return L08DissolveBlocker(id: (settlement ? "s-" : "d-") + rowID, title: title.isEmpty ? "—" : title,
-                                  detail: details.joined(separator: " · "), settlement: settlement, refundInviteID: invite)
-    }
-
     func retryDepositRefund(clubID: String, inviteID: String) async -> L08RefundRetryResult {
         guard let session else { return .notSent }
         guard session.account != nil else { return .signedOut }
@@ -370,9 +352,18 @@ final class L08ClubAdminLive: L08ClubAdminData {
               let token = session.token, AuthRequestBuilder.isValidToken(token) else { return .notSent }
         let client = MerchantGapOperationsClient(configuration: configuration, transport: session.runtimeHTTPTransport)
         do {
-            let sent: Bool = try await client.retryDepositRefund(inviteID: invite, token: token,
-                                                                 allowsMoneyWrite: ReleaseMoneyWriteSwitch.refundEnabled)
-            return sent ? .sent : .notSent
+            guard let receipt: CoopDepositRefundReceipt = try await client.requestDepositRefund(
+                inviteID: invite, token: token, allowsMoneyWrite: ReleaseMoneyWriteSwitch.refundEnabled) else { return .notSent }
+            switch receipt.state {
+            case .dispatchPending?: return .answered(.registered)
+            case .processing?: return .answered(.processing)
+            case .success?: return .answered(.refunded)
+            case .paymentPending?: return .answered(.paymentPending)
+            case .unpaid?: return .answered(.unpaid)
+            case .notRequired?: return .answered(.notRequired)
+            case .deducted?: return .answered(.deducted)
+            case nil: return .unknown
+            }
         } catch let refusal as MPGapServerRefusal {
             return .rejected(message: refusal.message)
         } catch let failure as APIError {

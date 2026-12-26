@@ -236,7 +236,8 @@ final class L08FXWorld {
         }
         for (id, rows) in Self.byClub(doc, "blockers") {
             blockers[id] = rows.map {
-                L08DissolveBlocker(id: $0.str("id"), title: $0.str("title"), detail: $0.str("detail"),
+                L08DissolveBlocker(id: $0.str("id"), title: CheinCopy(zh: $0.str("title"), en: $0.str("title")),
+                                   detail: CheinCopy(zh: $0.str("detail"), en: $0.str("detail")),
                                    settlement: $0.bool("settlement"))
             }
         }

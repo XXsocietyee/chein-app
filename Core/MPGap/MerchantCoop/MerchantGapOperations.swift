@@ -198,6 +198,21 @@ public struct MerchantGapOperationsClient {
         return true
     }
 
+    /// The deposit refund retry with the state the server answers. A code 200 is not a refund: it can also say that the
+    /// payment is pending, was never made or was deducted. Nil state: the answer carries none we know (outcome unclear).
+    /// Nil receipt: withheld, nothing was sent.
+    public func requestDepositRefund(inviteID: Int, token: String, allowsMoneyWrite: Bool) async throws -> CoopDepositRefundReceipt? {
+        guard allowsMoneyWrite else { return nil }
+        guard inviteID > 0 else { throw APIError.invalidRequest }
+        return try await MPGapHTTP.postJSON(
+            configuration: configuration,
+            transport: transport,
+            path: CoopFlowFinancialContract.refundRetryPath,
+            body: ["inviteId": inviteID],
+            token: token
+        )
+    }
+
     /// Money write: withheld unless `allowsMoneyWrite` is explicitly enabled (TEST-only).
     public func retryDepositRefund(inviteID: Int, token: String, allowsMoneyWrite: Bool) async throws -> Bool {
         guard allowsMoneyWrite else { return false }
@@ -211,5 +226,27 @@ public struct MerchantGapOperationsClient {
             token: token
         )
         return true
+    }
+}
+
+/// `refundState` of `api/coop/deposit/refund/retry` (mini-program `deposit-refund-feedback` lists the seven).
+public enum CoopDepositRefundState: String, Sendable, CaseIterable {
+    case notRequired = "NOT_REQUIRED"
+    case paymentPending = "PAYMENT_PENDING"
+    case deducted = "DEDUCTED"
+    case dispatchPending = "DISPATCH_PENDING"
+    case processing = "PROCESSING"
+    case success = "SUCCESS"
+    case unpaid = "UNPAID"
+}
+
+public struct CoopDepositRefundReceipt: Decodable, Equatable, Sendable {
+    public let state: CoopDepositRefundState?
+
+    private enum CodingKeys: String, CodingKey { case refundState }
+
+    public init(from decoder: Decoder) throws {
+        let raw: String? = try? decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .refundState)
+        state = raw.flatMap { (text: String) -> CoopDepositRefundState? in CoopDepositRefundState(rawValue: text) }
     }
 }
