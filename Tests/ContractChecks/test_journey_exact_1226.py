@@ -54,5 +54,42 @@ class AppLanguageTests(unittest.TestCase):
         self.assertNotIn('CheinCopy(zh: error, en: error)', page)
 
 
+class ReportTests(unittest.TestCase):
+    page = code(LANE + 'JourneyReport.swift')
+    kit = code(LANE + 'JourneyReportScrubber.swift')
+
+    def test_blocked_states_are_the_ones_of_the_run_report(self):
+        status = body(self.page, 'private func reportStatus(')
+        self.assertNotIn('L05HaloTile', status)
+        self.assertIn('minHeight: 560', status)
+        self.assertIn('JourneyReportSkeleton()', body(self.page, 'private var blockedBody: some View {'))
+        self.assertIn('showsLargeTitle: false', self.page)
+        self.assertNotIn('en: "Recap")', self.page)
+
+    def test_the_rank_opens_the_live_board(self):
+        rows = body(self.page, 'private func liveRows(_ report: JourneyReportLive) -> some View {')
+        self.assertIn('action: rankAsk == nil ? nil : { presentRank() }', rows)
+        sheet = body(self.page, 'private func sheetBody(_ kind: String) -> some View {')
+        # The sample board never shows with live data.
+        self.assertRegex(sheet, r'JourneyReportLiveRank\(provider: settle, ask: ask\)\s+\} else if !isLive \{\s+L05RankBoard\(\)')
+
+    def test_the_photo_is_a_cover_and_the_bar_shares_the_servers_link(self):
+        self.assertIn('.cheinCover(isPresented: $photoShown) { photoViewer }', self.page)
+        self.assertNotIn('"nodephoto"', self.page)
+        self.assertIn('private var barShare: URL? { isLive && !blocked ? report?.shareURL : nil }', self.page)
+
+    def test_an_account_change_closes_what_is_open(self):
+        drop = body(self.page, 'private func dropForeignAccount() {')
+        self.assertIn('covers.removeAll()', drop)
+        self.assertIn('photoShown = false', drop)
+
+    def test_sizes(self):
+        self.assertIn('static let mapHeight: CGFloat = 418 + 100', self.kit)
+        row = self.kit.split('struct JourneyReportRow: View {', 1)[1].split('struct JourneyReportRowStyle', 1)[0]
+        self.assertNotIn('.font(.chein(.body', row)
+        numbers = self.kit.split('struct JourneyReportNumbers: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.minimumScaleFactor(0.5)', numbers)
+
+
 if __name__ == '__main__':
     unittest.main()

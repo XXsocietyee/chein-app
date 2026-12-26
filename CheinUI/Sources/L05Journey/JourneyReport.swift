@@ -188,6 +188,8 @@ struct JourneyReportPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    /// `nodephoto`: the full-screen photo of a stop.
+    @State private var photoShown = false
     @State private var walkingLegs: [[JourneyReportPoint]]?
     /// Held, not observed: only `JourneyReportHero` re-renders while the ruler moves, so a drag never rebuilds the page.
     @State private var ruler = JourneyReportRulerModel()
@@ -272,19 +274,14 @@ struct JourneyReportPage: View {
         let hero = builtPath
         L05Screen(
             title: hero != nil && pastHero && !blocked ? titleCopy : pageTitle,
-            showsLargeTitle: blocked,
+            showsLargeTitle: false,
             overImage: hero != nil && !pastHero,
-            // Live: the bottom 分享 is a system share of the server's link; the sample share sheet is not used.
+            // Live: 分享 in the bar (below) and at the bottom share the server's link; the sample share sheet is not used.
             trailing: blocked || isLive ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
         ) {
             ScrollView {
                 VStack(spacing: 0) {
                     if blocked {
-                        // Reference journey-report@loading / @error / @signed-out: the 本局战报 head stays over the state.
-                        L05Text(copy: CheinCopy(zh: "本局战报", en: "Recap"), style: .title3, weight: .bold, align: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, CheinRadius.xs)
-                            .accessibilityAddTraits(.isHeader)
                         blockedBody
                     } else {
                         reportBody(hero)
@@ -315,13 +312,14 @@ struct JourneyReportPage: View {
             .defaultScrollAnchor(state == "play-modules" ? .bottom : nil)
             .ignoresSafeArea(.container, edges: hero != nil ? .top : [])
             .background {
-                if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
+                JourneyReportPalette.ground.ignoresSafeArea()
             }
             .overlay(alignment: .top) {
                 // The page runs up behind the clock and the bar (hero map). Scrolled down, the rows met the clock
                 // with nothing behind it (journey-report@play-modules): the reference's dark fade under the bar.
                 if hero != nil && !blocked { JourneyReportTopFade() }
             }
+            .toolbar { barShareItem }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Live and finished without a share link and without a settle: no empty bar. A run of an activity
                 // without a topic has no share link, and its 结算 still opens.
@@ -333,13 +331,14 @@ struct JourneyReportPage: View {
                 switch cover.kind {
                 case "share":
                     L05ShareSheet { toast = $0 }
-                case "rank", "memory", "nodephoto":
+                case "rank", "memory":
                     sheetBody(cover.kind)
                 default:
                     EmptyView()
                 }
             }
         }
+        .cheinCover(isPresented: $photoShown) { photoViewer }
         .l05Toast($toast)
         .onAppear {
             rebuildPath()
@@ -490,6 +489,9 @@ struct JourneyReportPage: View {
     private func dropForeignAccount() {
         guard isLive else { return }
         if let loaded = live.report, loaded.account != provider?.journeyReportAccount {
+            // Nothing of the last account stays open over the page.
+            covers.removeAll()
+            photoShown = false
             live = JourneyReportLiveState(reload: live.reload + 1)
         } else if live.report == nil, state == JourneyReportFailure.signedOut.rawValue, provider?.journeyReportAccount != nil {
             reloadLive()
@@ -519,14 +521,7 @@ struct JourneyReportPage: View {
     private var blockedBody: some View {
         switch blockedState ?? state {
         case "loading":
-            VStack(spacing: CheinRadius.s) {
-                ProgressView()
-                    .controlSize(.regular)
-                    .tint(CheinColor.textPrimary)
-                L05Text(copy: CheinCopy(zh: "加载中", en: "Loading"), style: .body, color: CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 8 - CheinSpace.side)
-            .accessibilityElement(children: .combine)
+            JourneyReportSkeleton()
         case "missing-param":
             reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
         case "signed-out":
@@ -550,9 +545,13 @@ struct JourneyReportPage: View {
         symbol: String, title: CheinCopy, actionTitle: CheinCopy? = nil,
         busy: Bool = false, action: (() -> Void)? = nil
     ) -> some View {
+        // `jstate`: a plain grey 28 px glyph, the title and the capsule, 14 px apart, in the middle of 560 px.
         VStack(spacing: CheinRadius.s + 2) {
-            L05HaloTile(symbol: symbol)
-                .padding(.vertical, CheinSpace.sectionTop * 2)
+            Image(systemName: symbol)
+                .symbolVariant(.fill)
+                .font(.chein(.title1))
+                .foregroundStyle(JourneyReportPalette.tickMajor)
+                .accessibilityHidden(true)
             L05Text(copy: title, style: .title3, weight: .bold, align: .center)
             if let actionTitle, let action {
                 if busy {
@@ -567,8 +566,8 @@ struct JourneyReportPage: View {
                 }
             }
         }
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 8 + CheinSpace.titleToContent)
+        .padding(.horizontal, CheinSpace.side * 2)
+        .frame(maxWidth: .infinity, minHeight: 560)
     }
 
     /// ui-1 run-report (design/ui1-1222 C1 → C2): map + ruler (or the title alone when there is no coordinate),
@@ -580,11 +579,11 @@ struct JourneyReportPage: View {
             } else {
                 JourneyReportTitleBlock(pill: pill, title: titleCopy, subtitle: subtitle(nil), onMap: false)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, JourneyReportSkeleton.top)
             }
             if !numbers.isEmpty {
                 JourneyReportNumbers(items: numbers)
-                    .padding(.top, hero == nil ? CheinRadius.m : CheinRadius.l - 2)
+                    .padding(.top, hero == nil ? CheinRadius.s + 2 : CheinRadius.m)
             }
             if let report {
                 liveRows(report)
@@ -597,7 +596,7 @@ struct JourneyReportPage: View {
         }
     }
 
-    /// Live rows: each only when the server sent its value. 名次 has no sheet here (the live board is not wired);
+    /// Live rows: each only when the server sent its value. 名次 opens 榜单 where the run names the route of its board;
     /// 同行席位 (batch 28) only when the link names the registration and the live lobby can open it; it has no value
     /// (the report sends no seat count), as in the approved page.
     private func liveRows(_ report: JourneyReportLive) -> some View {
@@ -610,7 +609,8 @@ struct JourneyReportPage: View {
             if rank != nil || penalty != nil || backpack != nil || memory || seats != nil {
                 JourneyReportGroup {
                     if let rank {
-                        JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: rank, strong: true, divider: false)
+                        JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: rank, strong: true, divider: false,
+                                         action: rankAsk == nil ? nil : { presentRank() })
                     }
                     if let penalty {
                         JourneyReportRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: penalty, divider: rank != nil)
@@ -668,7 +668,7 @@ struct JourneyReportPage: View {
 
     private func presentPhoto(_ url: String) {
         live.photo = url
-        present("nodephoto", full: false, title: nil)
+        photoShown = true
     }
 
     private var titleCopy: CheinCopy {
@@ -710,7 +710,7 @@ struct JourneyReportPage: View {
                         score: node.score,
                         photo: node.picture,
                         divider: index > 0,
-                        action: node.picture == nil ? nil : { present("nodephoto", full: false, title: nil) }
+                        action: node.picture == nil ? nil : { photoShown = true }
                     )
                 }
             }
@@ -754,11 +754,35 @@ struct JourneyReportPage: View {
     }
 
     /// The live settle of the shown run: only with the settle provider, a finished run and plain ids.
-    private var settleLink: String? {
+    private var settleLink: String? { settleAsk?.link }
+
+    /// The run whose 全体 board 名次 opens: the board is the route's, so the report must name it.
+    private var rankAsk: JourneySettleAsk? { settleAsk?.topicID == nil ? nil : settleAsk }
+
+    /// 分享 in the bar, as the approved page: the server's link of the shown report, else no button.
+    private var barShare: URL? { isLive && !blocked ? report?.shareURL : nil }
+
+    @ToolbarContentBuilder
+    private var barShareItem: some ToolbarContent {
+        if let url = barShare {
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: url) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
+            }
+        }
+    }
+
+    private var settleAsk: JourneySettleAsk? {
         guard isLive, CheinData.resolve(L05JourneySettleData.self) != nil, let report, report.finished, !report.inProgress,
               let ask = JourneySettleAsk.from(L05Frame.parse(JourneySettleAsk(activityID: report.activityID, topicID: report.topicID,
                                                                                runID: report.runID).link).params) else { return nil }
-        return ask.link
+        return ask
     }
 
     private var cta: some View {
@@ -798,27 +822,42 @@ struct JourneyReportPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch kind {
                 case "rank":
-                    L05RankBoard()
-                case "memory":
-                    if isLive { liveMemorySheet } else { memorySheet }
-                default:
-                    if isLive {
-                        livePhoto
-                    } else {
-                        CheinPicture(L05Pic.cover(0), mode: .fit)
-                            .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-                            .accessibilityElement()
-                            .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+                    if let ask = rankAsk, let settle = CheinData.resolve(L05JourneySettleData.self) {
+                        JourneyReportLiveRank(provider: settle, ask: ask)
+                    } else if !isLive {
+                        L05RankBoard()
                     }
-                    L05SheetClose(title: CheinCopy(zh: "关闭", en: "Close"))
-                        .padding(.top, CheinRadius.s)
+                default:
+                    if isLive { liveMemorySheet } else { memorySheet }
                 }
             }
             .padding(.horizontal, CheinSpace.side + 2)
             .padding(.bottom, CheinSpace.titleToContent - 2)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// `nodephoto` (`cover: true`): the photo on black over the whole screen, 110 px from its top; × closes it.
+    private var photoViewer: some View {
+        ScrollView {
+            Group {
+                if isLive {
+                    livePhoto
+                } else {
+                    CheinPicture(L05Pic.cover(0), mode: .fit)
+                        .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.hit + CheinRadius.s)
+            .padding(.bottom, CheinSpace.titleToContent)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(JourneyReportPalette.ground.ignoresSafeArea())
     }
 
     @ViewBuilder
@@ -1060,22 +1099,101 @@ extension JourneyReportLiveState.Memory {
     }
 }
 
-/// The dark fade behind the clock and the bar buttons of 本局战报 (reference `.jr1-fd`: 62 % → 34 % → clear).
+/// `journey-report@loading`: 300 px map block, 70 px numbers block, then the list skeleton.
+struct JourneyReportSkeleton: View {
+    /// `padding: 108px 16px 0` of the loading state and of a report without a map.
+    static let top: CGFloat = 108
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s + 2) {
+            L05RptShimmer(height: 300, radius: CheinRadius.m)
+            L05RptShimmer(height: 70, radius: CheinRadius.m)
+            L05InvSkeleton(kind: .list)
+                .padding(.horizontal, -CheinSpace.side)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, Self.top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
+    }
+}
+
+/// 榜单 of the live report: the board journey-settle shows for the same run (`L05SettleRankBoard`, the same reads).
+private struct JourneyReportLiveRank: View {
+    let provider: any L05JourneySettleData
+    let ask: JourneySettleAsk
+    @State private var run: (any L05SettleRun)?
+    @State private var opened = false
+    @Environment(\.cheinLang) private var lang
+
+    private var live: L05SettleLive {
+        if let run { return run.l05Live }
+        return opened ? .unavailable : .loading
+    }
+
+    private var signInShown: Bool { run?.l05SignInShown ?? false }
+
+    var body: some View {
+        Group {
+            switch live {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                    .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
+            case .ready:
+                board
+            case .signedOut:
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { run?.l05SignIn() }
+            case .missing, .unavailable:
+                L05Unavailable()
+            case .gone, .notFinished, .failed:
+                L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "榜单暂未加载", en: "The leaderboard hasn't loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload")) { run?.l05Load() }
+            }
+        }
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            run = provider.l05OpenSettle(ask)
+            run?.l05Load()
+        }
+        .onChange(of: live) { _, now in
+            if case .ready = now { run?.l05LoadRank() }
+        }
+        .onChange(of: signInShown) { was, now in
+            if was && !now { run?.l05Load() }
+        }
+    }
+
+    @ViewBuilder
+    private var board: some View {
+        if let run, JourneySettleLivePage.hasBoard(run.l05Rank) {
+            L05SettleRankBoard(rank: run.l05Rank, kept: nil, onScope: { run.l05SelectRankScope($0) },
+                               onPeriod: { run.l05SelectRankPeriod($0) }, onRetry: { run.l05LoadRank() })
+        } else {
+            L05Unavailable()
+        }
+    }
+}
+
+/// The dark fade behind the clock and the bar buttons of 本局战报 (reference `.jr1-fd`: 62 % → 34 % at 70 % of the
+/// bar → clear 40 px under it). The only dark at the top: the map's own fade starts lower.
 /// Drawn over the scrolling page, so rows scrolled up under the bar fade out instead of meeting the clock.
 private struct JourneyReportTopFade: View {
     var body: some View {
         GeometryReader { geo in
             let top = geo.safeAreaInsets.top
+            let height = top + 40
             LinearGradient(
                 stops: [
                     .init(color: JourneyReportPalette.ground.opacity(0.62), location: 0),
-                    .init(color: JourneyReportPalette.ground.opacity(0.34), location: 0.7),
+                    .init(color: JourneyReportPalette.ground.opacity(0.34), location: 0.7 * top / height),
                     .init(color: JourneyReportPalette.ground.opacity(0), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .frame(width: geo.size.width, height: top + CheinSpace.side)
+            .frame(width: geo.size.width, height: height)
             .offset(y: -top)
         }
         .allowsHitTesting(false)
