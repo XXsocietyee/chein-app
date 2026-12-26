@@ -43,3 +43,15 @@ import CheinDesign
     }
     #expect(L12Live.reason(nil, fallback: fallback) == fallback)
 }
+
+/// All-in 4 (walletfaults): an unknown sample id falls back to the first sample, and with no samples (Release) to a
+/// blank value that names, prices and holds nothing; never an index into an empty list.
+@Test func unknownSampleIDsFallBackWithoutIndexing() {
+    #expect(L12Data.product("missing").id == (L12Data.products.first?.id ?? ""))
+    #expect(L12Data.record("missing").id == (L12Data.records.first?.id ?? ""))
+    #expect(L12Data.blankProduct.price.isEmpty)
+    #expect(L12Data.blankProduct.name.zh.isEmpty)
+    #expect(L12Data.blankProduct.points == nil)
+    #expect(L12Data.blankRecord.name.zh.isEmpty)
+    #expect(L12Data.blankRecord.verify == nil)
+}
