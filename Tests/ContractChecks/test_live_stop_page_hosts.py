@@ -49,7 +49,7 @@ class LiveStopPageHosts(unittest.TestCase):
         view = read('App/PlayExperienceView.swift')
         self.assertIn('PlayCheckRuntimeSection(runtime: checkRuntime, nodeDone: nodeDone)', view)
         host = view.split('private func nodeWithOutcomes(context: PlayInteractionContext?) -> some View {', 1)[1].split('\n    @ViewBuilder', 1)[0]
-        self.assertIn('.task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,', host)
+        self.assertIn('.task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.phase == .loading ? nil : model.snapshot?.route?.sessionID,', host)
         self.assertIn('binding: journey == nil ? runtimeGap : nil)', host)
         # QA-482: the server offers a check only after arrival, so both check sources ask again then.
         self.assertIn('arrived: reachedForCheck,', host)

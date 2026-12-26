@@ -18,17 +18,83 @@ import FoundationNetworking
         for code in [URLError.Code.notConnectedToInternet, .timedOut, .networkConnectionLost] {
             wire.failure = URLError(code)
             await model.load()
-            XCTAssertEqual(model.snapshot, good); XCTAssertTrue(model.showsLastGoodRead)
+            XCTAssertEqual(model.snapshot, good); XCTAssertTrue(model.showsLastGoodRead); XCTAssertTrue(model.lastGoodReadOffline)
             XCTAssertEqual(model.phase, .failed); XCTAssertFalse(model.canWrite); XCTAssertFalse(model.hasCurrentMediaSnapshot)
         }
-        wire.failure = URLError(.badServerResponse)   // not a connectivity failure: no stale content
+        wire.failure = URLError(.badServerResponse)   // not a connectivity failure: kept too, with another reason
+        await model.load(); XCTAssertEqual(model.snapshot, good); XCTAssertTrue(model.showsLastGoodRead); XCTAssertFalse(model.lastGoodReadOffline)
+        XCTAssertFalse(model.canWrite); XCTAssertFalse(model.hasCurrentMediaSnapshot); XCTAssertNotNil(model.issue)
+        wire.failure = nil; wire.refusal = 403   // the server refused the run: its content goes at once
         await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead)
-        wire.failure = URLError(.notConnectedToInternet)   // nothing good to keep after a non-offline failure
+        wire.refusal = nil; wire.failure = URLError(.notConnectedToInternet)   // nothing good to keep after a refusal
         await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead)
         wire.failure = nil
         await model.load(); XCTAssertEqual(model.phase, .ready); XCTAssertTrue(model.canWrite); XCTAssertFalse(model.showsLastGoodRead)
         let writes = wire.requests.filter { $0.httpMethod != "GET" }
         XCTAssertTrue(writes.isEmpty, "an offline reload never sends or replays a write")
+    }
+    /// games-1226 J: the map and the open stop sheet hang on this snapshot, so a refresh must not take it away.
+    func testSameRunStaysOnScreenWhileItIsReadAgain() async throws {
+        let wire = PlayReadCapabilityWire()
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let model = try coordinator(wire, current: { session })
+        await model.load(); let good = try XCTUnwrap(model.snapshot)
+        let oldContext = try XCTUnwrap(model.interactionContext)
+        var checked = 0
+        wire.onSend = {
+            checked += 1
+            XCTAssertEqual(model.snapshot, good); XCTAssertTrue(model.isRereading); XCTAssertTrue(model.hasDisplayableRun)
+            XCTAssertFalse(model.canWrite); XCTAssertFalse(model.hasCurrentMediaSnapshot); XCTAssertNil(model.interactionContext)
+        }
+        await model.load()
+        XCTAssertEqual(checked, 1); XCTAssertEqual(model.phase, .ready); XCTAssertFalse(model.isRereading)
+        XCTAssertNotEqual(model.interactionContext, oldContext, "a reload still retires every earlier context")
+    }
+    func testAnotherAccountOrAClosedRunClearsAtOnce() async throws {
+        let wire = PlayReadCapabilityWire()
+        var current: PlayExperienceSession? = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let other = try PlayExperienceSession(accountID: 8, epoch: 2, namespace: "synthetic", token: "synthetic-other")
+        let model = try coordinator(wire, current: { current })
+        await model.load(); XCTAssertNotNil(model.snapshot)
+        // Another account before the reload: nothing of the first one is shown, not even while the new read runs.
+        current = other; XCTAssertNil(model.snapshot)
+        wire.onSend = { XCTAssertNil(model.snapshot); XCTAssertFalse(model.hasDisplayableRun) }
+        wire.failure = URLError(.notConnectedToInternet)
+        await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead); XCTAssertTrue(model.extras.isEmpty)
+        // Another account while the reload runs.
+        wire.failure = nil; wire.onSend = nil
+        await model.load(); XCTAssertNotNil(model.snapshot)
+        wire.onSend = { current = nil; XCTAssertNil(model.snapshot) }
+        await model.load(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.hasDisplayableRun)
+        // A closed run.
+        wire.onSend = nil; current = other
+        await model.load(); XCTAssertNotNil(model.snapshot)
+        model.invalidate(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.hasDisplayableRun)
+    }
+    /// An unsettled submission keeps phase `.unknown` through a failed readback; the kept read must not pass for a current one.
+    func testKeptReadWithAnUnsettledSubmissionIsNotACurrentRead() async throws {
+        let wire = PlayReadCapabilityWire(); wire.branch = true
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let recovery = PlayMemoryCompletionRecovery()
+        let review = PlayCompletionReview(nodeID: 701, evidence: .answer("synthetic"),
+            advance: try .init(actionID: "original-action", expectedVersion: 2), session: session, generation: 1, routeSessionID: 501)
+        let key = PlayRunStorageKey.make(session: session, scope: .activity(41))
+        let prepared = try await recovery.prepare(.init(review: review), key: key)
+        let dispatching = try await recovery.transition(prepared, to: .dispatching, key: key)
+        _ = try await recovery.transition(dispatching, to: .unknown, key: key)
+        let model = try coordinator(wire, recovery: recovery, current: { session })
+        await model.load(); XCTAssertEqual(model.phase, .unknown); XCTAssertTrue(model.hasCurrentMediaSnapshot)
+        wire.failure = URLError(.timedOut)
+        await model.load()
+        XCTAssertNotNil(model.snapshot); XCTAssertTrue(model.showsLastGoodRead); XCTAssertEqual(model.phase, .unknown)
+        XCTAssertFalse(model.hasCurrentMediaSnapshot); XCTAssertFalse(model.canWrite); XCTAssertFalse(model.canRetryExactBranch)
+    }
+    private func coordinator(_ wire: PlayReadCapabilityWire, recovery: PlayMemoryCompletionRecovery? = nil,
+                             current: @escaping () -> PlayExperienceSession?) throws -> PlayExperienceCoordinator {
+        let service = PlayExperienceService(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/native")!),
+            transport: wire, enabled: [.reads, .hints])
+        return PlayExperienceCoordinator(scope: .activity(41), service: service, recovery: recovery ?? PlayMemoryCompletionRecovery(),
+            pausedStorage: PlayMemoryPausedStorage(), currentSession: current)
     }
     func testReadOnlyReadySnapshotCannotEnableCompletionControls() async throws {
         let wire = PlayReadCapabilityWire()
@@ -116,8 +182,14 @@ import FoundationNetworking
     var requests: [URLRequest] = []
     var branch = false
     var failure: URLError?
+    /// Business code of a refused read.
+    var refusal: Int?
+    /// Runs while a read is under way.
+    var onSend: (() -> Void)?
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         requests.append(request)
+        onSend?()
+        if let refusal { return (Data(#"{"code":\#(refusal),"msg":"refused"}"#.utf8), 200) }
         if let failure { throw failure }
         let body = branch ? (request.url?.lastPathComponent == "route-state" ? PlayExperienceSyntheticFixtures.route : PlayExperienceSyntheticFixtures.branch) : PlayExperienceSyntheticFixtures.classic
         return (PlayExperienceSyntheticFixtures.envelope(body), 200)
