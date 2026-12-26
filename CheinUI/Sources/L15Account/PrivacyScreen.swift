@@ -953,6 +953,9 @@ private struct MediaItem: Identifiable {
 }
 
 extension MediaItem {
+    /// The automatic check's one sentence (`AppMediaAssetService.applyMachineResult`). A reviewer's own words stay as sent.
+    static let reasonEnglish: [String: String] = ["媒体未通过内容安全检测": "It didn't pass the content safety check"]
+
     init(live row: L15SettingsMedia) {
         let kind: CheinCopy
         let symbol: String
@@ -971,7 +974,7 @@ extension MediaItem {
         case .approved: status = C("已通过", "Approved"); tone = .success
         case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted
         }
-        let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
+        let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, Self.reasonEnglish[$0] ?? $0) }
         self.init(
             id: row.id,
             line: C("\(kind.zh)\(date)", "\(kind.en)\(date)"),

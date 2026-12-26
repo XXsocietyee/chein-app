@@ -114,5 +114,11 @@ class DevicesReadTooOften(unittest.TestCase):
         self.assertIn("if devices.isEmpty { phase = .limited } else { setLine(Self.rateLine, error: false) }", page)
         self.assertIn('L15SettingsPlainStatus(title: Self.rateLine, actionTitle: C("重试", "Retry"))', page)
 
+class PhotoReviewReason(unittest.TestCase):
+    def test_the_automatic_refusal_has_its_english(self):
+        page = read(L15 / "PrivacyScreen.swift")
+        self.assertIn('["媒体未通过内容安全检测": "It didn\'t pass the content safety check"]', page)
+        self.assertIn("C($0, Self.reasonEnglish[$0] ?? $0)", page)
+
 if __name__ == "__main__":
     unittest.main()
