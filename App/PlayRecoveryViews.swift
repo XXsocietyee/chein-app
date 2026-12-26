@@ -13,8 +13,15 @@ enum PlayServerText {
         return text.range(of: "\\p{Han}", options: .regularExpression) == nil ? text : nil
     }
     /// Why a stop is closed: the server's reason, else our own "finish this stop first" line, which may name a stop.
+    /// A reason this page's reader cannot be shown gives way to our own line, so a closed stop never loses its reason.
     static func lockReason(_ node: PlayNode, in snapshot: PlaySnapshot, locale: Locale) -> String? {
-        if let sent = snapshot.route?.lockReasons[node.id] ?? node.lockReason { return shown(sent, locale: locale) }
+        if let sent = snapshot.route?.lockReasons[node.id] ?? node.lockReason {
+            if let text = shown(sent, locale: locale) { return text }
+            guard snapshot.isLocked(node) else { return nil }
+            let copy = CoreLoopCopy(locale: locale)
+            return node.weatherLocked == true ? copy.t("等待对应天气或时段触发", "Waiting for weather condition")
+                : copy.t("完成前置点位后解锁", "Complete prerequisite stop to unlock")
+        }
         return snapshot.lockReason(node)
     }
 }

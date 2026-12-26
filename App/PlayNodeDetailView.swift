@@ -232,8 +232,9 @@ struct PlayNodeDetailView: View {
                     CYPillButton("play.answer.refreshProgress", style: .secondary) { Task { await model.load(keepingReceipt: true) } }
                         .disabled(model.isLoading || model.isSubmitting)
                         .accessibilityIdentifier("play.answer.refreshProgress")
-                } else if !model.reader.supportsAnswerSubmission, availability != .completed, availability != .locked, availability != .sessionUnavailable {
-                    // This page only reads: every open task is done on the play page.
+                } else if !model.reader.supportsAnswerSubmission, availability != .completed, availability != .locked, availability != .sessionUnavailable,
+                          availability != .missingQuestion {
+                    // This page only reads: an open task is done on the play page. One without a question can't be done there either.
                     Text("play.answer.readOnly").foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 } else if availability.canAnswer {
                     CYPillButton(verbatim: reviewLocalized("review")) {

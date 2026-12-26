@@ -258,10 +258,17 @@ import SwiftUI
         guard let detail = model.coordinator.detail, detail.team.id == loadedTeamID else { return nil }
         return detail
     }
+    /// The server answered the read of the player's own team and refused it: not a failed read, so no retry.
+    private var refused: Bool {
+        loadedTeamID != nil && detail == nil
+            && Self.wasRefused(failure: model.coordinator.readFailure, refused: model.coordinator.readRefused)
+    }
+    static func wasRefused(failure: TeamReadFailureKind?, refused: Bool) -> Bool { refused || failure == .forbidden }
 
     var body: some View {
         List {
-            TeamNotice(coordinator: model.coordinator)
+            // Its line for a refused read is "try again later"; the state below says what happened.
+            if !refused { TeamNotice(coordinator: model.coordinator) }
             if !model.coordinator.authenticated {
                 OrientLobbySignedOutState(signIn: signInAction, actionID: "nativeR2.city.lobby.signIn")
                     .accessibilityIdentifier("nativeR2.city.lobby.signedOut")
@@ -272,6 +279,9 @@ import SwiftUI
                     CYSkeleton(variant: .card, label: "team.loading")
                         .listRowBackground(Color.clear)
                 }
+            } else if refused {
+                CYEmptyState(systemImage: "person.3", "g8jj.team.refused", tableName: G8JJ.table)
+                    .accessibilityIdentifier("nativeR2.city.lobby.refused").listRowBackground(Color.clear)
             } else if !model.coordinator.hasCurrentTeamsRead || myTeam != nil {
                 // The team list, or the player's own team, could not be read: that is not "no team".
                 CYEmptyState(systemImage: "exclamationmark.triangle", "mp.common.loadFailed",

@@ -531,15 +531,22 @@ import SwiftUI
         }
     }
 
+    /// Without a position: location is off when it is refused, was not asked for yet, or was stopped on the privacy page.
+    /// With permission and no reading yet (the run is opening, or the app was in the background) it is still being waited for.
+    static func waitingKey(access: CityOrientationLocationObserver.Access, held: Bool, revoked: Bool, signalLost: Bool, scans: Bool) -> String {
+        if access == .denied || (!held && (access != .granted || revoked)) {
+            return scans ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode"
+        }
+        return signalLost ? "nativeR2.city.lock.noSignal" : "nativeR2.city.lock.noFix"
+    }
+
     /// Display only: what the existing arrival rule would say about the last fix.
     private func lockKey(offer: PlayArrivalService.Kind?) -> String {
         switch offer {
         case .start?:
             guard let fix = location.freshFix, let distance else {
-                if location.access == .denied { return scanArrives ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
-                // Permission not asked yet, or this use stopped on the privacy page: nothing is being read.
-                if !location.isHeld { return "nativeR2.city.lock.locationOffNoCode" }
-                return location.signalLost ? "nativeR2.city.lock.noSignal" : "nativeR2.city.lock.noFix"
+                return Self.waitingKey(access: location.access, held: location.isHeld, revoked: location.revoked,
+                                       signalLost: location.signalLost, scans: scanArrives)
             }
             switch PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters) {
             case .pass: return "nativeR2.city.lock.pass"
@@ -803,15 +810,22 @@ import SwiftUI
 enum CityOrientationServerLine {
     static func isChinese(_ locale: Locale) -> Bool { locale.language.languageCode?.identifier == "zh" }
 
+    /// A sentence for people that fits this page. A code, a technical text and a long one are not shown.
+    static let longestReason = 80
+    private static func sentence(_ message: String?) -> String? {
+        guard let text = PlayerSafeMessage.display(message), text.count <= longestReason else { return nil }
+        return text
+    }
+
     /// Nil leaves the line to the caller (先完成「X」 / 前路未知).
     static func lockReason(_ node: PlayNode, in snapshot: PlaySnapshot, locale: Locale) -> String? {
-        let fromServer = snapshot.route?.lockReasons[node.id] ?? node.lockReason
-        return isChinese(locale) || fromServer == nil ? snapshot.lockReason(node) : nil
+        guard let fromServer = snapshot.route?.lockReasons[node.id] ?? node.lockReason else { return snapshot.lockReason(node) }
+        return isChinese(locale) ? sentence(fromServer) : nil
     }
 
     /// Nil shows the reason's own line (`playArrival.rejected.…`).
     static func rejection(_ rejection: PlayArrivalRejection, locale: Locale) -> String? {
-        if isChinese(locale) { return PlayerSafeMessage.display(rejection.message) }
+        if isChinese(locale) { return sentence(rejection.message) }
         if case .server(let code) = rejection.reason { return BackendErrorCatalog.sentence(code: code, language: .en) }
         return nil
     }
