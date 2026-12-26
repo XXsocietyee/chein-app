@@ -26,6 +26,8 @@ struct JourneySettleLivePage: View {
     /// The server said 这一局还没结束: a read again that is on its way, or that fails, keeps the page.
     @State private var unfinished = false
     @State private var step: Step = .normal
+    /// The steps gone through, for the way back.
+    @State private var trail: [Step] = []
     @State private var thanksShown = false
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
@@ -113,7 +115,7 @@ struct JourneySettleLivePage: View {
     private var signInShown: Bool { run?.l05SignInShown ?? false }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "结算", en: "Results")) {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Results"), stepBack: inSteps ? { goBack() } : nil) {
             if case .ready(let content) = live {
                 ScrollView {
                     readyBody(content)
@@ -127,6 +129,9 @@ struct JourneySettleLivePage: View {
                     .modifier(L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() })
             }
         }
+        // Back is one step back inside 结算 (the rating draft stays), as in the mini-program; from the summary it leaves.
+        .navigationBarBackButtonHidden(inSteps)
+        .cheinSystemSwipeBack(inSteps ? false : nil)
         .overlay {
             if thanksShown {
                 L05RptThanks { go(.share) }
@@ -184,6 +189,7 @@ struct JourneySettleLivePage: View {
         openedEpoch = epoch
         clearDraft()
         step = start
+        trail = []
         #if DEBUG
         // `journey-settle@live-rate-failed` (CheinHost only): the kept draft the note speaks of, as the HTML state shows.
         if start == .rate {
@@ -250,9 +256,23 @@ struct JourneySettleLivePage: View {
         reviewFocused = false
     }
 
+    /// On 排行榜, 评价 or 分享 of a run that is shown; every other state keeps the plain back.
+    private var inSteps: Bool {
+        guard case .ready = live else { return false }
+        return step != .normal
+    }
+
+    private func goBack() {
+        reviewFocused = false
+        thanksShown = false
+        step = trail.popLast() ?? .normal
+    }
+
     private func go(_ next: Step) {
         reviewFocused = false
         thanksShown = false
+        // A rating the server took is done: the way back passes over its form.
+        if step != next && !(step == .rate && rate == .thanks) { trail.append(step) }
         step = next
         if next == .rank { run?.l05LoadRank() }
     }

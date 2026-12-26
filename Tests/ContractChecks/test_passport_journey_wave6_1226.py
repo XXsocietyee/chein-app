@@ -112,6 +112,14 @@ class ParityTests(unittest.TestCase):
     def test_a_finished_run_without_a_place_still_opens_the_board(self):
         self.assertIn('JourneyReportLiveMapping.rank(report.rank) ?? noPlace', code(L05 + 'JourneyReport.swift'))
 
+    def test_back_in_settle_goes_one_step_back(self):
+        page = code(L05 + 'JourneySettleLive.swift')
+        self.assertIn('stepBack: inSteps ? { goBack() } : nil', page)
+        self.assertIn('.navigationBarBackButtonHidden(inSteps)', page)
+        self.assertIn('.cheinSystemSwipeBack(inSteps ? false : nil)', page)
+        self.assertIn('step = trail.popLast() ?? .normal', page)
+        self.assertIn('if let stepBack {', code(L05 + 'Chrome.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
