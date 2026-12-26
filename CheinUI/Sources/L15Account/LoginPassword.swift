@@ -169,8 +169,9 @@ public struct L15LoginPasswordForm: View {
         }
         .scrollDismissesKeyboard(.interactively)
         // proto 10-login-password: after 获取验证码 the page toasts 验证码已发送 and puts the cursor in the code field.
+        // Only a send the server confirmed: a send that failed on the network has no error under the code field.
         .onChange(of: sending) { was, now in
-            guard was, !now, codeError == nil else { return }
+            guard was, !now, codeSent, codeError == nil else { return }
             hub.say(LoginPasswordCopy.codeSent)
             codeFocus = true
         }
