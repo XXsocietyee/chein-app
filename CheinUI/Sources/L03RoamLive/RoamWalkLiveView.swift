@@ -470,10 +470,10 @@ struct L03WalkLivePage: View {
             L03Banner(text: L03WalkText.consentFailed.text(lang), symbol: "hand.raised", tone: .warning)
         } else if notice == .locationOff {
             L03Banner(text: L03Text.turnOnBlocks.text(lang), symbol: "location.slash", tone: .warning,
-                      actionTitle: L03Text.goTurnOn.text(lang), action: openLocationSettings)
+                      actionTitle: L03Text.goTurnOn.text(lang), action: { openLocationSettings() })
         } else if notice == .locationQuality {
             L03Banner(text: L03WalkText.locationMsg.text(lang), symbol: "location.slash", tone: .warning,
-                      actionTitle: L03CaptureCopy.openSettings.text(lang), action: openLocationSettings)
+                      actionTitle: L03CaptureCopy.openSettings.text(lang), action: { openLocationSettings() })
         }
         if snap.presenceOn && snap.presenceError {
             L03Banner(text: L03WalkText.presenceFailed.text(lang), symbol: "person.2.slash", tone: .info)
