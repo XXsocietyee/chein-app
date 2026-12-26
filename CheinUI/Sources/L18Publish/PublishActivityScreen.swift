@@ -1076,6 +1076,8 @@ struct PublishActivityScreen: View {
                     }
                     if !isEdit {
                         CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
+                            // A new event: a lost answer of the one just published is not this form's.
+                            answer = .refused
                             apply("normal")
                         }
                     }
