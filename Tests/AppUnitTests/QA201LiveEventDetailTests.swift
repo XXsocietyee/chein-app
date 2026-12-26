@@ -239,7 +239,7 @@ import L11Checkout
         XCTAssertEqual(L11CheckoutLive.officialFailure(URLError(.timedOut)), .failed)
         let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"clubId":3,"message":"加入后查看"}"#),
                                                signedIn: false, merchant: false, now: now, locale: zh)
-        XCTAssertEqual(gate, .clubOnly(message: "加入后查看"))
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: "3"))
         XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: false), signedIn: false, merchant: false, now: now, locale: zh),
                        .cancelled)
     }
@@ -626,5 +626,27 @@ import L11Checkout
         XCTAssertEqual(english, "Sat, Dec 12, 19:30 – 22:00")
         let dayOnly = L11CheckoutLive.dateRange("2026-12-12", nil, .event, locale: zh, phone: newYork, market: "US")
         XCTAssertEqual(dayOnly, "12月12日 周六")
+    }
+
+    /// u3-allin 1226: the sign-up sheet shows a refusal's sentence only as a short Chinese one; the English page only
+    /// a sentence the app translates, else its own line.
+    func testSignUpSheetServerLineFollowsTheSentenceRule() {
+        let zhCopy = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
+        let enCopy = CoreLoopCopy(locale: Locale(identifier: "en"))
+        XCTAssertEqual(RegistrationSheetView.serverLine("名额已满", zhCopy), "名额已满")
+        XCTAssertNil(RegistrationSheetView.serverLine("名额已满", enCopy))
+        XCTAssertEqual(RegistrationSheetView.serverLine("场次已开始，不可取消报名", enCopy),
+                       "The session has started; registration can no longer be canceled")
+        XCTAssertNil(RegistrationSheetView.serverLine("java.lang.NullPointerException", zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine("系统 Error 500", zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine(String(repeating: "满", count: 81), zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine("  ", zhCopy))
+    }
+
+    /// u3-allin 1226: a gate without a club id keeps none, so the page offers 看看其他活动 instead of 查看俱乐部.
+    func testGateWithoutClubIDOpensNoClub() throws {
+        let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"message":"加入后查看"}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: nil))
     }
 }

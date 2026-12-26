@@ -64,3 +64,23 @@ import CheinRoute
     #expect(L11LiveCover.remote("https://x.example/a.jpg") != nil)
     #expect(L11LiveCover.remote(nil) == nil)
 }
+
+/// u3-allin 1226: a server sentence reaches only the Chinese page, and only when it is a short Chinese sentence.
+@Test func serverSentenceIsShownOnlyWhenItIsShortChinese() {
+    #expect(L11ServerSentence.shown("加入俱乐部后可查看", .zh, zh: "本地", en: "Local") == "加入俱乐部后可查看")
+    #expect(L11ServerSentence.shown("加入俱乐部后可查看", .en, zh: "本地", en: "Local") == "Local")
+    #expect(L11ServerSentence.shown("Club members only", .zh, zh: "本地", en: "Local") == "本地")
+    #expect(L11ServerSentence.shown("NullPointerException 空指针", .zh, zh: "本地", en: "Local") == "本地")
+    #expect(L11ServerSentence.shown("系统 error", .zh, zh: "本地", en: "Local") == "本地")
+    #expect(L11ServerSentence.shown(String(repeating: "长", count: 81), .zh, zh: "本地", en: "Local") == "本地")
+    #expect(L11ServerSentence.shown(String(repeating: "长", count: 80), .zh, zh: "本地", en: "Local") == String(repeating: "长", count: 80))
+    #expect(L11ServerSentence.shown("   ", .zh, zh: "本地", en: "Local") == "本地")
+    #expect(L11ServerSentence.shown(nil, .zh, zh: "本地", en: "Local") == "本地")
+}
+
+/// u3-allin 1226: the gate keeps the club the server names, so 查看俱乐部 can open it.
+@Test func gateCarriesTheClubID() {
+    let gate = L11LiveRead<L11LiveActivity>.clubOnly(message: nil, clubID: "3")
+    #expect(gate != .clubOnly(message: nil))
+    #expect(L11LivePhase<L11LiveActivity>.read(gate).stateWord == "gate")
+}

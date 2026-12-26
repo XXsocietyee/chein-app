@@ -320,17 +320,33 @@ struct L11LiveDetailPage: View {
                 action: browse
             )
         case "cancelled":
+            // u3-allin 1226: the server sends no body, so the page has nothing else to offer; 看看其他活动 leads on.
             L11Status(
                 systemImage: "xmark.circle",
                 title: t("主办方已取消", "Canceled by the organizer"),
-                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
+                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "gate":
-            L11Status(
-                systemImage: "lock.fill",
-                title: t("俱乐部成员活动", "Members-only event"),
-                detail: gateMessage ?? t("加入俱乐部后查看", "Join the club to see it")
-            )
+            // HTML zzz-r2-1219f.js :87: 查看俱乐部 opens the club; without its id, 看看其他活动.
+            if let club = gateClub {
+                L11Status(
+                    systemImage: "lock.fill",
+                    title: t("俱乐部成员活动", "Members-only event"),
+                    detail: gateDetail,
+                    actionTitle: t("查看俱乐部", "View club"),
+                    action: { go(L11Dest("club-detail", params: ["id": club])) }
+                )
+            } else {
+                L11Status(
+                    systemImage: "lock.fill",
+                    title: t("俱乐部成员活动", "Members-only event"),
+                    detail: gateDetail,
+                    actionTitle: browseTitle,
+                    action: browse
+                )
+            }
         default:
             if case .read(.loaded(let value)) = official, isOfficial {
                 let signup = officialSignup
@@ -345,9 +361,16 @@ struct L11LiveDetailPage: View {
         }
     }
 
-    private var gateMessage: String? {
-        if case .read(.clubOnly(let message)) = activity, let message, !message.isEmpty { return message }
-        return nil
+    /// The server's gate sentence on the Chinese page (`L11ServerSentence`), else our own line.
+    private var gateDetail: String {
+        var server: String?
+        if case .read(.clubOnly(let message, _)) = activity { server = message }
+        return L11ServerSentence.shown(server, lang, zh: "加入俱乐部后查看", en: "Join the club to see it")
+    }
+
+    private var gateClub: String? {
+        guard case .read(.clubOnly(_, let club)) = activity else { return nil }
+        return L11LiveIDs.valid(club)
     }
 
     // MARK: dock
@@ -373,6 +396,12 @@ struct L11LiveDetailPage: View {
     private var signUpTitle: String {
         guard case .read(.loaded(let value)) = activity else { return t("报名", "Sign up") }
         return L11LiveSignUpTitle.text(value.tickets).text(lang)
+    }
+
+    /// QA-508: nobody has paid for a free event, so its button names no refund, like the form it opens.
+    private var hostCancelTitle: String {
+        if case .read(.loaded(let value)) = activity, value.isFree { return t("取消活动", "Cancel event") }
+        return t("取消活动并退款", "Cancel event and refund")
     }
 
     @ViewBuilder
@@ -408,7 +437,7 @@ struct L11LiveDetailPage: View {
             // The form has its own button.
             if !cancelOpen {
                 L11Dock {
-                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                    L11Pill(title: hostCancelTitle, kind: .destructive, haptic: .light) { cancelOpen = true }
                         .accessibilityIdentifier("activity.hostCancel.footer")
                 }
             }
@@ -508,6 +537,8 @@ struct L11LiveActivityBody: View {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
                             .frame(width: 40, height: 40)
+                            // The row reads the name; the letter is decoration.
+                            .accessibilityHidden(true)
                     }
                 }
             }

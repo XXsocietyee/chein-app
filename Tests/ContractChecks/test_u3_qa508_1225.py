@@ -26,6 +26,13 @@ class HostCancelForm(unittest.TestCase):
         self.assertNotIn("退款", free)
         self.assertNotIn("refund", free.lower())
 
+    def test_the_button_of_a_free_event_names_no_refund(self):
+        page = read("L11LiveDetail.swift")
+        self.assertIn("L11Pill(title: hostCancelTitle, kind: .destructive", page)
+        title = page.split("private var hostCancelTitle: String {")[1].split("    }\n")[0]
+        self.assertIn('value.isFree { return t("取消活动", "Cancel event") }', title)
+        self.assertIn('return t("取消活动并退款", "Cancel event and refund")', title)
+
 
 if __name__ == "__main__":
     unittest.main()
