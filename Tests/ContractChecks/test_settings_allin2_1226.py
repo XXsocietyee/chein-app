@@ -88,5 +88,45 @@ class UsageSwitch(unittest.TestCase):
         self.assertIn("(held.source == .member && held.enabled) == on", lost)
 
 
+class LargestTextAndVoiceOver(unittest.TestCase):
+    def setUp(self):
+        self.privacy = read(L15 / "PrivacyScreen.swift")
+        self.settings = read(L15 / "SettingsScreen.swift")
+
+    def test_a_symbol_in_a_tile_of_fixed_size_stops_growing(self):
+        your_data = read(L15 / "PrivacyYourData.swift")
+        for text in (self.privacy, your_data):
+            for part in text.split("Image(systemName: ")[1:]:
+                head = part[:part.find("Image(systemName: ")] if "Image(systemName: " in part else part
+                tile = head.find(".frame(width: AccountMetrics.tile")
+                if 0 <= tile < 400:
+                    self.assertIn(".cheinBarText()", head[:tile])
+
+    def test_rows_stack_at_accessibility_sizes(self):
+        self.assertIn("AccountRowLayout.line(typeSize", func_body(read(L15 / "PrivacyYourData.swift"), "private var usageRow: some View"))
+        media = func_body(self.privacy, "private func mediaRow(")
+        self.assertLess(media.index("AccountRowLayout.line(typeSize, spacing: 4)"), media.index("Text(hub.text(item.line))"))
+        person = func_body(read(L15 / "AddressScreens.swift"), "private func row(_ person: AccountAddress)")
+        self.assertLess(person.index("AccountRowLayout.line(typeSize, spacing: 14)"), person.index("rowActions(person)"))
+        self.assertIn("AccountRowLayout.line(typeSize", func_body(self.settings, "private func record(_ row: GovRecord)"))
+        form = func_body(self.settings, "private func appealForm(")
+        self.assertIn("AccountRowLayout.line(typeSize", form)
+        self.assertNotIn("HStack(", form)
+
+    def test_voiceover_names_each_row(self):
+        small = func_body(self.privacy, "private func small(")
+        self.assertIn('C("\\(title.zh)，\\(item.line.zh)", "\\(title.en), \\(item.line.en)")', small)
+        self.assertIn(".accessibilityLabel(Text(hub.text(spoken)))", small)
+        cell = func_body(self.privacy, "struct AccountDetailCell: View")
+        chevron = cell[cell.index('Image(systemName: "chevron.right")'):]
+        self.assertIn(".accessibilityHidden(true)", chevron)
+        # The agreement is one box for VoiceOver, with its state; the two documents stay links of their own.
+        consent = func_body(self.privacy, "private var consentBody: some View")
+        words = consent[consent.index("Button(action: toggleAgreement)"):consent.index('["type": "service"]')]
+        self.assertIn(".accessibilityHidden(true)", words)
+        self.assertIn(".accessibilityAddTraits(agreed ? .isSelected : [])", consent)
+        self.assertEqual(func_body(self.settings, "private struct PrivacyLocationSheet: View").count(".accessibilityAddTraits(.isHeader)"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

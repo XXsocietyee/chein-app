@@ -194,6 +194,7 @@ struct PrivacyYourDataGroup: View {
         AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
             Image(systemName: "chart.bar")
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(Color.white)
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))

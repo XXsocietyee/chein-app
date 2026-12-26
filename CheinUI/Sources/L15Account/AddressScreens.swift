@@ -3,6 +3,7 @@ import CheinRoute
 import SwiftUI
 
 struct AddressListScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let state: String
     let params: [String: String]
@@ -157,7 +158,8 @@ struct AddressListScreen: View {
     }
 
     private func row(_ person: AccountAddress) -> some View {
-        HStack(spacing: 14) {
+        // At accessibility sizes 编辑 and 删除 stand under the name; beside it the name had two characters per line.
+        AccountRowLayout.line(typeSize, spacing: 14).callAsFunction {
             Button {
                 // Live, a row that is not being chosen opens 编辑: the tint alone did nothing.
                 if L15ALive.data != nil, !choosing {
@@ -200,34 +202,7 @@ struct AddressListScreen: View {
             .buttonStyle(LanePressStyle())
             // The picked row is more than its tint for VoiceOver.
             .accessibilityAddTraits(picked == person.id ? .isSelected : [])
-            Button {
-                hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
-            } label: {
-                // `.r5-ed`: plain 500 15 pt accent text, 44 pt hit.
-                Text(hub.text(C("编辑", "Edit")))
-                    .font(.chein(.subhead, weight: .medium))
-                    .foregroundStyle(CheinPaper.accent)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, AccountMetrics.stackGap)
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(LanePressStyle())
-            .accessibilityLabel(Text("\(hub.text(C("编辑", "Edit"))) \(person.name)"))
-            Button {
-                delete(person)
-            } label: {
-                // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
-                Image(systemName: "xmark")
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(LanePressStyle())
-            .accessibilityLabel(Text(hub.text(deleteName(person.name))))
+            HStack(spacing: 14) { rowActions(person) }
         }
         // `.r5a .member-row`: 64 pt rows, 14 / 18 padding.
         .padding(.vertical, AccountMetrics.hair)
@@ -236,6 +211,37 @@ struct AddressListScreen: View {
         .padding(.trailing, AccountMetrics.tight)
         .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
+    }
+
+    @ViewBuilder private func rowActions(_ person: AccountAddress) -> some View {
+        Button {
+            hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
+        } label: {
+            // `.r5-ed`: plain 500 15 pt accent text, 44 pt hit.
+            Text(hub.text(C("编辑", "Edit")))
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(CheinPaper.accent)
+                .fixedSize(horizontal: true, vertical: true)
+                .padding(.horizontal, AccountMetrics.stackGap)
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityLabel(Text("\(hub.text(C("编辑", "Edit"))) \(person.name)"))
+        Button {
+            delete(person)
+        } label: {
+            // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
+            Image(systemName: "xmark")
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityLabel(Text(hub.text(deleteName(person.name))))
     }
 
     /// 报名页 ?mode=participant (and the older pick=1 link) hands the row back and closes.

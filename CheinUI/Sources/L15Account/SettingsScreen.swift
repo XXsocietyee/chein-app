@@ -884,6 +884,7 @@ private struct GovRecord: Identifiable {
 }
 
 private struct GovernanceSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
     @State private var mode: String
@@ -1012,12 +1013,13 @@ private struct GovernanceSheet: View {
 
     private func record(_ row: GovRecord) -> some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-            HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
+            // At accessibility sizes the status stands under the type, and 取消 over 提交 (`appealForm`).
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight, alignment: .firstTextBaseline).callAsFunction {
                 Text(hub.text(row.type))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: AccountMetrics.tight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(hub.text(row.label))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(toneColor(row.tone))
@@ -1026,6 +1028,7 @@ private struct GovernanceSheet: View {
                     .padding(.vertical, 4)
                     .background(toneColor(row.tone).opacity(0.14), in: Capsule())
             }
+            .accessibilityElement(children: .combine)
             Text(hub.text(row.meta))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -1061,7 +1064,7 @@ private struct GovernanceSheet: View {
                 .padding(CheinRadius.s + 2)
                 .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
                 .disabled(appealing == id)
-            HStack(spacing: AccountMetrics.tight) {
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 Button {
                     reasons[id] = nil
                 } label: {
@@ -1175,6 +1178,8 @@ private struct PrivacyLocationSheet: View {
                 Text(hub.text(C("更多隐私设置", "More privacy settings")))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, CheinSpace.side)
                 sheetButton(C("城市定位与更多隐私设置", "City location & more privacy settings"), id: "more") {
                     dismiss()
@@ -1185,6 +1190,8 @@ private struct PrivacyLocationSheet: View {
                         Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
@@ -1208,6 +1215,8 @@ private struct PrivacyLocationSheet: View {
                         Text(hub.text(C("漫游定位", "Roam location")))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         Text(hub.text(C("撤回后停止记录轨迹", "Withdrawing stops recording your track")))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textTertiary)
@@ -1252,6 +1261,8 @@ private struct PrivacyLocationSheet: View {
                     AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
                 }
             }
+            // Room at the ends of the capsule for a title of several lines.
+            .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(CheinColor.secondaryFill, in: Capsule())
         }
