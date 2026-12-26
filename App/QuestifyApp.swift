@@ -1,6 +1,7 @@
 import CheinApp
 import CheinRoute
 import CheinDesign
+import L02Discover
 import L15Account
 import SwiftUI
 
@@ -47,6 +48,9 @@ struct QuestifyApp: App {
                 #endif
             }
             .onAppear { ColdStartSignpost.end() }
+            // Opens the start gate. Without it every `ColdStartAfterFirstFrame.waitUntilOpen()` waits for ever (QA-567): the
+            // blocked list, the US age question, location sharing, Live Activity observation.
+            .modifier(ColdStartDeferredLaunch())
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
@@ -160,6 +164,10 @@ final class AppSessionContainer: ObservableObject {
         }
         #endif
         session=(composition ?? RegionalLaunchConfiguration.composition).makeSession()
+        #if os(iOS)
+        // Sign-out / account switch: the account before leaves no notification and no badge count behind (privacy).
+        if composition == nil { session?.deliveredNotificationsClear = { await U3PushLocalClear.run() } }
+        #endif
     }
 }
 
