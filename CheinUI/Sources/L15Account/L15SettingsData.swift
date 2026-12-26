@@ -120,6 +120,7 @@ public enum L15SettingsMarketingWrite: Sendable, Equatable {
 public enum L15SettingsRoamConsent: Sendable, Equatable {
     case unknown
     case agreed
+    /// The server holds no current agreement: withdrawn, or never given (its answer does not tell which).
     case withdrawn
 }
 
@@ -132,14 +133,17 @@ public struct L15SettingsPrivacy: Sendable, Equatable {
     /// True when there was a value to read and the read failed (network, server); false when there was nothing to read.
     public let homeCityReadFailed: Bool
     public let nearbyReadFailed: Bool
+    /// True while a roam on this phone holds the location now.
+    public let roamCollecting: Bool
 
     public init(homeCity: Bool?, nearby: Bool?, roam: L15SettingsRoamConsent,
-                homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false) {
+                homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false, roamCollecting: Bool = false) {
         self.homeCity = homeCity
         self.nearby = nearby
         self.roam = roam
         self.homeCityReadFailed = homeCityReadFailed
         self.nearbyReadFailed = nearbyReadFailed
+        self.roamCollecting = roamCollecting
     }
 }
 
@@ -323,6 +327,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// 撤回漫游定位授权; true when the server confirmed and tracking stopped.
     func privacyWithdrawRoam() async -> Bool
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage>
+    /// False when this account can't read its uploaded media at all; the page leaves the list out.
+    var privacyMediaOffered: Bool { get }
 
     // 账号注销
     func deregisterStatus() async -> L15SettingsDeregisterStage
@@ -359,6 +365,7 @@ public struct L15SettingsPassport: Sendable, Equatable {
 }
 
 public extension L15SettingsData {
+    var privacyMediaOffered: Bool { true }
     func deregisterClosed() {}
     func settingsHelpAvailable(_ route: String) -> Bool { true }
     func settingsMerchantEntry() -> L15SettingsMerchantEntry { .become }

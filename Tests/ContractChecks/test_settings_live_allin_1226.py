@@ -1,0 +1,86 @@
+"""The settings and privacy pages with live data (ui-1 all-in 11, 12-26): each test pins one repaired fault."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+L15 = ROOT / "CheinUI/Sources/L15Account"
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def func_body(text, header):
+    """The source of one function, by brace counting from `header`."""
+    start = text.index(header)
+    depth = 0
+    for index in range(text.index("{", start), len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if text[index] == "}" and depth == 0:
+            return text[start:index + 1]
+    raise AssertionError(f"no end for {header}")
+
+
+class PrivacyPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "PrivacyScreen.swift")
+        self.live = read(ROOT / "App/CheinDataL15SettingsLive.swift")
+
+    def test_a_media_list_that_did_not_load_never_says_a_save_failed(self):
+        self.assertNotIn("privacyMedia(", func_body(self.page, "fileprivate func loadLive() async"))
+        media = func_body(self.page, "fileprivate func loadLiveMedia(")
+        self.assertRegex(media, r"case \.failed:\s*liveMedia = \[\]\s*liveCursor = nil\s*liveMediaState = \.failed")
+        self.assertNotIn("phase =", media)
+        self.assertIn('case .failed: return "media-error"', func_body(self.page, "fileprivate var mediaPhase: String"))
+        retry = self.page[self.page.index('} else if mediaPhase == "media-error" {'):]
+        self.assertLess(retry.index("reloadLiveMedia()"), retry.index('afterSettle("media")'))
+
+    def test_no_media_list_where_the_account_has_no_reader(self):
+        self.assertIn("var showsMedia: Bool { L15SettingsSource.data?.privacyMediaOffered ?? true }", self.page)
+        self.assertIn("return reader.isSignedIn && reader.isAvailable", func_body(self.live, "var privacyMediaOffered: Bool"))
+
+    def test_the_check_answers_only_for_the_row_the_server_sent(self):
+        body = func_body(self.page, "fileprivate func checkLiveStatus(")
+        self.assertIn("guard let fresh else {", body)
+        self.assertNotIn("MediaItem(live: current)", body)
+
+    def test_the_agreement_step_does_not_cancel_its_own_read(self):
+        step = self.page[self.page.index('guard phase == "submitting" else { return }'):self.page.index("// proto privacy bind")]
+        self.assertIn("Task { @MainActor in await loadLive() }", step)
+
+    def test_withdrawn_is_said_only_after_a_withdrawal_here(self):
+        self.assertIn("private var roamNeverAgreed: Bool { livePrivacy?.roam == .withdrawn }", self.page)
+        line = func_body(self.page, "private var roamLine: CheinCopy?")
+        self.assertRegex(line, r'if hub\.roamWithdrawn, !roamNeverAgreed \{\s*return C\("已撤回，本机不再采集漫游位置"')
+        self.assertIn("guard livePrivacy?.roamCollecting == true else { return nil }", line)
+        self.assertIn("ledger.activePurposes.contains(.roam)", func_body(self.live, "func privacySettings() async"))
+
+    def test_an_unread_switch_shows_no_position(self):
+        self.assertEqual(self.page.count("reading: livePrivacyUnread, locked: saving"), 2)
+        row = read(L15 / "AccountSupport.swift")
+        row = row[row.index("struct AccountToggleRow"):row.index("struct AccountShareSheet")]
+        self.assertRegex(row, r"if reading \{\s*AccountSpinner\([^\n]*\n\s*\} else \{\s*CheinSwitch\(")
+        self.assertIn("guard next != isOn, !reading, !locked, !saving else { return }", row)
+
+    def test_an_older_read_never_puts_an_old_value_back(self):
+        load = func_body(self.page, "fileprivate func loadLive() async")
+        self.assertLess(load.index("guard before == writes"), load.index("hub.homeCity ="))
+        for save in ("func saveHomeCity(", "func saveNearbyOff("):
+            self.assertIn("writes += 1", func_body(self.page, save))
+        model = func_body(read(L15 / "PrivacyYourData.swift"), "func load(state: String) async")
+        self.assertLess(model.index("if !saving, before == changes {"), model.index("usage = u"))
+        usage = func_body(read(ROOT / "App/CheinDataPrivacyYourDataLive.swift"), "func privacyUsage() async")
+        self.assertLess(usage.index("guard gate.memberChoice(account) == before else {"), usage.index("gate.recordServer("))
+
+    def test_a_lost_answer_does_not_block_the_next_withdrawal(self):
+        settle = func_body(self.live, "private func settleLocationWrite(")
+        self.assertEqual(re.findall(r"event: \.(\w+)", settle), ["revoke", "agree"])
+        for name, subject, write in (("func privacySetHomeCity(", ".homeCityLocation", "recordHomeCityLocationRevoke()"),
+                                     ("func privacyWithdrawRoam(", ".roamLocation", "revokeRoam(")):
+            body = func_body(self.live, name)
+            self.assertLess(body.index(f"await settleLocationWrite({subject})"), body.index(write))
+
+
+if __name__ == "__main__":
+    unittest.main()

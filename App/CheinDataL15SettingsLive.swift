@@ -326,11 +326,13 @@ import UIKit
             && ((try? session.roamExperienceReader.history())?.compactMap(\.serverSessionID).last).map { $0 > 0 } == true
         return L15SettingsPrivacy(homeCity: homeCity, nearby: nearby, roam: roam,
                                   homeCityReadFailed: homeCityReadFailed,
-                                  nearbyReadFailed: nearby == nil && hasRoamSession)
+                                  nearbyReadFailed: nearby == nil && hasRoamSession,
+                                  roamCollecting: SessionBackgroundLocationTracker.shared.ledger.activePurposes.contains(.roam))
     }
 
     func privacySetHomeCity(_ on: Bool) async -> Bool? {
         guard let coordinator = session.accountComplianceCoordinator else { return nil }
+        await settleLocationWrite(.homeCityLocation)
         do {
             if on {
                 _ = try await coordinator.recordHomeCityLocationAgree()
@@ -343,6 +345,16 @@ import UIKit
         }
     }
 
+    /// A location write whose answer was lost stays in the compliance journal, and the journal refuses every later 撤回 of
+    /// the same kind: the switch could not be turned off any more. The server's latest record tells which of the two it
+    /// was, so read it once and close the entry. Nothing is written here; if neither fits, the entry stays.
+    private func settleLocationWrite(_ subject: ComplianceSubject) async {
+        guard let (service, scope) = session.complianceSignupContext(),
+              let pending = try? service.unresolved(subject.operation, session: scope), pending.operation == subject.operation else { return }
+        if (try? await service.reconcileConsent(subject, event: .revoke, session: scope)) != nil { return }
+        _ = try? await service.reconcileConsent(subject, event: .agree, session: scope)
+    }
+
     func privacyDisableNearby() async -> Bool {
         let outcome: RoamPresenceDisableOutcome = await session.disableRoamPresenceVisibility()
         return outcome == .disabled
@@ -350,8 +362,14 @@ import UIKit
 
     func privacyWithdrawRoam() async -> Bool {
         guard let coordinator = session.accountComplianceCoordinator else { return false }
+        await settleLocationWrite(.roamLocation)
         await coordinator.revokeRoam(explicitlyConfirmed: true)
         return coordinator.state.roamCleanup == .complete
+    }
+
+    var privacyMediaOffered: Bool {
+        let reader = session.ownMediaReader
+        return reader.isSignedIn && reader.isAvailable
     }
 
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage> {

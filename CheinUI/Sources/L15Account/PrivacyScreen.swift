@@ -79,6 +79,13 @@ struct PrivacyScreen: View {
     @StateObject private var yourData = PrivacyYourDataModel()
     @State private var liveMedia: [L15SettingsMedia]?
     @State private var liveCursor: String?
+    /// Live: what the media read answered. Kept apart from `phase`, so a list that did not load never says 保存失败 and a
+    /// location error does not hide it.
+    @State private var liveMediaState: PrivacyMediaState = .loading
+    /// Live: one write per switch at a time, and a count of them, so a read that began earlier never puts an old value back.
+    @State private var savingHomeCity = false
+    @State private var savingNearby = false
+    @State private var writes = 0
 
     init(state: String) {
         self.state = state
@@ -156,7 +163,8 @@ struct PrivacyScreen: View {
                     return
                 }
                 hub.say(C("已同意，可以正常使用了", "Agreed. You can use it now"))
-                await loadLive()
+                // Its own task: the read changes `phase`, which ends this one before the media list is read.
+                Task { @MainActor in await loadLive() }
                 return
             }
             // proto privacy bind: 同意并继续 resolves after 1.1 s.
@@ -278,14 +286,14 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 1) {
                 if showsHomeCitySwitch {
-                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, save: homeCitySave)
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, reading: livePrivacyUnread, locked: savingHomeCity, save: homeCitySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), save: nearbySave)
+                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
@@ -310,20 +318,28 @@ struct PrivacyScreen: View {
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
                 .padding(.top, -CheinSpace.cardGap)
             PrivacyYourDataGroup(model: yourData, state: phase)
-            AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
-                .padding(.vertical, -CheinSpace.cardGap)
-            if phase == "media-error" {
+            if showsMedia {
+                AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
+                    .padding(.vertical, -CheinSpace.cardGap)
+            }
+            if !showsMedia {
+                EmptyView()
+            } else if mediaPhase == "media-error" {
                 AccountBanner(
                     tone: .failure,
                     text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
                     actionTitle: C("刷新", "Refresh"),
                     busy: busyID == "media"
                 ) {
+                    if L15SettingsSource.data != nil {
+                        reloadLiveMedia()
+                        return
+                    }
                     afterSettle("media") {
                         withAnimation(CheinMotion.pop) { phase = "normal" }
                     }
                 }
-            } else if phase == "media-denied" {
+            } else if mediaPhase == "media-denied" {
                 Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -331,7 +347,7 @@ struct PrivacyScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
                     .padding(CheinSpace.side)
-            } else if phase == "media-empty" {
+            } else if mediaPhase == "media-empty" {
                 AccountGroup {
                     Text(hub.text(C("暂无已上传媒体", "No media uploaded")))
                         .font(.chein(.footnote))
@@ -412,10 +428,12 @@ struct PrivacyScreen: View {
                     destructive: true
                 ) {
                     if let data = L15SettingsSource.data {
+                        guard busyID != "roam" else { return }
                         busyID = "roam"
                         Task { @MainActor in
                             let done: Bool = await data.privacyWithdrawRoam()
                             busyID = nil
+                            writes += 1
                             if done {
                                 withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
                                 hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
@@ -443,9 +461,8 @@ struct PrivacyScreen: View {
                     Text(hub.text(C("漫游定位", "Roam location")))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(hub.roamWithdrawn
-                        ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
-                        : C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
+                    Text(hub.text(roamLine
+                        ?? C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                         .lineSpacing(2)
@@ -453,7 +470,7 @@ struct PrivacyScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if hub.roamWithdrawn {
-                    Text(hub.text(C("已撤回", "Withdrawn")))
+                    Text(hub.text(roamNeverAgreed ? C("未同意", "Not agreed") : C("已撤回", "Withdrawn")))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -474,6 +491,19 @@ struct PrivacyScreen: View {
         }
         .buttonStyle(LanePressStyle())
     }
+
+    /// What this phone does now. The server's answer has one value for "withdrawn" and "never agreed", so 已撤回 stands only
+    /// for a withdrawal the server confirmed on this page; and a roam that is running is not "未在采集".
+    private var roamLine: CheinCopy? {
+        if hub.roamWithdrawn, !roamNeverAgreed {
+            return C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
+        }
+        guard livePrivacy?.roamCollecting == true else { return nil }
+        return C("漫游进行中，本机正在记录位置", "Roam in progress; this device is recording your location")
+    }
+
+    /// Live: the server holds no agreement, and nothing was withdrawn on this page.
+    private var roamNeverAgreed: Bool { livePrivacy?.roam == .withdrawn }
 
     private var media: [MediaItem] {
         if let liveMedia { return liveMedia.map(MediaItem.init(live:)) }
@@ -729,6 +759,11 @@ struct PrivacyScreen: View {
     }
 }
 
+/// The live answer for 我的待审媒体.
+enum PrivacyMediaState: Equatable {
+    case loading, rows, empty, failed
+}
+
 private struct MediaItem: Identifiable {
     enum Tone { case warning, failure, success, muted }
     let id: String
@@ -836,35 +871,75 @@ extension PrivacyScreen {
             liveMedia = []
             liveCursor = nil
         }
+        let before = writes
         let settings: L15SettingsPrivacy = await data.privacySettings()
+        guard !Task.isCancelled else { return }
+        // A switch that was saved while this read was on its way holds the newer value: read again.
+        guard before == writes, !savingHomeCity, !savingNearby else {
+            if livePrivacy != nil { return }
+            return await loadLive()
+        }
         livePrivacy = settings
         hub.homeCity = settings.homeCity ?? false
         hub.nearby = settings.nearby ?? false
         hub.roamWithdrawn = settings.roam == .withdrawn
-        let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
         withAnimation(CheinMotion.pop) {
-            switch page {
-            case .loaded(let value):
-                liveMedia = value.items
-                liveCursor = value.nextCursor
-                phase = value.items.isEmpty ? "media-empty" : "normal"
-            case .empty:
-                liveMedia = []
-                liveCursor = nil
-                phase = "media-empty"
-            case .loading:
-                phase = "normal"
-            case .failed:
-                liveMedia = []
-                liveCursor = nil
-                phase = "error"
-            }
+            phase = "normal"
             // A location setting that could not be read: its switch stays, disabled, and the page offers 重试.
             if settings.homeCityReadFailed || settings.nearbyReadFailed {
                 phase = "location-read-error"
             }
         }
+        await loadLiveMedia(data)
     }
+
+    /// 我的待审媒体. A failure is told in the media list itself, with 刷新; the switches above keep their own message.
+    fileprivate func loadLiveMedia(_ data: L15SettingsData) async {
+        guard data.privacyMediaOffered else { return }
+        let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.pop) {
+            switch page {
+            case .loaded(let value):
+                liveMedia = value.items
+                liveCursor = value.nextCursor
+                liveMediaState = value.items.isEmpty ? .empty : .rows
+            case .empty:
+                liveMedia = []
+                liveCursor = nil
+                liveMediaState = .empty
+            case .loading:
+                break
+            case .failed:
+                liveMedia = []
+                liveCursor = nil
+                liveMediaState = .failed
+            }
+        }
+    }
+
+    fileprivate func reloadLiveMedia() {
+        guard let data = L15SettingsSource.data, busyID == nil else { return }
+        busyID = "media"
+        hub.pulse(.light)
+        Task { @MainActor in
+            await loadLiveMedia(data)
+            if busyID == "media" { busyID = nil }
+        }
+    }
+
+    /// The state the media list draws: the live read's, or the review state of the page.
+    fileprivate var mediaPhase: String {
+        guard L15SettingsSource.data != nil else { return phase }
+        switch liveMediaState {
+        case .failed: return "media-error"
+        case .empty: return "media-empty"
+        case .loading, .rows: return "normal"
+        }
+    }
+
+    /// Where this account can't read its media at all (another market, no approval), no list and no error that never ends.
+    fileprivate var showsMedia: Bool { L15SettingsSource.data?.privacyMediaOffered ?? true }
 
     fileprivate func loadMoreLive() {
         guard let data = L15SettingsSource.data, let cursor = liveCursor, busyID == nil else { return }
@@ -893,21 +968,35 @@ extension PrivacyScreen {
         guard let data = L15SettingsSource.data, busyID == nil else { return }
         busyID = "status-\(id)"
         hub.pulse(.light)
+        let shown = liveMedia?.count ?? 0
         Task { @MainActor in
-            let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+            let fresh: L15SettingsMedia? = await Self.freshMedia(id, shown: shown) { cursor in await data.privacyMedia(before: cursor) }
             busyID = nil
-            guard case .loaded(let value) = page else {
+            // 当前状态 only from an answer that holds this row; an old value is not an answer.
+            guard let fresh else {
                 hub.say(C("查询失败，请重试", "Couldn’t check. Try again"), haptic: .warning)
                 return
             }
-            if let fresh = value.items.first(where: { $0.id == id }), var rows = liveMedia,
-               let index = rows.firstIndex(where: { $0.id == id }) {
+            if var rows = liveMedia, let index = rows.firstIndex(where: { $0.id == id }) {
                 rows[index] = fresh
                 withAnimation(CheinMotion.pop) { liveMedia = rows }
-                hub.say(MediaItem(live: fresh).statusToast)
-            } else if let current = liveMedia?.first(where: { $0.id == id }) {
-                hub.say(MediaItem(live: current).statusToast)
             }
+            hub.say(MediaItem(live: fresh).statusToast)
+        }
+    }
+
+    /// The row as the server has it now, read page by page as far as the page already shows rows (`shown`). Nil when a read
+    /// failed or the row is not there any more.
+    static func freshMedia(_ id: String, shown: Int,
+                           read: (String?) async -> CheinLoad<L15SettingsMediaPage>) async -> L15SettingsMedia? {
+        var cursor: String?
+        var seen = 0
+        while true {
+            guard case .loaded(let page) = await read(cursor) else { return nil }
+            if let row = page.items.first(where: { $0.id == id }) { return row }
+            seen += page.items.count
+            guard let next = page.nextCursor, next != cursor, !page.items.isEmpty, seen <= shown else { return nil }
+            cursor = next
         }
     }
 
@@ -932,6 +1021,9 @@ extension PrivacyScreen {
 
     /// Live: a switch takes no tap until the first `privacySettings()` read has ended (no receipt without a save), nor
     /// after its read failed (the page shows 重试 instead).
+    /// Live, before the first answer: no value is known, so the row shows a spinner in place of a switch position.
+    fileprivate var livePrivacyUnread: Bool { L15SettingsSource.data != nil && livePrivacy == nil }
+
     fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }
 
     fileprivate var homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }
@@ -948,8 +1040,11 @@ extension PrivacyScreen {
 
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
     @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
-        guard let data = L15SettingsSource.data else { return false }
+        guard let data = L15SettingsSource.data, !savingHomeCity else { return false }
+        savingHomeCity = true
         let confirmed: Bool? = await data.privacySetHomeCity(on)
+        savingHomeCity = false
+        writes += 1
         if let confirmed {
             // A refusal: the switch shows what the server holds and the page says the setting was not saved.
             withAnimation(CheinMotion.pop) {
@@ -967,8 +1062,11 @@ extension PrivacyScreen {
 
     /// True when the server turned sharing off; otherwise the switch goes back on and the page errors.
     @MainActor fileprivate func saveNearbyOff() async -> Bool {
-        guard let data = L15SettingsSource.data else { return false }
+        guard let data = L15SettingsSource.data, !savingNearby else { return false }
+        savingNearby = true
         let done: Bool = await data.privacyDisableNearby()
+        savingNearby = false
+        writes += 1
         if !done {
             withAnimation(CheinMotion.pop) {
                 hub.nearby = true
