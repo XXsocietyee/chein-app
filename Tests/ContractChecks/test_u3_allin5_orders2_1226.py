@@ -161,9 +161,14 @@ class SignupResultOpensNativeOrderTests(unittest.TestCase):
     def test_result_links_route_to_the_native_page(self):
         sheet = read('App/RegistrationSheetView.swift')
         self.assertEqual(sheet.count('CheinRoutedPage(id: "order-detail", params: ["id": String('), 2)
-        link = body(sheet, 'NavigationLink {\n                        // QA-557', '} label: {')
-        self.assertIn('CheinRoutedPage(id: "order-detail", params: ["id": String(result.registrationID)])', link)
-        self.assertIn('.environment(\\.cheinPushedPage, true)', link)
+        # allin11 signuplinks: 查看订单 is pushed from the sheet's state (so 返回 keeps the result); the push is the
+        # same native order-detail with the old page only as fallback.
+        link = body(sheet, '// QA-557: 查看订单 opens the native order-detail', '.accessibilityIdentifier("registration.result.viewOrder")')
+        self.assertIn('Button { ownPage = .order(result.registrationID) }', link)
+        page = body(sheet, 'case .order(let id):', '/// 选择票种')
+        self.assertIn('CheinRoutedPage(id: "order-detail", params: ["id": String(id)])', page)
+        self.assertIn('ProfileOrderDetailView(id: id, reader: orderReader)', page)
+        self.assertIn('.environment(\\.cheinPushedPage, true)', page)
         uncertain = body(sheet, '.navigationDestination(item: $uncertainOrderID) { id in', '.onChange(of: flow.identity)')
         self.assertIn('CheinRoutedPage(id: "order-detail"', uncertain)
 

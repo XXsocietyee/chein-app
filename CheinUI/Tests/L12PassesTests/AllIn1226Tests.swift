@@ -94,9 +94,37 @@ private func allIn1226Record(state: String, kind: String = "activity", verified:
         let done = L12Live.record(allIn1226Record(state: "completed"))
         #expect(done.tab == 3 && done.tone == .neutral && done.status == L12Copy.completed)
         let refunded = L12Live.record(allIn1226Record(state: "refunded"))
-        #expect(refunded.tab == 0 && refunded.tone == .neutral && refunded.status.zh == "已退款")
+        // u3-allin11: the order page's word for the same order (L13 退款成功), not a second one.
+        #expect(refunded.tab == 0 && refunded.tone == .neutral && refunded.status.zh == "退款成功")
         let odd = L12Live.record(allIn1226Record(state: "somethingNew"))
-        #expect(odd.tab == 0 && odd.status.zh == "状态确认中" && !odd.status.en.isEmpty)
+        // u3-allin11: the order page's unknown word (L13 状态待确认), never a done word.
+        #expect(odd.tab == 0 && odd.status.zh == "状态待确认" && !odd.status.en.isEmpty)
+    }
+
+    /// u3-allin11 orderwords: participation-list and participation-detail say the order page's word for every state
+    /// (MP mycanyu and the order pages share `summarizeOrderState`); the finer words keep their tab.
+    @Test func liveRecordWordsAreTheOrderWords() {
+        let words: [(String, String, String, Int)] = [
+            ("expired", "已过期", "Expired", 0),
+            ("cancelled", "已取消", "Canceled", 0),
+            ("activityCancelled", "活动已取消", "Event canceled", 0),
+            ("refundReview", "退款审核中", "Under review", 0),
+            ("refunding", "退款中", "Refunding", 0),
+            ("manualRefund", "人工售后", "Human after-sales support", 0),
+            ("nonRefundable", "不可退款", "Non-refundable", 0),
+            ("passEnded", "已结束", "Ended", 3),
+            ("playStarted", "进行中", "In progress", 2),
+            ("pendingPayment", "待支付", "Awaiting payment", 0),
+            ("unknown", "状态待确认", "Status pending", 0)
+        ]
+        for (code, zh, en, tab) in words {
+            let row = L12Live.record(allIn1226Record(state: code))
+            #expect(row.status.zh == zh)
+            #expect(row.status.en == en)
+            #expect(row.tab == tab)
+        }
+        let done: Set<String> = ["已完成", "退款成功", "已结束", "已取消", "已过期"]
+        #expect(!done.contains(L12Live.record(allIn1226Record(state: "somethingNew")).status.zh))
     }
 
     /// participation-detail: the ticket line, the kind word and the opened source come from the live record, never a sample.

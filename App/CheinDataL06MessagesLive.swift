@@ -5,6 +5,9 @@ import CheinRoute
 import L01Frame
 import L06Messages
 
+/// im-list row writes (mark read, mute, delete, 全部标为已读): the members are in the im-list part of the class below.
+extension L06MessagesLive: L06IMListRowWriting {}
+
 /// Live data for L06Messages (im-list, post-detail, post-compose), built from the same AppSession readers
 /// the retired screens used: `messagingReader` (SessionMessagingHome / MessagingHomeView),
 /// `squareReader` (SessionSquareBrowserView detail) and `squareWorkspace()` (SquareWorkspaceView).
@@ -46,6 +49,9 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
 
     // MARK: im-list
 
+    /// The rows of the last list read: the row writes act on the row the player saw, as MessagingHomeView did.
+    private var listRows: [MessagingConversation] = []
+
     func conversations() async -> CheinLoad<[L06LiveConversation]> {
         guard let session else { return .failed(message: "") }
         guard session.account != nil else { return .failed(message: "") }
@@ -54,11 +60,164 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
             // The account the list is read for: its own last message reads 你：….
             let viewer: Int? = session.account?.id
             let rows: [MessagingConversation] = try await reader.messagingConversations()
+            listRows = rows
             if rows.isEmpty { return .empty }
             let mapped: [L06LiveConversation] = rows.map { Self.conversation($0, viewer: viewer) }
             return .loaded(mapped)
         } catch {
-            return .failed(message: "")
+            return .failed(message: Self.listFailure(error))
+        }
+    }
+
+    /// A list read the server refused (its own envelope with another code, or HTTP 4xx) keeps the server's words for
+    /// the page; no answer (timeout, lost connection, HTTP 5xx, unreadable body) stays "" and reads as the network.
+    /// A lost sign-in is the reader's `APIError.unauthorized`: the page shows its signed-out state.
+    static func listFailure(_ error: Error) -> String {
+        guard let failure = error as? MessagingReadFailure, !failure.isUnauthorized else { return "" }
+        let refused: Bool
+        if let status = failure.httpStatus {
+            refused = (400..<500).contains(status) && status != 408
+        } else {
+            refused = failure.isServerAnswer
+        }
+        return refused ? L06IMListLoadFailure.message(refusal: failure.message) : ""
+    }
+
+    // MARK: im-list · row writes (MessagingHomeView.rowSwipeActions: IMConversationRowActions + IMSafetyCoordinator)
+    // Release gates: Core `ChinaReviewedRouteCapability.wiredPatterns` holds /api/im/delete, /api/im/mute, /api/im/read;
+    // App `guardedSend` admits the three multipart forms through `ReviewedProductionFormMutationRoute.accepts`.
+
+    private func listRow(_ id: Int) -> MessagingConversation? {
+        listRows.first { $0.id == id }
+    }
+
+    func imListOffers(conversationID id: Int) -> L06IMListOffers {
+        guard let session, session.account != nil, id > 0, let row = listRow(id) else { return .none }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard let identity: MessagingReadIdentity = reader.identity else { return .none }
+        let navigation = session.imExpandedNavigation
+        var offers = L06IMListOffers.none
+        // The runtime issues a route only when both Release gates admit it; a closed one draws no button.
+        let paths: Set<String> = session.imRuntimePaths([.imRead, .imMute])?.2 ?? []
+        if let coordinator: IMExpandedCoordinator = navigation.coordinator(id) {
+            let actions = IMConversationRowActions(conversation: row, identity: identity, coordinator: coordinator, reader: reader)
+            let available: [IMConversationRowAction] = IMConversationRowAction.available(for: row)
+            let canPrepare: Bool = actions.canPrepare
+            offers.read = canPrepare && available.contains(.markRead) && paths.contains("api/im/read")
+            // An absent muted value is unknown: no mute button, as on the old screen.
+            offers.mute = canPrepare && row.muted != nil && paths.contains("api/im/mute")
+        }
+        if let owner: IMSafetyCoordinator = navigation.safetyCoordinator?(id) {
+            offers.delete = owner.permits(.hide(conversationID: id))
+        }
+        return offers
+    }
+
+    var imListOffersReadAll: Bool {
+        guard let session, session.account != nil, session.messagingReader.identity != nil else { return false }
+        guard session.imRuntimePaths([.imRead])?.2.contains("api/im/read") == true else { return false }
+        return !IMConversationReadAll.eligible(listRows).isEmpty
+    }
+
+    func imListMarkRead(conversationID id: Int) async -> CheinSafetyResult {
+        await listRowWrite(id, action: .markRead)
+    }
+
+    func imListSetMuted(conversationID id: Int, muted: Bool) async -> CheinSafetyResult {
+        await listRowWrite(id, action: .setMuted(muted))
+    }
+
+    func imListDelete(conversationID id: Int) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard id > 0, let owner: IMSafetyCoordinator = session.imExpandedNavigation.safetyCoordinator?(id) else { return .failed(message: nil) }
+        let action: IMSafetyAction = .hide(conversationID: id)
+        guard owner.permits(action) else { return .failed(message: nil) }
+        switch owner.visibleState {
+        case .outcomeUnknown(let pending):
+            // The earlier delete got no answer: send exactly that one again (same request id). Another pending action
+            // of this row is never resent from here.
+            guard pending == action else { return .failed(message: nil) }
+            await owner.retryUnchanged()
+        default:
+            guard owner.review(action) else { return .failed(message: nil) }
+            await owner.confirm()
+        }
+        // No answer: the list read decides whether the row is gone.
+        if case .outcomeUnknown = owner.visibleState { await owner.verify() }
+        switch owner.visibleState {
+        case .acknowledged:
+            listRows.removeAll { $0.id == id }
+            CheinData.resolve((any U3ChatLiveData).self)?.forget(conversationID: id)
+            return .done
+        case .outcomeUnknown, .verifying, .submitting:
+            return .unconfirmed
+        case .rejected(_, let message):
+            return .failed(message: message)
+        default:
+            owner.cancelReview()
+            return session.account == nil ? .signedOut : .failed(message: nil)
+        }
+    }
+
+    func imListReadAll() async -> L06IMListReadAllResult {
+        guard let session, session.account != nil else { return .signedOutResult }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard let identity: MessagingReadIdentity = reader.identity else { return .signedOutResult }
+        let navigation = session.imExpandedNavigation
+        // The old screen's batch: the loaded unread rows, one request at a time, each through its own coordinator.
+        let batch = IMConversationReadAll(conversations: listRows, identity: identity, reader: reader,
+                                          coordinator: { id in navigation.coordinator(id) })
+        guard batch.canConfirm else {
+            return L06IMListReadAllResult(readIDs: [], refused: 0, unconfirmed: 0, notSent: batch.items.count)
+        }
+        await batch.confirm()
+        if session.account == nil || reader.identity != identity { return .signedOutResult }
+        var read: [Int] = []
+        var refused = 0
+        var unconfirmed = 0
+        var notSent = 0
+        for item in batch.items {
+            switch item.outcome {
+            case .acknowledged: read.append(item.id)
+            case .rejected: refused += 1
+            case .outcomeUnknown, .submitting: unconfirmed += 1
+            case .notAttempted, .protectedIntent, .unavailable: notSent += 1
+            }
+        }
+        return L06IMListReadAllResult(readIDs: read, refused: refused, unconfirmed: unconfirmed, notSent: notSent)
+    }
+
+    /// One read or mute through the session's coordinator of that conversation (the old screen's IMConversationRowActions).
+    private func listRowWrite(_ id: Int, action: IMConversationRowAction) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard id > 0, let row = listRow(id) else { return .failed(message: nil) }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard let identity: MessagingReadIdentity = reader.identity,
+              let coordinator: IMExpandedCoordinator = session.imExpandedNavigation.coordinator(id) else { return .failed(message: nil) }
+        let actions = IMConversationRowActions(conversation: row, identity: identity, coordinator: coordinator, reader: reader)
+        guard actions.prepare(action) else { return .failed(message: nil) }
+        // prepare() re-presents another pending action of this row; never report that one as this write.
+        guard actions.action == action else { return .unconfirmed }
+        let accepted: Bool
+        if case .outcomeUnknown = actions.state {
+            // An earlier write of this row got no answer: it is sent again unchanged, never replaced.
+            accepted = await actions.retryUnchanged()
+        } else {
+            accepted = await actions.confirm()
+        }
+        if accepted { return .done }
+        if session.account == nil || reader.identity != identity { return .signedOut }
+        switch coordinator.visibleState {
+        case .rejected:
+            return .failed(message: coordinator.refusal)
+        case .closed:
+            return .failed(message: nil)
+        case .reviewing:
+            actions.cancelReview()
+            return .failed(message: nil)
+        default:
+            // Submitting, unknown or anything else: no answer, so neither done nor failed.
+            return .unconfirmed
         }
     }
 
