@@ -61,7 +61,11 @@ class ReportEntryTests(unittest.TestCase):
 
     def test_adapter_reads_the_existing_unread_reader(self):
         src = body(read("App/CheinDataL06MessagesLive.swift"), "func reportUnread() async -> Int?")
-        self.assertIn("CloudB3SessionBridge.reportUnread(session)", src)
+        # requests-1226: decided by ui-3, the count is the newest row per report (as the mini-program), so the adapter reads
+        # the same notifications with the same read grant itself instead of the bridge's every-row count.
+        self.assertIn("service.readsEnabled", src)
+        self.assertIn("service.notifications(token: token)", src)
+        self.assertIn("Self.newestReportUnread(rows)", src)
         self.assertIn("session.account?.id == owner", src)
 
     def test_page_draws_no_made_up_figure_live(self):

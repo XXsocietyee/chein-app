@@ -936,9 +936,37 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// a mark-read). nil when signed out or the account changed while it was read.
     func reportUnread() async -> Int? {
         guard let session, let owner = session.account?.id else { return nil }
-        let count: Int? = await CloudB3SessionBridge.reportUnread(session)
+        // Decided 12-26: the badge counts the newest row per report, as the mini-program does (`report-notices.js`
+        // `reportNoticeRows`: governance rows, first row per reportId, then the unread ones). Same read as
+        // `CloudB3SessionBridge.reportUnread` (read grant only, never a mark-read).
+        guard let service = session.squareGovernance()?.service, service.readsEnabled else { return nil }
+        let access = session.squareGovernanceAccess()
+        guard let token = access.token, AuthRequestBuilder.isValidToken(token) else { return nil }
+        let rows: [SquareGovernanceNotification]
+        do {
+            rows = try await service.notifications(token: token) {
+                guard session.account?.id == owner else { throw SquareGovernanceFailure.signedOut }
+            }
+        } catch {
+            return nil
+        }
         guard session.account?.id == owner else { return nil }
-        return count
+        return Self.newestReportUnread(rows)
+    }
+
+    /// Unread rows among the newest governance row of each report (`payload_json.reportId`, action `REPORT_*`).
+    static func newestReportUnread(_ rows: [SquareGovernanceNotification]) -> Int {
+        var seen: Set<Int> = []
+        var unread = 0
+        for row in rows {
+            guard row.raw["notification_type"].string?.trimmingCharacters(in: .whitespacesAndNewlines) == "SYSTEM_GOVERNANCE",
+                  row.action.hasPrefix("REPORT_") else { continue }
+            let report: Int? = row.payload["reportId"].int ?? row.payload["reportId"].string.flatMap { Int($0) }
+            guard let report, report > 0, !seen.contains(report) else { continue }
+            seen.insert(report)
+            if row.unread { unread += 1 }
+        }
+        return unread
     }
 
     /// FN F-im row 49: the notice click as the mini-program counts it (`_openCardTarget`), through the reader's own

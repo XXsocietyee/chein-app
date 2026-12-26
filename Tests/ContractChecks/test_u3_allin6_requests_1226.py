@@ -128,5 +128,23 @@ class ReviewLogTests(unittest.TestCase):
         self.assertIn('CheinCopy(zh: "查看生成时记录"', read(CHAT))
 
 
+class ReportBadgeTests(unittest.TestCase):
+    """Decided 12-26: the 我的举报 badge counts the newest row per report, as the mini-program; the entry stays."""
+
+    def test_newest_row_per_report(self):
+        src = body(read(LIVE), "static func newestReportUnread(_ rows: [SquareGovernanceNotification]) -> Int")
+        self.assertIn('"SYSTEM_GOVERNANCE"', src)
+        self.assertIn('row.action.hasPrefix("REPORT_")', src)
+        seen = src.index("!seen.contains(report)")
+        counted = src.index("if row.unread { unread += 1 }")
+        self.assertLess(seen, counted)
+
+    def test_the_read_stays_read_only(self):
+        src = body(read(LIVE), "func reportUnread() async -> Int? {")
+        self.assertIn("service.readsEnabled", src)
+        self.assertNotIn("markRead", src)
+        self.assertNotIn("/read", src)
+
+
 if __name__ == "__main__":
     unittest.main()
