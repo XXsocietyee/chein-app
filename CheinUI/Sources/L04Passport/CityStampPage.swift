@@ -61,7 +61,8 @@ struct CityStampPage: View {
 
     /// `maxlength="30"` on the prototype textarea. English copy runs about three times longer per thought,
     /// so the translated build counts against 90 instead of cutting the sample line mid-word.
-    private var limit: Int { lang == .zh ? 30 : 90 }
+    /// Live the server takes 30 (UTF-16) in either language: the counter says 30, so no line is cut after it was sent.
+    private var limit: Int { live != nil || lang == .zh ? L04NoteLine.serverLimit : 90 }
     private var ink: Color { CheinCityStamp.ink }
     private var paper: Color { CheinCityStamp.paper }
     private var mute: Color { CheinColor.primaryText.opacity(0.6) }
@@ -449,7 +450,7 @@ struct CityStampPage: View {
                         .foregroundStyle(ink)
                         .l04Wrap()
                         .simultaneousGesture(dragNote)
-                    Text(edited ? "\(note.count)/\(limit)" : "10/30")
+                    Text(edited ? "\(note.utf16.count)/\(limit)" : "10/30")
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                 }
@@ -480,8 +481,8 @@ struct CityStampPage: View {
                         return
                     }
                     if seeded && old.isEmpty == false { edited = true }
-                    guard next.count > limit else { return }
-                    note = String(next.prefix(limit))
+                    let fitted = L04NoteLine.fit(next, limit: limit)
+                    if fitted != next { note = fitted }
                 }
                 .accessibilityLabel(Text(L04Copy.c("留一句给下一个人", "Leave a line for the next person").text(lang)))
             DashLine(color: ink.opacity(0.2))
@@ -1169,5 +1170,21 @@ enum L04NoteLine {
     static func oneLine(_ text: String) -> String? {
         guard text.contains(where: \.isNewline) else { return nil }
         return String(text.filter { !$0.isNewline })
+    }
+
+    /// `RoamExperienceMath.validCaption`: at most 30 UTF-16 units; an emoji counts two or more.
+    static let serverLimit = 30
+
+    /// As many whole characters as fit into `limit` UTF-16 units.
+    static func fit(_ text: String, limit: Int) -> String {
+        guard text.utf16.count > limit else { return text }
+        var kept = ""
+        var used = 0
+        for character in text {
+            used += character.utf16.count
+            if used > limit { break }
+            kept.append(character)
+        }
+        return kept
     }
 }
