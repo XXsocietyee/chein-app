@@ -1446,6 +1446,11 @@ extension L17TopicsLive: L17ProjectReviewData {
         return page.rows.filter { (row: CreatorContentProject) -> Bool in row.bizType == "topic" && row.isTemplate }.count
     }
 
+    func l17SaveAsTemplatePending(topicID: Int) -> Bool {
+        guard let account: Int = session?.account?.id else { return false }
+        return ProjectReviewStore.pendingSaves["\(account):\(topicID)"] != nil
+    }
+
     func l17SaveAsTemplate(topicID: Int) async -> L17LiveSaveResult {
         guard topicID > 0, l17SaveAsTemplateOpen, let account: Int = session?.account?.id,
               let client: PlayerCapabilityClient = session?.playerCapabilityClient() else { return .unavailable }
@@ -1453,10 +1458,10 @@ extension L17TopicsLive: L17ProjectReviewData {
         let before: Int? = await themeTemplateCount()
         guard session?.account?.id == account else { return .failed }
         if let baseline: Int = ProjectReviewStore.pendingSaves[key] {
-            // The last answer was lost: only a read that shows nothing new frees a second send.
-            guard baseline >= 0, let before else { return .unconfirmed }
+            // The last answer was lost. A read that shows the template settles it; otherwise this is the second save the
+            // person confirmed in 再次另存 (`l17SaveAsTemplatePending`).
             ProjectReviewStore.pendingSaves[key] = nil
-            if before > baseline { return .done }
+            if baseline >= 0, let before, before > baseline { return .done }
         }
         do {
             try await TemplateAdoptionService(client: client).saveAsTemplate(topicID: topicID, scope: "")

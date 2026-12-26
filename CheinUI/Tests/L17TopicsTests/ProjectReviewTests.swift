@@ -62,6 +62,15 @@ import Testing
         #expect(L17ProjSaveWords.copy(.failed, done: done).zh == "操作失败，请重试")
     }
 
+    @Test func aSecondSaveIsAskedForWithItsOwnQuestion() {
+        let live = L17LiveProject(id: 514, kind: "topic", title: "老城厢年份线索", state: "offline", stateText: "", when: "",
+                                  address: nil, signups: 0, views: 0, invite: false)
+        let dialog: L17Dialog = L17ProjSaveWords.again(L17Live.project(live), laneID: "live-topic-514")
+        #expect(dialog.confirmID == "confirm-save-live-topic-514")
+        #expect(dialog.title.zh == "再次另存？")
+        #expect(dialog.message.zh.contains("两份模板"))
+    }
+
     @Test func aLiveThemeCardOffersSaveAsTemplateOnlyWhereItCanBeSent() {
         let live = L17LiveProject(id: 512, kind: "topic", title: "老城厢年份线索", state: "offline", stateText: "", when: "",
                                   address: nil, signups: 0, views: 0, invite: false)
