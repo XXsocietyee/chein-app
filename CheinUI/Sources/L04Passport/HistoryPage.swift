@@ -132,10 +132,16 @@ struct HistoryPage: View {
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
+            // Another account may sign in from here: nothing of the last one stays.
+            live = nil
+            runs = []
+            summary = nil
+            loadedTick = nil
+            canLoadMore = false
             mode = "signed-out"
             return
         }
-        guard loadedTick != liveTick else { return }
+        guard loadedTick != liveTick || L04HistoryLive.readsAgain(live) else { return }
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveHistory> = await data.l04History()
         if Task.isCancelled { return }
@@ -166,8 +172,8 @@ struct HistoryPage: View {
             canLoadMore = false
             mode = "empty"
         case .failed:
-            // A failed refresh keeps the rows already on screen; only a first read with nothing shown is an error.
-            if live?.isEmpty == false || (refreshing && live != nil) {
+            // A failed read keeps what an earlier one showed (rows, 正在漫游, no walks yet); only a first read is an error.
+            if live != nil {
                 if refreshing { session.say(L04Copy.refreshFailed) }
                 break
             }
@@ -399,6 +405,13 @@ enum L04HistoryCopy {
 /// Maps live walks onto the prototype run cards.
 enum L04HistoryLive {
     private static let routeKeys: [String] = ["a", "b", "c", "d"]
+
+    /// A finished read is not restarted on the way back (QA-109), except where a walk may have changed what it said:
+    /// no walks yet, 正在漫游 (both hold no rows), or a walk still 同步中.
+    static func readsAgain(_ live: [L04LiveRun]?) -> Bool {
+        guard let live else { return true }
+        return live.isEmpty || live.contains(where: \.syncing)
+    }
 
     /// One row per walk, newest first. The first record of an id wins (the reader lists server walks before this
     /// device's syncing ones), so a walk read twice is neither listed twice nor counted twice in the totals, and the
