@@ -13,39 +13,6 @@ public enum AccountPhoneLinkContract {
     public static let confirmPath = "api/account/phone/link/confirm"
     /// Key in `POST /api/config/features`. Missing or anything but an exact `true` is off.
     public static let featureFlagKey = "accountLink"
-
-    /// Transport check: only the exact request `AccountPhoneLinkService` builds, with the member's own token: `phone` and
-    /// `code` for the link, `linkTicket` for the confirmation.
-    public static func accepts(_ request: URLRequest, configuration: APIConfiguration, token: String?) -> Bool {
-        guard let token, let url = request.url, request.httpBodyStream == nil,
-              let body = request.httpBody, body.count <= 1024 else { return false }
-        let path: String, names: [String]
-        if url == configuration.baseURL.appendingPathComponent(linkPath) {
-            path = linkPath; names = ["phone", "code"]
-        } else if url == configuration.baseURL.appendingPathComponent(confirmPath) {
-            path = confirmPath; names = ["linkTicket"]
-        } else {
-            return false
-        }
-        let pairs = String(decoding: body, as: UTF8.self).split(separator: "&", omittingEmptySubsequences: false)
-        guard pairs.count == names.count else { return false }
-        var fields: [(String, String)] = []
-        for (pair, name) in zip(pairs, names) {
-            guard pair.hasPrefix(name + "="), let value = String(pair.dropFirst(name.count + 1)).removingPercentEncoding,
-                  acceptsValue(value, of: name) else { return false }
-            fields.append((name, value))
-        }
-        guard let expected = try? AccountPhoneLinkService.request(baseURL: configuration.baseURL, path: path, fields: fields, token: token) else { return false }
-        return url == expected.url && request.httpMethod == expected.httpMethod && body == expected.httpBody
-            && request.allHTTPHeaderFields == expected.allHTTPHeaderFields
-    }
-    private static func acceptsValue(_ value: String, of name: String) -> Bool {
-        switch name {
-        case "phone": return (try? AccountPhoneLinkService.mainlandPhone(value)) == value
-        case "code": return (try? AuthChannelInput.code(value)) == value
-        default: return AuthRequestBuilder.isValidToken(value)
-        }
-    }
 }
 
 /// The server's one-time ticket. The value can be taken once; every description is redacted.
@@ -157,7 +124,7 @@ public struct AccountPhoneLinkService: AccountPhoneLinkServing {
         return phone
     }
 
-    nonisolated static func request(baseURL: URL, path: String, fields: [(String, String)], token: String) throws -> URLRequest {
+    static func request(baseURL: URL, path: String, fields: [(String, String)], token: String) throws -> URLRequest {
         guard AuthRequestBuilder.isValidToken(token) else { throw APIError.unauthorized }
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
