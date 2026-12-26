@@ -90,6 +90,10 @@ enum L04Copy {
         guard let n else { return stampsUnread }
         return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) \(n == 1 ? "stamp" : "stamps") on this device")
     }
+    /// 官方活动 card with open events, in the words of the old passport (`playerGap.roamEvents`).
+    static func openEvents(_ title: String, _ n: Int) -> CheinCopy {
+        n > 1 ? c("可参与：\(title) 等 \(n) 场", "Open: \(title), \(n) events") : c("可参与：\(title)", "Open: \(title)")
+    }
     static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) \(n == 1 ? "route" : "routes")") }
 
     static let readingHistory = c("正在读取漫游记录…", "Loading roam history…")

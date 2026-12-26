@@ -44,5 +44,27 @@ class SavedPicture(unittest.TestCase):
         self.assertIn('"pois": []', archive)
 
 
+class PassportCards(unittest.TestCase):
+    page = read("CheinUI/Sources/L04Passport/PassportPage.swift")
+    adapter = read("App/CheinDataL04PassportLive.swift")
+
+    def test_the_cards_use_the_existing_reads(self):
+        reads = part(self.adapter, "// MARK: 去走走", "// MARK: 漫游记录")
+        self.assertIn("session.officialEventReader", reads)
+        self.assertIn("reader.activeForRoam()", reads)
+        self.assertIn("session.officialRouteReader", reads)
+        self.assertIn("$0.kind == .preset", reads)
+
+    def test_an_answer_for_the_last_account_is_dropped(self):
+        load = part(self.page, "private func loadCards(", "private func retry(")
+        self.assertEqual(load.count("if Task.isCancelled || epoch != accountEpoch { return }"), load.count("await data."))
+        self.assertIn("events = nil", part(load, "if cardsEpoch != epoch {", "}"))
+
+    def test_no_invented_line_or_cover_when_live(self):
+        line = part(self.page, "private var routeLine", "private func trip(")
+        self.assertIn('guard let routes else { return CheinCopy(zh: "", en: "") }', line)
+        self.assertIn("CheinRemotePicture(url: url) { _ in CheinPicture(cover) }", self.page)
+
+
 if __name__ == "__main__":
     unittest.main()

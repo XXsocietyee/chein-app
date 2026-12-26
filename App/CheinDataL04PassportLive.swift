@@ -72,6 +72,52 @@ import L04Passport
         return try? await growth.overview()
     }
 
+    // MARK: 去走走 (the passport's cards)
+
+    /// MP `activeRoamEventCard`: the first open event names the card, its picture is the cover.
+    func l04ActiveEvents() async -> CheinLoad<L04LiveActiveEvents> {
+        guard let session, session.account != nil else { return .failed(message: "") }
+        let reader = session.officialEventReader
+        guard reader.isConfigured else { return .empty }
+        do {
+            let rows: [OfficialEvent] = try await reader.activeForRoam()
+            return Self.activeEvents(rows)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    static func activeEvents(_ rows: [OfficialEvent]) -> CheinLoad<L04LiveActiveEvents> {
+        guard let first = rows.first else { return .empty }
+        let title: String = first.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .loaded(L04LiveActiveEvents(title: title, count: rows.count, cover: cover(first.coverImage)))
+    }
+
+    /// The city routes only (城市线路 of 官方路线): platform topics on that page are not routes, as in the mini-program.
+    func l04OfficialRoutes() async -> CheinLoad<L04LiveOfficialRoutes> {
+        guard let session, session.account != nil else { return .failed(message: "") }
+        guard let reader = session.officialRouteReader else { return .empty }
+        do {
+            let rows: [OfficialRoute] = try await reader.list()
+            return Self.officialRoutes(rows)
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    static func officialRoutes(_ rows: [OfficialRoute]) -> CheinLoad<L04LiveOfficialRoutes> {
+        let presets: [OfficialRoute] = rows.filter { $0.kind == .preset }
+        guard let first = presets.first else { return .empty }
+        return .loaded(L04LiveOfficialRoutes(count: presets.count, cover: cover(first.previewImage)))
+    }
+
+    /// MP `getImgUrl`: a stored http address of the same picture is read over https; anything else keeps the card's own.
+    private static func cover(_ raw: String?) -> String? {
+        var address: String = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if address.lowercased().hasPrefix("http://") { address = "https://" + address.dropFirst("http://".count) }
+        return RoamStampSlipPhotoPort.displayURL(address)?.absoluteString
+    }
+
     // MARK: 漫游记录
 
     /// The server history (`GET api/roam/passport/history`) is the account's record and survives a reinstall. As in the
