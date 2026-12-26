@@ -31,5 +31,17 @@ class PictureRetry(unittest.TestCase):
         self.assertIn('== "https"', rule)
 
 
+class CapsuleTitles(unittest.TestCase):
+    def test_a_grown_title_stays_inside_the_capsule(self):
+        self.assertIn("typeSize.isAccessibilitySize ? max(base, CheinFormMetrics.fieldInset) : base",
+                      part("CheinDesign/CheinLargeText.swift", "struct CheinCapsuleInset"))
+        for name, start in (("CheinComponents.swift", "public struct CheinButton: View"),
+                            ("CheinComponents.swift", "public static func share("),
+                            ("CheinFormKit.swift", "public struct CheinCapsuleButton"),
+                            ("CheinSealKit.swift", "public struct CheinSealPrimaryButton")):
+            button = part("CheinDesign/" + name, start)
+            self.assertLess(button.index(".modifier(CheinCapsuleInset("), button.index("maxWidth: "), start)
+
+
 if __name__ == "__main__":
     unittest.main()

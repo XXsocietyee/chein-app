@@ -1150,6 +1150,8 @@ public struct CheinCapsuleButton: View {
                     Text(title)
                 }
                 .font(.chein(.body, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .modifier(CheinCapsuleInset())
                 .opacity(isLoading ? 0 : 1)
                 if isLoading {
                     ProgressView()

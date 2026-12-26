@@ -388,6 +388,8 @@ public struct CheinSealPrimaryButton: View {
                 Text(verbatim: title)
                     .font(.chein(.body, weight: .semibold))
             }
+            .multilineTextAlignment(.center)
+            .modifier(CheinCapsuleInset())
             .foregroundStyle(CheinSealTone.ground)
             .frame(maxWidth: .infinity, minHeight: CheinSealMetric.cta)
             .background(CheinSealTone.ink, in: Capsule())
