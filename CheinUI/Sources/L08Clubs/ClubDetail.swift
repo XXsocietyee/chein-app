@@ -319,6 +319,8 @@ struct ClubDetailPage: View {
     #endif
     @State private var joinPhase = 0
     @State private var reposted: Set<String> = []
+    /// Live like / repost / follow in flight and follows confirmed this visit (L08PostActions).
+    @State private var postActs = L08PostActsState()
     @State private var highlight: String?
     @State private var flashing: String?
     @State private var burst: String?
@@ -1135,7 +1137,8 @@ struct ClubDetailPage: View {
     }
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        let open: L08PostActionsOpen = postActsOpen
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 4) {
                 Button {
                     guard !holdLock else { return }
@@ -1175,11 +1178,20 @@ struct ClubDetailPage: View {
                         .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(post.author.zh)", en: "Follow \(post.author.en)").text(lang)))
                         .accessibilityAddTraits(followed.contains(post.id) ? .isSelected : [])
+                    } else if live != nil, let member = post.acts?.followMemberID,
+                              L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed) {
+                        L08PostFollowBadge(author: post.author, following: post.acts?.followsAuthor == true,
+                                           busy: postActs.busy(.follow(member), postID: post.id)) {
+                            guard !holdLock else { return }
+                            livePostAct(.follow(member), post)
+                        }
                     }
                 }
                 // The badge sits on the avatar's edge and its 44 pt target reaches past the avatar by the same offset:
                 // the post text starts beside it, not under it.
-                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) ? CheinRadius.xs : 0)
+                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil)
+                    || (live != nil && L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed))
+                    ? CheinRadius.xs : 0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
@@ -1255,16 +1267,20 @@ struct ClubDetailPage: View {
                             .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { burstLike(post) }
                     }
                     HStack(spacing: CheinSpace.side) {
-                        // Like / reply / repost only change the local list (no club-post write yet): sample clubs only.
-                        if live == nil {
+                        // Like and repost: local toggles for samples, the server's answer with live data (L08PostActions).
+                        if L08PostActRules.likeShown(live: live != nil, open: open) {
                         postAction(
                             symbol: post.liked ? "heart.fill" : "heart",
                             count: post.likes,
                             tint: post.liked ? CheinColor.textPrimary : CheinPaper.ink2,
-                            label: CheinCopy(zh: "赞", en: "Like")
+                            label: CheinCopy(zh: "赞", en: "Like"),
+                            busy: postActs.busy(.like(!post.liked), postID: post.id)
                         ) {
-                            toggleLike(post)
+                            if live != nil { livePostAct(.like(!post.liked), post) } else { toggleLike(post) }
                         }
+                        }
+                        // Reply only changes the local list (no club-post write yet): sample clubs only.
+                        if live == nil {
                         postAction(
                             symbol: "bubble.left",
                             count: post.comments.count,
@@ -1275,13 +1291,18 @@ struct ClubDetailPage: View {
                                 if openComments.contains(post.id) { openComments.remove(post.id) } else { openComments.insert(post.id) }
                             }
                         }
+                        }
+                        if L08PostActRules.repostShown(live: live != nil, open: open) {
                         postAction(
                             symbol: "arrow.2.squarepath",
-                            count: post.reposts + (reposted.contains(post.id) ? 1 : 0),
-                            tint: reposted.contains(post.id) ? CheinColor.success : CheinPaper.ink2,
-                            label: CheinCopy(zh: "转发", en: "Repost")
+                            count: L08PostActRules.repostCount(post, sample: reposted),
+                            tint: L08PostActRules.reposted(post, sample: reposted) ? CheinColor.textPrimary : CheinPaper.ink2,
+                            label: CheinCopy(zh: "转发", en: "Repost"),
+                            busy: postActs.busy(.repost(!L08PostActRules.reposted(post, sample: reposted)), postID: post.id)
                         ) {
-                            if reposted.contains(post.id) {
+                            if live != nil {
+                                if L08PostActRules.reposted(post, sample: reposted) { livePostAct(.repost(false), post) } else { sheet = .repost(post.id) }
+                            } else if reposted.contains(post.id) {
                                 reposted.remove(post.id)
                                 session.say(CheinCopy(zh: "已取消转发", en: "Repost canceled"))
                             } else {
@@ -1324,9 +1345,10 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
     }
 
-    private func postAction(symbol: String, count: Int, tint: Color, label: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func postAction(symbol: String, count: Int, tint: Color, label: CheinCopy, busy: Bool = false,
+                            action: @escaping () -> Void) -> some View {
         Button {
-            guard !holdLock else { return }
+            guard !holdLock, !busy else { return }
             action()
         } label: {
             HStack(spacing: CheinRadius.xs / 2) {
@@ -1340,12 +1362,14 @@ struct ClubDetailPage: View {
             }
             .font(.chein(.subhead))
             .foregroundStyle(tint)
+            .opacity(busy ? 0.5 : 1)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .accessibilityValue(Text("\(count)"))
+        .accessibilityAddTraits(busy ? .updatesFrequently : [])
     }
 
     private func comments(for post: L08Post) -> some View {
@@ -3975,17 +3999,25 @@ struct ClubDetailPage: View {
 
     /// P.thread repost: the count is marked at once; the menu offers 转发 or 引用.
     private func repostSheet(_ id: String) -> some View {
-        L08DtMenuList(
-            title: nil,
-            items: afterClosing([
-                L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
-                    if !id.isEmpty { reposted.insert(id) }
-                    session.say(CheinCopy(zh: "已转发", en: "Reposted"))
-                },
-                L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
-                    go("post-compose", params: ["quote": id])
+        var items: [L08DtMenuItem] = [
+            L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
+                // Live: the server's answer decides (L08PostActions); samples keep the local toggle.
+                if live != nil {
+                    if let post = posts.first(where: { (row: L08Post) -> Bool in row.id == id }) { livePostAct(.repost(true), post) }
+                    return
                 }
-            ]),
+                if !id.isEmpty { reposted.insert(id) }
+                session.say(CheinCopy(zh: "已转发", en: "Reposted"))
+            }
+        ]
+        if L08PostActRules.quoteShown(live: live != nil) {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
+                go("post-compose", params: ["quote": id])
+            })
+        }
+        return L08DtMenuList(
+            title: nil,
+            items: afterClosing(items),
             close: { sheet = nil }
         )
     }
@@ -4090,6 +4122,53 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// Live post actions (L08PostActions) for this club: hidden when the build or account may not send them.
+    private var postActsOpen: L08PostActionsOpen {
+        guard let liveData, let live else { return .closed }
+        return liveData.postActions(clubID: live.clubID)
+    }
+
+    /// One live like / repost / follow: a guest is offered sign-in; a second tap waits; the rows change only after
+    /// the server's answer; a lost answer reads the posts again; an answer for another account is dropped.
+    private func livePostAct(_ act: L08PostAct, _ post: L08Post, burstAfter: Bool = false) {
+        guard let liveData, let live else { return }
+        guard liveData.isSignedIn else {
+            session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            return
+        }
+        guard postActs.begin(act, postID: post.id) else { return }
+        let clubID: String = live.clubID
+        let scope = L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID)
+        Task { @MainActor in
+            let result: L08WriteResult = await L08PostActRun.send(act, postID: post.id, clubID: clubID, data: liveData)
+            postActs.end(act, postID: post.id, result: result)
+            guard scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+            withAnimation(CheinMotion.pop) {
+                posts = L08PostActRules.applying(result, act, postID: post.id, to: posts)
+                if burstAfter, case .done = result { burst = post.id }
+            }
+            switch L08PostActRules.notice(result, act) {
+            case .none:
+                break
+            case .say(let copy):
+                session.say(copy)
+            case .signIn:
+                session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            case .unconfirmed(let copy):
+                session.say(copy)
+                let fresh: [L08Post]? = await L08PostActRun.reread(clubID: clubID, data: liveData)
+                guard let fresh, scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+                withAnimation(CheinMotion.push) { posts = fresh }
+            }
+            if burstAfter, case .done = result {
+                try? await Task.sleep(for: .milliseconds(800))
+                withAnimation(CheinMotion.glass) {
+                    if burst == post.id { burst = nil }
+                }
+            }
+        }
+    }
+
     private func toggleLike(_ post: L08Post) {
         guard let index = posts.firstIndex(where: { $0.id == post.id }) else { return }
         withAnimation(CheinMotion.pop) {
@@ -4100,7 +4179,12 @@ struct ClubDetailPage: View {
 
     /// Double-tap on a post photo only ever likes (never unlikes) and shows a heart burst, as P.thread does.
     private func burstLike(_ post: L08Post) {
-        guard !holdLock, live == nil else { return }
+        guard !holdLock else { return }
+        if live != nil {
+            // Live: like (never unlike) through the server; the heart bursts only after its answer.
+            if !post.liked && postActsOpen.like { livePostAct(.like(true), post, burstAfter: true) }
+            return
+        }
         if let index = posts.firstIndex(where: { $0.id == post.id }), !posts[index].liked {
             withAnimation(CheinMotion.pop) {
                 posts[index].liked = true
