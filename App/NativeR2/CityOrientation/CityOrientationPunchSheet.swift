@@ -216,6 +216,12 @@ import SwiftUI
                 }
                 .background(surface.bg)
             }
+        } else if model.snapshot == nil, ![.idle, .loading, .submitting].contains(model.phase) {
+            // The read has ended without a route: say so and offer another try, never a placeholder for good.
+            CYErrorState("playx.error", retryTitle: "playx.refresh") { Task { await model.load() } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(surface.bg)
+                .accessibilityIdentifier("nativeR2.city.punch.failed")
         } else if model.snapshot == nil {
             // The route is being read again: nothing is known about this stop yet.
             CYSkeleton(variant: .detail, label: "playx.loading")
