@@ -1614,7 +1614,7 @@ struct ReportListPage: View {
                     L16RepRing(tint: CheinColor.textSecondary, size: CheinRadius.m)
                 }
                 Text(loadingMore ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang))
-                    .font(.chein(.subhead, weight: .medium))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

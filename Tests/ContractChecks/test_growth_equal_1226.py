@@ -74,5 +74,94 @@ class ReportDetail(unittest.TestCase):
         self.assertIn('L16Link(title: CheinCopy(zh: "修改说明"', cover)
 
 
+class Growth(unittest.TestCase):
+    """growth.js `growth` and `leaderboard`."""
+
+    def setUp(self) -> None:
+        self.page = read("GrowthPages.swift")
+
+    def test_only_the_badge_figure_opens_something(self) -> None:
+        self.assertIn('opens: { stats[$0].0 == "徽章" }) { _ in\n                bus.push(CheinLink.to("badges"), lang: lang)', self.page)
+        self.assertIn("if let action, opens(i) {", read("L16G6Kit.swift"))
+        self.assertNotIn("statSheet", self.page)
+        self.assertNotIn("用于升级", self.page)
+
+    def test_a_chip_is_34_points_in_a_44_point_target(self) -> None:
+        chip = block(read("L16GrowKit.swift"), "struct L16GrowChip: View")
+        fill = chip.index(".background(isOn ?")
+        self.assertLess(chip.index("L16Metric.segHeight - L16Metric.segInset"), fill)
+        self.assertGreater(chip.index(".frame(minHeight: CheinHit.minimum)"), fill)
+
+
+class BadgeSheet(unittest.TestCase):
+    """growth.js `badges` › sheet `badge`, opened from the growth page."""
+
+    def test_a_part_without_a_value_has_no_row(self) -> None:
+        sheet = block(read("BadgesPage.swift"), "struct L16BadgeDetail: View")
+        self.assertIn("rows.filter { !$0.value.isEmpty }", sheet)
+        self.assertIn("if !badge.about.zh.isEmpty {", sheet)
+        self.assertIn('zh: "分享", en: "Share"', sheet)
+        self.assertNotIn("L16Tag(", sheet)
+
+
+class Character(unittest.TestCase):
+    """growth.js `character`."""
+
+    def setUp(self) -> None:
+        self.page = read("CharacterPage.swift")
+
+    def test_states_say_the_approved_words(self) -> None:
+        blocked = block(self.page, "private var blockedStatus: L16CharStatus?")
+        self.assertIn('zh: "主题已下架"', blocked)
+        self.assertIn('zh: "请更新到最新版本"', blocked)
+
+    def test_sheets_are_rows_not_sentences(self) -> None:
+        self.assertIn('zh: "影响支线与结局"', block(self.page, "private var helpSheet: some View"))
+        sheet = block(self.page, "private func attrSheet(")
+        self.assertIn("L16KVCard(rows: rows)", sheet)
+        self.assertIn('zh: "作用"', sheet)
+        for gone in ("知道了", "角色卡是什么"):
+            self.assertNotIn(gone, self.page)
+
+
+class Complaint(unittest.TestCase):
+    """trust.js `complaint`."""
+
+    def setUp(self) -> None:
+        self.page = read("ComplaintPage.swift")
+
+    def test_success_lands_on_the_seal(self) -> None:
+        self.assertIn("L16DoneSeal()", block(read("L16ComplKit.swift"), "struct L16ComplResult: View"))
+        self.assertIn('zh: "3 个工作日内处理"', self.page)
+
+    def test_the_banner_is_a_raised_strip(self) -> None:
+        banner = block(self.page, "private var failedBanner: some View")
+        self.assertIn(".background(CheinColor.raised", banner)
+        self.assertNotIn("CheinColor.destructive", banner)
+
+    def test_an_empty_history_says_so(self) -> None:
+        self.assertRegex(block(self.page, "private var historyBlock: some View"),
+                         r'\} else if history\.isEmpty \{\s*Text\(CheinCopy\(zh: "暂时还没有进度记录"')
+
+
+class Appeal(unittest.TestCase):
+    """trust.js `appeal`."""
+
+    def test_reputation_words_and_restricted_mark(self) -> None:
+        page = read("AppealPage.swift")
+        self.assertIn('zh: "由举报结论、爽约和计分争议决定"', page)
+        self.assertIn("tone: restricted ? CheinColor.destructive : CheinColor.success", page)
+
+
+class Invite(unittest.TestCase):
+    """trust.js `invite`; the share of the bar stays (test_growth_live2_1226)."""
+
+    def test_hero_sizes(self) -> None:
+        page = read("InvitePage.swift")
+        self.assertIn("size: L16StateMetric.tile)", page)
+        self.assertIn("private var faceSize: CGFloat { CheinSpace.sectionTop }", page)
+        self.assertIn("CheinShareNow(title: Self.shareTitle.text(lang)", page)
+
+
 if __name__ == "__main__":
     unittest.main()

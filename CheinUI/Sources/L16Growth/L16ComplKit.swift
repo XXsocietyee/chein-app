@@ -27,7 +27,9 @@ struct L16ComplBusyButton: View {
     private var ink: Color {
         switch look {
         case .primary, .state: return CheinColor.primaryText
-        case .secondary, .link: return CheinColor.textPrimary
+        case .secondary: return CheinColor.textPrimary
+        // `.r5-link`: a regular grey link in a section head.
+        case .link: return CheinColor.textSecondary
         }
     }
 
@@ -66,13 +68,13 @@ struct L16ComplBusyButton: View {
             }
         } label: {
             ZStack {
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: look == .link ? CheinRadius.xs / 2 : CheinRadius.xs) {
                     if let systemName {
                         Image(systemName: systemName)
-                            .font(.chein(look == .link ? .subhead : .body, weight: .semibold))
+                            .font(.chein(look == .link ? .footnote : .body, weight: .semibold))
                     }
                     Text(title)
-                        .font(.chein(look == .link ? .subhead : .body, weight: .semibold))
+                        .font(.chein(look == .link ? .subhead : .body, weight: look == .link ? .regular : .semibold))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -144,53 +146,27 @@ struct L16ComplPill: View {
     }
 }
 
-/// `member-res`: a 64 pt circle that pops in with the spring, then a bold title and grey line.
+/// `res('ok')` (trust.js, `.r5-res`): the 64 pt seal 讫 drops in, then a 22 pt bold title and a 15 pt grey line.
 struct L16ComplResult: View {
-    enum Kind { case ok, bad, wait }
-
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let kind: Kind
     let title: CheinCopy
     var detail: CheinCopy?
     @State private var popped = false
 
-    private var tint: Color {
-        switch kind {
-        case .ok: return CheinColor.success
-        case .bad: return CheinColor.destructive
-        case .wait: return CheinColor.textPrimary
-        }
-    }
-
     var body: some View {
-        VStack(spacing: CheinRadius.xs) {
-            ZStack {
-                Circle().fill(tint.opacity(kind == .wait ? 0.08 : 0.18))
-                switch kind {
-                case .ok:
-                    Image(systemName: "checkmark")
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(tint)
-                case .bad:
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(tint)
-                case .wait:
-                    L16Spin()
-                }
-            }
-            .frame(width: CheinSpace.rowHeight + CheinRadius.xs / 4, height: CheinSpace.rowHeight + CheinRadius.xs / 4)
-            .scaleEffect(popped || reduceMotion ? 1 : 0.4)
-            .opacity(popped || reduceMotion ? 1 : 0)
+        VStack(spacing: CheinRadius.s) {
+            L16DoneSeal()
+                .scaleEffect(popped || reduceMotion ? 1 : 0.4)
+                .opacity(popped || reduceMotion ? 1 : 0)
             Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail, !detail.text(lang).isEmpty {
                 Text(detail.text(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

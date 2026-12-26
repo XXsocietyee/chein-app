@@ -193,7 +193,7 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
     def test_l16_decoration_hidden(self) -> None:
         self.assertIn(""".foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)""", read(L16 / "AppealPage.swift"))
-        self.assertIn(""".foregroundStyle(CheinColor.destructive)
+        self.assertIn(""".foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text((liveFailure""", read(L16 / "ComplaintPage.swift"))
 
