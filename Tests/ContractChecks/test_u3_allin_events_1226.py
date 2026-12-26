@@ -60,7 +60,7 @@ class ServerSentenceRule(unittest.TestCase):
     def test_official_sign_up_sentences_use_it(self):
         live = app("CheinDataL11CheckoutLive.swift")
         recovery = live.split("private struct L11OfficialSignupRecovery: View {")[1].split("private struct L11OfficialSignupSafety")[0]
-        self.assertIn('lang == .en ? "" : (L11ServerSentence.usable(model.flow?.failureMessage) ?? "")', recovery)
+        self.assertIn('lang == .en ? nil : L11ServerSentence.usable(model.flow?.failureMessage)', recovery)
         self.assertIn("if lang != .en, case .settled(_, let message)? = model.flow?.phase, let sentence = L11ServerSentence.usable(message) {", recovery)
         self.assertNotIn("PlayerGapReply.sentence", recovery)
 
