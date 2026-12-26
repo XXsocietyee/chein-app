@@ -338,7 +338,7 @@ struct RoamNearbyPage: View {
         guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            mode = L03CutRead.mode(left: Task.isCancelled)
         case .loaded(let value):
             live = value
             mode = value.teams.isEmpty ? "empty" : "normal"

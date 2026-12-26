@@ -22,6 +22,13 @@ import CheinRoute
     #expect(!L03NearbyRule.readsOnReturn(mode: nil, signedIn: true))
 }
 
+/// A read without an answer: loading only while the page is away, else the error with 重试.
+@Test func aCutReadNeverLoadsForEver() {
+    #expect(L03CutRead.mode(left: true) == "loading")
+    #expect(L03NearbyRule.readsOnReturn(mode: L03CutRead.mode(left: true), signedIn: true))
+    #expect(L03CutRead.mode(left: false) == "error")
+}
+
 /// A count, the list and the map view exist only once the read has answered.
 @Test func nearbyCountsOnlyAnAnswer() {
     for mode in ["loading", "error", "signed-out", "no-permission"] {

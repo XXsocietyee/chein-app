@@ -42,7 +42,7 @@ struct RoamMapPage: View {
     @State private var liveRoutes: [L03Official]?
     @State private var liveTopics: Set<String> = []
     @State private var livePast: [L03Past]?
-    @State private var liveStarted = false
+    @State private var liveSeq = 0
     /// A read that failed is said in its own list with 重试, never as "no routes" / "no roams".
     @State private var routesFailed = false
     @State private var pastsFailed = false
@@ -193,8 +193,8 @@ struct RoamMapPage: View {
             mode = "normal"
         }
         .task {
-            guard isLive, !liveStarted else { return }
-            liveStarted = true
+            // Runs again when the page comes back on screen; the routes are nil until a read has ended there.
+            guard isLive, liveRoutes == nil else { return }
             await loadLive()
         }
     }
@@ -202,16 +202,16 @@ struct RoamMapPage: View {
     /// Official routes (推荐) and the local finished-roam history (最近), plus the real location permission.
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
+        liveSeq += 1
+        let seq = liveSeq
         // Prototype `loading`: skeleton dock while the routes and the history are read.
         mode = "loading"
         liveArea = data.areaLabel
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
-        guard !Task.isCancelled else {
-            // Another page opened before the answer: read again when this one is back.
-            liveStarted = false
-            return
-        }
+        // Another page opened before the answer: this read ends here, the next one starts when the page is back (also
+        // when it is back before this one has ended).
+        guard !Task.isCancelled, seq == liveSeq else { return }
         routesFailed = L03StartLive.routesFailed(routeResult)
         switch routeResult {
         case .loaded(let rows):

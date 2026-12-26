@@ -72,7 +72,7 @@ struct OfficialRoutesPage: View {
         switch result {
         case .loading:
             // A pull that was cut off keeps the list: with routes on screen nothing would read them again.
-            if liveRoutes == nil { mode = "loading" }
+            if liveRoutes == nil { mode = L03CutRead.mode(left: Task.isCancelled) }
         case .loaded(let rows):
             let plan = L03OfficialHunt.plan(rows)
             liveHunt = plan.showsHunt
@@ -235,6 +235,7 @@ struct OfficialRoutePage: View {
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
     @State private var isLive = false
+    @State private var liveSeq = 0
     /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
     @State private var liveLine = false
 
@@ -352,11 +353,15 @@ struct OfficialRoutePage: View {
             mode = "notfound"
             return
         }
+        liveSeq += 1
+        let seq = liveSeq
         mode = "loading"
         let result: CheinLoad<L03LiveRouteDetail> = await data.officialRoute(id: id)
+        // Back on the page before the cut-off read ended: only the newer read may answer.
+        guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            mode = L03CutRead.mode(left: Task.isCancelled)
         case .loaded(let detail):
             route = L03Wire.official(detail)
             var stops: [Int: L03LiveStop] = [:]

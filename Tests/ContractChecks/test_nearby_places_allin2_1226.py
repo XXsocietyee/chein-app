@@ -1,0 +1,48 @@
+"""Nearby, places and official routes with live data (ui-1 allin2-03, 12-26). Source checks: Swift cannot be built here."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LANE = "CheinUI/Sources/L03RoamLive/"
+ADAPTER = "App/CheinDataL03RoamLiveLive.swift"
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def part(text, start, end):
+    begin = text.index(start)
+    return text[begin:text.index(end, begin + len(start))]
+
+
+class CutReads(unittest.TestCase):
+    def test_the_adapter_says_loading_only_for_a_page_that_left(self):
+        adapter = part(read(ADAPTER), "final class L03RoamLiveLive", "enum L03RoamLiveLiveRegistration")
+        self.assertNotIn("catch is CancellationError", adapter)
+        self.assertIn('Task.isCancelled ? .loading : .failed(message: "")', adapter)
+        self.assertEqual(adapter.count("return Self.unanswered()"), 5)
+
+    def test_a_dropped_team_read_is_not_an_empty_area(self):
+        teams = part(read(ADAPTER), "func nearbyTeams(", "func applyToTeam(id: String) async")
+        self.assertLess(teams.index("guard coordinator.context == query else"), teams.index("return .loaded("))
+        # The coordinator sets its context only with an answer, and says nothing about a cancelled read.
+        load = part(read("Core/NearbyTeamCoordinator.swift"), "public func loadNearby(", "public func loadMine(")
+        self.assertIn("self.context = context", load)
+        self.assertIn("!(error is CancellationError)", load)
+
+    def test_the_pages_never_stay_on_loading(self):
+        for name in ("RoamNearbyView.swift", "OfficialViews.swift"):
+            page = read(LANE + name)
+            for at in page.split("case .loading:")[1:]:
+                self.assertIn("L03CutRead.mode(left: Task.isCancelled)", at[:320], name)
+
+    def test_the_city_map_reads_again_until_a_read_has_ended(self):
+        page = read(LANE + "RoamMapView.swift")
+        self.assertIn("guard isLive, liveRoutes == nil else { return }", page)
+        self.assertIn("guard !Task.isCancelled, seq == liveSeq else { return }", page)
+        self.assertNotIn("liveStarted", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

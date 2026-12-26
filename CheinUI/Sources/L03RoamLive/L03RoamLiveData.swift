@@ -268,6 +268,13 @@ public protocol L03RoamLiveData: AnyObject {
 
 // MARK: - Page helpers
 
+/// A read that ended without an answer (`CheinLoad.loading`).
+enum L03CutRead {
+    /// The page left (its task is cancelled): it stays on loading and reads again when it is back. Still on screen,
+    /// nothing would read again, so it is the error state with 重试.
+    static func mode(left: Bool) -> String { left ? "loading" : "error" }
+}
+
 enum L03Wire {
     @MainActor static var data: L03RoamLiveData? { l03Live(L03RoamLiveData.self) }
 

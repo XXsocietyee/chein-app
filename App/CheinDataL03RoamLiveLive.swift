@@ -57,6 +57,13 @@ import QuestifyCore
         }
     }
 
+    /// A read that threw. `.loading` only when the page that asked has left (its task is cancelled; it asks again when it
+    /// is back). The transports also throw `CancellationError` when the session changed under a page that is still on
+    /// screen (`AppCompositionRoot`): nothing asks again there, so that is a failure with 重试.
+    private static func unanswered<Value: Sendable>() -> CheinLoad<Value> {
+        Task.isCancelled ? .loading : .failed(message: "")
+    }
+
     // MARK: official routes
 
     func officialRoutes() async -> CheinLoad<[L03LiveRoute]> {
@@ -65,10 +72,8 @@ import QuestifyCore
             let rows: [OfficialRoute] = try await reader.list()
             if rows.isEmpty { return .empty }
             return .loaded(rows.map { Self.route($0) })
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -90,12 +95,10 @@ import QuestifyCore
                 )
             }
             return .loaded(L03LiveRouteDetail(route: Self.route(detail.route), stops: stops))
-        } catch is CancellationError {
-            return .loading
         } catch OfficialRouteReader.Failure.notFound {
             return .empty
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -122,10 +125,8 @@ import QuestifyCore
             let newest: [RoamHistoryRecord] = records.sorted { $0.ts > $1.ts }
             let rows: [L03LivePast] = newest.prefix(10).map { Self.past($0) }
             return rows.isEmpty ? .empty : .loaded(rows)
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -187,10 +188,8 @@ import QuestifyCore
                 )
             }
             return places.isEmpty ? .empty : .loaded(places)
-        } catch is CancellationError {
-            return .loading
         } catch {
-            return .failed(message: "")
+            return Self.unanswered()
         }
     }
 
@@ -241,6 +240,8 @@ import QuestifyCore
         if let key = coordinator.messageKey {
             return .failed(message: coordinator.serverMessage.isEmpty ? text(key) : coordinator.serverMessage)
         }
+        // The coordinator keeps quiet about a dropped read; without its context there was no answer, not zero teams.
+        guard coordinator.context == query else { return Self.unanswered() }
         nearbyCoordinator = coordinator
         nearbyOwner = session.teamViewIdentity
         let teams: [L03LiveTeam] = coordinator.teams.map { Self.team($0) }
