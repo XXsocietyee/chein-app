@@ -71,6 +71,12 @@ class ParityTests(unittest.TestCase):
         card = body(code(L04 + 'PassportPage.swift'), 'private var streak: some View {')
         self.assertIn('if Self.knowsWeek(live) { VStack', card)
 
+    def test_a_failed_later_page_keeps_the_walks_already_read(self):
+        read = body(code('App/CheinDataL04PassportLive.swift'), 'private static func serverHistory(')
+        tail = read.split('} catch {', 1)[1]
+        self.assertIn('!facts.isEmpty, before != nil, !isCancellation(error)', tail)
+        self.assertLess(tail.index('.success('), tail.index('.failure(error)'))
+
 
 if __name__ == '__main__':
     unittest.main()

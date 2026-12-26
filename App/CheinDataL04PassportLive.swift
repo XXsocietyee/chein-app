@@ -151,6 +151,11 @@ import L04Passport
             }
             return .success(ServerWalks(facts: facts, nextBefore: before))
         } catch {
+            // The walks already read stay, as in the mini-program; 加载更多 asks for the page that failed. An
+            // interrupted read, an ended sign-in and a failed first page are still failures.
+            if !facts.isEmpty, before != nil, !isCancellation(error), error as? APIError != .unauthorized {
+                return .success(ServerWalks(facts: facts, nextBefore: before))
+            }
             return .failure(error)
         }
     }
