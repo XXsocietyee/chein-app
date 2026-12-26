@@ -293,18 +293,24 @@ struct PrivacyScreen: View {
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
-                        .fontWeight(.medium)
-                        .lineSpacing(3)
-                        .padding(.vertical, AccountMetrics.hair)
-                        .disabled(!nearbyReady)
+                    if livePrivacy?.nearbyReadFailed == true {
+                        nearbyOffRow
+                    } else {
+                        AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
+                            .fontWeight(.medium)
+                            .lineSpacing(3)
+                            .padding(.vertical, AccountMetrics.hair)
+                            .disabled(!nearbyReady)
+                    }
                 }
                 roamRow
                     .padding(.vertical, AccountMetrics.hair)
             }
             if let locationError {
-                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc") {
-                    if phase == "location-read-error", L15SettingsSource.data != nil {
+                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc" || busyID == "nearby") {
+                    if phase == "presence-error", L15SettingsSource.data != nil {
+                        turnNearbyOff()
+                    } else if phase == "location-read-error", L15SettingsSource.data != nil {
                         // A failed read: 重试 reads the settings again.
                         Task { @MainActor in await loadLive() }
                     } else {
@@ -413,6 +419,76 @@ struct PrivacyScreen: View {
                 hub.say(C("已撤回同意", "Agreement withdrawn"))
                 hub.back()
             }
+        }
+    }
+
+    /// Live, when the server's value can't be read for a player with an earlier roam: no switch position is claimed, and the
+    /// way to stop being visible stays. It only ever turns sharing off.
+    private var nearbyOffRow: some View {
+        AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
+            Image(systemName: "person.2.fill")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink)
+                Text(hub.text(C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: turnNearbyOff) {
+                Group {
+                    if busyID == "nearby" {
+                        AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m)
+                    } else {
+                        Text(hub.text(C("关闭", "Turn off")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinSpace.side)
+                .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(LanePressStyle())
+            .disabled(busyID != nil)
+            .accessibilityLabel(Text(hub.text(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"))))
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, 18)
+        .padding(.vertical, AccountMetrics.hair)
+    }
+
+    private func turnNearbyOff() {
+        guard let data = L15SettingsSource.data, busyID == nil else { return }
+        busyID = "nearby"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let done: Bool = await data.privacyDisableNearby()
+            busyID = nil
+            writes += 1
+            guard done else {
+                withAnimation(CheinMotion.pop) { phase = "presence-error" }
+                hub.pulse(.warning)
+                return
+            }
+            // The server confirmed: off is known now.
+            hub.nearby = false
+            withAnimation(CheinMotion.pop) {
+                if let known = livePrivacy {
+                    livePrivacy = L15SettingsPrivacy(homeCity: known.homeCity, nearby: false, roam: known.roam,
+                                                     homeCityReadFailed: known.homeCityReadFailed, roamCollecting: known.roamCollecting)
+                }
+                if phase == "presence-error" { phase = "normal" }
+            }
+            hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"))
         }
     }
 
@@ -842,12 +918,12 @@ extension PrivacyScreen {
             get: { hub.nearby },
             set: { next in
                 if next {
-                    // Sharing is switched on from a roam session (附近的人), not from this page.
+                    // This page never turns sharing on.
                     hub.nearby = true
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(0.3))
                         withAnimation(CheinMotion.pop) { hub.nearby = false }
-                        hub.say(C("开始漫游后可在附近的人里开启位置分享", "Turn on sharing from Nearby once you start Roam"), haptic: .light)
+                        hub.say(C("暂不支持开启位置分享", "Location sharing can't be turned on right now"), haptic: .light)
                     }
                     return
                 }
@@ -886,8 +962,9 @@ extension PrivacyScreen {
         hub.roamWithdrawn = settings.roam == .withdrawn
         withAnimation(CheinMotion.pop) {
             phase = "normal"
-            // A location setting that could not be read: its switch stays, disabled, and the page offers 重试.
-            if settings.homeCityReadFailed || settings.nearbyReadFailed {
+            // The home city could not be read: its switch stays, disabled, and the page offers 重试. An unread 附近的人位置分享
+            // is no error of the page: its row keeps 关闭 (`nearbyOffRow`).
+            if settings.homeCityReadFailed {
                 phase = "location-read-error"
             }
         }
@@ -1014,7 +1091,7 @@ extension PrivacyScreen {
     fileprivate var nearbySave: (@MainActor (Bool) async -> Bool)? {
         guard savesLive else { return nil }
         return { (on: Bool) async -> Bool in
-            // Sharing is turned on from a roam session, never here (the binding explains it).
+            // Sharing is never turned on here (the binding explains it).
             guard !on else { return false }
             return await saveNearbyOff()
         }

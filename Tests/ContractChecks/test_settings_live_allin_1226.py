@@ -40,6 +40,19 @@ class PrivacyPage(unittest.TestCase):
         self.assertIn("var showsMedia: Bool { L15SettingsSource.data?.privacyMediaOffered ?? true }", self.page)
         self.assertIn("return reader.isSignedIn && reader.isAvailable", func_body(self.live, "var privacyMediaOffered: Bool"))
 
+    def test_an_unread_nearby_value_keeps_the_way_to_turn_it_off(self):
+        load = func_body(self.page, "fileprivate func loadLive() async")
+        self.assertNotIn("nearbyReadFailed", load)
+        off = func_body(self.page, "private func turnNearbyOff()")
+        self.assertLess(off.index("await data.privacyDisableNearby()"), off.index("guard done else {"))
+        self.assertLess(off.index('phase = "presence-error"'), off.index("hub.nearby = false"))
+        self.assertIn('if phase == "presence-error", L15SettingsSource.data != nil {', self.page)
+
+    def test_nothing_here_turns_sharing_on(self):
+        self.assertIn("guard !on else { return false }", func_body(self.page, "fileprivate var nearbySave"))
+        self.assertNotIn("setRoamPresenceVisibility", self.live)
+        self.assertNotIn("可在附近的人里开启位置分享", self.page)
+
     def test_the_check_answers_only_for_the_row_the_server_sent(self):
         body = func_body(self.page, "fileprivate func checkLiveStatus(")
         self.assertIn("guard let fresh else {", body)
