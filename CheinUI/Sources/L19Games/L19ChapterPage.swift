@@ -49,12 +49,8 @@ struct L19ChapterPage: View {
                     }
                     LazyVStack(alignment: .leading, spacing: 0) {
                         heading.id(-1)
-                        ForEach(Array(chapter.paragraphs.enumerated()), id: \.offset) { index, paragraph in
-                            Text(paragraph)
-                                .font(.chein(.title3))
-                                .lineSpacing(leading)
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
+                        ForEach(Array(chapter.pieces.enumerated()), id: \.offset) { index, piece in
+                            storyPiece(piece)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, index == 0 ? headingGap : paragraphGap)
                                 .id(index)
@@ -130,6 +126,33 @@ struct L19ChapterPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func storyPiece(_ piece: L19ChapterPiece) -> some View {
+        switch piece {
+        case .text(let text, let speaker):
+            VStack(alignment: .leading, spacing: 3) {
+                if let speaker {
+                    Text(speaker)
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(text)
+                    .font(.chein(.title3))
+                    .lineSpacing(leading)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        case .picture(let url, let label):
+            CheinRemotePicture(url: url, label: label, fill: CheinColor.raised, ink: CheinColor.textSecondary)
+                .frame(maxWidth: .infinity)
+                .frame(height: pictureHeight)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+        case .divider:
+            CheinColor.separator.frame(height: 1).accessibilityHidden(true)
+        }
     }
 
     private func picture(_ url: URL) -> some View {
@@ -212,6 +235,8 @@ private struct L19ChapterPictureEdge: ViewModifier {
 /// title only when the server sends it). Drawn only when the run has listed chapters.
 struct L19ChapterSection: View {
     let chapters: [L19PlayChapter]
+    /// The card of the chapter just finished. The finish page has its own picture and result, so it leaves it out.
+    var showsDone = true
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .body) private var thumb: CGFloat = 44
@@ -220,7 +245,7 @@ struct L19ChapterSection: View {
         let rows = L19PlayChapter.listed(chapters)
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
-                if let finished = model.livePlay?.lastFinishedChapter {
+                if showsDone, let finished = model.livePlay?.lastFinishedChapter {
                     doneCard(finished)
                         .padding(.bottom, CheinSpace.side / 2)
                 }
@@ -311,6 +336,23 @@ struct L19ChapterSection: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// 阅读本章 under the opening of the play page: the chapter's story on its own page. Draws nothing when the page already
+/// shows everything the chapter has.
+struct L19ChapterReadButton: View {
+    let chapter: L19PlayChapter
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        if chapter.hasMoreToRead {
+            CheinButton(L19ChapterCopy.read.text(lang), kind: .secondary, haptic: .light, identifier: "play.chapter.read") {
+                model.openLiveChapter(chapter.id)
+            }
+            .padding(.top, CheinSpace.side)
+        }
     }
 }
 
