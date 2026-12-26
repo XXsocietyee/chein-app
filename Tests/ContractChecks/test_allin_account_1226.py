@@ -118,5 +118,20 @@ class OnlyAPageOnScreenClosesItself(unittest.TestCase):
         self.assertIn("removing = false", remove)
 
 
+class ParticipantPhoneCountry(unittest.TestCase):
+    def test_a_us_number_is_not_saved_as_a_mainland_one(self) -> None:
+        # Core stores +1 and ten digits; the form kept the digits only, and 11 of them starting with 1 passed as +86.
+        self.assertIn("PhoneCountryCode.isValidUnitedStatesWire(phone)", read(ROOT / "Core" / "ParticipantForm.swift"))
+        address = read(L15 / "AddressScreens.swift")
+        self.assertIn("let stored = phoneRegion.stored(phone)", func_body(address, "@MainActor private func liveSave()"))
+        self.assertIn("show(stored: row.phone)", func_body(address, "@MainActor private func liveLoad() async {\n        guard let data = L15ALive.data else { return }\n        // proto signed-out"))
+        self.assertIn("prefix: phoneRegion.dialCode", address)
+
+    def test_the_country_is_asked_only_where_it_can_be_the_us(self) -> None:
+        address = read(L15 / "AddressScreens.swift")
+        self.assertIn("if asksCountry {", address)
+        self.assertIn("ParticipantPhone.start(market: CheinRoutePrice.market())", func_body(address, "private func seed()"))
+
+
 if __name__ == "__main__":
     unittest.main()

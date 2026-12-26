@@ -264,6 +264,11 @@ enum AccountAddressList {
     /// `138 **** 8001` (list) / `138****8001` (compact): an 11-digit mainland mobile keeps its first three and last
     /// four digits; anything else shows as entered.
     static func masked(_ phone: String, compact: Bool = false) -> String {
+        if ParticipantPhone.region(of: phone) == .unitedStates {
+            let us = ParticipantPhone.unitedStates.national(phone)
+            guard us.count == 10 else { return phone }
+            return compact ? "+1\(us.prefix(3))***\(us.suffix(4))" : "+1 \(us.prefix(3)) *** \(us.suffix(4))"
+        }
         let digits = phone.filter(\.isNumber)
         guard digits.count == 11, digits.count == phone.count else { return phone }
         return compact ? "\(digits.prefix(3))****\(digits.suffix(4))" : "\(digits.prefix(3)) **** \(digits.suffix(4))"
@@ -281,6 +286,10 @@ struct AddressEditScreen: View {
     @State private var removing = false
     @State private var name = ""
     @State private var phone = ""
+    /// The country of `phone`: a stored +1 number stays one, and a US player starts on +1.
+    @State private var phoneRegion = ParticipantPhone.china
+    /// 国家或地区 is asked only of a US player, or for a stored US number.
+    @State private var asksCountry = false
     @State private var seeded = false
     @State private var saving = false
     @State private var formNote: String?
@@ -320,7 +329,7 @@ struct AddressEditScreen: View {
     }
 
     private var nameOK: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 }
-    private var phoneOK: Bool { AccountSample.validMobile(phone) }
+    private var phoneOK: Bool { phoneRegion.isValid(phone) }
     private var complete: Bool { nameOK && phoneOK }
 
     private var boundPhone: Bool { phase == "bound-phone" }
@@ -478,16 +487,27 @@ struct AddressEditScreen: View {
                 if boundPhone { nameFocus = false } else { phoneFocus = true }
             }
         )
+        if asksCountry {
+            // The country field of the sign-in page: a US player may still have a mainland number.
+            CheinPickerField(hub.text(C("国家或地区", "Country or region")), value: hub.text(phoneRegion.name), code: phoneRegion.dialCode) {
+                nameFocus = false
+                phoneFocus = false
+                hub.choose(C("国家或地区", "Country or region"), ParticipantPhone.allCases.map { next in
+                    AccountAction(title: next.name) { choose(next) }
+                })
+            }
+            .cheinMenuSource()
+        }
         CheinTextField(
             hub.text(C("手机号", "Phone number")),
             text: Binding(get: { phone }, set: { value in
-                phone = String(value.filter { $0.isNumber || $0 == " " }.prefix(13))
+                phone = phoneRegion.typed(value)
                 phoneFlag = false
             }),
             helper: hub.text(phoneHint),
-            rule: CheinFieldRule(required: false, pattern: .mobile),
+            rule: phoneRule,
             error: phoneErrorText.map(hub.text),
-            prefix: "+86",
+            prefix: phoneRegion.dialCode,
             keyboard: .phone,
             focus: $phoneFocus,
             trailing: {
@@ -546,11 +566,17 @@ struct AddressEditScreen: View {
         phase == "invalid" && !nameOK ? C("请输入姓名", "Enter a name") : nil
     }
 
+    private var phoneRule: CheinFieldRule {
+        guard phoneRegion == .unitedStates else { return CheinFieldRule(required: false, pattern: .mobile) }
+        let pattern = "^\\([2-9][0-9]{2}\\) [2-9][0-9]{2}-[0-9]{4}$"
+        return CheinFieldRule(required: false, pattern: .custom(pattern), message: phoneRegion.invalid)
+    }
+
     private var phoneErrorText: CheinCopy? {
         if boundPhone || phoneOK { return nil }
-        let count = phone.filter(\.isNumber).count
-        guard phoneFlag || count >= 11 else { return nil }
-        return C("请输入 11 位手机号", "Enter an 11-digit mobile number")
+        let count = phoneRegion.national(phone).count
+        guard phoneFlag || count >= (phoneRegion == .china ? 11 : 10) else { return nil }
+        return phoneRegion.invalid
     }
 
     private var phoneHint: CheinCopy {
@@ -560,16 +586,27 @@ struct AddressEditScreen: View {
         return C("仅用于活动当天联系", "Used only to contact you on event day")
     }
 
-    /// 13800008001 → 138 0000 8001 (the kit shows the number in 3-4-4 groups).
-    static func spaced(_ raw: String) -> String {
-        let digits = raw.filter(\.isNumber)
-        guard digits.count == 11 else { return raw }
-        return "\(digits.prefix(3)) \(digits.dropFirst(3).prefix(4)) \(digits.suffix(4))"
+    private func choose(_ next: ParticipantPhone) {
+        guard next != phoneRegion else { return }
+        let digits = phoneRegion.national(phone)
+        phoneRegion = next
+        phone = next.typed(digits)
+        phoneFlag = false
+    }
+
+    private func show(stored: String) {
+        phoneRegion = ParticipantPhone.region(of: stored)
+        if phoneRegion == .unitedStates { asksCountry = true }
+        phone = phoneRegion.shown(stored)
     }
 
     private func seed() {
         guard !seeded else { return }
         seeded = true
+        if L15ALive.data != nil {
+            phoneRegion = ParticipantPhone.start(market: CheinRoutePrice.market())
+            asksCountry = phoneRegion == .unitedStates
+        }
         let sample = L15ALive.data == nil && CheinData.showsSample("address-edit")
         if phase.hasPrefix("f-") {
             // Prototype form samples: DEBUG only (`sample` is always false in Release; release sample-data gate).
@@ -596,10 +633,10 @@ struct AddressEditScreen: View {
             phoneFlag = true
         } else if boundPhone {
             name = existing?.name ?? ""
-            phone = Self.spaced(AccountSample.devicePhone)
+            phone = phoneRegion.shown(AccountSample.devicePhone)
         } else if let existing {
             name = existing.name
-            phone = Self.spaced(existing.phone)
+            show(stored: existing.phone)
             relation = existing.relation
             isDefault = existing.isDefault
         }
@@ -620,7 +657,7 @@ struct AddressEditScreen: View {
         switch result {
         case .loaded(let row):
             name = row.name
-            phone = Self.spaced(row.phone)
+            show(stored: row.phone)
             if let saved = hub.addresses.first(where: { $0.id == id }) {
                 relation = saved.relation
                 isDefault = saved.isDefault
@@ -639,16 +676,16 @@ struct AddressEditScreen: View {
     @MainActor private func liveSave() async {
         guard let data = L15ALive.data else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let digits = phone.filter(\.isNumber)
+        let stored = phoneRegion.stored(phone)
         let id: String? = params["id"].flatMap { $0.isEmpty ? nil : $0 }
         liveFailure = nil
-        let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: digits)
+        let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: stored)
         saving = false
         if result == .done {
             if isDefault { for index in hub.addresses.indices { hub.addresses[index].isDefault = false } }
             if let id, let index = hub.addresses.firstIndex(where: { $0.id == id }) {
                 hub.addresses[index].name = trimmed
-                hub.addresses[index].phone = digits
+                hub.addresses[index].phone = stored
                 hub.addresses[index].relation = relation
                 hub.addresses[index].isDefault = isDefault
             }
@@ -665,7 +702,7 @@ struct AddressEditScreen: View {
     }
 
     private func useDevice() {
-        phone = Self.spaced(AccountSample.devicePhone)
+        phone = phoneRegion.shown(AccountSample.devicePhone)
         hub.say(C("已填入本机号码", "Filled in this device's number"), haptic: .selection)
     }
 
