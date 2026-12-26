@@ -1,6 +1,7 @@
 """games-1226: the Christmas hunt on the live play page. The tree book stands only in a run whose server read is the hunt
 and its trees open the page's own stop sheet. Source contract only; it does not compile Swift."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,6 +51,13 @@ class GamesLiveXmas1226(unittest.TestCase):
         key = '\\(snapshot.route?.sessionID.map { "\\($0)" } ?? "")'
         self.assertIn(key, self.xmas)
         self.assertIn(key, read('App/PlayExperienceView.swift'))
+
+    def test_english_addresses_of_the_hunt_are_english(self):
+        source = read(PACKAGE + 'L19Xmas.swift')
+        self.assertIn('english = "K11 Art Mall, 18 Hanoi Road, Tsim Sha Tsui"', source)
+        english = re.findall(r'(?:\ben: |english = )"((?:[^"\\]|\\.)*)"', source + read(PACKAGE + 'L19Content.swift'))
+        self.assertGreater(len(english), 100)
+        self.assertEqual([text for text in english if re.search(r'[\u4e00-\u9fff]', text)], [])
 
     def test_no_forbidden_word(self):
         self.assertNotIn('阿姨', self.xmas)
