@@ -1,0 +1,30 @@
+appId: invalid.example.questify.ios
+name: "App 4 - the author's lists open"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# Changed by #1579, #1591 and #1632. The editors are left out on purpose: they keep a draft on the phone.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "my-projects"
+      TEXT: "我的项目"
+      SHOT: "app4-my-projects"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "my-templates"
+      TEXT: "我的模板"
+      SHOT: "app4-my-templates"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "template-shelf"
+      TEXT: "模板货架"
+      SHOT: "app4-template-shelf"

@@ -1,0 +1,21 @@
+appId: invalid.example.questify.ios
+---
+# DEBUG builds only: opens one native page by its id (App/AppSession+DeepLink.swift, --open-page), waits for one stable
+# text and takes a picture. The argument is used once per process, so every page needs its own start.
+# In: PAGE (page id, may carry ?id=...), TEXT (a regular expression for one text of the page), SHOT (picture name).
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "${PAGE}"
+- runFlow: consent-if-shown.yaml
+- extendedWaitUntil:
+    visible: "${TEXT}"
+    timeout: 30000
+- assertNotVisible:
+    id: "chein.unavailable"
+- takeScreenshot: ${SHOT}

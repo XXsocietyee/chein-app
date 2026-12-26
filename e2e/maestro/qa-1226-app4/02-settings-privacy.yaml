@@ -1,0 +1,44 @@
+appId: invalid.example.questify.ios
+name: "App 4 - settings and privacy without the two removed rows"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# PR #1616: AI 对话记录 and 附近的人位置分享 are in no build of 1.0.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow: subflows/launch.yaml
+- extendedWaitUntil:
+    visible:
+      id: "dock.avatar"
+    timeout: 30000
+- tapOn:
+    id: "dock.avatar"
+- extendedWaitUntil:
+    visible:
+      id: "me.settings"
+    timeout: 20000
+- tapOn:
+    id: "me.settings"
+- extendedWaitUntil:
+    visible: "隐私与定位"
+    timeout: 20000
+- assertNotVisible: "AI 对话记录"
+- takeScreenshot: app4-settings-top
+- scrollUntilVisible:
+    element: "投诉建议"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "AI 对话记录"
+- takeScreenshot: app4-settings-help
+# The privacy page itself (settings opens a sheet; the page is opened by its id).
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "privacy"
+      TEXT: "隐私保护.*"
+      SHOT: "app4-privacy"
+- assertNotVisible: "附近的人位置分享"

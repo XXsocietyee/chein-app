@@ -1,0 +1,48 @@
+appId: invalid.example.questify.ios
+name: "App 4 - growth, report and complaint lists open"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+---
+# Changed by #1592. Only the lists are opened: no report, complaint or appeal is started.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "growth"
+      TEXT: "成长中心"
+      SHOT: "app4-growth"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "leaderboard"
+      TEXT: "排行榜"
+      SHOT: "app4-leaderboard"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "badges"
+      TEXT: "收集册"
+      SHOT: "app4-badges"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "report-list"
+      TEXT: "我的举报"
+      SHOT: "app4-report-list"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "appeal"
+      TEXT: "我的申诉"
+      SHOT: "app4-appeal"
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "complaint"
+      TEXT: "投诉建议"
+      SHOT: "app4-complaint"

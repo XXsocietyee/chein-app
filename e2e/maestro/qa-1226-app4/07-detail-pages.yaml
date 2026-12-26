@@ -1,0 +1,43 @@
+appId: invalid.example.questify.ios
+name: "App 4 - detail pages with a server id"
+tags:
+  - qa-1226-app4
+  - read-only
+env:
+  TEST_HOST: ${TEST_HOST}
+  TOPIC_ID: ${TOPIC_ID}
+  EVENT_ID: ${EVENT_ID}
+  CLUB_ID: ${CLUB_ID}
+---
+# Changed by #1578, #1593 (theme), #1594 (event) and #1581 (club). Ids are test data and never stand in this file.
+# Not run on any device or simulator yet.
+# READ ONLY: no tap here submits, publishes, pays, deletes, signs up, sends, signs in or out, and nothing is typed.
+# BEFORE: a DEBUG build on a simulator, already signed in to the TEST server as a player.
+# TOPIC_ID: a theme on sale. EVENT_ID: an event open for sign-up. CLUB_ID: a public club.
+# The page is opened by its id and only scrolled; no button on it is tapped.
+- runFlow:
+    file: subflows/open-page.yaml
+    env:
+      PAGE: "topic-detail?id=${TOPIC_ID}"
+      TEXT: "详情"
+      SHOT: "app4-topic-detail"
+- assertVisible:
+    id: "topic.cta.primary"
+- runFlow:
+    file: subflows/open-page-scroll.yaml
+    env:
+      PAGE: "activity-detail?id=${EVENT_ID}"
+      TEXT: "时间与地点"
+      SHOT: "app4-activity-detail"
+# Set 14 (#1594): the section 评价 under the event; 写评价 is not tapped.
+- scrollUntilVisible:
+    element: "评价"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: app4-activity-reviews
+- runFlow:
+    file: subflows/open-page-scroll.yaml
+    env:
+      PAGE: "club-detail?id=${CLUB_ID}"
+      TEXT: "成员.*"
+      SHOT: "app4-club-detail"

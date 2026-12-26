@@ -1,0 +1,12 @@
+appId: invalid.example.questify.ios
+---
+# Starts the app on the TEST host. The app state is kept: nobody is signed in or out here.
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+- runFlow: consent-if-shown.yaml
