@@ -656,6 +656,26 @@ import FoundationNetworking
         XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":500,"msg":"已超过退款时间","errorCode":"BUSINESS_REJECTED","retryable":false}"#.utf8)))
         XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":200,"retryable":true}"#.utf8)))
     }
+    // QA-538: an old refund lock, and the order now has a manual case (or a refund application such as PENDING_MANUAL).
+    // Not paid and untouched any more, so the lock stays and nothing is offered again.
+    func testOldRefundLockStaysWithAManualCase() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        let harness = try paidHarness(); defer { harness.cleanup() }
+        let dispatcher = try XCTUnwrap(harness.dispatcher())
+        harness.retainedDispatcher = dispatcher
+        harness.http.failMutation = true
+        let coordinator = harness.coordinator
+        await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+        await coordinator.confirm(reviewID: try XCTUnwrap(coordinator.review).id)
+        var old = try XCTUnwrap(dispatcher.pending(orderID: 77)); old.reservedAt = nil
+        try JSONEncoder().encode([old]).write(to: harness.directory.appendingPathComponent("orders.json"))
+        harness.http.detail = Data("{\"id\":77,\"ownerType\":2,\"ownerId\":88,\"registrationStatus\":2,\"paymentStatus\":2,\"verificationStatus\":0,\"payableAmount\":20,\"refundInfo\":{\"refundable\":true},\"manualRefundCaseStatus\":\"PENDING_ASSESSMENT\"}".utf8)
+        let freed = await dispatcher.releaseUntouched(orderID: 77, refused: true)
+        XCTAssertFalse(freed)
+        XCTAssertEqual(try dispatcher.pending(orderID: 77), old)
+        XCTAssertEqual(harness.http.mutations, 1)
+    }
     func testJournalNeverFreesAPaymentLock() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

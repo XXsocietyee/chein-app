@@ -481,8 +481,12 @@ public enum OrderLifecycleProductionResult {
               let action = OrderLifecycleAction(rawValue: record.action), action != .payment else { return false }
         if !refused, let at = record.reservedAt, now().timeIntervalSince(at) < Self.oldLockAge { return false }
         guard let readback = try? await readOrder(orderID), isCurrent, readback.id == orderID else { return false }
-        let untouched = OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback)
-            || OrderLifecycleCoordinator.isReviewable(.refund, detail: readback)
+        // QA-538 (backend, #1374): a refund lock goes only while the order is still paid (status 2) with no manual
+        // case and no refund application (so never PENDING_MANUAL). A repeated request that worked answers code 500
+        // while the refund runs, which is why a lock without an answer is decided by this read and never resent first.
+        let refundable = OrderLifecycleCoordinator.isReviewable(.refund, detail: readback)
+        let untouched = action == .refund ? refundable
+            : (OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) || refundable)
         guard untouched, (try? journal.pending(owner: owner, orderID: orderID)) == record else { return false }
         do { try journal.releaseRefused(record) } catch { return false }
         return true
