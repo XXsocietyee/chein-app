@@ -54,7 +54,7 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Base: 6307543fd (newest merge base, with origin/ui/batch-1222-b34-app). Size: 1 commit, 9 files, +229 −47.
 - Proposal: QUESTION
 - What it does: the 解散前待处理 deposit rows are built from `{id, depositStatus, amount, retryable}`; 重试退款 (or 核对退款结果 for status 4) posts `{"inviteId": id}` and reads `refundState`: seven known states are said in fixed words, anything else is `.unknown` ("退款结果未确认，正在重新读取") and the rows are read again. Release: the route is `liveInProduction` in Core/ChinaReviewedRouteCapability.swift:1335 and the new body rule (App/AppCompositionRoot+ReviewedRoutes.swift:126-128) admits exactly one positive `inviteId` and only with the refund switch on.
-- Cases read: second tap — `refunding != nil` disables every row's button and `retryRefund` returns early (ClubForms.swift:4022); account change — the `token` ticket drops a late answer; signed out → its own line, no reread; refusal → the server's reason (L08LiveMap.server); unknown or URLError other than "cannot have left" → `.unknown` + reread; malformed row without id → the whole read fails (no silent row).
+- Cases read: second tap — `refunding != nil` disables every row's button and `retryRefund` returns early (ClubForms.swift:4023); account change — the `token` ticket drops a late answer; signed out → its own line, no reread; refusal → the server's reason (L08LiveMap.server); unknown or URLError other than "cannot have left" → `.unknown` + reread; malformed row without id → the whole read fails (no silent row).
 - Questions for the lead:
   1. CheinUI/Sources/L08Clubs/L08AdminBData.swift:319 now uses the row's `id` as the invite id (before: the row's `inviteId`). Only the test comment (ClubSettingsRulesTests.swift:60) says the server's row id IS the invite id. If `dissolution-blockers` sends a deposit record id, the retry names the wrong invite. Check the server.
   2. No double refund request in one view, but after `.unknown` the reread can show the same retryable row and a second tap sends a second retry for the same invite. The body has no idempotency key; whether the server's retry is idempotent per invite decides it.
@@ -63,3 +63,102 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Compiles as far as reading tells: `L08RefundRetryResult.sent` has no remaining use; `L08DissolveBlocker` title/detail became `CheinCopy` and the fixture and the test are updated; the old `retryDepositRefund` in Core is kept for its tests.
 - Tests to be green: CheinUI L08ClubsTests ClubSettingsRulesTests (blockersLeadToTheWorkbench, aDepositRowSaysWhatItIs, anAnswerIsNotARefund); AppUnitTests ReviewedOrientOfficialRouteTests.testDepositRefundRetryIsExactAndFollowsTheRefundSwitch; CoreTests K60CoopDepositContractTests.testDepositRefundReceiptReadsTheServerState. Python checks on the touched routes (17 files): same result on head and base.
 - Conflicts: none.
+
+## PR 1611
+- Head: 8cd293c1d0641e50a87dd49e2978d7150e568db0 (ui/allin10-07-growth-1226)
+- Base: eb92ed707 (ui/allin10-00-base-1226). Size: 5 commits, 17 files, +489 −55.
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN by reading — a refusal without words is shown as an unknown result, and its retry can store the report twice. App/CheinDataSafetyLive.swift:335 maps `serverRejected(nil)` to `.failed(message: nil)`, the same value as "never sent" (:336). CheinUI/Sources/L16Growth/ReportPages.swift:1142-1149 (`phase(after:open:)`) turns `.failed(nil)` after an earlier unknown try into "unknown" (提交结果未知 · 再试一次不会重复提交) and keeps the draft. But Core already settled the key on that answer (Core/UGCContentSafetyService.swift, `ledger.settle(content)` right after `settleWrite`), so 再试一次 goes out with a NEW key. Case: try 1 times out (key K1 open) → try 2 gets HTTP 400 without `msg` → page says unknown, "will not submit twice" → try 3 sends K3; if try 1 had arrived, the server now holds two reports. Smallest repair: give "never sent" its own value (for example `.notSent` from the `default:` branch at :336) and let `phase(after:)` keep "unknown" only for that; a `serverRejected` always leads to "failed" with the page's own line.
+- Other changes read: report text up to 2000 UTF-16 units, sent whole or refused locally (`reportText`, the page blocks over 2000 with 说明最多 2000 字); the case number `data.id` shown after an accepted report (`UGCReportLedger.caseNumber`, per token and target, memory only); the failed reads of 举报记录 / 举报进度 show the server sentence through `CheinSafety.serverSentence` (Chinese only, ≤ 80, no "error"/"exception"); 积分余额 from `api/growth/center` (`liveInProduction`), no column when unread, the column opens points-history; host state `report@unconfirmed` removed together with its page state and code.
+- Places to look:
+  - Core/UGCContentSafetyService.swift: `"description"` lost its 500-character cut and now sends up to 2000; the 2000 limit is quoted from the server code in a comment only.
+  - `reportText` throws `serverRejected("说明最多 2000 字")`, a line written by the app that travels as a server sentence; unreachable from ReportPage (the page blocks first), reachable from other callers of `submitReport`.
+  - The ledger and `L16OpenReport` live in memory: after the app is closed, an unknown report starts again with a new key.
+- Tests to be green: CoreTests UGCContentSafetyServiceTests, MemberReportProgressC6ReadTests; CheinUI L16GrowthTests LiveTruthTests; Tests/ContractChecks/test_growth_reports_1226.py, test_growth_equal_1226.py, test_growth_live_1226.py.
+
+## PR 1608
+- Head read: afaa4ef7f21584987732c3efa6c82bdd0adfe144 (ui/allin10-05-journey-1226). The head moved to 3bafd2c10 during the run; not read again.
+- Base: eb92ed707. Size: 1 commit, 6 files, +91 −6.
+- Proposal: FAULT
+- Faults:
+  1. CERTAIN by reading — a refused run's server sentence has no length limit. CheinUI/Sources/L05Journey/L05ServerLine.swift:14 (`chinese(_:)`) passes any text with a Chinese character; `JourneyReportFailure.refused` carries it and JourneyReport.swift shows it as the status title (`refusalCopy`). Case: a 200-character Chinese refusal, or "错误码 E1023: …", is drawn as the page title. Smallest repair: use `CheinSafety.serverSentence` (≤ 80, Chinese, no error words) in `chinese(_:)`, or add `sentence.count <= 80`.
+- Compiles as far as reading tells: `PlayerJourneyProjection.report` already has `case denied(String?)` (Core/JourneyLoopSource.swift:725); `refused` is public and uses internal `L05ServerLine` in its body only.
+- Tests to be green: CheinUI L05JourneyTests JourneyReportLiveTests.liveReportRefusalSaysTheServersReason; Tests/ContractChecks/test_allin10_05_journey_1226.py.
+
+## PR 1617
+- Head: ed2aecf462861ea2d546b0bfaff8335ca0e9fe74 (ui/games-w6-play-1226)
+- Base: 1603's head e06a80c25 (stacked). Own: 1 commit, 6 files, +435. The commit says "not compiled".
+- Proposal: QUESTION
+- What it adds to the live stop sheet through a new `L19StopTaskData` (CheinUI/Sources/L19Games/L19LivePlayParts.swift): place facts and rules, the question's picture and sound, the answer cost and wait, 换个方式开局, the author's open hints when the help ladder is off, and a 继续 button on a passed stop.
+- Names: every type, member and label it calls exists on the base (PlayArrivalService and its phases, PlayRunStartRequest(mode:altStationID:offered:) throws, PlayAltStation.name, NodeNarrationAVPlayer, PlayKitReferenceButton, PlayPlaceFacts, CYSheetHeader, CYPillButton …); every string key it uses exists in Resources. A compile run is still needed.
+- Questions for the lead:
+  1. Ask in private: App/PlayLiveStopHelp.swift.
+  2. CheinUI/Sources/L19Games/L19LivePlay.swift:435: 继续 closes the sheet that already has its close button (:246) — two ways out on one sheet. Other rows of this sheet already close it (:444, :480).
+  3. The question's sound plays only on a tap (NodeNarrationAVPlayer); the lead decides whether question audio falls under "no sounds".
+- Tests to be green: AppUnitTests PlayLiveStopRulesTests; CheinUI L19GamesTests L19StopStartRefusalTests; Tests/ContractChecks/test_games_w6_play_1226.py.
+
+## PR 1613
+- Head read: 25ee5a91a420ebc572782879dc807939964fbaa8 (ui/allin10-04-links-1226). The head moved to e071761b6 during the run; not read again.
+- Base: eb92ed707. Size: 9 commits, 11 files, +358 −29.
+- Proposal: QUESTION
+- What it does: link rows for info-guide, report-list, journey-xmas (also the city share), a shared place (`poiId` or a shop's `merchantId`), `pages/agreement/index?type=cancellation_notice|deregister` → legal deregister (LegalScreen reads `type`), member links with `tab=about|achievements` (L15AMemberProfileData.tab reads it), a shop code → member page on 关于, an invitation code without a door → 首页, `tab=feed` → post-feed, shares Core refuses go through the inbox and wait for the saved sign-in.
+- Question: the badge code (commit 8c377539d) is filtered at CheinUI/Sources/CheinApp/CheinAppRoot.swift:226-236 and handed to `L05JourneyFlow`, whose `rootParams` drops it (CheinUI/Sources/L05Journey/Flow.swift:96-101, `default: [:]`). The commit says the page does not read it yet: plumbing with no effect.
+- Tests to be green: AppUnitTests MPParityDeepLinkRouteTests; CheinUI CheinAppTests PlayTests.theBadgeWallGetsOnlyABadgeCode, CheinRouteTests CheinPostTimeTests; Tests/ContractChecks/test_links_ui1_1226.py, test_page_params_reach_the_page.py, test_links_native_pages.py.
+
+## PR 1610
+- Head: b25035dd5c67582c8074c25bf744ed3617e57be4 (ui/allin10-01-nearby-1226)
+- Base: eb92ed707. Size: 2 commits, 7 files, +153 −6.
+- Proposal: QUESTION
+- What it does: nearby events carry their cover (`picUrl`); a place without a shop shows its gallery (`galleryJson`, at most six) or its cover as hero and 地点相册 (more than one photo); https only; hidden for a shop, for photos whose licence is not confirmed, and for a cover without a credit.
+- Question: App/CheinDataL03RoamLiveLive.swift:566 hides the photos only when a COVER has no credit; a gallery without any credit is shown. If credit is required for every shown photo, the repair is `guard node.photoCreditRaw != nil else { return [] }`.
+- Compiles as far as reading tells: new fields set in both custom decoders; no memberwise init of RoamEvent / RoamNodeDetail anywhere; `L03LivePlace(photo:)` and `L03LiveGallery` exist.
+- Tests to be green: CoreTests RoamContractTests.testEventCoverIsOptionalAndNeverDropsTheRow, testNodePhotosAreOptionalAndNeverFailTheNode; CheinUI L03RoamLiveTests Contract.
+
+## PR 1612
+- Head read: 249076fc31620d70880ef823fb634416c08c8974 (ui/allin10-03-passport-1226). The head moved to 13033772f during the run; not read again.
+- Base: eb92ed707. Size: 3 commits, 12 files, +342 −17.
+- Proposal: QUESTION
+- What it does: the passport's 去走走 cards read `api/official/active-for-roam` (admitted, playerGapOwnerGrant) and `api/preset/route/list` (`liveInProduction`), silent on failure, reset on an account change; the walk's name comes from the server's `zone` (这片街区 is no name); the saved picture leaves out 足迹 when the places were not kept.
+- Question: CheinUI/Sources/L04Passport/L04Copy.swift:94 builds the English card line "Open: \(title)" with the server's Chinese event title. It is content, not copy; the lead decides.
+- Tests to be green: AppUnitTests RoamPassportServerHistoryHostTests; CoreTests RoamPassportHistoryMergeTests; CheinUI L04PassportTests L04PassportFixtureDataTests; Tests/ContractChecks/test_allin10_passport_1226.py.
+
+## PR 1615
+- Head: 701c718c5d7b48b383129293b52ce287ec52c23b (ui/allin10-08-kit-1226)
+- Base: eb92ed707. Size: 8 commits, 10 files, +235 −43.
+- Proposal: OK
+- Changes in CheinDesign: CheinComponents (CheinRow without action is one plain text for VoiceOver), CheinDefaultsKit (`CheinButtonBody` touch target at least 44 pt through `CheinHitArea`, title inset at accessibility sizes), CheinTapButton (`CheinHitArea`), CheinPaper (segmented thumb fades with Reduce Motion; dock title never cut), CheinPlaySkin (`CheinCapsuleInset(base: 16)`), CheinPresentation (tall-sheet dock capped and scrolling at accessibility sizes), CheinToastStack (cancelled touch resumes the timers), CheinFormKit (`CheinFormDockCapModifier` made internal).
+- Place to look: CheinDefaultsKit.swift — the 44 pt target of a small button reaches past its frame; two small buttons stacked with less than 44 pt between their middles share a strip where the later one takes the tap.
+- Tests: Python checks naming CheinDesign files (32 files) pass on the head; CheinUI CheinAppTests CheinHitAreaTests must be green.
+
+## PR 1616
+- Head: 2338bee92aaee0bd08397de338a65c7a2ce80ae3 (ui/allin10-14-rows-1226)
+- Base: c2c59fb38 (origin/ui/batch-1222-b34). Size: 2 commits, 10 files, +70 −20.
+- Proposal: OK
+- What it does: `L15NotInV1` (both false) hides 附近的人位置分享 (privacy page, location sheet, roam map sheet) and AI 对话记录 in every build; the month page offers share only on a sample month with walks; the sms-failed picture state of my-data-copy opens with its refused code (already in Catalog states).
+- Place to look: `if L15NotInV1.nearbySharing, …` on a constant false gives "will never be executed" warnings; no warnings-as-errors setting was found.
+- Tests: Python checks naming the changed files: same result on head and base (one error on both, test_links_ui1_1226).
+
+## PR 1606
+- Head: d093159fef371d3d4e6b1c9f200e605785c4efe9 (ui/u2-1226e-pickup-scan)
+- Base: a28438c00 (origin/ui/batch-1222-b34-app). Size: 1 commit, 2 files, +63 −5.
+- Proposal: OK
+- What it does: 扫码 shows when the device can scan (`isSupported`); the tap asks for the camera (`AVCaptureDevice.requestAccess`), opens the scanner when allowed, else 相机未开启 with 去设置. A second tap while asking is ignored. AVFoundation and UIApplication are under `#if os(iOS)`. NSCameraUsageDescription is set (Config/Base.xcconfig:35).
+- Place to look: with access given but `isAvailable` still false (restrictions), `try? controller.startScanning()` (L10PickupTeams.swift:813) shows a scanner that never starts, without a line.
+- Tests: Tests/ContractChecks/test_pickup_scan_permission_1226.py and test_one_bar_1224.py pass.
+
+## PR 1618
+- Head: 01c5062e31eb32ad0bdf86f2e2b71b1a408f59f2 (fix/core-linux-15-1226)
+- Base: c2c59fb38. Size: 4 commits, 11 files (tests only), +105 −12.
+- Proposal: OK
+- What it does: Core tests compare JSON bodies through a typed `ContractWireJSON` and read `pts` with JSONDecoder; seven tests end in `XCTSkip` on Linux only (`#if os(Linux)`), after asserting the parts Linux can run. Apple runs are unchanged.
+- Place to look: the skips hide Linux-only Foundation differences; `ContractWireJSON` tells `true` from `1`, stricter than before.
+
+## PR 1607 and PR 1609
+- Heads: 1607 4a2572571a2cd75d47192a145507732c93c3be00 (ui/allin10-12-taps-1226), 1609 ebb73e06e5f33a90fe83f2d930b956a4261fec2a (ui/allin10-11-answers-1226). Base: eb92ed707.
+- Size: Python contract checks only (1607: 2 files, +224; 1609: 3 files, +268).
+- Proposal: OK — both run green on their heads (10 and 30 tests).
+
+## PR 1614
+- Head: b64774de46809a03a428e90c13d1ca13a235039e (docs/testflight-34-1226). Base: c2c59fb38. Size: 4 commits, 5 docs files, +202 −145.
+- Proposal: OK — release notes and TestFlight checklist. Claims checked against the tree: version 1.0.0 and build 24 (Config/Base.xcconfig), background location (Config/Info.plist `UIBackgroundModes`), `v1NoPurchase = true` (Core/ReleaseCommerce.swift). No address, key or personal data in the added text. The lead should confirm "one app for China and the US on the same production service".
