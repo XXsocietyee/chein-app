@@ -329,6 +329,7 @@
         "NativeFriendRequestReviewHostingTests",
         "NativeGameSensorKitTests",
         "NativeGameSkinTests",
+        "NativeGameSparseTaskTests",
         "NativeGameStopwatchTriesLeftTests",
         "NativeHomeReturnCompositionTests",
         "NativeNotificationPermissionStatusPresentationTests",
