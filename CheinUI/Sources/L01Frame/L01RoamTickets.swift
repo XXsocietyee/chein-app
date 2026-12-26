@@ -321,17 +321,27 @@ private struct RoamTicketEndWatch: ViewModifier {
     }
 }
 
+/// At the accessibility sizes the ticket is wider and its words stop at the second of them, so "Orienteering" fits beside
+/// the stub; never wider than the row's own room (288 pt on a 320 pt screen), where the end of a line was off the screen.
+private struct RoamTicketWidth: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.containerRelativeFrame(.horizontal) { room, _ in min(room, 320) }
+        } else {
+            content.frame(width: RoamTabTokens.ticketWidth)
+        }
+    }
+}
+
 /// `.tk`: white ticket, 92 pt stub, dashed tear, two notches where the stub meets the body.
 struct RoamTicketCard: View {
     let ticket: RoamTicket
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// `TK.route` 34 px.
     @ScaledMetric(relativeTo: .title2) private var routeGlyph: CGFloat = 34
 
-    /// At the accessibility sizes the ticket is wider and its words stop at the second of them: "Orienteering" fits
-    /// beside the stub then, and the ticket still fits the narrowest phone.
-    private var width: CGFloat { typeSize.isAccessibilitySize ? 320 : RoamTabTokens.ticketWidth }
 
     private var cover: String? {
         switch ticket.kind {
@@ -353,7 +363,7 @@ struct RoamTicketCard: View {
             stub
             details
         }
-        .frame(width: width)
+        .modifier(RoamTicketWidth())
         .frame(minHeight: RoamTabTokens.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(RoamTabTokens.ink)

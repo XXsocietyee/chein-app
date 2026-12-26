@@ -65,6 +65,10 @@ class Roam(unittest.TestCase):
         self.assertIn("private var largeWords: Bool { typeSize >= .xxxLarge }", pane)
         self.assertEqual(pane.count("largeWords"), 4)
 
+    def test_a_large_ticket_fits_the_narrowest_screen(self):
+        tickets = frame("L01RoamTickets.swift")
+        self.assertIn("content.containerRelativeFrame(.horizontal) { room, _ in min(room, 320) }", tickets)
+
 
 class Posts(unittest.TestCase):
     def test_a_reposted_post_names_who_reposted_it(self):
