@@ -125,7 +125,7 @@ struct AppealPage: View {
                         if knowsReputation {
                             L16DotStatus(
                                 word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                                tone: restricted ? CheinColor.destructive : CheinColor.success
+                                tone: restricted ? CheinColor.warning : CheinColor.success
                             )
                             .animation(CheinMotion.pop, value: restricted)
                         }

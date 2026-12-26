@@ -393,7 +393,9 @@ struct RoamNearbyPage: View {
         case .failed(let message):
             // QA-172: the reason the read did not run or failed (sign-in, account, availability), never a silent failure.
             // QA-194: it is the error box's detail line, not a toast laid over the box.
-            failureReason = message.isEmpty ? nil : message
+            // A Chinese server sentence stays off the English page, which has its title and 重试.
+            let foreign: Bool = lang == .en && CheinSafety.serverSentence(message) != nil
+            failureReason = message.isEmpty || foreign ? nil : message
             mode = "error"
             return
         }
