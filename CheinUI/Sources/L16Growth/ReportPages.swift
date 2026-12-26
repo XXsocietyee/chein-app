@@ -911,6 +911,8 @@ struct ReportPage: View {
     @State private var detail = ""
     /// The live write's own failure line (server message, or 请先登录).
     @State private var liveFailure: CheinCopy?
+    /// The live report is on its way (see `.task(id: phase)`).
+    @State private var sending = false
     @State private var shots: [Int] = []
     @State private var nextShot = 1
     @State private var fieldError = false
@@ -998,7 +1000,14 @@ struct ReportPage: View {
                 go("normal")
             } else if phase == "submitting" {
                 if let live = liveTarget {
-                    await submitLive(live.0, member: live.1)
+                    // Its own task, once: another tab must not cut the sending off, and coming back while it runs must
+                    // not send a second report.
+                    guard !sending else { return }
+                    sending = true
+                    Task { @MainActor in
+                        await submitLive(live.0, member: live.1)
+                        sending = false
+                    }
                     return
                 }
                 try? await Task.sleep(nanoseconds: 1_100_000_000)

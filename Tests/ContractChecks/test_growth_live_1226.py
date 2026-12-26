@@ -116,6 +116,10 @@ class Reports(unittest.TestCase):
     def test_the_two_filters_look_through_every_report(self) -> None:
         self.assertIn("all = tab == 0 ? Array(liveReports.prefix(liveShown)) : liveReports", self.page)
 
+    def test_one_report_is_sent_once_and_not_cut_off(self) -> None:
+        self.assertRegex(self.page, r"guard !sending else \{ return \}\s*sending = true\s*Task \{ @MainActor in\s*"
+                                    r"await submitLive\(live\.0, member: live\.1\)\s*sending = false")
+
 
 if __name__ == "__main__":
     unittest.main()
