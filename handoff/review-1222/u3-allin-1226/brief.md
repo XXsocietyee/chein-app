@@ -150,3 +150,4 @@ Same rules, checks, delivery and "Fifth group" points 1 to 5. Branches `ui/u3-al
 4. Sign-out clean-up: on a real sign-out and an account switch only, never while the saved sign-in is still being read at a cold start.
 5. Join requests (AccountPublishContractLane): done by #1390, do not install the lane.
 6. No other old root modifier comes back with these. One commit per repair, so a doubtful one can stay out. Order: sign-out clean-up, offline writes, island, the rest.
+7. NEWER THAN YOUR PROMPT: create `ui/u3-allin9-root-1226` from `origin/ui/u3-final-1226` (it contains ui/allin-base3-1226), then merge `origin/ui/u3-start-gate-1226`. The PR base is `ui/u3-final-1226`. Never push to it.
