@@ -241,6 +241,10 @@ public struct L12LiveTheme: Sendable, Hashable {
 /// Result of a gift claim or a redeem-code write.
 public enum L12LiveClaim: Sendable, Hashable {
     case claimed
+    /// Done, with what the server's answer names (MP gift `goOrder`): the claimed gift's registration (`registrationId`,
+    /// opens that order), or the one theme a code unlocked (`topicIds` with exactly one id, opens that theme). Nil keeps
+    /// the page's general next step.
+    case claimedOpening(registrationID: String?, topicID: String?)
     /// The gift link is missing or dead.
     case missing
     /// Refused; the reason is a display sentence when the server gave one.
@@ -380,6 +384,13 @@ enum L12Live {
         let trimmed: String = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard isChineseSentence(trimmed) else { return fallback }
         return CheinCopy(zh: trimmed, en: fallback.en)
+    }
+
+    /// A server id as page params take it: plain positive digits, else nil.
+    static func digits(_ raw: String?) -> String? {
+        let text: String = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = Int(text), value > 0, String(value) == text else { return nil }
+        return text
     }
 
     static func isChineseSentence(_ text: String) -> Bool {

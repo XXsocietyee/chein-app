@@ -160,6 +160,19 @@ private func allIn1226Record(state: String, kind: String = "activity", verified:
         #expect(L12OrientScore.page(["topicId": "93"]) == nil)
     }
 
+    /// market-gift 查看 / 去玩 (14th group): the server's registration or theme id opens that page only as plain digits.
+    @Test func claimIdsArePlainDigitsOnly() {
+        #expect(L12Live.digits("4410") == "4410")
+        #expect(L12Live.digits(" 42 ") == "42")
+        #expect(L12Live.digits("0") == nil)
+        #expect(L12Live.digits("-3") == nil)
+        #expect(L12Live.digits("042") == nil)
+        #expect(L12Live.digits("1.5") == nil)
+        #expect(L12Live.digits("") == nil)
+        #expect(L12Live.digits(nil) == nil)
+        #expect(L12LiveClaim.claimedOpening(registrationID: "4410", topicID: nil) != .claimed)
+    }
+
     /// market / market-pass: a live product without a cash price shows its points, with neither it shows no made-up price.
     @Test func liveProductPriceFallsBackToPointsThenNothing() {
         let pointsOnly = L12Live.product(L12LiveProduct(

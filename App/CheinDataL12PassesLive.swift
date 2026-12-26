@@ -220,9 +220,10 @@ final class L12PassesLive: L12PassesData {
         let source = PlatformPassGiftClaimSource(configuration: configuration, transport: session.composition.makeTransport())
         let outcome = await source.claim(giftToken: giftToken, requestID: requestID, token: token)
         switch outcome {
-        case .claimed:
+        case .claimed(let registrationID):
             giftRequestIDs[giftToken] = nil
-            return .claimed
+            // MP goOrder: 查看 opens the registration the gift became (`data.registrationId`).
+            return .claimedOpening(registrationID: registrationID, topicID: nil)
         case .missing:
             return .missing
         case .failed(let code):
@@ -276,7 +277,8 @@ final class L12PassesLive: L12PassesData {
             if envelope.netFail { return .unknown }
             if envelope.ok {
                 codeRequestIDs[trimmed] = nil
-                return .claimed
+                // MP redeemCode: `data.topicIds` with exactly one id makes 去玩 open that theme.
+                return .claimedOpening(registrationID: nil, topicID: Self.singleTopic(envelope.dataJSON))
             }
             let key = PlatformCodeRedeemPage.titleKey(for: envelope)
             return .failed(reason: appLocalized(String.LocalizationValue(key), locale: Locale.current))
@@ -285,6 +287,19 @@ final class L12PassesLive: L12PassesData {
         } catch {
             return .unknown
         }
+    }
+
+    /// `ChannelRedeemResult.topicIds` of a redeem answer's `data`: the id when the list holds exactly one, else nil
+    /// (a collection, an empty list or no list keeps 去玩 on the library).
+    static func singleTopic(_ data: Data?) -> String? {
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = object["topicIds"] as? [Any], list.count == 1 else { return nil }
+        let item: Any = list[0]
+        if let text = item as? String { return text }
+        if let number = item as? NSNumber, CFGetTypeID(number as CFTypeRef) != CFBooleanGetTypeID() {
+            return number.stringValue
+        }
+        return nil
     }
 
     // MARK: Participation (我的参与)

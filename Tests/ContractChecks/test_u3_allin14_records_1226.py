@@ -92,5 +92,43 @@ class OrientScoreFromTheRecord(unittest.TestCase):
         self.assertNotIn('score:', listing)
 
 
+
+class GiftOpensWhatTheServerNamed(unittest.TestCase):
+    """(3) 查看 after a claim opens that registration; 去玩 after a one-theme code opens that theme."""
+
+    def test_claim_case_carries_the_ids(self):
+        data = code_only(read(DATA))
+        self.assertIn('case claimed\n', data)
+        self.assertIn('case claimedOpening(registrationID: String?, topicID: String?)', data)
+        digits = body_of(data, 'static func digits(')
+        self.assertIn('value > 0, String(value) == text', digits)
+
+    def test_dock_opens_the_named_page_else_the_old_one(self):
+        gift = code_only(read(GIFT))
+        dock = body_of(gift, 'private var dock')
+        self.assertIn('if let topic = claimedTopic {', dock)
+        self.assertIn('session.open(CheinLink.to("topic-detail"), params: ["id": topic])', dock)
+        self.assertIn('session.open(CheinLink.to("market-library"))', dock)
+        self.assertIn('if let registration = claimedRegistration {', dock)
+        self.assertIn('session.open(CheinLink.to("order-detail"), params: ["id": registration])', dock)
+        self.assertIn('session.open(CheinLink.to("participation-list"))', dock)
+        apply = body_of(gift, 'private func applyLive')
+        self.assertIn('case .claimedOpening(let registrationID, let topicID):', apply)
+        self.assertIn('claimedRegistration = L12Live.digits(registrationID)', apply)
+        self.assertIn('claimedTopic = L12Live.digits(topicID)', apply)
+
+    def test_app_keeps_the_server_ids_and_sends_once(self):
+        live = code_only(read(LIVE))
+        claim = body_of(live, 'func claimGift(token giftToken: String)')
+        self.assertIn('case .claimed(let registrationID):', claim)
+        self.assertIn('return .claimedOpening(registrationID: registrationID, topicID: nil)', claim)
+        self.assertEqual(claim.count('source.claim('), 1)
+        redeem = body_of(live, 'func redeemCode(_ code: String)')
+        self.assertIn('Self.singleTopic(envelope.dataJSON)', redeem)
+        self.assertEqual(redeem.count('source.redeemPlatformCode('), 1)
+        single = body_of(live, 'static func singleTopic(')
+        self.assertIn('list.count == 1', single)
+        self.assertIn('object["topicIds"]', single)
+
 if __name__ == '__main__':
     unittest.main()
