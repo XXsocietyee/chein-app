@@ -607,6 +607,72 @@ import XCTest
         }
     }
 
+    /// GATE E1: topic-detail 游玩记录 and its 战报 card read the signed-in player's own play history of one theme with a
+    /// bodiless GET and a query, as `TopicService.themeHistory` / `themeCard` build it. The shipped composition refused it.
+    private func themeRead(_ base: URL, _ path: String, _ query: [(String, String)], token: String?) throws -> URLRequest {
+        var parts = try XCTUnwrap(URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false))
+        parts.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
+        var request = URLRequest(url: try XCTUnwrap(parts.url))
+        request.httpMethod = "GET"
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    func testShippedChinaSendsTheThemeHistoryAndCardReadsForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        _ = try await transport.send(themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/history")
+        _ = try await transport.send(themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20"), ("beforeSessionId", "9")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/history")
+        _ = try await transport.send(themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: token))
+        XCTAssertEqual(recorder.paths.last, "api/play/theme/card")
+        let before = recorder.paths.count
+        // Another query, a foreign token or a guest reaches nothing.
+        await assertClosed { try await transport.send(self.themeRead(base, "api/play/theme/history", [("topicId", "42"), ("memberId", "7")], token: token)) }
+        await assertClosed { try await transport.send(self.themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: "other.player.token")) }
+        let guest = composition.transport()
+        guest.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil) }
+        await assertClosed { try await guest.send(self.themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: nil)) }
+        XCTAssertEqual(recorder.paths.count, before)
+    }
+
+    func testThemeHistoryReadRouteMatchesOnlyTheTwoExactReads() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        let history = try themeRead(base, "api/play/theme/history", [("topicId", "42"), ("limit", "20")], token: token)
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: token))
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/history",
+            [("topicId", "42"), ("limit", "20"), ("beforeSessionId", "9")], token: token), baseURL: base, token: token))
+        XCTAssertTrue(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/card", [("sessionId", "9")], token: token),
+            baseURL: base, token: token))
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: "other.player.token"))
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(history, baseURL: base, token: nil))
+        var post = history
+        post.httpMethod = "POST"
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(post, baseURL: base, token: token))
+        var body = history
+        body.httpBody = Data("{}".utf8)
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(body, baseURL: base, token: token))
+        for query in [[("topicId", "42")], [("topicId", "0"), ("limit", "20")], [("topicId", "-1"), ("limit", "20")],
+                      [("topicId", "42"), ("limit", "20"), ("limit", "5")], [("topicId", "042"), ("limit", "20")],
+                      [("topicId", "42"), ("limit", "20"), ("sessionId", "9")]] {
+            XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/history", query, token: token),
+                baseURL: base, token: token), "\(query)")
+        }
+        XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, "api/play/theme/card", [("topicId", "42")], token: token),
+            baseURL: base, token: token))
+        for other in ["api/play/theme/state", "api/play/history", "api/play/theme/history/1"] {
+            XCTAssertFalse(ReviewedThemeHistoryReadRoute.accepts(try themeRead(base, other, [("topicId", "42"), ("limit", "20")], token: token),
+                baseURL: base, token: token), other)
+        }
+    }
+
     private func shipped(_ recorder: PlayerReadRecorder) -> AppCompositionRoot {
         RegionalLaunchConfiguration.shippedComposition(build: .init(
             market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),

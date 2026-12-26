@@ -146,5 +146,37 @@ class ThemeUseForgetsADeletedDraft(unittest.TestCase):
         self.assertIn("themeUses[key] = nil", forget)
 
 
+class ThemeHistoryReadsPassTheAppGate(unittest.TestCase):
+    """GATE E1: GET api/play/theme/history and api/play/theme/card were refused by guardedSend, so 游玩记录 never showed."""
+
+    def setUp(self):
+        self.root = read("App/AppCompositionRoot.swift")
+        self.route = body_between(read("App/CheinDataL17TopicsLive.swift"), "enum ReviewedThemeHistoryReadRoute {", "/// 复制为新模板: the draft write")
+
+    def test_the_route_is_exact(self):
+        self.assertIn('static let historyPath = "api/play/theme/history"', self.route)
+        self.assertIn('static let cardPath = "api/play/theme/card"', self.route)
+        self.assertIn('request.httpMethod == "GET", request.httpBody == nil, request.httpBodyStream == nil', self.route)
+        self.assertIn('request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true', self.route)
+        self.assertIn('return names == ["topicId", "limit"] || names == ["topicId", "limit", "beforeSessionId"]', self.route)
+        self.assertIn('return names == ["sessionId"]', self.route)
+        self.assertNotIn("hasPrefix(", self.route)
+
+    def test_both_gates_of_guarded_send_admit_it_signed_in(self):
+        self.assertIn('rewardPledgeOperation != nil || ReviewedThemeHistoryReadRoute.accepts(request, baseURL: api.baseURL, token: request.value(forHTTPHeaderField: "Authorization")) || url.query == nil ||', self.root)
+        branch = body_between(self.root, "} else if ReviewedThemeHistoryReadRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {",
+                              "} else if let orientOfficial")
+        self.assertIn("deployment.productionGatesEnabled, deployment.playerWritesEnabled, deployment.regional.market == .china", branch)
+        self.assertIn("captured.isSignedInContentViewer else { throw APIError.notConfigured }", branch)
+
+    def test_core_admits_both_reads(self):
+        core = read("Core/ChinaReviewedRouteCapability.swift")
+        self.assertIn('"/api/play/theme/card": .liveInProduction,', core)
+        self.assertIn('"/api/play/theme/history": .liveInProduction,', core)
+
+    def test_the_root_stays_under_its_line_ceiling(self):
+        self.assertLessEqual(len(self.root.splitlines()), 4184)
+
+
 if __name__ == "__main__":
     unittest.main()
