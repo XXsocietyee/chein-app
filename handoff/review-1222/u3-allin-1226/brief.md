@@ -157,3 +157,29 @@ Base and PR base for all: `ui/u3-allin9-root-1226` (b6f543384 or newer; it holds
 | tests | Tests/ContractChecks and Tests/CoreTests, Tests/AppUnitTests only; no app file | `git fetch origin audit/known-contract-failures-1226`: the 235 outdated tests hide real failures. For the rows of L02, L06, L11, L12, L13, L14, L17 and the old App screens of those areas: rewrite each test to check the same behaviour where it lives today. Never delete a check or make it empty; where the behaviour is really gone, leave the test failing and list it as a possible fault. Work in packs of about 20, one commit each |
 
 The offline queue (review's conditions for 35) is **not** in this group.
+
+## Thirteenth group: 12 agents for 35 (12-26, 14:20 UTC)
+Base and PR base for all: `ui/u3-base35-1226` (34 plus ui-3's approved 35 set). Branch `ui/u3-allin13-<area>-1226`, test file `Tests/ContractChecks/test_u3_allin13_<area>_1226.py`. All rules, checks and the delivery section above hold; change only the files of your row. Every wish outside them goes into the PR text (file, line, wanted change).
+
+Order:
+1. **Named points** of your row. Prove each in the code with its taps from the tab bar; no tap path = P3, report only. Already repaired = say so with the line.
+2. **English, from the code.** Every text a player sees on your live pages has a short, correct English form: no Chinese left on an English page (names, dates, units, currency, server words mapped by code), no mixed forms of one term, singular and plural right, dates in English order. Server content written by people stays as sent.
+3. **Fit.** English words are longer: titles, tab labels, two-button footers, chips, table rows and fixed widths must wrap or stack, never cut to "…" where the word matters. Then the same at AX5 and after scrolling: nothing cut, overlapped or unreachable; text heights follow the text; fixed circles cap their letters at `.xxxLarge`.
+4. **Mini-program gaps.** Compare your pages with the mini-program page by page (functions, not looks). Build only a small missing function whose server route is already admitted in Release and which the approved HTML draws; everything else as one line in the PR text.
+
+No restyling, no new features, no wording changes for taste. A page without a fault: write "fine". The most useful repairs first, at most about 300 changed lines without tests. Draft PR within 20 minutes, "Ready for ui-3" as a comment at the end, target 12-26 19:00 UTC.
+
+| Area | Files you may change | Named points |
+| --- | --- | --- |
+| posts | L06Messages: Post*.swift, U3PostEditor, L06PostCompose*; L01Frame/L01PostFeed.swift; App/CheinDataCommunityLive.swift | post-detail: system behaviour of back, menu and reply field with the keyboard open; double-tap zoom on a picture |
+| chat | L06Messages: Chat*.swift, U3Chat*.swift, ChannelViews; App/CheinDataL06MessagesLive.swift | a very long chat: opening, loading older messages without a jump, scroll position after sending and after a picture loads; the English status words under a message |
+| inbox | L06Messages: IM*.swift, U3Im*.swift, People*.swift, U3SendToChat*, L06TeamInvite, L06StateBox | im-list and im-requests: preview texts of special messages (picture, video, card, invite) in English; time words |
+| channel | L01Frame: L01Channel.swift, U3ChannelLivePage.swift, ImpactSafety.swift, U3WidgetsGallery.swift | channel-chat at AX5: header, day line, quote and reply bar, long press menu; tiles 邀请 / 活动 / 俱乐部 in English |
+| eventops | L11Checkout: OfficialOps*, L11OfficialOps, OfficialDetailView, L11LiveHostConsole; App/OfficialOrganizerConsoleView.swift | wide tables and two-button rows of the organizer pages in English |
+| signup | L11Checkout: the other files; App/CheinDataL11CheckoutLive.swift, App/RegistrationSheetView.swift | payment sheet says 免费领取 where the approved HTML says 免费报名; ticket and amount rows in English and at AX5 |
+| wallet | L14Wallet, L12Passes; App/CheinDataL14WalletLive.swift, App/CheinDataL12PassesLive.swift | participation-list and -detail: no dead row or button, state words fit; invoice status words in English |
+| orders | L13Orders; App/CheinDataL13OrdersLive.swift | a pending order has no 去支付 in the native order-detail: what does Release allow, what do the mini-program and `PlayPay`/`registration` code do? Connect only an already admitted and enabled payment path (never a second order); if payment is closed in 1.0, no button and one clear line. ticket-wallet and ticket-detail in English |
+| discover | L02Discover; App/CheinDataL02DiscoverLive.swift, App/ScanRouter.swift | `ScanRouter.intent`: what happens after scanning a ticket code or a roam code from scan-entry; merchant-intro on a US account: who can still open it (also list the L08 and L18 entries, do not change them) |
+| themes | L17Topics; App/CheinDataL17TopicsLive.swift, App/TopicPurchaseCheckoutView.swift | my-templates: back, menu and delete behave as the system does; topic-detail in English: stop names, durations, prices, reviews |
+| oldviews | App/DiscoveryTemplateDetailView.swift, App/UserProfileScreen.swift, App/ClubHomeView.swift, App/RoamItemDetailView.swift, App/ProfileOrdersView.swift | first the way in for each screen in Release. Template detail counts its own nodes instead of the server's `locationCount` (:901-916); UserProfileScreen :808/:826 暂不可用; failed actions without any message at ClubHomeView :853/:1120 and RoamItemDetailView :928 |
+| parity | none, report only: `handoff/review-1222/u3-allin13-parity.md` on your branch, no app file | for every page in the table of ui-3 (discover, messages, posts, channel, events, orders, wallet, themes): each mini-program function, where the app has it (file, line), missing, or closed on purpose. Way in, server route, whether Release admits it, size of the work. Ranked, no duplicates of open PRs, nothing from the closed list |
