@@ -11,6 +11,16 @@ private final class CancelTransport: HTTPTransport, @unchecked Sendable {
         let r = replies.removeFirst(); return (Data(r.0.utf8), r.1)
     }
 }
+/// Runs `whileSending` while the first request is on its way, then answers it.
+private final class HeldCancelTransport: HTTPTransport, @unchecked Sendable {
+    var requests: [URLRequest] = []
+    var whileSending: (() async -> Void)?
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        requests.append(request)
+        if let step = whileSending { whileSending = nil; await step() }
+        return (Data(#"{"code":200,"msg":"refunded"}"#.utf8), 200)
+    }
+}
 final class ActivityHostCancelRulesTests: XCTestCase {
     func testReasonRules() {
         XCTAssertFalse(ActivityHostCancelRules.canSubmit(reason: "  ", paidPlayers: 2))
@@ -71,6 +81,26 @@ final class ActivityHostCancelRulesTests: XCTestCase {
         let c2 = try await a.cancel(activityID: 9, reason: "r")
         XCTAssertEqual(c2, .rejected("late"))
         do { _ = try await a.cancel(activityID: 9, reason: "r"); XCTFail() } catch { XCTAssertEqual(error as? ActivityHostCancelFailure, .network) }
+    }
+    /// U3 all-in 1226: the host sends a cancel, leaves the page and confirms again on a new page while the first is
+    /// unanswered. The second is refused locally (busy), only one request goes out; after the answer a cancel can go again.
+    func testASecondCancelWhileTheFirstRunsSendsNothing() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .hostCancelRefund }
+        let t = HeldCancelTransport()
+        let config = try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api")!)
+        let first = ActivityHostCancelHTTPAccess(configuration: config, transport: t, enabled: { true }, session: { (3, "synthetic-token") })
+        let second = ActivityHostCancelHTTPAccess(configuration: config, transport: t, enabled: { true }, session: { (3, "synthetic-token") })
+        var secondError: ActivityHostCancelFailure?
+        t.whileSending = { @MainActor in
+            do { _ = try await second.cancel(activityID: 9, reason: "rain") } catch { secondError = error as? ActivityHostCancelFailure }
+        }
+        let outcome = try await first.cancel(activityID: 9, reason: "rain")
+        XCTAssertEqual(outcome, .cancelled("refunded"))
+        XCTAssertEqual(secondError, .busy)
+        XCTAssertEqual(t.requests.count, 1)
+        let again = try await second.cancel(activityID: 9, reason: "rain")
+        XCTAssertEqual(again, .cancelled("refunded")); XCTAssertEqual(t.requests.count, 2)
     }
     func testInvalidAndDisabledSendNothing() async throws {
         let t = CancelTransport(); let a = try make(t)

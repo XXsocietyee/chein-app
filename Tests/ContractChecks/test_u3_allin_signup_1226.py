@@ -49,5 +49,24 @@ class WaitlistRefusalIsAnAnswer(unittest.TestCase):
         self.assertIn("waitlistRefusal = nil", reset)
 
 
+class HostCancelIsSentOnce(unittest.TestCase):
+    """U3 all-in 1226: the session makes a new cancel access per page, so a page's own busy flag let a second refund
+    cancel go out after leaving and reopening the page while the first was unanswered."""
+
+    def test_one_cancel_per_event_is_on_its_way(self):
+        host = read("Core/ActivityHostCancel.swift")
+        self.assertIn("private static var cancelsInFlight: Set<Int> = []", host)
+        cancel = host.split("public func cancel(activityID: Int, reason: String)")[1]
+        guard = cancel.index("guard !Self.cancelsInFlight.contains(activityID) else { throw ActivityHostCancelFailure.busy }")
+        self.assertLess(cancel.index("ReleaseMoneyWriteSwitch.isEnabled(.hostCancelRefund)"), guard)
+        self.assertLess(guard, cancel.index('post("api/activity/cancel"'))
+        self.assertIn("defer { Self.cancelsInFlight.remove(activityID) }", cancel)
+
+    def test_the_preview_stays_a_free_read(self):
+        host = read("Core/ActivityHostCancel.swift")
+        preview = host.split("public func preview(activityID: Int)")[1].split("public func cancel(")[0]
+        self.assertNotIn("cancelsInFlight", preview)
+
+
 if __name__ == "__main__":
     unittest.main()
