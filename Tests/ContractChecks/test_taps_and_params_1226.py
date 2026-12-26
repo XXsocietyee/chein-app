@@ -135,6 +135,11 @@ class RoamAndMeTests(unittest.TestCase):
         self.assertLess(area, body.index('session.homeFeedReader'))
         self.assertIn('row.kind == "activity"', block(self.live, 'static func nearAreaActivities(', '\n    }\n'))
 
+    def test_the_me_tab_never_shows_the_account_level_as_the_exploration_level(self):
+        profile = block(self.live, 'func l01Profile() async', '\n    }\n')
+        self.assertIn('level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),', profile)
+        self.assertNotIn('profile?.level', self.live)
+
 
 if __name__ == '__main__':
     unittest.main()

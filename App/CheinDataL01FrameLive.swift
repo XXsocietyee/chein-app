@@ -559,9 +559,9 @@ final class L01FrameLive: L01FrameData {
             }
         }
         return .loaded(L01LiveProfile(
-            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
-            // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
-            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level ?? profile?.level),
+            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress). The account
+            // profile's level counts something else: without a growth read there is no level, as on the own profile page.
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
             city: L01FrameLive.nonempty(profile?.city),
             following: GrowthCenterFormatting.nonnegative(profile?.following),
             followers: GrowthCenterFormatting.nonnegative(profile?.followers),
