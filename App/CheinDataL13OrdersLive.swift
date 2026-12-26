@@ -224,13 +224,15 @@ final class L13OrdersLive: L13OrdersData {
         // ends the read as cancelled in `TicketWalletSessionReader`).
         let owner: (accountID: Int, market: String)? = Self.keptOwner(session)
         do {
-            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            let snapshot = try await session.ticketWalletReader.ticketWallet()
+            let rows = snapshot.tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
             let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
             let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
-            // Every answer replaces the kept list, also an empty one: the kept list is what the page showed last.
-            if let owner {
+            // A complete answer replaces the kept list, also an empty one. Half an answer (event or theme tickets missing)
+            // does not: the missing half would be gone at the gate.
+            if let owner, snapshot.partialFailure == nil {
                 L13KeptWalletStore.shared.save(usable + upcoming, accountID: owner.accountID, market: owner.market)
             }
             return L13WalletOwn(usable: usable, upcoming: upcoming)
