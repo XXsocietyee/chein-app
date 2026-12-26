@@ -173,11 +173,11 @@ enum L16LiveMap {
                                    reward: same("+\(points)"), muted: false, key: live.id, avatarURL: picture)
         case .pendingFirstPurchase:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
-                                   status: CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending"),
+                                   status: CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · first purchase pending"),
                                    reward: CheinCopy(zh: "待解锁", en: "Locked"), muted: true, key: live.id, avatarURL: picture)
         case .notSynced:
             return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
-                                   status: CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way"),
+                                   status: CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · reward on its way"),
                                    reward: CheinCopy(zh: "发放中", en: "Paying out"), muted: true, key: live.id,
                                    avatarURL: picture, syncing: true)
         }
