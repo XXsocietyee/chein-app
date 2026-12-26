@@ -35,8 +35,8 @@ class AllinHomeSecondPass(unittest.TestCase):
     def test_the_recommended_themes_follow_the_city(self):
         core = (ROOT / "Core/HomeFeedService.swift").read_text(encoding="utf-8")
         pool = part(core, "private func cityTopics(", "private func activities(")
-        self.assertIn('"city_keyword": city', pool)
-        self.assertIn("if !pool.isEmpty { return Self.topRated(pool)", core)
+        self.assertIn("cityKeyword: city)", pool)
+        self.assertIn("Self.topRated(rows)", core)
         app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
         self.assertIn("HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }", app)
         home = frame("L01HomeA1.swift")
@@ -47,7 +47,8 @@ class AllinHomeSecondPass(unittest.TestCase):
     def test_nearby_is_the_themes_of_the_city(self):
         core = (ROOT / "Core/HomeFeedService.swift").read_text(encoding="utf-8")
         city = part(core, "if section != .upcoming, let city = Self.homeCity", "switch section {")
-        self.assertIn("if section == .nearby { return pool.prefix(Self.nearbyCount).map(HomeFeedItem.topic) }", city)
+        self.assertIn("let size = section == .nearby ? Self.nearbyCount : Self.cityPoolSize", city)
+        self.assertIn("return (section == .nearby ? rows : Self.topRated(rows)).map(HomeFeedItem.topic)", city)
         app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
         section = part(app, "func l01HomeSection(", "var l01HomeReady")
         self.assertIn("if section == .nearby, city == nil { return .empty }", section)
