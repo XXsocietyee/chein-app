@@ -123,6 +123,12 @@ class RoamNearby(unittest.TestCase):
         self.assertIn("coordinator.prepare(action, note: note.isEmpty ? nil : note)", app)
         self.assertIn('body["message"] = trimmed', read("Core/NearbyTeamService.swift"))
 
+    def test_no_answer_is_not_called_a_failure(self):
+        app = read("App/CheinDataL03RoamLiveLive.swift")
+        self.assertIn('coordinator.uncertain ? text("nearby.unknown") : ""', app)
+        self.assertNotIn(".failed(message: coordinator.serverMessage)", app)
+        self.assertIn('"nearby.unknown": {', read("Resources/Localizable.xcstrings"))
+
 
 if __name__ == "__main__":
     unittest.main()

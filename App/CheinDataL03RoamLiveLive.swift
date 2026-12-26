@@ -266,7 +266,7 @@ import QuestifyCore
         if team.viewerStatus == .none && !team.viewerHasTicket { return .needsTicket }
         let action = NearbyTeamAction.apply(teamID)
         coordinator.prepare(action, note: note.isEmpty ? nil : note)
-        guard let review = coordinator.review else { return .failed(message: "") }
+        guard let review = coordinator.review else { return .failed(message: unconfirmed(coordinator)) }
         await coordinator.confirm(review)
         switch coordinator.messageKey {
         case "nearby.acknowledged", "nearby.simulated":
@@ -275,7 +275,7 @@ import QuestifyCore
             return .signIn
         default:
             if coordinator.errorCode == "TICKET_REQUIRED" { return .needsTicket }
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
     }
 
@@ -295,7 +295,7 @@ import QuestifyCore
         }
         coordinator.prepare(.withdraw(teamID))
         guard let review = coordinator.review else {
-            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: "")
+            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: unconfirmed(coordinator))
         }
         guard coordinator.canSubmit else {
             coordinator.cancelReview()
@@ -308,8 +308,14 @@ import QuestifyCore
         case "nearby.signIn":
             return .signIn
         default:
-            return .failed(message: coordinator.serverMessage)
+            return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
         }
+    }
+
+    /// Sent, but no answer came: the page says so (`nearby.unknown`) instead of 申请发送失败 / 撤回失败. Empty when the
+    /// outcome is known.
+    private func unconfirmed(_ coordinator: NearbyTeamCoordinator) -> String {
+        coordinator.uncertain ? text("nearby.unknown") : ""
     }
 
     private static func team(_ team: NearbyTeam) -> L03LiveTeam {
