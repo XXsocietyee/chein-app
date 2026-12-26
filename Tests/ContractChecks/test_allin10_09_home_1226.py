@@ -81,5 +81,15 @@ class SavedSignIn(unittest.TestCase):
         self.assertLess(load.index(late), load.index("await provider.l01Passport()"))
 
 
+class Roam(unittest.TestCase):
+    def test_events_that_were_not_read_are_not_none(self):
+        read = part(live(), "private func readRoam() async", "private func roamTopics(")
+        self.assertIn("nearbyRead: nearby != nil)", read)
+        self.assertIn('return nearby == nil ? .failed(message: "") : .empty', read)
+        band = part(frame("L01Roam.swift"), "private var startPane: some View {", "private var bandFoot")
+        self.assertLess(band.index("} else if liveRoam?.nearbyRead == false {\n                    peekError"),
+                        band.index('} else if shown == "empty" || activityCards.isEmpty {'))
+
+
 if __name__ == "__main__":
     unittest.main()

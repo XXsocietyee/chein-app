@@ -56,7 +56,7 @@ struct RoamPage: View {
         case .empty: return "empty"
         case .failed: return "error"
         // QA-206: no topic templates is not an empty 附近活动 band; only a read with neither is "empty".
-        case .loaded(let value): return value.tickets.isEmpty && value.activities.isEmpty ? "empty" : "normal"
+        case .loaded(let value): return value.nearbyRead && value.tickets.isEmpty && value.activities.isEmpty ? "empty" : "normal"
         }
     }
 
@@ -429,6 +429,8 @@ struct RoamPage: View {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else if peekTab == 1 && live == nil {
                     cityCards
+                } else if liveRoam?.nearbyRead == false {
+                    peekError
                 } else if shown == "empty" || activityCards.isEmpty {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else {

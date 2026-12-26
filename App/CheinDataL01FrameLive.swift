@@ -541,8 +541,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         var activities: [L01LiveActivity] = nearby ?? []
         // MP `_loadEntryFallback`: with no event near, the band shows public themes. A failed read is still a failure.
         if nearby?.isEmpty == true { activities = await publicThemes(session) }
-        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams)
-        return tickets.isEmpty && activities.isEmpty && teams == 0 ? .empty : .loaded(value)
+        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams, nearbyRead: nearby != nil)
+        guard tickets.isEmpty && activities.isEmpty && teams == 0 else { return .loaded(value) }
+        return nearby == nil ? .failed(message: "") : .empty
     }
 
     private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
