@@ -1195,7 +1195,7 @@ enum L01A1 {
         if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
         switch card.productType {
         case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
-        case 2: return CheinCopy(zh: "自由探索", en: "Free explore").text(lang)
+        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore").text(lang)
         default:
             if !card.eyebrow.isEmpty { return card.eyebrow }
             return card.isActivity ? CheinCopy(zh: "活动", en: "Event").text(lang) : CheinCopy(zh: "主题", en: "Theme").text(lang)

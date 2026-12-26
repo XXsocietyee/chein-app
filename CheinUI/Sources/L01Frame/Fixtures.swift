@@ -106,10 +106,10 @@ enum L01Fixtures {
     static let playerCode = "CHEIN-7Q4K"
 
     static let topics: [Topic] = [
-        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4h")),
-        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5h")),
-        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6h")),
-        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3h")),
+        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4h")),
+        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5h")),
+        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6h")),
+        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3h")),
         Topic(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), sub: CheinCopy(zh: "把一天过成一部短片", en: "Turn a day into a short film"), tag: CheinCopy(zh: "城市剧情", en: "City story"), meta: CheinCopy(zh: "2 个玩法 · 3 小时", en: "2 games · 3h")),
         Topic(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), sub: CheinCopy(zh: "用一卷胶片记住一座城", en: "Remember a city with a roll of film"), tag: CheinCopy(zh: "玩法", en: "Games"), meta: CheinCopy(zh: "拍照 · 2 小时", en: "Photo · 2 hours"))
     ]

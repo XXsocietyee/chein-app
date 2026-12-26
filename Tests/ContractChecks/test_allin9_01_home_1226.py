@@ -68,5 +68,11 @@ class SignIn(unittest.TestCase):
         self.assertIn("[Terms of Service](chein-legal://terms)", frame("L01Login.swift"))
 
 
+class Terms(unittest.TestCase):
+    def test_one_english_word_per_term(self):
+        for path in FRAME.glob("*.swift"):
+            self.assertNotIn('"Free explore"', path.read_text(encoding="utf-8"), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

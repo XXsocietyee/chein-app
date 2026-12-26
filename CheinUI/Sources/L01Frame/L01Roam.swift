@@ -87,7 +87,7 @@ struct RoamPage: View {
             switch item.productType {
             case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City Orienteering")
             case 2:
-                activity.tag = CheinCopy(zh: "自由探索", en: "Free explore")
+                activity.tag = CheinCopy(zh: "自由探索", en: "Free Explore")
                 activity.tagFree = true
             default: break
             }
