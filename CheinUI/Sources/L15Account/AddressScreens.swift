@@ -273,9 +273,12 @@ enum AccountAddressList {
 struct AddressEditScreen: View {
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var deck = LaneDeck()
+    @StateObject private var presence = AccountPagePresence()
     let state: String
     let params: [String: String]
     @State private var phase: String
+    /// Live 删除 is on its way: a second tap sends nothing.
+    @State private var removing = false
     @State private var name = ""
     @State private var phone = ""
     @State private var seeded = false
@@ -397,6 +400,8 @@ struct AddressEditScreen: View {
             }
         }
         .onAppear(perform: seed)
+        .onAppear { presence.appeared() }
+        .onDisappear { presence.left() }
         .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
             if phase == "submitting", state == "submitting" {
@@ -648,7 +653,10 @@ struct AddressEditScreen: View {
                 hub.addresses[index].isDefault = isDefault
             }
             hub.say(C("参与人信息已保存", "Participant info saved"))
-            hub.back()
+            if presence.onScreen { hub.back() }
+        } else if !presence.onScreen {
+            // The form is gone, so its failure card is too.
+            hub.say(L15ALive.copy(result), haptic: .warning)
         } else {
             liveFailure = L15ALive.copy(result)
             phase = "failed"
@@ -667,7 +675,7 @@ struct AddressEditScreen: View {
             phase = "invalid"
             return
         }
-        guard !saving else { return }
+        guard !saving, !removing else { return }
         saving = true
     }
 
@@ -691,18 +699,20 @@ struct AddressEditScreen: View {
 
     private func remove() {
         if let data = L15ALive.data {
-            guard let id = params["id"], !id.isEmpty else { return }
+            guard let id = params["id"], !id.isEmpty, !removing, !saving else { return }
             deck.dialog(
                 C("删除参与人信息？", "Delete participant info?"),
                 confirm: C("删除", "Delete"),
                 destructive: true
             ) {
+                removing = true
                 Task { @MainActor in
                     let result: L15AWriteResult = await data.deleteParticipant(id: id)
+                    removing = false
                     if result == .done {
                         hub.addresses.removeAll { $0.id == id }
                         hub.say(C("已删除", "Deleted"))
-                        hub.back()
+                        if presence.onScreen { hub.back() }
                     } else {
                         hub.say(L15ALive.copy(result), haptic: .warning)
                     }

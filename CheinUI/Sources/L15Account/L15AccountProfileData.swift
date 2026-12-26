@@ -317,6 +317,15 @@ struct L15ARemotePicture: View {
     static let notHere = C("暂不支持修改", "Can't be changed yet")
 }
 
+/// Whether a page is still on screen when its write is answered: only then the page may close itself. A page that was
+/// left already would close the one below it.
+@MainActor final class AccountPagePresence: ObservableObject {
+    private(set) var onScreen = false
+
+    func appeared() { onScreen = true }
+    func left() { onScreen = false }
+}
+
 /// Photos picked in this session, keyed by id, so 裁剪 can show the photo 个人资料 picked.
 @MainActor enum L15APhotoCache {
     static var picked: [String: L15APickedPhoto] = [:]

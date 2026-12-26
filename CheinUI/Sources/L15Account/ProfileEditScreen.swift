@@ -1280,6 +1280,7 @@ private struct ProfileLine: View {
 /// states map onto the kit: editing → f-focused, submitting / nick-checking → f-loading, nick-error / save-taken → f-error.
 struct ProfileKitForm: View {
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var presence = AccountPagePresence()
     let state: String
     let params: [String: String]
     @State private var nick = ""
@@ -1365,6 +1366,8 @@ struct ProfileKitForm: View {
             }
         }
         .onAppear(perform: seed)
+        .onAppear { presence.appeared() }
+        .onDisappear { presence.left() }
         .task { await liveLoad() }
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
             CheinSearchSheet(
@@ -1524,7 +1527,7 @@ struct ProfileKitForm: View {
         hub.profile.city = home
         original = name
         hub.say(C("已保存", "Saved"))
-        if !hub.stack.isEmpty { hub.back(haptic: false) }
+        if presence.onScreen, !hub.stack.isEmpty { hub.back(haptic: false) }
     }
 
     /// The server's nickname-taken refusal (its own message names the nickname).

@@ -98,5 +98,25 @@ class ParticipantPages(unittest.TestCase):
                       read(L15 / "AddressScreens.swift"))
 
 
+class OnlyAPageOnScreenClosesItself(unittest.TestCase):
+    def test_a_late_answer_does_not_close_the_page_below(self) -> None:
+        address = read(L15 / "AddressScreens.swift")
+        save = func_body(address, "@MainActor private func liveSave()")
+        self.assertIn("if presence.onScreen { hub.back() }", save)
+        self.assertEqual(save.count("hub.back()"), 1)
+        remove = func_body(address, "private func remove()")
+        self.assertIn("if presence.onScreen { hub.back() }", remove)
+        form = read(L15 / "ProfileEditScreen.swift")
+        self.assertIn("if presence.onScreen, !hub.stack.isEmpty { hub.back(haptic: false) }", form)
+        for text in (address, form):
+            self.assertIn(".onAppear { presence.appeared() }\n        .onDisappear { presence.left() }", text)
+
+    def test_delete_is_sent_once(self) -> None:
+        remove = func_body(read(L15 / "AddressScreens.swift"), "private func remove()")
+        self.assertIn("!removing, !saving else { return }", remove)
+        self.assertLess(remove.index("removing = true"), remove.index("data.deleteParticipant"))
+        self.assertIn("removing = false", remove)
+
+
 if __name__ == "__main__":
     unittest.main()
