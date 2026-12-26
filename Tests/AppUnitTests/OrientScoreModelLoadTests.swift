@@ -101,6 +101,44 @@ import XCTest
         XCTAssertEqual(OrientScoreClock.display(.null, locale: chinese), "")
     }
 
+    func testARereadKeepsTheScoreWithoutAnAnswerAndARefusalReplacesIt() async throws {
+        let value = try score()
+        var next: Error?
+        let model = OrientScoreModel(loader: {
+            if let next { throw next }
+            return value
+        })
+        await model.refresh()
+        guard case .ready = model.state else { return XCTFail("the first read loads") }
+
+        next = URLError(.notConnectedToInternet)
+        await model.refresh()
+        guard case .ready = model.state else { return XCTFail("a lost network must not take the score away") }
+        XCTAssertEqual(model.loadedScore, value)
+        XCTAssertTrue(model.rereadFailed)
+
+        next = nil
+        await model.refresh()
+        XCTAssertFalse(model.rereadFailed)
+
+        next = URLError(.cancelled)
+        await model.refresh()
+        XCTAssertFalse(model.rereadFailed)
+
+        next = APIError.unauthorized
+        await model.refresh()
+        XCTAssertNil(model.loadedScore)
+        XCTAssertTrue(model.needsSignIn)
+    }
+
+    func testALedgerRowNeverShowsAReasonCode() {
+        let chinese = Locale(identifier: "zh-Hans"), english = Locale(identifier: "en")
+        XCTAssertEqual(OrientScoreTimelineLine.text(reason: "TASK_DONE", when: "18:20", locale: chinese), "18:20")
+        XCTAssertEqual(OrientScoreTimelineLine.text(reason: "任务超时", when: "18:20", locale: chinese), "任务超时 · 18:20")
+        XCTAssertEqual(OrientScoreTimelineLine.text(reason: "任务超时", when: "18:20", locale: english), "18:20")
+        XCTAssertEqual(OrientScoreTimelineLine.text(reason: "LATE", when: "", locale: english), "")
+    }
+
     private func failure(code: String, status: Int) -> OrientSessionFailure {
         OrientSessionFailure(httpStatus: status, code: status, err: code, errorCode: code, message: nil, data: nil)
     }
