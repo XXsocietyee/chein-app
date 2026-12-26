@@ -78,11 +78,8 @@ struct MarketLibraryScreen: View {
             feed = []
             failure = nil
             live = "empty"
-        case .failed(let message):
-            if !(quiet && feed != nil) {
-                failure = message
-                live = "error"
-            }
+        case .failed:
+            if !(quiet && feed != nil) { live = "error" }
             return false
         case .loading:
             break
