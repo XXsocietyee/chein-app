@@ -221,7 +221,7 @@ Lengths checked: name ≤ 30, subtitle ≤ 30, keywords ≤ 100, promo ≤ 170.
 加入俱乐部，在频道里聊天，去参加它的活动。逛逛广场，看看其他玩家在玩什么，找到你的下一条路线。
 
 定位由你决定
-只有当你开始漫游、开始路线或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。游玩页面打开时，会用你的位置提醒你快到下一站；离开页面或切到后台即停止，不会因此保存或上传位置。只有你在组队活动中开启共享，本队队友才会看到你的大致位置（约 500 米范围），30 分钟后自动结束，也可以随时停止。
+只有当你开始漫游、开始路线或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。游玩页面打开时，会用你的位置提醒你快到下一站；离开页面或切到后台即停止，不会因此保存或上传位置。
 
 不登录也能先逛逛。想留住护照时，再用 Apple 或手机号登录。
 
@@ -248,7 +248,7 @@ PLAY WITH PEOPLE
 Join a club, chat in its channels and show up to its events. Browse the Square to see what other players are up to, and find your next route.
 
 YOUR LOCATION, YOUR CALL
-Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your approximate area (about 500 m) only if you turn on sharing in a team activity. It ends after 30 minutes, or when you stop it.
+Location is used only when you start something: a roam, a route, or a nearby search. A roam or orienteering run you started keeps counting with the screen locked, with the iOS location indicator, until you pause or finish. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this.
 
 Look around first, no account needed. Sign in with Apple or your phone number when you want to keep your passport.
 
