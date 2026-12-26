@@ -580,7 +580,8 @@ struct L19FinishSheetRef: Identifiable {
 }
 
 /// The app's page for one part of the ending. The letter brings its own stack and 完成; the others get a bar with Close.
-private struct L19FinishSheet: View {
+/// The ticket card (`L19LivePlayGate`) opens the kept chapters in it too.
+struct L19FinishSheet: View {
     let ref: L19FinishSheetRef
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -688,6 +689,7 @@ enum L19FinishCopy {
     static let letterDetail = CheinCopy(zh: "阅读结局，保存足迹卡", en: "Read the ending and keep its card")
     static let record = CheinCopy(zh: "旅程结局", en: "Journey ending")
     static let archive = CheinCopy(zh: "故事存档", en: "Story archive")
+    static let readChapters = CheinCopy(zh: "查看已解锁章节", en: "Read unlocked chapters")
     static let post = CheinCopy(zh: "发到广场", en: "Post the result")
     static let postDetail = CheinCopy(zh: "成绩图先存到相册，再在编辑器里添加", en: "Saves the result picture to Photos so you can add it")
     static let pictureNotSaved = CheinCopy(zh: "成绩图未保存到相册", en: "The result picture wasn't saved")
