@@ -98,6 +98,11 @@ public enum ReleaseReviewedRouteAdmission {
         "POST /api/im/send-receipt",
         // QA-191 club 进入频道 (ApiClubController @RequestMapping("/api/club") @PostMapping("/chat")).
         "POST /api/club/chat",
+        // Club role receipts (ApiClubRoleController @RequestMapping("/api/club") @PostMapping("/roles/assign-receipt"),
+        // @PostMapping("/roles/revoke-receipt")). Reads: what became of the member's own assign or revoke request. Without
+        // them a role change that was applied stays unconfirmed in Release. The writes themselves are wired already.
+        "POST /api/club/roles/assign-receipt",
+        "POST /api/club/roles/revoke-receipt",
         // QA-260 finished-walk tile archive (ApiRoamController @RequestMapping("/api/roam") @PostMapping("/session/records")).
         "POST /api/roam/session/records",
         // QA-165 member / activity report (ApiCommunityTrustController @RequestMapping("/api/community-trust")
