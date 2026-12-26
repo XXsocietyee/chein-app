@@ -688,7 +688,8 @@ private struct L11OfficialSignupRecovery: View {
 
     @ViewBuilder private var kept: some View {
         // The server's sentence on the Chinese page only, as `L11ServerSentence` allows it; the title says the rest.
-        let message = lang == .en ? "" : (L11ServerSentence.usable(model.flow?.failureMessage) ?? "")
+        let sentence: String? = lang == .en ? nil : L11ServerSentence.usable(model.flow?.failureMessage)
+        let message: String = sentence ?? ""
         CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
         CheinPaperList {
             if !message.isEmpty {
