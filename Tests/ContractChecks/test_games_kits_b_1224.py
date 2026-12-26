@@ -153,8 +153,13 @@ class PlayTaskCopy(unittest.TestCase):
         panel = source[source.index('private var albumCapturePanel'):source.index('private var albumIdentity')]
         self.assertNotIn('pending.key', panel)
         self.assertNotIn('playkit.album.requestId', panel)
-        self.assertIn('Text("playkit.pendingBoundary")', panel)
-        self.assertIn('"playkit.album.reconcile"', panel)
+        # The waiting line and its button come from the status above every sheet kit (test_games_w5_kits_1226).
+        self.assertIn('PlayKitSheetStatus(model: model, kit: sheet.key)', source)
+        status = read('App/PlayKitG5KitSupport.swift')
+        status = status[status.index('struct PlayKitWayOnButton'):]
+        self.assertIn('Text("playkit.pendingBoundary")', status)
+        self.assertIn('"playkit." + kit + ".reconcile"', status)
+        self.assertNotIn('pending.key', status)
 
 
 class SpatialTitleLargeText(unittest.TestCase):

@@ -105,7 +105,6 @@ struct PlayThemeMusicKey: Equatable {
     /// QA-410: the run values this page has, handed to each page it pushes (a push does not inherit them).
     @Environment(\.playPushedRuntime) private var pushedRuntime
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
-    @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @State private var showSupportContact = false
@@ -454,13 +453,7 @@ struct PlayThemeMusicKey: Equatable {
             presentTitleCardIfNeeded(topicID)
         }
         .onChange(of: model.chapterStories.count) { _, _ in presentTitleCardIfNeeded(model.snapshot?.result.topicID) }
-        // PLAY-r11-1: theme music loops under the run and follows 背景音乐 (MP _startThemeBgm / toggleThemeBgm).
-        // MP sound-prefs.js: 背景音乐 / 旁白 are stored per account on this device.
-        .task(id: PlayThemeMusicKey(url: model.snapshot?.result.topicAudioURL, enabled: PlaySoundSettings.shared.musicOn)) {
-            PlaySoundSettings.shared.sync(member: model.soundMember)
-            PlayBackgroundMusic.shared.startTheme(rawURL: model.snapshot?.result.topicAudioURL, enabled: PlaySoundSettings.shared.musicOn,
-                                                  approvedHosts: approvedArtworkHosts, owner: musicLifetime.id)
-        }
+        .task(id: model.soundMember) { PlaySoundSettings.shared.sync(member: model.soundMember) }
         .task(id: model.phase == .loading ? nil : model.snapshot?.result.teamID ?? model.snapshot?.result.topicID) {
             if model.isRereading { return }
             if let next = teamPoolModel?(0) {
@@ -2056,7 +2049,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if let help {
                     PlayHelpLadderPanel(model: help, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                          onPoolTrimmed: { Task { await advanced?.refreshAuthoritative() } },
-                                         openDirections: directionsAction,
+                                         openDirections: directionsAction, showsClose: true,
                                          close: { showHelpPanel = false })
                         .onAppear { help.clearPulse() }
                 }

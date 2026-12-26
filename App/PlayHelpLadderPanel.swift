@@ -36,6 +36,8 @@ import CoreMotion
     var analyticsKit: String? = nil
     /// r17 #10: opens Maps to the stop. Nil hides the free "can't find the place" row.
     var openDirections: (() -> Void)? = nil
+    /// Close in the header. Off where the host already draws one (the city orientation sheet's own bar).
+    var showsClose = false
     let close: () -> Void
     @State private var confirmLevel: Int?
     @State private var confirmSkip = false
@@ -73,13 +75,12 @@ import CoreMotion
     /// Design hand-off r1 PL-15: the hint is a `fit` → `.medium` sheet titled 要点提示吗 (no longer a centred dialog).
     /// The free count is a tag; when the server did not send it, the tag reads "—" with the reason under it.
     var body: some View {
-        // S2 Light Action Drawer (Moonly/Revolut style): clean header + free-count badge on one row,
+        // S2 Light Action Drawer (Moonly/Revolut style): the kit header (title and Close), then the free-count badge,
         // ONE single dark card holding all hint tiers & receipt with 0.5pt hairlines, and borderless bottom actions.
-        CYResizableSheet(kind: .hint, title: nil, showsCloseButton: false, onClose: close) {
+        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), showsCloseButton: showsClose, onClose: close) {
             Group {
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                        headerRow
                         CYStateView.offline(locale: locale) { reload() }
                             .accessibilityIdentifier("playHelp.offline")
                         CYScreenOfflineWriteBanner(
@@ -92,7 +93,7 @@ import CoreMotion
                     .accessibilityIdentifier("playHelp.panel")
                 } else {
                     VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                        headerRow
+                        freeLeftChip
                         if model.readFailed {
                             CYSectionFailure(offline: true) {
                                 Text("cy.kit.offline.title")
@@ -320,19 +321,12 @@ import CoreMotion
         }
     }
 
-    private var headerRow: some View {
-        rowLayout(alignment: .center, spacing: CYDS.Space.x3).callAsFunction {
-            Text("playHelp.title")
-                .cyText(.sheetTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .accessibilityAddTraits(.isHeader)
-            if !typeSize.isAccessibilitySize { Spacer(minLength: CYDS.Space.x2) }
-            // MP play-help.wxml:9 / play-help-panel.js:7: 本局剩余免费 N 次 only when the server sent N > 0.
-            if let left = model.freeLeft, left > 0 {
-                CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
-                    .cyNumericRoll(Double(left))
-                    .accessibilityIdentifier("playHelp.freeLeft")
-            }
+    /// MP play-help.wxml:9 / play-help-panel.js:7: 本局剩余免费 N 次 only when the server sent N > 0.
+    @ViewBuilder private var freeLeftChip: some View {
+        if let left = model.freeLeft, left > 0 {
+            CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
+                .cyNumericRoll(Double(left))
+                .accessibilityIdentifier("playHelp.freeLeft")
         }
     }
 
@@ -572,22 +566,20 @@ import CoreMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shake = PlayHintShakeMonitor()
     @State private var tick = 0
-    /// MP play-help.wxss:113 `rgba(229,194,122,…)`.
-    private static let gold = CYThemeLookColors.hintOrb.swiftUIColor
     var body: some View {
         if let current = charge {
             VStack(spacing: CYSpacing.md) {
                 Text(verbatim: appLocalized("playHelp.charge.title \(appLocalized(String.LocalizationValue(current.typeLabelKey), locale: locale))", locale: locale))
                     .cyText(.label).foregroundStyle(CYColor.textPrimary)
                 Button { add() } label: {
-                    // MP play-help.wxss:113-114: a 156rpx (78pt) gold orb, .12 fill with a .55 hairline ring and a
-                    // radial gold core (.72 → .18) inset 5pt, scaled 0.35 + 0.65p.
+                    // MP play-help.wxss:113-114: a 156rpx (78pt) orb, .12 fill with a .55 hairline ring and a radial core
+                    // inset 5pt, scaled 0.35 + 0.65p. Grey here, and the core light enough to read the number on it.
                     ZStack {
-                        Circle().fill(Self.gold.opacity(0.12))
-                            .overlay(Circle().stroke(Self.gold.opacity(0.55), lineWidth: 1))
+                        Circle().fill(CYColor.textPrimary.opacity(0.12))
+                            .overlay(Circle().stroke(CYColor.textPrimary.opacity(0.55), lineWidth: 1))
                             .frame(width: 78, height: 78)
                         Circle()
-                            .fill(RadialGradient(colors: [Self.gold.opacity(0.72), Self.gold.opacity(0.18)],
+                            .fill(RadialGradient(colors: [CYColor.textPrimary.opacity(0.3), CYColor.textPrimary.opacity(0.1)],
                                                  center: .center, startRadius: 0, endRadius: 34))
                             .frame(width: 68, height: 68)
                             .scaleEffect(0.35 + 0.65 * Double(current.progress) / 100)

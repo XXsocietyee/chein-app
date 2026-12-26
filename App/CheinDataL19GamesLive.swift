@@ -194,18 +194,10 @@ import QuestifyCore
         session.flatMap { PlayLiveTools.of($0).page(tool, scope: Self.core(scope)) }
     }
 
-    func l19SetTool(scope: L19PlayScope, tool: L19LiveToolID, on: Bool) {
-        if tool == .music { PlaySoundSettings.shared.setMusic(on) }
-    }
-
     func l19RunHost(scope: L19PlayScope) -> AnyView? {
-        guard let session else { return nil }
-        let core = Self.core(scope)
-        return AnyView(ZStack {
-            PlayLiveMusicHost(session: session, scope: core)
-            // Only an activity has a team.
-            if case .activity = scope { PlayLiveTeamHost(session: session, scope: core) }
-        })
+        // Only an activity has a team.
+        guard let session, case .activity = scope else { return nil }
+        return AnyView(PlayLiveTeamHost(session: session, scope: Self.core(scope)))
     }
 
     // MARK: Fork (ui-1 play-story)
@@ -337,7 +329,7 @@ import QuestifyCore
             if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
         }
         if case .rejected(_, let message)? = runtime.issue {
-            return .rejected(.server(message ?? ""), read: Self.read(runtime, scope: scope))
+            return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: Self.read(runtime, scope: scope))
         }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
@@ -406,7 +398,8 @@ import QuestifyCore
 
     private static func failure(_ runtime: PlayExperienceCoordinator, stationID: Int) -> String? {
         guard case .failed(let id, let refusal)? = runtime.submitRecovery, id == stationID else { return nil }
-        return refusal.message ?? ""
+        // A wrong answer keeps the author's own text.
+        return (refusal.answerWrong ? refusal.message : PlayerSafeMessage.display(refusal.message)) ?? ""
     }
 
     /// The server's station coordinates for the run page's map and 开始导航 (read only; nothing is sent).
@@ -486,7 +479,7 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot),
+            chapters: chapters(snapshot, variables: runtime?.storyVariables ?? [:]),
             // 已结束 only when the route says so; any other unplayable state shows the server's own line.
             over: PlayRunRouteNotice.of(snapshot.route) == .ended,
             unavailableNote: PlayRunRouteNotice.timeLine(result)
@@ -497,7 +490,7 @@ import QuestifyCore
     /// (`ChapterArrivalLock`, FE-STORY 7.14): a stop of that chapter was reached (visited, arrived or done) and the
     /// server has not locked it; a missing `chapterLocked` with no stop reached stays locked. Locked chapters keep only
     /// their number and the server's title (`L19PlayChapter` drops the rest).
-    static func chapters(_ snapshot: PlaySnapshot) -> [L19PlayChapter] {
+    static func chapters(_ snapshot: PlaySnapshot, variables: [String: PlayWireValue] = [:]) -> [L19PlayChapter] {
         let result: PlayNodesResult = snapshot.result
         return result.chapters.enumerated().map { (pair: (offset: Int, element: PlayChapter)) -> L19PlayChapter in
             let index: Int = pair.offset
@@ -511,7 +504,7 @@ import QuestifyCore
                 id: chapter.id,
                 number: index + 1,
                 title: title,
-                text: chapter.description,
+                text: chapter.description.map { ChapterStoryProjection.substitute($0, variables: variables) },
                 pictureURL: chapter.images.first,
                 narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
                 open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
@@ -564,13 +557,13 @@ import QuestifyCore
         case .checking(let id)?: return .checking(stationID: id)
         case .pending(let id)?: return .pending(stationID: id)
         case .confirmed(let id)?: return .confirmed(stationID: id)
-        case .failed(let id, let refusal)?: return .failed(stationID: id, message: refusal.message ?? "")
+        case .failed(let id, let refusal)?: return .failed(stationID: id, message: (refusal.answerWrong ? refusal.message : PlayerSafeMessage.display(refusal.message)) ?? "")
         case .conflict?, nil: return runtime.unresolved ? .pending(stationID: 0) : nil
         }
     }
 
     private static func refusal(_ rejection: PlayArrivalRejection) -> L19Refusal {
-        if let message = rejection.message, !message.isEmpty { return .server(message) }
+        if let message = PlayerSafeMessage.display(rejection.message) { return .server(message) }
         switch rejection.reason {
         case .tooFar: return .tooFar(meters: rejection.distanceMeters)
         case .accuracyLow: return .accuracyLow

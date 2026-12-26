@@ -46,8 +46,6 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case contact
     /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
     case xmasCard
-    /// 背景音乐: a switch in the list, no page.
-    case music
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { [.run, .journal, .entryCode].contains(self) }
@@ -160,11 +158,13 @@ struct L19LiveToolsPresentation: ViewModifier {
     let scope: L19PlayScope
     let title: String
     let closed: (_ stop: Int?) -> Void
+    @EnvironmentObject private var model: L19Session
     @State private var nextStop: Int?
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented, onDismiss: gone) {
             L19LiveToolsSheet(scope: scope, title: title) { isPresented = false }
+                .environmentObject(model)
                 .environment(\.l19OpenStop, { stop in
                     nextStop = stop
                     isPresented = false
@@ -215,7 +215,7 @@ struct L19LiveToolsSheet: View {
                 ToolbarItem(placement: .cancellationAction) { closeButton }
             }
             .navigationDestination(for: L19LiveToolID.self) { tool in
-                L19LiveToolPage(scope: scope, tool: tool)
+                L19LiveToolPage(scope: scope, tool: tool, title: tools.first { $0.id == tool }?.title)
                     .environment(\.cheinPushedPage, true)
             }
             .accessibilityIdentifier("play.live.tools.sheet")
@@ -280,12 +280,16 @@ struct L19LiveToolRow: View {
     }
 }
 
-/// One tool's page. The adapter has no page while the run itself cannot be opened: 加载失败 with another try.
+/// One tool's page. The adapter has no page while the run itself cannot be opened: 加载失败, and 重新加载 reads the play again.
 struct L19LiveToolPage: View {
     let scope: L19PlayScope
     let tool: L19LiveToolID
+    /// The row's title, over the failure only: a tool's own page names itself.
+    let title: CheinCopy?
+    @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @State private var tries = 0
+    @State private var reading = false
 
     var body: some View {
         Group {
@@ -295,10 +299,24 @@ struct L19LiveToolPage: View {
                 ContentUnavailableView {
                     Label(L19LiveCopy.errorTitle.text(lang), systemImage: "exclamationmark.triangle")
                 } actions: {
-                    CheinButton(L19Copy.reload.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.tool.reload") { tries += 1 }
+                    CheinButton(L19Copy.reload.text(lang), kind: .secondary, enabled: !reading, haptic: .light, identifier: "play.live.tool.reload") { reload() }
                 }
+                .navigationTitle(title?.text(lang) ?? "")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
             }
         }
         .id(tries)
+    }
+
+    private func reload() {
+        guard !reading else { return }
+        reading = true
+        Task {
+            await model.loadLivePlay(keepsPage: true)
+            reading = false
+            tries += 1
+        }
     }
 }

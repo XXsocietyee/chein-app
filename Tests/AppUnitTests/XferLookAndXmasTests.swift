@@ -364,3 +364,28 @@ import CoreLocation
         XCTAssertEqual(PlayCircleView.review("2026-01-01", now: after)?.remaining, 0)
     }
 }
+
+/// The tree book of the live play page says 「都点亮了」 only for a route it shows whole.
+@MainActor final class PlayLiveTreeListTests: XCTestCase {
+    private func trees(_ json: String, branch: String? = nil) throws -> PlayLiveTreeList {
+        let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(json.utf8))
+        let authority = try branch.map { try JSONDecoder().decode(PlayRouteState.self, from: Data($0.utf8)) }
+        return PlayLiveXmasHunt.trees(try PlaySnapshot(scope: .topic(71), result: result, authority: authority))
+    }
+
+    func testABranchedRouteNamesNoTotalWhileATreeMayBeHidden() throws {
+        let route = #"{"routeMode":"BRANCH_GRAPH","sessionId":9,"status":"ACTIVE","version":1,"nodeStates":{"1":"COMPLETED","2":"PLAYABLE","3":"HIDDEN"}}"#
+        let list = try trees(#"{"topicId":71,"playable":true,"routeState":"# + route + #","nodes":[{"nodeId":1,"name":"A","done":true},{"nodeId":2,"name":"B","done":false,"hookText":"跟哪个幽灵走？"},{"nodeId":3,"name":"C","done":false}]}"#, branch: route)
+        XCTAssertEqual(list.rows.map(\.id), [1])
+        XCTAssertFalse(list.whole)
+        XCTAssertEqual(PlayLiveXmasWords.count(list).en, "1 tree lit")
+        XCTAssertEqual(PlayLiveXmasWords.none(list).en, "Every tree found so far is lit")
+    }
+
+    func testAPlainRouteCountsAllItsTrees() throws {
+        let list = try trees(#"{"topicId":71,"playable":true,"nodes":[{"nodeId":1,"name":"A","done":true},{"nodeId":2,"name":"B","done":false}]}"#)
+        XCTAssertTrue(list.whole)
+        XCTAssertEqual(PlayLiveXmasWords.count(list).en, "1 of 2 trees lit")
+        XCTAssertEqual(PlayLiveXmasHunt.next(list.rows)?.id, 2)
+    }
+}

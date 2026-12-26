@@ -230,8 +230,8 @@ struct PlayKitAlbumRetryModal: View {
         CYModal(
             title: PlayCloseCopy.text("查看/重试审核", "View / retry review", locale),
             message: PlayCloseCopy.text(
-                "照片尚未提交相册。将查看原照片的审核结果；若已被拒绝或暂不可用，可能重新提交审核。审核批准后才会提交相册。",
-                "Photo not yet submitted to album. Check the original review status or resubmit if needed.",
+                "照片还没提交到相册。",
+                "This photo isn’t in the album yet.",
                 locale
             ),
             cancelTitle: PlayCloseCopy.cancel(locale),
