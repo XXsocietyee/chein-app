@@ -69,5 +69,25 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("safety.isBlocked(memberID: nil, authorName: name)", live)
 
 
+class CancelledTests(unittest.TestCase):
+    def test_cancelled_read_with_an_order_leads_to_the_orders(self):
+        data = read(DATA)
+        self.assertIn("case cancelledWithOrder", data)
+        live = read(LIVE)
+        self.assertIn("return ownOrders ? .cancelledWithOrder : .cancelled", live)
+        detail = read(DETAIL)
+        self.assertIn("if case .read(.cancelledWithOrder) = activity {", detail)
+        self.assertIn('actionTitle: t("查看我的订单", "View my orders")', detail)
+        self.assertIn('private func openOrders() { go(L11Dest("order-list")) }', detail)
+
+    def test_loaded_cancelled_row_has_reason_and_refund_link(self):
+        live = read(LIVE)
+        self.assertIn("cancelReason: detail.isCancelled ? nonempty(detail.cancelReason) : nil", live)
+        self.assertIn("hasOwnOrder: signedIn && detail.signUpFlag == 1", live)
+        detail = read(DETAIL)
+        self.assertIn('t("原因：\\(reason)", "Reason: \\(reason)")', detail)
+        self.assertIn('value: openOrders == nil ? nil : t("退款进度", "Refund"), action: openOrders)', detail)
+
+
 if __name__ == "__main__":
     unittest.main()

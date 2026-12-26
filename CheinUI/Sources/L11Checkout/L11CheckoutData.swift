@@ -19,6 +19,9 @@ public enum L11LiveRead<Value: Sendable & Equatable>: Sendable, Equatable {
     case clubOnly(message: String?, clubID: String? = nil)
     /// The host cancelled it and the server sends no body (`errorCode == ACTIVITY_CANCELLED`).
     case cancelled
+    /// The same, and the server says this viewer has an order for it (`canViewOwnOrders`): 查看我的订单 opens the orders,
+    /// where the refund shows (MP `cancelledHasOwnOrder` → subpackageMember/order/order).
+    case cancelledWithOrder
     /// Offline, refused or unreadable. The page offers 重试.
     case failed
 }
@@ -136,6 +139,10 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let tickets: [L11LiveTicket]
     /// Up to five review rows the server sent with the read (`commentList`), in its order.
     public let reviews: [L11LiveReview]
+    /// The host's reason (`cancelReason`), only on a cancelled event; shown as the host wrote it.
+    public let cancelReason: String?
+    /// A signed-in viewer signed up (`isSignUp == 1`): the cancelled row leads to the orders, where the refund shows.
+    public let hasOwnOrder: Bool
     public private(set) var action: L11LiveAction
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
     public let topicID: String?
@@ -152,13 +159,15 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
-                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil, reviews: [L11LiveReview] = []) {
+                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil, reviews: [L11LiveReview] = [],
+                cancelReason: String? = nil, hasOwnOrder: Bool = false) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
         self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
         self.address = address; self.point = point; self.hostMemberID = L11LiveIDs.valid(hostMemberID)
         self.reviews = reviews
+        self.cancelReason = cancelReason; self.hasOwnOrder = hasOwnOrder
     }
 }
 

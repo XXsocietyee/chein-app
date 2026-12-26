@@ -117,6 +117,24 @@ import L11Checkout
         XCTAssertEqual(value.reviews.first?.when, "2026-12-20")
     }
 
+    /// u3-allin14: a cancelled event keeps its reason; a viewer with an order is led to the orders.
+    func testCancelledEventCarriesReasonAndTheWayToTheOrder() throws {
+        XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: true), signedIn: true, merchant: false, now: now, locale: zh),
+                       .cancelledWithOrder)
+        let json = #"{"id":7,"name":"活动","isSignUp":1,"cancelTime":"2026-12-19 10:00:00","cancelReason":"场地临时封闭"}"#
+        guard case .loaded(let mine) = L11CheckoutLive.activityRead(try access(json), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(mine.stage, .cancelled)
+        XCTAssertEqual(mine.cancelReason, "场地临时封闭")
+        XCTAssertTrue(mine.hasOwnOrder)
+        guard case .loaded(let guest) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertFalse(guest.hasOwnOrder)
+        guard case .loaded(let open) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertNil(open.cancelReason)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }

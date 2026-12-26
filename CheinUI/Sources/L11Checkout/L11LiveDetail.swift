@@ -57,7 +57,7 @@ enum L11LivePhase<Value: Sendable & Equatable>: Equatable {
         case .read(.failed): "error"
         case .read(.notFound): "empty"
         case .read(.clubOnly): "gate"
-        case .read(.cancelled): "cancelled"
+        case .read(.cancelled), .read(.cancelledWithOrder): "cancelled"
         case .read(.loaded): "normal"
         }
     }
@@ -331,6 +331,9 @@ struct L11LiveDetailPage: View {
     /// 看看其他活动: the 官方活动 list (`activity-list`), as the HTML pushes it.
     private func browse() { go(L11Dest("activity-list")) }
 
+    /// 查看我的订单 / 退款进度: the order list (MP subpackageMember/order/order); the read names no order id.
+    private func openOrders() { go(L11Dest("order-list")) }
+
     private func retry() {
         guard !reloading else { return }
         reloading = true
@@ -387,14 +390,25 @@ struct L11LiveDetailPage: View {
                 action: browse
             )
         case "cancelled":
-            // u3-allin 1226: the server sends no body, so the page has nothing else to offer; 看看其他活动 leads on.
-            L11Status(
-                systemImage: "xmark.circle",
-                title: t("主办方已取消", "Canceled by the organizer"),
-                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
-                actionTitle: browseTitle,
-                action: browse
-            )
+            // u3-allin 1226: the server sends no body. MP `onCancelledAction`: a viewer with an order goes to 我的订单, where
+            // the refund shows; anyone else 看看其他活动.
+            if case .read(.cancelledWithOrder) = activity {
+                L11Status(
+                    systemImage: "xmark.circle",
+                    title: t("主办方已取消", "Canceled by the organizer"),
+                    detail: t("退款进度见订单", "See the refund in your order"),
+                    actionTitle: t("查看我的订单", "View my orders"),
+                    action: openOrders
+                )
+            } else {
+                L11Status(
+                    systemImage: "xmark.circle",
+                    title: t("主办方已取消", "Canceled by the organizer"),
+                    detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
+                    actionTitle: browseTitle,
+                    action: browse
+                )
+            }
         case "gate":
             // HTML zzz-r2-1219f.js :87: 查看俱乐部 opens the club; without its id, 看看其他活动.
             if let club = gateClub {
@@ -427,6 +441,7 @@ struct L11LiveDetailPage: View {
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                     .hostOpens(hostOpener(value))
+                    .ordersOpen(value.hasOwnOrder ? { openOrders() } : nil)
                     .reviewWrites(reviewOpener(value))
                 if cancelOpen, value.action == .hostCancel {
                     L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
@@ -648,6 +663,15 @@ struct L11LiveActivityBody: View {
         return copy
     }
 
+    /// 退款进度 of a cancelled event the viewer signed up for; nil leaves the row without a link.
+    var openOrders: (() -> Void)?
+
+    func ordersOpen(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openOrders = open
+        return copy
+    }
+
     /// 写评价 of the 评价 section; nil leaves the button out.
     var writeReview: (() -> Void)?
 
@@ -668,7 +692,10 @@ struct L11LiveActivityBody: View {
                 EmptyView()
             }
             if activity.stage == .cancelled {
-                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"))
+                // HTML zzz-r2-1219f.js :91: 主办方已取消, 原因：…, 退款进度 → the order (MP index.wxml:24-28).
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"),
+                             sub: activity.cancelReason.map { (reason: String) -> String in t("原因：\(reason)", "Reason: \(reason)") },
+                             value: openOrders == nil ? nil : t("退款进度", "Refund"), action: openOrders)
                     .padding(.top, 22)
             }
             if !stats.isEmpty {

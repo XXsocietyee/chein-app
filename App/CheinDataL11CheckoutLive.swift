@@ -258,8 +258,8 @@ final class L11CheckoutLive: L11CheckoutData {
         case .clubRequired(let clubID, let message):
             // 查看俱乐部 opens L08 `club-detail`, which reads a positive `id`.
             return .clubOnly(message: nonempty(message), clubID: clubID.flatMap { $0 > 0 ? String($0) : nil })
-        case .cancelled:
-            return .cancelled
+        case .cancelled(let ownOrders):
+            return ownOrders ? .cancelledWithOrder : .cancelled
         case .allowed(let detail):
             keep(detail)
             return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen,
@@ -322,7 +322,9 @@ final class L11CheckoutLive: L11CheckoutData {
             address: nonempty(summary.address),
             point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil,
             hostMemberID: detail.people.host?.memberID.map { String($0) },
-            reviews: reviews(detail.reviews, hides: hidesAuthor))
+            reviews: reviews(detail.reviews, hides: hidesAuthor),
+            cancelReason: detail.isCancelled ? nonempty(detail.cancelReason) : nil,
+            hasOwnOrder: signedIn && detail.signUpFlag == 1)
     }
 
     /// The preview rows of `api/activity/info`; a blocked person's rows stay out (by name: the row has no member id).
