@@ -185,5 +185,14 @@ class UnavailableButton(unittest.TestCase):
         self.assertIn(".contentShape(Capsule())", button)
 
 
+class SegmentTargets(unittest.TestCase):
+    def test_the_target_is_44_points_and_the_track_keeps_its_height(self):
+        kit = part("CheinDesign/CheinPaper.swift", "public struct CheinPaperSegmented: View")
+        self.assertLess(kit.index(".padding(.vertical, CheinPaperSegmentedMetric.overhang)"), kit.index(".contentShape(Rectangle())"))
+        self.assertIn(".padding(.vertical, -CheinPaperSegmentedMetric.overhang)", kit)
+        self.assertIn("(CheinHit.minimum - segment) / 2", part("CheinDesign/CheinPaper.swift", "public enum CheinPaperSegmentedMetric"))
+        self.assertIn("withAnimation(reduceMotion ? nil : CheinMotion.glass)", kit)
+
+
 if __name__ == "__main__":
     unittest.main()

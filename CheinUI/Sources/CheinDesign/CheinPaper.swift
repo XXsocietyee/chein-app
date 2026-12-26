@@ -184,7 +184,7 @@ public struct CheinPaperSegmented: View {
                         ScrollView(.horizontal, showsIndicators: false) { segments(whole: true) }
                             .onAppear { proxy.scrollTo(selected, anchor: .center) }
                             .onChange(of: selected) { _, index in
-                                withAnimation(CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
+                                withAnimation(reduceMotion ? nil : CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
                             }
                     }
                 }
@@ -232,9 +232,12 @@ public struct CheinPaperSegmented: View {
                             .matchedGeometryEffect(id: "chein.paper.segmented.thumb", in: thumb)
                     }
                 }
+                .padding(.vertical, CheinPaperSegmentedMetric.overhang)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The 44 pt target reaches past the drawn segment; the track keeps its height.
+        .padding(.vertical, -CheinPaperSegmentedMetric.overhang)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
         .accessibilityShowsLargeContentViewer { Text(titles[index]) }
     }
@@ -249,6 +252,8 @@ public enum CheinPaperSegmentedMetric {
     public static let trackRadius: CGFloat = 10
     public static let segment: CGFloat = 32
     public static let thumbRadius: CGFloat = 8
+    /// What the touch target reaches above and below a segment.
+    static let overhang: CGFloat = (CheinHit.minimum - segment) / 2
 }
 
 private struct CheinPaperSegmentedPreview: View {
