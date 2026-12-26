@@ -1450,14 +1450,7 @@ import UIKit
                                    message: "chapterStory.switchBody", confirmTitle: "chapterStory.switchDiscard",
                                    cancelTitle: "chapterStory.keepEditing", identifier: "chapterStory.switch",
                                    onConfirm: confirmKindSwitch, onCancel: { requestedKind = nil }))
-        // PLAY-r11-1: inline station 背景音乐 (MP pages/play/index.js:7948 `_syncStationBgm(view.playKit.backgroundMusic)`).
-        .task(id: PlayThemeMusicKey(url: advanced.state?.playKit["backgroundMusic"]["audioUrl"].text,
-                                    enabled: PlatformBGMPreference.isEnabled(in: .standard))) {
-            let music = advanced.state.map { $0.inline ? $0.playKit["backgroundMusic"] : .null }
-            PlayBackgroundMusic.shared.syncStation(rawURL: music?["audioUrl"].text, loop: music?["loop"].bool != false,
-                                                   enabled: PlatformBGMPreference.isEnabled(in: .standard), approvedHosts: approvedArtworkHosts)
-        }
-        .onDisappear { dirty(false); PlayBackgroundMusic.shared.stopStation() }
+        .onDisappear { dirty(false) }
         // QA-093: the chapter page is pushed; the inline kit hosts its own camera / library sheets. A stop page pushed
         // from here shares `device` and keeps a capture it started.
         .modifier(PlayNativeDeviceSheets(provider: device?.nativeDeviceHost, onLeave: { device?.cancel() }))
