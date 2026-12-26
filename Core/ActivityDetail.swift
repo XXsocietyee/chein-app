@@ -38,7 +38,7 @@ public struct ActivityTicket: Decodable, Equatable, Identifiable {
         return boundary.map { now >= $0 } ?? false
     }
     /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
-    public private(set) var placeTime: PlaceTimeFields = .none
+    public private(set) var placeTime: PlaceTimeFields = .empty
     private enum CodingKeys: String, CodingKey { case id,name,price,remainingInventory,description,startTime,endTime,selfGuided,signupDeadline,meetingPoint,cmsRegistrationList,childCount,childAgeMin,childAgeMax }
     public init(from decoder:Decoder) throws {
         let c=try decoder.container(keyedBy:CodingKeys.self)

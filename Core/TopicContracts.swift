@@ -357,7 +357,7 @@ public struct TopicTicket: Decodable, Equatable, Identifiable {
     /// People who share one ticket (`teamSize`, else `maxPeople`; MP `topic-motion.js buyOptions`). Nil when omitted.
     public let teamSize: Int?
     /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
-    public private(set) var placeTime: PlaceTimeFields = .none
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public let registrants: [TopicRegistrant]
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: TopicKey.self)
@@ -490,7 +490,7 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
     /// (MP pages/topic/index/index.js:2083-2139 `consentOwnerId`; utils/marketing-consent-entry.js:24-41). Not shown.
     public let ownerMemberID: Int?
     /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
-    public private(set) var placeTime: PlaceTimeFields = .none
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public init(from decoder: Decoder) throws {
         publisherAuthoritySource = try? PublisherTopicAuthoritySource(from: decoder)
         let c = try decoder.container(keyedBy: TopicKey.self)

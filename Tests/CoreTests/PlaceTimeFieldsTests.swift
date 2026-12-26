@@ -20,17 +20,17 @@ final class PlaceTimeFieldsTests: XCTestCase {
                        PlaceTimeFields(timezone: "America/Los_Angeles", signupDeadlineUtc: "2026-12-11T10:00:00Z",
                                        usableFromUtc: "2026-12-12T00:00:00Z", usableUntilUtc: "2026-12-13T00:00:00Z",
                                        refundDeadlineUtc: "2026-12-10T16:00:00Z"))
-        XCTAssertEqual(try decode(Probe.self, "{" + broken + "}").fields, .none)
+        XCTAssertEqual(try decode(Probe.self, "{" + broken + "}").fields, PlaceTimeFields.empty)
         XCTAssertTrue(try decode(Probe.self, "{}").fields.isEmpty)
-        XCTAssertEqual(try decode([Probe].self, #"["text", 3, null]"#).map(\.fields), [.none, .none, .none])
+        XCTAssertEqual(try decode([Probe].self, #"["text", 3, null]"#).map(\.fields), [PlaceTimeFields.empty, PlaceTimeFields.empty, PlaceTimeFields.empty])
     }
 
     func testEventListRow() throws {
         XCTAssertEqual(try decode(ActivitySummary.self, #"{"id":1,"startDate":"2026-12-12 08:40:00","# + zoned + "}").placeTime, expected)
         let old = try decode(ActivitySummary.self, #"{"id":1,"startDate":"2026-12-12 08:40:00"}"#)
-        XCTAssertEqual(old.placeTime, .none)
+        XCTAssertEqual(old.placeTime, PlaceTimeFields.empty)
         XCTAssertEqual(old.startDate, "2026-12-12 08:40:00")
-        XCTAssertEqual(try decode(ActivitySummary.self, #"{"id":1,"# + broken + "}").placeTime, .none)
+        XCTAssertEqual(try decode(ActivitySummary.self, #"{"id":1,"# + broken + "}").placeTime, PlaceTimeFields.empty)
     }
 
     func testEventPageAndItsTickets() throws {
@@ -42,8 +42,8 @@ final class PlaceTimeFieldsTests: XCTestCase {
                                        signupDeadlineUtc: "2026-12-11T10:00:00Z"))
         XCTAssertEqual(page.tickets.first?.startTime, "2026-12-12 08:40:00")
         let old = try decode(ActivityDetail.self, #"{"id":1,"name":"A","omsTicketList":[{"id":3,"name":"Adult"}]}"#)
-        XCTAssertEqual(old.summary.placeTime, .none)
-        XCTAssertEqual(old.tickets.first?.placeTime, .none)
+        XCTAssertEqual(old.summary.placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(old.tickets.first?.placeTime, PlaceTimeFields.empty)
         XCTAssertEqual(try decode(ActivityDetail.self, #"{"id":1,"name":"A","# + broken + #","omsTicketList":[{"id":3,"name":"Adult","# + broken + "}]}").tickets.count, 1)
     }
 
@@ -52,9 +52,9 @@ final class PlaceTimeFieldsTests: XCTestCase {
         XCTAssertEqual(route.placeTime, expected)
         XCTAssertEqual(route.tickets.first?.placeTime, expected)
         XCTAssertEqual(try decode(TopicTicket.self, #"{"id":3,"name":"T","# + zoned + "}").placeTime, expected)
-        XCTAssertEqual(try decode(TopicDetail.self, #"{"id":17,"name":"Route"}"#).placeTime, .none)
-        XCTAssertEqual(try decode(TopicDetail.self, #"{"id":17,"name":"Route","# + broken + "}").placeTime, .none)
-        XCTAssertEqual(try decode(TopicTicket.self, #"{"id":3,"name":"T","# + broken + "}").placeTime, .none)
+        XCTAssertEqual(try decode(TopicDetail.self, #"{"id":17,"name":"Route"}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(TopicDetail.self, #"{"id":17,"name":"Route","# + broken + "}").placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(TopicTicket.self, #"{"id":3,"name":"T","# + broken + "}").placeTime, PlaceTimeFields.empty)
     }
 
     func testWalletAndOrderListRow() throws {
@@ -62,8 +62,8 @@ final class PlaceTimeFieldsTests: XCTestCase {
         XCTAssertEqual(row.placeTime, PlaceTimeFields(timezone: "America/Los_Angeles", startAtUtc: "2026-12-12T00:40:00Z",
                                                       usableFromUtc: "2026-12-12T00:00:00Z", usableUntilUtc: "2026-12-13T00:00:00Z"))
         XCTAssertEqual(row.usableFrom, "2026-12-12 08:00:00")
-        XCTAssertEqual(try decode(TicketWalletTicket.self, #"{"id":7}"#).placeTime, .none)
-        XCTAssertEqual(try decode(TicketWalletTicket.self, #"{"id":7,"# + broken + "}").placeTime, .none)
+        XCTAssertEqual(try decode(TicketWalletTicket.self, #"{"id":7}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(TicketWalletTicket.self, #"{"id":7,"# + broken + "}").placeTime, PlaceTimeFields.empty)
     }
 
     func testOrderPage() throws {
@@ -72,9 +72,9 @@ final class PlaceTimeFieldsTests: XCTestCase {
                                     endAtUtc: "2026-12-12T03:40:00Z", refundDeadlineUtc: "2026-12-10T16:00:00Z")
         XCTAssertEqual(try decode(ProfileOrder.self, "{\"id\":1," + fields + "}").placeTime, order)
         XCTAssertEqual(try decode(OrderLifecycleDetail.self, "{\"id\":7," + fields + "}").placeTime, order)
-        XCTAssertEqual(try decode(ProfileOrder.self, #"{"id":1}"#).placeTime, .none)
-        XCTAssertEqual(try decode(OrderLifecycleDetail.self, #"{"id":7}"#).placeTime, .none)
-        XCTAssertEqual(try decode(ProfileOrder.self, #"{"id":1,"# + broken + "}").placeTime, .none)
-        XCTAssertEqual(try decode(OrderLifecycleDetail.self, #"{"id":7,"# + broken + "}").placeTime, .none)
+        XCTAssertEqual(try decode(ProfileOrder.self, #"{"id":1}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(OrderLifecycleDetail.self, #"{"id":7}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(ProfileOrder.self, #"{"id":1,"# + broken + "}").placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(OrderLifecycleDetail.self, #"{"id":7,"# + broken + "}").placeTime, PlaceTimeFields.empty)
     }
 }

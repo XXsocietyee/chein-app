@@ -28,7 +28,7 @@ public struct ActivitySummary: Decodable, Equatable, Identifiable {
     /// MP index.js:1077 `distance` (metres) on the 附近活动 list; nil when the payload omits it or it is not positive.
     public let distanceMeters: Double?
     /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
-    public private(set) var placeTime: PlaceTimeFields = .none
+    public private(set) var placeTime: PlaceTimeFields = .empty
     enum CodingKeys: String, CodingKey {
         case id, name, description, imgUrl, addressName, address, minAmout
         case startDate, endDate, latitude, longitude, productType, topicId, isLiked, sysCategoryList

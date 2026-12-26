@@ -63,7 +63,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         let endTime: String?
     }
     /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
-    public private(set) var placeTime: PlaceTimeFields = .none
+    public private(set) var placeTime: PlaceTimeFields = .empty
     private struct RefundInfo: Decodable { let refundable: Bool?; let reason: String?; let deadline: String? }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

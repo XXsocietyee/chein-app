@@ -17,7 +17,7 @@ public struct PlaceTimeFields: Equatable, Sendable {
     public var usableUntilUtc: String?
     public var refundDeadlineUtc: String?
 
-    public static let none = PlaceTimeFields()
+    public static let empty = PlaceTimeFields()
 
     public init(timezone: String? = nil, startAtUtc: String? = nil, endAtUtc: String? = nil,
                 signupDeadlineUtc: String? = nil, usableFromUtc: String? = nil, usableUntilUtc: String? = nil,
@@ -46,7 +46,7 @@ public struct PlaceTimeFields: Equatable, Sendable {
     }
 
     /// True when the server sent none of the fields (an older server, or a place without a zone and moments).
-    public var isEmpty: Bool { self == .none }
+    public var isEmpty: Bool { self == .empty }
 
     private enum Key: String, CodingKey {
         case timezone, startAtUtc, endAtUtc, signupDeadlineUtc, usableFromUtc, usableUntilUtc, refundDeadlineUtc

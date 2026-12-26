@@ -156,8 +156,8 @@ public enum CheinPlaceTime {
     /// page then shows exactly what it shows today (an older server sends none of the fields).
     public static func shown(utc: String?, chinaText: String?, timezone: String?, phone: TimeZone,
                              style: Style) -> Shown? {
-        guard let place = zone(timezone), let moment = moment(utc: utc, chinaText: chinaText) else { return nil }
-        return shown(moment, in: place, phone: phone, style: style)
+        guard let place = zone(timezone), let instant = Self.moment(utc: utc, chinaText: chinaText) else { return nil }
+        return shown(instant, in: place, phone: phone, style: style)
     }
 
     /// For a page that slices the server's text today: the same text, in the same pattern, at the place
@@ -165,8 +165,8 @@ public enum CheinPlaceTime {
     /// `timezone` is unknown or the text does not read (keep the text as today).
     public static func wallText(utc: String?, chinaText: String?, timezone: String?) -> String? {
         guard let place = zone(timezone), let text = chinaText, let read = chinaRead(text) else { return nil }
-        let moment = utcMoment(utc) ?? read.date
-        return formatter(read.pattern, zone: place, locale: posix).string(from: moment)
+        let instant = utcMoment(utc) ?? read.date
+        return formatter(read.pattern, zone: place, locale: posix).string(from: instant)
     }
 
     // MARK: parts
