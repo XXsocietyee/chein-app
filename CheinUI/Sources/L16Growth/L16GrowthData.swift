@@ -115,8 +115,13 @@ public struct L16LiveInvitePage: Sendable, Equatable {
     public let hasMore: Bool
     /// False while the reward ledger could not be fully read (page `pending-sync`).
     public let rewardsReady: Bool
-    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool) {
+    /// People and points of the whole reward ledger, not only of the invitees read so far; nil while it is not ready.
+    public let paidCount: Int?
+    public let paidPoints: String?
+    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool,
+                paidCount: Int? = nil, paidPoints: String? = nil) {
         self.invitees = invitees; self.total = total; self.hasMore = hasMore; self.rewardsReady = rewardsReady
+        self.paidCount = paidCount; self.paidPoints = paidPoints
     }
 }
 

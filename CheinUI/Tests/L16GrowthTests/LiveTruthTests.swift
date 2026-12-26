@@ -18,3 +18,14 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(!L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0, points: 20)))
     #expect(!L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0, distance: 3.2)))
 }
+
+@Test @MainActor func invitePaidCountIsTheWholeLedger() {
+    // One loaded person of a ledger with three paid ones: the page counts the ledger.
+    let row = L16LiveInvitee(id: "1", name: "a", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120"))
+    let page = L16LiveInvitePage(invitees: [row], total: 40, hasMore: true, rewardsReady: true, paidCount: 3, paidPoints: "360")
+    #expect(InvitePage.paid(page)?.people == 3)
+    #expect(InvitePage.paid(page)?.points == "360")
+    // While the ledger is not ready there is no total to show.
+    let waiting = L16LiveInvitePage(invitees: [row], total: 40, hasMore: true, rewardsReady: false)
+    #expect(InvitePage.paid(waiting) == nil)
+}

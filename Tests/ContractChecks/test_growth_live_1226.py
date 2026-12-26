@@ -95,5 +95,14 @@ class Appeals(unittest.TestCase):
         self.assertIn("current: knowsReputation && !restricted)", page)
 
 
+class Invitations(unittest.TestCase):
+    def test_paid_people_and_points_come_from_the_whole_ledger(self) -> None:
+        live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+        self.assertIn("history.rewardsReady ? history.rewardScan.map { Array($0.rewards.values) } : nil", live)
+        page = read(L16 / "InvitePage.swift")
+        self.assertEqual(page.count("livePaid?.people ?? liveEarned.count"), 2)
+        self.assertIn('if let livePaid { return "+" + livePaid.points }', page)
+
+
 if __name__ == "__main__":
     unittest.main()

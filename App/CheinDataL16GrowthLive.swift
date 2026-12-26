@@ -194,8 +194,12 @@ import L16Growth
             let hasMore: Bool
             if let total = history.page.total { hasMore = fetched < total } else { hasMore = history.page.members.count >= history.page.pageSize }
             if invitees.isEmpty && page <= 1 { return .empty }
+            // The ledger is read whole on every page: its own count and sum, whatever part of the list is loaded.
+            let ledger: [SocialInviteReward]? = history.rewardsReady ? history.rewardScan.map { Array($0.rewards.values) } : nil
+            let paid: Decimal? = ledger.map { rows in rows.reduce(Decimal(0)) { $0 + $1.points } }
             return .loaded(L16LiveInvitePage(invitees: invitees, total: history.page.total, hasMore: hasMore,
-                                             rewardsReady: history.rewardsReady))
+                                             rewardsReady: history.rewardsReady, paidCount: ledger?.count,
+                                             paidPoints: paid.map { NSDecimalNumber(decimal: $0).stringValue }))
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
