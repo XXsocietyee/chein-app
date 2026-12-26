@@ -67,5 +67,23 @@ class MenuRowWaitsTests(unittest.TestCase):
         self.assertLess(action.index("await CheinSystemPopupGate.closed()"), action.index("row.run()"))
 
 
+class FirstScanOnlyWithAScanTests(unittest.TestCase):
+    """QA-584: order-detail draws 首次扫码 (step and status line) only when the server states a scan."""
+
+    def test_live_map_keeps_only_a_real_scan(self):
+        live = read("App/CheinDataL13OrdersLive.swift")
+        scan = body(live, "static func firstScan(_ row: ProfileOrder")
+        self.assertIn("guard OrderLifecycleTime.date(raw) != nil else { return nil }", scan)
+        self.assertIn("firstScanAt: firstScan)", live)
+
+    def test_detail_needs_a_scan(self):
+        src = read("CheinUI/Sources/L13Orders/OrderDetailView.swift")
+        steps = body(src, "private var liveTimeline: [L13TimelineStep] {")
+        self.assertIn("if let scanned = time(facts?.firstScanAt) ?? time(facts?.redeemedAt) {", steps)
+        self.assertNotIn("time: time(facts?.redeemedAt), phase: .done))", steps)
+        line = body(src, "private var statusLine: CheinCopy? {")
+        self.assertIn("if session.data != nil, !hasScan { return nil }", line)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -599,6 +599,7 @@ enum L13LiveMap {
         let cash = number(row.actualPaidAmount)
         let free = isFree(row)
         let address = row.addressName ?? row.meetingPoint
+        let firstScan: String? = firstScan(row)
         // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
         // Until when it can be used and refunded follows the event (rule 2); a day without a time stays as sent.
         let facts = L13OrderFacts(
@@ -610,7 +611,8 @@ enum L13LiveMap {
             redeemedAt: playerTime(row.verificationTime),
             validUntil: validUntil(row, phone: phone),
             refundDeadline: OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
-                ?? eventTime(row.refundDeadlineDisplay))
+                ?? eventTime(row.refundDeadlineDisplay),
+            firstScanAt: firstScan)
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
@@ -787,6 +789,14 @@ enum L13LiveMap {
 
     /// A Beijing wall-clock source time of something the player did, written in the same pattern on the phone's clock.
     /// A day without a time and anything unreadable are kept as sent.
+    /// QA-584: the server's `firstSuccessfulScanAt` on the phone's clock, only for a real scan; "0", empty, unreadable
+    /// or not sent (a pass started with one tap, an old answer) is no scan.
+    static func firstScan(_ row: ProfileOrder, zone: TimeZone = CheinZone.player) -> String? {
+        let raw: String? = row.historyFacts.firstSuccessfulScanAt
+        guard OrderLifecycleTime.date(raw) != nil else { return nil }
+        return playerTime(raw, zone: zone)
+    }
+
     static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
         CheinZone.wallText(value, in: zone)
     }

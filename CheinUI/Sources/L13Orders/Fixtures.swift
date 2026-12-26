@@ -181,12 +181,16 @@ public struct L13OrderFacts: Sendable {
     var validUntil: String?
     /// The server's refund window line (`refundDeadlineDisplay`), e.g. "可免费取消至 2026-12-11 19:30". Nil hides it.
     var refundDeadline: String?
+    /// The server's `firstSuccessfulScanAt`, only when it is a real moment; nil: there was no scan (QA-584: a pass
+    /// started with one tap has none).
+    var firstScanAt: String?
 
     public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?,
-                refundDeadline: String? = nil) {
+                refundDeadline: String? = nil, firstScanAt: String? = nil) {
         self.paidAt = paidAt; self.registrant = registrant; self.phone = phone
         self.signupDate = signupDate; self.redeemedAt = redeemedAt; self.validUntil = validUntil
         self.refundDeadline = refundDeadline
+        self.firstScanAt = firstScanAt
     }
 }
 
