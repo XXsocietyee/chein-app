@@ -549,13 +549,20 @@ extension PlayKitScreen {
                     Text("playkit.silent.generating")
                         .font(.subheadline)
                         .foregroundStyle(CYColor.textOnAccent)
+                        .multilineTextAlignment(.center)
+                        .padding(CYSpacing.sm)
                 }
             }
-            .frame(width: 150, height: 150)
+            // A least size: the waiting line grows with the text size.
+            .frame(minWidth: 150, minHeight: 150)
             // G11: the QR sits on its own white paper so it scans (design-system `nativeGamePaper`).
             .nativeGamePaper(in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
+            if (raw["qrUrl"].text ?? "").isEmpty {
+                Button("mp.common.reload", action: nativeReload)
+                    .accessibilityIdentifier("playkit.silentOrder.reload")
+            }
         } footer: {
             Text("playkitLegacy.silent.qrCaption").frame(maxWidth: .infinity)
         }
@@ -705,10 +712,14 @@ extension PlayKitScreen {
     @State private var gaveUp = false
     @State private var giveUps = 0
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        // The clock and 认输说话 stand under each other at accessibility text sizes.
+        let row = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                                      : AnyLayout(HStackLayout(spacing: 12))
         Section {
-            HStack(spacing: 12) {
+            row {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
                     Label {

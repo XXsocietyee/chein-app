@@ -36,7 +36,6 @@ import SwiftUI
     @State private var albumUploadedURL: String?
     @State private var albumSourceChoice = false
     @State private var toastMessage: String?
-    @Environment(\.locale) private var locale
     @Environment(\.nativePlatformRuntime) private var nativePlatform
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -100,7 +99,8 @@ import SwiftUI
                 }
                 if model.state == nil && ["idle", "rejected", "disabled"].contains(model.phase) { CYPillButton("playx.advanced.start") { Task { await model.start() } }.listRowBackground(Color.clear) }
                 if model.state != nil && model.pending == nil { CYPillButton("playx.refresh", style: .secondary) { Task { await model.refreshAuthoritative() } }.listRowBackground(Color.clear) }
-                if model.phase == "unknown" {
+                // A failed read with nothing waiting has 刷新 above as its one way on.
+                if PlayKitWayOn.of(model) == .check {
                     CYPillButton("playx.reconcile", style: .secondary) {
                         Task {
                             await SessionOfflineSyncModel.shared.performWriteOptIn(
@@ -228,20 +228,11 @@ import SwiftUI
         // r17 L23 self-check P1: a timed station re-reads the server at its deadline until the end state arrives.
         .task(id: model.state.map { "\($0.sessionID)@\($0.deadlineAt ?? 0)@\($0.status)" }) { await model.settleDeadline() }
         .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
-        .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; model.closePlayKitSheet() }) { sheet in
+        .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; showingAlbumRetry = false; model.closePlayKitSheet() }) { sheet in
             NavigationStack { kitSheet(sheet) }
                 .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
                 .cyDomainSheet(detents: sheet.halfSheet ? [.half, .full] : [.full])
                 .interactiveDismissDisabled(kitDirty)
-        }
-        .cyModalOverlay(isPresented: showingAlbumRetry) {
-            PlayKitAlbumRetryModal(
-                onCancel: { showingAlbumRetry = false },
-                onConfirm: {
-                    showingAlbumRetry = false
-                    albumCapture = true
-                }
-            )
         }
         .cyToast(verbatimMessage: $toastMessage)
         .onChange(of: model.playKitPresentation.playKitOpen) { _, open in if !open { openKit = nil } }
@@ -286,7 +277,7 @@ extension PlayAdvancedView {
             Group {
                 if let segment = model.state?.playKit["hangman"], segment.object != nil {
                     ScrollView {
-                    if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                    PlayKitSheetStatus(model: model, kit: sheet.key)
                     PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
                         stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
@@ -302,7 +293,7 @@ extension PlayAdvancedView {
             Group {
                 if let segment = model.state?.playKit[kind.rawValue], segment.object != nil {
                     ScrollView {
-                        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+                        PlayKitSheetStatus(model: model, kit: sheet.key)
                         DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
                             .padding()
                     }
@@ -313,6 +304,7 @@ extension PlayAdvancedView {
             Group {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
                     ScrollView {
+                        PlayKitSheetStatus(model: model, kit: sheet.key)
                         if NativeR2Flags.games {
                             CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil },
                                             upload: albumUpload, reselect: albumFinish == nil ? nil : { albumUpload = .none; albumSourceChoice = true })
@@ -320,7 +312,16 @@ extension PlayAdvancedView {
                             PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
                         }
                         albumCapturePanel
-                        if let issue = model.issue { PlayExperienceIssueView(issue: issue).padding(.horizontal) }
+                    }
+                    // On the album itself: on the page under this sheet nobody could see it. 查看重试 sends the same photo again.
+                    .cyModalOverlay(isPresented: showingAlbumRetry) {
+                        PlayKitAlbumRetryModal(
+                            onCancel: { showingAlbumRetry = false },
+                            onConfirm: {
+                                showingAlbumRetry = false
+                                Task { await albumUploadAndSubmit() }
+                            }
+                        )
                     }
                     // MP `wx.chooseMedia` sourceType camera + album, one photo.
                     .confirmationDialog(Text("playkit.album.complete"), isPresented: $albumSourceChoice, titleVisibility: .hidden) {
@@ -411,33 +412,8 @@ extension PlayAdvancedView {
     }
 
     @ViewBuilder private var albumCapturePanel: some View {
-        if model.phase == "unknown", model.pending?.action == PlayKitPublishedWrites.albumAction {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                // The saved request id is kept for the exact retry; it is not shown to the player.
-                Text("playkit.pendingBoundary")
-                Button("playkit.reconcile") {
-                    Task {
-                        await SessionOfflineSyncModel.shared.performWriteOptIn(
-                            environmentSession: offlineWriteSession.session,
-                            routes: ["/api/play/advanced/action"]
-                        ) {
-                            await model.recover()
-                        }
-                    }
-                }
-                    .buttonStyle(.cy(.primary))
-                    .accessibilityIdentifier("playkit.album.reconcile")
-                Button {
-                    showingAlbumRetry = true
-                } label: {
-                    Text(verbatim: PlayCloseCopy.text("查看/重试审核", "View / retry review", locale))
-                }
-                .buttonStyle(.cy(.secondary))
-                .accessibilityIdentifier("playkit.album.retryReview")
-            }
-            .padding(.horizontal)
-            .accessibilityIdentifier("playkit.album.unknown")
-        } else if albumCapture {
+        // `PlayKitSheetStatus` above carries a photo whose result is not known yet.
+        if albumCapture, !(model.phase == "unknown" && model.pending?.action == PlayKitPublishedWrites.albumAction) {
             Group {
                 if let device {
                     PlayKitPhotoInput(model: device, identity: albumIdentity, enabled: model.canInteract && model.pending == nil,
@@ -491,7 +467,14 @@ private struct PlayAdvancedKitSheetChrome: ViewModifier {
     func body(content: Content) -> some View {
         content.navigationTitle(Text(LocalizedStringKey("playkit.kind." + key)))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playkit.close", action: close).accessibilityIdentifier("playkit.close") } }
+            .toolbar {
+                // The same word as the games in the shell: 退出, not a second 返回.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("nativeGames.exit", action: close)
+                        .accessibilityLabel(Text("nativeGames.exit.a11y"))
+                        .accessibilityIdentifier("playkit.close")
+                }
+            }
             .accessibilityIdentifier("playkit.screen." + key)
     }
 }

@@ -210416,23 +210416,6 @@
         }
       }
     },
-    "nativeGames.sessionChanged.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This round was updated"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本局已更新"
-          }
-        }
-      }
-    },
     "nativeGames.silent.elapsed": {
       "extractionState": "manual",
       "localizations": {
@@ -210531,23 +210514,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "再试一次"
-          }
-        }
-      }
-    },
-    "nativeGames.unavailable.pull": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pull down to refresh and try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下拉刷新再试一次。"
           }
         }
       }
@@ -261205,13 +261171,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Network or service error. The photo isn't submitted yet; you can upload the same one again"
+            "value": "Connection problem. The photo isn't submitted yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络或服务暂时异常，照片还没提交；可以重试上传同一张"
+            "value": "网络异常，照片还没提交"
           }
         }
       }
@@ -265693,7 +265659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This number"
+            "value": "Use this number"
           }
         },
         "zh-Hans": {
@@ -271251,7 +271217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal directly"
+            "value": "Reveal now"
           }
         },
         "zh-Hans": {
@@ -277240,13 +277206,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera overlay unavailable"
+            "value": "Camera isn't available right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机叠加暂不可用"
+            "value": "相机暂不可用"
           }
         }
       }
@@ -277308,13 +277274,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows the task image over your rear-camera view. No photo or video is saved or uploaded, and this doesn't complete the task."
+            "value": "The task picture is shown over the camera. Nothing is saved or uploaded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将任务图片叠加在后置相机画面上。不会保存或上传照片、视频，也不会提交任务完成。"
+            "value": "任务图片会叠在相机画面上，不拍照、不上传。"
           }
         }
       }
@@ -277342,13 +277308,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen-space overlay, not spatial AR"
+            "value": "The picture is shown over the camera"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕叠图，并非空间 AR"
+            "value": "图片叠在相机画面上"
           }
         }
       }
@@ -281075,7 +281041,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Special gameplay"
+            "value": "Special game"
           }
         },
         "zh-Hans": {
@@ -281285,13 +281251,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start this gameplay session"
+            "value": "Start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始本次玩法"
+            "value": "开始"
           }
         }
       }

@@ -105,6 +105,7 @@ extension PlayKitScreen {
                 makeSensorProvider: makeSensorProvider,
                 reportFailure: { (denied: Bool) in nativeReportSensorFailure(denied: denied) },
                 challenge: model.state?.challenge ?? .null, sharedChallenge: model.state?.ownerType == 2,
+                sendFailures: nativeSendFailures,
                 publish: { nativeChildSubmit = $0 },
                 container: { rows in AnyView(nativeGameShell(rows: rows)) })
                 .modifier(NativeGameKitSkin(name: nativeSkin))
@@ -276,10 +277,10 @@ extension PlayKitScreen {
     /// Same frozen review (`model.review`: version, session and input contract) and the same write outlet as the
     /// sheet's 确认 (`performWriteOptIn` → `model.submit`); only the extra confirmation tap is gone.
     func nativeWriteDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
-        guard model.pending == nil, model.phase != "submitting" else { return }
+        guard model.pending == nil, model.phase != "submitting" else { nativeSendFailures += 1; return }
         let frozen: PlayKitActionReview
         do { frozen = try model.review(kind: kind.rawValue, action: action, detail: payload) }
-        catch { issue = error as? PlayExperienceError ?? .invalidAction; return }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; nativeSendFailures += 1; return }
         issue = nil
         let expectedLifetime = lifetime
         Task {
@@ -290,7 +291,8 @@ extension PlayKitScreen {
             ) {
                 await model.submit(frozen)
             }
-            if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion() }
+            guard lifetime == expectedLifetime else { return }
+            if submitted { issue = nil; dirty = false; completion() } else { nativeSendFailures += 1 }
         }
     }
 
@@ -512,26 +514,21 @@ extension PlayKitScreen {
         }
         if !model.isCurrent {
             Section {
-                CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "nativeGames.sessionChanged.title", detail: "playkit.sessionChanged")
+                CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "playkit.sessionChanged")
             }
         } else if raw.object == nil {
             Section {
-                CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable", detail: "nativeGames.unavailable.pull")
+                // 重新加载 stands here unless the row below already carries the way on.
+                CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable", actionTitle: "mp.common.reload",
+                             actionIdentifier: "playkit." + kind.rawValue + ".unavailable.reload",
+                             action: PlayKitWayOn.of(model) == nil ? nativeReload : nil)
             }
         }
         Section {
             if model.phase == "loading" { ProgressView("playkit.sending") }
-            if model.phase == "unknown" {
-                Button("playkit.reconcile") { Task { await model.recover() } }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile")
-            }
-            if model.phase == "retryable" {
-                Button("playkit.retryExact") { Task { await model.retryExact() } }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact")
-            }
-            if presentation == .inline, model.pending == nil, model.isCurrent, model.phase != "submitting" {
+            // A refused answer or a failed read greys the kit's own button: one button says how to go on.
+            PlayKitWayOnButton(model: model, kit: kind.rawValue)
+            if presentation == .inline, PlayKitWayOn.of(model) != .reload, model.pending == nil, model.isCurrent, model.phase != "submitting" {
                 Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }
                     .buttonStyle(.cy(.text))
                     .accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
