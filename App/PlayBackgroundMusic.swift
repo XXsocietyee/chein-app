@@ -92,6 +92,12 @@ import QuestifyCore
         stationPlayer?.play()
     }
 
+    /// A phone call or the background pauses the players and nothing starts them again by itself.
+    func resume(owner value: UUID) {
+        guard owner == value else { return }
+        (stationPlayer ?? themePlayer)?.play()
+    }
+
     func stopStation() {
         guard stationPlayer != nil else { return }
         stationPlayer?.pause(); stationLooper?.disableLooping()
