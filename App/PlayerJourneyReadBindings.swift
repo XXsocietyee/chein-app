@@ -219,9 +219,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
         self.token = token
     }
 
+    /// Counts the reads: only the newest one draws (a guest's read may still run when the saved sign-in comes back).
+    @ObservationIgnored private var reads = 0
+
     func load() {
         phase = .loading
-        Task { await reload() }
+        reads += 1
+        let read = reads
+        Task { await reload(read) }
     }
 
     func selectMode(_ key: String) {
@@ -359,7 +364,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     /// JLAND-2: the referral and gift reads are anonymous on the server (`@Anonymous`), as in the mini-program,
     /// so a signed-out invitee still sees the landing. Choices need a session and are skipped without one.
-    private func reload() async {
+    private func reload(_ read: Int) async {
         let session = token().flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         do {
             let envelope: JourneyEnvelope
@@ -380,6 +385,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
                     choices = try? await source.choices(activityID: link.activityID,
                                                         topicID: link.activityID == nil ? link.topicID : nil, token: session)
                 }
+                guard read == reads else { return }
                 let tiles = PlayerJourneyProjection.tiles(choices)
                 // MP landing/index.js:119: a saved seat request id (answer not read yet) makes the primary 查询领取结果.
                 phase = .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [],
@@ -388,6 +394,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 resumeClaimAfterSignIn(session)
                 return
             }
+            guard read == reads else { return }
             target = PlayerJourneyProjection.landingTarget(kind: link.kind, envelope: envelope)
             // JLAND-3: a referral reads its modes for the read's own target, not the link's aid / tid.
             var choices: JourneyEnvelope?
@@ -395,9 +402,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 choices = try? await source.choices(activityID: target.isActivity ? target.id : nil,
                                                     topicID: target.isActivity ? nil : target.id, token: session)
             }
+            guard read == reads else { return }
             phase = PlayerJourneyProjection.landing(link: link, envelope: envelope, choices: choices, activeMode: activeMode)
             resumeClaimAfterSignIn(session)
         } catch {
+            guard read == reads else { return }
             phase = .failed
         }
     }
