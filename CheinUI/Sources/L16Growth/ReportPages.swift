@@ -1430,7 +1430,7 @@ enum L16ReportDate {
     /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
     /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
     static func due(_ stamp: String) -> CheinCopy? {
-        guard let day = day(stamp) else { return nil }
+        guard let day = Self.day(stamp) else { return nil }
         return CheinCopy(zh: "\(day.zh) 前出结论", en: "Due \(day.en)")
     }
 
@@ -1460,14 +1460,14 @@ enum L16ReportDate {
 
     /// 12月9日 20:14 / Dec 9, 8:14 PM; nil when the stamp cannot be read.
     static func moment(_ stamp: String) -> CheinCopy? {
-        guard let day = day(stamp) else { return nil }
-        guard let clock = clock(stamp) else { return day }
+        guard let day = Self.day(stamp) else { return nil }
+        guard let clock = Self.clock(stamp) else { return day }
         return CheinCopy(zh: "\(day.zh) \(clock.zh)", en: "\(day.en), \(clock.en)")
     }
 
     /// The stamp as the report pages write it: unchanged in Chinese, Dec 2, 2026, 9:14 PM in English.
     static func full(_ stamp: String) -> CheinCopy {
-        guard let day = day(stamp) else { return CheinCopy(zh: stamp, en: stamp) }
+        guard let day = Self.day(stamp) else { return CheinCopy(zh: stamp, en: stamp) }
         let date = "\(day.en), \(stamp.prefix(4))"
         return CheinCopy(zh: stamp, en: clock(stamp).map { "\(date), \($0.en)" } ?? date)
     }

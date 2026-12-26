@@ -398,7 +398,9 @@ struct InvitePage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+                    // scene-member-invite-history `timeText`: when the invitee joined; nothing when the server has no time.
+                    L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success,
+                                 rest: [person.when.text(lang)], lines: 4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(rewardWord(person))

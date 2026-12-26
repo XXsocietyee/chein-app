@@ -197,5 +197,13 @@ class DatesInEnglish(unittest.TestCase):
         self.assertIn("L16ReportDate.moment($0)?.en ?? $0", live)
 
 
+class Invite(unittest.TestCase):
+    """scene-member-invite-history."""
+
+    def test_a_row_says_when_the_invitee_joined(self) -> None:
+        self.assertIn("rest: [person.when.text(lang)], lines: 4)", block(read("InvitePage.swift"), "private func personLine("))
+        self.assertIn("live.joinedAt.flatMap(L16ReportDate.moment)", read("L16LiveMap.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
