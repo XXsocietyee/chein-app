@@ -43,5 +43,17 @@ class CapsuleTitles(unittest.TestCase):
             self.assertLess(button.index(".modifier(CheinCapsuleInset("), button.index("maxWidth: "), start)
 
 
+class TextFieldLabel(unittest.TestCase):
+    def test_the_label_is_not_cut_and_the_value_starts_below_it(self):
+        field = part("CheinDesign/CheinFormKit.swift", "public struct CheinTextField<")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", field)
+        self.assertIn("floated, labelHeight > labelLine { return CheinFormMetrics.labelTop + labelHeight }", field)
+
+    def test_grown_fields_have_no_round_ends(self):
+        self.assertIn("multiline || size.isAccessibilitySize", part("CheinDesign/CheinLargeText.swift", "static func fieldShape", "\n    }\n"))
+        self.assertIn("CheinLargeText.fieldShape(typeSize, multiline: multiline)",
+                      part("CheinDesign/CheinFormKit.swift", "struct CheinFieldFill"))
+
+
 if __name__ == "__main__":
     unittest.main()

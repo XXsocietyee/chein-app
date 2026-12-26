@@ -206,6 +206,7 @@ struct CheinFieldFill: ViewModifier {
     let focused: Bool
     let error: Bool
     let multiline: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onTap: (() -> Void)?
 
     func body(content: Content) -> some View {
@@ -220,9 +221,7 @@ struct CheinFieldFill: ViewModifier {
         .animation(CheinMotion.glass, value: error)
     }
 
-    private var shape: AnyShape {
-        multiline ? AnyShape(CheinRadius.continuous(CheinRadius.fieldArea)) : AnyShape(Capsule(style: .continuous))
-    }
+    private var shape: AnyShape { CheinLargeText.fieldShape(typeSize, multiline: multiline) }
 }
 
 /// Helper / counter / error row under a field (`.fk-h`, `.fk-m`).
@@ -314,6 +313,8 @@ public struct CheinTextField<Trailing: View>: View {
 
     @FocusState private var ownFocus: Bool
     @State private var touched = false
+    /// The floated label as drawn, which takes several lines at the accessibility sizes.
+    @State private var labelHeight: CGFloat = 0
 
     public init(
         _ label: String,
@@ -362,6 +363,7 @@ public struct CheinTextField<Trailing: View>: View {
     /// Where the value starts. The fixed distance fits the usual sizes; at the accessibility sizes the label is taller
     /// than that and lay under the value, so there the value starts below the grown label.
     private var valueStart: CGFloat {
+        if typeSize.isAccessibilitySize, floated, labelHeight > labelLine { return CheinFormMetrics.labelTop + labelHeight }
         if typeSize.isAccessibilitySize { return CheinFormMetrics.labelTop + labelLine }
         return multiline ? 32 : CheinFormMetrics.valueTop + 7
     }
@@ -375,7 +377,9 @@ public struct CheinTextField<Trailing: View>: View {
                     Text(label)
                         .font(floated ? .chein(.footnote) : .chein(.body))
                         .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if typeSize.isAccessibilitySize { labelHeight = $0 } }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
                         .accessibilityHidden(true)
