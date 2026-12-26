@@ -282,6 +282,38 @@ import XCTest
         XCTAssertEqual(MPNotificationTapRouter.notificationSettingsPage, "notify-settings")
     }
 
+    /// waysin-1226: the 带票分享 theme card opens the native topic-detail and keeps its club source for the sign-up.
+    func testClubTicketTopicOpensNativeTopicAndKeepsTheSource() {
+        XCTAssertTrue(path("pages/topic/index/index?id=905&sourceClubId=42&clubCode=EAST") == ("topic-detail", ["id": "905"]))
+        let kept = TopicTicketSourceHandoff.shared.source(topicID: 905, accountID: 7)
+        XCTAssertEqual(kept, TopicClubShareLink(topicID: 905, sourceClubId: 42, clubCode: "EAST"))
+        // Bound to the first account that signs up with it.
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 905, accountID: 8))
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 906, accountID: 7))
+    }
+
+    func testClubTicketTopicRefusesBrokenSources() {
+        // A code over 64 characters drops the whole source (MP ticket-source.js rule 2): no native page from it.
+        let long = String(repeating: "A", count: 65)
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "42", "clubCode": long]))
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "042"]))
+        XCTAssertNil(NotificationTapPage.clubTicketTopic(["id": "907", "sourceClubId": "42", "via": "session"]))
+        XCTAssertNil(TopicTicketSourceHandoff.shared.source(topicID: 907, accountID: 7))
+    }
+
+    func testTwoClubsForOneTopicKeepNoSource() {
+        let handoff = TopicTicketSourceHandoff()
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 1, clubCode: nil))
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 2, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 11, accountID: 7))
+        handoff.keep(TopicClubShareLink(topicID: 11, sourceClubId: 1, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 11, accountID: 7))
+        // A guest is never given a source; the account that signs up later claims it.
+        handoff.keep(TopicClubShareLink(topicID: 12, sourceClubId: 3, clubCode: nil))
+        XCTAssertNil(handoff.source(topicID: 12, accountID: nil))
+        XCTAssertNotNil(handoff.source(topicID: 12, accountID: 9))
+    }
+
     func testTabRootsSwitchTabs() {
         let expected = ["pages/index/index": "home", "pages/roam/index": "roam", "pages/template/index": "template",
                         "pages/talent/list/index": "clubs", "pages/member/index/index": "me"]
