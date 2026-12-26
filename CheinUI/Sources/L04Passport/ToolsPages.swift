@@ -1142,6 +1142,8 @@ struct AnniversaryPage: View {
     @State private var livePicked = false
     @State private var liveTick = 0
     @State private var liveReadingMore = false
+    /// The `liveTick` whose list is on the page.
+    @State private var shownTick: Int?
 
     init(state: String) {
         self.state = state
@@ -1179,6 +1181,7 @@ struct AnniversaryPage: View {
             day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
             liveItems = value.items
             liveCursor = value.nextCursor
+            shownTick = liveTick
             if value.items.isEmpty {
                 // A day with no memories is the prototype `empty` state, not a bare 读取更多.
                 mode = "empty"
@@ -1355,7 +1358,11 @@ struct AnniversaryPage: View {
                 }
             }
         }
-        .task(id: liveTick) { await loadLive() }
+        .task(id: liveTick) {
+            // Back from 查看路线 the list stays, with every page read so far and the player's place in it.
+            if shownTick == liveTick, mode == "normal", liveData?.l04SignedIn == true { return }
+            await loadLive()
+        }
     }
 
     private var heading: String {

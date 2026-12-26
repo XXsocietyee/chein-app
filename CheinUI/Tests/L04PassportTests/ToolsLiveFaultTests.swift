@@ -181,3 +181,10 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(L04GoalTarget.step(100, by: 1) == 100)
     #expect(L04GoalTarget.step(1, by: -1) == 1)
 }
+
+/// 那年今日: back from a route the memories read so far stay; only signed out, 换一天 or a refresh reads again.
+@Test func anniversaryKeepsItsListOnReturn() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct AnniversaryPage", to: "struct ExportPage")
+    #expect(page.contains("if shownTick == liveTick, mode == \"normal\", liveData?.l04SignedIn == true { return }"))
+    #expect(page.contains("shownTick = liveTick"))
+}
