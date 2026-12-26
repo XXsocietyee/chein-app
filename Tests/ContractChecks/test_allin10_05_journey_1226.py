@@ -7,6 +7,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LANE = 'CheinUI/Sources/L05Journey/'
 REPORT = LANE + 'JourneyReport.swift'
 REPORT_LIVE = 'App/CheinDataL05JourneyLive.swift'
+SETTLE_PAGE = LANE + 'JourneySettleLive.swift'
+SETTLE_LIVE = 'App/CheinDataL05JourneySettleLive.swift'
 
 
 def code(path):
@@ -63,6 +65,19 @@ class ShareTests(unittest.TestCase):
         self.assertIn('?? fallback', issue)
         # Both before the call and after it: the account the report was read for.
         self.assertEqual(issue.count('report.account == journeyReportAccount'), 2)
+
+
+class BoardTests(unittest.TestCase):
+    board = code(SETTLE_PAGE).split('struct L05SettleRankBoard: View {', 1)[1].split('\n}\n', 1)[0]
+
+    def test_the_board_names_its_basis_and_its_week(self):
+        adapter = code(SETTLE_LIVE)
+        self.assertIn('basis = board.basis.map(Self.basis)', adapter)
+        self.assertIn('window = board.windowText', adapter)
+        self.assertIn('if entries?.isEmpty == false { headRow }', self.board)
+        # The words of the mini-program (journey-view.js rankView, teamRankView, teamBoardView).
+        for words in ('完成节点数', '完成任务数', '全队完成任务'):
+            self.assertIn(words, self.board)
 
 
 if __name__ == '__main__':

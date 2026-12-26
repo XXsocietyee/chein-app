@@ -278,6 +278,17 @@ struct JourneySettleLiveTests {
         #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.team], scope: .team)))
     }
 
+    @Test func theBoardNamesWhatItCountsAndItsWeek() {
+        #expect(L05SettleRankBoard.basisCopy(.stops) == CheinCopy(zh: "完成节点数", en: "Completed stops"))
+        #expect(L05SettleRankBoard.basisCopy(.tasks).zh == "完成任务数")
+        let week = L05SettleRankBoard.windowCopy("2026.12.21 – 2026.12.27", thisYear: 2026)
+        #expect(week == CheinCopy(zh: "12月21日 – 12月27日", en: "Dec 21 – Dec 27"))
+        // A week over the turn of the year names the other one.
+        #expect(L05SettleRankBoard.windowCopy("2026.12.28 – 2027.01.03", thisYear: 2027)?.zh == "2026年12月28日 – 1月3日")
+        #expect(L05SettleRankBoard.windowCopy(nil) == nil)
+        #expect(L05SettleRankBoard.windowCopy(" ") == nil)
+    }
+
     @Test func periodOnlyForEveryone() {
         #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
         #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)

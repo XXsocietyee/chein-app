@@ -1122,6 +1122,7 @@ struct L05SettleRankBoard: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if let place = rank.myPlace, place > 0, entries?.isEmpty == false { ownPlace(place) }
+            if entries?.isEmpty == false { headRow }
             if let entries {
                 if entries.isEmpty {
                     emptyState
@@ -1166,6 +1167,35 @@ struct L05SettleRankBoard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs)
+    }
+
+    /// 完成节点数 · 12月21日 – 12月27日 over the rows (MP rank-board `rb-row--head`), each half only when the server sent it.
+    @ViewBuilder
+    private var headRow: some View {
+        let parts = [rank.basis.map(Self.basisCopy), Self.windowCopy(rank.windowText)].compactMap { $0 }
+        if !parts.isEmpty {
+            let line = CheinCopy(zh: parts.map(\.zh).joined(separator: " · "), en: parts.map(\.en).joined(separator: " · "))
+            L05Text(copy: line, style: .caption, color: CheinColor.textSecondary)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs / 2)
+        }
+    }
+
+    static func basisCopy(_ basis: L05SettleRankBasis) -> CheinCopy {
+        switch basis {
+        case .stops: CheinCopy(zh: "完成节点数", en: "Completed stops")
+        case .tasks: CheinCopy(zh: "完成任务数", en: "Completed tasks")
+        case .teamTasks: CheinCopy(zh: "全队完成任务", en: "Team tasks completed")
+        }
+    }
+
+    /// The server's week, each day as the pages write it; any other text stays as it is.
+    static func windowCopy(_ raw: String?, thisYear: Int = L05Day.currentYear) -> CheinCopy? {
+        guard let text = JourneyReportLiveMapping.text(raw) else { return nil }
+        let days = text.components(separatedBy: " – ").compactMap { L05Day.copy($0, thisYear: thisYear) }
+        return CheinCopy(zh: days.map(\.zh).joined(separator: " – "), en: days.map(\.en).joined(separator: " – "))
     }
 
     static func tabCopy(_ kind: L05SettleRankKind) -> CheinCopy {

@@ -237,6 +237,8 @@ enum L05SettleMapping {
         let phase: L05SettleRankPhase
         var mine: Int?
         var percent: Int?
+        var basis: L05SettleRankBasis?
+        var window: String?
         switch state.phase {
         case .loading: phase = .loading
         case .failed(let message):
@@ -249,10 +251,20 @@ enum L05SettleMapping {
             phase = rows.isEmpty ? .empty : .ready(rows)
             mine = board.heroRank
             percent = board.topPercent
+            basis = board.basis.map(Self.basis)
+            window = board.windowText
         }
         return L05SettleRank(tabs: tabs, scope: state.scope.flatMap { kind($0.kind) },
                              period: state.period == .week ? .week : .all, phase: phase,
-                             myPlace: mine, topPercent: percent)
+                             myPlace: mine, topPercent: percent, basis: basis, windowText: window)
+    }
+
+    static func basis(_ basis: JourneyRankBoard.Basis) -> L05SettleRankBasis {
+        switch basis {
+        case .completedNodes: .stops
+        case .completedTasks: .tasks
+        case .wholeTeam: .teamTasks
+        }
     }
 
     static func entry(_ row: JourneyRankEntry) -> L05SettleRankEntry {

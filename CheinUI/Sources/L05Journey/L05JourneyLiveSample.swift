@@ -459,6 +459,8 @@ import Observation
         Task { @MainActor in
             await L05LiveSample.late()
             l05Rank.phase = .ready(Self.board(scope))
+            l05Rank.basis = scope == .team ? .tasks : .stops
+            l05Rank.windowText = scope == .everyone && l05Rank.period == .week ? "2026.12.21 – 2026.12.27" : nil
         }
     }
 
