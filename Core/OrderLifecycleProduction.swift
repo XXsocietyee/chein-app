@@ -77,6 +77,13 @@ public struct OrderLifecycleReservation: Codable, Equatable {
     /// Must atomically reject an existing order lock. Callers fence every awaited reserve.
     func reserve(_ record: OrderLifecycleReservation) async throws
     func observePaid(_ record: OrderLifecycleReservation, detail: OrderLifecycleDetail) throws
+    /// Frees one unpaid-cancel lock after the server refused it (HTTP 200, another code) and a fresh
+    /// `api/registration/info` read shows the order unchanged. Never for a refund or a payment.
+    func releaseRefused(_ record: OrderLifecycleReservation) throws
+}
+public extension OrderLifecycleJournaling {
+    /// A journal that cannot prove the removal keeps the lock.
+    func releaseRefused(_ record: OrderLifecycleReservation) throws { throw OrderLifecycleFailure.alreadyAttempted }
 }
 @MainActor public final class OrderLifecycleFileJournal: OrderLifecycleJournaling {
     private let url: URL
@@ -119,6 +126,18 @@ public struct OrderLifecycleReservation: Codable, Equatable {
         try JSONEncoder().encode(rows).write(to: url, options: .atomic)
         #endif
         guard try records()[index].paymentObservedPaid == true else { throw APIError.malformedResponse }
+    }
+    public func releaseRefused(_ record: OrderLifecycleReservation) throws {
+        guard record.action == OrderLifecycleAction.cancel.rawValue, record.paymentObservedPaid != true else { throw APIError.invalidRequest }
+        var rows = try records()
+        guard let index = rows.firstIndex(of: record) else { throw APIError.invalidRequest }
+        rows.remove(at: index)
+        #if os(iOS)
+        try JSONEncoder().encode(rows).write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try JSONEncoder().encode(rows).write(to: url, options: .atomic)
+        #endif
+        guard try pending(owner: record.owner, orderID: record.orderID) == nil else { throw APIError.malformedResponse }
     }
 }
 
@@ -357,7 +376,14 @@ public enum OrderLifecycleProductionResult {
         try check(review, visible: visible)
         if review.action != .payment {
             let request = try OrderLifecycleRequestContract.cancellation(review: review, baseURL: api.baseURL, token: captured.session.token)
-            let response = try JSONDecoder().decode(OrderCancellationResponse.self, from: await send(request, review: review, visible: visible))
+            let answer: Data
+            do {
+                answer = try await send(request, review: review, visible: visible)
+            } catch let failure as OrderLifecycleFailure {
+                if case .response = failure { await releaseRefusedCancel(record, review: review) }
+                throw failure
+            }
+            let response = try JSONDecoder().decode(OrderCancellationResponse.self, from: answer)
             if let id = response.observation?.registrationId, id != review.detail.id { throw APIError.malformedResponse }
             let readback = try? await readOrder(review.detail.id)
             try check(review, visible: visible)
@@ -386,6 +412,15 @@ public enum OrderLifecycleProductionResult {
             currentScope: { self.readbackScope() })
         ownedPaymentFlows[flow.id] = review.localAttemptID
         return .payment(flow)
+    }
+    /// The server refused an unpaid cancel (`AjaxResult.error`, HTTP 200). Only a fresh read of the same order,
+    /// unchanged and still cancellable, proves nothing happened; then the lock goes so the player can try again.
+    /// A failed read, a changed order, a refund or a payment keeps the lock.
+    private func releaseRefusedCancel(_ record: OrderLifecycleReservation, review: OrderLifecycleReview) async {
+        guard review.action == .cancel, record.action == OrderLifecycleAction.cancel.rawValue else { return }
+        guard let readback = try? await readOrder(review.detail.id) else { return }
+        guard readback == review.detail, OrderLifecycleCoordinator.isReviewable(.cancel, detail: readback) else { return }
+        try? journal.releaseRefused(record)
     }
     private func readbackScope() -> UUID { if current() != captured || currentReviewScope() != openedReviewScope { scope = UUID() }; return scope }
 }
