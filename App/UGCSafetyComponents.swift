@@ -428,6 +428,7 @@ private struct UGCReportTopEdge: ViewModifier {
 struct UGCReportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.ugcSafetyContext) private var safety
+    @Environment(\.locale) private var locale
 
     let presentation: UGCReportPresentationTarget
     /// Omitted title stays 举报与安全. The public profile passes 举报这位用户.
@@ -784,14 +785,25 @@ struct UGCReportSheet: View {
             fail("ugc.safety.error.signedOut")
         } catch UGCContentSafetyError.serverRejected(let msg) {
             reportRequestID = UUID().uuidString.lowercased() // a definite refusal: a new attempt is a new request
-            if let msg, !msg.isEmpty {
-                serverErrorMessage = msg
-                AccessibilityNotification.Announcement(msg).post()
+            // The server's sentence only on the Chinese page and only one a player can read; else our own line.
+            let sentence: String? = SocialActionRefusal(serverMessage: msg)?.sentence
+            if let sentence, ChannelCopy.isChinese(locale) {
+                serverErrorMessage = sentence
+                AccessibilityNotification.Announcement(sentence).post()
             } else {
                 fail("ugc.safety.error.submitFailed")
             }
         } catch {
-            fail("ugc.safety.error.submitFailed")
+            // No answer (HTTP 5xx, a body without a code, a timeout): the report may have arrived, so it is not
+            // called failed. `reportRequestID` is kept, so sending again is the same request for the server.
+            if UGCBlockFailure.isUnconfirmed(error) {
+                let line: String = ChannelCopy.text("暂时无法确认提交结果，请在举报记录中查看",
+                                                    "Submission not confirmed. Check your reports.", locale: locale)
+                serverErrorMessage = line
+                AccessibilityNotification.Announcement(line).post()
+            } else {
+                fail("ugc.safety.error.submitFailed")
+            }
         }
     }
 }
