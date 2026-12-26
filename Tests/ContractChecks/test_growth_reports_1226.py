@@ -109,5 +109,21 @@ class FailedRead(unittest.TestCase):
         self.assertIn("failureMessage = serverSentence(in: response.0)", status)
 
 
+class InviteBalance(unittest.TestCase):
+    """trust.js `invite`: 积分余额 is the third figure and opens 积分明细."""
+
+    def test_live_shows_only_a_read_balance(self) -> None:
+        page = read(L16 / "InvitePage.swift")
+        stats = block(page, "private var heroStats: [L16Stat]")
+        self.assertIn("liveBalance.map", stats)
+        self.assertIn('liveInvitees == nil && L16Live.data == nil ? "1280" : nil', stats)
+        self.assertRegex(page, r'bus\.push\(CheinLink\.to\("points-history"\), lang: lang\)\s*\}, opens: \{ \$0 == 2 \}\)')
+
+    def test_it_is_the_servers_balance(self) -> None:
+        body = block(read(LIVE), "func pointsBalance() async -> Int?")
+        self.assertIn("overview.center.value?.points", body)
+        self.assertNotIn("?? 0", body)
+
+
 if __name__ == "__main__":
     unittest.main()

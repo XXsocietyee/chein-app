@@ -357,6 +357,8 @@ public struct L16LiveBounties: Sendable, Equatable {
     var reportHistoryOpen: Bool { get }
     /// 受理编号 of the report against this member that the server has just accepted; nil when its answer named none.
     func reportCase(memberID: Int) -> String?
+    /// 积分余额 of the signed-in player; nil when it could not be read.
+    func pointsBalance() async -> Int?
 }
 
 extension L16GrowthData {
@@ -364,6 +366,7 @@ extension L16GrowthData {
     public var contactIsEmail: Bool { false }
     public var reportHistoryOpen: Bool { true }
     public func reportCase(memberID: Int) -> String? { nil }
+    public func pointsBalance() async -> Int? { nil }
 }
 
 @MainActor enum L16Live {

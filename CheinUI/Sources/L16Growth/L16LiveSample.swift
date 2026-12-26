@@ -40,6 +40,7 @@ private final class L16LiveSampleData: L16GrowthData {
 
     let isSignedIn = true
     func reportCase(memberID: Int) -> String? { "9004" }
+    func pointsBalance() async -> Int? { 1_280 }
     /// The share button of `invite@live`; the address leads nowhere.
     let inviteLink: String? = "https://share.example.invalid/pages/index/index?inviter=1"
 

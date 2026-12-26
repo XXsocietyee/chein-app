@@ -218,6 +218,13 @@ import L16Growth
         }
     }
 
+    /// `points` of `api/growth/center` is the server's spendable balance (`GrowthServiceImpl.getCenter`: `UmsMember.point`).
+    func pointsBalance() async -> Int? {
+        guard let reader = session?.growthCenterReader, reader.isAuthenticated else { return nil }
+        guard let overview = try? await reader.overview() else { return nil }
+        return GrowthCenterFormatting.nonnegative(overview.center.value?.points)
+    }
+
     // MARK: character
 
     /// `AppSession.characterCardReadback` (CharacterCardReadbackView): `GET api/play/character?topicId=`, one lease a
