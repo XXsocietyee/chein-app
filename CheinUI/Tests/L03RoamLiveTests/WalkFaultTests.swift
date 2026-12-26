@@ -31,6 +31,15 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(L03WalkNoticeRule.shown(L03WalkSnapshot(phase: .paused, uploadOffline: true)) == L03WalkIssue.none)
 }
 
+/// 附近还没有据点 only after the places were read.
+@Test func noSpotsIsSaidOnlyAfterTheRead() {
+    let paused = L03WalkPlacesRule.emptyLine(L03WalkSnapshot(phase: .paused))
+    #expect(paused.zh == L03WalkText.paused.zh)
+    #expect(L03WalkPlacesRule.emptyLine(L03WalkSnapshot(phase: .active)).zh == L03Text.loading.zh)
+    #expect(L03WalkPlacesRule.emptyLine(L03WalkSnapshot(phase: .paused, placesRead: true)).zh == L03WalkText.noPlaces.zh)
+    #expect(L03WalkPlacesRule.emptyLine(L03WalkSnapshot(phase: .active, placesFailed: true, placesRead: true)).zh == L03WalkText.placesFailed.zh)
+}
+
 /// A walk whose end was confirmed is told apart from a paused one.
 @Test func anEndThatDidNotSettleIsMarked() {
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)

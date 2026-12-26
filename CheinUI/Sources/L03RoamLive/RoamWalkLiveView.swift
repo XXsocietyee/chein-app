@@ -146,6 +146,15 @@ enum L03WalkNoticeRule {
     }
 }
 
+/// What 附近据点 says without a row: no spots only after the read; a walk restored and not yet continued has read nothing.
+enum L03WalkPlacesRule {
+    static func emptyLine(_ snap: L03WalkSnapshot) -> CheinCopy {
+        if snap.placesFailed { return L03WalkText.placesFailed }
+        if snap.placesRead { return L03WalkText.noPlaces }
+        return snap.phase == .active ? L03Text.loading : L03WalkText.paused
+    }
+}
+
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
@@ -675,7 +684,7 @@ struct L03WalkLivePage: View {
             ScrollView {
                 L03CardGroup {
                     if snap.places.isEmpty {
-                        Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
+                        Text(L03WalkPlacesRule.emptyLine(snap).text(lang))
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)

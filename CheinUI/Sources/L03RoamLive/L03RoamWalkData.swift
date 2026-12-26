@@ -153,6 +153,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var fix: L03WalkPoint?
     public var places: [L03WalkPlace]
     public var placesFailed: Bool
+    /// The nearby places were read for this walk; before that an empty list says nothing about what is near.
+    public var placesRead: Bool
     public var canRetryPlaces: Bool
     public var presenceAvailable: Bool
     public var presenceOn: Bool
@@ -183,7 +185,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
         canStop: Bool? = nil, endRequested: Bool = false, uploadOffline: Bool = false,
-        canEndClosed: Bool = false
+        canEndClosed: Bool = false, placesRead: Bool = false
     ) {
         self.phase = phase
         self.issue = issue
@@ -195,6 +197,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.fix = fix
         self.places = places
         self.placesFailed = placesFailed
+        self.placesRead = placesRead
         self.canRetryPlaces = canRetryPlaces
         self.presenceAvailable = presenceAvailable
         self.presenceOn = presenceOn

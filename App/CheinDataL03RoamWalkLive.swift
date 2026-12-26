@@ -173,7 +173,8 @@ import QuestifyCore
             canStop: owner.canStop,
             endRequested: record?.finishRequested == true,
             uploadOffline: Self.issue(owner.uploadError) == .offline,
-            canEndClosed: owner.canPutAwayClosedWalk
+            canEndClosed: owner.canPutAwayClosedWalk,
+            placesRead: owner.nearbyWasRead
         )
     }
 

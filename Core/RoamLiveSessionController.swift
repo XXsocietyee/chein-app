@@ -37,6 +37,10 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     public private(set) var registeredShopsReadError: Error?
     public var placesReadFailed: Bool { placesReadError != nil }
     public var registeredShopsReadFailed: Bool { registeredShopsReadError != nil }
+    private var placesWereRead = false, registeredShopsWereRead = false
+    /// Both nearby sources answered at least once for this walk: only then an empty list means that nothing is near.
+    public var nearbyWasRead: Bool { placesWereRead && registeredShopsWereRead }
+    private func forgetNearbyRead() { lastPlaces = nil; placesWereRead = false; registeredShopsWereRead = false }
     public var nearbyReadFailed: Bool { placesReadFailed || registeredShopsReadFailed }
     public private(set) var track: [RoamHistoryPoint] = []
     public private(set) var lastFix: RoamDeviceFix?
@@ -248,8 +252,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     public func startOver() {
         guard phase == .finished, !busy, record == nil else { return }
         capturedFinishedRoute = nil; completedHistory = nil; settlement = nil; firstShopDiscovery = nil
-        localElapsed = nil; tileSeenAt = [:]; origin = nil; lastReveal = nil; lastPresence = nil; lastPlaces = nil
-        forgetUploadFailure()
+        localElapsed = nil; tileSeenAt = [:]; origin = nil; lastReveal = nil; lastPresence = nil
+        forgetNearbyRead(); forgetUploadFailure()
         placesReadError = nil; registeredShopsReadError = nil
         phase = .unavailable
         prepare()
@@ -270,7 +274,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             try checkForeground(); guard let location, let identity = boundIdentity else { throw RoamLiveFailure.unavailable }
             phase = .acquiring; error = nil; changed()
             let fix = try await firstAcceptedFix(location, token: token)
-            tileSeenAt = [:]; sampleGate.reset(); forgetUploadFailure()
+            tileSeenAt = [:]; sampleGate.reset(); forgetNearbyRead(); forgetUploadFailure()
             let draft = RoamLiveRecord(scope: identity.scope, clientSessionKey: key(), startedAt: now())
             try journal.write(draft); record = draft
             presenceEnabled = presenceAccepted && presenceAvailable
@@ -415,8 +419,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         do { try journal.clear(scope: record.scope) } catch { self.error = error; changed(); return }
         capturedPlaceMemory = nil; firstShopDiscovery = nil; localElapsed = nil
         self.record = nil; track = []; places = []; registeredShops = []; grid = []; tileSeenAt = [:]
-        lastFix = nil; previousFix = nil; origin = nil; lastReveal = nil; lastPresence = nil; lastPlaces = nil
-        placesReadError = nil; registeredShopsReadError = nil; forgetUploadFailure()
+        lastFix = nil; previousFix = nil; origin = nil; lastReveal = nil; lastPresence = nil
+        placesReadError = nil; registeredShopsReadError = nil; forgetNearbyRead(); forgetUploadFailure()
         error = nil; phase = .unavailable
         prepare()
     }
@@ -679,9 +683,9 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         try persist(draft); lastReveal = now(); forgetUploadFailure()
     }
     private func refreshPlaces(_ fix: RoamDeviceFix, token: UUID) async throws {
-        do { let values = try await requireService().places(fix: fix); try check(token); places = values; lastPlaces = now(); placesReadError = nil }
+        do { let values = try await requireService().places(fix: fix); try check(token); places = values; lastPlaces = now(); placesReadError = nil; placesWereRead = true }
         catch { try check(token); placesReadError = error } // This source owns only its own read failure, never a visit/location/finish error.
-        do { let values = try await requireService().registeredShops(fix: fix); try check(token); registeredShops = values; registeredShopsReadError = nil }
+        do { let values = try await requireService().registeredShops(fix: fix); try check(token); registeredShops = values; registeredShopsReadError = nil; registeredShopsWereRead = true }
         catch { try check(token); registeredShopsReadError = error }
     }
     private func validate(_ fact: RoamSessionFact, record: RoamLiveRecord) throws {
@@ -751,7 +755,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         placesReadError = nil; registeredShopsReadError = nil
         completedHistory = nil
         generation += 1; operation = nil; busy = false; location?.stop(); record = nil; settlement = nil; places = []; registeredShops = []; track = []
-        tileSeenAt = [:]; forgetUploadFailure()
+        tileSeenAt = [:]; forgetNearbyRead(); forgetUploadFailure()
         lastFix = nil; previousFix = nil; origin = nil; grid = []; boundIdentity = nil; presenceEnabled = false; error = nil; phase = .unavailable; changed()
     }
     private func changed() { onChange?(); publishLiveActivity() }

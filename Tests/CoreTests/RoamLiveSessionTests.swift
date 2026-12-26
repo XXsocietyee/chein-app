@@ -675,8 +675,8 @@ private final class LiveTransport: HTTPTransport {
         let calls = location.calls, bytes = storage.bytes
         service.failPlacesRead = false; await owner.retryNearbyRead()
         XCTAssertNil(owner.error); XCTAssertNil(owner.placesReadError); XCTAssertNotNil(owner.registeredShopsReadError)
-        XCTAssertTrue(owner.nearbyReadFailed)
-        service.failRegisteredRead = false; await owner.retryNearbyRead()
+        XCTAssertTrue(owner.nearbyReadFailed); XCTAssertFalse(owner.nearbyWasRead)
+        service.failRegisteredRead = false; await owner.retryNearbyRead(); XCTAssertTrue(owner.nearbyWasRead)
         XCTAssertNil(owner.error); XCTAssertNil(owner.placesReadError); XCTAssertNil(owner.registeredShopsReadError)
         XCTAssertFalse(owner.nearbyReadFailed); XCTAssertEqual(location.calls, calls); XCTAssertEqual(storage.bytes, bytes)
     }
