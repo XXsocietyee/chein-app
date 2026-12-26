@@ -1,4 +1,4 @@
-"""首页 推荐主题 shows whole titles at the accessibility text sizes."""
+"""首页 推荐主题 shows whole titles at the accessibility text sizes; the drawn pull has a VoiceOver action."""
 import unittest
 from pathlib import Path
 
@@ -20,6 +20,16 @@ class HomeRail(unittest.TestCase):
         large, usual = rail[rail.index("if typeSize.isAccessibilitySize"):].split("} else {", 1)
         self.assertRegex(large, r"[^y]HStack\(alignment: \.top, spacing: 14\) \{ stampCards \}")
         self.assertIn("LazyHStack(alignment: .top, spacing: 14) { stampCards }", usual)
+
+
+class DrawnPull(unittest.TestCase):
+    def test_the_page_can_be_refreshed_without_a_pull(self):
+        kit = part("L01ClubsKit.swift", "struct L01ClubsPullScroll", "enum L01PullKeep")
+        self.assertIn(".overlay(alignment: .top) { spokenRefresh }", kit)
+        spoken = kit[kit.index("private var spokenRefresh"):kit.index("private func track(")]
+        for piece in ("L01ClubsPullCopy.refresh.text(lang)", ".accessibilityAddTraits(.isButton)", ".accessibilityAction { fire() }"):
+            self.assertIn(piece, spoken)
+        self.assertIn("guard !spinning else { return }", kit[kit.index("private func fire()"):])
 
 
 if __name__ == "__main__":
