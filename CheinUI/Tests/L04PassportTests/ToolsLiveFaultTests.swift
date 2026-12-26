@@ -97,3 +97,15 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(page.contains("if !editing { mode = data.l04GoalPending ? \"pending\" : \"empty\" }"))
     #expect(page.contains("guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }"))
 }
+
+/// 探索目标: 取消此目标 and 以原操作重试 send once, and a goal that left the list never makes another one the target.
+@Test func goalWritesAreSentOnce() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains("if let selectedGoalID { return goals.first(where: { $0.id == selectedGoalID }) }"))
+    #expect(page.contains("guard let goal = selectedGoal, cancelling == false else { return }"))
+    #expect(page.contains("guard retrying == false else { return }"))
+    #expect(page.contains("L04SpinButton(title: L04Copy.retryOriginal, loading: retrying)"))
+    let button = try l04Source("ToolsPages.swift", from: "struct L04SpinButton", to: "private struct L04SheetCloseKey")
+    #expect(button.contains("guard waits == false, enabled else { return }"))
+    #expect(button.contains("if CheinData.samplesAllowed { session.succeed() }"))
+}

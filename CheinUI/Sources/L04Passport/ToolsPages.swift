@@ -504,6 +504,9 @@ struct GoalsPage: View {
     @State private var livePeriods: [L04LiveRange] = []
     @State private var selectedGoalID: String?
     @State private var liveTick = 0
+    /// One request at a time: a second tap on 取消此目标 or 以原操作重试 sends nothing.
+    @State private var cancelling = false
+    @State private var retrying = false
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
     /// `.§step b` size, scaled with Dynamic Type.
@@ -531,7 +534,8 @@ struct GoalsPage: View {
     }
 
     private var selectedGoal: L04Goal? {
-        if let selectedGoalID, let goal = goals.first(where: { $0.id == selectedGoalID }) { return goal }
+        // A chosen goal that left the list is no goal: 取消此目标 must never reach another one.
+        if let selectedGoalID { return goals.first(where: { $0.id == selectedGoalID }) }
         return goals.first
     }
 
@@ -588,7 +592,9 @@ struct GoalsPage: View {
         case .failed(let message):
             session.warn()
             session.say(CheinCopy(zh: message, en: message))
-            if mode == "detail" { mode = "normal" }
+            // 以原操作重试 was refused for good: with nothing pending the button would claim a retry that sends nothing.
+            let settled = mode == "pending" && liveData?.l04GoalPending == false
+            if mode == "detail" || settled { mode = "normal" }
         }
     }
 
@@ -632,10 +638,13 @@ struct GoalsPage: View {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "pending" {
-                    L04SpinButton(title: L04Copy.retryOriginal) {
+                    L04SpinButton(title: L04Copy.retryOriginal, loading: retrying) {
                         if let data = liveData {
+                            guard retrying == false else { return }
+                            retrying = true
                             Task { @MainActor in
                                 let result: L04LiveWrite = await data.l04RetryGoal()
+                                retrying = false
                                 if result == .done { mode = "normal" }
                                 liveWrite(result, done: L04Copy.retriedOriginal)
                             }
@@ -762,6 +771,8 @@ struct GoalsPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
+                    .disabled(cancelling)
+                    .opacity(cancelling ? 0.38 : 1)
                 }
             }
         }
@@ -978,10 +989,13 @@ struct GoalsPage: View {
 
     private func cancelGoal() {
         askCancel = false
-        if let data = liveData, let goal = selectedGoal {
+        if let data = liveData {
+            guard let goal = selectedGoal, cancelling == false else { return }
             let id = goal.id
+            cancelling = true
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CancelGoal(id: id)
+                cancelling = false
                 if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
                 liveWrite(result, done: L04Copy.goalCancelled)
             }
@@ -2038,10 +2052,13 @@ struct L04SpinButton: View {
     var enabled: Bool = true
     var disabledReason: CheinCopy? = nil
     var compact: Bool = false
+    /// The request the action sent is still running: the button waits and takes no second tap.
+    var loading: Bool = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
     @State private var busy = false
+    private var waits: Bool { busy || loading }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -2050,7 +2067,7 @@ struct L04SpinButton: View {
                     Text(title.text(lang))
                         .font(.chein(compact ? .footnote : .body, weight: .semibold))
                         .l04Wrap(.center)
-                    if busy {
+                    if waits {
                         ProgressView()
                             .controlSize(.small)
                             .tint(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
@@ -2065,8 +2082,9 @@ struct L04SpinButton: View {
                     }
                 }
             }
-            .disabled(busy || enabled == false)
+            .disabled(waits || enabled == false)
             .opacity(enabled ? 1 : 0.4)
+            .accessibilityValue(Text(waits ? L04Copy.loading.text(lang) : ""))
             if enabled == false, let disabledReason {
                 Text(disabledReason.text(lang))
                     .font(.chein(.footnote))
@@ -2078,11 +2096,12 @@ struct L04SpinButton: View {
     }
 
     private func run() {
-        guard busy == false, enabled else { return }
+        guard waits == false, enabled else { return }
         busy = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            session.succeed()
+            // The prototype's `data-busy` success. Live, nothing was sent yet: only the answer may feel like success.
+            if CheinData.samplesAllowed { session.succeed() }
             busy = false
             action()
         }
