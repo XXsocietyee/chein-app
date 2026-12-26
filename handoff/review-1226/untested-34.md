@@ -275,7 +275,101 @@ Covered by real tests:
 
 String checks only: `goalsTurn` and `l04MoreHistory` (`test_passport_live_1226.py`). `CheinUI/Tests/L04PassportTests/ToolsLiveFaultTests.swift` greps the source for the ToolsPages in-flight guards, so it is a string check written in Swift.
 
+## Missing tests, most dangerous first
+
+| # | Function (build 34 unless marked) | Case | Test file | Lead | The test asserts |
+|---|---|---|---|---|---|
+| 1 | `RegistrationCoordinator.holdsFocus`/`focus`/`select` Core/RegistrationCoordinator.swift:191 | sign-up of event A succeeds, then event B | Tests/CoreTests/RegistrationCoordinatorTests.swift | ui-3 | `select(B)` returns `.applied` and B can be confirmed (replaces the assert at :802-803 once the intent is decided). |
+| 2 | `RegistrationService.ownRegistrationID` Core/RegistrationService.swift:144 | an older cancelled row of the same event has no requestId | Tests/CoreTests/RegistrationServiceTests.swift | ui-3 | A cancelled row without a requestId does not make the read throw. |
+| 3 | `L13OrdersLive.runLifecycle` App/CheinDataL13OrdersLive.swift:137 with OrderLifecycleCoordinator | two cancels on different orders at once | Tests/CoreTests/OrderLifecycleProductionTests.swift | ui-3 | The first cancel's acknowledged result is not turned into unknown by the second load. |
+| 4 | `L13OrdersLive.runLifecycle` :137 | `expecting` differs from the fresh read | Tests/AppUnitTests/VerificationPresentationAppTests.swift | ui-3 | Returns `.refused(quoteChanged)` and no refund request is sent. |
+| 5 | `L13OrdersLive.runLifecycle` :137 | refund `.responseReceived` / `.acknowledged` | VerificationPresentationAppTests.swift | ui-3 | Returns `.done` and `refundReceipt(id:)` carries the observed amount; a later run clears it first. |
+| 6 | `L08ClubAdminLive.retryDepositRefund` App/CheinDataL08ClubAdminLive.swift:364 | refusal, timeout, 401, money switch off | new Tests/AppUnitTests/L08ClubAdminLiveTests.swift | ui-2 | Refusal → `.rejected`, timeout → `.unknown`, 401 → `.signedOut`, switch off → `.notSent` with no request recorded. |
+| 7 | `L08ClubAdminLive.createClubWithPictures` :548 | `stageMedia` throws, then a second submit | L08ClubAdminLiveTests.swift | ui-2 | No create goes out without the picked pictures, and the call never returns nil while pictures are on the form. |
+| 8 | `CheinCommunityLive.deleteComment` App/CheinDataCommunityLive.swift:61 | delete with no answer, then delete another comment | Tests/AppUnitTests/CheinCommunityLiveResultTests.swift | ui-3 | The second delete is sent (or the first is settled by a read-back) and does not return `.failed(nil)`. |
+| 9 | `CheinCommunityLive.settleUnknownDelete` :126 | read-back fails / 404 / still present | CheinCommunityLiveResultTests.swift | ui-3 | 404 → `.done` and the lock is freed; present → `.unconfirmed` and the lock is freed; failed read → `.unconfirmed`. |
+| 10 | `L06MessagesLive.confirmPost` App/CheinDataL06MessagesLive.swift:551 | unknown answer, then confirm again | new Tests/AppUnitTests/L06MessagesLiveTests.swift | ui-3 | The second confirm returns `.stale` and never publishes twice. |
+| 11 | `U3ChatLiveAdapter.send`/`retry` App/CheinDataL06MessagesLive.swift (~820) | not-confirmed send, retry with a client id the engine no longer holds | L06MessagesLiveTests.swift | ui-3 | Returns `.notConfirmed` and sends no new message unless `refused` is true. |
+| 12 | `U3SendToChatLive.go` App/CheinDataL06MessagesLive.swift (~2020) | not-confirmed, then the same clientID again | L06MessagesLiveTests.swift | ui-3 | The second call uses retry and never `first()`. |
+| 13 | `L17TopicsLive.l17SaveAsTemplate` App/CheinDataL17TopicsLive.swift:1449 | lost answer with `before == nil`; lost with `before` known | new Tests/AppUnitTests/L17TopicsLiveTests.swift | ui-2 | After a lost answer, a later tap can still be resolved; a count above the baseline gives `.done` without sending. |
+| 14 | `L17TopicsLive.l17PostReview` :272 | lost answer, then tap again | L17TopicsLiveTests.swift | ui-2 | The second call resends with the same request id, never a second `submit`. |
+| 15 | `L17TopicsLive.l17MarketSubmit` :1487 | lost answer, then the shelf shows reviewing | L17TopicsLiveTests.swift | ui-2 | Returns `.done` without calling `submitToMarket` again. |
+| 16 | `L15AccountProfileLive.sendProfile` App/CheinDataL15AccountProfileLive.swift:255 | locked save retried; readback shows it saved | new Tests/AppUnitTests/L15AccountProfileLiveTests.swift | ui-1 | The second save uploads no photo again and returns `.done`. |
+| 17 | `L15AccountProfileLive.sendParticipant` :652 / `settleLostWrite` :701 | create with unknown answer, retry same name and phone | Tests/AppUnitTests/ProfileParticipantHostRecoveryTests.swift | ui-1 | The retry reuses the request id; the server gets exactly one create. |
+| 18 | `L15SettingsLive.deregisterSubmit` App/CheinDataL15SettingsLive.swift:567 / `deregisterLookup` :639 | lost answer; status PENDING | new Tests/AppUnitTests/L15SettingsLiveTests.swift | ui-1 | Lost answer → `.failed("applyFailed")`; PENDING → `.pending`. |
+| 19 | `L15SettingsLive.settingsSetMarketing` :283 | write returns no error but the reread shows the old value | L15SettingsLiveTests.swift | ui-1 | Result is `.failed`, not `.saved`. |
+| 20 | `L09ClubOfficeLive.l09ScanTicket` App/CheinDataL09ClubOfficeCheckinLive.swift:121 | account change mid-request; 5xx; access forbidden | new Tests/AppUnitTests/L09CheckinScanLiveTests.swift | ui-2 | `.stale` after a revision change, 500 → `.unconfirmed`, forbidden → `.refused` with no scan sent. |
+| 21 | `L09DirectorLive.l09RunSend`/`l09FallbackSend` App/CheinDataL09ClubOfficeDirectorLive.swift:355/386 | revision changed on fresh read; account switch; QUEUED | Tests/AppUnitTests/L09DirectorLiveTests.swift | ui-2 | `.changed` with no submit, `.unavailable` on account change, QUEUED → `.pending`. |
+| 22 | `L08ClubsLive.postWrite` (delete/like/repost/edit) | already at target; base text changed; lost then retry | new Tests/AppUnitTests/L08PostWriteLiveTests.swift | ui-2 | Already → `.done` with no send; edit over changed text → `.notSent` with no send; a delete gone on re-read → `.done`. |
+| 23 | `L08ClubAdminLive.talkWrite` (sendComment/publishPost) | lost answer, then again=false / again=true | L08PostWriteLiveTests.swift | ui-2 | Without `again` returns `.unconfirmed` and sends nothing; with `again` sends once. |
+| 24 | `L10TeamsLive.handleApplicant` App/CheinDataL10TeamsLive.swift:674 | lost answer, then retry | Tests/AppUnitTests/Fix1128bTeamRegCompositionTests.swift | ui-2 | The retry reuses the request id; the map clears after `.done`. |
+| 25 | `RegistrationCoordinator.confirm` receipt read :385 | `cancelPendingOperations` during the own-orders read | RegistrationCoordinatorTests.swift | ui-3 | Afterwards `canRecheckRefusedCreate` is true or the record is freed. |
+| 26 | `RegistrationUIFlow.mutateWaitlist` Core/RegistrationUIFlow.swift:605 | refusal raised by the read after the join; INTERNAL_ERROR | Tests/CoreTests/RegistrationWaitlistFlowTests.swift | ui-3 | Not shown as `waitlistRefusal`; `waitlistOutcomeUnknown` is true. |
+| 27 | `L19PlayInviteLive.l19JoinInvite` App/CheinDataL19PlayInviteLive.swift:18 | circle stale; open() guard refuses | new Tests/AppUnitTests/L19PlayInviteLiveTests.swift | games | Outcome is not `.failed` 网络不稳 (unstable network), and the code is kept when nothing was sent. |
+| 28 | `L05SeatsLobbyLive.l05Transfer` App/CheinDataL05JourneySeatsLive.swift:127 | unclear seat, retry | new Tests/AppUnitTests/L05SeatsLiveTests.swift | ui-1 | The retry goes out under the same request id; `.sent` clears `unclearSeat`. |
+| 29 | `L03RoamWalkLive.start` App/CheinDataL03RoamWalkLive.swift:382 | two GO calls back to back with a late route | new Tests/AppUnitTests/RoamWalkLiveAdapterTests.swift | ui-1 | The route given by `follow()` during the first start stays on the walk. |
+| 30 | `L03RoamWalkLive.agreeAndResume` :444 | consent save throws; account changes during it | RoamWalkLiveAdapterTests.swift | ui-1 | The walk stays paused and resume is not called on the new recorder. |
+| 31 | `L03RoamWalkLive.visit` :498 | recorder busy > 10 s; out-of-range refusal | RoamWalkLiveAdapterTests.swift | ui-1 | Returns `.failed` or `.tooFar`, never `.confirmed`. |
+| 32 | `L19GamesLive.refused` App/CheinDataL19GamesLive.swift:116 | 402, 500, 503, 401 | Tests/AppUnitTests/PlayReadCompositionTests.swift | games | 402 → `.ticketRequired`, 503 and 500 → `.failed`, 401 not shown as unavailable. |
+| 33 | `L19GamesLive.l19SaveAndExit` | clock running with `canManageRun` false; pause refused | PlayReadCompositionTests.swift | games | Returns false, so the page says not confirmed. |
+| 34 | `PlayLiveFinish.ending`/`route` App/PlayLiveFinish.swift:33/83 | previous run's ending kept and re-read fails; account change | new Tests/AppUnitTests/PlayLiveFinishTests.swift | games | The old ending is not shown for the new run; another account's route is never returned. |
+| 35 | `L11OrganizerLive.attendanceCommand` App/CheinDataLiveRegistry.swift:461 | lost answer then retry; tap while busy | Tests/AppUnitTests/QA201LiveEventDetailTests.swift | ui-3 | The retry has the same requestId and body; a call while busy sends nothing. |
+| 36 | `L04PassportLive.serverHistory` (PR 1596) App/CheinDataL04PassportLive.swift:139-160 | page 3 fails; 401 midway | Tests/AppUnitTests/RoamPassportServerHistoryHostTests.swift | ui-1 | A failed later page is flagged as partial; 401 comes back as failure. |
+| 37 | `L04PassportLive.l04PrepareExport`/`passportWalks` :359/:408 | range older than the first 10 pages; an older page fails | RoamPassportServerHistoryHostTests.swift | ui-1 | The export reads to the range start; a failed page gives `.failed`, never a short file. |
+| 38 | `AccountPublishGapModels.ownClubPosts` (PR 1596) Core/MPGap/AccountPublish/AccountPublishGapModels.swift:667 | HTTP 200 with code 500 | Tests/CoreTests/AccountPublishMPContractTests.swift | ui-1 | Returns nil, not `[]`. |
+| 39 | `TopicPurchaseCheckout.playerRefusal` Core/TopicPurchaseCheckout.swift:339 | 81 characters; English only; contains "error" | Tests/CoreTests/TopicPurchaseCheckoutTests.swift | ui-3 | Each returns nil; a short Chinese sentence passes (today a string check only). |
+| 40 | `L12PassesLive.redeemCode` App/CheinDataL12PassesLive.swift:256 | status read times out | Tests/AppUnitTests/L12OwnedPassReadTests.swift | ui-3 | Returns `.unknown` and no redeem POST is sent. |
+
 ## Tests that never run
 
-1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
-   - The nightly/dispatch run `ios-tests-hosted.yml` uses the four shard test plans (skip lists) and does run all classes. `tools/check_test_shards.py` on build 34: 0 errors, 16 warnings (new classes run in all 4 shards because the plans are stale; they do run).
+1. **ios-ci.yml AppUnit shards run no real test.** CERTAIN.
+   - Where: `.github/workflows/ios-ci.yml:73-91`, the gate on PRs into `rc/**`.
+   - Case: it takes the class name with `text.split()[1]`. For `final class X: XCTestCase` that gives the word `class`, and `@MainActor final class X: XCTestCase` lines are skipped. Those two forms are 951 of the 952 declarations.
+   - Run against build 34, it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 "shard N is empty" (exit 1).
+   - Result: none of the 957 QuestifyAppUnitTests classes runs there, and the Swift Testing files (`Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift` and 2 more) are never named.
+   - Repair: take the token after `class` and allow leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`.
+   - The nightly/dispatch `ios-tests-hosted.yml` uses the shard test plans and does run every class. `tools/check_test_shards.py` on build 34: 0 errors, 16 warnings (stale plans, so some classes run in all 4 shards).
+2. **`testNoLinkRequestLeavesThePhoneWhileTheRoutesAreClosed` is always skipped.** CERTAIN.
+   - Where: `Tests/AppUnitTests/AppSessionPhoneLinkTests.swift:169-170`.
+   - Case: `XCTSkipUnless(Self.linkRoutesClosed)`, and `linkRoutesClosed` is the constant `false` (:47).
+3. **The contract ratchet hides failing checks in files build 34 changed.** CERTAIN.
+   - Local run of `Tests/ContractChecks` on build 34: 8853 ran, 184 failures, 49 errors, 56 skipped. That is 233 failing against `RATCHET: '236'` (`.github/workflows/contract-ratchet.yml`), so CI stays green.
+   - 20 of the failing tests are in check files that build 34 added or changed, so they fail from the day they land:
+     - test_profile_case_picture_removal ×3
+     - test_native_presentation_reuse ×2
+     - test_global_chrome_domain_contract ×2
+     - test_w2_04_orders, test_profile_contact_qr_removal, test_profile_avatar, test_pages_activity_baoming_baoming
+     - test_square_report_contracts, test_square_journey_chat_integration, test_search_map_contracts
+     - test_club_governance_contracts, test_entity_card_reference, test_accessibility_hardening_wave
+     - test_im_conversation_row_actions, test_native_design_motion, test_acceptance_r2_club_chat
+   - These are string checks, so they are not coverage either way. They give no signal while they fail.
+4. **One CheinUI test can pass without asserting anything.** CERTAIN.
+   - Where: `CheinUI/Tests/L05JourneyTests/JourneySeatsLiveTests.swift:91`, `aRefusalShowsTheServersWords`.
+   - Case: `guard case .ready … else { return }` passes silently if the fixture is not ready.
+   - Repair: `Issue.record` or `#require`.
+
+Checked with nothing found:
+- Every changed App, Core and AppUnitTests file is in its Xcode target.
+- The other changed test files have no always-on skip, no `#if false`, and no early return before their asserts. The `guard … return` lines found follow `Issue.record`/`XCTFail`.
+
+## Ask in private
+
+- App/CheinDataL17TopicsLive.swift
+- App/RoamSummaryCelebration.swift (PR 1601)
+- App/AccountComplianceViews.swift
+- App/CheinDataL15SettingsLive.swift
+- App/DeletedAccountLocalData.swift
+- App/CheinDataL10PickupLive.swift
+- App/CheinDataL10TeamsLive.swift
+- App/CheinDataL08ClubAdminLive.swift
+- App/CheinDataL06MessagesLive.swift
+- App/CheinDataL01FrameLive.swift
+- App/CheinDataL12PassesLive.swift
+- App/PlayLiveWalk.swift
+- App/PlayLiveTeamTools.swift
+- App/CheinDataL03RoamWalkLive.swift
+- Core/OfflineIdempotentWriteQueue.swift
+- App/PlayLiveShopStop.swift
+- CheinUI/Sources/L05Journey/JourneySettleLive.swift (PR 1596)
+- App/CheinDataL04PassportLive.swift
+- App/NativeSessionLinkIntake.swift
