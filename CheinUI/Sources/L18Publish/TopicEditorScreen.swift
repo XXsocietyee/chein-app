@@ -5261,7 +5261,8 @@ struct TopicEditorScreen: View {
         if month < 1 { month = 12; year -= 1 }
         if month > 12 { month = 1; year += 1 }
         let today = calendarToday
-        if year < today.y || (year == today.y && month < today.m) {
+        // Back only: a theme dated months ago opens on its own month and can still page forward to today.
+        if delta < 0, year < today.y || (year == today.y && month < today.m) {
             buzz.play(.warning)
             report(c("不能早于本月", "Can't be earlier than this month"))
             return
