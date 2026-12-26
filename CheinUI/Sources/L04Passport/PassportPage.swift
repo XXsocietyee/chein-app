@@ -232,7 +232,7 @@ struct PassportPage: View {
         let shops = live == nil ? "7" : live?.shops.map { "\($0)" }
         let days = live == nil ? "5" : live?.days.map { "\($0)" }
         var items: [CheinPaperStat] = [
-            CheinPaperStat(L04Copy.roamTimes.text(lang), value: trips) { session.open(CheinLink.to("roam-history")) }
+            CheinPaperStat(L04Copy.unit(L04Copy.roamTimes, one: "roam", live?.trips).text(lang), value: trips) { session.open(CheinLink.to("roam-history")) }
         ]
         // A reading the server did not send is left out (no placeholder).
         if let km {
@@ -240,7 +240,7 @@ struct PassportPage: View {
             items.append(CheinPaperStat(L04Copy.km.text(lang), value: km) { session.open(CheinLink.to("roam-history")) })
         }
         if let shops {
-            items.append(CheinPaperStat(L04Copy.shopCount.text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
+            items.append(CheinPaperStat(L04Copy.unit(L04Copy.shopCount, one: "shop", live?.shops).text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
         }
         if let days {
             items.append(CheinPaperStat(L04Copy.activeDays.text(lang), value: days) { session.open(CheinLink.to("tools-monthly-recap")) })

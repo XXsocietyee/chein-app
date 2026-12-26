@@ -231,7 +231,7 @@ struct MonthlyPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
                 .padding(.vertical, -CheinRadius.xs)
-            Text(L04Copy.routesDone.text(lang))
+            Text(L04Copy.unit(L04Copy.routesDone, one: "route completed", counts[0]).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
@@ -380,7 +380,7 @@ struct MonthlyPage: View {
     private var items: [(String, CheinCopy)] {
         if zero { return [] }
         if let liveRecap {
-            let kindCopy = kinds[max(0, min(2, kind))]
+            let kindCopy = kind == 1 ? L04Copy.onePlace : kinds[max(0, min(2, kind))]
             return liveRecap.rows.map { (row: L04LiveRecapRow) -> (String, CheinCopy) in
                 // `.§mrrow`: the day reads `12/18`, not the full yyyy-MM-dd.
                 let parts = row.day.split(separator: "-")
@@ -497,8 +497,8 @@ struct MonthlyPage: View {
     private func weeklyTitle(_ index: Int) -> CheinCopy {
         switch index {
         case 1: return L04Copy.c("每周首次地点", "Weekly new places")
-        case 2: return L04Copy.c("每周城市签", "Weekly city fortune")
-        default: return L04Copy.c("每周路线", "Weekly route")
+        case 2: return L04Copy.c("每周城市签", "Weekly city fortunes")
+        default: return L04Copy.c("每周路线", "Weekly routes")
         }
     }
 
@@ -974,7 +974,7 @@ struct GoalsPage: View {
                     step(L04Copy.increase, 1)
                 }
                 .frame(maxWidth: .infinity)
-                Text((routesMetric ? L04Copy.differentRoutes : L04Copy.exploreDays).text(lang))
+                Text(targetUnit)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
@@ -1013,6 +1013,12 @@ struct GoalsPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// What the figure counts: one route or one day in the singular.
+    private var targetUnit: String {
+        let unit: CheinCopy = routesMetric ? L04Copy.differentRoutes : L04Copy.exploreDays
+        return lang == .en ? L04Copy.goalUnitEN(unit, target) : unit.zh
     }
 
     private func metricTab(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {

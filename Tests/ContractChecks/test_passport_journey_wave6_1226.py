@@ -26,6 +26,18 @@ class EnglishTests(unittest.TestCase):
         self.assertIn('c("准备导出", "Prepare export")', copy)
         self.assertNotIn('exploration records', copy)
 
+    def test_goals_title_names_a_list_and_one_is_singular(self):
+        copy = code(L04 + 'L04Copy.swift')
+        self.assertIn('c("探索目标", "Exploration goals")', copy)
+        self.assertIn('return "different route"', copy)
+        self.assertEqual(copy.count('== 1 ? "item" : "items"'), 2)
+        tools = code(L04 + 'ToolsPages.swift')
+        self.assertIn('one: "route completed", counts[0]', tools)
+        self.assertIn('kind == 1 ? L04Copy.onePlace', tools)
+        passport = code(L04 + 'PassportPage.swift')
+        self.assertIn('one: "roam", live?.trips', passport)
+        self.assertIn('one: "shop", live?.shops', passport)
+
 
 class LargestTextTests(unittest.TestCase):
     def test_streak_card_stacks_and_its_week_fits(self):

@@ -11,7 +11,7 @@ enum L04Copy {
     static let cityStamp = c("今日城市签", "Today's city fortune")
     static let codeTitle = c("核销码", "Redemption code")
     static let monthly = c("月度回顾", "Monthly recap")
-    static let goals = c("探索目标", "Exploration goal")
+    static let goals = c("探索目标", "Exploration goals")
     static let anniversary = c("那年今日", "On this day")
     static let exportTitle = c("导出探索记录", "Export exploration log")
     static let share = c("分享", "Share")
@@ -61,7 +61,7 @@ enum L04Copy {
     static let streakTitle = c("连续漫游 6 天", "6-day roam streak")
     static let streakTomorrow = c("明天再走 500 m 就是 7 天", "Walk 500 m tomorrow to make it 7 days")
     static let level = c("Lv.6", "Lv.6")
-    static let expLeft = c("还差 120 EXP", "120 EXP to go")
+    static let expLeft = c("还差 120 EXP", "120 XP to go")
     static let todayLetter = c("今天的信", "Today's letter")
     static let anyRiddle = c("三个谜，解哪个都行", "Three riddles, solve any one first")
     static let riddleSolved = c("这道谜已经解开了", "This puzzle is already solved")
@@ -350,6 +350,10 @@ enum L04Copy {
     static let sealGlyph = c("签", "签")
 
     static let routesDone = c("次路线完成", "routes completed")
+    /// The English word under a figure of one: "1 / route completed".
+    static func unit(_ copy: CheinCopy, one: String, _ count: Int?) -> CheinCopy { count == 1 ? c(copy.zh, one) : copy }
+    /// 首次地点 as the kind of one record; over a count it is `firstPlace`.
+    static let onePlace = c("首次地点", "New place")
     static let firstPlace = c("首次地点", "New places")
     static let fortune = c("城市签", "City fortune")
     static let routeKind = c("路线", "Route")
@@ -420,6 +424,7 @@ enum L04Copy {
     static func goalUnitEN(_ unit: CheinCopy, _ target: Int) -> String {
         guard target == 1 else { return unit.en }
         if unit.en == routeUnit.en { return "route" }
+        if unit.en == differentRoutes.en { return "different route" }
         if unit.en == exploreDays.en { return "exploration day" }
         return unit.en
     }
@@ -459,12 +464,12 @@ enum L04Copy {
     static let explorationLog = c("探索记录", "Exploration log")
     static let jsonl = c("JSONL", "JSONL")
     static func readCount(_ done: Int, _ total: Int) -> CheinCopy {
-        c("已读取 \(done) / \(total) 条", "Read \(done) / \(total) items")
+        c("已读取 \(done) / \(total) 条", "Read \(done) / \(total) \(total == 1 ? "item" : "items")")
     }
     static func logFile(_ range: CheinCopy, _ lang: CheinLang) -> String {
         lang == .en ? "Exploration log · \(range.en)" : "探索记录 · \(range.zh)"
     }
-    static func jsonlCount(_ n: Int) -> CheinCopy { c("\(n) 条 · JSONL", "\(n) items · JSONL") }
+    static func jsonlCount(_ n: Int) -> CheinCopy { c("\(n) 条 · JSONL", "\(n) \(n == 1 ? "item" : "items") · JSONL") }
 
     static let dec10 = c("12月10日 周四", "Thu, Dec 10")
     static let dec6 = c("12月6日 周日", "Sun, Dec 6")
