@@ -41,7 +41,21 @@ enum L19LiveMetric {
     static let pillSide: CGFloat = 12
 }
 
+/// What a plain stop asks for beyond `L19PlayStation`, as the app's own views on the run's coordinator. Every part is nil
+/// when the server sends nothing for it. Nothing is registered in previews and CheinHost, so nothing is drawn there.
+@MainActor public protocol L19StopTaskData: AnyObject {
+    /// The stop's picture, distance, hours, rules and materials, or that the captain has not released its chapter.
+    func l19StopFacts(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// The question's picture and sound, and the reference picture of a place that is blocked off.
+    func l19StopQuestion(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// What the next answer costs and how long the server still waits after a wrong one.
+    func l19AnswerNote(scope: L19PlayScope, stationID: Int) -> AnyView?
+    /// 换个方式开局 on the first stop: another start station or 桌面完成. `refused`: this sheet shows a refusal.
+    func l19AnotherStart(scope: L19PlayScope, stationID: Int, refused: Bool, changed: @escaping () -> Void) -> AnyView?
+}
+
 extension L19LiveCopy {
+    static let goOn = CheinCopy(zh: "继续", en: "Continue")
     static let errorTitle = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let progress = CheinCopy(zh: "已点亮", en: "Lit")
     static let solved = CheinCopy(zh: "解开", en: "Solved")
