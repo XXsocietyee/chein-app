@@ -254,6 +254,10 @@ struct L10ThemeStoryLiveView: View {
                           primary: CheinCopy(zh: "重试", en: "Retry"),
                           onPrimary: { attempt &+= 1 })
             case .loaded(let story)?:
+                if model.refreshFailed {
+                    L10InlineError(title: CheinCopy(zh: "刷新失败，请重试", en: "Couldn’t refresh"),
+                               action: CheinCopy(zh: "重试", en: "Retry"), onAction: { attempt &+= 1 })
+                }
                 if story.chapters.isEmpty {
                     L10Status(title: CheinCopy(zh: "暂无章节", en: "No chapters yet"), systemImage: "book")
                 } else {
@@ -433,12 +437,10 @@ struct L10NodeAnswerSheet: View {
                 .padding(.vertical, CheinSpace.side)
             }
             .navigationTitle(CheinCopy(zh: "答案", en: "Answer").text(lang))
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { dismiss() }
-                }
-            }
+            #endif
+            .cheinSheetClose(CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
         }
         .task(id: key) {
             guard let current: L10PartKey = key else { return }

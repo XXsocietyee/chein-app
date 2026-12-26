@@ -94,3 +94,20 @@ private let everything: Set<L10ThemePart> = [.customers, .story, .settings, .edi
                                           latitude: nil, longitude: nil)
     #expect(L10StoryMap.url(none) == nil)
 }
+
+@MainActor @Test func aFailedPullKeepsWhatIsShown() async {
+    let model = L10PartModel<L10ThemeCustomers>()
+    let key = L10PartKey(account: "a", clubID: 1, topicID: 2, scope: "customers|all", attempt: 0)
+    let list = L10ThemeCustomers(sold: 3, pending: 1, verified: 2, sessions: [])
+    await model.run(key, account: { "a" }) { .loaded(list) }
+    await model.run(key, account: { "a" }) { .failed(offline: true) }
+    #expect(model.load == .loaded(list))
+    #expect(model.refreshFailed)
+    await model.run(key, account: { "a" }) { .loaded(list) }
+    #expect(!model.refreshFailed)
+    // Another filter starts empty, so its failure is the page's own.
+    let other = L10PartKey(account: "a", clubID: 1, topicID: 2, scope: "customers|pending", attempt: 0)
+    await model.run(other, account: { "a" }) { .failed(offline: false) }
+    #expect(model.load == .failed(offline: false))
+    #expect(!model.refreshFailed)
+}

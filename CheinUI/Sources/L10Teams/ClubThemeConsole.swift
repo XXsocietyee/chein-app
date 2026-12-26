@@ -510,17 +510,27 @@ extension L10ConsoleRules {
 @MainActor final class L10PartModel<Value: Equatable & Sendable>: ObservableObject {
     /// Nil while loading.
     @Published private(set) var load: L10ThemeLoad<Value>?
+    /// A pull failed over content that is already shown: the content stays and the page says so.
+    @Published private(set) var refreshFailed = false
     private var current: L10PartKey?
     private var ticket = 0
 
     func run(_ key: L10PartKey, account: @escaping () -> String?, read: () async -> L10ThemeLoad<Value>) async {
-        if !key.sameRead(current) { load = nil }
+        if !key.sameRead(current) {
+            load = nil
+            refreshFailed = false
+        }
         if case .failed = load { load = nil }
         current = key
         ticket &+= 1
         let mine: Int = ticket
         let result: L10ThemeLoad<Value> = await read()
         guard !Task.isCancelled, mine == ticket, current == key, account() == key.account else { return }
+        if case .failed = result, case .loaded? = load {
+            refreshFailed = true
+            return
+        }
+        refreshFailed = false
         load = result
     }
 
@@ -537,20 +547,29 @@ extension L10ConsoleRules {
     @Published private(set) var saving = false
     @Published private(set) var notice: CheinCopy?
     @Published private(set) var savedTick = 0
+    /// A pull failed over the switches already shown: they stay and the page says so.
+    @Published private(set) var refreshFailed = false
     private var current: L10PartKey?
     private var ticket = 0
 
-    func read(_ key: L10PartKey, data: any L10ThemeConsoleData) async {
+    /// `keeps`: a failed pull leaves the switches on screen. After an unclear save they are not known, so it does not.
+    func read(_ key: L10PartKey, data: any L10ThemeConsoleData, keeps: Bool = true) async {
         if !key.sameRead(current) {
             load = nil
             shown = nil
             notice = nil
+            refreshFailed = false
         }
         current = key
         ticket &+= 1
         let mine: Int = ticket
         let result: L10ThemeLoad<L10ThemeSettings> = await data.themeSettings(clubID: key.clubID, topicID: key.topicID)
         guard !Task.isCancelled, mine == ticket, current == key, data.themeConsoleAccount == key.account else { return }
+        if keeps, case .failed = result, case .loaded? = load {
+            refreshFailed = true
+            return
+        }
+        refreshFailed = false
         load = result
         if case .loaded(let settings) = result { shown = settings }
     }
@@ -572,7 +591,7 @@ extension L10ConsoleRules {
             savedTick &+= 1
         }
         if outcome.reread {
-            await read(key, data: data)
+            await read(key, data: data, keeps: false)
             if case .loaded = load {
                 notice = CheinCopy(zh: "已重新读取，请核对开关", en: "Checked again. Review the switches.")
             }
@@ -976,6 +995,10 @@ struct ClubThemeConsoleView: View {
                         }
                     }
                 }
+                if settings.refreshFailed {
+                    L10InlineError(title: CheinCopy(zh: "刷新失败，请重试", en: "Couldn’t refresh"),
+                               action: CheinCopy(zh: "重试", en: "Retry"), onAction: { settingsAttempt &+= 1 })
+                }
                 if let notice: CheinCopy = settings.notice {
                     L10Foot(copy: notice, tone: .danger)
                         .accessibilityAddTraits(.updatesFrequently)
@@ -1136,6 +1159,10 @@ struct L10ThemeCustomersView: View {
                           primary: CheinCopy(zh: "重试", en: "Retry"),
                           onPrimary: { attempt &+= 1 })
             case .loaded(let list)?:
+                if model.refreshFailed {
+                    L10InlineError(title: CheinCopy(zh: "刷新失败，请重试", en: "Couldn’t refresh"),
+                               action: CheinCopy(zh: "重试", en: "Retry"), onAction: { attempt &+= 1 })
+                }
                 loaded(list)
             }
         }
