@@ -42,11 +42,18 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
         chapters.filter { !$0.open || $0.hasContent }
     }
 
-    /// The server's text as paragraphs: split on line breaks, trimmed, empty lines dropped.
+    /// The mark an author puts before a handwritten note (`ChapterStoryHand` in Core); it is never shown.
+    private static let handMark = "[手写]"
+
+    /// The server's text as paragraphs: split on line breaks, trimmed, the note mark taken off, empty lines dropped.
     public static func paragraphs(_ text: String?) -> [String] {
         (text ?? "")
             .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { (line: String) -> String in
+                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard trimmed.hasPrefix(handMark) else { return trimmed }
+                return trimmed.dropFirst(handMark.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
             .filter { !$0.isEmpty }
     }
 

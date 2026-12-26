@@ -15,6 +15,22 @@ public enum OrientScoreReviewOutcome: Error, Equatable {
     case unknown
 }
 
+/// The reason field keeps to the length the server counts (UTF-16 units), so an emoji never makes a full text too long.
+public enum OrientScoreReviewText {
+    public static let limit = 500
+
+    public static func clamped(_ text: String) -> String {
+        guard text.utf16.count > limit else { return text }
+        var kept = "", length = 0
+        for character in text {
+            length += character.utf16.count
+            guard length <= limit else { break }
+            kept.append(character)
+        }
+        return kept
+    }
+}
+
 @MainActor public final class OrientScoreReviewModel: ObservableObject {
     public enum Kind: Equatable { case appeal, dispute }
 

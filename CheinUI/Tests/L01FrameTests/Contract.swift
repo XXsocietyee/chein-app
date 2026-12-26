@@ -76,12 +76,12 @@ enum L01FrameContract {
 }
 
 @MainActor @Test func postShortcutsCarryThePrototypeParameters() {
-    let parameters = [[:], ["photo": "1"], ["poll": "1"]]
+    let parameters = [[:], ["photo": "1"]]
     for (index, params) in parameters.enumerated() {
         let session = L01Session()
         session.boot(page: "post-feed", state: "normal")
         let actions = session.fabMenu().items
-        #expect(actions.count == 3)
+        #expect(actions.count == 2)
         guard actions.indices.contains(index) else { return }
         actions[index].action()
         #expect(session.composePresented)

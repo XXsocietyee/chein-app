@@ -19,6 +19,14 @@ struct PlayLiveTree: Identifiable, Equatable {
     let locked: Bool
 }
 
+/// The trees the player may see now.
+struct PlayLiveTreeList: Equatable {
+    let rows: [PlayLiveTree]
+    /// False while the route may still have a tree the player has not found: then no total and no 「都点亮了」 is said.
+    let whole: Bool
+    var isEmpty: Bool { rows.isEmpty }
+}
+
 /// The Christmas hunt on the live play page. The server says it: the look of the run's read is 星尘 · 圣诞, the same rule
 /// as `PlayExperienceView.xmasFinale`. Everything here comes from the read the page already holds; nothing is asked.
 enum PlayLiveXmasHunt {
@@ -28,9 +36,9 @@ enum PlayLiveXmasHunt {
 
     /// The run's trees: the stops the player may see, without the stop that only asks which ghost to follow
     /// (`PlayXmasFinale` leaves it off the card too).
-    static func trees(_ snapshot: PlaySnapshot) -> [PlayLiveTree] {
+    static func trees(_ snapshot: PlaySnapshot) -> PlayLiveTreeList {
         let choice = PlayXmasFinale.badgeStops(snapshot.result.nodes).choice
-        return snapshot.visibleNodes.filter { $0.id != choice }.enumerated().map { index, node in
+        let rows: [PlayLiveTree] = snapshot.visibleNodes.filter { $0.id != choice }.enumerated().map { index, node in
             let stopPicture = node.imgHidden == true ? nil : node.imageURL?.components(separatedBy: ",").first
             let place = node.addressHidden == true ? nil : node.address?.trimmingCharacters(in: .whitespacesAndNewlines)
             return PlayLiveTree(id: node.id, number: index + 1, name: node.playerName.map { PlayXmasFinale.shortName($0) },
@@ -38,6 +46,13 @@ enum PlayLiveXmasHunt {
                                 picture: PlayThemeServerFacts.coverURL(node.photoURL) ?? PlayThemeServerFacts.coverURL(stopPicture),
                                 lit: snapshot.isDone(node), locked: snapshot.isLocked(node))
         }
+        return PlayLiveTreeList(rows: rows, whole: showsWholeRoute(snapshot))
+    }
+
+    /// A route with branches lists only the stops found so far (`PlaySnapshot.visibleNodes`), and any route may hide one.
+    private static func showsWholeRoute(_ snapshot: PlaySnapshot) -> Bool {
+        if snapshot.availability == .completed { return true }
+        return snapshot.route?.isBranch != true && snapshot.visibleNodes.count == snapshot.result.nodes.count
     }
 
     /// The first tree in the server's order that is open and not lit.
@@ -54,14 +69,23 @@ enum PlayLiveXmasHunt {
     static let notLit = CheinCopy(zh: "未点亮", en: "Not lit")
     static let locked = CheinCopy(zh: "未解锁", en: "Locked")
     static let allLit = CheinCopy(zh: "这条路线的树都点亮了", en: "Every tree on this route is lit")
+    static let foundLit = CheinCopy(zh: "已找到的树都点亮了", en: "Every tree found so far is lit")
+    static let unavailable = CheinCopy(zh: "暂时无法查看树册", en: "Tree book unavailable")
     static let waiting = CheinCopy(zh: "完成当前站点后，下一棵树才会解锁", en: "Finish the current stop to unlock the next tree")
 
     static let card = CheinCopy(zh: "圣诞卡", en: "Christmas card")
     static let cardDetail = CheinCopy(zh: "把这一路的树拼成一张卡", en: "The trees of this route on one card")
 
-    static func count(_ trees: [PlayLiveTree]) -> CheinCopy {
-        let lit = trees.filter(\.lit).count
-        return CheinCopy(zh: "\(lit) / \(trees.count) 棵已点亮", en: "\(lit) of \(trees.count) \(trees.count == 1 ? "tree" : "trees") lit")
+    static func count(_ trees: PlayLiveTreeList) -> CheinCopy {
+        let lit = trees.rows.filter(\.lit).count, all = trees.rows.count
+        guard trees.whole else { return CheinCopy(zh: "已点亮 \(lit) 棵", en: "\(lit) \(lit == 1 ? "tree" : "trees") lit") }
+        return CheinCopy(zh: "\(lit) / \(all) 棵已点亮", en: "\(lit) of \(all) \(all == 1 ? "tree" : "trees") lit")
+    }
+
+    /// Nothing to go to: every tree lit, or the next one still locked.
+    static func none(_ trees: PlayLiveTreeList) -> CheinCopy {
+        guard trees.rows.allSatisfy(\.lit) else { return waiting }
+        return trees.whole ? allLit : foundLit
     }
 
     static func name(_ tree: PlayLiveTree) -> CheinCopy {
@@ -83,21 +107,18 @@ enum PlayLiveXmasHunt {
     /// Closes the tools sheet, then opens that stop.
     @Environment(\.l19OpenStop) private var openStop
 
-    private var trees: [PlayLiveTree] { model.snapshot.map(PlayLiveXmasHunt.trees) ?? [] }
+    /// nil when the play can no longer be read (signed out, or refused by the server) while this page is open.
+    private var trees: PlayLiveTreeList? { model.snapshot.map(PlayLiveXmasHunt.trees) }
 
     var body: some View {
-        let trees = self.trees
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                line(PlayLiveXmasWords.count(trees), style: .footnote, color: CheinColor.textSecondary)
-                    .accessibilityIdentifier("play.live.trees.count")
-                upNext(trees)
-                LazyVGrid(columns: columns, alignment: .leading, spacing: CheinSpace.cardGap) {
-                    ForEach(trees) { tree in tile(tree) }
-                }
+        Group {
+            if let trees, !trees.isEmpty {
+                book(trees)
+            } else {
+                ContentUnavailableView(PlayLiveXmasWords.unavailable.text(lang), systemImage: "tree")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("play.live.trees.unavailable")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CheinSpace.side)
         }
         .background(CheinColor.settingsGround)
         .navigationTitle(Text(verbatim: PlayLiveXmasWords.book.text(lang)))
@@ -105,13 +126,28 @@ enum PlayLiveXmasHunt {
         .accessibilityIdentifier("play.live.trees")
     }
 
+    private func book(_ trees: PlayLiveTreeList) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                line(PlayLiveXmasWords.count(trees), style: .footnote, color: CheinColor.textSecondary)
+                    .accessibilityIdentifier("play.live.trees.count")
+                upNext(trees)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: CheinSpace.cardGap) {
+                    ForEach(trees.rows) { tree in tile(tree) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CheinSpace.side)
+        }
+    }
+
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 3)
     }
 
-    @ViewBuilder private func upNext(_ trees: [PlayLiveTree]) -> some View {
+    @ViewBuilder private func upNext(_ trees: PlayLiveTreeList) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            if let next = PlayLiveXmasHunt.next(trees) {
+            if let next = PlayLiveXmasHunt.next(trees.rows) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     line(PlayLiveXmasWords.next, style: .footnote, color: CheinColor.textSecondary)
                     line(PlayLiveXmasWords.name(next), style: .title3, weight: .semibold)
@@ -124,7 +160,7 @@ enum PlayLiveXmasHunt {
                     CheinButton(PlayLiveXmasWords.open.text(lang), haptic: .light, identifier: "play.live.trees.next") { openStop(next.id) }
                 }
             } else {
-                line(trees.allSatisfy(\.lit) ? PlayLiveXmasWords.allLit : PlayLiveXmasWords.waiting, style: .body)
+                line(PlayLiveXmasWords.none(trees), style: .body)
                     .accessibilityIdentifier("play.live.trees.none")
             }
         }

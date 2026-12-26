@@ -164,6 +164,8 @@ public struct PlayCompletionReview: Equatable {
     /// fix-1128b #16 (J-05a/J-09f): the finish ranking read failed. Soft, like the MP board `error`: the finish
     /// screen keeps its record and shows a retry row; the page phase is not failed.
     public private(set) var leaderboardUnavailable = false
+    /// The ending of this run could not be read; `ending` may still hold the one of an earlier run.
+    public private(set) var endingUnavailable = false
     /// mp-journey-b r3: MP mode 2 `endingError` (城市故事暂未加载，不影响本次足迹。+ 重新加载). Soft: the page phase
     /// is not failed by the free-exploration ending read.
     public private(set) var freeEndingUnavailable = false
@@ -490,7 +492,9 @@ public struct PlayCompletionReview: Equatable {
             let kept = keepsRun && loadedSession == session && storedSnapshot != nil && !Self.closesRun(error)
             if kept { showsLastGoodRead = true; lastGoodReadOffline = offline } else { clearRead() }
             if expired {
-                let topicID: Int? = { if case .topic(let id) = scope { return id }; return nil }()
+                var topicID: Int? = { if case .topic(let id) = scope { return id }; return nil }()
+                // Opened by an activity: the story kept on this phone names the topic.
+                if topicID == nil { topicID = (try? await storyArchiveStore?.readStoryArchive(key: PlayRunStorageKey.make(session: session, scope: scope)))?.topicID }
                 await loadExpiredStory(session: session, topicID: topicID, topicName: nil, generation: request)
             } else if offline {
                 if showCachedNodes(session: session, generation: request) { return }
@@ -970,13 +974,14 @@ public struct PlayCompletionReview: Equatable {
     public func loadEndingAndLeaderboard() async {
         guard gameplayMode == .cityOrientation, let session = loadedSession, session == currentSession(), phase != .submitting else { return }
         let request = generation
-        leaderboardUnavailable = false
+        leaderboardUnavailable = false; endingUnavailable = false
         // fix-1128b #16: both reads are soft. MP mode 1 has no ending card and its board shows `board.error` in place,
         // so a refused or failed read never sets a page issue. Sign-out and a changed session still go through `fail`.
         do {
             let ending = try await service.ending(scope: scope, token: session.token); try check(session, request); self.ending = ending
         } catch {
             guard continuesAfterSoftRead(error, session: session, generation: request) else { return }
+            endingUnavailable = true
         }
         do {
             let board = try await service.leaderboard(scope: scope, token: session.token); try check(session, request)

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// play-session states decided by the live play read (`L19Session.loadLivePlay`). Only shown while
@@ -7,6 +8,8 @@ import SwiftUI
 struct L19LivePlayGate: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// The kept chapters of a play whose ticket ran out (the app's own read-only page).
+    @State private var opened: L19FinishSheetRef?
 
     var body: some View {
         Group {
@@ -46,11 +49,11 @@ struct L19LivePlayGate: View {
                 case .topic(let id):
                     L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.viewTheme.text(lang), primaryAction: {
                         model.go("topic-detail", params: ["id": String(id)])
-                    }, back: { model.back() })
+                    }, secondary: readChapters, secondaryAction: { openChapters() }, back: { model.back() })
                 case .activity(let id):
                     L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.viewEvent.text(lang), primaryAction: {
                         model.go("activity-detail", params: ["id": String(id)])
-                    }, back: { model.back() })
+                    }, secondary: readChapters, secondaryAction: { openChapters() }, back: { model.back() })
                 case nil:
                     L19Mask(message: L19Copy.needPass.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() },
                             back: { model.back() })
@@ -78,6 +81,30 @@ struct L19LivePlayGate: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(item: $opened) { ref in
+            L19FinishSheet(ref: ref) { opened = nil }
+        }
+        // One player's chapters never stay up once that player is signed out.
+        .onChange(of: model.state) { _, state in
+            if state == "signed-out" { opened = nil }
+        }
+    }
+
+    /// The app's page with the chapters already reached; nil when none are kept. Read inside the body, so the button
+    /// follows the runtime's archive.
+    static func chaptersPage(params: [String: String]) -> AnyView? {
+        guard let scope = L19PlayScope.from(params: params), let data = CheinData.resolve(L19GamesData.self) else { return nil }
+        return data.l19FinishPage(scope: scope, part: .archive, toSquare: {})
+    }
+
+    /// The second button of the ticket card; nil draws none.
+    private var readChapters: String? {
+        Self.chaptersPage(params: model.routeParams) == nil ? nil : L19FinishCopy.readChapters.text(lang)
+    }
+
+    private func openChapters() {
+        guard let page = Self.chaptersPage(params: model.routeParams) else { return }
+        opened = L19FinishSheetRef(part: .archive, page: page)
     }
 
     /// The other states' mask offers 重新加载 only where a read can run: a live provider and a play scope.
