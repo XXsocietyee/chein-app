@@ -876,6 +876,8 @@ enum L01ChanKind {
 
 enum L01ChanStatus {
     case read, delivered, sending, recalled, pending, failed, wait, accepted, declined
+    /// A collaboration invitation the server closed (`api/coop/list` status 3, 4, 5).
+    case canceled, replaced, expired
 
     var title: CheinCopy {
         switch self {
@@ -888,6 +890,9 @@ enum L01ChanStatus {
         case .wait: CheinCopy(zh: "待确认", en: "Pending")
         case .accepted: CheinCopy(zh: "已接受", en: "Accepted")
         case .declined: CheinCopy(zh: "已拒绝", en: "Declined")
+        case .canceled: CheinCopy(zh: "已取消", en: "Canceled")
+        case .replaced: CheinCopy(zh: "已顶替", en: "Replaced")
+        case .expired: CheinCopy(zh: "已过期", en: "Expired")
         }
     }
 

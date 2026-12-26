@@ -1,6 +1,7 @@
 import CheinDesign
 import CheinRoute
 import Foundation
+import SwiftUI
 
 // Live data of the channel page (`U3ChannelLivePage`): the clubs the signed-in person belongs to and their chats. The app
 // registers `U3ChannelLiveData` (App/CheinDataL06MessagesLive.swift) on the readers the clubs page and the chat list use.
@@ -75,6 +76,49 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
     }
 }
 
+/// One collaboration invitation of 消息 (`POST api/coop/list`: `received` and `sent`), as zz-messages.js draws it: the other
+/// side, the topic and the status. The invitation page itself (answer, withdraw, terms) is the app's; a tap opens it.
+public struct U3ChannelLiveInvite: Sendable, Equatable, Identifiable {
+    public enum Box: String, Sendable, Equatable { case received, sent }
+    /// The server's `status` 0…5; nil for any other value (no chip, never a guessed state).
+    public enum Status: Sendable, Equatable {
+        case pending, accepted, declined, canceled, replaced, expired
+
+        public init?(code: Int?) {
+            switch code {
+            case 0?: self = .pending
+            case 1?: self = .accepted
+            case 2?: self = .declined
+            case 3?: self = .canceled
+            case 4?: self = .replaced
+            case 5?: self = .expired
+            default: return nil
+            }
+        }
+    }
+
+    public let inviteID: Int
+    public let box: Box
+    /// The other side's name; empty when the server sent none.
+    public let partner: String
+    /// The topic's name; empty when the server sent none.
+    public let topic: String
+    public let status: Status?
+    /// `createTime`; nil keeps the row without a time.
+    public let at: Date?
+
+    public var id: String { "\(box.rawValue).\(inviteID)" }
+
+    public init(inviteID: Int, box: Box, partner: String, topic: String, status: Status?, at: Date?) {
+        self.inviteID = inviteID
+        self.box = box
+        self.partner = partner
+        self.topic = topic
+        self.status = status
+        self.at = at
+    }
+}
+
 /// The last message of a chat as one line, for the device block list (`CheinBlocked`) and a language. The app hands
 /// the rule in; the page only calls it, so a block changes the row on the next draw without a new read.
 /// `key` says when two lines are the same (it is an in-memory hash, never the text).
@@ -118,11 +162,19 @@ public protocol U3ChannelLiveData: AnyObject, Sendable {
     func remove(chatID: Int) async -> Bool
     /// The club's own group chat: the conversation the server names for it (get or create), nil without such an answer.
     func clubChat(clubID: String) async -> Int?
+    /// The collaboration invitations of this person, received and sent. The server gives rows only to those who can take
+    /// part in a collaboration; everybody else gets an empty list.
+    func invites() async -> U3ChannelLiveRead<[U3ChannelLiveInvite]>
+    /// The app's invitation page for one row; nil when the app has none, and then the row is not drawn.
+    func invitePage(_ invite: U3ChannelLiveInvite) -> AnyView?
 }
 
 public extension U3ChannelLiveData {
     /// A source that cannot ask the server for a club's chat has none to open.
     func clubChat(clubID: String) async -> Int? { nil }
+    /// A source without the invitation read has none: 消息 draws no invitation row.
+    func invites() async -> U3ChannelLiveRead<[U3ChannelLiveInvite]> { .loaded([]) }
+    func invitePage(_ invite: U3ChannelLiveInvite) -> AnyView? { nil }
 }
 
 // MARK: - Rules
@@ -226,6 +278,59 @@ enum U3ChannelLiveRules {
         return CheinCopy(zh: "\(year)年\(month)月\(day)日", en: "\(name) \(day), \(year)")
     }
 
+    // MARK: Invitations (zz-messages.js rowParts 'invite' / 'outvite')
+
+    /// What 消息 lists: rows the app can open, newest first; a row without a server id or a page is not drawn.
+    static func invites(_ list: [U3ChannelLiveInvite], canOpen: (U3ChannelLiveInvite) -> Bool) -> [U3ChannelLiveInvite] {
+        var seen: Set<String> = []
+        let kept: [U3ChannelLiveInvite] = list.filter { invite in
+            invite.inviteID > 0 && seen.insert(invite.id).inserted && canOpen(invite)
+        }
+        return kept.sorted { one, two in
+            let (a, b) = (one.at ?? .distantPast, two.at ?? .distantPast)
+            return a == b ? one.inviteID > two.inviteID : a > b
+        }
+    }
+
+    /// The other side, else the topic, else the kind of row.
+    static func title(_ invite: U3ChannelLiveInvite) -> CheinCopy {
+        let partner = invite.partner.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partner.isEmpty { return CheinCopy(zh: partner, en: partner) }
+        let topic = invite.topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !topic.isEmpty { return CheinCopy(zh: topic, en: topic) }
+        return CheinCopy(zh: "合作邀请", en: "Collaboration invite")
+    }
+
+    /// 邀请你合作 · 主题 for a received one, 合作邀请 · 主题 for one this person sent; no topic, no second part.
+    static func line(_ invite: U3ChannelLiveInvite) -> CheinCopy {
+        let topic = invite.topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        let head: CheinCopy = invite.box == .received
+            ? CheinCopy(zh: "邀请你合作", en: "Invited you to collaborate")
+            : CheinCopy(zh: "合作邀请", en: "Collaboration invite")
+        guard !topic.isEmpty else { return head }
+        return CheinCopy(zh: "\(head.zh) · \(topic)", en: "\(head.en) · \(topic)")
+    }
+
+    static func tag(_ invite: U3ChannelLiveInvite) -> CheinCopy {
+        invite.box == .received ? CheinCopy(zh: "邀请", en: "Invite") : CheinCopy(zh: "已发送", en: "Sent")
+    }
+
+    static func matches(_ invite: U3ChannelLiveInvite, _ query: String) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return true }
+        let (title, line) = (title(invite), line(invite))
+        return [title.zh, title.en, line.zh, line.en].contains { $0.localizedCaseInsensitiveContains(needle) }
+    }
+
+    /// One list of 消息: chats and invitations by time, as zz-messages.js items() sorts them.
+    static func entries(_ chats: [U3ChannelLiveChat], _ invites: [U3ChannelLiveInvite]) -> [U3ChannelLiveEntry] {
+        let all: [U3ChannelLiveEntry] = chats.map { U3ChannelLiveEntry.chat($0) } + invites.map { U3ChannelLiveEntry.invite($0) }
+        return all.enumerated().sorted { one, two in
+            let (a, b) = (one.element.at ?? .distantPast, two.element.at ?? .distantPast)
+            return a == b ? one.offset < two.offset : a > b
+        }.map { $0.element }
+    }
+
     /// What `channel-chat` opens a club's group chat with when the list did not hold it yet.
     static func clubChatRoute(_ conversationID: Int) -> [String: String] {
         ["conversation": String(conversationID), "kind": "group"]
@@ -248,6 +353,26 @@ enum U3ChannelLiveRules {
     static func link(clubID: String) -> String? {
         guard CheinSendToChatRequest.isServerID(clubID) else { return nil }
         return CheinShareLink.link("pages/club/detail/index?id=\(clubID)")
+    }
+}
+
+/// One row of 消息.
+enum U3ChannelLiveEntry: Identifiable, Equatable {
+    case chat(U3ChannelLiveChat)
+    case invite(U3ChannelLiveInvite)
+
+    var id: String {
+        switch self {
+        case .chat(let chat): "c:\(chat.id)"
+        case .invite(let invite): "i:\(invite.id)"
+        }
+    }
+
+    var at: Date? {
+        switch self {
+        case .chat(let chat): chat.at
+        case .invite(let invite): invite.at
+        }
     }
 }
 
@@ -281,6 +406,9 @@ final class U3ChannelLiveStore: ObservableObject {
     /// nil: not read yet.
     @Published private(set) var clubs: [U3ChannelLiveClub]?
     @Published private(set) var chats: [U3ChannelLiveChat]?
+    /// The collaboration invitations the app can open; empty until read, and when the server gives none. A failed read
+    /// keeps what was read before and says nothing (the chats carry the page's states).
+    @Published private(set) var invites: [U3ChannelLiveInvite] = []
     /// The last read of a list went wrong; what was read before it stays on the page.
     @Published private(set) var clubsTrouble: Trouble?
     @Published private(set) var chatsTrouble: Trouble?
@@ -315,6 +443,7 @@ final class U3ChannelLiveStore: ObservableObject {
         readAt = nil
         if clubs != nil { clubs = nil }
         if chats != nil { chats = nil }
+        if !invites.isEmpty { invites = [] }
         if clubsTrouble != nil { clubsTrouble = nil }
         if chatsTrouble != nil { chatsTrouble = nil }
     }
@@ -331,10 +460,15 @@ final class U3ChannelLiveStore: ObservableObject {
             let before = edits
             async let clubsRead = data.clubs()
             async let chatsRead = data.chats()
-            let (nextClubs, nextChats) = await (clubsRead, chatsRead)
+            async let invitesRead = data.invites()
+            let (nextClubs, nextChats, nextInvites) = await (clubsRead, chatsRead, invitesRead)
             follow()
             // A newer read, or another person.
             guard mine == round else { return false }
+            if case .loaded(let list) = nextInvites {
+                let shown: [U3ChannelLiveInvite] = U3ChannelLiveRules.invites(list, canOpen: { data.invitePage($0) != nil })
+                if shown != invites { invites = shown }
+            }
             switch nextClubs {
             case .loaded(let list): (clubs, clubsTrouble) = (list, nil)
             case .offline: clubsTrouble = .offline
@@ -366,6 +500,16 @@ final class U3ChannelLiveStore: ObservableObject {
         readAt = nil
         return id
     }
+
+    /// The app's page for an invitation, for the person on the page now.
+    func invitePage(_ invite: U3ChannelLiveInvite) -> AnyView? {
+        follow()
+        guard signedIn, invites.contains(invite) else { return nil }
+        return source()?.invitePage(invite)
+    }
+
+    /// The invitation page was closed: it may have answered or withdrawn the invitation, so the next open reads again.
+    func inviteClosed() { readAt = nil }
 
     /// The chat was opened: its own page tells the server, here the number goes at once.
     func opened(_ id: Int) {

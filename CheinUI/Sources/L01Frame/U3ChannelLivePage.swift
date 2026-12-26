@@ -39,6 +39,14 @@ struct U3ChannelLivePage: View {
     @State private var chatQuery = ""
     @State private var openRow: String?
     @State private var invited: U3ChannelLiveClub?
+    /// The collaboration invitation whose page is open.
+    @State private var openInvite: InvitePage?
+
+    /// The app's page for one invitation, taken when the row is tapped.
+    struct InvitePage: Identifiable {
+        let id: String
+        let page: AnyView
+    }
     /// The club whose group chat is being asked for.
     @State private var entering: String?
     @State private var switches = 0
@@ -90,6 +98,7 @@ struct U3ChannelLivePage: View {
         .cheinHaptic(.medium, trigger: lifts)
         .cheinHaptic(.selection, trigger: folds)
         .cheinShareSheet(item: $invited) { inviteSheet($0) }
+        .sheet(item: $openInvite, onDismiss: { store.inviteClosed() }) { $0.page }
         .onAppear { read(force: false) }
         .onChange(of: me != nil) { read(force: true) }
         .onChange(of: scenePhase) { _, phase in
@@ -389,6 +398,8 @@ struct U3ChannelLivePage: View {
     private var messages: some View {
         let all = Rules.messages(chats, clubs: store.clubIDs)
         let rows = all.filter { Rules.matches($0, chatQuery, blocked: blocked.ids) }
+        let invites: [U3ChannelLiveInvite] = store.invites
+        let entries: [U3ChannelLiveEntry] = Rules.entries(rows, invites.filter { Rules.matches($0, chatQuery) })
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 L01ChanMessagesHead(write: { place.open("im-new", [:]) }, items: messagesMenu(all))
@@ -403,33 +414,30 @@ struct U3ChannelLivePage: View {
                         .padding(.horizontal, CheinRadius.s)
                         .padding(.top, CheinRadius.xs)
                         .padding(.bottom, 6)
-                    if all.isEmpty {
+                    if all.isEmpty, invites.isEmpty {
                         L01ChanStateBox(symbol: "bubble.left.and.bubble.right", title: CheinCopy(zh: "还没有消息", en: "No messages yet"))
                             .padding(.top, Self.stateClearance)
-                    } else if rows.isEmpty {
+                    } else if entries.isEmpty {
                         L01ChanStateBox(symbol: "magnifyingglass", title: CheinCopy(zh: "没有找到相关消息", en: "No matching messages found"),
                                         detail: CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
                             .padding(.top, Self.stateClearance)
                     } else {
-                        list(rows)
+                        list(entries)
                     }
                 }
             }
             .padding(.bottom, place.bottom + CheinSpace.sectionTop)
-            .animation(reduce ? nil : CheinMotion.push, value: rows.map(\.id))
+            .animation(reduce ? nil : CheinMotion.push, value: entries.map(\.id))
         }
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await pull() }
     }
 
-    private func list(_ rows: [U3ChannelLiveChat]) -> some View {
+    private func list(_ rows: [U3ChannelLiveEntry]) -> some View {
         LazyVStack(spacing: 2) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, chat in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, entry in
                 L01ChanEntrance(delay: Double(min(index, 8)) * 0.028) {
-                    L01ChanSwipeRow(id: String(chat.id), acts: swipeActs(chat), openRow: $openRow, onTap: { open(chat) },
-                                    onHold: { session.menu = holdMenu(chat) }) {
-                        L01ChanMessageRow(item: item(chat), count: chat.unread, muted: chat.muted, status: nil)
-                    }
+                    row(entry)
                 }
                 .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .move(edge: .leading))))
             }
@@ -437,6 +445,62 @@ struct U3ChannelLivePage: View {
         .padding(.horizontal, CheinRadius.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "消息", en: "Messages").text(lang)))
+    }
+
+    @ViewBuilder
+    private func row(_ entry: U3ChannelLiveEntry) -> some View {
+        switch entry {
+        case .chat(let chat):
+            L01ChanSwipeRow(id: String(chat.id), acts: swipeActs(chat), openRow: $openRow, onTap: { open(chat) },
+                            onHold: { session.menu = holdMenu(chat) }) {
+                L01ChanMessageRow(item: item(chat), count: chat.unread, muted: chat.muted, status: nil)
+            }
+        case .invite(let invite):
+            // Answering and withdrawing live on the invitation page; the row only opens it.
+            L01ChanSwipeRow(id: entry.id, acts: [], openRow: $openRow, onTap: { open(invite) },
+                            onHold: { session.menu = holdMenu(invite) }) {
+                L01ChanMessageRow(item: item(invite), count: 0, muted: false, status: Self.status(invite.status))
+            }
+        }
+    }
+
+    /// zz-messages.js rowParts: the other side's letter with a people (received) or paper plane (sent) badge, 邀请 or
+    /// 已发送, 邀请你合作 · 主题 and the status chip.
+    private func item(_ invite: U3ChannelLiveInvite) -> L01ChanItem {
+        let title = Rules.title(invite)
+        let received = invite.box == .received
+        return L01ChanItem(
+            id: invite.id, kind: received ? .invite : .outvite, title: title, body: Rules.line(invite), time: Rules.time(invite.at),
+            glyph: Rules.letter(title, lang), tint: tint(invite.partner.isEmpty ? invite.id : invite.partner),
+            badge: received ? "person.2.fill" : "paperplane.fill",
+            badgeTint: received ? CheinColor.strong : CheinColor.secondaryFill,
+            tag: Rules.tag(invite)
+        )
+    }
+
+    /// The server's status as the row's chip; an unknown status shows none.
+    static func status(_ status: U3ChannelLiveInvite.Status?) -> L01ChanStatus? {
+        guard let status else { return nil }
+        switch status {
+        case .pending: return .wait
+        case .accepted: return .accepted
+        case .declined: return .declined
+        case .canceled: return .canceled
+        case .replaced: return .replaced
+        case .expired: return .expired
+        }
+    }
+
+    private func holdMenu(_ invite: U3ChannelLiveInvite) -> L01Menu {
+        L01Menu(title: Rules.title(invite), items: [
+            L01MenuItem(title: CheinCopy(zh: "查看邀请", en: "View invite")) { open(invite) }
+        ])
+    }
+
+    private func open(_ invite: U3ChannelLiveInvite) {
+        guard let page = store.invitePage(invite) else { return }
+        openRow = nil
+        openInvite = InvitePage(id: invite.id, page: page)
     }
 
     private func item(_ chat: U3ChannelLiveChat) -> L01ChanItem {
