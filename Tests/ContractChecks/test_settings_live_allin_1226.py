@@ -104,5 +104,13 @@ class LoginPasswordPage(unittest.TestCase):
         self.assertRegex(page, r"if typeSize\.isAccessibilitySize \{\s*VStack\(spacing: CheinFormMetrics\.buttonGap\) \{ dock \}")
 
 
+class SignInFromAnAccountPage(unittest.TestCase):
+    def test_login_opens_on_the_app_shell(self):
+        support = read(L15 / "AccountSupport.swift")
+        go = func_body(support, "func go(_ pageID: String")
+        self.assertLess(go.index('frameOpen(CheinLink.to("login"))'), go.index("stack.append("))
+        self.assertIn("hub.frameOpen = frameOpen.map", support)
+
+
 if __name__ == "__main__":
     unittest.main()

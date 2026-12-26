@@ -423,6 +423,8 @@ final class AccountHub: ObservableObject {
     @Published var stack: [L15Route] = []
     /// Set when another lane pushed this one: back at the root pops that page.
     var lanePop: (() -> Void)?
+    /// Opens a page of the app shell on the shell's own stack (`cheinFrameOpen`); nil in previews and lane hosts.
+    var frameOpen: ((String) -> Void)?
     @Published var toast: String?
     @Published var dialog: AccountDialog?
     @Published var actionTitle: CheinCopy?
@@ -478,6 +480,12 @@ final class AccountHub: ObservableObject {
     func go(_ pageID: String, params: [String: String] = [:], state: String = "normal") {
         dismissOverlays()
         pulse(.selection)
+        // QA-195: 登录 is the shell's page. Pushed here it built a second shell inside this stack, and a successful
+        // sign-in did not come back to the page that asked for it.
+        if let frameOpen, CheinLink.to(pageID) == CheinLink.to("login") {
+            frameOpen(CheinLink.to("login"))
+            return
+        }
         stack.append(L15Route(pageID: CheinLink.to(pageID), state: state, params: params))
     }
 
@@ -572,6 +580,7 @@ struct AccountSheetWrap<Content: View>: View {
 
 struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinFrameOpen) private var frameOpen
 
     func body(content: Content) -> some View {
         content
@@ -579,6 +588,7 @@ struct AccountChromeModifier: ViewModifier {
             .overlay { dialogLayer }
             .overlay { actionLayer }
             .overlay(alignment: .top) { toastLayer }
+            .onAppear { hub.frameOpen = frameOpen.map { open in { id in MainActor.assumeIsolated { open(id) } } } }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
             .animation(CheinMotion.sheet, value: hub.toast)
             .task(id: hub.toast) {
