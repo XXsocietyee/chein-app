@@ -35,21 +35,25 @@ import SwiftUI
             }
             // MP chapter-flip/index.wxml:30-38 order: kicker → title → desc → stats.
             if !stats.isEmpty {
-                HStack(spacing: CYSpacing.lg) {
-                    ForEach(stats.filter { $0.value != nil }) { stat in
-                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xxs) {
-                            Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
-                            Text(LocalizedStringKey(stat.key)).font(.caption).cyStoryMute()
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .accessibilityElement(children: .combine)
-                    }
+                // Largest text: the stats that no longer fit side by side stand under each other.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CYSpacing.lg) { statItems }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { statItems }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("chapterFlip.gate")
+    }
+    private var statItems: some View {
+        ForEach(stats.filter { $0.value != nil }) { stat in
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xxs) {
+                Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
+                Text(LocalizedStringKey(stat.key)).font(.caption).cyStoryMute()
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -80,18 +84,23 @@ import SwiftUI
     var openCard: (() -> Void)? = nil
     var hand = false
     var storyFont: String? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Largest text: a 72 pt margin cuts a name, so the name stands above its line.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 0))
+        layout {
             Group {
                 if let name, !name.isEmpty {
                     if member != nil, let openCard {
-                        Button(action: openCard) { marginName(name) }
+                        Button(action: openCard) { marginName(name).contentShape(Rectangle().inset(by: -14)) }
                             .buttonStyle(.plain)
                             .accessibilityRepresentation { Text(verbatim: name) }
                     } else { marginName(name) }
                 }
             }
-            .frame(width: (name ?? "").isEmpty ? 0 : 72, alignment: .leading)
+            .frame(width: (name ?? "").isEmpty ? 0 : stacked ? nil : 72, alignment: .leading)
             Text(verbatim: text).cyStoryParagraph(hand: hand, storyFont: storyFont)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -111,7 +120,7 @@ import SwiftUI
     }
     private func marginName(_ name: String) -> some View {
         Text(verbatim: name).font(.caption).foregroundStyle(.secondary).opacity(0.84)
-            .lineLimit(2).padding(.trailing, 8)
+            .lineLimit(stacked ? nil : 2).padding(.trailing, 8)
     }
 }
 
@@ -204,8 +213,9 @@ import SwiftUI
                 }
                 .accessibilityIdentifier("play.nr2.reader.nextStage")
             }
+            // The button goes back to the route page, where the next chapter is opened; it does not open it itself.
             Button(action: onContinue) {
-                Text(nextTitle == nil ? "play.nr2.reader.finish" : "play.nr2.reader.next")
+                Text(nextTitle == nil ? "play.nr2.reader.finish" : "chapterStory.return")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.cy(.primary))
@@ -236,11 +246,13 @@ import SwiftUI
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     /// The reader's guarded selection (identity / presentation checks live there).
     let select: (String) -> Void
+    /// Goes up with every clip the player taps (here or in the text): that clip starts, or pauses when it plays.
+    let playRequest: Int
+    var stateChanged: (PlatformAudioState) -> Void = { _ in }
     /// MP `CLIP_VOLUME`: the chapter music clip drops to 0.3 while story narration speaks (never paused).
     var ducked = false
     @State private var model: PlatformAudioPlayback?
     @State private var review = false
-    @State private var playAfterSelect = false
     @State private var showsPlayer = false
     @AppStorage("play.nr2.storyAudio.consented") private var consented = false
     @Environment(\.scenePhase) private var scenePhase
@@ -251,6 +263,10 @@ import SwiftUI
         return PlatformMediaSource(url: url, scope: scope)
     }
     private var state: PlatformAudioState { model?.state ?? .gated }
+    private struct ClipRequest: Equatable {
+        let source: PlatformMediaSource?
+        let count: Int
+    }
     private var isLoaded: Bool { state == .playing || state == .paused }
     private var nextURL: String? {
         guard !urls.isEmpty else { return nil }
@@ -315,7 +331,7 @@ import SwiftUI
                             .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain)
-                    .disabled(makeAudio == nil || urls.isEmpty || state == .disposed)
+                    .disabled(makeAudio == nil || urls.isEmpty || state == .disposed || (selected != nil && state == .gated))
                     .accessibilityLabel(Text(state == .playing ? "platform.audio.pause" : "platform.audio.play"))
                     .accessibilityIdentifier("platform.audio.toggle")
                 }
@@ -333,7 +349,7 @@ import SwiftUI
             .padding(.vertical, 8)
         }
         .cyGlass(in: Rectangle())
-        .sensoryFeedback(.impact(weight: .light), trigger: state == .playing)
+        .cyHaptic(.impactLight, trigger: state == .playing)
         // Liquid Dark: media consent is the full-screen permission prompt (std-refs, ref 1688); the mini player
         // is a bar, so an in-place overlay would be clipped to it.
         .cyRevolutFullScreenPrompt(
@@ -357,10 +373,10 @@ import SwiftUI
             if model == nil { model = makeAudio?() }
             model?.select(source)
         }
-        .onChange(of: source) { _, next in
-            review = false
-            model?.select(next)
-            if playAfterSelect, next != nil { playAfterSelect = false; startOrReview() }
+        // One handler for the clip and the tap: the clip is selected before it starts.
+        .onChange(of: ClipRequest(source: source, count: playRequest)) { old, next in
+            if old.source != next.source { review = false; model?.select(next.source) }
+            if old.count != next.count, next.source != nil { startOrReview() }
         }
         .onChange(of: scope) { _, _ in review = false; showsPlayer = false; model?.dispose(); model = makeAudio?(); model?.select(source) }
         // P-083: a clip that is playing or paused keeps going in the background (Lock Screen controls it);
@@ -383,6 +399,7 @@ import SwiftUI
             if canSkip { remote.next = { skip() } }
             NR2StoryNowPlaying.shared.update(state: next, title: title, chapter: chapterTitle, actions: remote)
             announce(from: old, to: next)
+            stateChanged(next)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("play.nr2.reader.miniPlayer")
@@ -390,7 +407,6 @@ import SwiftUI
 
     private func playPause() {
         if selected == nil, let first = urls.first {
-            playAfterSelect = true
             select(first)
             return
         }
@@ -409,7 +425,6 @@ import SwiftUI
     }
     private func skip() {
         guard let nextURL else { return }
-        playAfterSelect = true
         select(nextURL)
     }
     /// VoiceOver hears failures and the end of a clip (the button label already says play / pause).
