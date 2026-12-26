@@ -44,6 +44,14 @@ class AllinHomeSecondPass(unittest.TestCase):
         # The key goes to the model: the English name of a city finds nothing on the server.
         self.assertNotRegex(home, r"model\.(load|appear|refresh)\(city: cityName")
 
+    def test_nearby_is_the_themes_of_the_city(self):
+        core = (ROOT / "Core/HomeFeedService.swift").read_text(encoding="utf-8")
+        city = part(core, "if section != .upcoming, let city = Self.homeCity", "switch section {")
+        self.assertIn("if section == .nearby { return pool.prefix(Self.nearbyCount).map(HomeFeedItem.topic) }", city)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        section = part(app, "func l01HomeSection(", "var l01HomeReady")
+        self.assertIn("if section == .nearby, city == nil { return .empty }", section)
+
 
 if __name__ == "__main__":
     unittest.main()

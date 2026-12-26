@@ -132,7 +132,7 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
     @Test func theSectionsAreReadForTheChosenCity() async {
         await scripted { data, model in
             await model.load(city: "上海市", lang: .en, owner: 7)
-            #expect(data.askedCities.contains("recommended 上海"))
+            #expect(data.askedCities.contains("recommended 上海") && data.askedCities.contains("nearby 上海"))
             #expect(model.content.pass.kicker == "Shanghai")
             data.askedCities = []
             await model.load(city: nil, lang: .zh, owner: 7)

@@ -40,13 +40,15 @@ public struct HomeFeedService {
     /// The 首页 city ("上海", without 市) for the `section` reads made inside `$homeCity.withValue`. Nil, as for every
     /// other screen that reads these sections: the platform list and the open activities.
     @TaskLocal public static var homeCity: String?
-    /// MP utils/index/home-city-lists.js: one pool of the city's themes; 推荐主题 are its five best rated.
+    /// MP utils/index/home-city-lists.js: one pool of the city's themes; 推荐主题 are its five best rated, 附近 its first.
     static let cityPoolSize = 30
     static let recommendedCount = 5
+    static let nearbyCount = 4
 
     public func section(_ section: HomeFeedSection, token: String?) async throws -> [HomeFeedItem] {
-        if section == .recommended, let city = Self.homeCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
+        if section != .upcoming, let city = Self.homeCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty {
             let pool = try await cityTopics(city, token: token)
+            if section == .nearby { return pool.prefix(Self.nearbyCount).map(HomeFeedItem.topic) }
             if !pool.isEmpty { return Self.topRated(pool).map(HomeFeedItem.topic) }
             // A city without themes: the platform list below.
         }
@@ -71,6 +73,7 @@ public struct HomeFeedService {
             .sorted { (rating($0.element), -$0.offset) > (rating($1.element), -$1.offset) }
             .prefix(recommendedCount).map(\.element)
     }
+    /// Both city sections send this same read, so together they cost one request (`reads`).
     private func cityTopics(_ city: String, token: String?) async throws -> [TopicSummary] {
         let fields = ["is_my": "0", "city_keyword": city, "pageNum": "1", "pageSize": String(Self.cityPoolSize)]
         let data = try await list("api/topic/list", fields: fields, token: token)

@@ -279,7 +279,7 @@ final class L01FrameLive: L01FrameData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the public
+    /// QA-206: 附近活动 shows the open activities of `homeFeedReader` .nearby (read without a city), guests included; the public
     /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
         let reader = session.homeFeedReader
@@ -300,7 +300,7 @@ final class L01FrameLive: L01FrameData {
         }
     }
 
-    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    /// QA-206: the reader's nearby activities as 附近活动 cards (topics are left out), at most 6, first occurrence kept.
     static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
         var seen = Set<Int>()
         var rows: [L01LiveActivity] = []
@@ -328,6 +328,8 @@ final class L01FrameLive: L01FrameData {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
+        // 附近 is the city's themes (as in the MP); without a city nothing is near. Open activities have 发现 › 活动.
+        if section == .nearby, city == nil { return .empty }
         let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
         do {
             let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }

@@ -107,6 +107,18 @@ final class HomeFeedTests: XCTestCase {
         }
         XCTAssertFalse(fields(request).contains("name=\"is_recommend\""))
     }
+    /// allin2-08: 附近 of a city = the first of the city's themes in the server's order; without themes it is empty,
+    /// never the open activities.
+    func testNearbyOfACityListsTheCitysThemes() async throws {
+        let transport = HomeFeedTransport(); let api = try service(transport)
+        transport.response = #"{"code":200,"data":{"rows":[{"id":1,"name":"a"},{"id":2,"name":"b","averageRating":4.5},{"id":3,"name":"c"},{"id":4,"name":"d"},{"id":5,"name":"e"}]}}"#
+        let items = try await HomeFeedService.$homeCity.withValue("上海") { try await api.section(.nearby, token: nil) }
+        XCTAssertEqual(items.map(\.id), [.topic(1), .topic(2), .topic(3), .topic(4)])
+        transport.response = #"{"code":200,"data":{"rows":[]}}"#
+        let none = try await HomeFeedService.$homeCity.withValue("上海") { try await api.section(.nearby, token: nil) }
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/test/api/topic/list", "/test/api/topic/list"])
+    }
     /// A city without themes shows the platform list; a city read that failed is a failure, not the platform list.
     func testRecommendedFallsBackToThePlatformListOnlyForACityWithoutThemes() async throws {
         let transport = HomeFeedTransport(); let api = try service(transport)

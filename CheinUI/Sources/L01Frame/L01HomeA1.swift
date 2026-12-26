@@ -737,10 +737,8 @@ final class L01HomeModel {
         next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad,
                                         city: city.map { L01HomeCity.short($0, lang) }, lang: lang)
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
-        let failed: Bool = {
-            if case .failed = recoLoad, case .failed = nearLoad { return true }
-            return false
-        }()
+        // Without a city 附近 was not asked, so 推荐主题 alone decides.
+        let failed = L01PullKeep.isFailed(recoLoad) && (city == nil || L01PullKeep.isFailed(nearLoad))
         if keepShown {
             if failed { return false }
             shownCity = city

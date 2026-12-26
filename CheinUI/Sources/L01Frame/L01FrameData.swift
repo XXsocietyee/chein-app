@@ -373,7 +373,7 @@ public struct L01LiveStampSeals: Sendable, Equatable {
 public enum L01HomeSection: String, Sendable, Equatable {
     /// 推荐主题 rail.
     case recommended
-    /// 附近 list.
+    /// 附近 list: themes of the 首页 city; none without a city.
     case nearby
 }
 
