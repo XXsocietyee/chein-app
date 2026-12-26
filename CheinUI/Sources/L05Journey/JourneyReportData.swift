@@ -70,9 +70,26 @@ public enum JourneyReportFailure: String, Sendable, CaseIterable {
     /// This build cannot read runs (outside the China market): no retry.
     case unavailable = "unavailable"
 
+    /// A refused run with the server's sentence behind its state. Only a Chinese sentence travels: a code or an empty
+    /// answer leaves the page's own line.
+    public static func refused(_ sentence: String?) -> String {
+        guard let line = L05ServerLine.chinese(sentence) else { return noPermission.rawValue }
+        return noPermission.rawValue + separator + line
+    }
+
+    /// The server's sentence of `refused(_:)`; nil for every other message.
+    public static func refusal(_ message: String) -> String? {
+        let head = noPermission.rawValue + separator
+        guard message.hasPrefix(head) else { return nil }
+        return String(message.dropFirst(head.count))
+    }
+
+    private static let separator = ":"
+
     /// Unknown messages read as `error`.
     public static func state(_ message: String) -> String {
-        (JourneyReportFailure(rawValue: message) ?? .error).rawValue
+        if refusal(message) != nil { return noPermission.rawValue }
+        return (JourneyReportFailure(rawValue: message) ?? .error).rawValue
     }
 }
 

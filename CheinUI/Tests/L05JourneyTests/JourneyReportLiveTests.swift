@@ -172,6 +172,21 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     }
 }
 
+/// A refused run keeps the server's reason on the Chinese page; English and a bare code get the page's own line.
+@MainActor @Test func liveReportRefusalSaysTheServersReason() {
+    let refused = JourneyReportFailure.refused(" 该局内容已不可查看 ")
+    #expect(JourneyReportFailure.state(refused) == "no-permission")
+    #expect(JourneyReportFailure.refusal(refused) == "该局内容已不可查看")
+    let copy = JourneyReportPage.refusalCopy(JourneyReportFailure.refusal(refused))
+    #expect(copy == CheinCopy(zh: "该局内容已不可查看", en: "Can't view right now"))
+    for message in [nil, "", "RUN_REFUSED", "403"] as [String?] {
+        let plain = JourneyReportFailure.refused(message)
+        #expect(plain == JourneyReportFailure.noPermission.rawValue)
+        #expect(JourneyReportFailure.refusal(plain) == nil)
+    }
+    #expect(JourneyReportPage.refusalCopy(nil) == CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
+}
+
 @MainActor private final class JourneyReportStub: JourneyReportData {
     var journeyReportAccount: String? = "7"
     func journeyReport(_ ask: JourneyReportAsk) async -> CheinLoad<JourneyReportLive> { .empty }

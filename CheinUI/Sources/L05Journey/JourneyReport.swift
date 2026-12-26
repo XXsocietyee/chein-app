@@ -401,6 +401,7 @@ struct JourneyReportPage: View {
             state = JourneyReportFailure.gone.rawValue
             return
         case .failed(let message):
+            live.refusal = JourneyReportFailure.refusal(message)
             state = JourneyReportFailure.state(message)
             return
         case .empty, .loading:
@@ -530,7 +531,7 @@ struct JourneyReportPage: View {
         case "gone":
             reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"))
         case "no-permission":
-            reportStatus(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
+            reportStatus(symbol: "lock", title: Self.refusalCopy(live.refusal))
         case "error":
             reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Recap hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 if isLive { reloadLive() } else { state = "normal" }
@@ -540,6 +541,11 @@ struct JourneyReportPage: View {
         default:
             EmptyView()
         }
+    }
+
+    /// A refused run: the server's reason in Chinese, the page's own line in English and where no reason came.
+    static func refusalCopy(_ reason: String?) -> CheinCopy {
+        L05ServerLine.copy(reason, or: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
     }
 
     private func reportStatus(
@@ -1064,6 +1070,8 @@ struct JourneyReportLiveState: Equatable {
     var memory: Memory = .loading
     /// The stop photo the photo sheet shows.
     var photo: String?
+    /// Why the server refused the run, in its own Chinese words; nil without a reason.
+    var refusal: String?
 
     struct LoadKey: Hashable {
         var ask: JourneyReportAsk?

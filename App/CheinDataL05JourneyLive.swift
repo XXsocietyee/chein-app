@@ -434,8 +434,8 @@ extension L05JourneyReportLive {
             return .failed(message: JourneyReportFailure.missing.rawValue)
         case .gone:
             return .failed(message: JourneyReportFailure.gone.rawValue)
-        case .denied:
-            return .failed(message: JourneyReportFailure.noPermission.rawValue)
+        case .denied(let reason):
+            return .failed(message: JourneyReportFailure.refused(reason))
         case .failed, .loading:
             return .failed(message: JourneyReportFailure.error.rawValue)
         }
