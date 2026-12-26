@@ -87,6 +87,10 @@ import SwiftUI
         XCTAssertTrue(PlayCompanionBoardView.wasCancelled(CancellationError()))
         XCTAssertFalse(PlayCompanionBoardView.wasCancelled(URLError(.notConnectedToInternet)))
     }
+    func testRunNoticeKeepsTheServerLineInChineseOnly() {
+        XCTAssertEqual(PlayRunNoticeBanner.timeText("活动未开始", chinese: true), "活动未开始")
+        XCTAssertEqual(PlayRunNoticeBanner.timeText("活动未开始", chinese: false), "This run isn't open right now")
+    }
     func testBusinessRefusalUsesOurOwnLineInEnglish() throws {
         let lost = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.passRequired, message: "通行证已过期", selfPlay: true))
         XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: true), "通行证已过期")
