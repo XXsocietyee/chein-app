@@ -51,13 +51,18 @@ enum SessionRestorationRetryPolicy {
         guard case .status(let status)? = error as? KeychainTokenStore.StoreError else { return false }
         return status != errSecInteractionNotAllowed
     }
-    /// No answer (offline, timeout) or a server failure (5xx) says nothing about the session: the saved account stays
-    /// signed in and is read again later. Only a 401 ends it.
+    /// No answer (offline, timeout), a server failure (5xx) or a "not now" (408, 409, 429; QA-599) says nothing about the
+    /// session: the saved account stays signed in and is read again later. Only a 401 ends it.
     static func keepsSignedIn(_ error: Error) -> Bool {
         if error is URLError { return true }
-        if case .httpStatus(let status)? = error as? APIError { return (500..<600).contains(status) }
-        return false
+        guard let api = error as? APIError else { return false }
+        switch api {
+        case .httpStatus(let status): return (500..<600).contains(status) || notNow.contains(status)
+        case .businessCode(let status): return notNow.contains(status)
+        default: return false
+        }
     }
+    private static let notNow: Set<Int> = [408, 409, 429]
     static func permits(_ error: Error) -> Bool {
         if error is CancellationError || error is URLError { return true }
         if let storage = error as? KeychainTokenStore.StoreError {

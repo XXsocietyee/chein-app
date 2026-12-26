@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're still signed in on this device. Try again once the connection is back."
+            "value": "You're still signed in. Try again later."
           }
         },
         "zh-Hans": {
