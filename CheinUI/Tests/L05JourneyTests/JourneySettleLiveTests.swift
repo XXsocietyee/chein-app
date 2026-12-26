@@ -224,6 +224,12 @@ struct JourneySettleLiveTests {
         #expect(!Page.waitsForResult(.signedOut))
     }
 
+    @Test func noWayInToABoardThatCannotBeRead() {
+        #expect(!JourneySettleLivePage.hasBoard(L05SettleRank()))
+        #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.everyone], scope: .everyone)))
+        #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.team], scope: .team)))
+    }
+
     @Test func periodOnlyForEveryone() {
         #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
         #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)

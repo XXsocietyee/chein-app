@@ -92,6 +92,10 @@ struct JourneySettleLivePage: View {
     }
 
     private var rank: L05SettleRank { run?.l05Rank ?? L05SettleRank() }
+    /// A run without a board to read (an event link that names no route, no team) has no way in to 排行榜: the board could
+    /// only say 榜单还没有人, which the server never answered.
+    private var hasBoard: Bool { Self.hasBoard(rank) }
+    static func hasBoard(_ rank: L05SettleRank) -> Bool { !rank.tabs.isEmpty }
     private var rate: L05SettleRate { run?.l05Rate ?? .idle }
     private var signInShown: Bool { run?.l05SignInShown ?? false }
 
@@ -322,7 +326,8 @@ struct JourneySettleLivePage: View {
             items.append(L05RptStatItem(value: nodes, label: CheinCopy(zh: "节点", en: "Stops")))
         }
         if let place = content.rank, place > 0 {
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
+            let open: (() -> Void)? = hasBoard ? { go(.rank) } : nil
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level"), action: open))
         }
         return items
     }
@@ -373,12 +378,14 @@ struct JourneySettleLivePage: View {
                     L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Souvenir stub"),
                                    subtitle: CheinCopy(zh: "保存或分享", en: "Save or share")) { go(.share) }
                 }
-                L05RptPaperRow(
-                    lead: .icon("medal"),
-                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: JourneyReportLiveMapping.rank(content.rank),
-                    divider: true
-                ) { go(.rank) }
+                if hasBoard {
+                    L05RptPaperRow(
+                        lead: .icon("medal"),
+                        title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                        value: JourneyReportLiveMapping.rank(content.rank),
+                        divider: true
+                    ) { go(.rank) }
+                }
                 // What the old screen showed and the approved page has no cell for: plain rows of the same list.
                 if content.assistedCount > 0 {
                     L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Assisted"),
