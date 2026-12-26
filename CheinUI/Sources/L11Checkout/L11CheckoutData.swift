@@ -118,6 +118,22 @@ public struct L11LiveTicket: Sendable, Equatable, Identifiable {
     public var soldOut: Bool { left.map { $0 <= 0 } ?? false }
 }
 
+/// One linked play template of an activity (`memberTemplateList`, MP 关联玩法模板).
+public struct L11LivePlay: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    /// Players as the server words them without 人 (`4-6`); nil draws nothing.
+    public let players: String?
+    public let minutes: Int?
+    /// The public template id (`api/template/info`); nil leaves the row a label.
+    public let templateID: String?
+
+    public init(id: String, title: String, players: String?, minutes: Int?, templateID: String?) {
+        self.id = id; self.title = title; self.players = players; self.minutes = minutes
+        self.templateID = L11LiveIDs.valid(templateID)
+    }
+}
+
 public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let id: String
     public let name: String
@@ -145,6 +161,8 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let tickets: [L11LiveTicket]
     /// Up to five review rows the server sent with the read (`commentList`), in its order.
     public let reviews: [L11LiveReview]
+    /// 玩法: the linked play templates, in the server's order.
+    public let plays: [L11LivePlay]
     /// The host's reason (`cancelReason`), only on a cancelled event; shown as the host wrote it.
     public let cancelReason: String?
     /// A signed-in viewer signed up (`isSignUp == 1`): the cancelled row leads to the orders, where the refund shows.
@@ -166,7 +184,7 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
                 address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil, reviews: [L11LiveReview] = [],
-                cancelReason: String? = nil, hasOwnOrder: Bool = false) {
+                cancelReason: String? = nil, hasOwnOrder: Bool = false, plays: [L11LivePlay] = []) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
@@ -174,6 +192,7 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
         self.address = address; self.point = point; self.hostMemberID = L11LiveIDs.valid(hostMemberID)
         self.reviews = reviews
         self.cancelReason = cancelReason; self.hasOwnOrder = hasOwnOrder
+        self.plays = plays
     }
 }
 

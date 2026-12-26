@@ -326,7 +326,18 @@ final class L11CheckoutLive: L11CheckoutData {
             hostMemberID: detail.people.host?.memberID.map { String($0) },
             reviews: reviews(detail.reviews, hides: hidesAuthor),
             cancelReason: detail.isCancelled ? nonempty(detail.cancelReason) : nil,
-            hasOwnOrder: signedIn && detail.signUpFlag == 1)
+            hasOwnOrder: signedIn && detail.signUpFlag == 1,
+            plays: plays(detail.associatedPlays))
+    }
+
+    /// `memberTemplateList` rows with a title; the id opens `template-detail` only when it is a positive public id.
+    static func plays(_ rows: [ActivityAssociatedPlay]) -> [L11LivePlay] {
+        rows.enumerated().compactMap { (index: Int, row: ActivityAssociatedPlay) -> L11LivePlay? in
+            guard let title = row.title else { return nil }
+            let minutes: Int? = row.durationMinutes.flatMap { $0 > 0 ? Int($0.rounded()) : nil }
+            return L11LivePlay(id: String(index), title: title, players: nonempty(row.playersValue), minutes: minutes,
+                               templateID: row.publicTemplateID.map { String($0) })
+        }
     }
 
     /// The preview rows of `api/activity/info`; a blocked person's rows stay out (by name: the row has no member id).

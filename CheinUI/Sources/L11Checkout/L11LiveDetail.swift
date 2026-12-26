@@ -442,6 +442,7 @@ struct L11LiveDetailPage: View {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                     .hostOpens(hostOpener(value))
                     .ordersOpen(value.hasOwnOrder ? { openOrders() } : nil)
+                    .playsOpen({ (templateID: String) -> Void in go(L11Dest("template-detail", params: ["id": "live-" + templateID])) })
                     .reviewWrites(reviewOpener(value))
                 if cancelOpen, value.action == .hostCancel {
                     L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
@@ -663,6 +664,15 @@ struct L11LiveActivityBody: View {
         return copy
     }
 
+    /// 玩法: opens the template (`template-detail`, library id `live-<id>`, MP `goTemplateDetail`); nil: plain rows.
+    var openPlay: ((String) -> Void)?
+
+    func playsOpen(_ open: ((String) -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openPlay = open
+        return copy
+    }
+
     /// 退款进度 of a cancelled event the viewer signed up for; nil leaves the row without a link.
     var openOrders: (() -> Void)?
 
@@ -722,6 +732,18 @@ struct L11LiveActivityBody: View {
                             .frame(width: 40, height: 40)
                             // The row reads the name; the letter is decoration.
                             .accessibilityHidden(true)
+                    }
+                }
+            }
+            if !activity.plays.isEmpty {
+                // HTML zzz-r2-1219f.js :107: 玩法, each row opens its template.
+                CheinPaperSection(t("玩法", "Play"))
+                CheinPaperList {
+                    ForEach(Array(activity.plays.enumerated()), id: \.element.id) { (index: Int, play: L11LivePlay) in
+                        CheinPaperRow(play.title, subtitle: playMeta(play), chevron: play.templateID != nil && openPlay != nil,
+                                      separator: index == 0 ? nil : 70, titleWeight: .semibold, action: playAction(play)) {
+                            CheinPaperLeadIcon("square.grid.2x2")
+                        }
                     }
                 }
             }
@@ -787,6 +809,19 @@ struct L11LiveActivityBody: View {
                 }
             }
         }
+    }
+
+    private func playAction(_ play: L11LivePlay) -> (() -> Void)? {
+        guard let id = play.templateID, let openPlay else { return nil }
+        return { openPlay(id) }
+    }
+
+    /// `4-6 人 · 60 分钟`; only the parts the server sent.
+    private func playMeta(_ play: L11LivePlay) -> String? {
+        var parts: [String] = []
+        if let players = play.players { parts.append(t("\(players) 人", "\(players) players")) }
+        if let minutes = play.minutes { parts.append(t("\(minutes) 分钟", "\(minutes) min")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The deadline of the only ticket, for the date row.

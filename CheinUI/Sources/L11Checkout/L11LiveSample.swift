@@ -67,6 +67,7 @@ private final class L11LiveSampleData: L11CheckoutData {
             action: action,
             topicID: "88",
             hostMemberID: "7",
+            plays: [L11LivePlay(id: "0", title: "老建筑寻光", players: "2-4", minutes: 90, templateID: "501")],
             reviews: [
                 L11LiveReview(id: "0", author: "林小满", when: "12-13 22:41", rating: 5, text: "节点设计很用心，最后一站的灯光很惊喜。"),
                 L11LiveReview(id: "1", author: "阿澈", when: "12-13 21:05", rating: 4, text: "路线不累，适合两个人慢慢走。")

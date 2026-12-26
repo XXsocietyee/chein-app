@@ -99,5 +99,17 @@ class TicketTests(unittest.TestCase):
         self.assertIn("if let detail = ticket.detail { lines.append(detail) }", detail)
 
 
+class PlayTests(unittest.TestCase):
+    def test_linked_templates_open_template_detail(self):
+        live = read(LIVE)
+        self.assertIn("plays: plays(detail.associatedPlays)", live)
+        self.assertIn("templateID: row.publicTemplateID.map { String($0) }", live)
+        detail = read(DETAIL)
+        self.assertIn('go(L11Dest("template-detail", params: ["id": "live-" + templateID]))', detail)
+        self.assertIn('CheinPaperSection(t("玩法", "Play"))', detail)
+        # The section stands before 票种, as the approved page orders it.
+        self.assertLess(detail.index('CheinPaperSection(t("玩法", "Play"))'), detail.index('CheinPaperSection(t("票种", "Tickets"))'))
+
+
 if __name__ == "__main__":
     unittest.main()

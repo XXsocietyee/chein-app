@@ -149,6 +149,18 @@ import L11Checkout
         XCTAssertNil(plain.tickets.first?.deadline)
     }
 
+    /// u3-allin14: 关联玩法模板 from `memberTemplateList`; a row without a positive id stays a label.
+    func testLinkedPlayTemplates() throws {
+        let json = #"{"id":7,"name":"活动","memberTemplateList":[{"id":12,"title":"寻光","players":"4-6人","duration":60},{"id":0,"title":"无编号"},{"id":3}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.plays.map(\.title), ["寻光", "无编号"])
+        XCTAssertEqual(value.plays.first?.templateID, "12")
+        XCTAssertEqual(value.plays.first?.players, "4-6")
+        XCTAssertEqual(value.plays.first?.minutes, 60)
+        XCTAssertNil(value.plays.last?.templateID)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }
