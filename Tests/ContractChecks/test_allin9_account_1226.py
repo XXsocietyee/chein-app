@@ -66,6 +66,13 @@ class ProfileFormLimits(unittest.TestCase):
         self.assertNotIn("max(16", fill)
 
 
+class LanguageOfTheApp(unittest.TestCase):
+    def test_chat_times_follow_the_language_of_the_app(self) -> None:
+        live = read(ROOT / "App" / "CheinDataL15ChatsLive.swift")
+        self.assertIn("LocaleDisplay.dayTime($0, locale: cheinLiveLocale)", live)
+        self.assertNotIn("locale: .current", live)
+
+
 
 if __name__ == "__main__":
     unittest.main()
