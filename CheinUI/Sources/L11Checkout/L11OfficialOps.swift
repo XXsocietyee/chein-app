@@ -1951,7 +1951,8 @@ struct OfficialOrganizerLiveView: View {
         switch await data.attendance(eventID: eventID) {
         case .loaded(let value):
             attendance = value
-            if !configOpen {
+            if !showOpenSave(eventID) {
+                configOpen = false
                 form = value.fields
                 publicConfirmed = value.publicConfirmed
             }
@@ -1960,6 +1961,15 @@ struct OfficialOrganizerLiveView: View {
         case .noAccess, .failed:
             if attendance == nil { attendanceFailed = true }
         }
+    }
+
+    /// An unconfirmed save, also one from an earlier visit: the form shows what was sent and offers only 按原输入重新保存.
+    @MainActor private func showOpenSave(_ eventID: Int) -> Bool {
+        guard let open = data.openSave(eventID: eventID) else { return false }
+        form = open.fields
+        publicConfirmed = open.publicConfirmed
+        configOpen = true
+        return true
     }
 
     private func ask(_ action: L11OrganizerAction, _ console: L11OrganizerConsole, message: CheinCopy) {
@@ -2076,7 +2086,7 @@ struct OfficialOrganizerLiveView: View {
                 if save { configOpen = false }
                 notice = CheinCopy(zh: "请求已取消", en: "Request canceled")
             case .unconfirmed:
-                if save { configOpen = true }
+                if save, !showOpenSave(eventID) { configOpen = true }
                 notice = CheinCopy(zh: "结果待确认，再点一次会按原输入查询这次请求", en: "Not confirmed yet. Tap again to check this same request.")
             case .signedOut:
                 phase = "signed-out"

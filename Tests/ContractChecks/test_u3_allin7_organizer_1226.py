@@ -111,6 +111,18 @@ class CoreAnswers(unittest.TestCase):
         registry = read(ROOT / "App/CheinDataLiveRegistry.swift")
         self.assertIn("session.officialActionCoordinator?.settleParties(found, readStartedAt: started)", registry)
 
+    def test_an_open_save_comes_back_into_the_form(self) -> None:
+        page = read(L11 / "L11OfficialOps.swift")
+        load = section(page, "@MainActor private func loadAttendance() async {", "case .signedOut:")
+        self.assertIn("if !showOpenSave(eventID) {", load)
+        show = section(page, "private func showOpenSave(_ eventID: Int) -> Bool {", "\n    }\n")
+        self.assertIn("form = open.fields", show)
+        self.assertIn("configOpen = true", show)
+        registry = read(ROOT / "App/CheinDataLiveRegistry.swift")
+        save = section(registry, "func saveAttendance(eventID: Int", "func openSave(eventID: Int)")
+        self.assertIn("guard Self.maySend(typed, open: openSaves[slot]) else { return .unconfirmed }", save)
+        self.assertLess(save.index("maySend"), save.index("attendanceCommand("))
+
 
 if __name__ == "__main__":
     unittest.main()
