@@ -19,9 +19,18 @@ import QuestifyCore
     /// no entry card (reading it would start the playkit session, a write), its station card still opens the fork.
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
+    /// The end of a run: ending, next route, post, play again (PlayLiveFinish.swift).
+    let finish: PlayLiveFinish
 
     init(session: AppSession) {
         self.session = session
+        finish = PlayLiveFinish(session: session)
+    }
+
+    /// A new run of the same play starts with no branch read yet.
+    func forgetForks(scope: L19PlayScope) {
+        endedForks[scope] = nil
+        openForks[scope] = nil
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
@@ -630,7 +639,9 @@ import QuestifyCore
         L19LaunchLook.installFromArguments()
         if L19FixtureWorld.launchRequested, L19FixtureWorld.installFromBundle(.main) { return }
         #endif
-        CheinData.register(L19GamesData.self, L19GamesUsage(L19GamesLive(session: session), owner: { [weak session] in session?.account?.id },
+        let live = L19GamesLive(session: session)
+        PlayLiveFinish.live = live
+        CheinData.register(L19GamesData.self, L19GamesUsage(live, owner: { [weak session] in session?.account?.id },
                                                             record: { [weak session] in session?.recordUsage($0) }))
         CheinData.register(L19TeamPanelData.self, L19TeamPanelLive(session: session))
     }
