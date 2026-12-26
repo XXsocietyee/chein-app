@@ -71,6 +71,12 @@ class BallPushes(unittest.TestCase):
             self.assertEqual(words('playkit.ball.push.' + way), text)
 
 
+class BallRollsDownhill(unittest.TestCase):
+    def test_core_motion_axes_are_turned_for_the_run(self):
+        self.assertIn('x: reading.acceleration.x * g, y: reading.acceleration.y * g', read('App/PlayKitNativeSensorProvider.swift'))
+        self.assertIn('ball.ingest(x: -x, y: -y,', read('App/PlayKitSensorChallengeView.swift'))
+
+
 class ScanFromAPicture(unittest.TestCase):
     def test_the_system_picker_and_the_same_submit(self):
         view = between(CAMERA, 'struct CameraScanInput: View {', '// MARK: - Album')

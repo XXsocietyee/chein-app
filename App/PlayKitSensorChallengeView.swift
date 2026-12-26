@@ -436,7 +436,9 @@ extension PlayKitSensorChallengeView {
         switch sample {
         case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
             ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
-            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
+            // CoreMotion points along gravity (right edge down: +x, bottom edge down: −y). The run's axes point the other
+            // way, so they are turned here; without it the ball rolled uphill.
+            ball.ingest(x: -x, y: -y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
             quiet.ingest(peak: peak, timestamp: timestamp); follow(quiet.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .shout:
