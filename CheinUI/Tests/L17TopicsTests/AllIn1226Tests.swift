@@ -312,3 +312,15 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
     #expect(L17Live.serverID("topic-12") == nil)
     #expect(L17Live.serverID(nil) == nil)
 }
+
+// themes 13 (12-26): 举报 of a play template is drawn live only for a library template the app can report.
+@MainActor @Test func templateReportOnlyForALiveLibraryTemplateWithTheSheet() {
+    #expect(L17TemplateReport.offered(live: true, libraryID: "12", mine: false, hasProvider: true))
+    // My own template, no sheet behind it, a preview, or no library id: no 举报 row.
+    #expect(!L17TemplateReport.offered(live: true, libraryID: "12", mine: true, hasProvider: true))
+    #expect(!L17TemplateReport.offered(live: true, libraryID: "12", mine: false, hasProvider: false))
+    #expect(!L17TemplateReport.offered(live: false, libraryID: "12", mine: false, hasProvider: true))
+    #expect(!L17TemplateReport.offered(live: true, libraryID: nil, mine: false, hasProvider: true))
+    #expect(!L17TemplateReport.offered(live: true, libraryID: "0", mine: false, hasProvider: true))
+    #expect(!L17TemplateReport.offered(live: true, libraryID: "tpl-1", mine: false, hasProvider: true))
+}
