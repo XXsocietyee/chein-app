@@ -43,6 +43,15 @@ class U3AllIn2OrderPages1226(unittest.TestCase):
         self.assertIn('if write, status >= 500 || header == nil { throw FreeExploreLaunchFailure.outcomeUnknown }', s)
         self.assertIn('func testRefusalKeepsTheServerSentence()', read('Tests/CoreTests/BNDRefundProgressModelTests.swift'))
 
+    def test_coupon_detail_live_line_leaves_the_well_at_ax_sizes(self):
+        s = read('CheinUI/Sources/L13Orders/CouponViews.swift')
+        square = s.split('private var squareCode: some View {', 1)[1].split('private var squareWell: some View {', 1)[0]
+        self.assertIn('squareWell', square)
+        self.assertIn('if liveLineBelow {', square)
+        self.assertIn('guard session.data != nil, typeSize.isAccessibilitySize else { return false }', square)
+        live = s.split('private var liveCode: some View {', 1)[1].split('private var liveCodeLine: CheinCopy {', 1)[0]
+        self.assertIn('if !typeSize.isAccessibilitySize {', live)
+
 
 if __name__ == '__main__':
     unittest.main()
