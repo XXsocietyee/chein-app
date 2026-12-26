@@ -518,10 +518,12 @@ struct JourneySettleLivePage: View {
         switch note {
         case .kept: return CheinCopy(zh: "网络异常，星级和文字已保留，请重试", en: "Network error. Your stars and text are kept. Try again.")
         case .blocked: return CheinCopy(zh: "这一局暂时不能评价", en: "This run can't be reviewed right now")
-        case .denied: return CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
-        case .server(let text): return CheinCopy(zh: text, en: text)
+        case .denied: return Self.rateDenied
+        case .server(let text): return L05ServerLine.copy(text, or: Self.rateDenied)
         }
     }
+
+    private static let rateDenied = CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
 
     private var rateBody: some View {
         VStack(spacing: 0) {

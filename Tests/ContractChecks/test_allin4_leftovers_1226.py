@@ -69,5 +69,17 @@ class ColdStart(unittest.TestCase):
             self.assertLess(fence, body.index(use, asked))
 
 
+class ServerSentence(unittest.TestCase):
+    """The English journey pages show their own line for the server's Chinese sentence."""
+
+    def test_seats_and_settle(self) -> None:
+        seats = source("CheinUI/Sources/L05Journey/JourneySeatsLive.swift")
+        settle = source("CheinUI/Sources/L05Journey/JourneySettleLive.swift")
+        self.assertEqual(seats.count("L05ServerLine.copy("), 2)
+        self.assertNotIn("en: error)", seats)
+        self.assertNotIn("en: text)", seats + settle)
+        self.assertIn("case .server(let text): return L05ServerLine.copy(text, or: Self.rateDenied)", settle)
+
+
 if __name__ == "__main__":
     unittest.main()

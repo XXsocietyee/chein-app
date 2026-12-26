@@ -19,6 +19,25 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     return .ready(content)
 }
 
+// MARK: The server's sentence
+
+/// The Chinese page keeps the server's sentence, the English page shows its own line for a Chinese one.
+@MainActor @Test func englishPagesNeverShowTheServersChinese() {
+    let own = CheinCopy(zh: "转赠失败", en: "Couldn't transfer")
+    let chinese = L05ServerLine.copy(" 该席位已被转赠 ", or: own)
+    #expect(chinese.zh == "该席位已被转赠")
+    #expect(chinese.en == "Couldn't transfer")
+    let english = L05ServerLine.copy("Seat taken", or: own)
+    #expect(english.zh == "Seat taken")
+    #expect(english.en == "Seat taken")
+    for empty in [nil, "", "  "] {
+        #expect(L05ServerLine.copy(empty, or: own).zh == "转赠失败")
+        #expect(L05ServerLine.copy(empty, or: own).en == "Couldn't transfer")
+    }
+    #expect(JourneySeatsLivePage.refusal("席位已满").zh == "席位已满")
+    #expect(JourneySeatsLivePage.refusal("席位已满").en == "Not accepted")
+}
+
 // MARK: Params
 
 @MainActor @Test func seatsReadOnlyAPlainRegistrationID() {
