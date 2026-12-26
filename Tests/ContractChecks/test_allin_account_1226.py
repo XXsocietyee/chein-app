@@ -192,5 +192,15 @@ class OnePhotoAtATime(unittest.TestCase):
         self.assertIn("guard !sendingPhoto", func_body(text, "private func liveDiscard()"))
 
 
+class PreferenceSheet(unittest.TestCase):
+    def test_a_failed_category_read_is_an_error_with_a_retry(self) -> None:
+        text = read(L15 / "ProfileEditScreen.swift")
+        sheet = text[text.index("private struct PrefsSheet: View"):text.index("private struct FlowChips")]
+        self.assertIn("if optionsFailed {", sheet)
+        self.assertIn("{ optionsTick += 1 }", sheet)
+        self.assertIn(".task(id: optionsTick)", sheet)
+        self.assertIn("var names = liveOptions", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()

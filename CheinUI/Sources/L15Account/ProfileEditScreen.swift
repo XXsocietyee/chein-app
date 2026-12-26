@@ -1146,12 +1146,16 @@ private struct PrefsSheet: View {
     var target: Binding<[String]>? = nil
     @State private var selected: [String] = []
     @State private var seeded = false
+    /// Live: the server's categories. The page reads them after the profile, so they may be missing here.
+    @State private var liveOptions: [String] = L15AProfileCache.options
+    @State private var optionsFailed = false
+    @State private var optionsTick = 0
 
     /// Live category names when the provider supplied them; otherwise the prototype list.
     private var prefOptions: [String] {
         // Live: only the server's categories (a sample name has no id and would never be saved).
         guard L15ALive.data != nil else { return AccountSample.prefOptions }
-        var names = L15AProfileCache.options
+        var names = liveOptions
         for name in hub.profile.prefs where !names.contains(name) { names.append(name) }
         return names
     }
@@ -1175,6 +1179,13 @@ private struct PrefsSheet: View {
                     hub.pulse(.selection)
                 }
             }
+            if optionsFailed {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("列表加载失败", "Couldn't load list"),
+                    actionTitle: C("重试", "Retry")
+                ) { optionsTick += 1 }
+            }
             Text(hub.text(C("最多选 3 个，会用于推荐主题", "Choose up to 3. Used to recommend themes")))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -1185,6 +1196,16 @@ private struct PrefsSheet: View {
             guard !seeded else { return }
             seeded = true
             selected = target?.wrappedValue ?? hub.profile.prefs
+        }
+        .task(id: optionsTick) {
+            guard liveOptions.isEmpty, let data = L15ALive.data else { return }
+            optionsFailed = false
+            let read: [L15APreference] = await data.preferenceOptions()
+            guard !Task.isCancelled else { return }
+            L15AProfileCache.remember(read)
+            L15AProfileCache.options = read.map { $0.name }
+            liveOptions = L15AProfileCache.options
+            optionsFailed = read.isEmpty
         }
     }
 }
