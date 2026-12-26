@@ -90,5 +90,49 @@ class SettingsLanguage(unittest.TestCase):
         self.assertNotIn("locale: .current", text)
 
 
+class LargestTextFrame(unittest.TestCase):
+    FRAME = "CheinUI/Sources/L01Frame/"
+
+    def test_passport_totals_stand_under_each_other(self) -> None:
+        pane = source(self.FRAME + "L01RoamPassportPane.swift")
+        row = between(pane, "private func totalsRow(", "private var tiles")
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))", row)
+        self.assertIn("AnyLayout(HStackLayout(alignment: .top, spacing: 0))", row)
+        name = between(pane, "private func tileName(", "static func tilePage(")
+        large, usual = name.split("} else {", 1)
+        self.assertIn(".fixedSize()", large)
+        self.assertIn(".frame(width: RoamTabTokens.tile, alignment: .leading)", usual)
+
+    def test_ticket_row_is_not_lazy_and_words_fit(self) -> None:
+        tickets = source(self.FRAME + "L01RoamTickets.swift")
+        row = between(tickets, "struct RoamTicketRow: View {", "private struct RoamTicketEndWatch")
+        large, usual = between(row, "if typeSize.isAccessibilitySize {", "private func applyFocus").split("} else {", 1)
+        self.assertNotIn("LazyHStack(", large)
+        self.assertIn("LazyHStack(alignment: .top, spacing: RoamTabTokens.ticketGap) { ticketButtons(list) }", usual)
+        self.assertEqual(row.count(".scrollTargetLayout()"), 2)
+        card = between(tickets, "struct RoamTicketCard: View {", "struct RoamTicketShape")
+        self.assertIn("typeSize.isAccessibilitySize ? 320 : RoamTabTokens.ticketWidth", card)
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.accessibility2)", card)
+
+    def test_impact_rows_are_whole(self) -> None:
+        row = between(source(self.FRAME + "G1BImpactKit.swift"), "struct G1BRow<Lead: View>", "extension G1BRow")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 2)", row)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", row)
+        self.assertIn("if typeSize.isAccessibilitySize, let value { valueText(value) }", row)
+
+    def test_the_skipped_texts_are_on_no_page_of_the_release_app(self) -> None:
+        """If one of these opens in Release, its largest text has to be repaired first."""
+        catalog = source(self.FRAME + "Catalog.swift")
+        self.assertIn('case "safety-share" where !loginHost.isPreview,', catalog)
+        self.assertIn("usesSamplePage(samplesAllowed: CheinData.samplesAllowed, state: state) { ImpactMemoryPage(", catalog)
+        roam = source(self.FRAME + "L01Roam.swift")
+        self.assertIn("if L01RoamStates.map.contains(state) {\n            L01RoamMapScreen(", roam)
+        self.assertIn("} else if L01RoamStates.settle.contains(state) {\n            L01RoamSettleScreen(", roam)
+        tickets = source(self.FRAME + "L01RoamTickets.swift")
+        self.assertIn('if ticket.kind == .roam && state == "continue" {', tickets)
+        for path in (ROOT / "CheinUI/Sources").rglob("*.swift"):
+            self.assertNotIn('setState("roam", "continue")', path.read_text(encoding="utf-8"), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()
