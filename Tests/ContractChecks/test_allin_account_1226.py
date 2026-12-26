@@ -158,5 +158,29 @@ class ProfileEditLive(unittest.TestCase):
         self.assertIn("liveLoaded = false\n                reloadTick += 1", func_body(self.text, "private func linkFinished("))
 
 
+class SavedPhotos(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = read(L15 / "ProfileEditScreen.swift")
+
+    def test_saved_photos_are_no_longer_unsaved(self) -> None:
+        # The avatar stayed "staged" after 保存: the menu offered to discard it, and every later save claimed a review.
+        saved = func_body(self.text, "@MainActor private func showSavedPhotos(")
+        self.assertIn("await data.editableProfile()", saved)
+        self.assertIn("profile.stagedAvatar = nil", saved)
+        self.assertIn("profile.pics = value.workPictureURLs", saved)
+        save = func_body(self.text, "@MainActor private func liveSave() async")
+        self.assertLess(save.index("await showSavedPhotos(data)"), save.index('phase = "success"'))
+        self.assertIn("hub.profile.stagedAvatar = nil", func_body(self.text, "    private func save() {"))
+
+    def test_saved_banner_goes_with_the_next_change(self) -> None:
+        self.assertIn('if unsaved, phase == "success" { phase = "normal" }', self.text)
+
+    def test_a_second_avatar_is_not_offered_while_one_waits(self) -> None:
+        # Core has no avatar target while one is staged: the pick ended in 暂时无法上传图片.
+        self.assertIn("draft.avatarReplacement == nil,", read(ROOT / "App" / "ProfileEditView.swift"))
+        sheet = func_body(self.text, "private func avatarSheet()")
+        self.assertRegex(sheet, r"if !waiting \{\s*items\.append\(AccountAction\(title: C\(\"从相册选择\"")
+
+
 if __name__ == "__main__":
     unittest.main()

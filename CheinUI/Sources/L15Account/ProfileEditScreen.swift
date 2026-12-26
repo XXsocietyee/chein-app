@@ -132,6 +132,9 @@ struct ProfileEditScreen: View {
             withAnimation(CheinMotion.pop) { phase = "success" }
             hub.pulse(.success)
         }
+        .onChange(of: hasUnsaved) { _, unsaved in
+            if unsaved, phase == "success" { phase = "normal" }
+        }
         .task(id: hub.profile.uploading) {
             guard hub.profile.uploading else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.settle))
@@ -218,17 +221,16 @@ struct ProfileEditScreen: View {
         guard let data = L15ALive.data else { return }
         liveFailure = nil
         let ids: [Int]? = L15AProfileCache.ids(for: hub.profile.prefs)
-        let hadAvatar: Bool = hub.profile.stagedAvatar != nil
-        let hadQR: Bool = hub.profile.stagedQR
+        let prefs: [String] = hub.profile.prefs
+        let hadPhotos: Bool = hasStagedPhotos
         let result: L15AWriteResult = await data.saveProfile(name: hub.profile.name, intro: hub.profile.intro, preferenceIDs: ids)
         guard phase == "submitting" else { return }
         if result == .done {
-            if ids != nil { L15AProfileCache.savedPrefs = hub.profile.prefs }
-            // Saved uploads: the new avatar goes to review (others keep seeing the old one), the staged counts clear.
-            if hadAvatar { hub.profile.avatarReview = true }
-            if hadQR { hub.profile.wechat = true }
-            hub.profile.stagedWorkCount = 0
-            hub.profile.stagedQR = false
+            if ids != nil { L15AProfileCache.savedPrefs = prefs }
+            if hadPhotos {
+                await showSavedPhotos(data)
+                guard phase == "submitting" else { return }
+            }
             withAnimation(CheinMotion.pop) { phase = "success" }
             hub.pulse(.success)
         } else {
@@ -236,6 +238,33 @@ struct ProfileEditScreen: View {
             withAnimation(CheinMotion.pop) { phase = "failed" }
             hub.pulse(.warning)
         }
+    }
+
+    private var hasStagedPhotos: Bool {
+        hub.profile.stagedAvatar != nil || hub.profile.stagedWorkCount > 0 || hub.profile.stagedQR
+    }
+
+    /// Something on the page is not saved yet, so 资料已保存 must not stand under it.
+    private var hasUnsaved: Bool {
+        L15ALive.data != nil && (hasStagedPhotos || hub.profile.prefs != L15AProfileCache.savedPrefs)
+    }
+
+    /// Saved uploads are the profile's pictures now, no longer staged ones: read them back. The new avatar goes to
+    /// review (others keep seeing the old one).
+    @MainActor private func showSavedPhotos(_ data: any L15AccountProfileData) async {
+        let fresh: CheinLoad<L15AEditableProfile> = await data.editableProfile()
+        var profile = hub.profile
+        if profile.stagedAvatar != nil { profile.avatarReview = true }
+        if profile.stagedQR { profile.wechat = true }
+        if case .loaded(let value) = fresh {
+            profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
+            profile.pics = value.workPictureURLs
+            profile.wechat = value.hasContactQR
+        }
+        profile.stagedAvatar = nil
+        profile.stagedWorkCount = 0
+        profile.stagedQR = false
+        hub.profile = profile
     }
 
     /// Empty is a render of blank fields. The stored profile stays so leaving the page does not wipe it.
@@ -505,13 +534,16 @@ struct ProfileEditScreen: View {
     private func avatarSheet() {
         if L15ALive.data != nil {
             // Live: the system photo library → 裁剪 → upload, saved with 保存 (old editor: ProfileAvatarDraftSection).
-            var items: [AccountAction] = [
-                AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) }
-            ]
-            if hub.profile.stagedAvatar != nil || hub.profile.stagedWorkCount > 0 || hub.profile.stagedQR {
+            // One new avatar waits for 保存 at a time: a second one is refused until the first is saved or given up.
+            let waiting: Bool = hub.profile.stagedAvatar != nil
+            var items: [AccountAction] = []
+            if !waiting {
+                items.append(AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) })
+            }
+            if hasStagedPhotos {
                 items.append(AccountAction(title: C("放弃未保存的图片", "Discard unsaved photos"), destructive: true) { liveDiscard() })
             }
-            hub.choose(C("修改头像", "Change avatar"), items)
+            hub.choose(C("修改头像", "Change avatar"), message: waiting ? L15APhotoCache.staged : nil, items)
             return
         }
         hub.choose(C("修改头像", "Change avatar"), [
@@ -1509,6 +1541,8 @@ struct ProfileKitForm: View {
                     if ids != nil { L15AProfileCache.savedPrefs = picked }
                     if hadAvatar { hub.profile.avatarReview = true }
                     if hadQR { hub.profile.wechat = true }
+                    // Saved, so no longer an unsaved photo; the profile page reads the new address on the way back.
+                    hub.profile.stagedAvatar = nil
                     hub.profile.stagedWorkCount = 0
                     hub.profile.stagedQR = false
                     commit(name: name, intro: intro, prefs: picked, city: home)
