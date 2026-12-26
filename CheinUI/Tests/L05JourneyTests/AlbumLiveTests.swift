@@ -73,7 +73,7 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
 }
 
 /// The live stamp finder paints no sample city photo before the player's own shot.
-@Test func theLiveFinderHasNoSamplePhoto() {
+@MainActor @Test func theLiveFinderHasNoSamplePhoto() {
     #expect(L05AlbStampArt.picture(samples: false) == nil)
     #expect(L05AlbStampArt.picture(samples: true) != nil)
 }
@@ -130,4 +130,14 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(Badge3DPage.isMissing(live: true, badges: 0))
     #expect(Badge3DPage.isMissing(live: true, badges: 3) == false)
     #expect(Badge3DPage.isMissing(live: false, badges: 0) == false)
+}
+
+/// A lit badge without a date (the server sent none) is not said to have been earned at the time 已点亮.
+@MainActor @Test func aBadgeWithoutADateNamesItsState() {
+    func badge(_ obtained: String?) -> L05Badge {
+        L05JourneyLive.badge(L05JourneyBadgeLive(id: "1", code: "", family: .city, name: "外滩源", nameEn: "", track: 0, statement: "",
+                                                condition: "", obtained: obtained, locked: false, image: ""))
+    }
+    #expect(BadgeSheet.hasDate(badge(nil)) == false)
+    #expect(BadgeSheet.hasDate(badge("2026-12-10 09:00:00")))
 }

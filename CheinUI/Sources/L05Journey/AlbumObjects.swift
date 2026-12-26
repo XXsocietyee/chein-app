@@ -638,7 +638,7 @@ struct RenameSheet: View {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
             let id = object.id
-            let run = run
+            let run = self.run
             let epoch = data.l05AccountEpoch
             let late = onLate
             saveTask = Task { @MainActor in

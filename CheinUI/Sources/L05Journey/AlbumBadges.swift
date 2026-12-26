@@ -79,8 +79,7 @@ struct BadgeWallPage: View {
             live = badges
             state = wall.partial ? "partial" : (badges.isEmpty ? "empty" : "normal")
         case .empty:
-            L05AlbBadgeArt.show([])
-            L05JourneyLiveCache.badges = []
+            forget()
             live = []
             state = "empty"
         case .failed(let message):
@@ -314,6 +313,9 @@ struct BadgeSheet: View {
     @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// A lit badge the server gave no date says 已点亮: that is its state, not 获得时间.
+    static func hasDate(_ badge: L05Badge) -> Bool { !badge.locked && badge.meta.zh != "已点亮" }
+
     private var safeIndex: Int { min(max(index, 0), L05Badges.current.count - 1) }
     private var badge: L05Badge { L05Badges.current[safeIndex] }
     /// `.bw-pin` 148 pt.
@@ -366,7 +368,7 @@ struct BadgeSheet: View {
                 (typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                     : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
-                    L05Text(copy: CheinCopy(zh: "获得时间", en: "Earned on"))
+                    L05Text(copy: badge.locked || Self.hasDate(badge) ? CheinCopy(zh: "获得时间", en: "Earned on") : CheinCopy(zh: "状态", en: "Status"))
                     if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.s) }
                     L05Text(copy: badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : badge.meta, color: CheinColor.textSecondary,
                             align: typeSize.isAccessibilitySize ? .leading : .trailing)
