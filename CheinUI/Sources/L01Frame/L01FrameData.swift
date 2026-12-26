@@ -61,24 +61,40 @@ public struct L01LiveOwnPosts: Sendable, Equatable {
     }
 }
 
-/// Where the next page of 帖文 starts, as the server gave it (`nextCursor`, `nextCursorScore`).
+/// Where the next page of 帖文 starts. `id`/`score`: the community lane, after this post (`nextCursor`,
+/// `nextCursorScore`); `club`: the club lane, before this row (`beforeId`; nil: from its newest row). A lane that ended,
+/// or that this viewer does not read (the club lane of a guest), is not read again.
 public struct L01PostsCursor: Sendable, Hashable {
     public let id: Int
     public let score: Int?
+    public let club: Int?
+    public let communityEnded: Bool
+    public let clubEnded: Bool
 
-    public init(id: Int, score: Int? = nil) {
+    public init(id: Int, score: Int? = nil, club: Int? = nil, communityEnded: Bool = false, clubEnded: Bool = true) {
         self.id = id
         self.score = score
+        self.club = club
+        self.communityEnded = communityEnded
+        self.clubEnded = clubEnded
     }
 }
 
-/// One page of 帖文. `next` nil: the feed ends here.
+/// One page of 帖文. `next` nil: the feed ends here. `feedRows` carry what a card needs beyond the post (its lane, theme,
+/// follow and repost state); `rows` are their posts.
 public struct L01LivePostsPage: Sendable, Equatable {
-    public let rows: [L01LivePost]
+    public let feedRows: [L01FeedRow]
     public let next: L01PostsCursor?
 
+    public var rows: [L01LivePost] { feedRows.map(\.post) }
+
     public init(rows: [L01LivePost], next: L01PostsCursor?) {
-        self.rows = rows
+        self.feedRows = rows.map { L01FeedRow(post: $0) }
+        self.next = next
+    }
+
+    public init(feedRows: [L01FeedRow], next: L01PostsCursor?) {
+        self.feedRows = feedRows
         self.next = next
     }
 }
