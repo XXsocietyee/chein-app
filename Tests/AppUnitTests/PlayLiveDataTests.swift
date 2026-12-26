@@ -189,16 +189,17 @@ import XCTest
         let held = expectation(description: "the read is on its way")
         bench.server.onHeld = { held.fulfill() }
         bench.server.holdsRun = true
-        let live = bench.live, scope = scope
-        let reading = Task { await live.l19Play(scope: scope) }
+        let live = bench.live, play = scope
+        let reading = Task { await live.l19Play(scope: play) }
         await fulfillment(of: [held], timeout: 2)
         await bench.session.logout()
         bench.server.releaseRun()
-        if case .loaded = await reading.value { XCTFail("the run of a signed-out player was shown") }
+        let late = await reading.value
+        if case .loaded = late { XCTFail("the run of a signed-out player was shown") }
         XCTAssertFalse(live.l19SignedIn)
         XCTAssertNil(live.l19AccountKey)
-        let late = await live.l19Answer(scope: scope, stationID: 2, answer: "A")
-        XCTAssertEqual(late, .unavailable(.notOpen))
+        let answer = await live.l19Answer(scope: scope, stationID: 2, answer: "A")
+        XCTAssertEqual(answer, .unavailable(.notOpen))
         XCTAssertNil(live.l19StationPage(scope: scope, stationID: 2))
         XCTAssertTrue(live.l19Tools(scope: scope).isEmpty)
         XCTAssertTrue(bench.server.commands.isEmpty)
