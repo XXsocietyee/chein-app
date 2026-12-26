@@ -1,0 +1,53 @@
+"""Places against the approved HTML (ui-1 allin5-06, 12-26). Source checks: Swift cannot be built here."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LANE = "CheinUI/Sources/L03RoamLive/"
+
+
+def read(name):
+    return (ROOT / LANE / name).read_text(encoding="utf-8")
+
+
+def part(text, start, end):
+    begin = text.index(start)
+    return text[begin:text.index(end, begin + len(start))]
+
+
+class Nearby(unittest.TestCase):
+    def setUp(self):
+        self.page = read("RoamNearbyView.swift")
+
+    def test_the_range_sheet_has_the_five_ranges_and_opens_on_twenty(self):
+        self.assertIn("radii: [Int] = [1000, 3000, 5000, 10_000, 20_000]", self.page)
+        self.assertIn("var range = L03NearbyCopy.radii.count - 1", self.page)
+        self.assertNotIn("L03Data.ranges", self.page)
+
+    def test_the_open_list_names_its_range_and_count(self):
+        rows = part(self.page, "private var list: some View", "private var listCount")
+        self.assertIn("Text(listHeader(count: listCount))", rows)
+        pane = part(self.page, "private var listPane", "private var panel:")
+        self.assertIn("maxHeight: .infinity", pane)
+
+    def test_a_reread_keeps_the_list_open(self):
+        load = part(self.page, "private func loadLive() async", "private func loadPlaces() async")
+        self.assertIn("let list = expanded", load)
+        self.assertEqual(load.count("L03NearbyRule.reread("), 2)
+
+    def test_card_and_row_show_the_same_team_badge(self):
+        self.assertIn("photoCard(badge: teamBadge(team)", self.page)
+        self.assertIn("Text(teamBadge(team))", part(self.page, "private func teamRow(", "private func placeRow("))
+
+    def test_a_card_fits_a_narrow_phone(self):
+        card = part(self.page, "private func photoCard<", "private var usesStatusCard")
+        self.assertIn("min(350, width - 2 * CheinSpace.side)", card)
+        self.assertNotIn("width: 350", card)
+
+    def test_the_error_card_gives_the_reason_that_was_read(self):
+        card = part(self.page, 'if shown == "error" {', "if !expanded { Spacer")
+        self.assertIn("Text(failureReason)", card)
+
+
+if __name__ == "__main__":
+    unittest.main()

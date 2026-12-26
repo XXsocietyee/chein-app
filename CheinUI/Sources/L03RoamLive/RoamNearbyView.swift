@@ -33,10 +33,14 @@ struct RoamNearbyPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var filter = 0
-    @State private var range = 1
+    /// HTML `range`: 20 km is the picked one when the page opens.
+    @State private var range = L03NearbyCopy.radii.count - 1
+    /// The map keeps its street view until the player picks a range; from then on it frames that range.
+    @State private var rangePicked = false
     @State private var style = 0
     @State private var sheet: NearbySheet?
     @State private var joining = false
@@ -84,8 +88,7 @@ struct RoamNearbyPage: View {
 
     private var shown: String { mode ?? state }
     private var isLive: Bool { L03Wire.data != nil }
-    /// Radius per range option (1 km · 3 km · 5 km · 全城 = the 20 km team read cap).
-    private static let radii: [Int] = [1000, 3000, 5000, 20000]
+    private var radius: Int { L03NearbyCopy.radii[min(max(range, 0), L03NearbyCopy.radii.count - 1)] }
     private var teams: [L03Team] {
         guard let live else { return isLive ? [] : L03Data.teams }
         return live.teams.map { L03NearbyLive.team($0, around: live) }
@@ -122,10 +125,9 @@ struct RoamNearbyPage: View {
         return L03NearbyMap.sampleCentre
     }
     private var nearbyRadius: Double {
-        if let live, live.radiusMeters > 0 { return Double(live.radiusMeters) }
         // `wide`: 全部距离, the zoomed-out map.
         if shown == "wide" { return 30_000 }
-        return Double(Self.radii[min(max(range, 0), Self.radii.count - 1)])
+        return rangePicked ? Double(radius) : 3000
     }
     private var expanded: Bool { shown == "list" || shown == "list-empty" }
     /// Leader docks use the tall height; only `list` flips the grabber label.
@@ -199,12 +201,20 @@ struct RoamNearbyPage: View {
                     }
                     if shown == "error" {
                         // Reference roam-nearby@error: one dark card under the filters, the map stays clear below.
-                        VStack(spacing: CheinSpace.cardGap) {
-                            Text(L03Text.nearbyFail.text(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .multilineTextAlignment(.center)
-                                .l03Fit()
+                        VStack(spacing: 18) {
+                            VStack(spacing: L03Measure.tight / 2) {
+                                Text(L03Text.nearbyFail.text(lang))
+                                    .font(.chein(.subhead, weight: .bold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                // The server's own reason, when it sent one.
+                                if let failureReason {
+                                    Text(failureReason)
+                                        .font(.chein(.footnote))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                }
+                            }
+                            .multilineTextAlignment(.center)
+                            .l03Fit()
                             CheinButton(L03Text.retry.text(lang)) {
                                 if isLive {
                                     Task { await loadLive() }
@@ -213,15 +223,19 @@ struct RoamNearbyPage: View {
                                 }
                             }
                         }
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity)
-                        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+                        // `.xcxn-err`: 24 pt sides, 22 / 16 inside, 37 pt under the chips.
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, 22)
+                        .frame(maxWidth: .infinity)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(.horizontal, CheinSpace.titleToContent)
+                        .padding(.top, CheinSpace.side)
                     }
-                    Spacer(minLength: 0)
+                    if !expanded { Spacer(minLength: 0) }
                     if shown == "loading" || shown == "error" {
-                        // Reference roam-nearby@loading / @error: no dock, only the 附近 corner pill over the map.
-                        corners
+                        // Reference roam-nearby@loading / @error: no dock; the three buttons stay where they are with an
+                        // answer (210 pt up) and only the 附近 pill stands at the bottom.
+                        waiting
                             .task(id: mode) {
                                 // Live reads leave `loading` themselves.
                                 guard mode == "loading", !isLive else { return }
@@ -233,6 +247,8 @@ struct RoamNearbyPage: View {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if expanded {
+                        listPane
                     } else if isLive && shown == "no-permission" {
                         // Live: nothing was read yet, so no dock with an empty list; the banner above has the one action.
                         EmptyView()
@@ -346,9 +362,11 @@ struct RoamNearbyPage: View {
         liveSeq += 1
         let seq = liveSeq
         failureReason = nil
+        // A reread keeps the list open (a sent or withdrawn request, 重试).
+        let list = expanded
         mode = "loading"
         livePlaces = nil
-        let radius = Self.radii[min(max(range, 0), Self.radii.count - 1)]
+        let radius = self.radius
         let result: CheinLoad<L03LiveNearby> = await data.nearbyTeams(radiusMeters: radius)
         guard seq == liveSeq else { return }
         switch result {
@@ -361,9 +379,9 @@ struct RoamNearbyPage: View {
                 await loadPlaces()
                 guard seq == liveSeq else { return }
                 if livePlaces == nil { mode = L03CutRead.mode(left: Task.isCancelled) }
-                else { mode = L03NearbyPlaces.modeWithoutTeams(places: places.count, failed: placesFailed) }
+                else { mode = L03NearbyRule.reread(L03NearbyPlaces.modeWithoutTeams(places: places.count, failed: placesFailed), list: list) }
             } else {
-                mode = "normal"
+                mode = L03NearbyRule.reread("normal", list: list)
             }
             // The team of the open sheet is no longer in the answer: an empty sheet would stay behind.
             if let id = sheet?.teamID, liveTeam(id) == nil { sheet = nil }
@@ -380,14 +398,14 @@ struct RoamNearbyPage: View {
             return
         }
         // With teams on screen the places join them when they come.
-        if mode == "normal", livePlaces == nil { await loadPlaces() }
+        if L03NearbyRule.answered(mode: mode), livePlaces == nil { await loadPlaces() }
     }
 
     /// `GET /api/roam/pois` around the same point and radius. A read that was cut off leaves the places as they were.
     private func loadPlaces() async {
         guard let data = L03Wire.data else { return }
         let seq = liveSeq
-        let radius = Self.radii[min(max(range, 0), Self.radii.count - 1)]
+        let radius = self.radius
         let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: radius)
         guard seq == liveSeq else { return }
         switch result {
@@ -458,17 +476,18 @@ struct RoamNearbyPage: View {
                 HStack(spacing: 6) {
                     chip(L03Text.all.text(lang), index: 0)
                     chip(L03Text.themeTeams.text(lang), index: 1)
-                    menuChip(placeChip, index: 2, options: placeOptions) { index in
+                    menuChip(placeChip, index: 2, options: placeOptions, counts: placeCounts) { index in
                         placeTag = isLive && index > 0 ? placeOptions[index].zh : ""
                     }
-                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops])
+                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops], counts: shopCounts)
                 }
             }
             // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
             modeSwitch
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
-        .padding(.horizontal, CheinSpace.side)
+        // `.xcxn-top`: 12 pt sides, so the four chips fit beside the switch.
+        .padding(.horizontal, CheinRadius.s)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -493,18 +512,37 @@ struct RoamNearbyPage: View {
         return [L03NearbyCopy.placeKinds[0]] + L03NearbyPlaces.tags(places).map { CheinCopy(zh: $0, en: $0) }
     }
 
+    /// The number beside each option; empty until the places have answered.
+    private var placeCounts: [Int] {
+        guard isLive else { return [1, 1, 1] }
+        guard placesAnswered else { return [] }
+        let all = L03NearbyPlaces.shown(places, filter: 2, tag: "").count
+        return [all] + L03NearbyPlaces.tags(places).map { L03NearbyPlaces.shown(places, filter: 2, tag: $0).count }
+    }
+
+    private var shopCounts: [Int] {
+        guard isLive else { return [0] }
+        return placesAnswered ? [L03NearbyPlaces.shown(places, filter: 3, tag: "").count] : []
+    }
+
+    private var placesAnswered: Bool { livePlaces != nil && !placesFailed }
+
     /// 地点玩法, or the picked kind.
     private var placeChip: String {
         filter == 2 && !placeTag.isEmpty ? placeTag : L03Text.placeGame.text(lang)
     }
 
     /// The two dropdown chips are system menus (prototype `.xcxn-mdd` listbox).
-    private func menuChip(_ title: String, index: Int, options: [CheinCopy], choose: @escaping (Int) -> Void = { _ in }) -> some View {
+    private func menuChip(_ title: String, index: Int, options: [CheinCopy], counts: [Int], choose: @escaping (Int) -> Void = { _ in }) -> some View {
         Menu {
             ForEach(Array(options.enumerated()), id: \.offset) { offset, option in
-                Button(option.text(lang)) {
+                Button {
                     choose(offset)
                     filter = index
+                } label: {
+                    Text(option.text(lang))
+                    // `.xcxn-mdd span`: how many there are; none before the read answered.
+                    if counts.indices.contains(offset) { Text(verbatim: "\(counts[offset])") }
                 }
             }
         } label: {
@@ -524,6 +562,7 @@ struct RoamNearbyPage: View {
             if caret {
                 Image(systemName: open ? "chevron.up" : "chevron.down")
                     .font(.chein(.caption, weight: .semibold))
+                    .imageScale(.small)
                     .accessibilityHidden(true)
             }
         }
@@ -586,28 +625,49 @@ struct RoamNearbyPage: View {
 
     private var corners: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
-            HStack(spacing: L03Measure.tight) {
-                corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
-                Spacer(minLength: 0)
-                // Live: the map takes no style, so 地图样式 is not offered.
-                if !isLive {
-                    corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-                    Spacer(minLength: 0)
-                }
-                corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
-                    chrome.go(CheinLink.to("my-teams"))
-                }
-            }
-            // `.xcxn-head`: the result count on its own row under the corner buttons (reference roam-nearby@teams).
-            Text(stripHeader)
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: 29)
-                .background(CheinColor.ground.opacity(0.88), in: Capsule())
+            cornerButtons
+            headPill
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// loading / error: the buttons at their usual height, the pill alone at the bottom.
+    private var waiting: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            cornerButtons
+            Spacer(minLength: 0)
+                .frame(maxHeight: 101)
+            headPill
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var cornerButtons: some View {
+        HStack(spacing: L03Measure.tight) {
+            corner(symbol: "location.fill", label: L03Text.radiusPrefix.text(lang) + rangeLabel) { sheet = .range }
+            Spacer(minLength: 0)
+            // Live: the map takes no style, so 地图样式 is not offered.
+            if !isLive {
+                corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+                Spacer(minLength: 0)
+            }
+            corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
+                chrome.go(CheinLink.to("my-teams"))
+            }
+        }
+    }
+
+    /// `.xcxn-head`: the result count on its own row under the corner buttons (reference roam-nearby@teams). At the
+    /// accessibility sizes it wraps, so no count is cut.
+    private var headPill: some View {
+        Text(stripHeader)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minHeight: 29)
+            .background(CheinColor.ground.opacity(0.88), in: CheinRadius.continuous(15))
     }
 
     private func corner(symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -663,12 +723,12 @@ struct RoamNearbyPage: View {
                     ForEach(stripTeams) { team in
                         Button { sheet = .team(team.id) } label: { teamCard(team) }
                             .buttonStyle(L03L03MapPressStyle())
-                            .accessibilityLabel(team.name.text(lang) + "，" + L03Text.themeTeam.text(lang))
+                            .accessibilityLabel(spoken(team.name.text(lang), teamBadge(team), team.sub.text(lang)))
                     }
                     ForEach(shownPlaces, id: \.nearbyID) { place in
                         Button { openLivePlace(place) } label: { placeCard(place) }
                             .buttonStyle(L03L03MapPressStyle())
-                            .accessibilityLabel(place.name + "，" + L03NearbyPlaces.badge(place).text(lang))
+                            .accessibilityLabel(spoken(place.name, L03NearbyPlaces.badge(place).text(lang), place.address))
                     }
                 }
                 .scrollTargetLayout()
@@ -701,10 +761,19 @@ struct RoamNearbyPage: View {
         }
     }
 
+    /// A card's VoiceOver name: every line it draws, without the empty ones.
+    private func spoken(_ parts: String...) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: "，")
+    }
+
+    /// `r.badge` of a team, on its card and its list row: the seats (3/4); without a known capacity 主题队伍.
+    private func teamBadge(_ team: L03Team) -> String {
+        guard let capacity = team.capacity else { return L03Text.themeTeam.text(lang) }
+        return "\(team.faces)/\(capacity)"
+    }
+
     private func teamCard(_ team: L03Team) -> some View {
-        // Reference `.xcxn-card b`: the seats badge (3/4); a team without a known capacity keeps 主题队伍.
-        photoCard(badge: team.capacity.map { "\(team.faces)/\($0)" } ?? L03Text.themeTeam.text(lang),
-                  name: team.name.text(lang), sub: team.sub.text(lang)) {
+        photoCard(badge: teamBadge(team), name: team.name.text(lang), sub: team.sub.text(lang)) {
             L03Picture(team.cover)
         }
     }
@@ -722,7 +791,9 @@ struct RoamNearbyPage: View {
 
     private func photoCard<Photo: View>(badge: String, name: String, sub: String, @ViewBuilder photo: () -> Photo) -> some View {
         photo()
-            .frame(width: 350, height: 139)
+            // `.xcxn-card`: 350 wide; on a narrower phone the card keeps its sides, so no line runs off the screen.
+            .containerRelativeFrame(.horizontal) { width, _ in min(350, width - 2 * CheinSpace.side) }
+            .frame(height: 139)
             .overlay {
                 LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             }
@@ -765,6 +836,20 @@ struct RoamNearbyPage: View {
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
             .padding(.horizontal, CheinRadius.s)
             .padding(.bottom, CheinSpace.side)
+    }
+
+    /// `.xcxn-list`: opaque from under the chips to the bottom edge; the switch above leads back to the map.
+    private var listPane: some View {
+        ScrollView {
+            panelBody
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+                .padding(.bottom, 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CheinColor.ground)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
+        .ignoresSafeArea(edges: .bottom)
     }
 
     private var panel: some View {
@@ -921,8 +1006,15 @@ struct RoamNearbyPage: View {
         VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
             if placesUnanswered {
                 placesNote
-            } else if isLive && (filter >= 2 || teams.isEmpty) && shownPlaces.isEmpty {
+            } else if listCount == 0 {
                 L03NearbyListEmpty(header: listHeader(count: 0))
+            } else {
+                // `.xcxn-sec`: 范围 20 公里内 · N 个 over the rows.
+                Text(listHeader(count: listCount))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                    .padding(.horizontal, 2)
             }
             if filter == 0 || filter == 1 {
                 ForEach(teams) { team in
@@ -998,29 +1090,43 @@ struct RoamNearbyPage: View {
                 }
                 .buttonStyle(L03L03MapPressStyle())
             }
+            // The teams are there but the places did not answer: the list says so instead of looking complete.
+            if isLive && filter == 0 && placesFailed && !teams.isEmpty { placesNote }
         }
     }
 
+    /// The rows under the picked chip; samples add the place row and the event row they draw.
+    private var listCount: Int {
+        let samples = isLive || filter == 1 || filter == 3 ? 0 : (filter == 0 ? 2 : 1)
+        return (filter < 2 ? teams.count : 0) + shownPlaces.count + samples
+    }
+
+    /// `.xcxn-row img`: 51 pt.
+    private static let rowPicture: CGFloat = 51
+
     private func teamRow(_ team: L03Team) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            // Prototype: the team's cover photo, 48 pt, radius 12.
+            // `.xcxn-row img`: the team's cover photo, 51 pt, radius 13.
             L03Picture(team.cover)
-                .frame(width: CheinHit.minimum + L03Measure.tight / 2, height: CheinHit.minimum + L03Measure.tight / 2)
-                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .frame(width: Self.rowPicture, height: Self.rowPicture)
+                .clipShape(CheinRadius.continuous(13))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(team.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                Text(team.sub.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
+                if !team.sub.text(lang).isEmpty {
+                    Text(team.sub.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                }
             }
             Spacer(minLength: L03Measure.tight)
-            // Prototype `.chip.blue`: tinted blue capsule, blue label (not a button).
-            Text(L03Text.themeTeam.text(lang))
-                .font(.chein(.caption, weight: .medium))
+            // `.xcxn-badge.team`: the seats, as on the card (not a button).
+            Text(teamBadge(team))
+                .font(.chein(.caption, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.accent)
                 .multilineTextAlignment(.center)
                 .l03Fit()
@@ -1044,7 +1150,7 @@ struct RoamNearbyPage: View {
                         .clipShape(Circle())
                 }
             }
-            .frame(width: CheinHit.minimum + L03Measure.tight / 2, height: CheinHit.minimum + L03Measure.tight / 2)
+            .frame(width: Self.rowPicture, height: Self.rowPicture)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(place.name)
                     .font(.chein(.body, weight: .semibold))
@@ -1052,14 +1158,14 @@ struct RoamNearbyPage: View {
                     .l03Fit()
                 if !place.address.isEmpty {
                     Text(place.address)
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
                 }
             }
             Spacer(minLength: L03Measure.tight)
             Text(L03NearbyPlaces.badge(place).text(lang))
-                .font(.chein(.caption, weight: .medium))
+                .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
                 .padding(.horizontal, L03Measure.tight + 1)
@@ -1080,13 +1186,12 @@ struct RoamNearbyPage: View {
                 teamSheet(team)
             }
         case .range:
-            pickSheet(L03Text.radius.text(lang), options: L03Data.ranges, selected: range) { index in
+            pickSheet(L03Text.radius.text(lang), options: L03NearbyCopy.ranges, selected: range) { index in
                 let changed = index != range
                 range = index
-                chrome.say(L03Text.radiusPrefix.text(lang) + L03Data.ranges[index].text(lang))
+                rangePicked = true
+                chrome.say(L03Text.radiusPrefix.text(lang) + L03NearbyCopy.ranges[index].text(lang))
                 if changed && isLive { Task { await loadLive() } }
-                // Sample: 全城 zooms the map out to the prototype `wide` state (全部距离).
-                if !isLive && usesStrip { mode = index == L03Data.ranges.count - 1 ? "wide" : "normal" }
             }
         case .style:
             pickSheet(L03Text.mapStyle.text(lang), options: L03Data.styles, selected: style) { index in
@@ -1343,13 +1448,12 @@ struct RoamNearbyPage: View {
 
     private var rangeLabel: String {
         if shown == "wide" { return L03NearbyStateCopy.allDistance.text(lang) }
-        return L03Data.ranges[min(range, L03Data.ranges.count - 1)].text(lang)
+        return L03NearbyCopy.rangeText(radius).text(lang)
     }
 
     private func listHeader(count: Int) -> String {
         let wide = shown == "wide"
-        let label = wide ? L03NearbyStateCopy.allDistance.text(lang) : (isLive ? rangeLabel : L03NearbyStateCopy.sampleRange.text(lang))
-        return L03NearbyStateCopy.listHeader(label, all: wide, count: count, lang: lang)
+        return L03NearbyStateCopy.listHeader(rangeLabel, all: wide, count: count, lang: lang)
     }
 
     private func leaderPanel(empty: Bool) -> some View {
@@ -1517,18 +1621,25 @@ enum L03NearbyCopy {
         CheinCopy(zh: "里弄建筑", en: "Lane houses"),
         CheinCopy(zh: "街巷漫步", en: "Street walks")
     ]
+    /// HTML `range` sheet: 1 · 3 · 5 · 10 · 20 km (the server reads teams and places up to 20 km).
+    static let radii: [Int] = [1000, 3000, 5000, 10_000, 20_000]
+    static let ranges: [CheinCopy] = radii.map { CheinCopy(zh: "\($0 / 1000) km", en: "\($0 / 1000) km") }
+    /// 20 公里: the range in the list line and the button's name.
+    static func rangeText(_ meters: Int) -> CheinCopy {
+        CheinCopy(zh: "\(meters / 1000) 公里", en: "\(meters / 1000) km")
+    }
     static let mapMode = CheinCopy(zh: "地图", en: "Map")
     static let listMode = CheinCopy(zh: "列表", en: "List")
     static let nearby = CheinCopy(zh: "附近", en: "Nearby")
     static let zeroNodes = CheinCopy(zh: "附近 · 0 个节点", en: "Nearby · 0 places")
 }
 
-/// Prototype `.row.card`: each nearby result is its own elevated card (padding 16, radius 16).
+/// `.xcxn-row`: each nearby result is its own card (padding 13, radius 16).
 fileprivate struct L03NearbyCard: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(minHeight: CheinHit.minimum)
-            .padding(CheinSpace.side)
+            .padding(13)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 }
@@ -1539,6 +1650,11 @@ enum L03NearbyRule {
     static func answered(mode: String?) -> Bool {
         guard let mode else { return false }
         return !["loading", "error", "signed-out", "no-permission", "denied"].contains(mode)
+    }
+
+    /// The state after a read: with the list open it stays the list, also when the list is empty.
+    static func reread(_ mode: String, list: Bool) -> String {
+        list && answered(mode: mode) ? "list" : mode
     }
 
     /// Coming back on screen: a read that was cut off never answers, and after 登录 the sign-in box is out of date.
