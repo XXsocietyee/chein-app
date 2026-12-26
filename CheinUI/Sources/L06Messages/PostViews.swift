@@ -760,6 +760,17 @@ struct PostDetailView: View {
             let answer: CheinSafetyResult? = await commentWrites.delete(community, postID: postID, commentID: commentID, legacy: legacy)
             guard !Task.isCancelled, liveID == postID, let result = answer else { return }
             guard result == .done else {
+                // all-in 6 reasons: the old square's delete gives no answer apart from done (a refusal and no answer
+                // both arrive as failed), so the thread is read again; a comment the server did delete leaves the page.
+                if legacy {
+                    await loadLive(postID, keepShown: true)
+                    guard !Task.isCancelled, liveID == postID else { return }
+                    let stillShown: Bool = replies.contains { $0.commentID == commentID || $0.answers.contains { $0.commentID == commentID } }
+                    if !stillShown {
+                        session.toast("回复已删除", "Reply deleted")
+                        return
+                    }
+                }
                 let text = CheinSafety.failureText(result)
                 session.toast(text.zh, text.en, haptic: .warning)
                 return
