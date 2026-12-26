@@ -31,6 +31,8 @@ import L05Journey
         return made
     }
 
+    var l05ReadsRuns: Bool { journeySource() != nil }
+
     static func scope(_ ask: JourneySettleAsk) -> JourneyRunScope {
         var scope = JourneyRunScope()
         scope.activityID = ask.activityID
@@ -43,7 +45,12 @@ import L05Journey
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? {
         guard let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen, without the pass reader (no offer).
-        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token },
+                                             onSignInExpired: { [weak session] credential in
+            // The app's own expiry, as journey-landing does it: the page shows 登录后查看结算.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         return L05SettleRunLive(model: model, signedIn: { [weak session] in
             guard let token = session?.token else { return false }
             return AuthRequestBuilder.isValidToken(token)
@@ -200,7 +207,9 @@ enum L05SettleMapping {
         let phase: L05SettleRankPhase
         switch state.phase {
         case .loading: phase = .loading
-        case .failed: phase = .failed
+        case .failed(let message):
+            // The projection's own sentence for a 403 on the team board; every other failure can be read again.
+            phase = message != nil && message == G1TJ.string("g1tj.rank.teamMembersOnly") ? .membersOnly : .failed
         case .empty: phase = .empty
         case .ready(let board), .refreshing(let board):
             let rows = board.entries.map(entry)

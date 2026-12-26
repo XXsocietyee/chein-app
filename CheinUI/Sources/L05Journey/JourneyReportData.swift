@@ -67,6 +67,8 @@ public enum JourneyReportFailure: String, Sendable, CaseIterable {
     case gone = "gone"
     case noPermission = "no-permission"
     case error = "error"
+    /// This build cannot read runs (outside the China market): no retry.
+    case unavailable = "unavailable"
 
     /// Unknown messages read as `error`.
     public static func state(_ message: String) -> String {

@@ -79,6 +79,12 @@ struct JourneyPromoPage: View {
         guard let data = L05JourneyLive.data else { return }
         reads += 1
         let read = reads
+        // Before the sign-in: nobody signs in for a page that cannot be read here.
+        guard !L05JourneyLive.runsClosed else {
+            summary = nil
+            state = "unavailable"
+            return
+        }
         guard data.l05IsSignedIn else {
             summary = nil
             state = "signed-out"
@@ -95,12 +101,18 @@ struct JourneyPromoPage: View {
         case .empty:
             state = "empty"
         case .failed(let message):
-            // journey-promo has no `no-permission` state: show the error box instead of a blank page.
-            let failed: String = L05JourneyLive.failedState(message)
-            state = failed == "no-permission" ? "error" : failed
+            state = Self.failedState(message)
         case .loading:
             state = "loading"
         }
+    }
+
+    /// journey-promo has no `no-permission` state: the error box instead of a blank page. A build without the read has
+    /// no retry.
+    static func failedState(_ message: String) -> String {
+        if message == L05JourneyLive.unavailable { return "unavailable" }
+        let failed: String = L05JourneyLive.failedState(message)
+        return failed == "no-permission" ? "error" : failed
     }
 
     private func retry() {
@@ -243,6 +255,8 @@ struct JourneyPromoPage: View {
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                 l05.back()
             }
+        case "unavailable":
+            L05Unavailable()
         case "empty":
             L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
         default:
