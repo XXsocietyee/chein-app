@@ -53,6 +53,26 @@ class RoamTools(unittest.TestCase):
         self.assertIn('Text("\\(L04Copy.viewRoute.text(lang)), \\(title.text(lang))")', memory)
 
 
+class Albums(unittest.TestCase):
+    def test_columns_become_one(self) -> None:
+        kit = read_page("AlbumKit")
+        self.assertIn("let row = tall ? AnyLayout(VStackLayout(spacing: 0))", part(kit, "struct L05AlbSegments", "struct L05AlbPress"))
+        self.assertIn("count: typeSize.isAccessibilitySize ? 1 : 2)", read_page("AlbumBadges"))
+        self.assertIn("count: typeSize.isAccessibilitySize ? 1 : 3)", read_page("AlbumObjects"))
+
+    def test_coins_shrink_their_words(self) -> None:
+        self.assertIn(".minimumScaleFactor(0.3)", part(read_page("AlbumKit"), "struct L05AlbCoinText", "enum L05AlbRarity"))
+        self.assertEqual(read_page("AlbumBadges").count("L05AlbCoinText("), 2)
+        self.assertEqual(read_page("AlbumObjects").count("L05AlbCoinText("), 1)
+
+    def test_voiceover_says_the_state(self) -> None:
+        cell = part(read_page("AlbumBadges"), "private func cell(", "private func land()")
+        self.assertIn(".accessibilityValue(Text((item.locked ?", cell)
+        page = read_page("AlbumObjects")
+        self.assertIn(".accessibilityValue(Text(side.text(lang)))", page)
+        self.assertIn("正在加载藏品", part(page, 'case "loading":', 'case "empty"'))
+
+
 class AlbumReads(unittest.TestCase):
     def test_the_wall_and_the_pile_follow_the_account(self) -> None:
         for name, read in (("AlbumBadges", "await data.l05Badges()"), ("AlbumObjects", "await data.l05Objects(category: filter)")):

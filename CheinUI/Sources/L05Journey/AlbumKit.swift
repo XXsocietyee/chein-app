@@ -14,24 +14,29 @@ struct AlbumChips<Tools: View>: View {
     @ViewBuilder var tools: () -> Tools
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picks = 0
 
     /// `.§ahseg` in the reference: three 76 pt segments.
     private var segmentWidth: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.titleToContent + CheinSpace.side + 2 }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 0) {
-                // The tools keep their ideal size (全部 never wraps to two lines); the segments take what is left,
-                // up to 228 pt, and only shrink on narrow phones.
-                segments.layoutPriority(1)
-                Spacer(minLength: CheinRadius.xs)
-                HStack(spacing: CheinRadius.xs) { tools() }
-                    .fixedSize()
-            }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                segments
-                HStack(spacing: CheinRadius.xs) { tools() }
+        Group {
+            // At the accessibility sizes the segments need the whole width: the tools always stand under them.
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 0) {
+                        // The tools keep their ideal size (全部 never wraps to two lines); the segments take what is
+                        // left, up to 228 pt, and only shrink on narrow phones.
+                        segments.layoutPriority(1)
+                        Spacer(minLength: CheinRadius.xs)
+                        HStack(spacing: CheinRadius.xs) { tools() }
+                            .fixedSize()
+                    }
+                    stacked
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -39,6 +44,13 @@ struct AlbumChips<Tools: View>: View {
         .padding(.top, CheinSpace.cardGap)
         .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
         .cheinHaptic(.selection, trigger: picks)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            segments
+            HStack(spacing: CheinRadius.xs) { tools() }
+        }
     }
 
     /// Pictures 27: `.§ahseg` is a 34 pt rounded rectangle with semibold titles, the look of the L15 / L16 segments
@@ -54,7 +66,7 @@ struct AlbumChips<Tools: View>: View {
             ],
             pick: pick
         )
-        .frame(maxWidth: segmentWidth)
+        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : segmentWidth)
     }
 
     private func pick(_ key: String) {
@@ -109,7 +121,11 @@ struct L05AlbSegments: View {
     private static let reach: CGFloat = (CheinHit.minimum - height) / 2
 
     var body: some View {
-        HStack(spacing: 0) {
+        // A third of the width holds one character of the largest text: there the segments stand under each other.
+        let tall = typeSize.isAccessibilitySize
+        let row = tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let reach = tall ? 0 : Self.reach + Self.inset
+        return row {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
                 let on = option.0 == active
@@ -123,7 +139,7 @@ struct L05AlbSegments: View {
                         .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: Self.height - Self.inset * 2)
+                        .frame(maxWidth: .infinity, minHeight: tall ? CheinHit.minimum : Self.height - Self.inset * 2)
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
@@ -133,9 +149,9 @@ struct L05AlbSegments: View {
                             }
                         }
                         // 44 pt of touch height around the 30 pt segment, without making the track taller.
-                        .padding(.vertical, Self.reach + Self.inset)
+                        .padding(.vertical, reach)
                         .contentShape(Rectangle())
-                        .padding(.vertical, -(Self.reach + Self.inset))
+                        .padding(.vertical, -reach)
                 }
                 .buttonStyle(L05AlbPress(scale: 0.97))
                 .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
@@ -224,6 +240,22 @@ struct L05AlbTone: View {
             L05Tone.color(tone).saturation(0.62)
             CheinColor.primaryText.opacity(0.22)
         }
+    }
+}
+
+/// The words on the back of a coin: the coin keeps its size, so at the largest text they get smaller instead of running
+/// over its edge.
+struct L05AlbCoinText: View {
+    let text: String
+    var lines: Int = 1
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.body, weight: .heavy))
+            .foregroundStyle(CheinColor.primaryText.opacity(0.8))
+            .multilineTextAlignment(.center)
+            .lineLimit(lines)
+            .minimumScaleFactor(0.3)
     }
 }
 

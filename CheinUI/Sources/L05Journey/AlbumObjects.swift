@@ -223,6 +223,8 @@ struct ObjectCardsPage: View {
         case "loading":
             ScrollView { L05AlbSkeletonCards() }
                 .scrollDisabled(true)
+                .accessibilityElement()
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载藏品", en: "Loading collectibles").text(lang)))
         case "empty", "filtered-empty":
             ScrollView {
                 ZStack(alignment: .top) {
@@ -359,12 +361,13 @@ private struct L05AlbCategorySheet: View {
     let current: String
     var pick: (String) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 L05AlbSheetTitle(copy: CheinCopy(zh: "分类", en: "Category"))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: CheinRadius.xs) {
                     ForEach(L05Objects.categories) { category in
                         tile(category)
                     }
@@ -408,6 +411,13 @@ struct ObjectDetailSheet: View {
 
     private var coin: CGFloat { CheinSpace.rowHeight * 3 - 6 }
 
+    /// What VoiceOver says of the coin: the side that shows, and the place written on the back.
+    private var side: CheinCopy {
+        guard Int((angle / 180).rounded()) % 2 != 0 else { return CheinCopy(zh: "正面", en: "Front") }
+        guard !object.place.zh.isEmpty else { return CheinCopy(zh: "背面", en: "Back") }
+        return CheinCopy(zh: "背面，\(object.place.zh)", en: "Back, \(object.place.en)")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             L05SheetHeader(title: object.title)
@@ -423,6 +433,7 @@ struct ObjectDetailSheet: View {
                     .contentShape(Circle())
                 }
                 .accessibilityLabel(Text(object.title.text(lang)))
+                .accessibilityValue(Text(side.text(lang)))
                 .accessibilityHint(Text(CheinCopy(zh: "点一下翻面", en: "Tap to flip").text(lang)))
                 L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary, align: .center)
             }
@@ -432,6 +443,7 @@ struct ObjectDetailSheet: View {
                 L05HitButton(action: rename) {
                     row(symbol: "pencil", tone: CheinPaper.leadWell, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
                 }
+                .accessibilityHint(Text(CheinCopy(zh: "改名", en: "Rename").text(lang)))
                 divider
                 row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
             }
@@ -481,7 +493,7 @@ struct ObjectDetailSheet: View {
     private var reverse: some View {
         ZStack {
             L05AlbSilver()
-            L05Text(copy: object.place, style: .body, weight: .heavy, color: CheinColor.primaryText.opacity(0.8), align: .center)
+            L05AlbCoinText(text: object.place.text(lang), lines: 4)
                 .padding(CheinSpace.side)
         }
         .clipShape(Circle())

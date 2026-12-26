@@ -194,7 +194,8 @@ private struct L05AlbBadgeWall: View {
                 .padding(.top, CheinRadius.xs + 2)
                 .padding(.bottom, CheinRadius.xs / 2)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: columnGap, alignment: .top), count: 2), spacing: CheinRadius.xs / 2) {
+            // One badge a row at the accessibility sizes: in half the width its name breaks inside the words.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: columnGap, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CheinRadius.xs / 2) {
                 ForEach(items, id: \.offset) { entry in
                     cell(entry.element, index: entry.offset)
                 }
@@ -269,7 +270,8 @@ private struct L05AlbBadgeWall: View {
             }
             .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))
             .accessibilityLabel(Text(item.name.text(lang)))
-            .accessibilityHint(Text((item.locked ? item.condition : item.meta).text(lang)))
+            .accessibilityValue(Text((item.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : item.meta).text(lang)))
+            .accessibilityHint(Text(item.locked ? item.condition.text(lang) : ""))
             Text(item.name.text(lang))
                 .font(.cheinSerif(16, relativeTo: .callout))
                 .foregroundStyle(item.locked ? CheinColor.textSecondary : CheinColor.textPrimary)
@@ -664,13 +666,9 @@ private struct L05AlbMedalStage: View {
         ZStack {
             L05AlbSilver()
             VStack(spacing: 0) {
-                Text("CHEIN")
-                Text(badge.meta.text(lang))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                L05AlbCoinText(text: "CHEIN")
+                L05AlbCoinText(text: badge.meta.text(lang))
             }
-            .font(.chein(.body, weight: .heavy))
-            .foregroundStyle(CheinColor.primaryText.opacity(0.8))
             .padding(CheinSpace.side)
         }
         .clipShape(Circle())
