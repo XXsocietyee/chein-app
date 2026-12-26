@@ -1203,33 +1203,33 @@ private struct PrivacyLocationSheet: View {
                         ) {
                             closePresence()
                         }
-                }
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("漫游定位", "Roam location")))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(C("撤回后停止记录轨迹", "Withdrawing stops recording your track")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                sheetButton(
-                    roamError ? C("重试撤回漫游定位同意", "Retry withdrawing roam location consent") : C("撤回漫游定位同意", "Withdraw roam location consent"),
-                    id: "roam"
-                ) {
-                    withdrawRoam()
-                }
-                if roamError {
-                    AccountBanner(
-                        tone: .failure,
-                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
-                        actionTitle: C("重试", "Retry"),
-                        busy: busy == "roam-retry"
+                    }
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        Text(hub.text(C("漫游定位", "Roam location")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(hub.text(C("撤回后停止记录轨迹", "Withdrawing stops recording your track")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    sheetButton(
+                        roamError ? C("重试撤回漫游定位同意", "Retry withdrawing roam location consent") : C("撤回漫游定位同意", "Withdraw roam location consent"),
+                        id: "roam"
                     ) {
                         withdrawRoam()
                     }
-                }
+                    if roamError {
+                        AccountBanner(
+                            tone: .failure,
+                            text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
+                            actionTitle: C("重试", "Retry"),
+                            busy: busy == "roam-retry"
+                        ) {
+                            withdrawRoam()
+                        }
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
