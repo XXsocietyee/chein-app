@@ -55,7 +55,8 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
 
 ### F10 (P2, ui-3 posts): a refused post loses the server's reason; a second 发布 of an edited post fails until the editor is reopened
 
-* Tap path: 帖文 tab → 新建帖文 (`post-compose`, native `PostComposeSheet`) → 发布; or a post of your own → 编辑 → 发布.
+* Tap path: 帖文 tab → 发帖 (`L01Frame/L01PostFeed.swift:240`, `:349` open `post-compose`, native `PostComposeSheet`) → 发布;
+  for the edit case, the editor opened with `edit=<post id>` (`PostComposeSheet.swift:774`, entry not traced).
 * App: `Core/SquareWorkspaceService.swift:34` throws `SquareWorkspaceFailure.rejected(code)` for a body code ≠ 200 and
   drops `msg`. `App/CheinDataL06MessagesLive.swift:287` (`confirmPost`) and `:259` (`preparePost`) turn it into
   `.failed(message: "")`, so the page shows only 发布失败 · 重试. Before sending, `SquareWorkspaceCoordinator.confirm`
@@ -163,23 +164,24 @@ The first report counted 29 sites; the list held 25 keys (32 catch sites). All a
 
 ## 3 and 4. The writes under 'Not checked'
 
-For each: lockout after a refusal / server reason shown / typed text kept / stored twice.
+For each: lockout after a refusal / server reason shown / typed text kept / stored twice. Rows marked ok are not
+findings, so an untraced entry path does not change a severity.
 
 | Area | Write (owner) | Tap path | Result |
 |---|---|---|---|
-| publishing | `api/activity/publish` (`PublishModesService.publishActivity`, `Core/PublishModesService.swift:347-385`) | 主页 → 我的项目 → 发布活动 (`publish-activity`) | ok: a body refusal → `.rejected(msg)` → `.failed(message:)` (`App/CheinDataL18PublishLive.swift:243-244`). No lock; the open `requestId` is reused, which is safe because `AuthorWriteReceiptService.java:36-58` rolls the receipt row back for a refusal. Not stored twice. |
-| theme editor | topic save / send (`CheinDataL18TopicSendLive`, `ProjectEditCoordinator.apply`, `Core/ProjectEditCoordinator.swift:508-514`) | 主页 → 我的项目 → 发布主题 (`publish-topic`) | ok: `.rejected` clears the pending lock and the page shows `rejectionMessage` (`App/CheinDataL18TopicSendLive.swift:272`, `:369`). `L18PublishLive.l18SubmitTopic` (which shows only the local key) has no caller. |
-| theme editor | template save / publish (`L18TemplateSaver.run`, `App/CheinDataL18PublishLive.swift:1621-1656`) | 模板 tab → 新模板 (`template-editor`) | ok: `.refused(message)` → `.rejected(message:)`, the form stays. |
-| check-in | `api/city/nodes/{id}/complete` (`RoamPOIActionModel.checkIn`, `App/RoamPOIActions.swift:124-220`) | 漫游 tab → a place → 打卡 | ok: `RoamService.swift:99-101` → `.rejected(msg)` shown; the pending journal is cleared for the backend's pre-write refusals (`PlayRoamRound2Models.swift:265-270`, `:329-334`), and that list matches every `return error(...)` before the write in `ApiCityNodeController.java:196-248`. The later thrown errors (`:270-281`, photo/medal save) stay unknown with 再次核验, which is right for a write that may have run. |
+| publishing | `api/activity/publish` (`PublishModesService.publishActivity`, `Core/PublishModesService.swift:347-385`) | native page `publish-activity` (entry from the tab bar not traced) | ok: a body refusal → `.rejected(msg)` → `.failed(message:)` (`App/CheinDataL18PublishLive.swift:243-244`). No lock; the open `requestId` is reused, which is safe because `AuthorWriteReceiptService.java:36-58` rolls the receipt row back for a refusal. Not stored twice. |
+| theme editor | topic save / send (`CheinDataL18TopicSendLive`, `ProjectEditCoordinator.apply`, `Core/ProjectEditCoordinator.swift:508-514`) | native page `publish-topic` (entry not traced) | ok: `.rejected` clears the pending lock and the page shows `rejectionMessage` (`App/CheinDataL18TopicSendLive.swift:272`, `:369`). `L18PublishLive.l18SubmitTopic` (which shows only the local key) has no caller. |
+| theme editor | template save / publish (`L18TemplateSaver.run`, `App/CheinDataL18PublishLive.swift:1621-1656`) | 我的模板 (`L17Topics/MyTemplates.swift:550`, `:566`) → native `template-editor` | ok: `.refused(message)` → `.rejected(message:)`, the form stays. |
+| check-in | `api/city/nodes/{id}/complete` (`RoamPOIActionModel.checkIn`, `App/RoamPOIActions.swift:124-220`) | 漫游 tab → a place (native place detail, `App/CheinDataL03PlaceDetailPartsLive.swift:165`) → 打卡 | ok: `RoamService.swift:99-101` → `.rejected(msg)` shown; the pending journal is cleared for the backend's pre-write refusals (`PlayRoamRound2Models.swift:265-270`, `:329-334`), and that list matches every `return error(...)` before the write in `ApiCityNodeController.java:196-248`. The later thrown errors (`:270-281`, photo/medal save) stay unknown with 再次核验, which is right for a write that may have run. |
 | check-in | `roam/territory/checkin` | — | skipped: Monopoly. |
 | check-in | `im/channel/checkin` (`App/BeGapImDesk.swift`) | none found | old screen, not read further. |
 | scans | `registration/scan_qr_code*` | — | staff and merchant desks (merchant switched off); the player pass actions `scan_qr_code_chapter/station` have no native caller. |
-| settings | governance appeal (`App/CheinDataL15SettingsLive.swift:659-680`) | 主页 → 设置 → 违规记录 → 申诉 | ok (the server text is shown in Chinese only; covered by `test_mine_b_post_governance_refusal_msg`). |
-| settings | marketing consent (`settingsSetMarketing`, `Core/AccountComplianceService.swift:327-355`) | 主页 → 设置 → 营销信息 (`marketing`) | suspicion, see below. |
-| club management | native club office writes (`App/CheinDataL09ClubOffice*Live.swift` → `ClubGovernanceCoordinator`) | 俱乐部 tab → 我的俱乐部 → 管理 | ok: `ClubGovernanceService.transactionalRefusal` (`Core/ClubGovernanceService.swift:202-211`) separates a Chinese refusal sentence from `INTERNAL_ERROR` / `UPSTREAM_UNAVAILABLE`; 4xx and 409 are refusals (`:221-227`). |
+| settings | governance appeal (`App/CheinDataL15SettingsLive.swift:659-680`) | native `settings` → governance records → 申诉 (entry not traced) | ok (the server text is shown in Chinese only; covered by `test_mine_b_post_governance_refusal_msg`). |
+| settings | marketing consent (`settingsSetMarketing`, `Core/AccountComplianceService.swift:327-355`) | native `marketing` (entry not traced) | suspicion, see below. |
+| club management | native club office writes (`App/CheinDataL09ClubOffice*Live.swift` → `ClubGovernanceCoordinator`) | native L09 club office pages (entry not traced) | ok: `ClubGovernanceService.transactionalRefusal` (`Core/ClubGovernanceService.swift:202-211`) separates a Chinese refusal sentence from `INTERNAL_ERROR` / `UPSTREAM_UNAVAILABLE`; 4xx and 409 are refusals (`:221-227`). |
 | owner refunds | `registration/cancel-by-owner` | old screen | **F6**. |
 | team meeting | `TeamMeetingFlow` | none | dormant in the app (ALLOW above). |
-| external games | submit / resubmit / cancel (`Core/ExternalGameReviewClient.swift:260-306`, `:465-472`) | 主页 → 我的项目 → 外部游戏 | ok: HTTP 200 with any body code is a definite answer → `.refused(msg)`, and the saved request and archive are removed. |
+| external games | submit / resubmit / cancel (`Core/ExternalGameReviewClient.swift:260-306`, `:465-472`) | native import (`L18Publish/U3GameImportModel.swift:12` names `ExternalGameReviewModel.submit`; path not traced) | ok: HTTP 200 with any body code is a definite answer → `.refused(msg)`, and the saved request and archive are removed. |
 | sign-up waitlist | F3 | same sheet as F1 | not re-checked here. |
 
 ## 5. The two suspicions of the first report
