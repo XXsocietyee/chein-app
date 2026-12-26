@@ -71,6 +71,35 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(JourneySeatsLivePage.note(L05SeatsContent()) == nil)
 }
 
+@MainActor @Test func aRefusalDoesNotStopTheNextInvitation() {
+    func asks(_ edit: (inout L05SeatsContent) -> Void) -> Bool {
+        guard case .ready(let content) = lobby(edit) else { return false }
+        return JourneySeatsLivePage.asksForLink(content)
+    }
+    #expect(asks { _ in })
+    // 撤销失败 or 邀请失败 on the page: + asks again.
+    #expect(asks { $0.actionError = "撤销失败" })
+    // A held link is shared, an unclear invitation only looked up (查询结果).
+    #expect(!asks { $0.hasInviteLink = true })
+    #expect(!asks { $0.unconfirmed = true })
+}
+
+@MainActor @Test func theInviteSheetNeverWaitsForNothing() {
+    typealias Page = JourneySeatsLivePage
+    // The friend took the seat: the link is used and no new one was asked for.
+    #expect(Page.closesInvite(lobby()))
+    #expect(Page.closesInvite(.signedOut))
+    #expect(Page.closesInvite(.denied(nil)))
+    #expect(Page.closesInvite(.missing))
+    // A link on its way or held, a line to read, a read that failed: the sheet stays.
+    #expect(!Page.closesInvite(lobby { $0.writing = true }))
+    #expect(!Page.closesInvite(lobby { $0.hasInviteLink = true }))
+    #expect(!Page.closesInvite(lobby { $0.unconfirmed = true }))
+    #expect(!Page.closesInvite(lobby { $0.actionError = "邀请失败" }))
+    #expect(!Page.closesInvite(.failed))
+    #expect(!Page.closesInvite(.loading))
+}
+
 @MainActor @Test func aFailedRefreshKeepsTheLobby() {
     #expect(JourneySeatsLivePage.keepsContent(.failed))
     // A read on its way keeps it too (the next pull after a failed one).
@@ -143,6 +172,9 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(L05SeatTransferForm.phone("13800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("+86 138-0000-1111") == "13800001111")
     #expect(L05SeatTransferForm.phone("0086 13800001111") == "13800001111")
+    // What the field leaves of a pasted number: digits only, up to 0086 and eleven more.
+    #expect(L05SeatTransferForm.phone("8613800001111") == "13800001111")
+    #expect(L05SeatTransferForm.phone("008613800001111") == "13800001111")
     #expect(L05SeatTransferForm.phone("12800001111") == nil)
     #expect(L05SeatTransferForm.phone("1380000111") == nil)
     #expect(L05SeatTransferForm.nameOK("小北"))

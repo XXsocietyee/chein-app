@@ -132,7 +132,16 @@ class JourneySettleLiveTests(unittest.TestCase):
         # The story card always has its line.
         self.assertIn('L05Text(copy: Self.storyText(content)', page)
 
-    def test_pull_to_refresh_only_on_the_board(self):
+    def test_an_unfinished_run_is_read_again(self):
+        page = code(PAGE)
+        self.assertIn('L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() }', page)
+        back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
+        self.assertIn('if live == .notFinished { reload() }', back)
+        # Never a second read beside one on its way.
+        pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('if run.l05Live == .notFinished { run.l05Load() }', pull)
+
+    def test_pull_to_refresh_only_on_the_board_and_an_unfinished_run(self):
         page = code(PAGE)
         self.assertEqual(page.count('.refreshable'), 1)
         self.assertIn('L05SettleRankRefresh(on: step == .rank)', page)
@@ -145,6 +154,18 @@ class JourneySettleLiveTests(unittest.TestCase):
         states = set(read('CheinUI/Sources/L05Journey/host-states.txt').split())
         for state in ('live', 'live-rank', 'live-share', 'live-rate-failed', 'live-signed-out'):
             self.assertIn('journey-settle@' + state, states)
+
+    def test_a_refused_photo_access_names_settings(self):
+        page = code(PAGE)
+        self.assertIn(': CheinPhotoSave.denied', page)
+        self.assertNotIn('保存失败，请重试', page)
+
+    def test_largest_text_stays_in_the_tabs_and_the_story_card(self):
+        kit = code('CheinUI/Sources/L05Journey/ReportSettleKit.swift')
+        tabs = kit.split('struct L05RptTabs: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)', tabs)
+        story = code(PAGE).split('private var storyTicket: some View {', 1)[1]
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.accessibility1)', story)
 
     def test_the_stub_row_has_a_tile_without_a_cover(self):
         page = read(PAGE)

@@ -17,9 +17,12 @@ struct JourneySettleLivePage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
     @State private var run: (any L05SettleRun)?
     @State private var openedEpoch: Int?
+    /// The app went to the background with this page open.
+    @State private var left = false
     @State private var step: Step = .normal
     @State private var thanksShown = false
     @State private var covers: [L05Cover] = []
@@ -89,6 +92,10 @@ struct JourneySettleLivePage: View {
     }
 
     private var rank: L05SettleRank { run?.l05Rank ?? L05SettleRank() }
+    /// A run without a board to read (an event link that names no route, no team) has no way in to 排行榜: the board could
+    /// only say 榜单还没有人, which the server never answered.
+    private var hasBoard: Bool { Self.hasBoard(rank) }
+    static func hasBoard(_ rank: L05SettleRank) -> Bool { !rank.tabs.isEmpty }
     private var rate: L05SettleRate { run?.l05Rate ?? .idle }
     private var signInShown: Bool { run?.l05SignInShown ?? false }
 
@@ -104,6 +111,7 @@ struct JourneySettleLivePage: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { cta(content) }
             } else {
                 ScrollView { blockedBody }
+                    .modifier(L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() })
             }
         }
         .overlay {
@@ -137,6 +145,14 @@ struct JourneySettleLivePage: View {
             if was && !now {
                 closeShare()
                 run?.l05Load()
+            }
+        }
+        // 这一局还没结束: back from another app the result may be ready. (iOS comes back by way of `.inactive`.)
+        .onChange(of: scenePhase) { _, now in
+            if now == .background { left = true }
+            if now == .active && left {
+                left = false
+                if live == .notFinished { reload() }
             }
         }
         .onChange(of: rate) { was, now in
@@ -181,6 +197,21 @@ struct JourneySettleLivePage: View {
         } else if let ask {
             run = provider.l05OpenSettle(ask)
             run?.l05Load()
+        }
+    }
+
+    /// 这一局还没结束 can be pulled to read again; the pull stays while that read is on its way.
+    static func waitsForResult(_ live: L05SettleLive) -> Bool {
+        live == .notFinished || live == .loading
+    }
+
+    /// Pull to refresh while the run is not finished: one read, ending with its answer (at most 15 s).
+    private func refreshResult() async {
+        guard let run else { return }
+        if run.l05Live == .notFinished { run.l05Load() }
+        for _ in 0..<150 {
+            guard run.l05Live == .loading, !Task.isCancelled else { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -295,7 +326,8 @@ struct JourneySettleLivePage: View {
             items.append(L05RptStatItem(value: nodes, label: CheinCopy(zh: "节点", en: "Stops")))
         }
         if let place = content.rank, place > 0 {
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
+            let open: (() -> Void)? = hasBoard ? { go(.rank) } : nil
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level"), action: open))
         }
         return items
     }
@@ -346,12 +378,14 @@ struct JourneySettleLivePage: View {
                     L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Souvenir stub"),
                                    subtitle: CheinCopy(zh: "保存或分享", en: "Save or share")) { go(.share) }
                 }
-                L05RptPaperRow(
-                    lead: .icon("medal"),
-                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: JourneyReportLiveMapping.rank(content.rank),
-                    divider: true
-                ) { go(.rank) }
+                if hasBoard {
+                    L05RptPaperRow(
+                        lead: .icon("medal"),
+                        title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                        value: JourneyReportLiveMapping.rank(content.rank),
+                        divider: true
+                    ) { go(.rank) }
+                }
                 // What the old screen showed and the approved page has no cell for: plain rows of the same list.
                 if content.assistedCount > 0 {
                     L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Assisted"),
@@ -720,7 +754,8 @@ struct JourneySettleLivePage: View {
                 let saved = await CheinPhotoSave.save(ticket(content))
                 saving = false
                 if saved { successes += 1 } else { warnings += 1 }
-                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+                // Refused access to Photos never gets better by trying again: the kit's line names Settings.
+                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinPhotoSave.denied
             }
         } label: {
             HStack(spacing: CheinRadius.xs) {
@@ -836,7 +871,8 @@ struct JourneySettleLivePage: View {
     }
 }
 
-/// Pull to refresh on the board step only (its list comes from the server and changes); the board stays on screen.
+/// Pull to refresh only where the server's answer changes: the board step (the board stays on screen) and a run that is
+/// not finished yet.
 private struct L05SettleRankRefresh: ViewModifier {
     let on: Bool
     let refresh: () async -> Void
@@ -949,6 +985,8 @@ struct L05SettleTicket: View {
             }
             // Without a place the title stands there, so the saved or shared picture is never an empty card.
             L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
+                // The card is a picture of a fixed size: above this a longer route name ran out of it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
                 .padding(CheinSpace.side)
         }
@@ -1071,7 +1109,7 @@ struct L05SettleRankBoard: View {
     @ViewBuilder
     private func everyone(_ entries: [L05SettleRankEntry]) -> some View {
         let top = Self.podium(entries)
-        let rest = top == nil ? entries : entries.filter { ![1, 2, 3].contains($0.place ?? 0) }
+        let rest = Self.below(entries)
         let me = entries.first(where: \.mine)
         VStack(spacing: 0) {
             if let top {
@@ -1098,6 +1136,13 @@ struct L05SettleRankBoard: View {
               let second = entries.first(where: { $0.place == 2 }),
               let third = entries.first(where: { $0.place == 3 }) else { return nil }
         return (first, second, third)
+    }
+
+    /// The rows under the podium: everyone who does not stand on it. A second player on the same place stays in the list.
+    static func below(_ entries: [L05SettleRankEntry]) -> [L05SettleRankEntry] {
+        guard let top = podium(entries) else { return entries }
+        let standing: Set<String> = [top.0.id, top.1.id, top.2.id]
+        return entries.filter { !standing.contains($0.id) }
     }
 
     @ViewBuilder
