@@ -193,7 +193,8 @@ struct L14WithdrawHistory: View {
                     let status = statusLine(item.status)
                     L14Row(
                         lead: .weChat,
-                        title: session.t(L14Copy.toWeChat),
+                        // Live rows do not say where the money went (the server keeps a bank payout), so no 到微信.
+                        title: session.t(session.isLive ? L14Copy.withdraw : L14Copy.toWeChat),
                         sub: L14FundsMoney.day(item.time, lang: session.lang),
                         chevron: false,
                         divider: index > 0,

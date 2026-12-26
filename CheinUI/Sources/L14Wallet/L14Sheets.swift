@@ -202,8 +202,12 @@ struct L14SheetRouter: View {
                 }
                 // The row's own form (`12月8日 14:22` / `Dec 8 14:22`), never the server's raw `createTime`.
                 L14KV(key: session.t(L14Copy.appliedAt), value: L14FundsMoney.day(item.time, lang: session.lang), rule: !session.isLive)
-                L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
-                    session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
+                // Live rows carry only the record's own number, never a 流水号 (the server's `payoutReference` is not
+                // read), so the sample serial row is prototype-only.
+                if !session.isLive {
+                    L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
+                        session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
+                    }
                 }
             }
             // The sample reason is prototype copy; live rows carry no failure reason.

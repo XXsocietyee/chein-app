@@ -24,6 +24,15 @@ class WalletFifteenthGroupTests(unittest.TestCase):
         self.assertIn("(L14Copy.stepOffline, paid)", live)
         self.assertNotIn("(L14Copy.stageReview, true)", live)
 
+    def test_live_withdrawal_names_no_serial_and_no_wechat(self) -> None:
+        sheets = read(WALLET / "L14Sheets.swift")
+        detail = sheets.split("private func withdrawal(_ item: L14Withdrawal) -> some View {", 1)[1].split("\n    }\n", 1)[0]
+        serial = detail.split("L14KV(key: session.t(L14Copy.serial)", 1)[0]
+        self.assertTrue(serial.rstrip().endswith("if !session.isLive {"))
+        funds = read(WALLET / "L14Funds.swift")
+        self.assertIn("title: session.t(session.isLive ? L14Copy.withdraw : L14Copy.toWeChat),", funds)
+        self.assertNotIn("title: session.t(L14Copy.toWeChat),", funds)
+
 
 if __name__ == "__main__":
     unittest.main()
