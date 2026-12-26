@@ -360,9 +360,13 @@ struct HomePage: View {
                 sectionLine([.recommended])
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
-                            stampCard(card)
+                    Group {
+                        if typeSize.isAccessibilitySize {
+                            // Whole titles make cards of different heights. A lazy rail is only as tall as the cards
+                            // it has drawn, so a longer title further on would be cut.
+                            HStack(alignment: .top, spacing: 14) { stampCards }
+                        } else {
+                            LazyHStack(alignment: .top, spacing: 14) { stampCards }
                         }
                     }
                     .padding(.horizontal, L01A1.side)
@@ -403,6 +407,12 @@ struct HomePage: View {
         .padding(.top, 12)
     }
 
+    private var stampCards: some View {
+        ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco, id: \.listID) { card in
+            stampCard(card)
+        }
+    }
+
     private func stampCard(_ card: L01LiveHomeCard) -> some View {
         Button { openCard(card) } label: {
             VStack(alignment: .leading, spacing: 0) {
@@ -416,12 +426,14 @@ struct HomePage: View {
                 Text(card.title)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     .padding(.top, 4)
                 Text(L01A1.meta(card, lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     .padding(.top, 2)
             }
             .frame(width: L01A1.stampWidth, alignment: .leading)
