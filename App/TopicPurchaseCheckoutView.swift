@@ -350,11 +350,17 @@ struct TopicPurchaseFlowHost: View {
             }
         } footer: {
             if checkout.totalKnown {
-                HStack(spacing: 6) {
+                // Largest text: refund rule and party size go one under the other instead of three squeezed columns.
+                let stacked: Bool = typeSize.isAccessibilitySize
+                let parts: AnyLayout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 6))
+                parts {
                     refundLabel
-                    if checkout.refund != nil { Text(verbatim: "·") }
+                    if checkout.refund != nil && !stacked { Text(verbatim: "·").accessibilityHidden(true) }
                     Text("topicPurchase.people \(checkout.people)")
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("topicPurchase.trust")
             }
