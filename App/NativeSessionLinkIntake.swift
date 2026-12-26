@@ -217,6 +217,11 @@ import UIKit
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .door = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+            // links-1226c: without a door code there is nothing to send: 首页, not the door sheet, which stayed empty.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .content(let target) = entry.intent, let request = NativeSessionLinkPage.request(target) {
             session.dismissNativeEntry()
             landing = nil
@@ -502,6 +507,8 @@ enum NativeSessionLinkPage {
         switch intent {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
+        // MP home onLoad: an invitation, or a code that names no door. The inviter was queued on receive.
+        case .door(let door) where DoorParsing.scene(door.scene) == nil: return CheinOpenRequest(page: NotificationTapPage.home)
         case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
         // QA-554: a shop is a member in 1.0, so its code opens the native member page. A code with only the shop's own
         // number names no member; the entry sheet says it can't be opened. The shop opens on 关于, as in the

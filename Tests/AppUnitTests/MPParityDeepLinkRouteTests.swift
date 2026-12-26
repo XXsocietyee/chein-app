@@ -934,6 +934,22 @@ import XCTest
         XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
     }
 
+    /// links-1226c: the card of 邀请好友 (`pages/index/index?inviter=`, MP myinvite.js) opens 首页 at once, signed in or
+    /// not; a door code keeps the door sheet, which records the scan. Made-up ids.
+    func testAnInvitationCardOpensHome() throws {
+        for query in [["inviter": "41"], ["id": "41"]] {
+            let door = try XCTUnwrap(NativeNavigationContract.homeReferral(query))
+            let request = NativeSessionLinkPage.request(NativeEntryIntent.door(door))
+            XCTAssertEqual(request?.page, "home")
+            XCTAssertEqual(request?.params, [:])
+            XCTAssertEqual(NativeSessionLinkWait.step(.door(door), restored: false, signedIn: false), .open)
+        }
+        XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: "x", inviter: nil)))?.page, "home")
+        let code = String(repeating: "a", count: 32)
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: code, inviter: nil))))
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.door(DoorIntent(scene: code, inviter: "41"))))
+    }
+
     /// links-1226c: the general post card (MP square-share.js) names the 帖文 tab of 发现, the other tab is 俱乐部.
     func testTheDiscoverLinkOpensTheTabItNames() {
         let path = "pages/talent/list/index"
