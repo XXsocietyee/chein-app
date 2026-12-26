@@ -776,13 +776,15 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("nativeR2.city.navigate.state")
                 if model.state != .copied {
                     Button { model.copySelectedAddress() } label: {
-                        Text("platform.map.copy").frame(minHeight: 44).contentShape(Rectangle())
+                        Text("platform.map.copy")
+                            .foregroundStyle(look != nil ? surface.link : surface.accent)
+                            .frame(minHeight: 44).contentShape(Rectangle())
                     }
                         .accessibilityIdentifier("nativeR2.city.navigate.copy")
                 }
             }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .confirmationDialog(PlatformMapApp.reviewTitle(model?.apps ?? []), isPresented: $review, titleVisibility: .visible) {
             if let model {
                 ForEach(model.apps, id: \.self) { app in
