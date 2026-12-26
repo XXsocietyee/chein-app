@@ -427,6 +427,21 @@ final class ProjectEditTests: XCTestCase {
             XCTAssertFalse(String(describing: ticket).contains("ticket-index"))
         }
     }
+    /// QA-594: a changed ticket goes back under its server id; a copy sent as a new topic carries none.
+    func testAStoredTicketKeepsItsServerIDWhenItsPriceChanges() throws {
+        var draft = ProjectEditSyntheticFixtures.draft(product: .city)
+        draft.tickets[0].localMetadata["id"] = .number(501)
+        draft.tickets[0].price = "60"
+        func ticket(_ topicID: Int?) throws -> [String: ProjectEditJSON] {
+            let payload = try ProjectEditContract.payload(draft, topicID: topicID, scope: .full, baseline: nil, intent: .ordinary)
+            return try XCTUnwrap(payload["tickets"]?.array?.first?.object)
+        }
+        XCTAssertEqual(try ticket(71)["id"], .number(501))
+        XCTAssertEqual(try ticket(71)["price"], .number(60))
+        XCTAssertNil(try ticket(nil)["id"])
+        draft.tickets[0].localMetadata["id"] = nil
+        XCTAssertNil(try ticket(71)["id"])
+    }
     @MainActor func testUnchangedFreshlyDecodedPreflightAllowsReviewedEdit() async throws {
         let service = ProjectTicketDecodingService(data: projectTicketIdentityFixture())
         let initial = try ProjectEditContract.decodeEditDetail(service.data, expectedTopicID: 71, owner: .personal)
