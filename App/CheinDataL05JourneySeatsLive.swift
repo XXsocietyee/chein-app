@@ -68,6 +68,9 @@ import L05Journey
 /// `model.writing` (`@Observable`), so the page redraws whenever the model changes.
 @MainActor final class L05SeatsLobbyLive: L05SeatsLobby {
     private let model: PlayerJourneySeatsModel
+    /// The seat whose hand-over got no clear answer. A read since then may show it as given away: 查询结果 must still
+    /// ask the server, not answer 转赠失败 by itself.
+    private var unclearSeat: Int?
 
     init(model: PlayerJourneySeatsModel) {
         self.model = model
@@ -104,11 +107,18 @@ import L05Journey
     }
 
     func l05Transfer(seat: Int, name: String, phone: String) async -> L05SeatTransferResult {
-        guard let transfer = model.transferSeat, model.phase.l05Content?.transferable.contains(seat) == true else { return .failed(nil) }
+        guard let transfer = model.transferSeat,
+              unclearSeat == seat || model.phase.l05Content?.transferable.contains(seat) == true else { return .failed(nil) }
         switch await transfer(seat, name, phone) {
-        case .sent: return .sent
-        case .unconfirmed: return .unconfirmed
-        case .failed(let message): return .failed(message)
+        case .sent:
+            unclearSeat = nil
+            return .sent
+        case .unconfirmed:
+            unclearSeat = seat
+            return .unconfirmed
+        case .failed(let message):
+            unclearSeat = nil
+            return .failed(message)
         }
     }
 
