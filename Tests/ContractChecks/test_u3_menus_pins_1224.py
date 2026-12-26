@@ -228,9 +228,14 @@ class ShareInOneStep(unittest.TestCase):
         self.assertIn('session.present(.share(shareLine(game.title), link: shareLink))', game)
         self.assertNotIn('session.present(.share(shareLine(game.title)))', game)
         theme = block(templates, 'struct L17TopicTemplateDetail: View {')
-        self.assertIn('hasTrailing: CheinData.samplesAllowed', theme)
-        self.assertIn('if CheinData.samplesAllowed {\n                L17IconButton(name: "ellipsis"', theme)
-        self.assertIn('if CheinData.samplesAllowed {\n                    L17TplDockShare(label: L17Copy("分享主题模板"', theme)
+        # 14th group: the theme template now has its own link (`pages/templatedetail/topic-detail/index?id=`, the
+        # form of Core's `PublicContentShareLink.topicTemplate(id:)`); without it, still no ⋯ and no dock share.
+        self.assertIn('private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }', theme)
+        self.assertIn('hasTrailing: showsShare', theme)
+        self.assertIn('if showsShare {\n                L17IconButton(name: "ellipsis"', theme)
+        self.assertIn('if showsShare {\n                    L17TplDockShare(label: L17Copy("分享主题模板"', theme)
+        self.assertIn('share: CheinData.samplesAllowed ? nil : L17Share(text: shareLine, link: shareLink)', theme)
+        self.assertNotIn('session.present(.share(shareLine))', theme)
         info = code('L17Topics/Info.swift')
         self.assertIn('guard provider != nil, let path = Self.sharePath(docID: session.docID) else { return nil }', info)
         path = block(info, 'nonisolated static func sharePath(docID: String) -> String? {')
