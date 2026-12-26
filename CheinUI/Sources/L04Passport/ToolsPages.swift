@@ -769,6 +769,11 @@ struct GoalsPage: View {
         return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
+    /// 以原操作重试 stays while a request waits for its answer, also with a goal open.
+    private var asksAgain: Bool {
+        mode == "pending" || (mode == "detail" && liveData?.l04GoalPending == true)
+    }
+
     /// What stands open over the list: the form, or one goal.
     private var opened: String {
         switch mode {
@@ -798,7 +803,7 @@ struct GoalsPage: View {
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
-                if mode == "pending" {
+                if asksAgain {
                     L04SpinButton(title: L04Copy.retryOriginal, loading: retrying) {
                         if let data = liveData {
                             guard retrying == false else { return }
@@ -927,7 +932,7 @@ struct GoalsPage: View {
                 .l04Wrap()
             let buttons = L04Pair.layout(typeSize, spacing: CheinRadius.s)
             buttons {
-                L04Hit(haptic: .selection) { mode = "normal" } label: {
+                L04Hit(haptic: .selection) { mode = liveData?.l04GoalPending == true ? "pending" : "normal" } label: {
                     L04AnnPill(title: L04Copy.collapse.text(lang))
                 }
                 if selectedCancellable {

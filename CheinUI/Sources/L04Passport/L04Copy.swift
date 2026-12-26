@@ -402,7 +402,7 @@ enum L04Copy {
     static let newGoal = c("定一个新目标", "Set a new goal")
     static let collapse = c("收起", "Collapse")
     static let cancelGoalTitle = c("取消此目标？", "Cancel this goal?")
-    static let cancelGoalBody = c("已有进度不会删除", "Existing progress won't be deleted")
+    static let cancelGoalBody = c("取消后不能恢复，已有进度保留", "This can't be undone. Your progress is kept")
     static let cancelGoal = c("取消目标", "Cancel goal")
     static let goalCancelled = c("目标已取消，已有进度保留", "Goal canceled. Progress is kept")
     static let notNow = c("再想想", "Not now")

@@ -86,6 +86,12 @@ class ParityTests(unittest.TestCase):
         data = code(L04 + 'L04PassportData.swift')
         self.assertIn('merged.nextBeforeID == nil, merged.weeks.isEmpty', data)
 
+    def test_goal_retry_stays_and_cancel_says_it_is_final(self):
+        tools = code(L04 + 'ToolsPages.swift')
+        self.assertIn('if asksAgain {', tools)
+        self.assertIn('mode = liveData?.l04GoalPending == true ? "pending" : "normal"', tools)
+        self.assertIn('取消后不能恢复', code(L04 + 'L04Copy.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
