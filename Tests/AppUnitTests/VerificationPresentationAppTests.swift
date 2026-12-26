@@ -85,6 +85,29 @@ import L13Orders
         XCTAssertEqual(model.phase, .failed)
         guard case .alreadyUsed = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .alreadyUsed") }
     }
+    // u3 all-in orders 12-26: a cancel / refund that was sent and got no answer is unknown, never 网络异常.
+    func testOrderWriteSentWithoutAnswerIsUnanswered() {
+        let id = UUID()
+        XCTAssertTrue(L13OrdersLive.unanswered(.submitted(localAttemptID: id)))
+        XCTAssertTrue(L13OrdersLive.unanswered(.outcomeUnknown(localAttemptID: id)))
+        XCTAssertFalse(L13OrdersLive.unanswered(.acknowledged(localAttemptID: id)))
+        // Nothing recorded (a preflight failure removed the reservation): the refusal stays a refusal.
+        XCTAssertFalse(L13OrdersLive.unanswered(nil))
+    }
+    // u3 all-in orders 12-26: a refusal keeps the server's sentence only on a Chinese page and only as a sentence.
+    func testOrderRefusalKeepsOnlyAChineseSentence() {
+        XCTAssertEqual(L13LiveText.reason("活动已开始，无法退款", chinese: true), "活动已开始，无法退款")
+        XCTAssertNil(L13LiveText.reason("活动已开始，无法退款", chinese: false))
+        XCTAssertNil(L13LiveText.reason("Refund not allowed", chinese: true))
+        XCTAssertNil(L13LiveText.reason("系统error，请稍后", chinese: true))
+        XCTAssertNil(L13LiveText.reason("退款失败 NullPointerException", chinese: true))
+        XCTAssertNil(L13LiveText.reason(String(repeating: "退", count: 81), chinese: true))
+        XCTAssertNil(L13LiveText.reason(nil, chinese: true))
+        guard case .refused(let message) = L13LiveText.result(.ineligible, server: "java.lang.IllegalStateException") else {
+            return XCTFail("expected .refused")
+        }
+        XCTAssertNotEqual(message, "java.lang.IllegalStateException")
+    }
     private func entryCodeModel(_ wire: EntryCodeWire) throws -> VerificationCodeCoordinator {
         let base = try XCTUnwrap(URL(string: "https://example.test/entry-code/"))
         let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "PLAYER",

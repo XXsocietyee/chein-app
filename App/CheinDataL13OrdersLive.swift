@@ -101,13 +101,29 @@ final class L13OrdersLive: L13OrdersData {
             return L13LiveText.result(coordinator.issue ?? .ineligible, server: coordinator.serverMessage)
         }
         await coordinator.confirm(reviewID: review.id)
-        if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        if let issue = coordinator.issue {
+            // Sent, and no answer came (timeout, lost connection, 5xx after the reservation): the coordinator keeps
+            // the attempt unknown and the order locked, so the page says 结果未知, never 网络异常 / not submitted.
+            if Self.unanswered(coordinator.attempt(orderID: number)) { return .unknown }
+            return L13LiveText.result(issue, server: coordinator.serverMessage)
+        }
         guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
         switch attempt {
         case .responseReceived, .acknowledged:
             return .done
         case .submitted, .outcomeUnknown, .paymentObserved:
             return .unknown
+        }
+    }
+
+    /// A request that left the phone without an answer read back.
+    static func unanswered(_ attempt: OrderLifecycleAttemptState?) -> Bool {
+        guard let attempt else { return false }
+        switch attempt {
+        case .submitted, .outcomeUnknown:
+            return true
+        case .responseReceived, .acknowledged, .paymentObserved:
+            return false
         }
     }
 
@@ -598,7 +614,7 @@ enum L13LiveMap {
 
 /// Short player-facing failure lines (zh first, as the old screens).
 enum L13LiveText {
-    private static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? true }
+    static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? true }
     private static func pick(_ zh: String, _ en: String) -> String { chinese ? zh : en }
 
     static var unavailable: String { pick("暂时无法读取，请稍后重试", "Couldn't load. Try again later") }
@@ -609,12 +625,21 @@ enum L13LiveText {
         return unavailable
     }
 
+    /// The server's own refusal sentence, kept only on a Chinese page and only when it reads as a sentence for people
+    /// (`PlayerSafeMessage`, at most 80 characters, no error words). English pages and anything else get our line.
+    static func reason(_ server: String?, chinese: Bool = L13LiveText.chinese) -> String? {
+        guard chinese, let text = PlayerSafeMessage.display(server), text.count <= 80 else { return nil }
+        let lowered = text.lowercased()
+        if lowered.contains("exception") || lowered.contains("error") { return nil }
+        return text
+    }
+
     static func result(_ issue: OrderLifecycleCoordinatorIssue, server: String?) -> L13WriteResult {
         switch issue {
         case .login:
             return .needsSignIn
         case .ineligible:
-            return .refused(message: server ?? pick("当前订单状态不支持此操作", "This order can't do that right now"))
+            return .refused(message: reason(server) ?? pick("当前订单状态不支持此操作", "This order can't do that right now"))
         case .alreadyAttempted:
             return .unknown
         case .dispatchDisabled, .notConfigured:
@@ -622,7 +647,7 @@ enum L13LiveText {
         case .network:
             return .refused(message: pick("网络异常，请稍后重试", "Network error. Please try again later."))
         default:
-            return .refused(message: server ?? unavailable)
+            return .refused(message: reason(server) ?? unavailable)
         }
     }
 }
