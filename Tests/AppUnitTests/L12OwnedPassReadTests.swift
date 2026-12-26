@@ -33,4 +33,42 @@ import L12Passes
         guard case .loaded(let page) = L12PassesLive.ownedOnly(overview(active: true, merchant: true)) else { return XCTFail("Expected loaded") }
         XCTAssertEqual(page.pageState, "merchant")
     }
+
+    // MARK: All-in 12-26 (market): no answer on redeem codes is never 兑换暂不可用
+
+    private final class RedeemStatusTransport: HTTPTransport {
+        let reply: String?
+        var sent = 0
+        init(reply: String?) { self.reply = reply }
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            sent += 1
+            guard let reply else { throw URLError(.timedOut) }
+            return (Data(reply.utf8), 200)
+        }
+    }
+
+    private func redeemOpen(_ transport: RedeemStatusTransport) async throws -> Bool? {
+        let configuration = try APIConfiguration(baseURL: URL(string: "https://redeem.example.test/")!)
+        let source = ChannelRedeemSource(configuration: configuration, transport: transport)
+        return await L12PassesLive.redeemOpen(source, token: nil)
+    }
+
+    func testRedeemStatusOnIsOpen() async throws {
+        let transport = RedeemStatusTransport(reply: "{\"code\":200,\"data\":{\"platformCodeEnabled\":true}}")
+        let open = try await redeemOpen(transport)
+        XCTAssertEqual(open, true)
+        XCTAssertEqual(transport.sent, 1)
+    }
+
+    func testRedeemStatusOffIsClosed() async throws {
+        let open = try await redeemOpen(RedeemStatusTransport(reply: "{\"code\":200,\"data\":{\"platformCodeEnabled\":false}}"))
+        XCTAssertEqual(open, false)
+    }
+
+    func testRedeemStatusWithoutAnAnswerIsUnknownNotClosed() async throws {
+        let transport = RedeemStatusTransport(reply: nil)
+        let open = try await redeemOpen(transport)
+        XCTAssertNil(open)
+        XCTAssertEqual(transport.sent, 1)
+    }
 }

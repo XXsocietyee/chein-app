@@ -274,7 +274,9 @@ struct MarketGiftScreen: View {
             live = "missing-param"
         case .failed(let reason):
             live = "failed"
-            if let reason, !reason.isEmpty { liveHeadline = L12Live.copy(reason) }
+            if let reason, !reason.isEmpty {
+                liveHeadline = L12Live.reason(reason, fallback: codeMode ? L12Copy.codeBad : L12Copy.giftExpired)
+            }
             session.report(liveHeadline ?? (codeMode ? L12Copy.codeInvalid : L12Copy.giftExpired), lang: lang, haptic: .error)
         case .unknown:
             live = codeMode ? "code" : "unknown"
