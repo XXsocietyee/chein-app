@@ -1284,7 +1284,22 @@ extension L18PublishLive {
 
     /// The theme values the page can show of a stored route (a value it can't show is nil: the page hides its control).
     static func l18StoredTheme(_ wire: ProjectEditDraft) -> L18TopicStoredTheme {
-        L18TopicStoredTheme(clearRule: l18ClearRule(wire), look: l18Look(wire.preserved))
+        L18TopicStoredTheme(clearRule: l18ClearRule(wire), look: l18Look(wire.preserved), team: l18Team(wire))
+    }
+
+    /// 玩家组队 as stored: nil on a free-explore route or when a stored value is outside what the server keeps.
+    static func l18Team(_ wire: ProjectEditDraft) -> L18TopicTeam? {
+        guard wire.product == .city else { return nil }
+        var team: L18TopicTeam = .newRoute
+        if let raw = wire.preserved["teamMode"], raw != .null {
+            guard let mode = raw.integer, L18TopicTeam.modes.contains(mode) else { return nil }
+            team.mode = mode
+        }
+        if let raw = wire.preserved["teamMaxMembers"], raw != .null {
+            guard let maximum = raw.integer, L18TopicTeam.sizes.contains(maximum) else { return nil }
+            team.maximum = maximum
+        }
+        return team
     }
 
     /// 画面风格 as stored (`look`, a JSON string or object). Nil when it is not one the page can show: not an object, or a
@@ -1349,6 +1364,13 @@ extension L18PublishLive {
             var preserved: [String: ProjectEditJSON] = wire.preserved
             l18ApplyLook(look, to: &preserved, chapterIDs: chapterIDs)
             wire.preserved[ProjectEditLook.key] = preserved[ProjectEditLook.key]
+        }
+        if let team = edits.team, let was = l18Team(wire) {
+            // Each key only when it differs; the size only while teams are on.
+            if team.mode != was.mode, L18TopicTeam.modes.contains(team.mode) { wire.preserved["teamMode"] = .number(Decimal(team.mode)) }
+            if team.mode != 0, team.maximum != was.maximum, L18TopicTeam.sizes.contains(team.maximum) {
+                wire.preserved["teamMaxMembers"] = .number(Decimal(team.maximum))
+            }
         }
         if let rule = edits.clearRule, let was = l18ClearRule(wire), rule != was {
             var rules: ProjectEditCompletionRules = wire.completionRules ?? ProjectEditCompletionRules(raw: wire.preserved["completeRuleJson"])

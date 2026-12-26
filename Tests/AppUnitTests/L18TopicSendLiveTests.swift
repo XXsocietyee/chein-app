@@ -1628,3 +1628,21 @@ private func topicThemePage(_ theme: String?) -> Data {
     #expect(odd.preserved["look"]?.text?.contains(#""climate":"FOG""#) == true)
     #expect(odd.preserved["look"]?.text?.contains(#""palette":"RED""#) == true)
 }
+
+@MainActor @Test func teamModeWritesOnlyTheKeyThePageChanged() {
+    var wire = topicSendStoredRoute()
+    #expect(L18PublishLive.l18StoredTheme(wire).team == L18TopicTeam(mode: 0, maximum: 4))
+    // Shown defaults sent back unchanged: no key appears.
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"team":{"mode":0,"maximum":4}}"#), chapterIDs: [])
+    #expect(wire.preserved["teamMode"] == nil && wire.preserved["teamMaxMembers"] == nil)
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"team":{"mode":2,"maximum":4}}"#), chapterIDs: [])
+    #expect(wire.preserved["teamMode"] == .number(2))
+    #expect(wire.preserved["teamMaxMembers"] == nil)
+
+    var odd = topicSendStoredRoute()
+    odd.preserved["teamMaxMembers"] = .number(9)
+    #expect(L18PublishLive.l18StoredTheme(odd).team == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"team":{"mode":1,"maximum":3}}"#), chapterIDs: [])
+    #expect(odd.preserved["teamMode"] == nil)
+    #expect(odd.preserved["teamMaxMembers"] == .number(9))
+}

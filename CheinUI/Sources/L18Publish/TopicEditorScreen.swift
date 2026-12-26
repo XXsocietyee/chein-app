@@ -1132,6 +1132,32 @@ struct TopicEditorScreen: View {
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
                     }
+                    // Live 玩家组队 (teamMode, teamMaxMembers): city routes, when the stored values are ones the page can show.
+                    if livePublish, let team = liveTeam {
+                        sectionHead(c("玩家组队", "Player teams"), missing: 0, target: "")
+                        group {
+                            toggleRow("person.2", c("支持组队", "Team play supported"), isOn: liveTeamOnBinding)
+                            if team.mode != 0 {
+                                L18TopicEdSeparator()
+                                staticRow(icon: "clock", title: c("入口时机", "Entry timing")) {
+                                    segment([c("报名时", "When signing up"), c("报名后", "After signing up")], selected: team.mode == 2 ? 1 : 0) { pick in
+                                        liveSetTeam(L18TopicTeam(mode: pick == 0 ? 1 : 2, maximum: team.maximum))
+                                    }
+                                    .frame(maxWidth: 200)
+                                }
+                                .transition(.l18TopicInsert)
+                                L18TopicEdSeparator()
+                                staticRow(icon: "person", title: c("队伍人数上限", "Team size limit")) {
+                                    stepper(team.maximum, text: c("\(team.maximum) 人", cheinCount(team.maximum, "person", "people")), range: L18TopicTeam.sizes) { value in
+                                        liveSetTeam(L18TopicTeam(mode: team.mode, maximum: value))
+                                    }
+                                }
+                                .transition(.l18TopicInsert)
+                            }
+                        }
+                        .animation(CheinMotion.pop, value: team.mode)
+                        .l18TopicRise(4)
+                    }
                     sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 1 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
                     if passRoute {
@@ -4742,6 +4768,28 @@ struct TopicEditorScreen: View {
                     .padding(.bottom, CheinRadius.s)
                 }
             }
+        }
+    }
+
+    /// 玩家组队 to show: nil hides it (a free-explore route, or stored values the page can't show).
+    private var liveTeam: L18TopicTeam? {
+        guard liveSend != nil, form.playMode == 1 else { return nil }
+        return L18TopicThemeRules.team(form.theme, stored: liveStored)
+    }
+
+    private var liveTeamOnBinding: Binding<Bool> {
+        Binding(get: { (liveTeam?.mode ?? 0) != 0 }, set: { on in
+            guard let team = liveTeam else { return }
+            liveSetTeam(L18TopicTeam(mode: on ? (team.mode == 0 ? 1 : team.mode) : 0, maximum: team.maximum))
+        })
+    }
+
+    private func liveSetTeam(_ team: L18TopicTeam) {
+        lockOr {
+            var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+            edits.team = team
+            withAnimation(CheinMotion.pop) { form.theme = edits }
+            markDirty()
         }
     }
 

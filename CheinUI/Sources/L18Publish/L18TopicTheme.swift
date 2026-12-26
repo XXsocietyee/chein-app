@@ -48,6 +48,22 @@ public struct L18TopicLook: Codable, Sendable, Equatable {
     public static let newRoute = L18TopicLook(style: "STARDUST", palette: "", weather: nil, times: [])
 }
 
+/// 玩家组队 (`teamMode`, `teamMaxMembers`): off, at sign-up or after sign-up; 2 to 4 players. City routes only.
+public struct L18TopicTeam: Codable, Sendable, Equatable {
+    public static let modes: ClosedRange<Int> = 0...2
+    public static let sizes: ClosedRange<Int> = 2...4
+    /// 0 off, 1 when signing up, 2 after signing up.
+    public var mode: Int
+    public var maximum: Int
+
+    public init(mode: Int, maximum: Int) {
+        self.mode = mode
+        self.maximum = maximum
+    }
+
+    public static let newRoute = L18TopicTeam(mode: 0, maximum: 4)
+}
+
 /// 画面风格 values the author set (nil = untouched). `times` is page chapter id → time ("" none).
 public struct L18TopicLookEdits: Codable, Sendable, Equatable {
     public var style: String?
@@ -67,10 +83,12 @@ public struct L18TopicLookEdits: Codable, Sendable, Equatable {
 public struct L18TopicThemeEdits: Codable, Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
     public var look: L18TopicLookEdits?
+    public var team: L18TopicTeam?
 
-    public init(clearRule: L18TopicClearRule? = nil, look: L18TopicLookEdits? = nil) {
+    public init(clearRule: L18TopicClearRule? = nil, look: L18TopicLookEdits? = nil, team: L18TopicTeam? = nil) {
         self.clearRule = clearRule
         self.look = look
+        self.team = team
     }
 }
 
@@ -79,16 +97,18 @@ public struct L18TopicThemeEdits: Codable, Sendable, Equatable {
 public struct L18TopicStoredTheme: Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
     public var look: L18TopicLook?
+    public var team: L18TopicTeam?
 
-    public init(clearRule: L18TopicClearRule?, look: L18TopicLook? = nil) {
+    public init(clearRule: L18TopicClearRule?, look: L18TopicLook? = nil, team: L18TopicTeam? = nil) {
         self.clearRule = clearRule
         self.look = look
+        self.team = team
     }
 
     /// A new route: the editor's own defaults.
-    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop, look: .newRoute)
+    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop, look: .newRoute, team: .newRoute)
     /// Nothing read: every control is hidden.
-    public static let unknown = L18TopicStoredTheme(clearRule: nil, look: nil)
+    public static let unknown = L18TopicStoredTheme(clearRule: nil, look: nil, team: nil)
 }
 
 enum L18TopicThemeRules {
@@ -103,6 +123,12 @@ enum L18TopicThemeRules {
 
     /// Switching to 至少完成: all stops but one, at least 1.
     static func firstCount(totalStops: Int) -> Int { max(1, totalStops - 1) }
+
+    /// 玩家组队 to show: the author's choice, else the stored one; nil hides it.
+    static func team(_ edits: L18TopicThemeEdits?, stored: L18TopicStoredTheme) -> L18TopicTeam? {
+        guard let was = stored.team else { return nil }
+        return edits?.team ?? was
+    }
 
     /// The look the page shows: the author's choices over the stored look. Nil when the stored look can't be shown.
     /// `chapterIDs` are the page's chapters in order (a stored time belongs to a chapter position).
