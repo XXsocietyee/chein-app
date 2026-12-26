@@ -86,7 +86,7 @@ import QuestifyCore
                 keepForks(scope: scope, run: snapshot.route?.sessionID)
                 return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
                     .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
-                    .markingLastGood(runtime.showsLastGoodRead))
+                    .markingLastGood(runtime.showsLastGoodRead || runtime.offlineCached))
             }
             if case .rejected(let code, let message)? = runtime.issue { return Self.refused(code, message: message, scope: scope) }
         }
@@ -127,7 +127,13 @@ import QuestifyCore
     func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
         if let held = held(runtime, scope: scope) { return held }
-        let arrival = arrivalService(for: runtime)
+        if runtime.offlineCached { return .unavailable(.network) }
+        var arrival = arrivalService(for: runtime)
+        if arrival.phase == .unknown {
+            // The run has settled (`held` above), so nothing waits for that arrival any more; the next stop's is a new one.
+            arrivals[ObjectIdentifier(runtime)] = nil
+            arrival = arrivalService(for: runtime)
+        }
         guard arrival.offer(for: stationID) != nil else { return .unavailable(.scanRequired) }
         await arrival.arrive(nodeID: stationID, context: runtime.interactionContext)
         if let unsent = arrival.unsent { return Self.unsent(unsent) }
@@ -315,6 +321,7 @@ import QuestifyCore
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
         guard let runtime = await ready(scope) else { return .unavailable(.notOpen) }
         if let held = held(runtime, scope: scope) { return held }
+        if runtime.offlineCached { return .unavailable(.network) }
         let review: PlayCompletionReview
         do {
             review = try runtime.review(nodeID: stationID, evidence: evidence, context: runtime.interactionContext)
@@ -372,7 +379,7 @@ import QuestifyCore
     /// The scope's coordinator with a current read; nil without a reviewed write path.
     private func ready(_ scope: L19PlayScope) async -> PlayExperienceCoordinator? {
         guard let session, scope.id > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
-        if runtime.snapshot == nil || runtime.phase != .ready { await runtime.load() }
+        if runtime.snapshot == nil || runtime.phase != .ready || runtime.offlineCached { await runtime.load() }
         guard runtime.snapshot != nil, Self.writesGranted(runtime) else { return nil }
         return runtime
     }
@@ -487,37 +494,11 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot, variables: runtime?.storyVariables ?? [:]),
+            chapters: PlayLiveChapters.read(snapshot, runtime: runtime),
             // 已结束 only when the route says so; any other unplayable state shows the server's own line.
             over: PlayRunRouteNotice.of(snapshot.route) == .ended,
             unavailableNote: PlayRunRouteNotice.timeLine(result)
         )
-    }
-
-    /// ui-1 play-chapter: the run's chapters in server order. A chapter is open by the app's one rule
-    /// (`ChapterArrivalLock`, FE-STORY 7.14): a stop of that chapter was reached (visited, arrived or done) and the
-    /// server has not locked it; a missing `chapterLocked` with no stop reached stays locked. Locked chapters keep only
-    /// their number and the server's title (`L19PlayChapter` drops the rest).
-    static func chapters(_ snapshot: PlaySnapshot, variables: [String: PlayWireValue] = [:]) -> [L19PlayChapter] {
-        let result: PlayNodesResult = snapshot.result
-        return result.chapters.enumerated().map { (pair: (offset: Int, element: PlayChapter)) -> L19PlayChapter in
-            let index: Int = pair.offset
-            let chapter: PlayChapter = pair.element
-            let nodes: [PlayNode] = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
-            let reached: Bool = nodes.contains { node in
-                (snapshot.isVisited(node) && !snapshot.isStoryLocked(node)) || snapshot.isDone(node) || node.arrived == true
-            }
-            let title: String? = Self.trimmed(chapter.name)
-            return L19PlayChapter(
-                id: chapter.id,
-                number: index + 1,
-                title: title,
-                text: chapter.description.map { ChapterStoryProjection.substitute($0, variables: variables) },
-                pictureURL: chapter.images.first,
-                narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
-                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
-            )
-        }
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).

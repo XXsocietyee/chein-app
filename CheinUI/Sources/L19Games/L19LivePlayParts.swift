@@ -214,6 +214,7 @@ struct L19LiveOpening: View {
                         .lineSpacing(CheinSpace.side / 2)
                         .padding(.top, CheinSpace.side)
                 }
+                L19ChapterReadButton(chapter: chapter)
             } else {
                 if !read.title.isEmpty {
                     L19Text(text: read.title, style: .title1, weight: .bold)

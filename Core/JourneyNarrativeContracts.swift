@@ -202,13 +202,19 @@ public struct JourneyEndingDocument: Equatable {
     public let notes: [JourneyRecordLine]
     public let photos: [JourneyRecordLine]
     public let chapter: PlayWireValue
-    init(_ raw: PlayWireValue) throws {
-        guard raw.object != nil else { throw PlayExperienceError.malformed }
-        title = try JourneyNarrativeDecoding.text(raw["title"]); summary = try JourneyNarrativeDecoding.text(raw["summary"])
-        epilogues = try JourneyNarrativeDecoding.rows(raw["epilogues"]).map(JourneyRecordRelation.init)
-        exhibits = try JourneyNarrativeDecoding.strings(raw["exhibits"]); costs = try JourneyNarrativeDecoding.labels(raw["costs"])
+    init(_ answer: PlayWireValue) throws {
+        guard answer.object != nil else { throw PlayExperienceError.malformed }
+        // `{}`: a route without an ending. A finished theme run answers with its archive, the ending under `story`.
+        let raw: PlayWireValue = answer["story"].object == nil ? answer : answer["story"]
+        title = try JourneyNarrativeDecoding.text(answer["title"]) ?? JourneyNarrativeDecoding.text(raw["title"])
+        summary = try JourneyNarrativeDecoding.text(answer["summary"]) ?? JourneyNarrativeDecoding.text(raw["summary"])
+        epilogues = try raw["epilogues"] == .null ? [] : JourneyNarrativeDecoding.rows(raw["epilogues"]).map(JourneyRecordRelation.init)
+        exhibits = try raw["exhibits"] == .null ? [] : JourneyNarrativeDecoding.strings(raw["exhibits"])
+        costs = try raw["costs"] == .null ? [] : JourneyNarrativeDecoding.labels(raw["costs"])
         badgeTitle = try JourneyNarrativeDecoding.text(raw["badge"]["title"])
-        let counts = try JourneyNarrativeDecoding.progress(raw); found = counts.0; total = counts.1
+        let counted: Bool = raw["found"] != .null || raw["total"] != .null
+        let counts: (Int, Int) = counted ? try JourneyNarrativeDecoding.progress(raw) : (0, 0)
+        found = counts.0; total = counts.1
         func lines(_ key: String, title: String, text: String) throws -> [JourneyRecordLine] {
             guard raw["archive"] != .null else { return [] }
             return try JourneyNarrativeDecoding.rows(raw["archive"][key]).map { row in

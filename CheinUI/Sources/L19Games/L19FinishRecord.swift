@@ -297,6 +297,7 @@ struct L19FinishRecordView: View {
                     L19FinishNumbers(record: record)
                     if let scope = model.livePlay?.scope, let card = L19LiveTools.page(scope, .xmasCard) { card }
                     if let scope = model.livePlay?.scope, let tags = L19LiveTools.page(scope, .lifeTags) { tags }
+                    if let scope = model.livePlay?.scope, let score = L19LiveTools.page(scope, .score) { score }
                     details(record)
                     // Every chapter the run opened, to read again (its cover: L19LivePlayGate).
                     L19ChapterSection(chapters: Self.readable(model.livePlay?.chapters ?? []), showsDone: false)

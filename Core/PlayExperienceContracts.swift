@@ -518,7 +518,13 @@ public struct PlayLeadProgress: Equatable {
         public var id: String { "\(memberID):\(nodeID)" }
         public let memberID: Int; public let nodeID: Int; public let nickname: String?
     }
-    public var allArrived: Bool { !members.isEmpty && (arrived ?? -1) >= members.count }
+    /// `arrived` counts ticket holders only, while `members` also holds a leader without a ticket; then everybody listed must
+    /// have arrived, and the list (eight at most) must be the whole team.
+    public var allArrived: Bool {
+        guard !members.isEmpty else { return false }
+        if (arrived ?? -1) >= members.count { return true }
+        return (total ?? members.count) <= members.count && members.allSatisfy(\.arrived)
+    }
     /// MP 集合屏 (`index.wxml:1090`): the team is gathering and not a free-entry team.
     public var isGathering: Bool { exists && status == 1 && !freeEntry }
     init(_ raw: PlayWireValue) throws {
