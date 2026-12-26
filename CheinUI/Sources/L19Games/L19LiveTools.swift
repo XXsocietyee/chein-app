@@ -13,6 +13,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case team
     case lead
     case trail
+    /// 树册 of a Christmas hunt.
+    case treeBook
     case clues
     /// 案件册, only for a run whose casebook holds something.
     case casebook
@@ -32,6 +34,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case leaderboard
     /// 联系主办 / 联系商家.
     case contact
+    /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
+    case xmasCard
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { self == .run }

@@ -36,6 +36,8 @@ import QuestifyCore
         run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), tradeTool(run),
                          plansTool(run), characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run)]
         run.lastTools = [runTool(run), leadTool(run), teamTool(run), trailTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), treeBookTool(snapshot), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run),
+                         xmasCardTool(snapshot)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -53,6 +55,7 @@ import QuestifyCore
         case .team: page = teamPage(session, run, runtime)
         case .lead: page = leadPage(session, runtime)
         case .trail: page = trailPage(run)
+        case .treeBook: page = treeBookPage(runtime)
         case .clues: page = cluesPage(run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
@@ -62,6 +65,7 @@ import QuestifyCore
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
         case .contact: page = contactPage(run)
+        case .xmasCard: page = xmasCardPage(runtime)
         }
         return page.map { hosted($0, session: session, run: run) }
     }
@@ -140,6 +144,33 @@ import QuestifyCore
 
     private func trailPage(_ run: PlayLiveToolsRun) -> AnyView? {
         AnyView(PlayLiveTrailPage(run: run))
+    }
+
+    // MARK: 树册 (PlayLiveXmasTools.swift)
+
+    /// Only a run whose read carries the Christmas look.
+    private func treeBookTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard PlayLiveXmasHunt.isOn(snapshot) else { return nil }
+        let trees = PlayLiveXmasHunt.trees(snapshot)
+        guard !trees.isEmpty else { return nil }
+        return L19LiveTool(id: .treeBook, title: PlayLiveXmasWords.book, subtitle: PlayLiveXmasWords.count(trees), symbol: "tree")
+    }
+
+    private func treeBookPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
+        AnyView(PlayLiveTreeBookPage(model: runtime))
+    }
+
+    // MARK: 圣诞卡 (PlayLiveXmasTools.swift)
+
+    /// Only a finished hunt. The live page then shows the finish page, which draws `xmasCardPage` itself.
+    private func xmasCardTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+        return L19LiveTool(id: .xmasCard, title: PlayLiveXmasWords.card, subtitle: PlayLiveXmasWords.cardDetail, symbol: "gift")
+    }
+
+    private func xmasCardPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
+        guard let snapshot = runtime.snapshot, PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+        return AnyView(PlayLiveXmasCardRow(model: runtime))
     }
 
     // MARK: 本局线索 (线索册: collected clues and evidence cards)
