@@ -103,7 +103,7 @@ class LiveStopPageHosts(unittest.TestCase):
         self.assertIn('.id(ObjectIdentifier(model))', maps)
         # The player view itself still stops on leave.
         consumer = struct_body(source, '@MainActor struct PlatformAudioConsumerView: View {')
-        self.assertIn('.onDisappear { review = false; model.dispose();', consumer)
+        self.assertIn('.onDisappear { review = false; model.dispose() }', consumer)
 
 
 if __name__ == '__main__':

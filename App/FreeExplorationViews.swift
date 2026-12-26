@@ -1298,7 +1298,6 @@ struct FreeExplorationStoreName: View {
     @State private var endingAutoShown: PlayEndingDocument?
     /// MP index.js:7574-7580 (mode 2 碎片翻卡): the finished place's story fragment, flipped open once after completion.
     @State private var fragment: FreeExplorationFragment?
-    @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -1486,7 +1485,6 @@ struct FreeExplorationStoreName: View {
             PlayToolsAndLeadSheetView(
                 lead: PlayToolsFacts.leadTools(model.lead, snapshot: model.snapshot),
                 thoughts: PlayToolsFacts.thoughts(model.storyThoughts),
-                bgmEnabled: PlaySoundSettings.shared.musicBinding,
                 narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
                 reduceMotionOverride: freeReducedMotionBinding,
                 onUnlockNextChapter: { showPlayTools = false; toolsLeadIntent = .unlock },
@@ -1515,7 +1513,6 @@ struct FreeExplorationStoreName: View {
                 contact: contact
             )
             .configured { sheet in
-                sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
                 sheet.showsNarration = PlayToolsFacts.narrationAvailable(extras: model.extras, stories: model.chapterStories)
                 sheet.leadBusy = model.leadToolBusy || !model.canWrite || model.leaderOutcomeUnknown
                 sheet.leadUnlockReady = model.lead?.allArrived == true

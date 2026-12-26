@@ -9,7 +9,6 @@ public struct PlayToolsAndLeadSheetView: View {
     public let chapterCount: Int
     public let completedCount: Int
     public let remainingGamesCount: Int
-    @Binding public var bgmEnabled: Bool
     @Binding public var narrationAutoplay: Bool
     @Binding public var reduceMotionOverride: Bool
 
@@ -71,8 +70,7 @@ public struct PlayToolsAndLeadSheetView: View {
     /// mp-journey-b r3: MP 队伍位置 tap = `leadBroadcastFromTools` → 队长广播 prompt (对全队说一句…) → `POST
     /// /api/club/lead/broadcast`; returns the server line (r.msg, else 已广播). Nil keeps the row as a value only.
     public var onTeamBroadcast: ((String) async -> String)? = nil
-    /// G8 tools_popups #14 (MP index.wxml:523-532): 背景音乐 only with `musicAvailable`, 旁白 only with `narrationAvailable`.
-    public var showsMusic = true
+    /// G8 tools_popups #14 (MP index.wxml:523-532): 旁白 only with `narrationAvailable`.
     public var showsNarration = true
     /// G8 tools_popups #12 (MP index.wxml:510 `gpsLowAcc`): 到点提醒 reads 定位精度不足 · 可扫码完成.
     public var lowAccuracy = false
@@ -109,7 +107,6 @@ public struct PlayToolsAndLeadSheetView: View {
         chapterCount: Int = 0,
         completedCount: Int = 0,
         remainingGamesCount: Int = 0,
-        bgmEnabled: Binding<Bool> = .constant(true),
         narrationAutoplay: Binding<Bool> = .constant(false),
         reduceMotionOverride: Binding<Bool> = .constant(false),
         onVerifyMemberTicket: @escaping () -> Void = {},
@@ -163,7 +160,6 @@ public struct PlayToolsAndLeadSheetView: View {
         self.chapterCount = chapterCount
         self.completedCount = completedCount
         self.remainingGamesCount = remainingGamesCount
-        self._bgmEnabled = bgmEnabled
         self._narrationAutoplay = narrationAutoplay
         self._reduceMotionOverride = reduceMotionOverride
         self.onVerifyMemberTicket = onVerifyMemberTicket
