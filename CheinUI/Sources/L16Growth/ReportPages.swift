@@ -1457,7 +1457,8 @@ struct ReportListPage: View {
     private var rows: [L16Report] {
         let all: [L16Report]
         if let liveReports {
-            all = Array(liveReports.prefix(liveShown))
+            // 加载更多 belongs to 全部 only: the other two tabs look through every report.
+            all = tab == 0 ? Array(liveReports.prefix(liveShown)) : liveReports
         } else if L16Live.data != nil {
             all = []
         } else {

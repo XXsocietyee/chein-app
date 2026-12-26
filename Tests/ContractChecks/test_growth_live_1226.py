@@ -103,6 +103,19 @@ class Invitations(unittest.TestCase):
         self.assertEqual(page.count("livePaid?.people ?? liveEarned.count"), 2)
         self.assertIn('if let livePaid { return "+" + livePaid.points }', page)
 
+    def test_joined_and_filed_days_are_the_phones(self) -> None:
+        live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+        self.assertIn("joinedAt: CheinZone.wallText(member.createdAt, in: CheinZone.player)", live)
+        self.assertIn("created: CheinZone.wallText(row.createTime, in: CheinZone.player)", live)
+
+
+class Reports(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = read(L16 / "ReportPages.swift")
+
+    def test_the_two_filters_look_through_every_report(self) -> None:
+        self.assertIn("all = tab == 0 ? Array(liveReports.prefix(liveShown)) : liveReports", self.page)
+
 
 if __name__ == "__main__":
     unittest.main()
