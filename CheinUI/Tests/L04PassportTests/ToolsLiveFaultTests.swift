@@ -136,3 +136,14 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(page.components(separatedBy: ".disabled(preparing)").count == 3)
     #expect(page.contains("loading: preparing)"))
 }
+
+/// 导出 that fails half way keeps what was read (继续读取); a failed prepare is asked again by 重试.
+@Test func exportFailingHalfWayCanGoOn() throws {
+    #expect(L04ExportFlow.afterFailure("reading", total: 40) == "incomplete")
+    #expect(L04ExportFlow.afterFailure("reading", total: nil) == "error")
+    #expect(L04ExportFlow.afterFailure("reading", total: 0) == "error")
+    #expect(L04ExportFlow.afterFailure("normal", total: 40) == "error")
+    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
+    #expect(page.contains("if let data = liveData { prepareLive(data) } else { mode = \"normal\" }"))
+    #expect(page.contains("await Task { @MainActor in await data.l04ReadExport() }.value"))
+}

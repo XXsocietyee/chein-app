@@ -1510,8 +1510,11 @@ struct ExportPage: View {
             session.warn()
             session.say(L04Copy.c("记录有变化，请重新选择范围", "Your records changed. Choose the range again"))
             mode = "normal"
-        case .failed:
-            mode = "error"
+        case .failed(let message):
+            session.warn()
+            mode = L04ExportFlow.afterFailure(mode, total: liveTotal)
+            // The reason of a refused prepare (more than 366 days, for one): 重试 alone cannot tell it.
+            if mode == "error" { session.say(CheinCopy(zh: message, en: message)) }
         }
     }
 
@@ -1547,7 +1550,9 @@ struct ExportPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L04Header(title: L04Copy.exportTitle)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) {
+                        if let data = liveData { prepareLive(data) } else { mode = "normal" }
+                    }
                 }
                 if mode == "stale" {
                     L04Banner(text: L04Copy.sourceChanged)
@@ -1768,7 +1773,9 @@ struct ExportPage: View {
         if let data = liveData {
             // Read chunk after chunk until the snapshot is complete or a step needs the player.
             while mode == "reading" {
-                let step: L04LiveExportStep = await data.l04ReadExport()
+                // Not cancelled with the page: a cancelled part leaves the app's reader "reading" for good. The part is
+                // kept there, and the page goes on with the next one when it is shown again.
+                let step: L04LiveExportStep = await Task { @MainActor in await data.l04ReadExport() }.value
                 if Task.isCancelled { return }
                 if case .prepared = step {
                     apply(step)
@@ -1816,6 +1823,14 @@ struct ExportPage: View {
         if count == 128 { return L04Copy.c("128 条 · JSONL", "128 items · JSONL") }
         if count == 0 { return L04Copy.c("0 条 · JSONL", "0 items · JSONL") }
         return L04Copy.jsonlCount(count)
+    }
+}
+
+enum L04ExportFlow {
+    /// A part that could not be read: the parts read so far stay and 继续读取 asks for the same part again
+    /// (`incomplete`). Anything that fails before the reading starts is 导出暂时没准备好.
+    static func afterFailure(_ mode: String, total: Int?) -> String {
+        mode == "reading" && (total ?? 0) > 0 ? "incomplete" : "error"
     }
 }
 
