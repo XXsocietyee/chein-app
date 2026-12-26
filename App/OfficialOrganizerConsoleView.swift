@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import L11Checkout
 
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
 /// Not a top-level page: it is pushed from the official event detail and from 我发布的 rows. Permission
@@ -431,7 +432,7 @@ struct OfficialOrganizerConsoleView: View {
                     .foregroundStyle(CYColor.warningText)
                     .fixedSize(horizontal: false, vertical: true)
             case .rejected(let message):
-                Label(message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message),
+                Label(rejectedLine(message),
                       systemImage: "xmark.octagon.fill")
                     .cyText(.body, weight: .medium)
                     .foregroundStyle(CYColor.dangerText)
@@ -450,6 +451,15 @@ struct OfficialOrganizerConsoleView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("official.organizer.result")
+    }
+
+    /// A refusal now also carries the server's own `msg`: shown only as `L11ServerSentence` allows (a short Chinese
+    /// sentence on the Chinese page, or one the app translates); else the page's own line.
+    private func rejectedLine(_ message: String) -> String {
+        let own: String = appLocalized("activityR3.official.organizer.result.rejected", locale: locale)
+        guard let sentence = L11ServerSentence.usable(message) else { return own }
+        let shown: String = c.tr(sentence)
+        return c.isChinese || shown != sentence ? shown : own
     }
 
     private var recoverySection: some View {

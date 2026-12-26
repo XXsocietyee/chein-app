@@ -161,7 +161,9 @@ public enum OfficialOrganizerFailure: Error, Equatable { case disabled, invalid,
     var enabled: Bool { get }
     func publishCheck(eventID: Int) async throws -> OfficialOrganizerCheckResult
     func eventState(eventID: Int) async throws -> OfficialOrganizerEventState?
-    /// A receipt of nil means the outcome is unknown (network, 5xx, malformed); it never proves rollback.
+    /// A receipt of nil means the outcome is unknown (network, 5xx, malformed, INTERNAL_ERROR, UPSTREAM_UNAVAILABLE,
+    /// `retryable`); it never proves rollback. A clear refusal (HTTP 200, `code` not 200) is a `.rejected` receipt with the
+    /// server's `msg`. Thrown `.disabled` / `.invalid` / `.unauthorized`: nothing ran (not sent, gate refusal, HTTP 401/403).
     func command(_ command: OfficialOrganizerCommand, mode: OfficialOrganizerCommandMode) async throws -> OfficialOrganizerReceipt?
 }
 
@@ -233,8 +235,33 @@ public enum OfficialOrganizerFailure: Error, Equatable { case disabled, invalid,
         let path = mode == .query ? "api/official/command/query" : mode == .cancel ? "api/official/command/cancel" : "api/official/command"
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         let req = try request(path, method: "POST", body: data)
-        guard let (resp, status) = try? await send(req), (200..<300).contains(status),
-              let env = envelope(resp), env.code == 200, let r = env.data as? [String: Any],
+        let reply: (Data, Int)
+        do {
+            reply = try await transport.send(req)
+        } catch APIError.notConfigured {
+            // A Release gate (`guardedSend`, `refuseUnwiredChinaProduction`) refused it before it went out.
+            throw OfficialOrganizerFailure.disabled
+        } catch {
+            // Timeout, lost connection, a reply dropped after the send: the server may have it.
+            return nil
+        }
+        let (resp, status) = reply
+        // The auth filter answers before the controller: nothing ran.
+        if status == 401 || status == 403 { throw OfficialOrganizerFailure.unauthorized }
+        guard (200..<300).contains(status),
+              let root = (try? JSONSerialization.jsonObject(with: resp)) as? [String: Any],
+              let code = root["code"] as? NSNumber, CFGetTypeID(code) != CFBooleanGetTypeID() else { return nil }
+        guard code.intValue == 200 else {
+            // `请先登录` (requireActorKey when uid() is 0) and the auth entry point carry AUTH_EXPIRED (ErrorEnvelope): the
+            // signed-out result, which keeps an earlier open request open instead of closing it as refused.
+            if code.intValue == 401 || (root["errorCode"] as? String) == "AUTH_EXPIRED" { throw OfficialOrganizerFailure.unauthorized }
+            // ApiOfficialEventController.command `error("无官方发布权限")` and TeamEventCommandService validate / reserve
+            // (`命令参数无效`, `原请求号无效` …) refuse before a request is registered or executed. INTERNAL_ERROR,
+            // UPSTREAM_UNAVAILABLE and `retryable` (GlobalExceptionHandler) prove nothing: unknown. Same for query and cancel.
+            guard let refusal = OfficialAttendanceCommandRefusal(envelope: root) else { return nil }
+            return OfficialOrganizerReceipt(requestId: command.requestId, state: .rejected, message: refusal.message ?? "")
+        }
+        guard let r = root["data"] as? [String: Any],
               (r["requestId"] as? String) == command.requestId,
               let state = (r["state"] as? String).flatMap(OfficialOrganizerReceipt.State.init(rawValue:)) else { return nil }
         return OfficialOrganizerReceipt(requestId: command.requestId, state: state, message: (r["message"] as? String) ?? "")
