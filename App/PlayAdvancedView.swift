@@ -517,12 +517,10 @@ struct PlayBusinessRefusalView: View {
     /// The server's reason in Chinese when it is a sentence for people; our own line otherwise and in English.
     static func line(_ refusal: PlayBusinessRefusal, chinese: Bool) -> String {
         if chinese {
-            if let reason = PlayerSafeMessage.display(refusal.tip) { return reason }
-            switch refusal.next {
-            case .missing: return "本场已结束"
-            case .needPass: return "当前自玩资格已失效"
-            case .signup: return "当前报名资格已失效"
-            }
+            // Our own Chinese line is the tip the same refusal has without a server text.
+            let code = refusal.next == .missing ? PlayBusinessRefusal.sessionEnded : PlayBusinessRefusal.passRequired
+            let own = PlayBusinessRefusal.state(errorCode: code, message: nil, selfPlay: refusal.next == .needPass)
+            return PlayerSafeMessage.display(refusal.tip) ?? own?.tip ?? ""
         }
         switch refusal.next {
         case .missing: return "This run has ended"
