@@ -686,13 +686,11 @@ struct L05LiveSeat: View {
 struct L05SeatsModes: View {
     let modes: [L05LandingMode]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4),
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4)
-            ],
+            columns: L05LiveModePicker.columns(typeSize),
             spacing: CheinRadius.xs + CheinRadius.xs / 4
         ) {
             ForEach(modes) { mode in tile(mode) }

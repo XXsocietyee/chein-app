@@ -426,13 +426,17 @@ struct L05LiveModePicker: View {
     let active: String?
     let onPick: (String) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Two tiles a row; one at the accessibility sizes, where half the width breaks a mode's name inside its words.
+    static func columns(_ size: DynamicTypeSize) -> [GridItem] {
+        let gap: CGFloat = CheinRadius.xs + CheinRadius.xs / 4
+        return Array(repeating: GridItem(.flexible(), spacing: gap), count: size.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4),
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4)
-            ],
+            columns: Self.columns(typeSize),
             spacing: CheinRadius.xs + CheinRadius.xs / 4
         ) {
             ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in

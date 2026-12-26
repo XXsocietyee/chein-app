@@ -277,6 +277,7 @@ struct JourneyXmasCityPage: View {
     @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Binding var state: String
     @Environment(\.l05) private var l05
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @State private var routeIndex = 0
     @State private var book = false
@@ -544,7 +545,11 @@ struct JourneyXmasCityPage: View {
             routeRow(item, index: index)
                 .padding(.bottom, CheinRadius.xs)
         }
-        HStack(alignment: .center, spacing: L05XmsGap.ten) {
+        // Under each other at the accessibility sizes: 图鉴 takes most of the line, the hint broke into letters.
+        let foot = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L05XmsGap.ten))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: L05XmsGap.ten))
+        foot {
             L05XmsTap(scale: 0.96) { book = true } label: {
                 VStack(spacing: 0) {
                     if let litCount {
@@ -564,7 +569,7 @@ struct JourneyXmasCityPage: View {
             } ?? (lang == .en ? "Collection" : "图鉴")))
             // Pictures 27: the approved overview's hint beside 图鉴.
             L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, L05XmsGap.six)
     }
@@ -716,7 +721,10 @@ struct JourneyXmasCityPage: View {
             .padding(.top, CheinRadius.s - L05XmsGap.six)
             Group {
                 if huntOpen {
-                    L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
+                    let pair = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: L05XmsGap.ten))
+                        : AnyLayout(L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten))
+                    pair {
                         CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                             state = "normal"
                         }

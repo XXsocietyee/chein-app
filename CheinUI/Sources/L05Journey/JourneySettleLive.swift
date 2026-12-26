@@ -1222,8 +1222,9 @@ struct L05SettleRankBoard: View {
     /// Podium when places 1, 2 and 3 are all known; then the rest in the server's order; my row pinned below.
     @ViewBuilder
     private func everyone(_ entries: [L05SettleRankEntry]) -> some View {
-        let top = Self.podium(entries)
-        let rest = Self.below(entries)
+        // No podium at the accessibility sizes: a third of the width breaks a name into letters. Everyone is a row.
+        let top = typeSize.isAccessibilitySize ? nil : Self.podium(entries)
+        let rest = top == nil ? entries : Self.below(entries)
         let me = entries.first(where: \.mine)
         VStack(spacing: 0) {
             if let top {
@@ -1311,6 +1312,28 @@ struct L05SettleRankBoard: View {
         .accessibilityLabel(Text(speech(entry)))
     }
 
+    private var scored: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+    }
+
+    /// My name with the 我 mark beside it, under it at the accessibility sizes.
+    private func meName(_ entry: L05SettleRankEntry) -> some View {
+        let pair = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs / 2))
+        return pair {
+            L05Text(copy: name(entry), style: .body, weight: .medium)
+            Text(CheinCopy(zh: "我", en: "Me").text(lang))
+                .font(.chein(.caption, weight: .medium))
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinRadius.xs + 1)
+                .padding(.vertical, CheinRadius.xs / 2 - 1)
+                .background(CheinColor.warning, in: Capsule())
+        }
+    }
+
     private func row(_ entry: L05SettleRankEntry) -> some View {
         HStack(spacing: CheinSpace.side) {
             Text(entry.place.map { "\($0)" } ?? "–")
@@ -1319,12 +1342,15 @@ struct L05SettleRankBoard: View {
                 .monospacedDigit()
                 .frame(minWidth: CheinSpace.titleToContent - 2, alignment: .leading)
             L05SettleAvatar(entry: entry, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
-            L05Text(copy: name(entry), style: .body, weight: .medium)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(entry.score)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textTertiary)
-                .monospacedDigit()
+            // The score goes under the name at the accessibility sizes: beside it the name had some 60 pt left.
+            scored {
+                L05Text(copy: name(entry), style: .body, weight: .medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(entry.score)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .monospacedDigit()
+            }
         }
         .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinRadius.s)
@@ -1341,20 +1367,14 @@ struct L05SettleRankBoard: View {
                 .monospacedDigit()
                 .frame(minWidth: CheinSpace.titleToContent - 2, alignment: .leading)
             L05SettleAvatar(entry: entry, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
-            HStack(spacing: CheinRadius.xs / 2) {
-                L05Text(copy: name(entry), style: .body, weight: .medium)
-                Text(CheinCopy(zh: "我", en: "Me").text(lang))
-                    .font(.chein(.caption, weight: .medium))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinRadius.xs + 1)
-                    .padding(.vertical, CheinRadius.xs / 2 - 1)
-                    .background(CheinColor.warning, in: Capsule())
+            scored {
+                meName(entry)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(entry.score)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.warning)
+                    .monospacedDigit()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(entry.score)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.warning)
-                .monospacedDigit()
         }
         .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinRadius.s)

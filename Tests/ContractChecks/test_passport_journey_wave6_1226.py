@@ -147,6 +147,18 @@ class ParityTests(unittest.TestCase):
         self.assertIn('case .other?: return "other"', live)
         self.assertIn('RetainedImageOrigin.secured(', live)
 
+    def test_modes_and_leaderboard_rows_have_the_whole_width(self):
+        self.assertIn('count: size.isAccessibilitySize ? 1 : 2', code(L05 + 'JourneyLandingLive.swift'))
+        self.assertIn('columns: L05LiveModePicker.columns(typeSize)', code(L05 + 'JourneySeatsLive.swift'))
+        board = code(L05 + 'JourneySettleLive.swift').split('struct L05SettleRankBoard', 1)[1]
+        self.assertIn('typeSize.isAccessibilitySize ? nil : Self.podium(entries)', board)
+        self.assertEqual(board.count('scored {'), 2)
+
+    def test_christmas_city_rows_stack(self):
+        page = code(L05 + 'JourneyXmas.swift')
+        self.assertIn('AnyLayout(L05XmsRatioRow(ratios: [1, 1.6]', page)
+        self.assertIn('foot {', page)
+
 
 if __name__ == '__main__':
     unittest.main()
