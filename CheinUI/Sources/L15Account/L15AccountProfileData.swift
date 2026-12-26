@@ -70,6 +70,7 @@ public struct L15ASelfProfile: Sendable, Equatable {
     public var name: String
     public var avatarURL: String?
     public var intro: String
+    /// The account level. It is not the exploration level (`explorationLevel()`) and never stands beside 城市探索者.
     public var level: Int?
     public var city: String?
     public var following: Int?
@@ -113,9 +114,11 @@ public struct L15AEditableProfile: Sendable, Equatable {
     public var hasContactQR: Bool
     public var workPictureURLs: [String]
     public var preferences: [L15APreference]
+    /// The saved 联系二维码 picture.
+    public var contactQRURL: String?
 
     public init(name: String, intro: String, avatarURL: String?, maskedPhone: String, hasContactQR: Bool,
-                workPictureURLs: [String], preferences: [L15APreference]) {
+                workPictureURLs: [String], preferences: [L15APreference], contactQRURL: String? = nil) {
         self.name = name
         self.intro = intro
         self.avatarURL = avatarURL
@@ -123,6 +126,7 @@ public struct L15AEditableProfile: Sendable, Equatable {
         self.hasContactQR = hasContactQR
         self.workPictureURLs = workPictureURLs
         self.preferences = preferences
+        self.contactQRURL = contactQRURL
     }
 }
 
@@ -145,10 +149,32 @@ public enum L15AWriteResult: Sendable, Equatable {
     case signedOut
     /// The server refused it; `message` is the server's own explanation when it sent one.
     case rejected(message: String?)
+    /// The server refused the nickname itself: another player has it, or it breaks the rules (`NICKNAME_INVALID`).
+    case nameRefused(taken: Bool, message: String?)
     /// Not sent (network, conflicting change, nothing to save).
     case notSent
     /// Sent, but the result is unknown; the page must not claim success.
     case unknown
+}
+
+/// What the server says about a nickname before it is saved.
+public enum L15ANicknameCheck: Sendable, Equatable {
+    case available
+    case taken
+    case invalid
+    /// No answer: nothing is known about the name.
+    case failed
+}
+
+/// Free nicknames the server offers; `cursor` asks for the next ones.
+public struct L15ANicknameSuggestions: Sendable, Equatable {
+    public var names: [String]
+    public var cursor: Int?
+
+    public init(names: [String], cursor: Int?) {
+        self.names = names
+        self.cursor = cursor
+    }
 }
 
 /// Which profile picture a photo replaces or adds (头像 / 探索作品 / 联系二维码).
@@ -200,20 +226,29 @@ public struct L15ACrop: Sendable, Equatable {
     public static let centred = L15ACrop(horizontal: 0.5, vertical: 0.5, zoom: 1)
 }
 
-/// Uploaded photos waiting for 保存 (they are part of the next profile save, not yet the profile).
+/// Uploaded and removed photos waiting for 保存 (they are part of the next profile save, not yet the profile).
 public struct L15AStagedPhotos: Sendable, Equatable {
     public var avatar: Data?
     public var workPictures: [Data]
     public var contactQR: Data?
+    /// Which saved 探索作品 stay, as positions in `workPictureURLs`; nil = all of them.
+    public var keptWorkPictures: [Int]?
+    /// The saved 联系二维码 goes with the next save.
+    public var removesContactQR: Bool
 
-    public init(avatar: Data?, workPictures: [Data], contactQR: Data?) {
+    public init(avatar: Data?, workPictures: [Data], contactQR: Data?, keptWorkPictures: [Int]? = nil,
+                removesContactQR: Bool = false) {
         self.avatar = avatar
         self.workPictures = workPictures
         self.contactQR = contactQR
+        self.keptWorkPictures = keptWorkPictures
+        self.removesContactQR = removesContactQR
     }
 
     public static let none = L15AStagedPhotos(avatar: nil, workPictures: [], contactQR: nil)
-    public var isEmpty: Bool { avatar == nil && workPictures.isEmpty && contactQR == nil }
+    public var isEmpty: Bool {
+        avatar == nil && workPictures.isEmpty && contactQR == nil && keptWorkPictures == nil && !removesContactQR
+    }
 }
 
 @MainActor public protocol L15AccountProfileData: AnyObject {
@@ -225,6 +260,8 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     func setFollow(memberID: String, follow: Bool) async -> L15AWriteResult
 
     func selfProfile() async -> CheinLoad<L15ASelfProfile>
+    /// The viewer's exploration level (Lv.N 城市探索者), as 我的 and the passport show it; nil when it cannot be read.
+    func explorationLevel() async -> Int?
     func selfPosts() async -> CheinLoad<[L15APost]>
 
     func editableProfile() async -> CheinLoad<L15AEditableProfile>
@@ -238,8 +275,19 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     func cancelPhoto(id: String)
     /// Photos uploaded and staged for the next save.
     func stagedPhotos() -> L15AStagedPhotos
-    /// Forgets every staged upload (the uploaded files stay unused on the server, as in the old editor).
+    /// Forgets every staged upload and removal (the uploaded files stay unused on the server, as in the old editor).
     func discardStagedPhotos()
+    /// 探索作品 for the next 保存: of the saved pictures `shown` only those at `keeping` stay, and of the uploads waiting
+    /// only those at `uploads`. `.notSent` when the saved pictures are no longer the ones shown.
+    func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult
+    /// No 联系二维码 after the next 保存: neither the saved one nor an upload waiting.
+    func stageContactQRRemoval() async -> L15AWriteResult
+
+    /// Whether nicknames can be checked in this session. False: no check and no suggestions are shown.
+    var checksNicknames: Bool { get }
+    func checkNickname(_ name: String) async -> L15ANicknameCheck
+    /// Free names like `name`; nil when none came.
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions?
 
     /// `preferenceIDs == nil` keeps the stored preferences unchanged. Staged photos are saved with it.
     func saveProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult
@@ -257,6 +305,12 @@ public struct L15AStagedPhotos: Sendable, Equatable {
 }
 
 public extension L15AccountProfileData {
+    func explorationLevel() async -> Int? { nil }
+    var checksNicknames: Bool { false }
+    func checkNickname(_ name: String) async -> L15ANicknameCheck { .failed }
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? { nil }
+    func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult { .notSent }
+    func stageContactQRRemoval() async -> L15AWriteResult { .notSent }
     func phoneLinkOffered() async -> Bool { false }
     func phoneLinkForm(finish: @escaping (CheinPhoneLinkResult) -> Void) -> AnyView? { nil }
 }
@@ -269,11 +323,30 @@ enum L15ALive {
         case .done: return C("已完成", "Done")
         case .signedOut: return C("请先登录", "Sign in first")
         case .rejected(let message):
-            if let message, !message.isEmpty { return C(message, message) }
-            return C("没有通过，请检查后重试", "Not accepted. Check and try again")
+            return serverCopy(message, or: C("没有通过，请检查后重试", "Not accepted. Check and try again"))
+        case .nameRefused(let taken, let message):
+            if taken { return C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another") }
+            return serverCopy(message, or: C("昵称不符合规则", "This nickname doesn't meet the rules."))
         case .notSent: return C("没有发送，请稍后重试", "Not sent. Try again in a moment")
         case .unknown: return C("结果未确认，请刷新后查看", "Result not confirmed. Refresh to check")
         }
+    }
+
+    /// A profile that changed elsewhere refuses the save, and Core gives up the photo changes chosen for the earlier one.
+    static func saveCopy(_ result: L15AWriteResult, before: L15AStagedPhotos, after: L15AStagedPhotos) -> CheinCopy {
+        if result == .notSent, !before.isEmpty, after.isEmpty {
+            return C("资料已在别处更改，请重新选择图片", "Profile changed elsewhere. Choose the photos again")
+        }
+        return copy(result)
+    }
+
+    /// The server explains a refusal in Chinese. The English page shows its own line then, never the Chinese one.
+    static func serverCopy(_ message: String?, or own: CheinCopy) -> CheinCopy {
+        guard let message, !message.isEmpty else { return own }
+        let chinese: Bool = message.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return C(message, chinese ? own.en : message)
     }
 }
 
@@ -315,6 +388,15 @@ struct L15ARemotePicture: View {
     }
 
     static let notHere = C("暂不支持修改", "Can't be changed yet")
+}
+
+/// Whether a page is still on screen when its write is answered: only then the page may close itself. A page that was
+/// left already would close the one below it.
+@MainActor final class AccountPagePresence: ObservableObject {
+    private(set) var onScreen = false
+
+    func appeared() { onScreen = true }
+    func left() { onScreen = false }
 }
 
 /// Photos picked in this session, keyed by id, so 裁剪 can show the photo 个人资料 picked.

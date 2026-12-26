@@ -24,11 +24,15 @@ public struct L02LiveSquarePost: Sendable {
     public let commentsFailed: Bool
     /// Author member id, for report and block (nil when the server left it out).
     public let authorID: Int?
+    /// A legacy creativesquare post; `post-detail` then reads it with `params["generation"] = "legacy"`.
+    public let legacy: Bool
 
     public init(id: String, author: String, when: String, text: String, imageURLs: [String], likes: Int, liked: Bool,
-                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool, authorID: Int? = nil) {
+                commentTotal: Int, mine: Bool, comments: [L02LiveSquareComment], commentsFailed: Bool, authorID: Int? = nil,
+                legacy: Bool = false) {
         self.id = id
         self.authorID = authorID
+        self.legacy = legacy
         self.author = author
         self.when = when
         self.text = text
@@ -200,6 +204,21 @@ public enum L02LivePushStatus: Sendable, Equatable {
     case denied
 }
 
+/// u3-allin5-1226: one saved 据点 of my-likes (`GET api/city/nodes/favorites`, keyed by `poiId`).
+public struct L02LiveSavedNode: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var name: String
+    public var address: String
+    public var cover: String?
+
+    public init(id: String, name: String, address: String = "", cover: String? = nil) {
+        self.id = id
+        self.name = name
+        self.address = address
+        self.cover = cover
+    }
+}
+
 public enum L02LiveWrite: Sendable, Equatable {
     case done
     case signInRequired
@@ -230,6 +249,12 @@ public enum L02LiveScan {
     func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage>
     /// `kind` is "post" or "topic".
     func unsave(kind: String, id: String) async -> L02LiveWrite
+    /// u3-allin5-1226: saved 据点 can be read and removed for this account; my-likes draws the 据点 tab only then.
+    var savedNodesOffered: Bool { get }
+    /// The whole list of saved 据点 (one read, no pages, as MP `pages/mylike`).
+    func savedNodes() async -> CheinLoad<[L02LiveSavedNode]>
+    /// 取消收藏 of one 据点: done only when the server answers that it is no longer saved.
+    func unsaveNode(id: String) async -> L02LiveWrite
 
     func notices() async -> CheinLoad<[L02LiveNotice]>
     /// Inbox row writes (`param` is the row's `param`, a conversation id), through the same IM coordinators the
@@ -249,6 +274,9 @@ public enum L02LiveScan {
 
 public extension L02DiscoverSocialData {
     func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> { .failed(message: "") }
+    var savedNodesOffered: Bool { false }
+    func savedNodes() async -> CheinLoad<[L02LiveSavedNode]> { .failed(message: "notConfigured") }
+    func unsaveNode(id: String) async -> L02LiveWrite { .failed(message: "") }
 }
 
 enum L02SocialLive {

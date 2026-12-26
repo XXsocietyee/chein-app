@@ -3,7 +3,7 @@ import CheinDesign
 import CheinRoute
 
 /// proto/pages/member/growth.js · `character` (/subpackageMember/character/index).
-/// Large title 我的角色卡, nav ⓘ → 角色卡是什么 sheet, a summary card per state, three attribute cards
+/// Large title 我的角色卡, nav ⓘ → 角色卡 sheet, a summary card per state, three attribute cards
 /// (bar / stars / number, each opens its own sheet), the momentum + traits card, and a busy 刷新角色卡 button.
 
 private struct L16CharAttr: Identifiable {
@@ -18,14 +18,30 @@ private struct L16CharAttr: Identifiable {
     let scope: CheinCopy
     let about: CheinCopy
     let level: CheinCopy?
+    /// The server's own value: also a card not made yet carries its starting value.
+    var live = false
     var id: String { key }
 
     /// Template cards show the template's starting value (stars 1, bar full, number 0).
     func shown(template: Bool) -> Int {
-        guard template else { return value }
+        guard template, !live else { return value }
         if kind == "stars" { return 1 }
         if kind == "bar" { return max }
         return 0
+    }
+}
+
+extension L16CharAttr {
+    /// A live attribute in the page's row: the server sends no explanation (`about` stays empty) and no colour.
+    init(_ item: L16LiveCharacterAttribute) {
+        let stars = item.kind == "stars" && item.min == 0 && (1...10).contains(item.max)
+        self.init(
+            key: item.key, label: L16LiveMap.same(item.label), symbol: "", tone: CheinColor.textSecondary,
+            value: item.value, min: item.min, max: item.max, kind: stars ? "stars" : "bar",
+            scope: item.kept ? CheinCopy(zh: "同主题跨局保留", en: "Kept across rounds of the same theme")
+                : CheinCopy(zh: "每局重置", en: "Resets each round"),
+            about: L16LiveMap.same(""), level: nil, live: true
+        )
     }
 }
 
@@ -68,16 +84,86 @@ struct CharacterPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
     let state: String
+    /// The theme whose card is read (digits).
+    let topicID: String?
     @State private var phase: String
     @State private var sheet: L16CharSheet?
     @State private var opens = 0
+    /// The live card (L16GrowthData); nil keeps the prototype sample.
+    @State private var live: L16LiveCharacter?
+    @State private var liveTick = 0
+    @State private var refreshing = false
 
-    init(state: String) {
+    init(state: String, topicID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
+        self.topicID = topicID
+        // Live (or Release): the frame waits for the read; the prototype sample is never drawn first.
+        _phase = State(initialValue: Self.readsLive ? "loading" : state)
     }
 
-    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My role cards") }
+    /// The page shows only the read card: a live provider is registered, or samples are not allowed.
+    private static var readsLive: Bool { L16Live.data != nil || !CheinData.samplesAllowed }
+
+    /// Failures that are a state of their own; anything else is 加载失败, or keeps the card already shown.
+    static let refusals: Set<String> = ["signed-out", "no-permission", "not-open", "missing-param", "session-changed", "unavailable", "upgrade"]
+
+    static func phase(for card: L16LiveCharacter) -> String {
+        if card.created { return card.running ? "running" : "normal" }
+        // No card yet, and nothing the theme would start one with.
+        return card.attributes.isEmpty && card.momentum == nil && card.clocks.isEmpty && card.traits.isEmpty ? "empty" : "template"
+    }
+
+    /// `refreshing`: a pull or 刷新角色卡, which keeps the card while reading and after a failed read. `says`: the
+    /// button's own answer once the new card is there.
+    private func loadLive(refreshing: Bool = false, says: Bool = false) async {
+        guard Self.readsLive else { return }
+        guard let data = L16Live.data, data.isSignedIn else { live = nil; phase = "signed-out"; return }
+        guard let topicID else { phase = "missing-param"; return }
+        if live == nil { phase = "loading" }
+        let result = await data.character(topicID: topicID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let card):
+            live = card
+            phase = Self.phase(for: card)
+            if says { bus.say(CheinCopy(zh: "角色卡已刷新", en: "Card refreshed"), lang: lang) }
+        case .empty:
+            live = nil
+            phase = "empty"
+        case .failed(let message):
+            if Self.refusals.contains(message) {
+                live = nil
+                phase = message
+            } else if live == nil {
+                phase = "error"
+            } else if refreshing {
+                bus.say(L16Network.refreshFailed, lang: lang)
+            }
+        case .loading:
+            break
+        }
+    }
+
+    /// 重新加载 of a state box: a new read; the sample page just shows its card.
+    private func reload() {
+        if Self.readsLive { liveTick += 1 } else { phase = "normal" }
+    }
+
+    /// 开始游戏并建卡 opens the theme's play, which needs the theme's id. The sample has none and is for previews only.
+    private var play: (() -> Void)? {
+        if Self.readsLive {
+            guard let topicID else { return nil }
+            return { bus.push(CheinLink.to("play-session"), params: ["topicId": topicID], lang: lang) }
+        }
+        return { bus.push(CheinLink.to("play-session"), lang: lang) }
+    }
+
+    private var attrs: [L16CharAttr] {
+        if let live { return live.attributes.map { L16CharAttr($0) } }
+        return Self.readsLive ? [] : l16CharAttrs
+    }
+
+    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My character") }
     private var template: Bool { phase == "template" }
     private var running: Bool { phase == "running" }
 
@@ -91,38 +177,33 @@ struct CharacterPage: View {
                 if phase == "loading" {
                     L16DetailBones()
                         .transition(.opacity)
+                } else if phase == "not-open" {
+                    CheinUnavailable()
                 } else if let status = blockedStatus {
                     status
                         .transition(.opacity)
                 } else {
                     hero
-                    // The page has no activity or topic id to start a play with (the play page needs one), so the button
-                    // is for previews and the review host only; in Release it is hidden. The live app never shows this
-                    // page (L16Dest.liveTargetID / growthSessionID open the participation list instead).
-                    if template, CheinData.samplesAllowed {
-                        CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Play and create card").text(lang)) {
-                            bus.push(CheinLink.to("play-session"), lang: lang)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinRadius.xs)
+                    if template, let play {
+                        CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Play and create card").text(lang), action: play)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, CheinRadius.xs)
                     }
-                    attributes
+                    if !attrs.isEmpty { attributes }
                     if !template {
                         momentum
                             .transition(.opacity)
                     }
-                    L16CharBusyButton(
-                        title: CheinCopy(zh: "刷新角色卡", en: "Refresh card").text(lang),
-                        style: .link
-                    ) {
-                        bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinSpace.side)
+                    refreshButton
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinSpace.side)
                 }
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: phase)
         }
+        // The card changes with every stop of a run: pull to read it again.
+        .refreshable { if live != nil { await loadLive(refreshing: true) } }
+        .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.selection, trigger: opens)
         .l16Sheet(item: $sheet) { item in
             switch item {
@@ -134,10 +215,34 @@ struct CharacterPage: View {
         }
     }
 
+    /// 刷新角色卡: live it reads the card again and says so only after the answer; the sample acts it out.
+    @ViewBuilder
+    private var refreshButton: some View {
+        let title = CheinCopy(zh: "刷新角色卡", en: "Refresh card").text(lang)
+        if Self.readsLive {
+            L16Link(title: title, centered: true, quiet: true) {
+                guard !refreshing else { return }
+                refreshing = true
+                Task { @MainActor in
+                    await loadLive(refreshing: true, says: true)
+                    refreshing = false
+                }
+            }
+            .disabled(refreshing)
+            .l16LoadingValue(refreshing)
+        } else {
+            L16CharBusyButton(title: title, style: .link) {
+                bus.say(CheinCopy(zh: "角色卡已刷新", en: "Card refreshed"), lang: lang)
+            }
+        }
+    }
+
     // MARK: states
 
     private var blockedStatus: L16CharStatus? {
         switch phase {
+        case "empty":
+            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "尚未建卡", en: "Not created"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "missing-param":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "signed-out":
@@ -145,21 +250,15 @@ struct CharacterPage: View {
                 bus.push(CheinLink.to("login"), lang: lang)
             }
         case "session-changed":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "登录状态已变更", en: "Signed-in account changed"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
-                phase = "normal"
-            }
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "登录状态已变更", en: "Signed-in account changed"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true, action: reload)
         case "no-permission":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only themes you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
-                phase = "normal"
-            }
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only themes you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true, action: reload)
         case "unavailable":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "暂时无法查看该主题", en: "Can't view this theme right now"), detail: CheinCopy(zh: "主题已下架或暂停", en: "Theme unpublished or paused"))
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "主题已下架", en: "Theme unavailable"))
         case "upgrade":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "需要更新 App", en: "Update required"))
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请更新到最新版本", en: "Update the app"))
         case "error":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
-                phase = "normal"
-            }
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true, action: reload)
         default:
             return nil
         }
@@ -172,17 +271,29 @@ struct CharacterPage: View {
             ? (CheinCopy(zh: "本局进行中", en: "In play"), CheinColor.accent)
             : (template ? (CheinCopy(zh: "尚未建卡", en: "Not created"), CheinColor.textTertiary) : (CheinCopy(zh: "已建立", en: "Created"), CheinColor.success))
         return VStack(alignment: .leading, spacing: 0) {
-            L16Kicker(text: CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk").text(lang)) {
-                bus.push(CheinLink.to("topic-detail"), lang: lang)
+            if let live {
+                if let name = live.topicName {
+                    L16Kicker(text: name) {
+                        bus.push(CheinLink.to("topic-detail"), param: topicID, lang: lang)
+                    }
+                }
+            } else {
+                L16Kicker(text: CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk").text(lang)) {
+                    bus.push(CheinLink.to("topic-detail"), lang: lang)
+                }
             }
             L16DotStatus(word: status.0.text(lang), tone: status.1)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs / 4)
-            L16StatGrid(stats: l16CharAttrs.map { attr in
-                L16Stat(value: "\(attr.shown(template: template))", unit: "/\(attr.max)", label: attr.label.text(lang))
-            }) { index in
-                opens += 1
-                sheet = .attribute(l16CharAttrs[index])
+            // Three columns as drawn; every attribute has its row below.
+            let shown = Array(attrs.prefix(3))
+            if !shown.isEmpty {
+                L16StatGrid(stats: shown.map { attr in
+                    L16Stat(value: "\(attr.shown(template: template))", unit: "/\(attr.max)", label: attr.label.text(lang))
+                }, action: { index in
+                    opens += 1
+                    sheet = .attribute(shown[index])
+                })
             }
         }
     }
@@ -193,7 +304,7 @@ struct CharacterPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L16GroupTitle(text: CheinCopy(zh: "属性", en: "Attributes").text(lang))
             L16ListCard {
-                ForEach(Array(l16CharAttrs.enumerated()), id: \.element.id) { index, attr in
+                ForEach(Array(attrs.enumerated()), id: \.element.id) { index, attr in
                     if index > 0 { L16Hairline() }
                     Button {
                         opens += 1
@@ -242,7 +353,43 @@ struct CharacterPage: View {
 
     // MARK: 本局 (momentum ticks) + 特质 (seal rows)
 
+    @ViewBuilder
     private var momentum: some View {
+        if let live { liveMomentum(live) } else { sampleMomentum }
+    }
+
+    /// Only what the server sent: without a momentum or a clock there is no 本局, without a trait no 特质.
+    private func liveMomentum(_ card: L16LiveCharacter) -> some View {
+        let meters = [card.momentum].compactMap { $0 } + card.clocks
+        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            if !meters.isEmpty {
+                L16GroupTitle(text: CheinCopy(zh: "本局", en: "This run").text(lang))
+                L16ListCard {
+                    ForEach(Array(meters.enumerated()), id: \.offset) { index, meter in
+                        if index > 0 { L16Hairline() }
+                        tickRow(meter.label.map(L16LiveMap.same) ?? CheinCopy(zh: "动量", en: "Momentum"), lit: meter.value, total: meter.total)
+                    }
+                }
+            }
+            if !card.traits.isEmpty {
+                L16GroupTitle(text: CheinCopy(zh: "特质", en: "Traits").text(lang))
+                L16ListCard {
+                    ForEach(Array(card.traits.enumerated()), id: \.offset) { index, item in
+                        if index > 0 { L16Hairline(leading: L16Metric.rowInset + L16Metric.tile + CheinRadius.s + CheinRadius.xs / 4) }
+                        trait(glyph: L16LiveMap.mark(item.label), L16LiveMap.same(item.label), detail: Self.traitLine(item))
+                    }
+                }
+            }
+        }
+    }
+
+    static func traitLine(_ item: L16LiveCharacterTrait) -> CheinCopy {
+        let kind = item.run ? CheinCopy(zh: "本局特质", en: "Run trait") : CheinCopy(zh: "侧面", en: "Trait")
+        guard let about = item.about, !about.isEmpty else { return kind }
+        return CheinCopy(zh: "\(kind.zh) · \(about)", en: "\(kind.en) · \(about)")
+    }
+
+    private var sampleMomentum: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L16GroupTitle(text: CheinCopy(zh: "本局", en: "This run").text(lang))
             L16ListCard {
@@ -272,7 +419,12 @@ struct CharacterPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.numericText())
             }
-            L16Ticks(lit: lit, total: total)
+            // A long scale has no room for one mark a step.
+            if total <= 12 {
+                L16Ticks(lit: lit, total: total)
+            } else {
+                L16Bar(fraction: Double(lit) / Double(total))
+            }
         }
         .padding(.horizontal, L16Metric.rowInset)
         .padding(.vertical, CheinSpace.side)
@@ -301,31 +453,40 @@ struct CharacterPage: View {
 
     // MARK: sheets
 
+    /// `charHelp`: two rows of a tile and one line.
     private var helpSheet: some View {
-        L16Sheet(title: CheinCopy(zh: "角色卡是什么", en: "What is a role card"), fits: true, onConfirm: { sheet = nil }) {
-            Text(CheinCopy(zh: "部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。", en: "Some themes give you a role card. Stats change with your choices in the city and affect which side quests and endings you can unlock.").text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
-                sheet = nil
+        L16Sheet(title: CheinCopy(zh: "角色卡", en: "Character card"), fits: true) {
+            VStack(spacing: 0) {
+                helpRow("bolt.fill", tint: CheinPaper.tintJade, CheinCopy(zh: "属性随你的选择变化", en: "Attributes change with your choices"))
+                L16Hairline(leading: 0)
+                helpRow("flag.fill", tint: CheinPaper.seal, CheinCopy(zh: "影响支线与结局", en: "They unlock branches and endings"))
             }
         }
     }
 
-    private func attrSheet(_ attr: L16CharAttr) -> some View {
-        L16Sheet(title: attr.label, fits: true, onConfirm: { sheet = nil }) {
-            VStack(spacing: 0) {
-                L16CharKV(name: CheinCopy(zh: "当前", en: "Current").text(lang), value: "\(attr.value) / \(attr.max)")
-                L16CharKV(name: CheinCopy(zh: "保留范围", en: "Kept for").text(lang), value: attr.scope.text(lang))
-            }
-            Text(attr.about.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
+    private func helpRow(_ symbol: String, tint: Color, _ line: CheinCopy) -> some View {
+        HStack(spacing: CheinSpace.bannerInset) {
+            L16TintTile(symbol: symbol, tint: tint)
+            Text(line.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
-                sheet = nil
-            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: L16Metric.rowHeight)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// `attr`: the value as a figure, then 保留范围 and 作用 in one card (no 作用 when the server sends no words for it).
+    private func attrSheet(_ attr: L16CharAttr) -> some View {
+        var rows: [(name: String, value: String)] = [(name: CheinCopy(zh: "保留范围", en: "Kept").text(lang), value: attr.scope.text(lang))]
+        if !attr.about.zh.isEmpty {
+            rows.append((name: CheinCopy(zh: "作用", en: "Effect").text(lang), value: attr.about.text(lang)))
+        }
+        return L16Sheet(title: attr.label, fits: true) {
+            L16StatGrid(stats: [L16Stat(value: "\(attr.value)", unit: "/ \(attr.max)", label: CheinCopy(zh: "当前", en: "Now").text(lang))])
+                .padding(.horizontal, -CheinSpace.side)
+            L16KVCard(rows: rows)
         }
     }
 }

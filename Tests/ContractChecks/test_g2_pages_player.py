@@ -67,7 +67,12 @@ class G2PagesPlayerParity(unittest.TestCase):
         history = read('App/InvoiceLaunchHistoryView.swift')
         self.assertIn('row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey', history)
         wallet = read('App/WalletCommerceViews.swift')
-        self.assertIn('if points, let change = row.changePoints, change.value == 0 { return false }', wallet)
+        # A zero point change is never listed (rows.js visibleRows); the signed delta comes from changePoints.
+        filtered = wallet.split('private var filtered: [WalletLedgerRow] {', 1)[1].split('var body: some View', 1)[0]
+        points_branch = filtered.split('if points {', 1)[1].split('return direction == "all"', 1)[0]
+        self.assertIn('guard let delta = pointsDelta(row), delta != 0 else { return false }', points_branch)
+        delta = wallet.split('private func pointsDelta(_ row: WalletLedgerRow) -> Int? {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('guard let amount = row.changePoints else { return nil }', delta)
         self.assertCopy({'orderLifecycle.state.refunding': '正在退款',
                          'profile.orderParity.refundApplication.review': '退款审核中',
                          'playerJourney.parity.state.activityCancelled': '活动已取消'})

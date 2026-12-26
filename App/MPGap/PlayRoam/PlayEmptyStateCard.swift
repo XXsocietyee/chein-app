@@ -2,7 +2,8 @@ import SwiftUI
 
 /// MP `pages/play/index` `.play-empty` card (空态遮罩): one sentence and the exits the MP gives for it.
 /// signup → 你还没有报名这个场次 + 去报名 (MP `goSignup` = back to the detail page);
-/// empty → 路线配置中 + 返回; needPass (402) → server sentence or 请先购买自玩通行证后再开始 + 获取通行证 (topic page).
+/// empty → 路线配置中 + 返回; needPass (402) → 需要门票才能开始 + 查看主题 (topic page).
+/// The server's 402 sentence names the platform pass, which 1.0 does not sell, so it is not shown.
 /// Login expiry is handled app-wide (`onUnauthorized`), so the MP `auth` card has no native twin.
 enum PlayEmptyKind: Equatable {
     case signup, empty, needPass(String?)
@@ -25,6 +26,7 @@ struct PlayEmptyStateCard: View {
     let kind: PlayEmptyKind
     var topicID: Int? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var route: MPParityRoute?
 
     var body: some View {
@@ -49,8 +51,7 @@ struct PlayEmptyStateCard: View {
         switch kind {
         case .signup: Text("playx.empty.signup")
         case .empty: Text("playx.empty.route")
-        case .needPass(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playx.empty.needPass") }
+        case .needPass: Text("playx.empty.needPass")
         }
     }
 
@@ -64,16 +65,18 @@ struct PlayEmptyStateCard: View {
             Button("action.back") { dismiss() }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playx.empty.back")
+        case .needPass where passRoute == nil:
+            // No topic to open: the button says what it does.
+            CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.back") }
+                .accessibilityIdentifier("playx.empty.back")
         case .needPass:
-            CYStateActionButton(style: .primary, action: { openPass() }) { Text("playx.empty.getPass") }
+            CYStateActionButton(style: .primary, action: { route = passRoute }) { Text("playx.empty.getPass") }
                 .accessibilityIdentifier("playx.empty.getPass")
         }
     }
 
-    private func openPass() {
-        guard let topicID else { dismiss(); return }
-        route = MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": String(topicID)])
-        if route == nil { dismiss() }
+    private var passRoute: MPParityRoute? {
+        topicID.flatMap { MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": String($0)]) }
     }
 }
 

@@ -30,6 +30,16 @@ final class UserMarketMemoryTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: AppLanguage.storageKey))
     }
 
+    func testTheHintsGoWithTheMember() throws {
+        let (defaults, cleanup) = try makeDefaults(); defer { cleanup() }
+        UserMarketMemory.recordSignIn(phoneCountry: .unitedStates, defaults: defaults)
+        UserMarketMemory.recordAccountRegion("US", defaults: defaults)
+        UserMarketMemory.forget(defaults: defaults)
+        XCTAssertNil(defaults.string(forKey: UserMarketMemory.accountRegionKey))
+        XCTAssertNil(defaults.string(forKey: UserMarketMemory.signInDialCodeKey))
+        XCTAssertEqual(UserMarketMemory.resolve(buildDefault: .china, defaults: defaults, deviceRegion: "CN"), .china)
+    }
+
     /// QA-414: the support sheets follow the player's market. China: the phone, no chat. US: no phone; the e-mail
     /// only when an address is set.
     @MainActor func testSupportSheetsOfferOnlyWhatThePlayerCanUse() {

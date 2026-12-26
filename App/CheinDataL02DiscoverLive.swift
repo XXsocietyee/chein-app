@@ -18,6 +18,12 @@ import L02Discover
 
     var l02SignedIn: Bool { session?.account != nil }
 
+    /// The same gate as Settings and the Clubs ＋ menu (`L15SettingsLive.clubHostingOpen`).
+    var l02ClubHostingOpen: Bool {
+        guard let session else { return false }
+        return L15SettingsLive.clubHostingOpen(session)
+    }
+
     // MARK: 首页 rails + stream
 
     func l02HomeSection(_ section: L02LiveSection) async -> CheinLoad<[L02LiveCard]> {
@@ -61,6 +67,7 @@ import L02Discover
         let signedIn = reader.isAuthenticated
         async let publicRead = reader.events(city: nil)
         async let mineRead = myOfficialEvents(reader)
+        async let publishRead = officialCanPublish(reader)
         let publicRows: [OfficialEvent]
         do {
             publicRows = try await publicRead
@@ -76,12 +83,19 @@ import L02Discover
         for row in publicRows + mineRows where row.isCompleteRecord && seen.insert(row.id).inserted {
             events.append(Self.event(row, mine: mineIDs.contains(row.id)))
         }
-        return .loaded(L02LiveEvents(events: events, signedIn: signedIn, mineFailed: mineFailed))
+        let canPublish = await publishRead
+        return .loaded(L02LiveEvents(events: events, signedIn: signedIn, mineFailed: mineFailed, canPublish: canPublish))
     }
 
     private func myOfficialEvents(_ reader: any OfficialEventReading) async -> [OfficialEvent]? {
         guard reader.isAuthenticated else { return nil }
         return try? await reader.myEvents()
+    }
+
+    /// MP activity/list `canPublish`: only a true answer offers 我发布的; a guest, a failed read or false keep it out.
+    private func officialCanPublish(_ reader: any OfficialEventReading) async -> Bool {
+        guard reader.isAuthenticated else { return false }
+        return (try? await reader.canPublish()) == true
     }
 
     // MARK: 搜索
@@ -125,22 +139,51 @@ import L02Discover
         guard core.canSearch else { return .failed(message: "needsKeyword") }
         do {
             try core.validate()
-            let value = try await reader.search(core)
-            if value.allFailed { return .failed(message: "unavailable") }
-            let rows = value.rows.map { row in
-                L02LiveResult(
-                    id: String(row.sourceID),
-                    type: row.kind.rawValue,
-                    title: row.title,
-                    detail: row.detail ?? "",
-                    tags: row.tags,
-                    cover: row.imageURL
-                )
+            // all-in 6 reasons: the live reader also says which lanes came back full (a next page may exist).
+            let value: GlobalSearchResults
+            var full: Set<GlobalSearchKind> = []
+            if let pages = reader as? PlayerContentSearchMapReader {
+                let paged = try await pages.searchWithPages(core)
+                value = paged.results
+                full = paged.fullKinds
+            } else {
+                value = try await reader.search(core)
             }
-            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club)))
+            if value.allFailed { return .failed(message: "unavailable") }
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club),
+                                          moreKinds: Set(full.map { $0.rawValue })))
         } catch {
             return .failed(message: Self.message(error))
         }
+    }
+
+    /// all-in 6 reasons (wish 3 of #1427): 加载更多 of one lane, the same search with `pageNum` N. A failed page keeps
+    /// the rows the page has and offers 重试本页 there.
+    func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults> {
+        guard let pages = session?.searchMapReader as? PlayerContentSearchMapReader, pages.isConfigured else { return .failed(message: "notConfigured") }
+        guard let lane = GlobalSearchKind(rawValue: kind), lane == .topic || lane == .activity, page >= 2 else { return .failed(message: "notConfigured") }
+        let core = Self.query(query)
+        guard core.canSearch else { return .failed(message: "needsKeyword") }
+        do {
+            try core.validate()
+            let value = try await pages.searchPage(core, kind: lane, page: page)
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, moreKinds: value.full ? [kind] : []))
+        } catch {
+            return .failed(message: Self.message(error))
+        }
+    }
+
+    private static func result(_ row: GlobalSearchRow) -> L02LiveResult {
+        L02LiveResult(
+            id: String(row.sourceID),
+            type: row.kind.rawValue,
+            title: row.title,
+            detail: row.detail ?? "",
+            tags: row.tags,
+            cover: row.imageURL
+        )
     }
 
     // MARK: 地图找活动
@@ -156,12 +199,36 @@ import L02Discover
         // else the roam area, else 上海 (`SearchMapStartArea`, MP pages/searchmap/index.js). Only a centre is sent.
         guard let area = Self.area(query, roamArea: session.roamArea) else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
         do {
-            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else {
-                // No 品类 of that name on the server: no shop can be in it.
-                return .loaded(L02LiveMap(points: [], areaLabel: area.label, centre: Self.centre(area)))
+            let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)
+            let result: CityNodeSearchResults
+            /// u3-allin5-1226: no shop can match, so the activities are the whole map.
+            var activitiesOnly = false
+            switch try await Self.shopCategory(query, reader: reader) {
+            case .any:
+                result = try await reader.citySearch(city)
+            case .id(let id):
+                // u3-allin2-1226, MP pages/searchmap/index.js (L05-155): the 品类 of 商家发现 is a merchant industry
+                // id (type=MERCHANT). It filters the shops only and never goes into the activities' category_id.
+                let shopQuery: CityNodeSearchQuery = try Self.cityQuery(query, area: area, shopCategoryID: id)
+                if let pages = reader as? PlayerContentSearchMapReader {
+                    // all-in 6 reasons (7b of #1427): the activities without the shop id first (it selects the map
+                    // area), then the shop layer alone; the activity list is read once and never with that id.
+                    let activities: CityNodeSearchResults = try await Self.withActivities(of: city, nodes: nil, reader: reader)
+                    let shops: CityNodeSearchResults = try await pages.shopNodes(shopQuery)
+                    result = CityNodeSearchResults(activities: activities.activities, nodes: shops.nodes,
+                                                   activityFailure: activities.activityFailure, nodeFailure: shops.nodeFailure,
+                                                   activityPage: activities.activityPage)
+                } else {
+                    let shops: CityNodeSearchResults = try await reader.citySearch(shopQuery)
+                    result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+                }
+            case .missing:
+                // No 品类 of that name on the server: no shop can be in it; the activities stay.
+                result = try await Self.withActivities(of: city, nodes: nil, reader: reader)
+                activitiesOnly = true
             }
-            let result = try await reader.citySearch(city)
-            if result.activityFailure != nil && result.nodeFailure != nil { return .failed(message: "unavailable") }
+            // A map whose every read failed is an error with 重试, never an empty map (an unknown 品类 has no shop read).
+            if result.activityFailure != nil && (result.nodeFailure != nil || activitiesOnly) { return .failed(message: "unavailable") }
             var points = Self.points(result.activities)
             for node in result.nodes {
                 guard let coordinate = node.coordinate else { continue }
@@ -194,7 +261,8 @@ import L02Discover
         guard reader.isConfigured, page > 1 else { return .failed(message: "notConfigured") }
         guard let area = Self.area(query, roamArea: session.roamArea) else { return .failed(message: "noArea") }
         do {
-            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else { return .empty }
+            // Only the activity layer is paged; it never carries the shops' 品类.
+            let city: CityNodeSearchQuery = try Self.cityQuery(query, area: area)
             let next = try await reader.cityActivityPage(city, page: page)
             return .loaded(L02LiveMap(points: Self.points(next.rows), areaLabel: area.label, centre: Self.centre(area), hasMore: next.hasMore))
         } catch {
@@ -226,6 +294,52 @@ import L02Discover
         }
     }
 
+    // MARK: city-picker 当前定位 (all-in 6 reasons)
+
+    /// The same read home makes (`HomeCityLocationConsentModel.userAsksToLocate`): signed in, compliance on, the latest
+    /// record. Opening city-picker is the player's own ask, so an earlier local 暂不 does not hide the card.
+    func l02HomeCityConsent() async -> L02HomeCityConsent {
+        guard let session, UsageConsentEnvironment.policy.granted,
+              let account = session.account, account.id > 0, session.token != nil,
+              session.composition.isAccountComplianceEnabled,
+              let coordinator = session.accountComplianceCoordinator else { return .off }
+        guard let baseline = try? await coordinator.latestHomeCityLocationConsent() else { return .off }
+        if HomeCityLocationConsentRecord.isRevoked(baseline) { return .off }
+        return HomeCityLocationConsentRecord.shouldAsk(baseline) ? .ask : .given
+    }
+
+    /// Home's 同意定位 (`HomeCityLocationConsentModel.agree`): the local 暂不 is cleared and the agreement recorded once.
+    func l02AgreeHomeCity() async -> Bool {
+        HomeCityLocationDeclineStore.saveLocationDeclined(false)
+        guard let session, let coordinator = session.accountComplianceCoordinator else { return false }
+        do {
+            _ = try await SessionOfflineSyncModel.shared.performWriteOptIn(session: session, routes: ["/api/compliance/consents"]) {
+                try await coordinator.recordHomeCityLocationAgree()
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func l02DeclineHomeCity() {
+        HomeCityLocationDeclineStore.saveLocationDeclined(true)
+    }
+
+    /// Home's locate (`SessionHomeFeedView.relocateHomeCity`): one foreground fix (the tap is the permission ask),
+    /// matched on the device to the nearest supported city; the coordinate is never sent.
+    func l02LocateHomeCity() async -> L02HomeCityFix {
+        guard let session else { return .failed }
+        let capture = session.cityCaptureFix()
+        do {
+            let fix: RoamDeviceFix = try await capture()
+            guard let city = HomeCityCentre.nearest(to: fix.coordinate) else { return .outOfRange }
+            return .city(city)
+        } catch {
+            return (error as? RoamActionFailure) == .locationDenied ? .denied : .failed
+        }
+    }
+
     private static func area(_ query: L02LiveSearchQuery, roamArea: RoamSearchArea?) -> RoamSearchArea? {
         if let moved = query.area, let point = RoamCoordinate(latitude: moved.latitude, longitude: moved.longitude) {
             return RoamSearchArea(coordinate: point, label: "")
@@ -239,16 +353,26 @@ import L02Discover
         L02LiveArea(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)
     }
 
-    /// The city search with the filter of 筛选: 探索标签, 城市角色 and the 品类, whose id is the server's
-    /// (`merchantCategories`, as SearchMapExplorerView reads it). Nil when the server has no 品类 of that name.
-    private static func cityQuery(_ query: L02LiveSearchQuery, area: RoamSearchArea, reader: any SearchMapReading) async throws -> CityNodeSearchQuery? {
-        var filter = Self.query(query)
+    /// The 品类 of 商家发现: none picked, the server's id of that name, or a name the server does not have.
+    private enum ShopCategory {
+        case any
+        case id(Int)
+        case missing
+    }
+
+    /// The id is the server's (`merchantCategories`, as SearchMapExplorerView reads it).
+    private static func shopCategory(_ query: L02LiveSearchQuery, reader: any SearchMapReading) async throws -> ShopCategory {
         let name = query.merchantCategory.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty {
-            let categories = try await reader.merchantCategories()
-            guard let match = categories.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name }) else { return nil }
-            filter.categoryID = match.id
-        }
+        guard !name.isEmpty else { return .any }
+        let categories = try await reader.merchantCategories()
+        guard let match = categories.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name }) else { return .missing }
+        return .id(match.id)
+    }
+
+    /// The city search with the filter of 筛选: 探索标签, 城市角色 and, for the shop read only, the 品类 id.
+    private static func cityQuery(_ query: L02LiveSearchQuery, area: RoamSearchArea, shopCategoryID: Int? = nil) throws -> CityNodeSearchQuery {
+        var filter = Self.query(query)
+        if let shopCategoryID { filter.categoryID = shopCategoryID }
         try filter.validate()
         return CityNodeSearchQuery(
             filter: filter,
@@ -257,6 +381,39 @@ import L02Discover
             cityRole: query.cityRole.trimmingCharacters(in: .whitespacesAndNewlines),
             sortType: 1
         )
+    }
+
+    /// The first activity page of `city` (without the shops' 品类) with the shops of `nodes` (nil: no shop matches).
+    private static func withActivities(of city: CityNodeSearchQuery, nodes: CityNodeSearchResults?,
+                                       reader: any SearchMapReading) async throws -> CityNodeSearchResults {
+        var page: SearchMapActivityPage?
+        var failure: SearchMapFailure?
+        do {
+            page = try await reader.cityActivityPage(city, page: 1)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Signed-out answers end the search as citySearch does; anything else leaves the shops on the map.
+            if error as? APIError == .unauthorized { throw error }
+            failure = .unavailable
+        }
+        return CityNodeSearchResults(activities: page?.rows ?? [], nodes: nodes?.nodes ?? [], activityFailure: failure,
+                                     nodeFailure: nodes?.nodeFailure, activityPage: page)
+    }
+
+    /// The 品类 of 商家发现 as the server names them (MP cy-category-sheet type=MERCHANT).
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> {
+        guard let reader = session?.searchMapReader, reader.isConfigured else { return .failed(message: "notConfigured") }
+        do {
+            let rows: [DiscoveryCategory] = try await reader.merchantCategories()
+            let items: [L02LiveCategory] = rows.compactMap { row in
+                let name = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                return name.isEmpty ? nil : L02LiveCategory(id: row.id, name: name)
+            }
+            return items.isEmpty ? .empty : .loaded(items)
+        } catch {
+            return .failed(message: Self.message(error))
+        }
     }
 
     private static func points(_ activities: [ActivitySummary]) -> [L02LiveMapPoint] {
@@ -268,8 +425,8 @@ import L02Discover
                 name: activity.name,
                 tags: Array(activity.categoryNames.prefix(2)),
                 address: activity.addressName ?? activity.address ?? "",
-                start: Self.day(activity.startDate),
-                end: Self.day(activity.endDate),
+                start: PlaceTimeLive.wallStart(activity.placeTime, activity.startDate) ?? Self.day(activity.startDate),
+                end: PlaceTimeLive.wallEnd(activity.placeTime, activity.endDate) ?? Self.day(activity.endDate),
                 latitude: latitude,
                 longitude: longitude,
                 topicID: activity.topicID.map { String($0) } ?? "",
@@ -295,7 +452,7 @@ import L02Discover
         }
         var time = ""
         if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            time = HomeFeedDate.display(raw, locale: Locale.current)
+            time = PlaceTimeLive.wallStart(PlaceTimeLive.fields(item), raw) ?? HomeFeedDate.display(raw, locale: Locale.current)
         }
         return L02LiveCard(
             id: id,

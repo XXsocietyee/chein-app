@@ -127,9 +127,8 @@ struct JourneySeatsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
             L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as")) } label: {
-                L05Group {
+                L05Group(inset: 6) {
                     L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"))
-                        .padding(.vertical, 6)
                 }
             }
             if !solo {
@@ -197,7 +196,7 @@ struct JourneySeatsPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.s)
             }
-            L05Group {
+            L05Group(inset: 6) {
                 HStack(spacing: CheinRadius.s) {
                     Text("3")
                         .font(.chein(.body, weight: .bold))
@@ -217,11 +216,12 @@ struct JourneySeatsPage: View {
                         ) { toast = CheinCopy(zh: "已撤回", en: "Withdrawn") }
                     }
                 }
-                .padding(.leading, CheinSpace.side)
-                .padding(.trailing, CheinRadius.xs)
+                .padding(.leading, CheinSpace.side + 2)
+                .padding(.trailing, CheinRadius.xs + 2)
+                .padding(.vertical, CheinRadius.xs)
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            L05Group {
+            L05Group(inset: 6) {
                 HStack(spacing: CheinRadius.s) {
                     Text("4")
                         .font(.chein(.body, weight: .bold))
@@ -233,8 +233,9 @@ struct JourneySeatsPage: View {
                         present("transfer", full: true, title: CheinCopy(zh: "转赠第 4 席", en: "Transfer seat 4"))
                     }
                 }
-                .padding(.leading, CheinSpace.side)
-                .padding(.trailing, CheinRadius.xs)
+                .padding(.leading, CheinSpace.side + 2)
+                .padding(.trailing, CheinRadius.xs + 2)
+                .padding(.vertical, CheinRadius.xs)
                 .frame(minHeight: CheinSpace.rowHeight)
             }
         }

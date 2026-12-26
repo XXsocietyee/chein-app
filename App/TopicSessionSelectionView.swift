@@ -723,6 +723,7 @@ struct TopicSessionSelectionView: View {
     }
 
     private func ticketTimeWindow(_ ticket: TopicTicket) -> String? {
+        if let placed = PlaceTimeLive.civilWindow(PlaceTimeLive.fields(ticket.placeTime, parent: detail.placeTime), start: ticket.startTime, end: ticket.endTime, locale: locale) { return placed }
         switch (ticket.startTime, ticket.endTime) {
         case let (s?, e?):
             return "\(LocaleDisplay.civil(s, locale: locale)) – \(LocaleDisplay.civil(e, locale: locale))"

@@ -64,3 +64,21 @@ struct ChatFootTests {
         #expect(!foot.laidOut(height: 750, bottom: 650, list: .init(first: "a", count: 7)))
     }
 }
+
+/// QA-566: a chat without messages opens at the top; a real chat with messages at its newest one.
+struct ChatOpensAtEndTests {
+    @Test func anEmptyLiveRoomOpensAtTheTop() {
+        #expect(!L06ChatView.opensAtEnd(system: false, live: true, phase: "normal", empty: true))
+        #expect(!L06ChatView.opensAtEnd(system: true, live: true, phase: "normal", empty: true))
+    }
+
+    @Test func aChatWithMessagesOpensAtTheNewest() {
+        #expect(L06ChatView.opensAtEnd(system: false, live: true, phase: "normal", empty: false))
+        #expect(L06ChatView.opensAtEnd(system: true, live: true, phase: "normal", empty: false))
+    }
+
+    @Test func theSampleRulesStay() {
+        #expect(!L06ChatView.opensAtEnd(system: true, live: false, phase: "normal", empty: false))
+        #expect(!L06ChatView.opensAtEnd(system: false, live: false, phase: "empty", empty: false))
+    }
+}

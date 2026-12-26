@@ -60,7 +60,10 @@ class G4KnownGapsTests(unittest.TestCase):
             self.assertIn('"ticketWallet.p2.notice.%s"' % state, notice)
         self.assertIn('Text(LocalizedStringKey(ticket.sourceNoticeKey))', src('App/TicketWalletView.swift'))
         capability = src('Core/ChinaReviewedRouteCapability.swift')
-        self.assertIn('"/api/growth/leaderboard/anonymous": .liveInProduction', capability)
+        # The anonymous board has no controller and is marked .missing on purpose (a1fc77109); the leaderboard the
+        # player sees is the form-bound POST api/growth/leaderboard, which must stay admitted in production.
+        self.assertIn('"/api/growth/leaderboard": .liveInProduction,', capability)
+        self.assertIn('read("api/growth/leaderboard", form: ["metric": query.metric.rawValue', src('Core/GrowthCenterService.swift'))
 
     def test_kg10_official_event_times_use_the_event_zone_rule(self):
         # CheinZone rule 2: an event without a zone of its own is shown as on every other page.

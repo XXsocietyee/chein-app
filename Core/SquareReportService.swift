@@ -88,7 +88,9 @@ public struct SquareReportService {
         do { (data, status) = try await transport.send(request) }
         catch { throw SquareReportFailure.unknown }
         do { try Task.checkCancellation(); try check() } catch { throw SquareReportFailure.unknown }
-        let raw = try Self.decode(data, status: status, mutation: true)
+        let raw: SquareGovernanceJSON
+        do { raw = try Self.decode(data, status: status, mutation: true) }
+        catch SquareReportFailure.rejected(let code) { throw SquareReportSubmitRefusal(code: code, data: data) }
         guard let receipt = try? SquareReportReceipt(raw: raw), receipt.matches(review) else { throw SquareReportFailure.unknown }
         return receipt
     }
@@ -107,5 +109,26 @@ public struct SquareReportService {
         guard (200..<300).contains(status) else { throw mutation ? SquareReportFailure.unknown : .malformed }
         guard code == 200 else { throw SquareReportFailure.rejected(code) }
         return raw["data"]
+    }
+}
+
+/// A business refusal of the report write (HTTP 200, code other than 200), with the server's own
+/// fields. It is not yet proof that nothing was stored: the coordinator reads the exact request first.
+struct SquareReportSubmitRefusal: Error, Equatable {
+    let code: Int
+    let errorCode: String?
+    let retryable: Bool
+    let message: String?
+    init(code: Int, data: Data) {
+        let body = try? JSONDecoder().decode(SquareGovernanceJSON.self, from: data)
+        self.code = code
+        errorCode = body?["errorCode"].string
+        retryable = body?["retryable"].bool == true
+        message = body?["msg"].string ?? body?["message"].string
+    }
+    /// The server's envelope marks these as an internal fault or a lost upstream: they stay unknown.
+    var settlable: Bool {
+        guard !retryable else { return false }
+        return errorCode != "INTERNAL_ERROR" && errorCode != "UPSTREAM_UNAVAILABLE"
     }
 }

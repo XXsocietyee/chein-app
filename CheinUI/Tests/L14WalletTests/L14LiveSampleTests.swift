@@ -51,4 +51,79 @@ import Testing
         #expect(!L14Screen.session(pageID: "invoice-list", state: "normal", lang: .zh, params: [:]).isLive)
     }
 }
+
+/// A live provider whose cancel and delete wait until the test lets them answer.
+@MainActor
+final class L14HeldWrites: L14WalletData {
+    var l14SignedIn: Bool { true }
+    var cancels: Int = 0
+    var deletes: Int = 0
+    var released: Bool = false
+
+    private func hold() async {
+        var rounds: Int = 0
+        while !released && rounds < 5_000 {
+            rounds += 1
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+    }
+
+    func l14InvoiceOverview(manual: Bool) async -> CheinLoad<L14WalletOverview> { .failed(message: "") }
+    func l14InvoiceDetail(id: String) async -> CheinLoad<L14WalletInvoice> { .failed(message: "") }
+    func l14ApplyInvoice(titleID: String, orderIDs: [String]) async -> L14WalletWrite { .failed }
+    func l14SaveTitle(id: String?, company: Bool, name: String, taxNo: String?, isDefault: Bool) async -> L14WalletWrite { .failed }
+    func l14DeleteTitle(id: String) async -> L14WalletWrite {
+        deletes += 1
+        await hold()
+        return .done
+    }
+    func l14CancelInvoice(id: String) async -> L14WalletWrite {
+        cancels += 1
+        await hold()
+        return .done
+    }
+    func l14Points() async -> CheinLoad<[L14WalletPoint]> { .failed(message: "") }
+    func l14Withdrawals(more: Bool) async -> CheinLoad<L14WalletWithdrawalPage> { .failed(message: "") }
+}
+
+/// 撤回申请 and 删除抬头: a second confirm while the first request runs sends nothing; after its answer one may send again.
+@MainActor
+@Suite struct L14WriteInFlightTests {
+    private func settle(_ until: () -> Bool) async {
+        var rounds: Int = 0
+        while !until() && rounds < 5_000 {
+            rounds += 1
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+    }
+
+    @Test func secondCancelConfirmWhileTheFirstRunsSendsNothing() async {
+        let data = L14HeldWrites()
+        let session = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "7"], data: data)
+        session.withdrawInvoice("7")
+        session.withdrawInvoice("7")
+        await settle { data.cancels > 0 }
+        #expect(data.cancels == 1)
+        #expect(session.writesInFlight.contains("cancel:7"))
+        data.released = true
+        await settle { session.writesInFlight.isEmpty }
+        #expect(session.writesInFlight.isEmpty)
+        session.withdrawInvoice("7")
+        await settle { data.cancels > 1 }
+        #expect(data.cancels == 2)
+    }
+
+    @Test func secondDeleteConfirmWhileTheFirstRunsSendsNothing() async {
+        let data = L14HeldWrites()
+        let session = L14Session(pageID: "invoice-titles", state: "normal", lang: .zh, params: [:], data: data)
+        session.deleteTitle("3")
+        session.deleteTitle("3")
+        await settle { data.deletes > 0 }
+        #expect(data.deletes == 1)
+        data.released = true
+        await settle { session.writesInFlight.isEmpty }
+        #expect(session.writesInFlight.isEmpty)
+        #expect(data.deletes == 1)
+    }
+}
 #endif

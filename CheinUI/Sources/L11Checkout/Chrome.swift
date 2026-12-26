@@ -433,6 +433,8 @@ struct L11Avatar: View {
     var body: some View {
         Text(String(name.prefix(1)))
             .font(.chein(.body, weight: .bold))
+            // u3-allin 1226: a fixed circle; past .xxxLarge the letter outgrew it.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background(Self.tone(index), in: Circle())

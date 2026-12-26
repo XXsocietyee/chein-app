@@ -77,3 +77,10 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(label.zh == "12月4日")
     #expect(label.en == "Dec 4")
 }
+
+/// `wallText` reads through `CheinPlaceTime.chinaRead`, the one reader of the server's China text.
+@Test func cheinZoneWallTextStillReadsChinaTimeThroughTheSharedReader() {
+    #expect(CheinZone.wallText("2026-12-12 08:40:00", in: newYork) == "2026-12-11 19:40:00")
+    #expect(CheinZone.wallText("2026-12-12", in: newYork) == "2026-12-12")
+    #expect(CheinZone.wallText("2026-12-12T08:40:00+08:00", in: newYork) == "2026-12-12T08:40:00+08:00")
+}

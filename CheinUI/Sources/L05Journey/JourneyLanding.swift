@@ -67,7 +67,7 @@ struct PlayModePicker: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
                     .accessibilityHidden(true)
-                L05Text(copy: item.title, style: .subhead, weight: .bold)
+                L05Text(copy: item.title, style: .subhead, weight: .semibold)
                 L05Text(copy: item.detail, style: .caption, color: CheinColor.textTertiary)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
@@ -110,7 +110,7 @@ struct L05InvRuleRow: View {
                 color: CheinColor.textSecondary
             )
         }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.xs)
         .accessibilityElement(children: .combine)
         .modifier(L05InvRise(delay: L05InvBeat.ruleDelay(index), active: rises))
@@ -298,7 +298,7 @@ struct JourneyLandingPage: View {
             }
             .id(rulePass)
             .padding(.vertical, CheinRadius.xs)
-            L05Group {
+            L05Group(inset: 6) {
                 L05Cell(title: CheinCopy(zh: "时间", en: "Time"), value: L05ReportData.meetTime, strong: true)
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) {
                     directions = true
@@ -353,7 +353,7 @@ struct JourneyLandingPage: View {
             switch state {
             case "pending":
                 claimLine(CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly."))
-                L05BusyButton(title: CheinCopy(zh: "查询领取结果", en: "Check claim status")) {
+                L05BusyButton(title: CheinCopy(zh: "查询领取结果", en: "Check the claim result")) {
                     state = "claimed"
                 }
             case "claim-fail":

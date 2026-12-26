@@ -871,3 +871,38 @@ struct L17TplStatusLine: View {
         .padding(.top, 18)
     }
 }
+
+/// 用这个模板 of a theme (topic-preview, topic-template-detail; mini-program `topic-use-flow.js`): live, the server
+/// copies the theme into a draft of this account and the editor opens on that draft (`publish-topic` with `topicId`).
+/// Previews keep the sample hand-off.
+enum L17ThemeUse {
+    /// What the page does with the answer.
+    enum Step: Equatable {
+        case open([String: String])
+        case signIn
+        case say(CheinCopy)
+        case wait
+    }
+
+    static let refused = L17Copy("没能使用这个模板，请稍后再试", "Couldn't use this template. Try again later")
+    static let unconfirmed = L17Copy("结果未确认，再点一次查询", "Not confirmed. Tap again to check")
+
+    /// A live theme draws 用这个模板 only while the app can send the copy; previews always draw it.
+    @MainActor static func shows(live: Bool) -> Bool {
+        guard live else { return true }
+        return L17Live.provider?.l17ThemeUseOpen == true
+    }
+
+    /// A refusal keeps the server's sentence on the Chinese page only; the English page has our own line.
+    static func step(_ result: L17ThemeUseResult) -> Step {
+        switch result {
+        case .copied(let topicID): return .open(["topicId": String(topicID)])
+        case .signIn: return .signIn
+        case .busy: return .wait
+        case .unconfirmed: return .say(unconfirmed)
+        case .refused(let message):
+            let words: CheinCopy = L17Reason.words(message, else: refused)
+            return .say(CheinCopy(zh: words.zh, en: refused.en))
+        }
+    }
+}

@@ -917,6 +917,8 @@ struct L02SNFace: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        // u3-allin-1226: a fixed letter circle caps its letter at .xxxLarge.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHidden(true)
     }
 

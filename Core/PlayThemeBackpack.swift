@@ -43,7 +43,13 @@ public struct PlayThemeBackpack: Equatable, Sendable {
     }
     public struct Clue: Equatable, Sendable, Identifiable {
         public enum Scope: Equatable, Sendable { case none, publicAll, team }
-        public struct Block: Equatable, Sendable { public let source: String?; public let text: String?; public let imageCount: Int }
+        public struct Block: Equatable, Sendable {
+            public let source: String?
+            public let text: String?
+            /// Picture addresses as the server sent them; the reader decides which hosts may be read.
+            public let images: [String]
+            public var imageCount: Int { images.count }
+        }
         public let id: String
         /// nil → 线索
         public let name: String?
@@ -137,7 +143,7 @@ public struct PlayThemeBackpack: Equatable, Sendable {
             let blocks = (row["sources"].array ?? []).flatMap { source in
                 (source["blocks"].array ?? []).map { block in
                     Clue.Block(source: PlayThemeText.clean(source["title"].text), text: PlayThemeText.clean(block["text"].text),
-                               imageCount: (block["images"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }.count)
+                               images: (block["images"].array ?? []).compactMap(\.text).filter { !$0.isEmpty })
                 }
             }
             let scope: Clue.Scope = row["scope"].text == "PUBLIC" ? .publicAll : .team

@@ -64,6 +64,32 @@ class GamesKeep(unittest.TestCase):
         block = body(guard, 'func webViewWebContentProcessDidTerminate')
         self.assertLess(block.index('L19GameKeeper.shared.processEnded(webView)'), block.index('load(webView)'))
 
+    def test_a_game_whose_process_ended_starts_again_in_front_of_the_player(self):
+        guard = code('CheinUI/Sources/L19Games/L19GameGuard.swift')
+        block = body(guard, 'func webViewWebContentProcessDidTerminate')
+        self.assertLess(block.index('L19GamePolicy.mayReload(now: Date(), last: lastReload)'), block.index('fail()'))
+        again = body(block, 'L19GameKeeper.shared.whenActive')
+        self.assertIn('webView.navigationDelegate === self', again)
+        self.assertLess(again.index('self.restarted()'), again.index('self.load(webView)'))
+        # the spinner may show again, the old page's island and arrow go, and the player hears that the run started over
+        restart = body(self.shell, 'func restart()')
+        for step in ['finished = false', 'nav(nil)', 'L19GameBackState.shared.show(L19GameChrome())', 'restarted(ran)']:
+            self.assertIn(step, restart)
+        told = body(self.shell, 'private func gameRestarted(ran: Bool)')
+        self.assertLess(told.index('drawnBox = nil'), told.index('guard ran else { return }'))
+        self.assertIn('model.report(L19Copy.gameRestarted', told)
+        self.assertEqual(self.shell.count('restarted: { [weak relay = context.coordinator] in relay?.restart() }'), 2)
+        self.assertEqual(self.shell.count('relay.restarted = onRestart'), 2)
+        self.assertIn('relay.restarted = { _ in }', body(self.keeper, 'func park('))
+
+    def test_the_game_stands_still_while_the_app_is_not_active(self):
+        change = body(self.keeper, 'private func activeChanged(')
+        self.assertIn('if active { goOn(entry.web) } else { pause(entry.web) }', change)
+        self.assertIn('entry.onScreen, !entry.covered', change)
+        # a page that finishes loading out of sight, or behind a call, is paused again
+        self.assertIn('!runs(entry)', body(self.keeper, 'func loaded('))
+        self.assertIn('if runs(entry) { goOn(entry.web) }', body(self.keeper, 'func uncover('))
+
     def test_dropped_web_view_is_fully_torn_down(self):
         block = body(self.keeper, 'private static func tearDown')
         for step in ['removeAllScriptMessageHandlers()', 'removeAllUserScripts()', 'pauseAllMediaPlayback',

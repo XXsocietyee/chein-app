@@ -204,6 +204,13 @@ import Core
                                  forHTTPHeaderField: "X-Audit-Log-Reason")
                 request.httpBody = Data(#"{"expected_block_id":30,"peer_id":9,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#.utf8)
             }
+            // 12-26 requests: the notice click's one body, and the one-field form of 接受 / 拒绝 a message request.
+            if parts[1] == "/api/official/broadcast/{}/click" { request.httpBody = IMBroadcastClick.body }
+            if parts[1].hasPrefix("/api/im/dm/request/"), let token,
+               let form = IMDMRequestDecision.request(baseURL: try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL)),
+                                                      conversationID: 42, accept: parts[1].hasSuffix("/accept"), token: token) {
+                request = form
+            }
         }
         return request
     }

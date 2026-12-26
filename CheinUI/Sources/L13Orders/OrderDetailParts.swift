@@ -430,3 +430,107 @@ enum L13PageDate {
         return lang == .en ? "\(months[month - 1]) \(date)" : "\(month)月\(date)日"
     }
 }
+
+/// Words of the live explore-completion blocks (MP scene-member-order-detail `toCompletionView`).
+enum L13LiveCompletionCopy {
+    static func chapter(_ id: Int) -> CheinCopy { CheinCopy(zh: "章节 \(id)", en: "Chapter \(id)") }
+    static func progress(_ done: Int, _ all: Int) -> CheinCopy {
+        CheinCopy(zh: "已集齐 \(done)/\(all)", en: "Collected \(done)/\(all)")
+    }
+    static let awardsPending = CheinCopy(zh: "奖励发放中，可稍后在勋章与积分明细里查看",
+                                         en: "Rewards are on their way. Check badges and points later")
+    static func awardsAfter(_ all: Int) -> CheinCopy {
+        CheinCopy(zh: "走完全部 \(all) 家店后发放", en: all == 1 ? "Given after the 1 shop" : "Given after all \(all) shops")
+    }
+    static let noNextEdition = CheinCopy(zh: "下一期开售后会在这里出现", en: "The next edition shows here once it's on sale")
+    static func next(_ value: L13Completion) -> CheinCopy {
+        let zhName = value.nextName ?? "下一期"
+        let enName = value.nextName ?? "Next edition"
+        guard let start = value.nextStart else { return CheinCopy(zh: zhName, en: enName) }
+        return CheinCopy(zh: "\(zhName) · \(start) 开场", en: "\(enName) · starts \(start)")
+    }
+}
+
+/// Live 探店图鉴 and 通关奖励 of a paid explore order, only from `api/registration/explore-completion`: the stamps
+/// as the sample grid draws them (one column at the largest sizes), credited awards with the server's figure, else
+/// the mini-program's line. Nothing here is a button: the read awards, redeems and joins nothing.
+struct L13LiveCompletionBlocks: View {
+    let completion: L13Completion
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !completion.stamps.isEmpty {
+                L13ODSectionTitle(copy: L13Copy.stamps)
+                    .padding(.horizontal, CheinSpace.side)
+                LazyVGrid(columns: columns, spacing: CheinSpace.side) {
+                    ForEach(completion.stamps, id: \.id) { stamp in
+                        stampCell(stamp)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
+                if completion.required > 0 {
+                    L13Text(copy: L13LiveCompletionCopy.progress(completion.redeemed, completion.required),
+                            style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CheinSpace.side)
+                }
+            }
+            L13ODSectionTitle(copy: L13Copy.rewards)
+                .padding(.horizontal, CheinSpace.side)
+            L13ODCard {
+                if completion.awards.isEmpty {
+                    L13ODRow(label: awardsLine.text(lang), value: "", valueColor: CheinColor.textTertiary, first: true)
+                } else {
+                    ForEach(Array(completion.awards.enumerated()), id: \.offset) { index, award in
+                        L13ODRow(label: award.title, value: award.amount.map { "+\($0)" } ?? "",
+                                 valueColor: CheinColor.success, first: index == 0)
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private var columns: [GridItem] {
+        let count: Int = typeSize.isAccessibilitySize ? 1 : 3
+        return Array(repeating: GridItem(.flexible()), count: count)
+    }
+
+    private var awardsLine: CheinCopy {
+        completion.completed ? L13LiveCompletionCopy.awardsPending : L13LiveCompletionCopy.awardsAfter(completion.required)
+    }
+
+    private func stampCell(_ stamp: L13Completion.Stamp) -> some View {
+        let title: String = stamp.title ?? L13LiveCompletionCopy.chapter(stamp.id).text(lang)
+        let state: CheinCopy = stamp.collected ? L13Copy.collected : L13Copy.notCollected
+        let tint: Color = stamp.collected ? CheinColor.warning : CheinColor.textTertiary
+        return VStack(spacing: CheinRadius.xs) {
+            Image(systemName: stamp.collected ? "star" : "lock")
+                .font(.chein(.body))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(state.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(tint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        .padding(CheinRadius.s)
+        .background(stamp.collected ? CheinColor.warning.opacity(0.08) : CheinColor.surface,
+                    in: CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
+                .stroke(stamp.collected ? CheinColor.warning.opacity(0.5) : CheinColor.textTertiary.opacity(0.35),
+                        style: StrokeStyle(lineWidth: 0.5, dash: stamp.collected ? [] : [4, 3]))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -116,7 +116,7 @@ public enum BundleMoneyWriteGate {
         return request
     }
 
-    private struct Code: Decodable { let code: Int; let businessCode: String? }
+    private struct Code: Decodable { let code: Int; let businessCode: String?; let msg: String? }
     private struct Envelope<T: Decodable>: Decodable { let data: T? }
 
     private func fetch<T: Decodable>(_ request: URLRequest, write: Bool) async throws -> T {
@@ -141,7 +141,8 @@ public enum BundleMoneyWriteGate {
         if header?.code == 401 { onUnauthorized(session); throw APIError.unauthorized }
         guard (200..<300).contains(status), header?.code == 200 else {
             if write, status >= 500 || header == nil { throw FreeExploreLaunchFailure.outcomeUnknown }
-            throw FreeExploreLaunchFailure.response(status: status, code: header?.code ?? status, businessCode: header?.businessCode, message: nil)
+            // A clear refusal keeps the server's sentence; the page decides whether it may show it.
+            throw FreeExploreLaunchFailure.response(status: status, code: header?.code ?? status, businessCode: header?.businessCode, message: header?.msg)
         }
         do {
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], object.keys.contains("data") else { throw unknown }

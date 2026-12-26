@@ -20,11 +20,28 @@ final class L20PoiLiveModel: ObservableObject {
     @Published var submitting: Bool = false
     /// Inline note under the current step (rejection, missing location, upload failure…).
     @Published var note: String?
+    /// Counts the answers the server judged wrong; only those mark the picked option (a lost network does not).
+    @Published var wrongAnswers: Int = 0
     @Published var gapMeters: Int?
     @Published var medalName: String = ""
     /// The step shown under the too-far pill.
     @Published var step: String = "photo"
     var loadedID: Int?
+}
+
+/// What the live page does with an answer, apart from the views so a test can pin it.
+enum L20PoiLiveRule {
+    /// The server's one verdict on the option itself (`REJECTIONS` in `Core/ChallengePOI.swift`); every other refusal
+    /// is about the place, the distance or the photo.
+    static func isWrongAnswer(_ message: String) -> Bool {
+        message.trimmingCharacters(in: .whitespacesAndNewlines) == "答案不正确"
+    }
+
+    /// A finished place that comes back on screen keeps its medal; another place, or an unfinished one, is read.
+    static func keepsFinished(state: String, loaded: Int?, wanted: Int?) -> Bool {
+        guard let loaded, loaded == wanted else { return false }
+        return state == "done" || state == "repeat"
+    }
 }
 
 /// Live photo step: shoot on site, upload through the scoped uploader, then 提交.
@@ -36,6 +53,10 @@ struct L20PoiLivePhoto: View {
     let onSubmit: () -> Void
     @State private var showingCamera: Bool = false
     @State private var cameraFailed: Bool = false
+    /// Camera access is refused: the line and 打开设置, never the system camera's black screen.
+    @State private var cameraDenied: Bool = false
+    @State private var askingCamera: Bool = false
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder var body: some View {
@@ -91,6 +112,19 @@ struct L20PoiLivePhoto: View {
             if cameraFailed {
                 Txt("无法打开相机", style: .footnote, role: .warning)
             }
+            if cameraDenied {
+                Txt("相机权限已关闭，请在设置中开启后再拍照", style: .footnote, role: .warning)
+                #if os(iOS)
+                Tap(action: {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }, haptic: .light) {
+                    Txt("打开设置", style: .footnote, weight: .semibold)
+                        .underline()
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                #endif
+            }
             if let note = live.note, !note.isEmpty {
                 Txt(note, en: note, style: .footnote, role: .destructive)
             }
@@ -108,14 +142,21 @@ struct L20PoiLivePhoto: View {
     }
 
     private func openCamera() {
-        guard !live.uploading, !live.submitting else { return }
+        guard !live.uploading, !live.submitting, !askingCamera, !showingCamera else { return }
         #if os(iOS)
+        cameraDenied = false
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
             cameraFailed = true
             return
         }
         cameraFailed = false
-        showingCamera = true
+        askingCamera = true
+        Task { @MainActor in
+            // Asked once before the camera opens, as the kits do.
+            let allowed = await KitSensors.requestCamera()
+            askingCamera = false
+            if allowed { showingCamera = true } else { cameraDenied = true }
+        }
         #else
         cameraFailed = true
         #endif
@@ -159,9 +200,9 @@ struct L20PoiLiveQuiz: View {
             FidABusyButton(title: "确认", busy: live.submitting) { confirm() }
                 .padding(.top, CheinSpace.cardGap / 4)
         }
-        .onChange(of: live.note) { _, next in
-            // A settled rejection marks the picked option wrong until the player picks again.
-            if next != nil, !live.submitting { wrong = picked }
+        .onChange(of: live.wrongAnswers) { _, _ in
+            // The server's 答案不正确 marks the picked option wrong until the player picks again.
+            wrong = picked
         }
     }
 
@@ -236,6 +277,8 @@ final class L20PoiCameraCoordinator: NSObject, UIImagePickerControllerDelegate, 
 enum L20ENPoiLive {
     static let extra: [String: String] = [
         "无法打开相机": "Can't open the camera",
+        "相机权限已关闭，请在设置中开启后再拍照": "Camera access is off. Turn it on in Settings to take the photo.",
+        "打开设置": "Open Settings",
         "登录后才能完成挑战": "Sign in to complete the challenge",
         "还没有配置挑战": "This place has no challenge yet",
     ]

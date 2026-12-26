@@ -97,6 +97,8 @@ final class L02Session: ObservableObject {
     @Published var history: [String] = ["外滩", "夜行"]
     // QA-211: the seeded notices (bell badge 3) are preview-only; Release starts empty until the live read lands.
     @Published var notices: [L02Notice] = CheinData.samplesAllowed ? L02Notice.seed : []
+    /// LATE L02-1: inbox rows deleted whose hide is waiting; a reload keeps them out until the server does.
+    @Published var pendingNoticeHides: Set<String> = []
     @Published var hiddenFavs: Set<String> = []
     @Published var pushOn = false
     @Published var quietLabel: CheinCopy?
@@ -137,6 +139,16 @@ final class L02Session: ObservableObject {
         }
     }
 
+    /// u3-allin2-1226: the top frame becomes another page in place (same token, so no extra push or back step).
+    func replaceFrame(_ id: String, params: [String: String]) {
+        guard var last = stack.last else { return }
+        last.id = CheinLink.to(id)
+        last.state = "normal"
+        last.params = params
+        route = last.id
+        stack[stack.count - 1] = last
+    }
+
     func replaceState(_ state: String) {
         guard var last = stack.last else { return }
         last.state = state
@@ -167,6 +179,18 @@ final class L02Session: ObservableObject {
     func markRead(_ id: String) {
         guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
         notices[index].unread = false
+    }
+
+    /// A server inbox list without the rows the player deleted on this page.
+    func liveNotices(_ rows: [L02Notice]) -> [L02Notice] {
+        rows.filter { !pendingNoticeHides.contains($0.id) }
+    }
+
+    /// 撤销 or a refused hide: the row comes back once, even when a reload already brought it back.
+    func restoreNotice(_ item: L02Notice, at index: Int) {
+        pendingNoticeHides.remove(item.id)
+        guard !notices.contains(where: { $0.id == item.id }) else { return }
+        notices.insert(item, at: min(index, notices.count))
     }
 
     func removeNotice(_ id: String) {
@@ -289,5 +313,25 @@ extension View {
     func l02PaperScreen() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(CheinPaper.ground.ignoresSafeArea())
+    }
+}
+
+/// u3-allin-1226: a server refusal on a discover page. The server's own sentence is kept on the Chinese page only when it
+/// is Chinese, at most 80 characters and names no exception or error; English, and every other text, get our own line.
+enum L02Reason {
+    static func copy(_ message: String, else general: CheinCopy) -> CheinCopy {
+        let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        guard hasChinese(text) else { return general }
+        return CheinCopy(zh: text, en: general.en)
+    }
+
+    static func hasChinese(_ text: String) -> Bool {
+        for scalar in text.unicodeScalars {
+            let value: UInt32 = scalar.value
+            if (0x4E00...0x9FFF).contains(value) || (0x3400...0x4DBF).contains(value) { return true }
+        }
+        return false
     }
 }

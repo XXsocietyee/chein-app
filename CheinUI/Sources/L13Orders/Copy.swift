@@ -146,6 +146,8 @@ enum L13Copy {
     static let waitingPay = CheinCopy(zh: "等待支付", en: "Awaiting payment")
     static let timeLeft = CheinCopy(zh: "剩余 14:32", en: "14:32 left")
     static let orderCancelled = CheinCopy(zh: "订单已取消", en: "Order canceled")
+    static let statusUnknown = CheinCopy(zh: "状态待确认", en: "Status pending")
+    static let statusUnknownLine = CheinCopy(zh: "下拉刷新查看最新状态", en: "Pull to refresh for the latest status")
     static let freeJoined = CheinCopy(zh: "免费报名成功", en: "Free sign-up successful")
     static let paidOk = CheinCopy(zh: "付款成功", en: "Payment successful")
     static let firstScan = CheinCopy(zh: "首次扫码成功", en: "First scan succeeded")
@@ -361,6 +363,10 @@ enum L13Copy {
     static let validUntil = CheinCopy(zh: "有效期", en: "Valid until")
     static let dynamicNote = CheinCopy(zh: "动态码每 30 秒刷新一次，截图无效。请向工作人员出示，核销后自动跳转。", en: "The dynamic code refreshes every 30 seconds, so screenshots won't work. Show it to staff and you'll be taken forward automatically after redemption.")
     static let codeRefreshed = CheinCopy(zh: "二维码已刷新", en: "QR code refreshed")
+    /// QA-573: the line over the kept wallet list.
+    /// Live without a connection: no entry code is shown (each code lives 60 s), 重试 in its place.
+    static let codeNeedsNetwork = CheinCopy(zh: "入场码需要联网", en: "Connect to show your entry code")
+    static let offlineShort = CheinCopy(zh: "网络未连接", en: "You're offline")
     static let offlineBanner = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing saved content")
     static let dash = CheinCopy(zh: "—", en: "—")
     static let passBrand = CheinCopy(zh: "城瘾 CHEIN", en: "Chein")
@@ -527,11 +533,11 @@ enum L13Copy {
     }
 
     static func peopleTicket(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "\(count) 人票", en: "\(count) tickets")
+        CheinCopy(zh: "\(count) 人票", en: count == 1 ? "1 ticket" : "\(count) tickets")
     }
 
     static func seatTitle(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "同行席位 · \(count) 人票", en: "Companion seats · \(count) tickets")
+        CheinCopy(zh: "同行席位 · \(count) 人票", en: count == 1 ? "Companion seats · 1 ticket" : "Companion seats · \(count) tickets")
     }
 
     static func teamOf(_ count: Int) -> CheinCopy {

@@ -50,7 +50,14 @@ class G8PagesActivityParity(unittest.TestCase):
         self.assertIn('if showsPaused && event.paused', card)
         self.assertEqual(card.count('.foregroundStyle(CYColor.warningText)'), 3)
         browser = read('App/OfficialEventsBrowserView.swift')
-        self.assertIn('OfficialEventCard(event: event, showsPaused: false)', browser)
+        # f20cadc18 (MP full-bleed oe-card): list rows are the browser's own OfficialEventPhotoCard. It shows the status
+        # only when status != 0 and never shows 已暂停 (the list's old showsPaused: false).
+        self.assertIn('OfficialEventPhotoCard(event: event, offline: reader.isOfflineExample)', browser)
+        self.assertNotIn('OfficialEventCard(event:', browser)
+        photo = browser.split('private struct OfficialEventPhotoCard: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('if event.status != 0 {\n                OfficialEventStatusLabel(status: event.status, key: event.statusKey)', photo)
+        self.assertNotIn('paused', photo.lower())
+        self.assertEqual(photo.count('.foregroundStyle(CYColor.warningText)'), 2)
         self.assertIn('retriesForbidden: privateList', browser)
         issue = read('App/OfficialEventComponents.swift').split('struct OfficialIssueView', 1)[1].split('private var symbol', 1)[0]
         self.assertIn('} else if retriesForbidden, case .forbidden = issue, let retry {', issue)

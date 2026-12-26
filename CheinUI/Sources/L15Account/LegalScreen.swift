@@ -45,7 +45,8 @@ struct LegalScreen: View {
 
     private var phase: String {
         switch live {
-        case nil: return state
+        // Live: loading from the first frame, never the bundled service text under another title.
+        case nil: return L15SettingsSource.data == nil ? state : "loading"
         case .loading?: return "loading"
         case .loaded?: return "normal"
         case .empty?: return "missing"
@@ -63,8 +64,11 @@ struct LegalScreen: View {
             } else if phase == "missing" {
                 AccountStatus(
                     systemImage: "doc.text",
-                    title: C("协议文本暂未提供", "This document isn’t available yet")
-                )
+                    title: C("协议文本暂未提供", "This document isn’t available yet"),
+                    actionTitle: C("重试", "Retry")
+                ) {
+                    Task { @MainActor in await loadLive() }
+                }
             } else if phase == "error" {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
@@ -82,7 +86,7 @@ struct LegalScreen: View {
                     Text(hub.text(document.intro))
                         .font(.chein(.subhead))
                         .lineSpacing(paragraphSpacing)
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                        .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
@@ -170,7 +174,7 @@ struct LegalScreen: View {
         return Text(attr)
             .font(.chein(.subhead))
             .lineSpacing(paragraphSpacing)
-            .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+            .foregroundStyle(CheinPaper.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .padding(.bottom, AccountMetrics.hair)

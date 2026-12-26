@@ -109,7 +109,7 @@ class StationPageStandard(unittest.TestCase):
         self.assertIn('if !sensorMayStart, resolvedTask == .sensor {\n            Text("playx.stop.cannotComplete")', sections)
         # still and audio_clip links (permission, recording, upload) only when the task may start.
         self.assertIn('if sensorMayStart, let stillness, node.sensorType == "still" {', sections)
-        self.assertIn('if sensorMayStart, node.sensorType == "audio_clip",', sections)
+        self.assertIn('if sensorMayStart, !nodeDone, node.sensorType == "audio_clip",', sections)
         # steps (the motion device task) only when it may start; every other task kind is unchanged.
         self.assertIn('let showsDevice = (sensorMayStart || resolvedTask != .sensor) && ', sections)
         # The game link and filter_shot (a photo task) do not read the gate.
