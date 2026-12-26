@@ -24,6 +24,8 @@ import SwiftUI
     /// MP ballshake `challenge` (session `challenge`) and `sharedChallenge` (team-owned session, `ownerType == 2`).
     var challenge: PlayWireValue = .null
     var sharedChallenge = false
+    /// Grows with each send of this kit that did not go through (`PlayKitScreen.nativeSendFailures`).
+    var sendFailures = 0
     @State private var stage: PlayKitSensorStageModel
     /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
     @State private var attemptAtRun: Int?
@@ -48,13 +50,13 @@ import SwiftUI
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
          makeSensorProvider: (@MainActor () -> any PlayKitSensorProviding)? = nil,
          reportFailure: ((Bool) -> Void)? = nil,
-         challenge: PlayWireValue = .null, sharedChallenge: Bool = false,
+         challenge: PlayWireValue = .null, sharedChallenge: Bool = false, sendFailures: Int = 0,
          publish: @escaping (NativeGameSubmit?) -> Void, container: @escaping (AnyView) -> AnyView) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
         self.publish = publish; self.container = container; self.reportFailure = reportFailure
-        self.challenge = challenge; self.sharedChallenge = sharedChallenge
+        self.challenge = challenge; self.sharedChallenge = sharedChallenge; self.sendFailures = sendFailures
         // Empty by default. Having a device implementation is not acceptance of a backend
         // contract, a privacy declaration or a sensor grant.
         _stage = State(initialValue: PlayKitSensorStageModel(kind: kind, segment: segment,
@@ -93,6 +95,7 @@ import SwiftUI
                 onDirty(); stage.begin(active: active)
             }
             .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
+            .modifier(NativeSensorSendFailure(failures: sendFailures, stage: stage, autoSent: $autoSent))
             .onChange(of: stage.issue) { _, next in
                 if kind == .compass, let next, Self.offersHand(after: next) { handOffered = true }
                 // Compass read failure only. Ball shake, shout and quiet hold keep their own lines.
@@ -416,7 +419,7 @@ import SwiftUI
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)|\(challenge["success"].bool == true)|\(challenge["disabledReason"].text ?? "")|\(challenge.object != nil)"
+        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)|\(challenge["success"].bool == true)|\(challenge["disabledReason"].text ?? "")|\(challenge.object != nil)|\(autoSent == stage.attempt)"
     }
 
     private var primaryAction: NativeGameSubmit? {
@@ -1063,6 +1066,21 @@ private enum NativeSensorNumber {
         .accessibilityLabel(Text(labelKey))
         .accessibilityValue(Text("playkit.calibrate.sub"))
         .accessibilityIdentifier("playkit.sensor.calibrating")
+    }
+}
+
+/// A start or a result that did not go through must not leave the kit on a grey 准备中 / 正在确认…: a run that was waiting
+/// for its start goes back to 开始, a finished run gets its 提交 again. A running compass keeps running.
+@MainActor private struct NativeSensorSendFailure: ViewModifier {
+    let failures: Int
+    let stage: PlayKitSensorStageModel
+    @Binding var autoSent: UUID?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: failures) { _, _ in
+            if stage.phase == .ready { stage.interrupt(.interrupted) }
+            else if stage.phase == .measured { autoSent = nil }
+        }
     }
 }
 
