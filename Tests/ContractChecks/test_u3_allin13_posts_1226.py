@@ -61,5 +61,21 @@ class LiveTopicTests(unittest.TestCase):
         self.assertNotIn('post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游"', self.src)
 
 
+class RereadKeepsThePostTests(unittest.TestCase):
+    """After a sent comment, or a retry of the replies alone, a failed re-read never swaps the post for the error page."""
+
+    def setUp(self):
+        self.src = read("CheinUI/Sources/L06Messages/PostViews.swift")
+
+    def test_comment_reread_keeps_the_post(self):
+        text = body(self.src, "private func commentLive(")
+        self.assertIn("await loadLive(id, keepShown: true)", text)
+        self.assertNotIn("await loadLive(id)\n", text)
+
+    def test_reply_retry_keeps_the_post(self):
+        text = body(self.src, "private func retryReplies(")
+        self.assertIn("await loadLive(liveID, keepShown: true)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

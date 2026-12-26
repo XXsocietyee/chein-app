@@ -1404,7 +1404,8 @@ struct PostDetailView: View {
         session.bump(.selection)
         if let liveID {
             Task { @MainActor in
-                await loadLive(liveID)
+                // Only the replies failed: the post stays while they are read again.
+                await loadLive(liveID, keepShown: true)
                 retrying = false
             }
             return
@@ -1689,7 +1690,8 @@ struct PostDetailView: View {
             }
             draft = ""
             session.toast("已回复", "Replied")
-            await loadLive(id)
+            // The comment is in: a failed re-read keeps the post on screen (with 刷新失败), never the full-page error.
+            await loadLive(id, keepShown: true)
         }
     }
 
