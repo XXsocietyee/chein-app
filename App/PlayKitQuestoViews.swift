@@ -40,6 +40,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     @FocusState private var focused: Bool
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.analyticsEventClient) private var analytics
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.playGameStage) private var stage
     @Environment(\.locale) private var locale
 
@@ -217,7 +218,10 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                 // MP order: 怎么填 (server howto, else the MP default line) and 看不清？查看资料图 sit under the title,
                 // above the board, in every input mode while unsolved.
                 if !projection.solved {
-                    HStack(spacing: CYSpacing.sm) {
+                    // Under each other at accessibility text sizes.
+                    let links = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm))
+                                                                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                    links {
                         PlayKitHowToButton(text: projection.howTo ?? appLocalized("playkit.hangman.howToDefault", locale: locale))
                             .padding(.horizontal, CYSpacing.md)
                             .padding(.vertical, CYSpacing.xs)

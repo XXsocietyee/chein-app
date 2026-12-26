@@ -17,6 +17,7 @@ import UIKit
     /// The play page's picture reader (approved hosts only). Nil shows how many pictures a clue has.
     var imageReader: (any RetainedPublicImageReading)? = nil
     @State var tab = Tab.items
+    var title: String.LocalizationValue = "playx.backpack.title"
     @State private var defaultExternalGameStore = ExternalGameStore()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -82,7 +83,7 @@ import UIKit
         .cyHaptic(.selection, trigger: tab)
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
-        .cyPageTitle("playx.backpack.title")
+        .cyPageTitle(title)
         .accessibilityIdentifier("playx.backpack")
         .refreshable { await reloadAll() }
         .task {
@@ -529,11 +530,11 @@ import UIKit
                 Text(copy("账号或游玩状态已变化，请返回后重新进入。", "Your account or play session changed. Go back and open this page again."))
                     .accessibilityIdentifier("playx.backpack.action.stale")
             case .failed(let message):
-                Text(verbatim: message ?? copy("背包暂未加载，点击重试", "Backpack unavailable. Refresh to try again."))
+                Text(verbatim: PlayServerReason.line(message, own: copy("背包暂未加载，点击重试", "Backpack unavailable. Refresh to try again."), locale: locale))
                     .accessibilityIdentifier("playx.backpack.action.failed")
             }
             if let command = actions.pendingCommand, actions.isCurrent {
-                Text(verbatim: operationName(command.operation) + " · " + command.contentId)
+                Text(verbatim: operationName(command.operation))
                     .cyText(.bodyCompact).accessibilityIdentifier("playx.backpack.action.original")
             }
             if actions.lastConfirmedOperation == .receive, actions.isCurrent {
@@ -546,7 +547,7 @@ import UIKit
                     .accessibilityIdentifier("playx.backpack.action.reserved")
             }
             if actions.facts?.status == "COMPLETED", !actions.completedReceiveAccepted {
-                Text(copy("本局待领奖励尚未接通安全结算，暂不能领取。", "Safe settlement for this completed session is not connected yet. Rewards cannot be received."))
+                Text(copy("本局待领奖励现在不能领取。", "Rewards from this run can’t be claimed right now."))
                     .accessibilityIdentifier("playx.backpack.action.completedUnavailable")
             }
             Button(copy("刷新背包", "Refresh backpack")) { Task { await model.refresh() } }

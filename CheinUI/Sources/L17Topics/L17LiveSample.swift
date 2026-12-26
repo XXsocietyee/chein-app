@@ -64,6 +64,8 @@ enum L17LiveSampleScenario: String {
 
 @MainActor
 final class L17LiveSample: L17TopicsData {
+    /// As the China app: 用这个模板 is drawn.
+    var l17ThemeUseOpen: Bool { true }
     let scenario: L17LiveSampleScenario
 
     init(_ scenario: L17LiveSampleScenario) {

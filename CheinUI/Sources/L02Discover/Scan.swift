@@ -763,8 +763,8 @@ fileprivate struct L02SCDialog: View {
     }
 }
 
-/// `chein://ticket/<id>` (the check-in pass of the event countdown) and `chein://roam/go`, also as `chengyin://`:
-/// the two player links the scan router does not take. A scan opens the page the tapped link opens
+/// `chein://ticket/<id>` (the check-in pass of the event countdown) and `chein://roam/go`, also as `chengyin://` and as
+/// the Universal Link `https://<app link domain>/app/ticket/<id>`, `/app/roam/go`: the player links the scan router does not take. A scan opens the page the tapped link opens
 /// (`NativeSessionLinkPage`): ticket-detail with its id, or roam. Same grammar as `CheinDeepLink`: no query, no
 /// fragment, no user or port, a positive decimal id, at most 512 bytes.
 struct L02SCPlayerLink: Equatable {
@@ -776,15 +776,27 @@ struct L02SCPlayerLink: Equatable {
         self.params = params
     }
 
-    init?(_ raw: String) {
+    init?(_ raw: String, appLinkDomain: String? = L02SCPlayerLink.bundleAppLinkDomain) {
         let text: String = raw.trimmingCharacters(in: .whitespaces)
         guard text.utf8.count <= 512,
               let parts = URLComponents(string: text),
-              let scheme = parts.scheme?.lowercased(), scheme == "chein" || scheme == "chengyin",
+              let scheme = parts.scheme?.lowercased(),
               parts.user == nil, parts.password == nil, parts.port == nil,
               parts.query == nil, parts.fragment == nil,
-              let host = parts.host?.lowercased() else { return nil }
-        let path: String = parts.percentEncodedPath
+              let rawHost = parts.host?.lowercased() else { return nil }
+        var host: String = rawHost
+        var path: String = parts.percentEncodedPath
+        if scheme == "https" {
+            // The tapped Universal Link `https://<app link domain>/app/ticket/<id>` and `/app/roam/go`
+            // (`AppUniversalLinkRouter`) open the same pages; a scan takes them on that domain only.
+            guard let domain = Self.domain(appLinkDomain), rawHost == domain, path.hasPrefix("/app/") else { return nil }
+            let tail: [Substring] = path.dropFirst("/app/".count).split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
+            guard tail.count == 2 else { return nil }
+            host = String(tail[0]).lowercased()
+            path = "/" + String(tail[1])
+        } else if !(scheme == "chein" || scheme == "chengyin") {
+            return nil
+        }
         if host == "roam" && path == "/go" {
             page = "roam"
             params = [:]
@@ -795,6 +807,22 @@ struct L02SCPlayerLink: Equatable {
         guard let number = Int(id), number > 0, String(number) == id else { return nil }
         page = "ticket-detail"
         params = ["id": id]
+    }
+
+    /// The verified Universal Link domain of this build (the key `AppSession.verifiedLinkOrigins` reads).
+    static var bundleAppLinkDomain: String? {
+        Bundle.main.object(forInfoDictionaryKey: "QuestifyAppLinkDomain") as? String
+    }
+
+    /// A plain lowercase host name, as `AppUniversalLinkRouter.origin(domain:)` accepts it; else nil.
+    static func domain(_ raw: String?) -> String? {
+        let value: String = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !value.isEmpty, value.utf8.count <= 253, value.contains("."), !value.hasPrefix("."),
+              !value.hasSuffix("."), !value.contains("..") else { return nil }
+        let allowed: Bool = value.utf8.allSatisfy { byte in
+            (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 46
+        }
+        return allowed ? value : nil
     }
 }
 

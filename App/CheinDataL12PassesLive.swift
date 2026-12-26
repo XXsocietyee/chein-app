@@ -465,7 +465,8 @@ final class L12PassesLive: L12PassesData {
         } else {
             verified = nil
         }
-        let cover = (record.cover ?? "").split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        // The server sends one URL, a comma or `;` list, or a JSON list: Core's reader takes all three.
+        let cover: String = TopicChapterCards.imageList(record.cover).first ?? ""
         return L12LiveRecord(
             id: String(record.id),
             sourceID: record.sourceID.map { String($0) } ?? "",

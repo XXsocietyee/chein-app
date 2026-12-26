@@ -327,6 +327,11 @@ struct ClubDetailPage: View {
     @State private var reposted: Set<String> = []
     /// Live like / repost / follow in flight and follows confirmed this visit (L08PostActions).
     @State private var postActs = L08PostActsState()
+    /// Live edit / pin / delete: the one write waiting for the server (L08PostActions).
+    @State private var postManage = L08PostManageState()
+    /// The live post 编辑历史 is open for, and the text the live edit sheet started from.
+    @State private var historyPostID: String?
+    @State private var editBase = ""
     @State private var highlight: String?
     @State private var flashing: String?
     @State private var burst: String?
@@ -1004,7 +1009,8 @@ struct ClubDetailPage: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinPaper.ground)
         } else {
-            if let notice = posts.first(where: { $0.notice }), !noticeHidden {
+            // A live notice row is a pinned 公告, as the server has it (pin / unpin moves it).
+            if let notice = posts.first(where: { (post: L08Post) -> Bool in post.notice && (live == nil || post.pinned) }), !noticeHidden {
                 noticeRow(notice)
             }
             if composerShown { composerRow }
@@ -1276,6 +1282,13 @@ struct ClubDetailPage: View {
                             .accessibilityAddTraits(.isButton)
                             .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
                             .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { burstLike(post) }
+                    }
+                    // Live: the theme the post links to opens its theme page.
+                    if live != nil, let theme = post.acts?.themeID, let title = post.acts?.themeTitle {
+                        L08PostThemeRow(title: title) {
+                            guard !holdLock else { return }
+                            openTheme(String(theme))
+                        }
                     }
                     HStack(spacing: CheinSpace.side) {
                         // Like and repost: local toggles for samples, the server's answer with live data (L08PostActions).
@@ -3360,10 +3373,16 @@ struct ClubDetailPage: View {
     private func postModerationItems(_ id: String) -> [L08DtMenuItem] {
         guard let post = posts.first(where: { $0.id == id }) else { return [] }
         var items: [L08DtMenuItem] = []
-        // Edit / pin / delete only change the local list (no club-post write yet): sample clubs only.
-        if live == nil, post.mine || (role.manage && post.notice) {
+        // Samples change only the local list; a live club sends through L08PostManageData where its route is open.
+        let open: L08PostManageOpen = manageOpen
+        let viewer: String? = liveData?.viewerMemberID
+        let canEdit: Bool = live == nil
+            ? post.mine || (role.manage && post.notice)
+            : L08PostManageRules.editShown(post, open: open, manage: role.manage, viewerID: viewer)
+        if canEdit {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "编辑", en: "Edit"), closes: false) {
                 editBuffer = post.body(lang)
+                editBase = post.body(lang)
                 sheet = .editPost(id)
             })
         }
@@ -3375,14 +3394,28 @@ struct ClubDetailPage: View {
                     ? CheinCopy(zh: "已取消置顶", en: "Unpinned")
                     : CheinCopy(zh: "已置顶为公告", en: "Pinned as announcement"))
             })
+        } else if live != nil, L08PostManageRules.pinShown(post, open: open, manage: role.manage) {
+            let unpin: Bool = post.pinned
+            items.append(L08DtMenuItem(title: unpin ? CheinCopy(zh: "取消置顶", en: "Unpin") : CheinCopy(zh: "置顶", en: "Pin")) {
+                livePostManage(.pin(!unpin), postID: id)
+            })
         }
-        if L08ManageLive.historyShown(edited: post.edited, live: live != nil) {
-            items.append(L08DtMenuItem(title: CheinCopy(zh: "历史", en: "History"), closes: false) { sheet = .history })
+        let canHistory: Bool = live == nil
+            ? L08ManageLive.historyShown(edited: post.edited, live: false)
+            : L08PostManageRules.historyShown(post, open: open)
+        if canHistory {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "历史", en: "History"), closes: false) {
+                historyPostID = id
+                sheet = .history
+            })
         }
-        if live == nil, role.manage || post.mine {
+        let canDelete: Bool = live == nil
+            ? role.manage || post.mine
+            : L08PostManageRules.deleteShown(post, open: open, manage: role.manage, viewerID: viewer)
+        if canDelete {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "删除", en: "Delete"), destructive: true) { confirmDeletePost(post) })
         }
-        if !post.mine {
+        if !L08PostManageRules.mine(post, viewerID: viewer) {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) {
                 askReport(postID: id)
             })
@@ -3450,7 +3483,15 @@ struct ClubDetailPage: View {
         ))
     }
 
-    private var historySheet: some View {
+    @ViewBuilder private var historySheet: some View {
+        if let live, let id = historyPostID {
+            L08PostHistoryList(clubID: live.clubID, postID: id, viewer: liveData?.viewerMemberID)
+        } else {
+            sampleHistorySheet
+        }
+    }
+
+    private var sampleHistorySheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "编辑历史", en: "Edit history"), style: .title3, weight: .bold).padding(.horizontal, CheinSpace.side)
             L08Group {
@@ -3491,7 +3532,7 @@ struct ClubDetailPage: View {
                         onConfirm: { sheet = nil }
                     ))
                 }
-                L08DtBusyPill(title: CheinCopy(zh: "保存修改", en: "Save changes").text(lang), busy: busyKey == "edit") { saveEdit() }
+                L08DtBusyPill(title: CheinCopy(zh: "保存修改", en: "Save changes").text(lang), busy: editBusy) { saveEdit() }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -4145,8 +4186,27 @@ struct ClubDetailPage: View {
         ))
     }
 
+    /// The edit sheet's save waits: the sample timer, or the live write for this post.
+    private var editBusy: Bool {
+        if busyKey == "edit" { return true }
+        guard case .editPost(let id) = sheet else { return false }
+        return postManage.busy(id)
+    }
+
     private func saveEdit() {
         let trimmed = editBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if live != nil {
+            guard case .editPost(let id) = sheet else { return }
+            if let problem: CheinCopy = L08PostManageRules.editProblem(trimmed) { return session.say(problem) }
+            guard trimmed != L08PostTalkRules.trimmed(editBase) else {
+                sheet = nil
+                return
+            }
+            livePostManage(.edit(base: editBase, text: trimmed), postID: id) {
+                if case .editPost(let open) = sheet, open == id { sheet = nil }
+            }
+            return
+        }
         guard !trimmed.isEmpty else {
             session.say(CheinCopy(zh: "内容不能为空", en: "Content can't be empty"))
             return
@@ -4273,12 +4333,63 @@ struct ClubDetailPage: View {
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
+                if live != nil { return livePostManage(.delete, postID: post.id) }
                 withAnimation(CheinMotion.push) {
                     posts.removeAll { $0.id == post.id }
                 }
                 session.say(L08Strings.deleted)
             }
         ))
+    }
+
+    /// Live edit / pin / delete (L08PostActions), where this build may send them.
+    private var manageData: L08PostManageData? { live == nil ? nil : CheinData.resolve(L08PostManageData.self) }
+
+    private var manageOpen: L08PostManageOpen {
+        guard let manageData, let live else { return .closed }
+        return manageData.postManage(clubID: live.clubID)
+    }
+
+    /// One live management write: a guest is offered sign-in; a second tap waits; the rows change only after the
+    /// server's answer; a lost or unclear answer reads the posts again; an answer for another account or club is dropped.
+    private func livePostManage(_ act: L08PostManageAct, postID: String, confirmed: @escaping () -> Void = {}) {
+        guard let manageData, let liveData, let live else { return }
+        guard liveData.isSignedIn else {
+            session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            return
+        }
+        guard postManage.begin(postID) else { return }
+        let clubID: String = live.clubID
+        let scope = L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID)
+        Task { @MainActor in
+            let result: L08WriteResult
+            switch act {
+            case .edit(let base, let text):
+                result = await manageData.editPost(clubID: clubID, postID: postID, base: base, text: text)
+            case .pin(let on):
+                result = await manageData.setPostPinned(clubID: clubID, postID: postID, pinned: on)
+            case .delete:
+                result = await manageData.deletePost(clubID: clubID, postID: postID)
+            }
+            postManage.end(postID)
+            guard scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+            withAnimation(CheinMotion.push) {
+                posts = L08PostManageRules.applying(result, act, postID: postID, to: posts)
+            }
+            if case .done = result { confirmed() }
+            switch L08PostManageRules.notice(result, act) {
+            case .none:
+                break
+            case .say(let copy), .unconfirmed(let copy):
+                session.say(copy)
+            case .signIn:
+                session.ask(L08PostActCopy.signInDialog { session.open(CheinLink.to("login")) })
+            }
+            guard L08PostManageRules.rereads(result, act) else { return }
+            let fresh: [L08Post]? = await L08PostActRun.reread(clubID: clubID, data: liveData)
+            guard let fresh, scope == L08PostActScope(clubID: clubID, viewer: liveData.viewerMemberID) else { return }
+            withAnimation(CheinMotion.push) { posts = fresh }
+        }
     }
 
     private func confirmDeleteComment(postID: String, comment: L08Comment) {

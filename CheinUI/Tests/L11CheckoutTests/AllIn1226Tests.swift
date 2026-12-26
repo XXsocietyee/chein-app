@@ -305,3 +305,25 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
     #expect(await data.claimCheckInCode(eventID: "81") == .unconfirmed)
     #expect(await data.rotateCheckInCode(eventID: "81") == .unconfirmed)
 }
+
+// allin13 eventops: the server's publish-check lines on the English page.
+
+@Test func allin13PublishCheckLinesReadInEnglish() {
+    #expect(L11OrganizerCheckWords.english("参与型活动至少需要一项任务") == "A participation event needs at least one task")
+    #expect(L11OrganizerCheckWords.english("任务 M1 缺少绑定") == "Task M1 has no binding")
+    #expect(L11OrganizerCheckWords.english("引用主题不可用：42") == "Referenced theme unavailable: 42")
+    #expect(L11OrganizerCheckWords.english("关键履约缺口：GUIDE / NODE#7") == "Key fulfillment gap: GUIDE / NODE#7")
+}
+
+@Test func allin13UnknownCheckLineNeverStaysChinese() {
+    let shown = L11OrganizerCheckWords.english("一条新的检查项")
+    #expect(!L11OrganizerCheckWords.hasChinese(shown))
+    // A code or id with Chinese inside is not passed through as English.
+    #expect(!L11OrganizerCheckWords.hasChinese(L11OrganizerCheckWords.english("任务 一号 缺少绑定")))
+}
+
+@Test func allin13CheckLinesJoinPerLanguage() {
+    let lines = ["存在空绑定", "未知承接策略"]
+    #expect(L11OrganizerCheckWords.joined(lines, english: false) == "存在空绑定、未知承接策略")
+    #expect(L11OrganizerCheckWords.joined(lines, english: true) == "There is an empty binding; Unknown fulfillment policy")
+}

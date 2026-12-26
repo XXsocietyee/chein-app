@@ -368,7 +368,7 @@ struct L02MyLikes: View {
                     // Live: liking from here has no write in the app, so the count shows without a button.
                     lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: L02Format.en(post.likes, "like")).text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
@@ -430,7 +430,7 @@ struct L02MyLikes: View {
         let likes = post.likes + (on ? 1 : 0)
         return CheinCopy(
             zh: "\(post.who.zh)，\(post.text.zh)，\(likes) 个赞，\(post.comments) 条评论",
-            en: "\(post.who.en), \(post.text.en), \(likes) likes, \(post.comments) comments"
+            en: "\(post.who.en), \(post.text.en), " + L02Format.en(likes, "like") + ", " + L02Format.en(post.comments, "comment")
         ).text(lang)
     }
 

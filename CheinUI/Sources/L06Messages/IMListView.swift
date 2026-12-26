@@ -149,6 +149,19 @@ struct IMListView: View {
         }
     }
 
+    /// The English title of a chat the server names with its own fixed word (ImServiceImpl `counterpartyOf`: 系统通知,
+    /// 官方客服, 玩家队伍, 附近的局, 群聊). Only for chats a person does not name; a player's nickname stays as sent.
+    nonisolated static func serverTitleEnglish(_ name: String, kind: L06LiveConversationKind) -> String {
+        switch (kind, name) {
+        case (.system, "系统通知"): return "Chein Assistant"
+        case (.merchant, "官方客服"): return "Customer service"
+        case (.group, "群聊"): return "Group chat"
+        case (.group, "玩家队伍"): return "Team chat"
+        case (.group, "附近的局"): return "Nearby session"
+        default: return name
+        }
+    }
+
     private static func liveItem(_ conversation: L06LiveConversation) -> L06IMListItem {
         // The second line is the last message (`conversation.line`), never the kind of chat.
         let fallback: CheinCopy
@@ -160,7 +173,7 @@ struct IMListView: View {
         case .other: fallback = CheinCopy(zh: "会话", en: "Conversation")
         }
         let name: String = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title: CheinCopy = name.isEmpty ? fallback : CheinCopy(zh: name, en: name)
+        let title: CheinCopy = name.isEmpty ? fallback : CheinCopy(zh: name, en: Self.serverTitleEnglish(name, kind: conversation.kind))
         let face: L06IMListFace
         if conversation.kind == .system {
             face = .symbol("bell", CheinColor.secondaryFill)

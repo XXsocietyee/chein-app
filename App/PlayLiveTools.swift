@@ -34,7 +34,8 @@ import QuestifyCore
         let rows: [L19LiveTool?] = [
             runTool(run), journalTool(snapshot), entryCodeTool(), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), castTool(run), cluesTool(run), casebookTool(run),
             journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
-            characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot)
+            characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot),
+            reminderTool(snapshot)
         ]
         run.lastTools = rows.compactMap { $0 }
         return run.lastTools
@@ -48,6 +49,7 @@ import QuestifyCore
         case .journal: page = AnyView(PlayLiveJournalPage(model: runtime))
         case .entryCode: page = AnyView(PlayLiveEntryCodePage(session: session))
         case .cast: page = AnyView(PlayLiveCastPage(model: runtime))
+        case .reminder: page = nil
         case .clues: page = cluesPage(session, run, runtime)
         case .casebook: page = casebookPage(session, run)
         case .journeyRewards: page = journeyRewardsPage(session, run, runtime)
@@ -125,7 +127,7 @@ import QuestifyCore
     /// Only while the server says this player leads: also before the team exists, for 开始行程.
     private func leadTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard case .activity = run.scope, run.runtime?.lead?.isLeader == true else { return nil }
-        return L19LiveTool(id: .lead, title: CheinCopy(zh: "带队", en: "Lead"),
+        return L19LiveTool(id: .lead, title: PlayLiveTeamWords.lead,
                            subtitle: CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
     }
 
@@ -178,7 +180,8 @@ import QuestifyCore
     private func cluesTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         let clues = run.backpack?.displayedBackpack?.clues ?? []
         let evidence = run.runtime?.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? []
-        let row = L19LiveTool(id: .clues, title: CheinCopy(zh: "本局线索", en: "Clues"),
+        // The title is that of the page behind it: the player's game (`PlayPlayerSessionView`) or 线索册 (`PlayClueDrawer`).
+        let row = L19LiveTool(id: .clues, title: Self.words(run.story.hasPlayerGame ? "playx.player.title" : "play.clues.title"),
                               subtitle: CheinCopy(zh: "你已经知道的", en: "What you know so far"), symbol: "magnifyingglass")
         if run.story.hasPlayerGame { return row }
         guard !clues.isEmpty || !evidence.isEmpty else { return nil }
@@ -398,7 +401,8 @@ private struct PlayLiveBackpackPage: View {
 
     var body: some View {
         PlayThemeBackpackView(model: model, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL),
-                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab)
+                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab,
+                              title: tab == .game ? "playx.backpack.tab.game" : "playx.backpack.title")
     }
 
     private var result: (() -> AnyView)? {
@@ -415,6 +419,11 @@ private struct PlayLiveBackpackPage: View {
         case .paused: return CheinCopy(zh: "继续这一局", en: "Resume this run")
         case .idle, .ended: return CheinCopy(zh: "开始计时", en: "Start the clock")
         }
+    }
+
+    /// The page carries the words of its row; an ended run has no row.
+    static func title(_ phase: PlayRunClock.Phase) -> CheinCopy {
+        phase == .ended ? CheinCopy(zh: "本局计时", en: "Run clock") : action(phase)
     }
 
     static func detail(_ phase: PlayRunClock.Phase) -> CheinCopy? {
@@ -478,7 +487,7 @@ private struct PlayLiveBackpackPage: View {
         }
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
-        .navigationTitle(Text(verbatim: CheinCopy(zh: "本局计时", en: "Run clock").text(lang)))
+        .navigationTitle(Text(verbatim: PlayLiveRunWords.title(phase).text(lang)))
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.impact, trigger: phase)
         .alert(Text(verbatim: CheinCopy(zh: "暂停这一局？", en: "Pause this run?").text(lang)), isPresented: $asking) {

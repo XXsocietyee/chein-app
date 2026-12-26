@@ -878,6 +878,14 @@ struct DiscoveryTopicTemplatePreview: View {
         }
     }
 
+    /// u3-allin13: the route's stop count is the server's `locationCount` (TopicQueryService re-counts the public
+    /// stops for the detail); the listed nodes count only where it is missing or 0 with stops listed, as the native
+    /// template page does (CheinDataL17TopicsLive).
+    static func routeStopCount(_ item: PublicTopicTemplateDetail) -> Int {
+        let listed: Int = item.chapters.reduce(0) { $0 + max($1.nodeCount ?? 0, $1.nodes.count) }
+        return max(item.locationCount ?? 0, listed)
+    }
+
     /// 详情: 剧情 (horizontal 3D flip preview cards + expandable chapter cards), stats, 节点 cards, medal, cover credit.
     @ViewBuilder private func topicDetails(_ item: PublicTopicTemplateDetail) -> some View {
         let opening = nonempty(item.description)
@@ -899,7 +907,7 @@ struct DiscoveryTopicTemplatePreview: View {
             }
         }
         let free = item.mode == "FREE_EXPLORE"
-        let stopCount = item.chapters.reduce(0) { $0 + $1.nodes.count }
+        let stopCount = Self.routeStopCount(item)
         if !free && (!item.chapters.isEmpty || stopCount > 0 || Self.fmtSecMinutes(item.totalTime) > 0) {
             CYGroupedSectionCard {
                 statRowLayout {
@@ -986,7 +994,7 @@ struct DiscoveryTopicTemplatePreview: View {
     }
 
     @ViewBuilder private func topicStoryFlipRail(_ item: PublicTopicTemplateDetail, opening: String?) -> some View {
-        let stopCount = item.chapters.reduce(0) { $0 + max($1.nodeCount ?? 0, $1.nodes.count) }
+        let stopCount = Self.routeStopCount(item)
         let overviewTitle = nonempty(item.name) ?? appLocalized("discovery.topicPreview", locale: locale)
         let overviewMeta = Self.fmtSecMinutes(item.totalTime) > 0 ? fmtSecText(item.totalTime) : nil
         ScrollView(.horizontal, showsIndicators: false) {

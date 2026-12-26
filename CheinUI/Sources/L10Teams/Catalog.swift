@@ -94,9 +94,9 @@ enum L10Entry: Equatable {
     case liveTeam(Int)
     /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
     case external
-    /// Hosted live 项目 console or 剧情与玩法 for a topic id another lane passed. Neither has a live page (the app has no
-    /// reader for the console's or the story's own data), so the live theme page opens instead (as L08 `projectRoute`
-    /// does, QA-372): never 链接已失效 for a theme that exists. The theme page reads the topic itself.
+    /// Hosted live 项目 console or 剧情与玩法 for a topic id another lane passed, without the console's reader: the live
+    /// theme page opens instead (as L08 `projectRoute` does, QA-372), never 链接已失效 for a theme that exists. The
+    /// club-topic-story route stays closed in 1.0: its live reader opens only from the console, for owner and leaders.
     case liveTopic(Int)
     /// Hosted live 项目 console of a club manager (`ClubThemeConsoleView`): only with the club and theme ids and where
     /// its reader is available; otherwise `.liveTopic`, the public theme page.

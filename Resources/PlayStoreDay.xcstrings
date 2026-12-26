@@ -519,7 +519,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Station task"
+            "value": "Task at this stop"
           }
         },
         "zh-Hans": {
@@ -727,7 +727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This station is already complete"
+            "value": "This stop is already complete"
           }
         },
         "zh-Hans": {
@@ -1111,13 +1111,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Store authorization isn't yet connected in the app, so the redemption code wasn't opened"
+            "value": "Store authorization can't be saved right now, so the redemption code wasn't opened"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "门店授权暂未在 App 接通，核销码未打开"
+            "value": "现在不能保存门店授权，核销码未打开"
           }
         }
       }
@@ -1415,13 +1415,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On-site records are not yet connected in the app. Refresh to see recorded status."
+            "value": "Your visit can't be recorded right now. Refresh to see what's recorded."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现场记录暂未在 App 接通，可刷新查看已记录状态"
+            "value": "现在不能记录到店，可刷新查看已记录状态"
           }
         }
       }
@@ -1751,13 +1751,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This connection cannot read store records yet."
+            "value": "This store's records can't be shown right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此连接暂不能读取门店现场记录"
+            "value": "暂时看不到这家店的现场记录"
           }
         }
       }
