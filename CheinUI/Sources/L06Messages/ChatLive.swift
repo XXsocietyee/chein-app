@@ -148,7 +148,7 @@ extension L06ChatView {
             if liveMember(model.peer) != nil {
                 items.append(L06MenuItem("查看对方主页", "View their profile") { openProfile(model.peer) })
             }
-            items.append(L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search })
+            items.append(L06MenuItem("查找聊天记录", "Search chat history") { afterLiveMenu { sheet = .search } })
             if live.allowed.mute { items.append(liveMuteItem) }
             if Self.offersReportPeer(allowed: live.allowed.report, messages: model.messages) {
                 items.append(L06MenuItem("举报对方", "Report them") { reportLive(messageID: nil) })
@@ -174,12 +174,23 @@ extension L06ChatView {
             items.append(L06MenuItem("图片", "Photo") { Task { @MainActor in reportPick(await live.sendPicture()) } })
         }
         if live.attach.route {
-            items.append(L06MenuItem("路线", "Route") { sheet = .routes })
+            items.append(L06MenuItem("路线", "Route") { afterLiveMenu { sheet = .routes } })
         }
         if kind == .room, live.allowed.poll, live.votesHere {
-            items.append(L06MenuItem("投票", "Poll") { pollForm = L06ChatPollSheet(pending: live.pendingPoll) })
+            items.append(L06MenuItem("投票", "Poll") { afterLiveMenu { pollForm = L06ChatPollSheet(pending: live.pendingPoll) } })
         }
         return items
+    }
+
+    /// A row of a system menu runs while that menu is still closing, and a sheet presented then is dropped without a
+    /// word (QA-390, QA-575): the sheet opens once the menu has gone, only while the chat is still ready and nothing
+    /// else has opened over it.
+    func afterLiveMenu(_ open: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            await CheinSystemPopupGate.closed()
+            guard live.isOn, live.phase == .ready, sheet == nil, pollForm == nil else { return }
+            open()
+        }
     }
 
     var livePlusLabel: CheinCopy {
