@@ -349,6 +349,7 @@ import QuestifyCore
 
     func agreeAndResume(presence: Bool) async {
         guard let owner = controller, owner.phase == .paused else { return }
+        pausedWithoutFault = false // From here a failed save is the reason, also on a walk the player paused.
         do {
             try await owner.locationConsent?()
         } catch {

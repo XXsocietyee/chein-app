@@ -37,6 +37,14 @@ class Recorder(unittest.TestCase):
         self.assertLess(card.index("if snap.canEndClosed {"), card.index("confirmingEndClosed = true"))
         self.assertEqual(page.count("data.endClosed()"), 1)  # only behind the question
 
+    def test_a_failed_consent_save_on_a_paused_walk_is_shown(self):
+        # `currentIssue` says nothing while `pausedWithoutFault` is set.
+        agree = part(read(WALK), "func agreeAndResume(", "func recover()")
+        self.assertLess(agree.index("pausedWithoutFault = false"), agree.index("owner.locationConsent?()"))
+        core = read(CORE)
+        resume = part(core, "public func resume(purposeAccepted", "public func recover()")
+        self.assertIn("guard purposeAccepted else { error = RoamLiveFailure.consentRequired; changed(); return }", resume)
+
 
 if __name__ == "__main__":
     unittest.main()
