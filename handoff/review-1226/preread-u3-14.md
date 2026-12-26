@@ -47,3 +47,43 @@ Checked, no finding: VisionKit code is inside `#if canImport(VisionKit) && os(iO
 Tests that must be green: QA201LiveEventDetailTests/testOfficialStandingsComeFromTheDecodedAnswer; Tests/ContractChecks/test_u3_allin14_official_1226.py.
 Places to look: whether the section should also show for a guest (the comment says so, which needs the placement first).
 Overlap: QA201LiveEventDetailTests.swift with 1594. Clean merge.
+
+## PR 1598 — Orders: invoice request from the registration read, 叫上队友 by teamOpen, 票夹 我的队伍
+
+- Head read: f41bbd981fed7a4cdcba498a7dbae465bb9136cd (branch ui/u3-allin14-orders-1226)
+- Base: 69f322f0
+- Size: 8 files, +258 / -13, 3 commits
+- Verdict proposal: **FAULT**
+
+Faults
+1. CERTAIN, compile. `App/CheinDataL13OrdersLive.swift:663` sets `built.invoice = invoice.status` from the App target, but `L13Order.invoice` is `var invoice: L13InvoiceStatus?` with internal access in the L13Orders package (`CheinUI/Sources/L13Orders/Fixtures.swift:130`). Only the two new fields are `public`. The error is "'invoice' is inaccessible due to 'internal' protection level". Smallest repair: pass `invoice: inv?.status` to the existing public init parameter (Fixtures.swift:151), or make the property `public var invoice`.
+2. LIKELY, Release rule "a button whose route is closed must be hidden". Once (1) is fixed, a server status sets `order.invoice`, and `invoiceMode` returns it before the `invoicesOpen` check (`OrderDetailView.swift:727`). `liveRequestRow` (`OrderDetailView.swift:827`) then shows 查看申请 → `invoice-detail` even where `invoicesOpen` is false (no reviewed invoice approval, or off the China market), and that opens 发票功能暂未开放. Smallest repair: draw `liveRequestRow` only when `session.data?.invoicesOpen == true`. The status line and 发票号 can stay.
+
+Questions
+- `walletTeams` (CheinDataL13OrdersLive.swift) awaits `coordinator.loadTeams()` and then checks only `Task.isCancelled`. If the account changes during that read, the teams of the read's account are attached to the next list. The owner check that follows covers only the kept list.
+
+Checked, no finding: `ProfileOrder.teamOpen`, `invoiceState` (a 4-case enum, exhaustive), `invoiceApplicationID: Int64?` and `invoiceNo` exist in Core. `team-detail` `teamId` and `team-create` `size`/`inviteOnly` are listed in CheinAppRoot `L10RootParams`, and `invoice-detail` `id` in `L14RootParams`. `/api/team/create` and `/api/team/my` are `.liveInProduction`, and team create is in `teamCreatePaths`. A failed team read gives no row, not an empty state.
+
+Tests that must be green: PlayerTimeZoneLiveTests/orderInvoiceStateComesFromTheRegistrationRead (it cannot build until fault 1 is fixed); TicketWalletTeamTests/testL13WalletTeamRowFollowsTheOwnerRule; Tests/ContractChecks/test_u3_allin14_orders_1226.py.
+Places to look: OrderDetailView invoice block for an issued order with `invoicesOpen == false`.
+Overlap: none with the listed PRs.
+
+## PR 1599 — Posts: 试玩 and 改编 on a live post's theme card (feed and post-detail)
+
+- Head read: d74877ff68d1eb422571f345ab34248048e530df (branch ui/u3-allin14-posts-1226)
+- Base: 69f322f0
+- Size: 6 files, +454 / -21, 2 commits
+- Verdict proposal: **FAULT**
+
+Faults
+1. CERTAIN, 改编 never shows. The card offers 改编 only when `L01FeedRow.isTopicTemplate` / `L06LivePostExtras.isTopicTemplate` is true (`L01PostFeed.swift:1104`, `PostViews.swift` `offersRemix`). No live adapter sets it. `isTopicTemplate:` is passed only in the two CheinUI tests (git grep). `App/CheinDataL01FrameLive.swift:170` and `:245` and `App/CheinDataL06MessagesLive.swift:373` build the rows without it, so the default `false` stays. The new `CheinCommunityLive: L06PostTemplateRemix, L01PostTemplateRemix` extension is then reached by nothing. Smallest repair: pass `isTopicTemplate: post.isTopicTemplate` in those three places. Core has it on club posts (`ClubCommunityContracts.swift:19`), and the square post used by SquareDetailView has it too. Add an App test of the mapping.
+2. CERTAIN, merge conflict. With 1592, 1596 and 1602, `CheinUI/Sources/L01Frame/L01PostFeed.swift` conflicts in `L01FeedRow.init`: 1599 adds `isTopicTemplate: Bool = false`, and those PRs add `reposter: String? = nil` with `self.reposter = reposter` on the same line. Repair: keep both parameters (`..., sortTime: String? = nil, reposter: String? = nil, isTopicTemplate: Bool = false`).
+
+Questions
+- On the feed, every live post with a theme now gets an action row with only 试玩, which opens the same `topic-detail` as the header above it. That is two ways to one page on one card.
+
+Checked, no finding: guest (`asksSignIn` before any send), second tap (`remixing`), coming back on post-detail (`liveID == id` after the await), refusal (server sentence on the Chinese page only, via `CheinSafety.serverSentence`; English has our line; it is never shown as unknown), unconfirmed (one line, and the client keeps the request id). Release: 改编 is gated by `l17ThemeUseOpen` → `TopicTemplateUseFactory.isLive`. `publish-topic` `topicId` is listed in `L18RootParams`. `L17ThemeUseResult` has 5 cases, and the mapping is exhaustive. CheinCommunityLive is `@MainActor`, as the two protocols require.
+
+Tests that must be green: CheinUI L01FrameTests/LivePostCardTests, L06MessagesTests/PostRepliesTests (new cases), Tests/ContractChecks/test_u3_allin14_posts_1226.py.
+Places to look: the merge order with 1592/1596/1602.
+Overlap: L01PostFeed.swift and LivePostCardTests.swift are also changed by 1586, 1590, 1592, 1596, 1602 and 1603. Real conflict only with 1592, 1596 and 1602 (L01PostFeed.swift). Clean with 1586, 1590 and 1603.
