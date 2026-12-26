@@ -32,7 +32,8 @@ class Home(unittest.TestCase):
 
     def test_the_city_button_is_never_cut(self):
         home = frame("L01HomeA1.swift")
-        self.assertIn("cityLabel(pin: typeSize < .xLarge && !narrowBar, chevron: typeSize < .xLarge || !narrowBar)", home)
+        self.assertIn("if !narrowBar {\n                if pin { L01APin(style: .footnote) }", home)
+        self.assertIn('if pin || !narrowBar { Image(systemName: "chevron.down")', home)
         self.assertIn(".onGeometryChange(for: Bool.self) { $0.size.width < 350 } action: { narrowBar = $0 }", home)
         self.assertIn("Text(cityName ?? L01HomeCity.chooseShort.text(lang))", home)
 
@@ -67,7 +68,7 @@ class Roam(unittest.TestCase):
 
     def test_a_large_ticket_fits_the_narrowest_screen(self):
         tickets = frame("L01RoamTickets.swift")
-        self.assertIn("content.containerRelativeFrame(.horizontal) { room, _ in min(room, 320) }", tickets)
+        self.assertIn("content.containerRelativeFrame(.horizontal) { room, _ in min(room, most) }", tickets)
 
 
 class Posts(unittest.TestCase):

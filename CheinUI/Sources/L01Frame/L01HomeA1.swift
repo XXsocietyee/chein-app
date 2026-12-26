@@ -125,7 +125,7 @@ struct HomePage: View {
                 // No city yet (none chosen, none located): 选择城市 opens the full city list.
                 if cityKey == nil { session.open("city-picker") } else { citySheet = true }
             } label: {
-                cityLabel(pin: typeSize < .xLarge && !narrowBar, chevron: typeSize < .xLarge || !narrowBar)
+                cityLabel(pin: typeSize < .xLarge)
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
             .accessibilityShowsLargeContentViewer { Label { Text(cityName ?? L01HomeCity.choose.text(lang)) } icon: { L01APin(style: .body) } }
@@ -187,14 +187,16 @@ struct HomePage: View {
     /// The city on one line; with large text or on a narrow screen the pin goes first, with both the chevron too, then the
     /// name gets smaller, so "Guangzhou" stays whole. Not `ViewThatFits`:
     /// it measured the label with the pin and then drew the one without it, in a capsule too wide for it.
-    private func cityLabel(pin: Bool, chevron: Bool) -> some View {
+    private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
-            if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
+            if !narrowBar {
+                if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
+            }
             Text(cityName ?? L01HomeCity.chooseShort.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            if chevron { Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold)) }
+            if pin || !narrowBar { Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold)) }
         }
     }
 
