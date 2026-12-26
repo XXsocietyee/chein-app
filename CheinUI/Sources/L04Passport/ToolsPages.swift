@@ -1472,7 +1472,9 @@ struct ExportPage: View {
         }
         if data.l04SignedIn == false {
             mode = "signed-out"
-            return
+        } else if mode == "signed-out" {
+            // Back from 登录: 准备导出 works again.
+            mode = "normal"
         }
     }
 

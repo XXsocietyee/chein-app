@@ -119,3 +119,9 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let sheet = try l04Source("ToolsPages.swift", from: "private var goalDateLayer", to: "private func detail(")
     #expect(sheet.contains("period = -1"))
 }
+
+/// 导出: signed in from the page's own 登录, the page leaves the signed-out state.
+@Test func exportOpensAfterSignIn() throws {
+    let setUp = try l04Source("ToolsPages.swift", from: "private func setUpLive()", to: "private func apply(")
+    #expect(setUp.contains("} else if mode == \"signed-out\" {"))
+}
