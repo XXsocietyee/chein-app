@@ -417,8 +417,8 @@ import L02Discover
                 name: activity.name,
                 tags: Array(activity.categoryNames.prefix(2)),
                 address: activity.addressName ?? activity.address ?? "",
-                start: Self.day(activity.startDate),
-                end: Self.day(activity.endDate),
+                start: PlaceTimeLive.wallStart(activity.placeTime, activity.startDate) ?? Self.day(activity.startDate),
+                end: PlaceTimeLive.wallEnd(activity.placeTime, activity.endDate) ?? Self.day(activity.endDate),
                 latitude: latitude,
                 longitude: longitude,
                 topicID: activity.topicID.map { String($0) } ?? "",
@@ -444,7 +444,7 @@ import L02Discover
         }
         var time = ""
         if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            time = HomeFeedDate.display(raw, locale: Locale.current)
+            time = PlaceTimeLive.wallStart(PlaceTimeLive.fields(item), raw) ?? HomeFeedDate.display(raw, locale: Locale.current)
         }
         return L02LiveCard(
             id: id,

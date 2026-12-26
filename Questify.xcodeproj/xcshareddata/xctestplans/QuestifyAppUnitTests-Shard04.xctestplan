@@ -382,6 +382,7 @@
         "PausedNativeLifetimeRegressionTests",
         "PersonalLocationShareCoreLocationSourceTests",
         "PersonalLocationShareNormalEntryTests",
+        "PlaceTimeLiveTests",
         "PlayAnswerReviewTests",
         "PlayBranchHistoryFixtureHandshakeTests",
         "PlayDirectorIncidentSheetTests",
