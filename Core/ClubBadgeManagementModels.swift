@@ -199,6 +199,8 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
     public let protocolVersion: Int, clubId: Int, actorMemberId: Int
     public let requestId: String, operation: String, sourceSHA256: String, state: String
     public let badgeId: Int?, badgeCode: String?, memberId: Int?, appliedAt: Int64?, auditId: Int?
+    /// The server has no completed request with this id and has closed the id: a late copy of it is refused.
+    static let notAppliedState = "NOT_APPLIED"
     public var isTerminal: Bool { ["CREATED", "GRANTED", "ALREADY_GRANTED"].contains(state) }
     /// UNKNOWN stays an em dash even when a zero was stored beside it. A confirmed literal, including 0, stays a number.
     public var badgeIDText: String { Self.countText(state: state, value: badgeId) }
@@ -247,7 +249,7 @@ public struct ClubBadgeOriginalReceipt: Codable, Equatable, Identifiable {
         if protocolVersion == Self.sourceProtocolVersion { try validateSource(entry); return }
         guard protocolVersion == 1, clubId == entry.clubID, actorMemberId == entry.accountID,
               requestId == entry.requestID, operation == entry.operation, sourceSHA256 == entry.sourceSHA256 else { throw ClubBadgeManagementFailure.invalid }
-        if state == "UNKNOWN" {
+        if state == "UNKNOWN" || state == Self.notAppliedState {
             guard badgeId == nil, badgeCode == nil, memberId == nil, appliedAt == nil, auditId == nil else { throw ClubBadgeManagementFailure.invalid }
         } else {
             guard isTerminal, let code = badgeCode, ClubBadgeManagementRoute.validCode(code),

@@ -989,6 +989,18 @@ struct ClubBadgesPage: View {
     }
 
     @ViewBuilder private var list: some View {
+        if !stale, let board = liveBoard, board.unconfirmed {
+            L08RsErrorNote(
+                title: CheinCopy(zh: "上次操作的结果未确认", en: "Last result not confirmed"),
+                detail: board.canManage
+                    ? CheinCopy(zh: "请先核对下面的勋章和成员，再继续", en: "Check the badges and members first")
+                    : CheinCopy(zh: "请稍后刷新查看", en: "Refresh in a few minutes"),
+                action: CheinCopy(zh: "刷新", en: "Refresh")
+            ) {
+                Task { @MainActor in await loadLive() }
+            }
+            .transition(.opacity)
+        }
         if stale {
             L08RsErrorNote(
                 title: CheinCopy(zh: "列表没刷新成功", en: "List didn't refresh"),
