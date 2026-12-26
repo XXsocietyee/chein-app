@@ -466,6 +466,8 @@ struct StampCameraPage: View {
     }
     /// The system bar shows the back on a push; the finder's own ✕ is then not drawn (one way out per page).
     private var hasSystemBack: Bool { L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) }
+    /// The finder shows words instead of a picture.
+    private var finderIsText: Bool { blocked != nil || state.hasPrefix("cam-") }
     private var cardHeight: CGFloat { CheinSpace.rowHeight * 7 + CheinRadius.xs - 2 }
 
     var body: some View {
@@ -475,7 +477,9 @@ struct StampCameraPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     finder
-                        .frame(height: cardHeight)
+                        // A fault or a closed camera is text: at the largest sizes it needs more than the finder's height.
+                        .frame(height: finderIsText ? nil : cardHeight)
+                        .frame(minHeight: cardHeight)
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                         .padding(.top, hasSystemBack ? CheinRadius.s : CheinSpace.cta)
                     controls
