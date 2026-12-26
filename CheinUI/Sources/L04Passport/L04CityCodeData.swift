@@ -106,7 +106,7 @@ struct CityCodeLivePage: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .signedOut:
-            gate(symbol: "person", title: L04Copy.loginCode, action: L04Copy.login) {
+            gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginSync, action: L04Copy.login) {
                 session.open(CheinLink.to("login"))
             }
         case .closed:
@@ -114,7 +114,8 @@ struct CityCodeLivePage: View {
         default:
             VStack(spacing: 0) {
                 ticket
-                if case .ready = phase {
+                // Under the code and under the card that waits for it, as in the HTML; not under a failure.
+                if !failed {
                     Text(L04Copy.showMerchant.text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
@@ -129,7 +130,7 @@ struct CityCodeLivePage: View {
         }
     }
 
-    private func gate(symbol: String, title: CheinCopy, action: CheinCopy, run: @escaping () -> Void) -> some View {
+    private func gate(symbol: String, title: CheinCopy, detail: CheinCopy? = nil, action: CheinCopy, run: @escaping () -> Void) -> some View {
         VStack(spacing: CheinSpace.sectionTop) {
             if !hasSystemBack {
                 HStack {
@@ -138,7 +139,7 @@ struct CityCodeLivePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
-            L04StateBox(symbol: symbol, title: title, detail: nil, actionTitle: action, style: .halo, action: run)
+            L04StateBox(symbol: symbol, title: title, detail: detail, actionTitle: action, style: .halo, action: run)
             Spacer(minLength: 0)
         }
     }
@@ -161,7 +162,7 @@ struct CityCodeLivePage: View {
                     .padding(.top, CheinSpace.side)
                     .accessibilityHidden(true)
                 Text(message ?? L04Copy.c("暂时无法生成核销码，请稍后重试", "Can't generate a code right now. Try again later.").text(lang))
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)
                 L04SpinButton(title: L04Copy.retry, compact: true) { attempt += 1 }
@@ -187,6 +188,9 @@ struct CityCodeLivePage: View {
                     ProgressView().tint(CheinColor.primaryText)
                 }
                 .frame(width: L04Metric.qr, height: L04Metric.qr)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L04Copy.issuing.text(lang)))
             }
         }
         // `.§qrcard`: 312 pt wide, 25 pt padding, 16 pt corners.

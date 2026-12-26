@@ -194,12 +194,29 @@ struct L04SealRow: View {
     }
 }
 
-/// `.r4-list`: the 26 pt inset card that holds `L04SealRow`s.
+/// `.r4-list`: the inset card that holds `L04SealRow`s, 20 pt corners as the approved page renders it.
 struct L04SealList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        CheinPaperList(radius: 26) { content }
+        CheinPaperList(radius: CheinPaperMetric.a1Radius) { content }
+    }
+}
+
+/// `.r4-list` with one grey line instead of rows (这次没有点亮新地点): 26 pt corners, 20 pt above and below the text.
+struct L04SealNote: View {
+    let text: String
+
+    var body: some View {
+        CheinPaperList(radius: 26) {
+            Text(verbatim: text)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .l04Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 20)
+        }
     }
 }
 

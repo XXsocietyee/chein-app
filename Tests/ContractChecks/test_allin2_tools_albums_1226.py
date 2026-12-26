@@ -29,7 +29,7 @@ class RoamTools(unittest.TestCase):
             ("private func detail(", "private var form"),
             ("private var form: some View", "private func metricTab("),
             ("private func goalCard(", "private var fab"),
-            ("private func rangeRow(", "private var exportDateLayer"),
+            ("struct L04RangeRow: View", "struct GoalsPage: View"),
             ("private var progressCard", "private var fileCard"),
             ("private var fileCard", "private var actions"),
         ):
