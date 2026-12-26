@@ -295,9 +295,12 @@ import L16Growth
     }
 
     private func liveReport(_ record: MemberReportProgressRecord, reason: String?) -> L16LiveReport {
-        let events: [L16LiveReportEvent] = (record.timeline ?? []).map { event in
-            L16LiveReportEvent(stageKey: event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
-                               time: event.createTime?.display())
+        let events: [L16LiveReportEvent] = (record.timeline ?? []).map { event -> L16LiveReportEvent in
+            // report-common/view.js `eventTitle`: the kind of the event names 提交 and 申诉, else the new stage does.
+            let kind = event.eventType.uppercased()
+            let named = kind == "SUBMITTED" || kind == "APPEALED"
+            return L16LiveReportEvent(stageKey: named ? kind : event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
+                                      time: event.createTime?.display())
         }
         // The record has no field of its own for it: the server's stage decides, as in the old report page.
         let appealable = CommunityTrustPlayerService.appealableStages.contains(record.stageKey) && session?.playerCapabilityClient() != nil

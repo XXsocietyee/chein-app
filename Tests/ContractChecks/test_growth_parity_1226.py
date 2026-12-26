@@ -77,5 +77,17 @@ class ReportTimeline(unittest.TestCase):
         self.assertNotIn('en: "Enter \\"', page)
 
 
+class ReportAppealReason(unittest.TestCase):
+    """report-common/view.js `validateAppealReason`: a reason is needed, of 1 to 1000 characters."""
+
+    def test_the_limits_are_the_servers(self) -> None:
+        page = read("ReportPages.swift")
+        detail = page[page.index("struct ReportDetailPage: View"):]
+        self.assertIn("private static let appealMax = 1000", detail)
+        self.assertIn("limit: Self.appealMax", detail)
+        self.assertIn("if text.isEmpty {", block(detail, "private func nextAppeal()"))
+        self.assertNotIn("10 个字", page)
+
+
 if __name__ == "__main__":
     unittest.main()

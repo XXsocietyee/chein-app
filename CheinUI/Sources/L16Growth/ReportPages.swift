@@ -1735,8 +1735,10 @@ struct ReportDetailPage: View {
     }
 
     private var appealing: Bool { phase == "appealing" }
-    private var missing: String { CheinCopy(zh: "请至少写 10 个字说明异议", en: "Write at least 10 characters explaining your objection").text(lang) }
-    private var draftReady: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 }
+    private var missing: String { CheinCopy(zh: "请写下申诉理由", en: "Write your reason for the appeal").text(lang) }
+    private var draftReady: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// report-common/view.js `APPEAL_MAX`, the server's own limit.
+    private static let appealMax = 1000
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "举报进度", en: "Report progress")) {
@@ -1792,7 +1794,7 @@ struct ReportDetailPage: View {
                     L16RepTextArea(
                         placeholder: CheinCopy(zh: "说明你对处理结论的异议和相关事实", en: "Explain your objection to the decision and the relevant facts").text(lang),
                         text: $draft,
-                        limit: 300,
+                        limit: Self.appealMax,
                         minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4,
                         fill: CheinColor.textPrimary.opacity(0.07),
                         radius: CheinRadius.m
@@ -1800,7 +1802,7 @@ struct ReportDetailPage: View {
                     .onChange(of: draft) { _, _ in
                         if !hint.isEmpty && draftReady { withAnimation(CheinMotion.glass) { hint = "" } }
                     }
-                    Text("\(draft.count)/300")
+                    Text("\(draft.count)/\(Self.appealMax)")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .monospacedDigit()
@@ -2209,7 +2211,7 @@ struct ReportDetailPage: View {
 
     private func nextAppeal() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count < 10 {
+        if text.isEmpty {
             warn += 1
             withAnimation(CheinMotion.glass) { hint = missing }
             return
