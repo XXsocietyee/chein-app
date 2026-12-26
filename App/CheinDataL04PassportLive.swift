@@ -735,11 +735,8 @@ import L04Passport
     private var name: String?
 
     func keep(_ answer: L04RecordRead) {
-        guard case .loaded(let record) = answer else {
-            runID = nil
-            name = nil
-            return
-        }
+        // A failed read leaves the page on the walk it shows, so its name stays too.
+        guard case .loaded(let record) = answer else { return }
         runID = record.shareRunID
         name = record.zone
     }
