@@ -113,8 +113,8 @@ extension EnvironmentValues {
     private func startText(_ team: NearbyTeam) -> String {
         let china = TimeZone(identifier: "Asia/Shanghai") ?? .current
         guard let date = team.startDate?.date(timeZone: china) else { return "" }
-        let style = Date.FormatStyle(locale: locale, timeZone: CheinZone.fixed(CheinZone.place(nil))).month(.defaultDigits).day().hour().minute()
-        return date.formatted(style)
+        let style = Date.FormatStyle(locale: locale, timeZone: PlaceTimeLive.teamZone(topic) ?? CheinZone.fixed(CheinZone.place(nil))).month(.defaultDigits).day().hour().minute()
+        return date.formatted(style) + PlaceTimeLive.teamSuffix(topic, at: date)
     }
 
     /// MP `openTeamLobby` scope: 主题名 · 那一场的开始时间 场 (topic name only when the team has no start time).
