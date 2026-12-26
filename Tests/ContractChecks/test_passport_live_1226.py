@@ -29,9 +29,11 @@ class PassportLive1226(unittest.TestCase):
         self.assertIn('mode = "error"', interrupted)
 
     def test_signing_out_clears_the_last_account(self):
-        for page in (self.history, self.passport):
-            out = part(page, "guard data.l04SignedIn else {", "return")
-            self.assertIn("live = nil", out)
+        self.assertIn("live = nil", part(self.passport, "guard data.l04SignedIn else {", "return"))
+        self.assertIn("forget()", part(self.history, "guard data.l04SignedIn else {", "return"))
+        gone = part(self.history, "private func forget() {", "\n    }\n")
+        for value in ("live = nil", "runs = []", "summary = nil", "loadedTick = nil", "showMore(from: nil)"):
+            self.assertIn(value, gone)
 
     def test_the_history_hands_over_the_cursor_it_stopped_at(self):
         read_pages = part(self.adapter, "private static func serverHistory(", "private static func run(")
