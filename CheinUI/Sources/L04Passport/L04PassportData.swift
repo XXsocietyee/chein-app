@@ -16,6 +16,10 @@ import CheinRoute
 
     /// 漫游护照 totals (server summary: trips, shops, active days, distance).
     func l04Summary() async -> CheinLoad<L04LiveSummary>
+    /// 去走走 · 官方活动: the roam events open now (`api/official/active-for-roam`); `.empty` when there is none.
+    func l04ActiveEvents() async -> CheinLoad<L04LiveActiveEvents>
+    /// 去走走 · 官方路线: how many official city routes the server lists (`api/preset/route/list`).
+    func l04OfficialRoutes() async -> CheinLoad<L04LiveOfficialRoutes>
 
     /// 漫游记录: this account's server roam history plus settled walks on this device it does not list yet, newest first.
     func l04History() async -> CheinLoad<L04LiveHistory>
@@ -61,6 +65,9 @@ import CheinRoute
 extension L04PassportData {
     /// A provider whose account never changes while a page is open (samples, fixtures, tests).
     public var l04AccountEpoch: Int { 0 }
+    /// A provider without these reads: the cards keep their own line and picture.
+    public func l04ActiveEvents() async -> CheinLoad<L04LiveActiveEvents> { .empty }
+    public func l04OfficialRoutes() async -> CheinLoad<L04LiveOfficialRoutes> { .empty }
     /// A provider that lists every walk at once never sends a `nextBefore`, so it is never asked for more.
     public func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> { .empty }
 }
@@ -119,6 +126,32 @@ public struct L04LiveSummary: Sendable, Equatable {
         self.streakDays = streakDays
         self.level = level
         self.experience = experience
+    }
+}
+
+/// The 官方活动 card of the passport: the first open event and how many there are.
+public struct L04LiveActiveEvents: Sendable, Equatable {
+    public var title: String
+    public var count: Int
+    /// https picture of the first event; nil keeps the card's own picture.
+    public var cover: String?
+
+    public init(title: String, count: Int, cover: String?) {
+        self.title = title
+        self.count = count
+        self.cover = cover
+    }
+}
+
+/// The 官方路线 card of the passport.
+public struct L04LiveOfficialRoutes: Sendable, Equatable {
+    public var count: Int
+    /// https picture of the first route; nil keeps the card's own picture.
+    public var cover: String?
+
+    public init(count: Int, cover: String?) {
+        self.count = count
+        self.cover = cover
     }
 }
 

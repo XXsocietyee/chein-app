@@ -34,6 +34,17 @@ final class RoamPassportHistoryMergeTests: XCTestCase {
         XCTAssertEqual(RoamPassportHistoryContract.pendingSync(local, facts: server).map(\.ts), [1_766_080_000_000, 1_766_090_000_000])
     }
 
+    /// The server names a walk by the city of its start; blank, placeholder, malformed or absent leaves it unnamed.
+    func testTheServerZoneNamesTheWalk() throws {
+        func zone(_ field: String) throws -> String? {
+            try JSONDecoder().decode(RoamPassportHistoryFact.self, from: Data("{\"sessionId\":\"42\"\(field)}".utf8)).zone
+        }
+        XCTAssertEqual(try zone(",\"zone\":\" 上海市 \""), "上海市")
+        for field in ["", ",\"zone\":null", ",\"zone\":\"  \"", ",\"zone\":\"这片街区\"", ",\"zone\":7"] {
+            XCTAssertNil(try zone(field), field)
+        }
+    }
+
     func testListedOrOlderDeviceWalksAreNotSyncing() throws {
         let server = try facts(["42"])
         let local = [try record(ts: 1_766_080_000_000, session: 42), try record(ts: 1_766_000_000_000, session: nil)]

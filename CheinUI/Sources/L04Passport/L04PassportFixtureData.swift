@@ -9,6 +9,8 @@ import CheinDesign
 public final class L04PassportFixtureData: L04PassportData, CheinCityStampGateData {
     private let signedIn: Bool
     private let summary: L04LiveSummary
+    private let activeEvents: L04LiveActiveEvents?
+    private let officialRoutes: L04LiveOfficialRoutes?
     private let history: L04LiveHistory
     private let months: [String]
     private let recaps: [String: CheinFixtureNode]
@@ -39,6 +41,9 @@ public final class L04PassportFixtureData: L04PassportData, CheinCityStampGateDa
             level: s.optInt("level"),
             experience: s.optInt("experience")
         )
+
+        activeEvents = doc["activeEvents"].map { L04LiveActiveEvents(title: $0.str("title"), count: $0.int("count"), cover: nil) }
+        officialRoutes = doc.optInt("officialRoutes").map { L04LiveOfficialRoutes(count: $0, cover: nil) }
 
         let h = doc["history"] ?? .null
         let runs: [L04LiveRun] = h.list("runs").map { r in
@@ -113,6 +118,16 @@ public final class L04PassportFixtureData: L04PassportData, CheinCityStampGateDa
     public var l04SignedIn: Bool { signedIn }
 
     public func l04Summary() async -> CheinLoad<L04LiveSummary> { .loaded(summary) }
+
+    public func l04ActiveEvents() async -> CheinLoad<L04LiveActiveEvents> {
+        guard let activeEvents else { return .empty }
+        return .loaded(activeEvents)
+    }
+
+    public func l04OfficialRoutes() async -> CheinLoad<L04LiveOfficialRoutes> {
+        guard let officialRoutes else { return .empty }
+        return .loaded(officialRoutes)
+    }
 
     public func l04History() async -> CheinLoad<L04LiveHistory> {
         history.runs.isEmpty ? .empty : .loaded(history)

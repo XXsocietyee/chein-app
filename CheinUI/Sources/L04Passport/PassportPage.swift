@@ -15,6 +15,10 @@ struct PassportPage: View {
     @State private var liveTick = 0
     /// The account (`l04AccountEpoch`) the totals belong to; nil until the first read.
     @State private var readEpoch: Int?
+    /// 去走走, live: the open events and the official routes; nil keeps the card's own line and picture.
+    @State private var events: L04LiveActiveEvents?
+    @State private var routes: L04LiveOfficialRoutes?
+    @State private var cardsEpoch: Int?
 
     init(state: String) {
         // Live: the first frame is the loading state, never the prototype's numbers.
@@ -56,6 +60,34 @@ struct PassportPage: View {
             }
         case .loading:
             break
+        }
+    }
+
+    /// Silent, as in the mini-program: a failed read leaves the card as it is. Events are read on every return, the
+    /// routes (several requests) once an account and on a pull.
+    private func loadCards(refreshing: Bool = false) async {
+        guard let data = l04Live(L04PassportData.self) else { return }
+        let epoch = accountEpoch
+        if cardsEpoch != epoch {
+            events = nil
+            routes = nil
+            cardsEpoch = epoch
+        }
+        guard data.l04SignedIn else { return }
+        let running: CheinLoad<L04LiveActiveEvents> = await data.l04ActiveEvents()
+        if Task.isCancelled || epoch != accountEpoch { return }
+        switch running {
+        case .loaded(let value): events = value
+        case .empty: events = nil
+        case .failed, .loading: break
+        }
+        guard routes == nil || refreshing else { return }
+        let listed: CheinLoad<L04LiveOfficialRoutes> = await data.l04OfficialRoutes()
+        if Task.isCancelled || epoch != accountEpoch { return }
+        switch listed {
+        case .loaded(let value): routes = value
+        case .empty: routes = nil
+        case .failed, .loading: break
         }
     }
 
@@ -114,8 +146,14 @@ struct PassportPage: View {
         .background(CheinAmbientGround())
         // Also when the account changes: opened before the saved sign-in is back, the page reads once it is.
         .task(id: "\(liveTick)-\(accountEpoch)") { await loadLive() }
+        .task(id: accountEpoch) { await loadCards() }
         // Native behaviour 7: live totals read again on a pull; previews have nothing to read.
-        .refreshable { if isLive { await loadLive(refreshing: true) } }
+        .refreshable {
+            if isLive {
+                await loadLive(refreshing: true)
+                await loadCards(refreshing: true)
+            }
+        }
     }
 
     // MARK: seal book
@@ -273,8 +311,10 @@ struct PassportPage: View {
     private var trips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-                trip(0, L04Copy.officialEvent, L04Copy.timedRewards, "roam-journey/passport/event.webp", CheinLink.to("official-detail"))
-                trip(1, L04Copy.officialRoute, isLive ? CheinCopy(zh: "", en: "") : L04Copy.routes6, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"))
+                trip(0, L04Copy.officialEvent, eventLine, "roam-journey/passport/event.webp", CheinLink.to("official-detail"),
+                     remote: events?.cover)
+                trip(1, L04Copy.officialRoute, routeLine, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"),
+                     remote: routes?.cover)
                 trip(2, L04Copy.discoverShops, L04Copy.whereNow, "roam-journey/passport/discover.webp", CheinLink.to("roam-nearby"))
             }
             .scrollTargetLayout()
@@ -284,11 +324,25 @@ struct PassportPage: View {
         .scrollTargetBehavior(.viewAligned)
     }
 
-    private func trip(_ index: Int, _ title: CheinCopy, _ sub: CheinCopy, _ cover: String, _ page: String) -> some View {
+    private var eventLine: CheinCopy {
+        guard let events else { return L04Copy.timedRewards }
+        return L04Copy.openEvents(events.title, events.count)
+    }
+
+    /// Live, a count the server did not answer is left out (no invented 6 条路线).
+    private var routeLine: CheinCopy {
+        guard isLive else { return L04Copy.routes6 }
+        guard let routes else { return CheinCopy(zh: "", en: "") }
+        return L04Copy.routeCount(routes.count)
+    }
+
+    /// `remote`: the server's picture; `cover` stands in while it loads and when it fails.
+    private func trip(_ index: Int, _ title: CheinCopy, _ sub: CheinCopy, _ cover: String, _ page: String,
+                      remote: String? = nil) -> some View {
         Button { session.open(page) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 CheinPaperStamp(border: 7, hole: 4, pitch: 12) {
-                    CheinPicture(cover)
+                    tripPicture(cover, remote: remote)
                         .frame(width: 200 - 14, height: 150 - 14)
                 }
                 .rotationEffect(.degrees(index % 2 == 0 ? -1 : 1))
@@ -298,7 +352,6 @@ struct PassportPage: View {
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .multilineTextAlignment(.leading)
                     .padding(.top, 10)
-                // Live: 官方线路 has no route count behind it, so its line is left out (no invented 6 条路线).
                 if !sub.zh.isEmpty {
                     Text(sub.text(lang))
                         .font(.chein(.subhead))
@@ -312,6 +365,14 @@ struct PassportPage: View {
         }
         .buttonStyle(CheinSealPressStyle())
         .accessibilityLabel(Text(title.text(lang) + " " + sub.text(lang)))
+    }
+
+    @ViewBuilder private func tripPicture(_ cover: String, remote: String?) -> some View {
+        if let remote, let url = URL(string: remote) {
+            CheinRemotePicture(url: url) { _ in CheinPicture(cover) }
+        } else {
+            CheinPicture(cover)
+        }
     }
 
     private var streak: some View {

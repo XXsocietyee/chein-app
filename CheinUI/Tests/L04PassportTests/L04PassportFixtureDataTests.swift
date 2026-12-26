@@ -110,6 +110,16 @@ private func passportProvider(_ role: CheinFixtureRole = .member) throws -> L04P
         #expect(await p.l04CityStampSavePhoto(picture: ticket.picture) == .done)
     }
 
+    /// 去走走: the cards say what the reads answered; a provider without them says nothing.
+    @Test func passportCardsSayWhatTheReadsAnswered() async throws {
+        #expect(L04Copy.openEvents("外滩夜行", 1).zh == "可参与：外滩夜行")
+        #expect(L04Copy.openEvents("外滩夜行", 2).zh == "可参与：外滩夜行 等 2 场")
+        #expect(L04Copy.routeCount(3).zh == "3 条路线")
+        let p = try passportProvider()
+        guard case .empty = await p.l04ActiveEvents() else { Issue.record("events"); return }
+        guard case .empty = await p.l04OfficialRoutes() else { Issue.record("routes"); return }
+    }
+
     @Test func rolesShareTheSamePassport() async throws {
         for role in CheinFixtureRole.allCases {
             let p = try passportProvider(role)

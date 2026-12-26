@@ -204,6 +204,36 @@ import UIKit
         XCTAssertEqual(L04PassportLive.clockText(59), "0:00")
     }
 
+    /// A walk finished in the app keeps no zone on the phone: the server's names the row, the record and the picture.
+    func testTheServerZoneNamesTheRowAndThePicture() throws {
+        let json = #"{"sessionId":"9001","startedAt":1797796800000,"finishedAt":1797800580000,"zone":"上海市"}"#
+        let fact = try JSONDecoder().decode(RoamPassportHistoryFact.self, from: Data(json.utf8))
+        XCTAssertEqual(L04PassportLive.run(fact, local: nil).zone, "上海市")
+        XCTAssertEqual(L04RecordLiveRead.server(id: fact.id, fact: fact, local: nil).zone, "上海市")
+        let fields: [String: Any] = ["ts": Int64(1_797_796_800_000), "serverSessionID": 9001]
+        let record = try JSONDecoder().decode(RoamHistoryRecord.self, from: JSONSerialization.data(withJSONObject: fields))
+        let zh = Locale(identifier: "zh_CN")
+        XCTAssertEqual(RoamSessionShareSheet.card(record, scan: nil, locale: zh, zone: "上海市").title, "上海市")
+    }
+
+    /// 去走走: the first open event and the number of city routes, with https pictures only.
+    func testThePassportCardsAreBuiltFromTheReads() {
+        let card = OfficialRoamActiveCard(firstTitle: "外滩夜行", count: 2, cover: "http://img.example/a.jpg", eventID: nil)
+        guard case .loaded(let events) = L04PassportLive.activeEvents(card) else { return XCTFail("events") }
+        XCTAssertEqual(events.title, "外滩夜行")
+        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(events.cover, "https://img.example/a.jpg")
+        guard case .empty = L04PassportLive.activeEvents(nil) else { return XCTFail("no event") }
+        func route(_ id: String, _ kind: OfficialRoute.Kind) -> OfficialRoute {
+            OfficialRoute(id: id, name: id, city: "", previewImage: "cover/a.jpg", distanceKm: 0, totalMinutes: 0, kind: kind)
+        }
+        let listed = [route("1", .preset), route("2", .topic), route("3", .preset)]
+        guard case .loaded(let routes) = L04PassportLive.officialRoutes(listed) else { return XCTFail("routes") }
+        XCTAssertEqual(routes.count, 2)
+        XCTAssertNil(routes.cover)
+        guard case .empty = L04PassportLive.officialRoutes([route("2", .topic)]) else { return XCTFail("topics only") }
+    }
+
     /// QA-261: a walk with no track draws no route (real or illustrated), and no QR without a created share link.
     func testFootprintCardWithoutTrackOrLinkDrawsNeitherRouteNorQR() throws {
         let fields: [String: Any] = ["ts": Int64(1_797_796_800_000), "distance": 1.2, "track": [], "pois": [], "photos": []]
@@ -212,6 +242,8 @@ import UIKit
         XCTAssertTrue(card.silhouette.isEmpty)
         XCTAssertFalse(card.mpRouteArt)
         XCTAssertNil(card.scanURL)
+        // Only the distance is known: no 0 places and no dash for the rest.
+        XCTAssertEqual(card.shownStats.map(\.value), ["1.2"])
     }
 
     func testShanghaiZoneIsTheChinaZone() {

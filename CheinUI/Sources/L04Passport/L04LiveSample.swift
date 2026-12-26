@@ -73,6 +73,8 @@ enum L04LiveSampleData {
     {
       "signedIn": true,
       "summary": { "trips": 6, "shops": 9, "days": 7, "kilometers": 21.4, "streakDays": 3, "level": 4, "experience": 1280 },
+      "activeEvents": { "title": "外滩夜行", "count": 2 },
+      "officialRoutes": 6,
       "history": {
         "walkInProgress": false,
         "runs": [
