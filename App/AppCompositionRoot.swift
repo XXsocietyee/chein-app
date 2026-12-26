@@ -2826,6 +2826,11 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if PasswordSignInContract.acceptsMember(request, configuration: api, token: captured.token) {
             guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if AccountPhoneLinkContract.accepts(request, configuration: api, token: captured.token) {
+            // chengyin docs/api/account-link.md: the phone sign-in's own condition and the member's own token. Whether the
+            // form is offered stays with the server's `accountLink` flag (`AppSession.phoneLinkOffered`).
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
