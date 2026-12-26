@@ -193,5 +193,30 @@ class LiveActivityTokensStayOut(unittest.TestCase):
         self.assertLess(deliver.index('guard let registrar else {'), guard_at)
 
 
+class SessionPhotoPickerPresenter(unittest.TestCase):
+    """(8) The session photo picker needs its presenter in the signed-in shell (lost with the old root)."""
+
+    def test_the_native_services_mount_the_session_presenter_once(self):
+        services = code_only(read('App/NativeSessionServices.swift'))
+        body = body_of(services, 'func body(content: Content) -> some View')
+        line = 'if session.account != nil { RetainedImagePresenterHost(host: session.retainedImagePickerHost).frame(width: 0, height: 0) }'
+        self.assertEqual(body.count(line), 1)
+        everywhere = sum(code_only(p.read_text()).count('RetainedImagePresenterHost(host: session.retainedImagePickerHost)')
+                         for p in (ROOT / 'App').rglob('*.swift'))
+        self.assertEqual(everywhere, 1)
+
+    def test_a_picker_without_a_presenter_fails(self):
+        host = code_only(read('App/RetainedImagePresenterHost.swift'))
+        self.assertIn('let controller = self.controller,', host)
+        picker = code_only(read('App/RetainedNativeImagePicker.swift'))
+        self.assertIn('if !present(picker) { finish(.failure(RetainedImageFailure.disabled)) }', picker)
+
+    def test_the_native_profile_photo_uses_the_session_host(self):
+        profile = code_only(read('App/CheinDataL15AccountProfileLive.swift'))
+        self.assertIn('let host: RetainedImagePickerHost = dependencies.pickerHost', profile)
+        avatar = code_only(read('App/AppSession+ProfileAvatar.swift'))
+        self.assertIn('pickerHost: retainedImagePickerHost', avatar)
+
+
 if __name__ == '__main__':
     unittest.main()

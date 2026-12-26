@@ -17,6 +17,11 @@ import SwiftUI
             .offlineCapsule(reachability)
             // allin9 root (3): offline writes go out on reconnect, for the account that made them; no second banner.
             .modifier(SessionOfflineWriteReplay(reachability: reachability, session: session))
+            // allin9 root (8): the session's photo picker presents from here, as from the old root (b5040145e). Without it
+            // 换头像 on profile-edit and the chat's photo picker fail before the system picker opens.
+            .background {
+                if session.account != nil { RetainedImagePresenterHost(host: session.retainedImagePickerHost).frame(width: 0, height: 0) }
+            }
             .onAppear {
                 reachability.start()
                 #if DEBUG
