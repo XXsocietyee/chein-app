@@ -227,8 +227,9 @@ struct FollowListScreen: View {
             AccountStatus(
                 systemImage: "person.2.slash",
                 title: C("名单暂不可用", "List not available yet"),
-                detail: C("请稍后再来", "Check back later")
-            )
+                detail: C("请稍后再来", "Check back later"),
+                actionTitle: C("返回", "Back")
+            ) { hub.back() }
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "person.2",
@@ -294,9 +295,10 @@ struct FollowListScreen: View {
                     // `.r5a .member-urow img`: 48 pt.
                     AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto + 2)
                         .background(CheinColor.surface, in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
+                    // `.member-urow .tx`: 600 15 pt name, 4 pt over the 12 pt line.
+                    VStack(alignment: .leading, spacing: AccountMetrics.thumbGap) {
                         Text(hub.text(person.name))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         if !person.sub.zh.isEmpty {
