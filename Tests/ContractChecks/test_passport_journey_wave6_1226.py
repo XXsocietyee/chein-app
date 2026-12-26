@@ -99,6 +99,12 @@ class ParityTests(unittest.TestCase):
         self.assertNotIn('.disabled(stampID != nil)', page)
         self.assertIn('error as? RoamActionFailure', code('App/CheinDataL04PassportLive.swift'))
 
+    def test_landing_rules_say_whose_they_are(self):
+        self.assertIn('value: Self.ruleValue(rule)', code(L05 + 'JourneyLandingLive.swift'))
+        live = code('App/CheinDataL05JourneyInviteLive.swift')
+        for old, new in (('.perMember?', '.member'), ('.perTeam?', '.team'), ('.sharedWorld?', '.world')):
+            self.assertIn('case %s: scope = %s' % (old, new), live)
+
 
 if __name__ == '__main__':
     unittest.main()
