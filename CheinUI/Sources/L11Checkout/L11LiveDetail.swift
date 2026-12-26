@@ -57,7 +57,7 @@ enum L11LivePhase<Value: Sendable & Equatable>: Equatable {
         case .read(.failed): "error"
         case .read(.notFound): "empty"
         case .read(.clubOnly): "gate"
-        case .read(.cancelled): "cancelled"
+        case .read(.cancelled), .read(.cancelledWithOrder): "cancelled"
         case .read(.loaded): "normal"
         }
     }
@@ -116,6 +116,8 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
+    /// 写评价 opened the review sheet.
+    @State private var reviewOpen = false
     /// 取消活动并退款 of the host opened its reason form.
     @State private var cancelOpen = false
     /// `asksCancel` opened the form already; 收起 keeps it closed.
@@ -194,6 +196,12 @@ struct L11LiveDetailPage: View {
                 L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })
             }
         }
+        .cheinSheet(isPresented: $reviewOpen, kind: .tall) {
+            if let event = placedActivity {
+                L11LiveReviewSheet(activityID: event.id, data: data, reread: { Task { await pullRefresh() } },
+                                   close: { reviewOpen = false })
+            }
+        }
         .task(id: loads) { await load() }
         .task(id: organizerProbe) { await probeOrganizer() }
         .onChange(of: offersHostCancel) { _, offers in
@@ -219,6 +227,29 @@ struct L11LiveDetailPage: View {
     private var topicOpener: (() -> Void)? {
         guard !isOfficial, case .read(.loaded(let value)) = activity, let topicID = L11LiveIDs.valid(value.topicID) else { return nil }
         return { go(L11Dest("topic-detail", params: ["id": topicID])) }
+    }
+
+    /// 主理人 / 主办方: the host's own page (`member-profile`, MP `goUserInfo` with `collaboratorsList[0].memberId`). The
+    /// server sends no shop id, so a shop host also opens its member's page; without a member id the row stays a label.
+    private func hostOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard let member = L11LiveIDs.valid(value.hostMemberID) else { return nil }
+        let open = go
+        return { open(L11Dest("member-profile", params: ["id": member])) }
+    }
+
+    /// 退款进度 for a viewer who signed up to the cancelled event; nil for anyone else.
+    private func ordersOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard value.hasOwnOrder else { return nil }
+        let open = go
+        return { open(L11Dest("order-list")) }
+    }
+
+    /// 写评价 (MP `openComment`): signed out it signs in first; nil while the app offers no writer for this route.
+    private func reviewOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard data.reviewWriteOpen(activityID: value.id) else { return nil }
+        let open = go
+        let signedIn = data.isSignedIn
+        return { if signedIn { reviewOpen = true } else { open(L11Dest("login")) } }
     }
 
     private func back() {
@@ -307,6 +338,9 @@ struct L11LiveDetailPage: View {
     /// 看看其他活动: the 官方活动 list (`activity-list`), as the HTML pushes it.
     private func browse() { go(L11Dest("activity-list")) }
 
+    /// 查看我的订单 / 退款进度: the order list (MP subpackageMember/order/order); the read names no order id.
+    private func openOrders() { go(L11Dest("order-list")) }
+
     private func retry() {
         guard !reloading else { return }
         reloading = true
@@ -363,14 +397,25 @@ struct L11LiveDetailPage: View {
                 action: browse
             )
         case "cancelled":
-            // u3-allin 1226: the server sends no body, so the page has nothing else to offer; 看看其他活动 leads on.
-            L11Status(
-                systemImage: "xmark.circle",
-                title: t("主办方已取消", "Canceled by the organizer"),
-                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
-                actionTitle: browseTitle,
-                action: browse
-            )
+            // u3-allin 1226: the server sends no body. MP `onCancelledAction`: a viewer with an order goes to 我的订单, where
+            // the refund shows; anyone else 看看其他活动.
+            if case .read(.cancelledWithOrder) = activity {
+                L11Status(
+                    systemImage: "xmark.circle",
+                    title: t("主办方已取消", "Canceled by the organizer"),
+                    detail: t("退款进度见订单", "See the refund in your order"),
+                    actionTitle: t("查看我的订单", "View my orders"),
+                    action: openOrders
+                )
+            } else {
+                L11Status(
+                    systemImage: "xmark.circle",
+                    title: t("主办方已取消", "Canceled by the organizer"),
+                    detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
+                    actionTitle: browseTitle,
+                    action: browse
+                )
+            }
         case "gate":
             // HTML zzz-r2-1219f.js :87: 查看俱乐部 opens the club; without its id, 看看其他活动.
             if let club = gateClub {
@@ -402,6 +447,10 @@ struct L11LiveDetailPage: View {
                                     organize: organizeAction(value.id))
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
+                    .hostOpens(hostOpener(value))
+                    .ordersOpen(ordersOpener(value))
+                    .playsOpen({ (templateID: String) -> Void in go(L11Dest("template-detail", params: ["id": "live-" + templateID])) })
+                    .reviewWrites(reviewOpener(value))
                 if cancelOpen, value.action == .hostCancel {
                     L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
                         .id(L11LiveHostCancelForm.anchor)
@@ -612,7 +661,42 @@ struct L11LiveActivityBody: View {
     var openPlace: (() -> Void)?
     /// Opens the event's theme route (`topic-detail`); nil hides the 主题路线 row.
     var topic: (() -> Void)?
+    /// Opens the host's page; nil leaves the host row without a chevron.
+    var openHost: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+
+    func hostOpens(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openHost = open
+        return copy
+    }
+
+    /// 玩法: opens the template (`template-detail`, library id `live-<id>`, MP `goTemplateDetail`); nil: plain rows.
+    var openPlay: ((String) -> Void)?
+
+    func playsOpen(_ open: ((String) -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openPlay = open
+        return copy
+    }
+
+    /// 退款进度 of a cancelled event the viewer signed up for; nil leaves the row without a link.
+    var openOrders: (() -> Void)?
+
+    func ordersOpen(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openOrders = open
+        return copy
+    }
+
+    /// 写评价 of the 评价 section; nil leaves the button out.
+    var writeReview: (() -> Void)?
+
+    func reviewWrites(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.writeReview = open
+        return copy
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -625,7 +709,10 @@ struct L11LiveActivityBody: View {
                 EmptyView()
             }
             if activity.stage == .cancelled {
-                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"))
+                // HTML zzz-r2-1219f.js :91: 主办方已取消, 原因：…, 退款进度 → the order (MP index.wxml:24-28).
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"),
+                             sub: activity.cancelReason.map { (reason: String) -> String in t("原因：\(reason)", "Reason: \(reason)") },
+                             value: openOrders == nil ? nil : t("退款进度", "Refund"), action: openOrders)
                     .padding(.top, 22)
             }
             if !stats.isEmpty {
@@ -645,12 +732,25 @@ struct L11LiveActivityBody: View {
             if let host = activity.host {
                 CheinPaperSection(activity.hostIsShop ? t("主办方", "Organizer") : t("主理人", "Host"))
                 CheinPaperList {
-                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : nil, chevron: false, titleWeight: .semibold) {
+                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : t("发起人 · 主理人", "Founder · host"),
+                                  chevron: openHost != nil, titleWeight: .semibold, action: openHost) {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
                             .frame(width: 40, height: 40)
                             // The row reads the name; the letter is decoration.
                             .accessibilityHidden(true)
+                    }
+                }
+            }
+            if !activity.plays.isEmpty {
+                // HTML zzz-r2-1219f.js :107: 玩法, each row opens its template.
+                CheinPaperSection(t("玩法", "Play"))
+                CheinPaperList {
+                    ForEach(Array(activity.plays.enumerated()), id: \.element.id) { index, play in
+                        CheinPaperRow(play.title, subtitle: playMeta(play), chevron: play.templateID != nil && openPlay != nil,
+                                      separator: index == 0 ? nil : 70, titleWeight: .semibold, action: playAction(play)) {
+                            CheinPaperLeadIcon("square.grid.2x2")
+                        }
                     }
                 }
             }
@@ -672,6 +772,7 @@ struct L11LiveActivityBody: View {
                     }
                 }
             }
+            L11LiveReviewsSection(activity: activity, write: writeReview)
         }
     }
 
@@ -694,7 +795,9 @@ struct L11LiveActivityBody: View {
             CheinPaperSection(t("时间与地点", "When and where"))
             CheinPaperList {
                 if let date = activity.dateText {
-                    CheinPaperRow(date, chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
+                    // HTML :99: 报名截止 under the date; with several tickets each says its own in 票种.
+                    CheinPaperRow(date, subtitle: soleDeadline.map { (deadline: String) -> String in t("报名截止 \(deadline)", "Sign-up closes \(deadline)") },
+                                  chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
                 }
                 if let place = activity.place {
                     CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: openPlace != nil,
@@ -715,13 +818,36 @@ struct L11LiveActivityBody: View {
         }
     }
 
+    private func playAction(_ play: L11LivePlay) -> (() -> Void)? {
+        guard let id = play.templateID, let openPlay else { return nil }
+        return { openPlay(id) }
+    }
+
+    /// `4-6 人 · 60 分钟`; only the parts the server sent.
+    private func playMeta(_ play: L11LivePlay) -> String? {
+        var parts: [String] = []
+        if let players = play.players { parts.append(t("\(players) 人", "\(players) players")) }
+        if let minutes = play.minutes { parts.append(t("\(minutes) 分钟", "\(minutes) min")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The deadline of the only ticket, for the date row.
+    private var soleDeadline: String? {
+        activity.tickets.count == 1 ? activity.tickets.first?.deadline : nil
+    }
+
+    /// MP index.wxml:86-89: the session line, then the ticket's text and its 报名截止 (several tickets only; one ticket
+    /// says it under the date).
     private func ticketMeta(_ ticket: L11LiveTicket) -> String? {
         var parts: [String] = []
         if let when = ticket.when { parts.append(when) }
         if ticket.soldOut { parts.append(t("已售罄", "Sold out")) }
         else if let left = ticket.left { parts.append(t("剩余 \(left) 张", "Remaining \(left)")) }
         if ticket.closed && !ticket.soldOut { parts.append(t("报名已截止", "Sign-up closed")) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        else if activity.tickets.count > 1, let deadline = ticket.deadline { parts.append(t("报名截止 \(deadline)", "Sign-up closes \(deadline)")) }
+        var lines: [String] = parts.isEmpty ? [] : [parts.joined(separator: " · ")]
+        if let detail = ticket.detail { lines.append(detail) }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }

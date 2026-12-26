@@ -43,9 +43,11 @@ final class L11CheckoutLive: L11CheckoutData {
         guard let session, let number = Int(id), number > 0 else { return .notFound }
         do {
             let access = try await session.activityDetail(id: number)
+            let safety = session.makeUGCSafetyContext()
             return Self.activityRead(access, signedIn: session.account != nil, merchant: session.mpViewerIsMerchant,
                                      now: Date(), locale: Locale.current, accountID: session.account?.id,
-                                     hostCancels: hostCancelAccess != nil) { [weak self] detail in
+                                     hostCancels: hostCancelAccess != nil,
+                                     hidesAuthor: { (name: String?) -> Bool in safety.isBlocked(memberID: nil, authorName: name) }) { [weak self] detail in
                 self?.details[id] = detail
             }
         } catch {
@@ -158,6 +160,65 @@ final class L11CheckoutLive: L11CheckoutData {
         }
     }
 
+    // MARK: 评价 (MP scene-play-activity-detail openComment / submitComment)
+
+    /// The same writer and upload as the live topic-detail (`L17TopicsLive`): `ContextualReviewCoordinator` for
+    /// `.activity(id)` (`api/comment/add`, one request id per draft) and `PlayerContentImageUploader` (`api/common/uploadOSS`).
+    private func showsRoute(_ path: String) -> Bool { session?.regionalConfiguration?.showsRoute(path) == true }
+
+    func reviewWriteOpen(activityID: String) -> Bool {
+        guard let number = Int(activityID), number > 0, showsRoute("/api/comment/add"),
+              let host: ContextualReviewHost = session?.contextualReviews else { return false }
+        return host.coordinator(.activity(number)).writer.isConfigured
+    }
+
+    var reviewPhotosOpen: Bool {
+        showsRoute("/api/common/uploadOSS") && session?.makePlayerContentImageUploader() != nil
+    }
+
+    func postReview(activityID: String, rating: Int, text: String, photos: [String]) async -> L11ReviewWriteResult {
+        guard let session, session.isSignedIn else { return .signIn }
+        guard let number = Int(activityID), number > 0, showsRoute("/api/comment/add"),
+              let host: ContextualReviewHost = session.contextualReviews else { return .unavailable }
+        let owner: ContextualReviewCoordinator = host.coordinator(.activity(number))
+        guard owner.writer.isConfigured else { return .unavailable }
+        guard let expected: ContextualReviewSession = owner.writer.session else { return .signIn }
+        let resends: Bool = owner.canResend
+        guard owner.canSubmit || resends else {
+            switch owner.state {
+            case .unknown: return .unconfirmed
+            case .acknowledged: return .already
+            default: return .unavailable
+            }
+        }
+        var draft = ContextualReviewDraft(rating: rating, contents: text)
+        draft.imageURLs = Array(photos.prefix(9))
+        guard draft.isValid else { return .refused(nil) }
+        if resends { await owner.resend(draft, expected: expected) } else { await owner.submit(draft, expected: expected) }
+        guard owner.writer.session == expected else { return .unconfirmed }
+        switch owner.state {
+        case .acknowledged: return owner.keptEarlierReview ? .already : .posted
+        case .rejected: return .refused(owner.refusalMessage)
+        case .notSent: return .refused(nil)
+        case .unknown, .idle, .submitting: return .unconfirmed
+        }
+    }
+
+    func uploadReviewPhoto(_ data: Data) async -> L11ReviewPhotoResult {
+        guard let session, session.isSignedIn, let account: Int = session.account?.id else { return .signIn }
+        guard reviewPhotosOpen, let uploader: PlayerContentImageUploader = session.makePlayerContentImageUploader(),
+              let jpeg: Data = PlayerContentImageUploader.jpeg(from: data) else { return .failed }
+        do {
+            let url: String = try await uploader.upload(jpeg: jpeg)
+            guard session.account?.id == account else { return .failed }
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signIn
+        } catch {
+            return .failed
+        }
+    }
+
     func registration(activityID: String) -> AnyView? {
         guard let session, session.account != nil, let detail = details[activityID] else { return nil }
         return AnyView(SessionRegistrationSheet(activity: detail)
@@ -191,17 +252,18 @@ final class L11CheckoutLive: L11CheckoutData {
     static func activityRead(_ access: ActivityDetailAccess, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
                              paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
                              accountID: Int? = nil, hostCancels: Bool = false,
+                             hidesAuthor: (String?) -> Bool = { _ in false },
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
         case .clubRequired(let clubID, let message):
             // 查看俱乐部 opens L08 `club-detail`, which reads a positive `id`.
             return .clubOnly(message: nonempty(message), clubID: clubID.flatMap { $0 > 0 ? String($0) : nil })
-        case .cancelled:
-            return .cancelled
+        case .cancelled(let ownOrders):
+            return ownOrders ? .cancelledWithOrder : .cancelled
         case .allowed(let detail):
             keep(detail)
             return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen,
-                                    accountID: accountID, hostCancels: hostCancels))
+                                    accountID: accountID, hostCancels: hostCancels, hidesAuthor: hidesAuthor))
         }
     }
 
@@ -218,7 +280,8 @@ final class L11CheckoutLive: L11CheckoutData {
 
     static func activity(_ detail: ActivityDetail, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
                          paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
-                         accountID: Int? = nil, hostCancels: Bool = false) -> L11LiveActivity {
+                         accountID: Int? = nil, hostCancels: Bool = false,
+                         hidesAuthor: (String?) -> Bool = { _ in false }) -> L11LiveActivity {
         let summary = detail.summary
         let stage = activityStage(detail, now: now)
         let categories = summary.categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -251,13 +314,42 @@ final class L11CheckoutLive: L11CheckoutData {
                     price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
                     left: ticket.remainingInventory,
                     when: PlaceTimeLive.eventRange(PlaceTimeLive.fields(ticket.placeTime, parent: summary.placeTime), start: ticket.startTime, end: ticket.endTime, startUtc: ticket.placeTime.startAtUtc, endUtc: ticket.placeTime.endAtUtc, locale: locale) ?? dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
-                    closed: ticket.registrationClosed(at: now))
+                    closed: ticket.registrationClosed(at: now),
+                    detail: nonempty(ticket.description),
+                    deadline: dateRange(ticket.signupDeadline, nil, .china, locale: locale))
             },
             action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels && !merchant)
                 ?? activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
             topicID: summary.linkedTopicID.map { String($0) },
             address: nonempty(summary.address),
-            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil)
+            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil,
+            hostMemberID: detail.people.host?.memberID.map { String($0) },
+            reviews: reviews(detail.reviews, hides: hidesAuthor),
+            cancelReason: detail.isCancelled ? nonempty(detail.cancelReason) : nil,
+            hasOwnOrder: signedIn && detail.signUpFlag == 1,
+            plays: plays(detail.associatedPlays))
+    }
+
+    /// `memberTemplateList` rows with a title; the id opens `template-detail` only when it is a positive public id.
+    static func plays(_ rows: [ActivityAssociatedPlay]) -> [L11LivePlay] {
+        var out: [L11LivePlay] = []
+        for (index, row) in rows.enumerated() {
+            guard let title = row.title else { continue }
+            let minutes: Int? = row.durationMinutes.flatMap { (value: Double) -> Int? in value > 0 ? Int(value.rounded()) : nil }
+            out.append(L11LivePlay(id: String(index), title: title, players: nonempty(row.playersValue), minutes: minutes,
+                                   templateID: row.publicTemplateID.map { String($0) }))
+        }
+        return out
+    }
+
+    /// The preview rows of `api/activity/info`; a blocked person's rows stay out (by name: the row has no member id).
+    static func reviews(_ reviews: ActivityReviews, hides: (String?) -> Bool) -> [L11LiveReview] {
+        var out: [L11LiveReview] = []
+        for (index, row) in reviews.preview.enumerated() {
+            guard row.contents != nil || row.rating != nil, !hides(row.authorName) else { continue }
+            out.append(L11LiveReview(id: String(index), author: row.authorName, when: row.createTime, rating: row.rating, text: row.contents))
+        }
+        return out
     }
 
     /// QA-489, MP scene-play-activity-detail `isOwner`: the host never signs up to the own event. Nil for everyone else,
