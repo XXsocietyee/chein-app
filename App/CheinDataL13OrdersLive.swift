@@ -21,6 +21,8 @@ final class L13OrdersLive: L13OrdersData {
     private var lifecycleIdentity: ProfileReadIdentity?
     /// The server's answer to the last refund per order that came back done (memory only).
     private var receipts: [String: L13RefundReceipt] = [:]
+    /// The last order read per id, so the explore-completion read is gated on the server's own order facts.
+    private var readOrders: [String: ProfileOrder] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -71,6 +73,7 @@ final class L13OrdersLive: L13OrdersData {
         do {
             let row = try await session.ownedOrderReader.profileOrder(id: number)
             guard row.id == number else { return .failed(message: L13LiveText.unavailable) }
+            readOrders[id] = row
             var order = L13LiveMap.order(row, now: Date())
             // batch 28: 管理席位 opens the native lobby by the old order detail's rule (`seatsOpen`), only where it can open.
             if row.seatsOpen, let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive, seats.opens {
@@ -79,6 +82,25 @@ final class L13OrdersLive: L13OrdersData {
             return .loaded(order)
         } catch {
             return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    /// MP scene-member-order-detail `loadCompletion`: only a paid explore order (`ExploreCompletionTarget`), through
+    /// the reviewed reader (`exploreCompletionProvider`: Core `/api/registration/explore-completion` liveInProduction,
+    /// App player-read path `ReviewedPlayerWriteLeases.swift:616`). A failed or refused read shows no block, as there.
+    func completion(id: String) async -> L13Completion? {
+        guard let session, let number = Int(id), number > 0, let row = readOrders[id],
+              let provider = session.exploreCompletionProvider, provider.matches(origin: session.ownedOrderReader),
+              let target = ExploreCompletionTarget(order: row, requestedID: number,
+                                                   accountID: provider.owner.readIdentity.accountID) else { return nil }
+        let reader = provider.reader
+        let identity = provider.owner.readIdentity
+        do {
+            let snapshot = try await reader.read(target, isCurrent: { reader.identity == identity })
+            guard !Task.isCancelled, snapshot.registrationID == number, reader.identity == identity else { return nil }
+            return L13LiveMap.completion(snapshot)
+        } catch {
+            return nil
         }
     }
 
@@ -467,6 +489,54 @@ enum L13LiveMap {
         return L13RefundReceipt(message: L13LiveText.reason(message, chinese: chinese), amount: noRefund ? nil : amount,
                                 arrived: status == "SUCCESS" && !manual && !noRefund,
                                 manualReview: manual && !noRefund, noRefund: noRefund)
+    }
+
+    /// `toCompletionView`: a server shell without a theme shows nothing; awards only when credited with rows;
+    /// a figure only where the server sent one; the next edition only with its theme id.
+    static func completion(_ value: ExploreCompletionSnapshot) -> L13Completion? {
+        guard value.hasTopic else { return nil }
+        let stamps: [L13Completion.Stamp] = value.stamps.map { stamp in
+            L13Completion.Stamp(id: stamp.chapterID, title: plain(stamp.title), collected: stamp.collected)
+        }
+        var awards: [L13Completion.Award] = []
+        if value.awards.credited {
+            for item in value.awards.items {
+                guard let title = plain(item.title) else { continue }
+                awards.append(L13Completion.Award(title: title, amount: item.amount))
+            }
+        }
+        let next: ExploreCompletionSnapshot.NextEdition? = value.revisit?.nextEdition
+        return L13Completion(completed: value.completed, required: value.requiredChapterCount,
+                             redeemed: value.redeemedChapterCount, stamps: stamps, awards: awards,
+                             nextTopicID: next.map { String($0.topicID) }, nextName: plain(next?.name),
+                             nextStart: monthDayText(next?.startDate))
+    }
+
+    /// A server name, trimmed; nil when empty.
+    static func plain(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// `String(startDate).slice(5, 10)` of the mini-program: `MM-DD`; epoch milliseconds in the player's zone.
+    static func monthDayText(_ value: ExploreCompletionTime?, zone: TimeZone = CheinZone.player) -> String? {
+        guard let value else { return nil }
+        switch value {
+        case .text(let raw):
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 10 else { return nil }
+            let chars = Array(trimmed)
+            let part = String(chars[5..<10])
+            return part.allSatisfy { $0.isNumber || $0 == "-" } ? part : nil
+        case .milliseconds(let ms):
+            let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let parts = calendar.dateComponents([.month, .day], from: date)
+            guard let month = parts.month, let day = parts.day else { return nil }
+            return String(format: "%02d-%02d", month, day)
+        }
     }
 
     static func status(_ state: OrderLifecycleState) -> L13OrderStatus {

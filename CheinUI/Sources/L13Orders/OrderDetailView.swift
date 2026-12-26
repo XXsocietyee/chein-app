@@ -148,6 +148,8 @@ struct L13OrderDetailPage: View {
     /// Set from `preloaded` and cleared by the first `.task`; every later appearance (back from refund, payment,
     /// 取消) reads the order again.
     @State private var skipsFirstRead: Bool
+    /// Live: the server's stamps, rewards and next edition of this explore order; nil shows no such block.
+    @State private var completion: L13Completion?
 
     init(state: String, order: L13Order, preloaded: Bool = false) {
         self.state = state
@@ -193,9 +195,10 @@ struct L13OrderDetailPage: View {
         .task {
             if skipsFirstRead {
                 skipsFirstRead = false
-                return
+            } else {
+                await reloadLive()
             }
-            await reloadLive()
+            await loadCompletion()
         }
         .onAppear {
             // `consent-failed` seeds the failed save (CheinHost / previews); live it comes from the save result.
@@ -268,7 +271,19 @@ struct L13OrderDetailPage: View {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         } else {
             live = next
+            await loadCompletion()
+            guard !Task.isCancelled else { return }
         }
+    }
+
+    /// MP `loadCompletion`: read for a paid order only (the app's reader also checks that it is an explore order);
+    /// a failed read keeps what is shown, leaving the page keeps nothing.
+    private func loadCompletion() async {
+        guard let data = session.data, paid else { return }
+        let id = order.id
+        let next: L13Completion? = await data.completion(id: id)
+        guard !Task.isCancelled, id == order.id else { return }
+        if let next { completion = next }
     }
 
     private func recover() {
@@ -402,6 +417,8 @@ struct L13OrderDetailPage: View {
                     benefitBlock
                     stampBlock
                     rewardBlock
+                } else if let completion {
+                    L13LiveCompletionBlocks(completion: completion)
                 }
                 nextBlock
                 // `R.note(RULE, 退款规则)`.
@@ -887,7 +904,7 @@ struct L13OrderDetailPage: View {
     /// Live without the organiser's club there is nothing to do here (the organiser is in the header), so no section.
     @ViewBuilder
     private var nextBlock: some View {
-        if status == .completed, session.data == nil || liveClubID != nil {
+        if status == .completed, session.data == nil || liveClubID != nil || completion != nil {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
@@ -909,6 +926,15 @@ struct L13OrderDetailPage: View {
                 .padding(.vertical, CheinSpace.side)
                 if session.data == nil {
                     kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
+                } else if let completion {
+                    // MP `goNextEdition`: the next edition's theme; without one the row only says it will show here.
+                    if let topic = completion.nextTopicID, CheinRoute.canOpen("topic-detail") {
+                        kv(L13LiveCompletionCopy.next(completion), L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) {
+                            session.go("topic-detail", params: ["id": topic])
+                        }
+                    } else {
+                        kv(L13LiveCompletionCopy.noNextEdition, "")
+                    }
                 }
             }
         }

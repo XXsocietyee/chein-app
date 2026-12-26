@@ -1,5 +1,6 @@
 import CheinRoute
 import Foundation
+import L13Orders
 import Testing
 @testable import Questify
 
@@ -110,4 +111,46 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: shanghai) == "2026.12.25")
     #expect(L16GrowthLive.plainDay("2026-12-25", zone: losAngeles) == "2026.12.25")
     #expect(L16GrowthLive.plainDay(nil, zone: losAngeles) == nil)
+}
+
+// orders2 (1226): order-detail shows only what `api/registration/explore-completion` states.
+private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnapshot {
+    try JSONDecoder().decode(ExploreCompletionSnapshot.self, from: Data(json.utf8))
+}
+
+@Test func completionKeepsOnlyTheServersFacts() throws {
+    let value = try completionSnapshot("""
+    {"registrationId":7,"topicId":3,"completed":true,"requiredChapterCount":2,"redeemedChapterCount":1,
+     "stamps":[{"chapterId":11,"title":" 老码头 ","collected":true},{"chapterId":12,"collected":false}],
+     "awards":{"credited":true,"items":[{"kind":"POINTS","title":"积分","amount":120},{"kind":"BADGE","title":"夜行者"},{"kind":"X","title":" "}]},
+     "revisit":{"clubId":5,"followed":false,"joined":false,"nextEdition":{"topicId":9,"name":"跨年场","startDate":"2026-12-31 19:00:00"}}}
+    """)
+    let shown = try #require(L13LiveMap.completion(value))
+    #expect(shown.stamps == [L13Completion.Stamp(id: 11, title: "老码头", collected: true), L13Completion.Stamp(id: 12, title: nil, collected: false)])
+    // A row without a figure shows none (never 0); a row without a title is not drawn.
+    #expect(shown.awards == [L13Completion.Award(title: "积分", amount: 120), L13Completion.Award(title: "夜行者", amount: nil)])
+    #expect(shown.nextTopicID == "9" && shown.nextName == "跨年场" && shown.nextStart == "12-31")
+    #expect(shown.redeemed == 1 && shown.required == 2 && shown.completed)
+}
+
+@Test func completionWithoutCreditOrThemeShowsNoAwardsOrNothing() throws {
+    let pending = try completionSnapshot("""
+    {"registrationId":7,"topicId":3,"completed":false,"requiredChapterCount":3,"redeemedChapterCount":0,
+     "stamps":[],"awards":{"credited":false,"items":[{"kind":"POINTS","title":"积分","amount":5}]}}
+    """)
+    let shown = try #require(L13LiveMap.completion(pending))
+    #expect(shown.awards.isEmpty && shown.nextTopicID == nil && shown.nextStart == nil)
+    let shell = try completionSnapshot("""
+    {"registrationId":7,"completed":false,"requiredChapterCount":0,"redeemedChapterCount":0,"stamps":[],"awards":{"credited":false,"items":[]}}
+    """)
+    #expect(L13LiveMap.completion(shell) == nil)
+}
+
+@Test func nextEditionDayFromMillisecondsUsesTheZone() {
+    // 2026-12-31 16:30 UTC is Jan 1 in Shanghai and Dec 31 in New York.
+    let ms: Int64 = 1_798_734_600_000
+    #expect(L13LiveMap.monthDayText(.milliseconds(ms), zone: shanghai) == "01-01")
+    #expect(L13LiveMap.monthDayText(.milliseconds(ms), zone: newYork) == "12-31")
+    #expect(L13LiveMap.monthDayText(.text("bad"), zone: shanghai) == nil)
+    #expect(L13LiveMap.monthDayText(nil, zone: shanghai) == nil)
 }
