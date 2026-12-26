@@ -1856,7 +1856,7 @@ final class U3ChatLiveStore: ObservableObject {
             let whoEn = message.sender.isMe ? "You" : (message.sender.name.isEmpty ? "Someone" : message.sender.name)
             return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "\(who)发起了投票：\(question)", en: "\(whoEn) started a poll: \(question)"))
         case .recalled:
-            return L06Bubble(id: id, author: "sys", kind: .recalled, text: CheinCopy(zh: "一条消息已撤回", en: "A message was unsent"))
+            return L06Bubble(id: id, author: "sys", kind: .recalled, text: CheinCopy(zh: "一条消息已撤回", en: "A message was withdrawn"))
         case .withheld:
             return L06Bubble(id: id, author: "sys", kind: .system, text: CheinCopy(zh: "这条消息不可见", en: "This message isn't available"))
         case .unsupported:
