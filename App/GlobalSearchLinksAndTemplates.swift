@@ -235,6 +235,32 @@ enum PlayerContentMPAppWire {
     func merchantDiscovery(tag: MerchantDiscoveryTag) async throws -> [MerchantDiscoveryRow] { try await inner.merchantDiscovery(tag: tag) }
     func cityNodes(_ query: CityNodeSearchQuery) async throws -> [SearchMapCityNode] { try await inner.cityNodes(query) }
     func citySearch(_ query: CityNodeSearchQuery) async throws -> CityNodeSearchResults { try await inner.citySearch(query) }
+    /// all-in 6 reasons (7b of #1427): the shop layer alone for a 品类 of 商家发现, `GET api/city/nodes` with
+    /// `categoryId`: the nodes half of `citySearch`, the same request on the same transport. MP pages/searchmap/index.js:614
+    /// sends the shop id only there; `api/activity/list` never gets it. Called after the activity read of the same area,
+    /// which selects the map area. A failed node read is the layer's failure, as in `citySearch`; signed out ends it.
+    func shopNodes(_ query: CityNodeSearchQuery) async throws -> CityNodeSearchResults {
+        guard isConfigured, let base = baseURL() else { throw APIError.notConfigured }
+        let credential = token()
+        let captured = scope
+        let capturedStamp = stamp()
+        let service = SearchMapService(configuration: try APIConfiguration(baseURL: base), transport: transport)
+        do {
+            let rows: [SearchMapCityNode] = try await service.cityNodes(query, token: credential)
+            try Task.checkCancellation()
+            guard scope == captured else { throw CancellationError() }
+            var seen = Set<Int>()
+            let nodes: [SearchMapCityNode] = rows.filter { $0.coordinate != nil && seen.insert($0.id).inserted }
+            return CityNodeSearchResults(activities: [], nodes: nodes)
+        } catch {
+            guard !Task.isCancelled, scope == captured, !(error is CancellationError) else { throw CancellationError() }
+            if error as? APIError == .unauthorized {
+                if let credential { onUnauthorized(credential, capturedStamp) }
+                throw error
+            }
+            return CityNodeSearchResults(activities: [], nodes: [], nodeFailure: .unavailable)
+        }
+    }
     func cityActivityPage(_ query: CityNodeSearchQuery, page: Int) async throws -> SearchMapActivityPage { try await inner.cityActivityPage(query, page: page) }
     func nearby(area: RoamSearchArea) async throws -> SearchMapNearbyResults { try await inner.nearby(area: area) }
     func cityNode(id: Int) async throws -> SearchMapCityNode { try await inner.cityNode(id: id) }

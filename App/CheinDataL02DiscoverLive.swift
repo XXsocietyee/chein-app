@@ -201,8 +201,19 @@ import L02Discover
             case .id(let id):
                 // u3-allin2-1226, MP pages/searchmap/index.js (L05-155): the 品类 of 商家发现 is a merchant industry
                 // id (type=MERCHANT). It filters the shops only and never goes into the activities' category_id.
-                let shops: CityNodeSearchResults = try await reader.citySearch(try Self.cityQuery(query, area: area, shopCategoryID: id))
-                result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+                let shopQuery: CityNodeSearchQuery = try Self.cityQuery(query, area: area, shopCategoryID: id)
+                if let pages = reader as? PlayerContentSearchMapReader {
+                    // all-in 6 reasons (7b of #1427): the activities without the shop id first (it selects the map
+                    // area), then the shop layer alone; the activity list is read once and never with that id.
+                    let activities: CityNodeSearchResults = try await Self.withActivities(of: city, nodes: nil, reader: reader)
+                    let shops: CityNodeSearchResults = try await pages.shopNodes(shopQuery)
+                    result = CityNodeSearchResults(activities: activities.activities, nodes: shops.nodes,
+                                                   activityFailure: activities.activityFailure, nodeFailure: shops.nodeFailure,
+                                                   activityPage: activities.activityPage)
+                } else {
+                    let shops: CityNodeSearchResults = try await reader.citySearch(shopQuery)
+                    result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+                }
             case .missing:
                 // No 品类 of that name on the server: no shop can be in it; the activities stay.
                 result = try await Self.withActivities(of: city, nodes: nil, reader: reader)

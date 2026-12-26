@@ -184,5 +184,22 @@ class CityPickerLocate(unittest.TestCase):
         self.assertIn("HomeCityCentre.nearest(to: fix.coordinate)", locate)
 
 
+class ShopCategoryStaysOffTheActivityList(unittest.TestCase):
+    """(6) 7b of #1427: the shop 品类 goes only to `api/city/nodes` as `categoryId`."""
+
+    def test_shop_layer_alone(self):
+        reader = read("App/GlobalSearchLinksAndTemplates.swift")
+        nodes = between(reader, "func shopNodes(_ query: CityNodeSearchQuery)", "func cityActivityPage(")
+        self.assertIn("service.cityNodes(query, token: credential)", nodes)
+        self.assertNotIn("citySearch", nodes.split("{", 1)[1])
+        self.assertNotIn("cityActivityPage", nodes)
+        live = read("App/CheinDataL02DiscoverLive.swift")
+        case = between(live, "case .id(let id):", "case .missing:")
+        self.assertIn("pages.shopNodes(shopQuery)", case)
+        self.assertLess(case.index("Self.withActivities(of: city, nodes: nil, reader: reader)"), case.index("pages.shopNodes(shopQuery)"))
+        live_branch = between(case, "if let pages = reader as? PlayerContentSearchMapReader {", "} else {")
+        self.assertNotIn("citySearch", live_branch)
+
+
 if __name__ == "__main__":
     unittest.main()
