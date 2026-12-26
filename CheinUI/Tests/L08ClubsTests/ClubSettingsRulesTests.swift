@@ -1,3 +1,4 @@
+import CheinDesign
 import Testing
 @testable import L08Clubs
 
@@ -55,8 +56,9 @@ import Testing
 }
 
 @Test func blockersLeadToTheWorkbench() {
-    let settlement = L08DissolveBlocker(id: "s-1", title: "分润", detail: "", settlement: true)
-    let deposit = L08DissolveBlocker(id: "d-1", title: "保证金", detail: "", settlement: false, refundInviteID: "42")
+    let settlement = L08DissolveBlocker.openSettlement(id: 1, amount: 120)
+    // The server's row: {"id":42,"topicId":7,"depositStatus":2,"amount":50.00,"retryable":true}
+    let deposit = L08DissolveBlocker.deposit(id: 42, status: 2, amount: 50, retryable: true, refunds: true)
     #expect(L08DissolveBlocker.handlePage == "club-workbench")
     #expect(deposit.refundInviteID == "42")
     #expect(settlement.refundInviteID == nil)
@@ -75,4 +77,28 @@ import Testing
     #expect(L08CertRules.joined([]) == "")
     let many: [String?] = (1...12).map { (index: Int) -> String? in "u\(index)" }
     #expect(L08CertRules.joined(many).split(separator: ",").count == 9)
+}
+
+@Test func aDepositRowSaysWhatItIs() {
+    let held = L08DissolveBlocker.deposit(id: 42, status: 2, amount: 50, retryable: true, refunds: true)
+    #expect(held.title == CheinCopy(zh: "保证金 #42", en: "Deposit #42"))
+    #expect(held.detail == CheinCopy(zh: "冻结中 · ¥50.00", en: "Held · ¥50.00"))
+    #expect(held.refundTitle.zh == "重试退款")
+    // Not retryable, or refunds closed in this build: no button.
+    #expect(L08DissolveBlocker.deposit(id: 42, status: 2, amount: 50, retryable: false, refunds: true).refundInviteID == nil)
+    #expect(L08DissolveBlocker.deposit(id: 42, status: 2, amount: 50, retryable: true, refunds: false).refundInviteID == nil)
+    // An older refund without proof is only checked.
+    let old = L08DissolveBlocker.deposit(id: 8, status: 4, amount: nil, retryable: true, refunds: true)
+    #expect(old.refundTitle.zh == "核对退款结果")
+    #expect(old.detail.zh == "退款结果待核对")
+    #expect(L08DissolveBlocker.deposit(id: 8, status: 4, amount: nil, retryable: false, refunds: true).detail.zh == "联系平台核验")
+    #expect(L08DissolveBlocker.deposit(id: 9, status: nil, amount: nil, retryable: false, refunds: true).detail.zh.isEmpty)
+}
+
+@Test func anAnswerIsNotARefund() {
+    #expect(!L08DepositRefundState.paymentPending.isProgress)
+    #expect(!L08DepositRefundState.deducted.isProgress)
+    for state in L08DepositRefundState.allCases where state != .refunded {
+        #expect(!state.words.zh.contains("成功"))
+    }
 }

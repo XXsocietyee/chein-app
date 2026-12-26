@@ -4028,9 +4028,10 @@ struct ClubEditPage: View {
             guard ticket == token else { return }
             refunding = nil
             switch result {
-            case .sent:
-                handledTicks += 1
-                say(CheinCopy(zh: "已重新发起退款", en: "Refund requested again"))
+            case .answered(let state):
+                // Never 已退款 of our own: what the server says it did, then the rows are read again.
+                if state.isProgress { handledTicks += 1 } else { failTicks += 1 }
+                say(state.words)
             case .signedOut:
                 failTicks += 1
                 say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
@@ -4152,15 +4153,16 @@ struct ClubEditPage: View {
                     .padding(.bottom, CheinSpace.cta)
             }
             .confirmationDialog(
-                CheinCopy(zh: "重试退款？", en: "Retry the refund?").text(lang),
+                (refundAsk?.checksRefund == true ? CheinCopy(zh: "核对退款结果？", en: "Check the refund?")
+                                                 : CheinCopy(zh: "重试退款？", en: "Retry the refund?")).text(lang),
                 isPresented: Binding<Bool>(get: { () -> Bool in refundAsk != nil }, set: { (shown: Bool) in if !shown { refundAsk = nil } }),
                 titleVisibility: .visible,
                 presenting: refundAsk
             ) { (row: L08DissolveBlocker) in
-                Button(CheinCopy(zh: "重试退款", en: "Retry refund").text(lang)) { retryRefund(row) }
+                Button(row.refundTitle.text(lang)) { retryRefund(row) }
                 Button(L08Strings.cancel.text(lang), role: .cancel) {}
             } message: { (row: L08DissolveBlocker) in
-                Text(row.title)
+                Text(row.title.text(lang))
             }
         }
     }
@@ -4218,8 +4220,8 @@ struct ClubEditPage: View {
         let liveRows: [L08DissolveBlocker] = liveBlockers ?? []
         let items: [(CheinCopy, CheinCopy, CheinCopy)] = live == nil ? fixtureItems : liveRows.map { (row: L08DissolveBlocker) -> (CheinCopy, CheinCopy, CheinCopy) in
             (
-                CheinCopy(zh: row.title, en: row.title),
-                CheinCopy(zh: row.detail, en: row.detail),
+                row.title,
+                row.detail,
                 row.settlement ? CheinCopy(zh: "去处理", en: "Handle") : CheinCopy(zh: "去退款", en: "Request refund")
             )
         }
@@ -4370,7 +4372,7 @@ struct ClubEditPage: View {
             refundAsk = row
         } label: {
             ZStack {
-                Text(CheinCopy(zh: "重试退款", en: "Retry refund").text(lang))
+                Text(row.refundTitle.text(lang))
                     .font(.chein(.caption, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
                     .lineLimit(1)
@@ -4388,7 +4390,7 @@ struct ClubEditPage: View {
         }
         .buttonStyle(L08ClubFormsPressStyle())
         .disabled(refunding != nil || blockersLoading)
-        .accessibilityLabel(Text(CheinCopy(zh: "重试退款：\(row.title)", en: "Retry refund: \(row.title)").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "\(row.refundTitle.zh)：\(row.title.zh)", en: "\(row.refundTitle.en): \(row.title.en)").text(lang)))
     }
 
     private func handleButton(index: Int, title: CheinCopy, row: CheinCopy) -> some View {

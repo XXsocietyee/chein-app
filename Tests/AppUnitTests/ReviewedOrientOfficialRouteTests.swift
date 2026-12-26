@@ -161,6 +161,28 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertFalse(accepts(cookie))
     }
 
+    /// 解散前待处理 · 重试退款: exactly one invite id, and only while the refund switch is on.
+    func testDepositRefundRetryIsExactAndFollowsTheRefundSwitch() {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        let base = URL(string: Self.base)!
+        func kind(_ body: String, path: String = "api/coop/deposit/refund/retry") -> ReviewedOrientOfficialRoute.Kind? {
+            var r = URLRequest(url: base.appendingPathComponent(path))
+            r.httpMethod = "POST"; r.httpBody = Data(body.utf8)
+            r.setValue("synthetic-7", forHTTPHeaderField: "Authorization")
+            r.setValue("application/json", forHTTPHeaderField: "Accept")
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            return ReviewedOrientOfficialRoute.kind(r, baseURL: base, token: "synthetic-7")
+        }
+        ReleaseMoneyWriteSwitch.testDerivation = nil
+        XCTAssertNil(kind(#"{"inviteId":42}"#))
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        XCTAssertEqual(kind(#"{"inviteId":42}"#), .write)
+        XCTAssertNil(kind(#"{"inviteId":0}"#))
+        XCTAssertNil(kind(#"{"inviteId":"42"}"#))
+        XCTAssertNil(kind(#"{"amount":1,"inviteId":42}"#))
+        XCTAssertNil(kind(#"{"inviteId":42}"#, path: "api/coop/deposit/create/app"))
+    }
+
     func testNearbyButDifferentRequestsAreRefused() throws {
         let base = URL(string: Self.base)!
         let token = "synthetic-7"
