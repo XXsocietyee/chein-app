@@ -1575,7 +1575,7 @@ private struct ProfileLine: View {
                         .font(.chein(.subhead))
                         .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                         .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
                 if action != nil {
@@ -1594,7 +1594,7 @@ private struct ProfileLine: View {
     private var chipWrap: some View {
         ViewThatFits(in: .horizontal) {
             chipRow
-            VStack(alignment: .trailing, spacing: AccountMetrics.thumbGap) {
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: AccountMetrics.thumbGap) {
                 ForEach(chips.indices, id: \.self) { index in
                     chipLabel(chips[index])
                 }
@@ -1631,6 +1631,7 @@ struct ProfileKitForm: View {
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var presence = AccountPagePresence()
     @StateObject private var checker = NicknameChecker()
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     let params: [String: String]
     @State private var nick = ""
@@ -1824,12 +1825,12 @@ struct ProfileKitForm: View {
     /// proto account.js M.inp.nick: a taken name brings free ones; 换一批 asks for others.
     private var nicknameSuggestions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 Text(hub.text(C("可以用这些昵称", "You can use these nicknames")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     hub.pulse(.selection)
                     Task { @MainActor in

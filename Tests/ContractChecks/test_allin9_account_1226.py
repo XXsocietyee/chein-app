@@ -100,6 +100,15 @@ class LargestText(unittest.TestCase):
         self.assertNotIn("Spacer(", row)
 
 
+    def test_the_profile_rows_read_from_the_leading_edge_when_stacked(self) -> None:
+        form = read(L15 / "ProfileEditScreen.swift")
+        line = body(form, "private struct ProfileLine: View")
+        self.assertIn(".multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)", line)
+        self.assertIn("VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing", line)
+        names = body(form, "private var nicknameSuggestions: some View")
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: CheinSpace.side)", names)
+
+
 
 if __name__ == "__main__":
     unittest.main()
