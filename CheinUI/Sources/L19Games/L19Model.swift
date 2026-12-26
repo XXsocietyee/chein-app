@@ -180,6 +180,9 @@ final class L19Session: ObservableObject {
     @Published var state: String
     /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
     @Published var routeParams: [String: String] = [:]
+    /// The invitation the opened play link carried (`L19PlayEntry.inviteCode`), until its one try. Memory only, and
+    /// never part of `routeParams`, so no other page gets it.
+    var inviteCode: String?
     /// Steps pushed from this page; each is its own page (`L19Pushed`) with a session copied from this one.
     @Published var pushes: [L19Frame] = []
     /// Set while the page is pushed (by another lane or an earlier step): back pops that page, not the frame.
@@ -348,7 +351,8 @@ final class L19Session: ObservableObject {
             ? "play-session" : link
         self.pageID = id
         self.state = L19Session.known(id, state)
-        self.routeParams = params
+        self.routeParams = params.filter { $0.key != "inviteCode" }
+        self.inviteCode = id == "play-session" ? L19PlayEntry.inviteCode(params) : nil
         // CheinHost / DEBUG `--look`: theme N in its own look (`themeN`) or an explicit one (`fam.pal.font.tN`).
         let launch = L19LaunchLook.current
         let index = min(max(0, launch?.themeIndex ?? 0), L19Content.themes.count - 1)
