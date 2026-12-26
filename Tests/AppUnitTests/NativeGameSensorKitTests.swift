@@ -1,9 +1,46 @@
+import SwiftUI
 import XCTest
 @testable import Questify
 
 /// G8-kits sensor group: the shell's 通过 line for the sensor / timing kits (MP `stage.win`), the JS number text they use
 /// and the stopwatch bar clock.
 @MainActor final class NativeGameSensorKitTests: XCTestCase {
+    /// QA-520: these stops carry no kicker, title or attempt cap, so the kit's first list section has no row.
+    func testSensorKitsWithoutAKickerPublishAnEnabledStart() async throws {
+        for kind in [PlayKitScreenKind.compass, .ballShake, .shout, .quietHold] {
+            var published: [NativeGameSubmit?] = []
+            let kit = NativeGameSensorKit(kind: kind, segment: .object([:]), enabled: true, active: true, onDirty: {},
+                                          requestReview: { _, _, _ in }, makeSensorProvider: { SilentSensors() },
+                                          publish: { published.append($0) }, container: { rows in AnyView(List { rows }) })
+            try await show(kit)
+            XCTAssertEqual(published.count, 1, kind.rawValue)
+            let start = try XCTUnwrap(published.last ?? nil, kind.rawValue)
+            XCTAssertEqual(start.identifier, "playkit.sensor.calibrate", kind.rawValue)
+            XCTAssertTrue(start.enabled, kind.rawValue)
+        }
+    }
+    func testTimedKitsWithoutAFirstRowPublishTheirButton() async throws {
+        for kind in [PlayKitScreenKind.countdown, .typeIn, .reaction] {
+            var published: [NativeGameSubmit?] = []
+            let kit = NativeGameTimedKit(kind: kind, segment: .object(["seconds": .integer(5), "text": .string("abc")]), enabled: true,
+                                         active: true, onDirty: {}, requestReview: { _, _, _ in },
+                                         publish: { published.append($0) }, container: { rows in AnyView(List { rows }) })
+            try await show(kit)
+            XCTAssertEqual(published.count, 1, kind.rawValue)
+            // The reaction stage is its own button: it publishes, but nothing for the bottom bar yet.
+            let button = try XCTUnwrap(published.last, kind.rawValue)
+            XCTAssertEqual(button?.identifier, kind == .reaction ? nil : "playkit.challenge.start", kind.rawValue)
+        }
+    }
+    private func show(_ view: some View) async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        window.isHidden = true
+        window.rootViewController = nil
+    }
     func testSensorNumberWritesTheConfiguredNumberAsJavaScriptDoes() {
         XCTAssertEqual(NativeGameVerdictLine.sensorNumber(5), "5")
         XCTAssertEqual(NativeGameVerdictLine.sensorNumber(7.5), "7.5")
@@ -32,4 +69,11 @@ import XCTest
         XCTAssertEqual(NativeGameTimedKit.stopwatchBarText(950), "00:00.95")
         XCTAssertEqual(NativeGameTimedKit.stopwatchBarText(61_230), "01:01.23")
     }
+}
+
+/// Has every sensor and sends nothing.
+@MainActor private final class SilentSensors: PlayKitSensorProviding {
+    let supported = Set(PlayKitSensorKind.allCases)
+    func samples(_ kind: PlayKitSensorKind) -> AsyncThrowingStream<PlayKitSensorSample, Error> { AsyncThrowingStream { _ in } }
+    func cancel() {}
 }

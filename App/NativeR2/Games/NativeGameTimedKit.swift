@@ -16,6 +16,8 @@ import SwiftUI
     let revisionIdentity: String
     let currentRevisionIdentity: (() -> String)?
     let publish: (NativeGameSubmit?) -> Void
+    /// The game screen around this kit's rows (`NativeGameShell`).
+    let container: (AnyView) -> AnyView
     /// MP R5 type-in (`config.outcomeRulesVersion == 1`): no per-kit time limit; the shared round deadline governs.
     var r5 = false
     /// R5 with a server `deadlineAt` on the round.
@@ -49,11 +51,12 @@ import SwiftUI
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool,
          onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest,
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
-         publish: @escaping (NativeGameSubmit?) -> Void, r5: Bool = false, r5Deadline: Bool = false) {
+         publish: @escaping (NativeGameSubmit?) -> Void, r5: Bool = false, r5Deadline: Bool = false,
+         container: @escaping (AnyView) -> AnyView) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
-        self.publish = publish; self.r5 = r5; self.r5Deadline = r5Deadline
+        self.publish = publish; self.container = container; self.r5 = r5; self.r5Deadline = r5Deadline
         _reaction = State(initialValue: PlayTimedReactionConfiguration.makeRun(segment: segment))
     }
 
@@ -67,48 +70,52 @@ import SwiftUI
     private var seconds: Double { sourceSeconds ?? 0 }
     private var running: Bool { timing.phase == .running || [.waiting, .signal].contains(reaction.phase) }
 
+    /// QA-520: the clock, the interruptions and the bottom button hang on the whole game screen (`container`). On the first
+    /// section they ran only while it had a row; reaction, countdown and an uncapped type-in have none there.
     var body: some View {
-        Group {
-            configSection
-                .onAppear { mounted = true; expectedRevision = currentRevisionIdentity?() ?? revisionIdentity }
-                .onAppear {
-                    if kind == .typeIn, input.isEmpty, let accepted = segment["acceptedInput"].text, !accepted.isEmpty { input = accepted }
-                }
-                .task(id: ticker) {
-                    while mounted && active && running && !Task.isCancelled {
-                        let now = ProcessInfo.processInfo.systemUptime
-                        if kind == .reaction { reaction.tick(now: now) }
-                        else if kind == .countdown {
-                            // MP playkit-countdown `_tick`: at zero the kit reports 「我这边走完了」 (SUBMIT_COUNTDOWN, no number);
-                            // the server still decides from its own START_CHALLENGE timestamp.
-                            if let start = countdownStart, seconds > 0, Date().timeIntervalSince(start) >= seconds { finishCountdown(now: now) }
-                        } else {
-                            elapsed = timing.elapsed(now: now)
-                            if kind == .typeIn, seconds > 0, elapsed >= Int(seconds * 1000) {
-                                // MP `onVerdict` timedOut: the attempt is settled with what was typed.
-                                timing.measure(now: now); typingFocused = false; expired = true
-                                if !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reviewMeasurement() }
-                            }
-                            if kind == .stopwatch, elapsed > Int((max(0, seconds) + 30) * 1000) { interrupt(); expired = true }
+        container(AnyView(rows))
+            .onAppear { mounted = true; expectedRevision = currentRevisionIdentity?() ?? revisionIdentity }
+            .onAppear {
+                if kind == .typeIn, input.isEmpty, let accepted = segment["acceptedInput"].text, !accepted.isEmpty { input = accepted }
+            }
+            .task(id: ticker) {
+                while mounted && active && running && !Task.isCancelled {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if kind == .reaction { reaction.tick(now: now) }
+                    else if kind == .countdown {
+                        // MP playkit-countdown `_tick`: at zero the kit reports 「我这边走完了」 (SUBMIT_COUNTDOWN, no number);
+                        // the server still decides from its own START_CHALLENGE timestamp.
+                        if let start = countdownStart, seconds > 0, Date().timeIntervalSince(start) >= seconds { finishCountdown(now: now) }
+                    } else {
+                        elapsed = timing.elapsed(now: now)
+                        if kind == .typeIn, seconds > 0, elapsed >= Int(seconds * 1000) {
+                            // MP `onVerdict` timedOut: the attempt is settled with what was typed.
+                            timing.measure(now: now); typingFocused = false; expired = true
+                            if !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reviewMeasurement() }
                         }
-                        do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
+                        if kind == .stopwatch, elapsed > Int((max(0, seconds) + 30) * 1000) { interrupt(); expired = true }
                     }
+                    do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
                 }
-                .onChange(of: revisionIdentity) { _, next in
-                    if !expectedRevision.isEmpty && next != expectedRevision {
-                        interrupt(); timing = PlayKitTimingRun(); reaction = PlayTimedReactionConfiguration.makeRun(segment: segment)
-                        elapsed = 0; input = ""; expectedRevision = next
-                    }
+            }
+            .onChange(of: revisionIdentity) { _, next in
+                if !expectedRevision.isEmpty && next != expectedRevision {
+                    interrupt(); timing = PlayKitTimingRun(); reaction = PlayTimedReactionConfiguration.makeRun(segment: segment)
+                    elapsed = 0; input = ""; expectedRevision = next
                 }
-                .onChange(of: active) { _, value in if !value { interrupt() } }
-                .onChange(of: scenePhase) { _, value in if value != .active { interrupt() } }
-                .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
-                // MP playkit-reaction: the last round's tap submits (`最快 N 毫秒`), no extra button.
-                .onChange(of: reaction.phase) { _, next in if kind == .reaction, next == .measured { submitReaction() } }
-                .onDisappear { mounted = false; interrupt() }
-            if kind == .reaction { reactionSections } else { timedSections }
-            statusSection
-        }
+            }
+            .onChange(of: active) { _, value in if !value { interrupt() } }
+            .onChange(of: scenePhase) { _, value in if value != .active { interrupt() } }
+            .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+            // MP playkit-reaction: the last round's tap submits (`最快 N 毫秒`), no extra button.
+            .onChange(of: reaction.phase) { _, next in if kind == .reaction, next == .measured { submitReaction() } }
+            .onDisappear { mounted = false; interrupt() }
+    }
+
+    @ViewBuilder private var rows: some View {
+        configSection
+        if kind == .reaction { reactionSections } else { timedSections }
+        statusSection
     }
 
     // MARK: Sections

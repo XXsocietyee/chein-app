@@ -17,6 +17,8 @@ import SwiftUI
     let revisionIdentity: String
     let currentRevisionIdentity: (() -> String)?
     let publish: (NativeGameSubmit?) -> Void
+    /// The game screen around this kit's rows (`NativeGameShell`).
+    let container: (AnyView) -> AnyView
     /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
     let reportFailure: ((Bool) -> Void)?
     /// MP ballshake `challenge` (session `challenge`) and `sharedChallenge` (team-owned session, `ownerType == 2`).
@@ -48,11 +50,11 @@ import SwiftUI
          makeSensorProvider: (@MainActor () -> any PlayKitSensorProviding)? = nil,
          reportFailure: ((Bool) -> Void)? = nil,
          challenge: PlayWireValue = .null, sharedChallenge: Bool = false,
-         publish: @escaping (NativeGameSubmit?) -> Void) {
+         publish: @escaping (NativeGameSubmit?) -> Void, container: @escaping (AnyView) -> AnyView) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
-        self.publish = publish; self.reportFailure = reportFailure
+        self.publish = publish; self.container = container; self.reportFailure = reportFailure
         self.challenge = challenge; self.sharedChallenge = sharedChallenge
         // Empty by default. Having a device implementation is not acceptance of a backend
         // contract, a privacy declaration or a sensor grant.
@@ -60,36 +62,49 @@ import SwiftUI
             provider: makeSensorProvider?() ?? PlayKitDormantSensorProvider(), revisionIdentity: revisionIdentity))
     }
 
+    /// QA-520: the start button, the interruptions and the shake reader hang on the whole game screen (`container`). On a
+    /// list section they ran only while that section had a row, and a stop without a kicker had none: no 开始.
     var body: some View {
+        container(AnyView(rows))
+            .onAppear { stage.isActive = active }
+            .onChange(of: revisionIdentity) { _, next in stage.updateRevision(next, segment: segment) }
+            .onChange(of: active) { _, value in stage.isActive = value; if !value { stage.interrupt(.interrupted) } }
+            .onChange(of: scenePhase) { _, value in
+                // An OS permission prompt can make the scene inactive before there is any stream.
+                // Background always invalidates the whole attempt.
+                if value == .background || (value != .active && stage.phase != .authorizing) { stage.interrupt(.interrupted) }
+            }
+            .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+            // MP quiethold / shout: one tap on 开始 — listen, then the run starts and submits by itself.
+            .onChange(of: stage.phase) { _, next in
+                guard audioKit, enabled, active else { return }
+                if next == .ready { startRun() }
+                if next == .measured { submitRun() }
+            }
+            .onDisappear { stage.interrupt(.interrupted) }
+            .onChange(of: stage.phase) { _, next in autoAdvance(next) }
+            // MP compass `driftHint`: after 20 s the run reports a failed read once (`readfail {drift: true}`).
+            .onChange(of: stage.compass.driftHint) { old, next in
+                if kind == .compass, !old, next { reportFailure?(false) }
+            }
+            // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
+            .cyOnShake(enabled: kind == .ballShake && enabled && active && stage.supported
+                       && (stage.phase == .idle || stage.phase == .interrupted) && segment["skipped"].bool != true
+                       && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
+                onDirty(); stage.begin(active: active)
+            }
+            .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
+            .onChange(of: stage.issue) { _, next in
+                // Compass read failure only. Ball shake, shout and quiet hold keep their own lines.
+                guard kind == .compass, (next == .missingSamples || next == .sensorUnavailable) else { return }
+                compassReadFailureToast = locale.pick("方向读取失败，请重试或退出", "Could not read the direction. Try again or leave")
+            }
+            .cyToast(verbatimMessage: $compassReadFailureToast)
+    }
+
+    @ViewBuilder private var rows: some View {
         Group {
             kickerSection
-                .onAppear { stage.isActive = active }
-                .onChange(of: revisionIdentity) { _, next in stage.updateRevision(next, segment: segment) }
-                .onChange(of: active) { _, value in stage.isActive = value; if !value { stage.interrupt(.interrupted) } }
-                .onChange(of: scenePhase) { _, value in
-                    // An OS permission prompt can make the scene inactive before there is any stream.
-                    // Background always invalidates the whole attempt.
-                    if value == .background || (value != .active && stage.phase != .authorizing) { stage.interrupt(.interrupted) }
-                }
-                .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
-                // MP quiethold / shout: one tap on 开始 — listen, then the run starts and submits by itself.
-                .onChange(of: stage.phase) { _, next in
-                    guard audioKit, enabled, active else { return }
-                    if next == .ready { startRun() }
-                    if next == .measured { submitRun() }
-                }
-                .onDisappear { stage.interrupt(.interrupted) }
-                .onChange(of: stage.phase) { _, next in autoAdvance(next) }
-                // MP compass `driftHint`: after 20 s the run reports a failed read once (`readfail {drift: true}`).
-                .onChange(of: stage.compass.driftHint) { old, next in
-                    if kind == .compass, !old, next { reportFailure?(false) }
-                }
-                // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
-                .cyOnShake(enabled: kind == .ballShake && enabled && active && stage.supported
-                           && (stage.phase == .idle || stage.phase == .interrupted) && segment["skipped"].bool != true
-                           && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
-                    onDirty(); stage.begin(active: active)
-                }
             // Shout / quiet mic denial stays on the board as one line (需要授权麦克风才能开始).
             // Ball-shake start failure stays on the board as the local notice. Compass is unchanged.
             let audioMicDenied = (kind == .shout || kind == .quietHold) && stage.issue == .permissionDenied
@@ -111,13 +126,6 @@ import SwiftUI
             }
         }
         .accessibilityIdentifier("playkit.sensor." + kind.rawValue)
-        .modifier(NativeSensorFailureReport(kind: kind, issue: stage.issue, report: reportFailure))
-        .onChange(of: stage.issue) { _, next in
-            // Compass read failure only. Ball shake, shout and quiet hold keep their own lines.
-            guard kind == .compass, (next == .missingSamples || next == .sensorUnavailable) else { return }
-            compassReadFailureToast = locale.pick("方向读取失败，请重试或退出", "Could not read the direction. Try again or leave")
-        }
-        .cyToast(verbatimMessage: $compassReadFailureToast)
     }
 
     /// MP `bl__skip` / `cp__skip` / `qt__skip` / `sh__skip`: 跳过这一站 only when the server says `canSkip` (two failed
@@ -136,8 +144,8 @@ import SwiftUI
     /// MP `g-kicker`: the server `kicker` only (`playkit-view.js` passes `seg.kicker || ''`), never a stand-in.
     /// The quiet-hold kicker sits inside its own dark card (`qt__k`), so it is drawn on the board.
     @ViewBuilder private var kickerSection: some View {
-        Section {
-            if kind != .quietHold, let line = kickerLine {
+        if kind != .quietHold, let line = kickerLine {
+            Section {
                 Text(verbatim: line)
                     .font(.footnote.weight(.heavy))
                     .tracking(kind == .compass ? 0 : 3.6)
