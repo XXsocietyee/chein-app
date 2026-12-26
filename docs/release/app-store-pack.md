@@ -55,7 +55,7 @@ Your passport keeps all of it in one place. Your first stamp is waiting.
 
 Explore activities, routes and topics from people nearby. Join a club, follow its channels, and show up. Hold a ticket for an activity and open it at the door. You're in. Have fun.
 
-Location is used only when you start something: a roam, a location-based activity, or a nearby search. A roam walk or city run you started keeps recording in the background with the iOS location indicator until you pause or finish. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your location only if you turn on sharing in a team activity.
+Location is used only when you start something: a roam, a location-based activity, or a nearby search. A roam walk or city run you started keeps recording in the background with the iOS location indicator until you pause or finish. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your approximate area (about 500 m) only if you turn on sharing in a team activity. It ends after 30 minutes, or when you stop it.
 
 Not ready to sign in? Look around first. Sign in with Apple or your phone number when you want to keep your passport.
 
@@ -75,7 +75,7 @@ zh-Hans:
 
 看附近的人发起的活动、路线和主题。加入俱乐部，逛逛频道，露个面。活动的门票放在票夹里，到场出示就好。已入场，玩得开心。
 
-只有当你开始漫游、开始需要定位的活动或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。游玩页面打开时，会用你的位置提醒你快到下一站；离开页面或切到后台即停止，不会因此保存或上传位置。只有你在组队活动中开启共享，同场队伍才会看到你的位置。
+只有当你开始漫游、开始需要定位的活动或查找附近时才会使用定位。你开始的漫游或城市定向进行中，锁屏后仍会继续记录，系统会显示定位指示；暂停或结束即停止。游玩页面打开时，会用你的位置提醒你快到下一站；离开页面或切到后台即停止，不会因此保存或上传位置。只有你在组队活动中开启共享，本队队友才会看到你的大致位置（约 500 米范围），30 分钟后自动结束，也可以随时停止。
 
 还没想好登录？先逛逛。想留住护照时，再用 Apple 或手机号登录。
 
@@ -197,7 +197,7 @@ Chein is a walking game for iPhone. Hold Go, walk, and tiles light up on the map
 
 Sign in. You can look around without an account ("Look around first" on the welcome screen). To keep a passport, sign in with Apple or with a mainland China phone number and an SMS code. Sign in with Apple is offered on the sign-in sheet. The SMS code goes to the phone number you enter. Password sign-in is not compiled into this build. If you need a signed-in account to review, use the demo account in the App Review Information fields: [OWNER-TO-PROVIDE].
 
-Location. Requested after an in-app explanation card, when-in-use authorization only (no Always permission). Background location (UIBackgroundModes: location) is used only while a roam walk or city orienteering run the person started is active, with the blue location indicator; it stops on pause, finish or sign-out. Background audio plays spoken story narration the person started. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your location only if you turn on sharing in a team activity.
+Location. Requested after an in-app explanation card, when-in-use authorization only (no Always permission). Background location (UIBackgroundModes: location) is used only while a roam walk or city orienteering run the person started is active, with the blue location indicator; it stops on pause, finish or sign-out. While the play page is open, your location is used to tell you when the next stop is near; it stops when you leave the page or the app, and is not stored or uploaded for this. Teammates see your approximate area (about 500 m) only if you turn on sharing in a team activity. It ends after 30 minutes, or when you stop it.
 
 No in-app purchases and no payments. This version sells nothing and takes no payment of any kind (no In-App Purchase, WeChat Pay, Alipay, Stripe or Apple Pay), for digital or physical items, and no screen tells the user to buy elsewhere. Digital content (tickets, passes, routes) is used only by accounts that already own it: the ticket wallet and entry code, joining a team with an owned ticket, playing owned routes, and read-only order history. Free events can be registered for in the app; a paid-only event shows its details with no sign-up button. Payouts and withdrawals are disabled: there is no way to withdraw money, no bank-card entry, no payout and no tipping.
 

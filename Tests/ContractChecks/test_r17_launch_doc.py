@@ -81,7 +81,8 @@ class R17LaunchDocTests(unittest.TestCase):
         self.assertIn('nearby sharing in a roam is hidden in 1.0', merge)
         self.assertIn('Team sharing during a team activity stays', merge)
         for text in (self.doc, (ROOT / 'docs/release/app-store-pack.md').read_text(encoding='utf-8')):
-            for gone in ('Nearby players see your rough location', 'Nearby players can see a rough location', '附近玩家才会看到你的大致位置'):
+            for gone in ('Nearby players see your rough location', 'Nearby players can see a rough location', '附近玩家才会看到你的大致位置',
+                         '同场队伍才会看到你的位置', 'Background audio plays'):
                 self.assertNotIn(gone, text)
         self.assertIn('亮屏游玩路线时', merge)
         self.assertIn('不可能的跳变', merge)
