@@ -28,6 +28,7 @@ struct L05RankBoard: View {
                     titles: [CheinCopy(zh: "全体", en: "Everyone"), CheinCopy(zh: "队内", en: "In team")],
                     index: $tab
                 )
+                .padding(.horizontal, CheinSpace.side)
                 if tab == 1 {
                     teamPane
                 } else {
@@ -339,7 +340,8 @@ struct JourneyReportPage: View {
             }
         }
         .cheinCover(isPresented: $photoShown) { photoViewer }
-        .l05Toast($toast)
+        // Live, the toast says only that a refresh failed; the sample page's says a result.
+        .l05Toast($toast, haptic: isLive ? .warning : .success)
         .onAppear {
             rebuildPath()
             ruler.configure(count: stops.count)
