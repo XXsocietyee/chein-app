@@ -312,11 +312,14 @@ struct RegistrationSheetView: View {
             showingWaitlistCancellation: $showingWaitlistCancellation,
             showingConfirmation: $showingConfirmation,
             showingNonRefundable: $showingNonRefundable,
-            nonRefundableConfirmed: $nonRefundableConfirmed
+            nonRefundableConfirmed: $nonRefundableConfirmed,
+            coveredByOwnPage: coveredByOwnPage
         ))
         .accessibilityIdentifier("registration.form.sheet")
         .cyDomainScreen(.player)
     }
+    /// A page this sheet pushes itself (参与人, 核对我的订单 › order) covers it: the form disappears without being left.
+    private var coveredByOwnPage: Bool { showingParticipantSheet || uncertainOrderID != nil }
     /// 选择票种 in the kit's sheet frame (MP `cy-session-picker` + `baoming.wxml` `openTicketSheet`); commits on tap.
     private var ticketSheetContent: some View {
         L11LiveTicketSheet(
@@ -2554,6 +2557,10 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
     @Binding var showingConfirmation: Bool
     @Binding var showingNonRefundable: Bool
     @Binding var nonRefundableConfirmed: Bool
+    /// The sheet's own pushed page is on top. Its disappearing is not a leave: the flow keeps its form and choice.
+    let coveredByOwnPage: Bool
+    /// Set when the sheet disappeared under its own pushed page; coming back keeps the open flow.
+    @State private var keptOpen = false
 
     func body(content: Content) -> some View {
         content
@@ -2561,6 +2568,17 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                 if value == nil { showingWaitlistCancellation = false }
             }
             .task(id: flow.identity) {
+                if keptOpen {
+                    keptOpen = false
+                    // Back from 参与人 (or the order): the same account keeps its form, ticket and person. Only reads
+                    // the push cancelled run again; another account opens the flow anew below.
+                    if flow.hasCurrentSession {
+                        guard flow.canEdit, !flow.activity.tickets.isEmpty else { return }
+                        await flow.loadParticipants()
+                        if flow.quoteState.quoteValue == nil { await flow.requestQuote() }
+                        return
+                    }
+                }
                 flow.open()
                 if let preselectedTicketID, flow.activity.tickets.contains(where: { $0.id == preselectedTicketID }) {
                     flow.selectTicket(id: preselectedTicketID)
@@ -2636,7 +2654,11 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                 if value == nil { showingConfirmation = false; showingNonRefundable = false }
             }
             .onChange(of: flow.quoteState) { _, _ in nonRefundableConfirmed = false }
-            .onDisappear { flow.leave() }
+            .onDisappear {
+                // Pushing 参与人 hid the sheet: leaving here cleared the form, so a picked person never applied and the
+                // page came back on the default one. Only a real leave (back, close, another tab) ends the flow.
+                if coveredByOwnPage { keptOpen = true } else { flow.leave() }
+            }
     }
 }
 
