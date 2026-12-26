@@ -32,6 +32,10 @@ import Testing
 }
 
 @Test func theLiveFormTakesWhatTheMiniProgramTakes() {
-    #expect(ProfileKitForm.caps(live: true) == (nick: 24, bio: 140))
-    #expect(ProfileKitForm.caps(live: false) == (nick: 16, bio: 60))
+    let live = ProfileKitForm.caps(live: true)
+    let sample = ProfileKitForm.caps(live: false)
+    #expect(live.nick == 24)
+    #expect(live.bio == 140)
+    #expect(sample.nick == 16)
+    #expect(sample.bio == 60)
 }

@@ -1438,6 +1438,8 @@ struct AccountTabs: View {
     @Binding var selection: Int
     @Namespace private var mark
 
+    nonisolated static func isOneWord(_ title: String) -> Bool { !title.contains(" ") }
+
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.segInset))
@@ -1449,8 +1451,12 @@ struct AccountTabs: View {
                     withAnimation(reduceMotion ? nil : CheinMotion.pop) { selection = index }
                     hub.pulse(.selection)
                 } label: {
+                    let oneWord: Bool = Self.isOneWord(hub.text(titles[index]))
                     Text(hub.text(titles[index]))
                         .font(.chein(.subhead, weight: .semibold))
+                        // 成就 / Achievements is wider than a third of a 320 pt page: one word shrinks, it never breaks.
+                        .lineLimit(oneWord ? 1 : nil)
+                        .minimumScaleFactor(oneWord ? 0.6 : 1)
                         .foregroundStyle(selection == index ? CheinPaper.ink : CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.center)

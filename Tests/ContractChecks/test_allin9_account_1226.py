@@ -73,6 +73,13 @@ class LanguageOfTheApp(unittest.TestCase):
         self.assertNotIn("locale: .current", live)
 
 
+class LargestText(unittest.TestCase):
+    def test_a_tab_never_breaks_inside_a_word(self) -> None:
+        tabs = body(read(L15 / "AccountSupport.swift"), "struct AccountTabs: View")
+        self.assertIn(".lineLimit(oneWord ? 1 : nil)", tabs)
+        self.assertIn(".minimumScaleFactor(oneWord ? 0.6 : 1)", tabs)
+
+
 
 if __name__ == "__main__":
     unittest.main()
