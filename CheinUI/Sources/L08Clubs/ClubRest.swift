@@ -1458,12 +1458,12 @@ struct ClubEnrollPage: View {
 
     private var subtitle: CheinCopy {
         let name = clubName
-        if name.zh.isEmpty { return CheinCopy(zh: "\(teams.count) 个团", en: "\(teams.count) groups") }
-        return CheinCopy(zh: "\(name.zh) · \(teams.count) 个团", en: "\(name.en) · \(teams.count) groups")
+        if name.zh.isEmpty { return CheinCopy(zh: "\(teams.count) 个团", en: cheinCount(teams.count, "group", "groups")) }
+        return CheinCopy(zh: "\(name.zh) · \(teams.count) 个团", en: "\(name.en) · " + cheinCount(teams.count, "group", "groups"))
     }
 
     private var showsList: Bool {
-        !["loading", "no-permission", "error", "offline", "empty"].contains(phase)
+        !["loading", "signed-out", "no-permission", "error", "offline", "empty"].contains(phase)
     }
 
     var body: some View {
@@ -1476,6 +1476,12 @@ struct ClubEnrollPage: View {
         } content: {
             if phase == "loading" {
                 L08RsSkeleton()
+            } else if phase == "signed-out" {
+                L08RsBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看报名名册", en: "Sign in to view the sign-up roster"),
+                    actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
+                )
             } else if phase == "no-permission" {
                 L08RsBox(
                     symbol: "lock",
@@ -1523,7 +1529,8 @@ struct ClubEnrollPage: View {
             .cheinPresentation(.tall)
         }
         .task {
-            guard data != nil, !liveStarted else { return }
+            // Runs again when the sign-in page closes: a signed-out roster reads again.
+            guard data != nil, !liveStarted || phase == "signed-out" else { return }
             liveStarted = true
             await loadBoard()
         }
@@ -1790,7 +1797,7 @@ struct ClubEnrollPage: View {
     private func loadBoard(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
-            phase = "no-permission"
+            phase = "signed-out"
             return
         }
         if !quiet { phase = "loading" }
@@ -1829,7 +1836,8 @@ struct ClubEnrollPage: View {
         case .failed(let message):
             switch message {
             case L08LiveFail.offline: phase = "offline"
-            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.signedOut: phase = "signed-out"
+            case L08LiveFail.forbidden: phase = "no-permission"
             default: phase = "error"
             }
         }

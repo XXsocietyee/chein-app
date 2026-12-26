@@ -206,7 +206,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubWelcomeNoteFailure {
             switch failure {
             case .revoked: return .signedOut
-            case .rejected: return .rejected
+            // The welcome-note service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .unknown, .locked: return .unknown
             default: return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
             }
@@ -238,7 +239,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubProfileMediaFailure {
             switch failure {
             case .notSent, .disabled, .stale, .invalid: return .notSent
-            case .rejected: return .rejected
+            // The upload service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .revoked: return .signedOut
             case .reviewPending: return .underReview
             case .locked, .unknown: return .unknown
@@ -521,7 +523,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubProfileMediaFailure {
             switch failure {
             case .notSent, .disabled, .stale, .invalid: return .notSent
-            case .rejected: return .rejected
+            // The upload service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .revoked: return .signedOut
             case .reviewPending: return .underReview
             case .locked, .unknown: return .unknown
@@ -733,9 +736,14 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
+                // A play's own zone and UTC start (absent when unknown); the topic's zone otherwise.
+                let ownZone: String? = row["timezone"].string.flatMap { (text: String) -> String? in
+                    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+                }
+                let playZone: String? = ownZone ?? zone
                 sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
                                                startDate: row["startDate"].string, startTime: row["startTime"].string,
-                                               timezone: zone))
+                                               timezone: playZone, startAtUtc: row["startAtUtc"].string))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {

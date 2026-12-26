@@ -56,22 +56,23 @@ enum L08LiveText {
         let name: CheinCopy? = clean(session.name).flatMap { (text: String) -> CheinCopy? in
             isFiller(text) ? nil : CheinCopy(zh: text, en: text)
         }
-        let start: CheinCopy? = codeStart(date: session.startDate, time: session.startTime, timezone: session.timezone)
+        let start: CheinCopy? = codeStart(date: session.startDate, time: session.startTime, timezone: session.timezone,
+                                          utc: session.startAtUtc)
         let line: CheinCopy = joined([name, start])
         return line.zh.isEmpty ? CheinCopy(zh: "场次", en: "Session") : line
     }
 
     /// The start of a session from `startDate` and `startTime` (or a time inside `startDate`), China time read and
     /// shown in China time as the old screen did, or at the route's place when `timezone` names a zone
-    /// (`CheinPlaceTime.wallText`). Nil unless both a day and a time can be read.
-    static func codeStart(date: String?, time: String?, timezone: String? = nil) -> CheinCopy? {
+    /// (`CheinPlaceTime.wallText`, from `utc` when it reads). Nil unless both a day and a time can be read.
+    static func codeStart(date: String?, time: String?, timezone: String? = nil, utc: String? = nil) -> CheinCopy? {
         guard let dateText = clean(date) else { return nil }
         let day: String = String(dateText.prefix(10))
         guard isDateOnly(day) else { return nil }
         let timeText: String? = clean(time) ?? (dateText.count > 11 ? String(dateText.dropFirst(11).prefix(5)) : nil)
         guard let clock = timeText else { return nil }
         let china: String = "\(day) \(clock.prefix(5))"
-        let wall: String = CheinPlaceTime.wallText(utc: nil, chinaText: china, timezone: timezone) ?? china
+        let wall: String = CheinPlaceTime.wallText(utc: utc, chinaText: china, timezone: timezone) ?? china
         guard let moment = L08MeetDate.parse(wall) else { return nil }
         return L08MeetDate.copy(moment, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: serverZone)
     }
