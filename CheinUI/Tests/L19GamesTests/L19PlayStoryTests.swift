@@ -132,6 +132,13 @@ import Testing
         #expect(L19StoryForkCard.refusal("", locked: false, lang: .zh) == L19StoryForkCopy.refused.zh)
     }
 
+    // games-w5: a stop without a name leaves no loose dot in the entry card.
+    @Test @MainActor func forkEntryWithoutAName() {
+        #expect(L19StoryForkEntry.title("弄堂口", lang: .zh) == "岔路 · 弄堂口")
+        #expect(L19StoryForkEntry.title("", lang: .zh) == "岔路")
+        #expect(L19StoryForkEntry.title("", lang: .en) == "Fork")
+    }
+
     // Second round, point 6: an unsettled earlier choice opens with the option that command sent selected, when the
     // read knows it and it is still offered; otherwise nothing is selected (not even a single option).
     @Test func unsettledChoiceShowsTheSentOption() {
