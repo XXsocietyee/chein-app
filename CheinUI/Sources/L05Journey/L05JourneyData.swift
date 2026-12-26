@@ -20,6 +20,10 @@ public let L05JourneyNoPermission = "no-permission"
     /// A signed-in account is present (guest pages show the prototype's signed-out state).
     var l05IsSignedIn: Bool { get }
 
+    /// Counts the changes of the signed-in account; read in a page's body (Observation). A page opened before the
+    /// saved sign-in is back, or by the account before, reads again when it changes.
+    var l05AccountEpoch: Int { get }
+
     /// journey-promo: `GET /api/marketing/affiliate/summary` (read only; no payout or withdraw).
     func l05Promo() async -> CheinLoad<L05JourneyPromoLive>
 
@@ -46,6 +50,11 @@ public let L05JourneyNoPermission = "no-permission"
     /// p3-stamp-camera: upload a captured photo (JPEG) and create the stamp. The app crops to 4:5,
     /// strips metadata and uses the existing upload + `api/roam/stamp/create` path.
     func l05SaveStamp(jpeg: Data, caption: String) async -> L05JourneyStampSaveResult
+}
+
+public extension L05JourneyData {
+    /// A provider whose account never changes while a page is open (samples, fixtures, tests).
+    var l05AccountEpoch: Int { 0 }
 }
 
 // MARK: - journey-promo
