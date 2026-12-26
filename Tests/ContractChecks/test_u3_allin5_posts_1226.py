@@ -130,5 +130,24 @@ class BookmarkFollowTheme(unittest.TestCase):
         self.assertIn("if livePost != nil, let topicID = liveExtras?.topicID {", self.views)
 
 
+class SavedOldSquarePost(unittest.TestCase):
+    """(4) GATE B2: an old-square post from 我的收藏 reads through the saved list's scoped reader."""
+
+    def test_legacy_route_uses_the_favourite_selection(self):
+        live = read("App/CheinDataL06MessagesLive.swift")
+        detail = body(live, "    func postDetail(id: Int, community: Bool) async -> L06LivePostRead {")
+        self.assertIn("let reader: any SquareReading = Self.reader(for: route, session: session)", detail)
+        self.assertNotIn("let reader: SquareSessionReader = session.squareReader", detail)
+        pick = body(live, "    private static func reader(for route: SquareContentRoute, session: AppSession) -> any SquareReading {")
+        self.assertIn("guard route.generation == .legacySquare else { return session.squareReader }", pick)
+        self.assertIn("favorites.selectPost(route, renderedScope: favorites.scope)", pick)
+        self.assertIn("session.makeProfileFavoriteDetailReader(selection)", pick)
+
+    def test_old_square_comment_offers_no_refused_delete(self):
+        live = read("App/CheinDataL06MessagesLive.swift")
+        offer = body(live, "    private static func offersDelete(")
+        self.assertIn("if comment.generation == .legacySquare { return false }", offer)
+
+
 if __name__ == "__main__":
     unittest.main()

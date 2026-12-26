@@ -90,8 +90,8 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
 
     func postDetail(id: Int, community: Bool) async -> L06LivePostRead {
         guard id > 0, let session else { return .failed(.missing) }
-        let reader: SquareSessionReader = session.squareReader
         let route = SquareContentRoute(id: id, generation: community ? .communityV1 : .legacySquare)
+        let reader: any SquareReading = Self.reader(for: route, session: session)
         let post: SquarePost
         do {
             post = try await reader.squareDetail(route: route)
@@ -214,15 +214,27 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
                                  topicCover: named ? post.referenceCover : nil)
     }
 
+    /// GATE B2: an old-square post from 我的收藏 is read only through the saved list's own scoped reader (the old screen's
+    /// `makeProfileFavoriteDetailReader`); Release refuses `api/creativesquare/info` and `api/comment/list` on the root
+    /// transport. The selection needs the post in the saved list this session read last (my-likes); any other post keeps
+    /// the general reader.
+    private static func reader(for route: SquareContentRoute, session: AppSession) -> any SquareReading {
+        guard route.generation == .legacySquare else { return session.squareReader }
+        let favorites: ProfileFavoritesReader = session.profileFavoritesReader
+        guard let selection = favorites.selectPost(route, renderedScope: favorites.scope) else { return session.squareReader }
+        return session.makeProfileFavoriteDetailReader(selection)
+    }
+
     private static func isOwn(_ comment: SquareComment, viewer: Int?) -> Bool {
         guard let viewer, viewer > 0 else { return false }
         return comment.memberID == viewer
     }
 
     /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
-    /// target the deletion writer allows, or an old-square comment (`POST api/comment/delete`).
+    /// target the deletion writer allows. An old-square comment (`POST api/comment/delete`) is not offered: no Release
+    /// gate of the App admits that request (GATE B2), so it could only fail.
     private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
-        if comment.generation == .legacySquare { return true }
+        if comment.generation == .legacySquare { return false }
         guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
         return deletion.isAllowed(target)
     }
