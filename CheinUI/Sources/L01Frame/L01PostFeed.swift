@@ -120,6 +120,23 @@ struct PostFeedPage: View {
     @State private var live: CheinLoad<[L01LivePost]>? = L01Live.provider == nil ? nil : .loading
     @State private var reloads = 0
     @State private var reloading = false
+    /// The rows behind `live`, in the same order (MP talent/list `feed`): what a card needs beyond the post.
+    @State private var feedRows: [L01FeedRow] = []
+    /// MP `_feedHasMore`: the server has older rows; the end of the list reads them.
+    @State private var hasMore = false
+    @State private var loadingMore = false
+    /// A failed next page keeps the rows and offers 重试 at the end of the list.
+    @State private var moreFailed = false
+    /// Counts the answers of next pages: a page without new rows is followed by the next one, not by an endless spinner.
+    @State private var moreReads = 0
+    /// A first page read again (pull, account change) makes an older next-page answer stale.
+    @State private var generation = 0
+    /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
+    @State private var followedAuthors: Set<Int> = []
+    @State private var followingAuthors: Set<Int> = []
+    /// Club posts reposted or undone from the feed (every row of the post shows it), and those being sent now.
+    @State private var repostStates: [Int: L01FeedRepost] = [:]
+    @State private var repostPending: Set<Int> = []
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// The prototype state, or the one the live read answers.
@@ -146,10 +163,19 @@ struct PostFeedPage: View {
     }
 
     static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
+        card(L01FeedRow(post: post))
+    }
+
+    /// A community row keeps `live-<post id>`; a club row is `live-club-<id>`, so the two never share a card.
+    static func card(_ row: L01FeedRow) -> L01Fixtures.FeedCard {
+        let post: L01LivePost = row.post
+        let name: CheinCopy = post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author)
+        // MP cy-post-card: 「+」 only when the server says the viewer does not follow the author yet.
+        let follows: Bool = row.followsAuthor == false && !post.mine && (post.authorID ?? 0) > 0
         var card = L01Fixtures.FeedCard(
-            id: "live-" + post.id,
-            name: post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author),
-            follow: nil,
+            id: "live-" + row.id,
+            name: name,
+            follow: follows ? CheinCopy(zh: "关注 \(name.zh)", en: "Follow \(name.en)") : nil,
             topic: post.topic.map { CheinCopy(zh: $0, en: $0) },
             when: CheinPostTime.label(post.createTime),
             body: CheinCopy(zh: post.body, en: post.body),
@@ -159,7 +185,7 @@ struct PostFeedPage: View {
             shares: -1,
             verified: post.verified,
             photos: post.photoURLs.count,
-            play: nil,
+            play: Self.topicPlay(row),
             mine: post.mine
         )
         card.photoURLs = post.photoURLs
@@ -168,6 +194,21 @@ struct PostFeedPage: View {
         card.authorID = post.authorID.flatMap { $0 > 0 ? $0 : nil }
         card.liveLiked = post.liked
         return card
+    }
+
+    /// MP cy-post-card reference card: the theme a post refers to (`sportTopicId`, `sportName`). Nil without an id or a
+    /// name (the theme was taken down): the card stays a plain post.
+    static func topicPlay(_ row: L01FeedRow) -> L01Fixtures.FeedPlay? {
+        guard row.topicID != nil, let title = row.topicTitle, !title.isEmpty else { return nil }
+        return L01Fixtures.FeedPlay(
+            kind: CheinCopy(zh: "主题", en: "Theme"),
+            title: CheinCopy(zh: title, en: title),
+            sub: CheinCopy(zh: "", en: ""),
+            aria: CheinCopy(zh: "主题 \(title)", en: "Theme \(title)"),
+            actions: [],
+            host: nil,
+            hostTitle: nil
+        )
     }
 
     /// `keepOnFailure`: a pull to refresh keeps the feed on screen when the new read fails (the pull says 帖文加载失败).
@@ -182,15 +223,151 @@ struct PostFeedPage: View {
         case .loaded, .empty: reloading = true
         case nil, .loading, .failed: live = .loading
         }
-        let result = await provider.l01Posts()
-        // Cancelled (page left): nothing to say.
-        guard !Task.isCancelled else { return true }
+        generation += 1
+        let ticket: Int = generation
+        let rows: CheinLoad<[L01FeedRow]>
+        var more = false
+        if let paging = provider as? L01PostFeedData {
+            let answer: CheinLoad<L01FeedPage> = await paging.l01FeedPage(more: false)
+            rows = Self.firstRows(answer)
+            if case .loaded(let page) = answer { more = page.hasMore }
+        } else {
+            rows = Self.rows(await provider.l01Posts())
+        }
+        // Cancelled (page left) or overtaken by a newer read: nothing to say.
+        guard !Task.isCancelled, ticket == generation else { return true }
         reloading = false
+        let result: CheinLoad<[L01LivePost]> = Self.posts(rows)
         if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
         live = result
+        if case .loaded(let shown) = rows { feedRows = shown } else { feedRows = [] }
+        // The new rows carry the server's follow state.
+        followedAuthors = []
+        repostStates = [:]
+        hasMore = more
+        loadingMore = false
+        moreFailed = false
         switch result {
         case .loaded, .empty: return true
         case .loading, .failed: return false
+        }
+    }
+
+    static func rows(_ load: CheinLoad<[L01LivePost]>) -> CheinLoad<[L01FeedRow]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let posts): return posts.isEmpty ? .empty : .loaded(posts.map { L01FeedRow(post: $0) })
+        }
+    }
+
+    static func firstRows(_ load: CheinLoad<L01FeedPage>) -> CheinLoad<[L01FeedRow]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let page): return page.rows.isEmpty ? .empty : .loaded(page.rows)
+        }
+    }
+
+    static func posts(_ load: CheinLoad<[L01FeedRow]>) -> CheinLoad<[L01LivePost]> {
+        switch load {
+        case .loading: return .loading
+        case .empty: return .empty
+        case .failed(let message): return .failed(message: message)
+        case .loaded(let rows): return .loaded(rows.map(\.post))
+        }
+    }
+
+    /// The rows of a next page that are not on screen yet (a row never shows twice).
+    static func appending(_ page: [L01FeedRow], to shown: [L01FeedRow]) -> [L01FeedRow] {
+        var known: Set<String> = Set(shown.map(\.id))
+        var out: [L01FeedRow] = shown
+        for row in page where known.insert(row.id).inserted {
+            out.append(row)
+        }
+        return out
+    }
+
+    /// The end of the list: the next page (MP `onReachBottom` → `loadMoreFeed`). One read at a time; an answer that
+    /// comes after a newer first page is dropped. A failure keeps the rows and offers 重试.
+    private func loadMore() async {
+        guard hasMore, !loadingMore, !reloading, let paging = L01Live.provider as? L01PostFeedData else { return }
+        guard case .loaded? = live else { return }
+        let ticket: Int = generation
+        loadingMore = true
+        moreFailed = false
+        let answer: CheinLoad<L01FeedPage> = await paging.l01FeedPage(more: true)
+        guard ticket == generation else { return }
+        loadingMore = false
+        moreReads += 1
+        switch answer {
+        case .loaded(let page):
+            feedRows = Self.appending(page.rows, to: feedRows)
+            live = .loaded(feedRows.map(\.post))
+            hasMore = page.hasMore
+        case .empty:
+            hasMore = false
+        case .failed, .loading:
+            moreFailed = true
+        }
+    }
+
+    /// A club row's repost state: the one confirmed from this feed, else the server's.
+    private func repostState(_ row: L01FeedRow?) -> L01FeedRepost? {
+        guard let row, row.clubID != nil, let id = Int(row.post.id), id > 0 else { return nil }
+        return repostStates[id] ?? L01FeedRepost(reposted: row.reposted, count: row.post.reposts ?? 0)
+    }
+
+    private func repostAction(_ row: L01FeedRow?) -> (() -> Void)? {
+        guard let row, row.clubID != nil, let id = Int(row.post.id), id > 0 else { return nil }
+        return { repost(id, from: row) }
+    }
+
+    /// 转发 on a club post: one request per post at a time; the icon and count change only with the server's answer.
+    private func repost(_ id: Int, from row: L01FeedRow) {
+        guard !repostPending.contains(id), let before = repostState(row) else { return }
+        guard let paging = L01Live.provider as? L01PostFeedData else { return }
+        repostPending.insert(id)
+        Task { @MainActor in
+            let answer: L01RepostAnswer = await paging.l01ClubRepost(postID: id, reposted: before.reposted, count: before.count)
+            repostPending.remove(id)
+            switch answer {
+            case .done(let state):
+                repostStates[id] = state
+            case .busy:
+                break
+            case .failed(let result):
+                let text = CheinSafety.failureText(result)
+                session.toast(CheinCopy(zh: text.zh, en: text.en))
+            }
+        }
+    }
+
+    private func followAction(_ member: Int?) -> (() -> Void)? {
+        guard let member else { return nil }
+        return { follow(member) }
+    }
+
+    /// 「+」 on a card: one request per author at a time; the badge turns only after the server confirmed it.
+    private func follow(_ member: Int) {
+        guard !followingAuthors.contains(member), !followedAuthors.contains(member) else { return }
+        if L01Live.isGuest {
+            session.open("login")
+            return
+        }
+        guard let paging = L01Live.provider as? L01PostFeedData else { return }
+        followingAuthors.insert(member)
+        Task { @MainActor in
+            let result: CheinSafetyResult = await paging.l01FollowAuthor(memberID: member)
+            followingAuthors.remove(member)
+            if result == .done {
+                followedAuthors.insert(member)
+                return
+            }
+            let text = CheinSafety.failureText(result)
+            session.toast(CheinCopy(zh: text.zh, en: text.en))
         }
     }
 
@@ -289,8 +466,8 @@ struct PostFeedPage: View {
     private var feed: some View {
         // Local drafts and sample posts have no verified account ownership.
         let cards: [L01Fixtures.FeedCard]
-        if case .loaded(let posts)? = live {
-            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
+        if case .loaded? = live {
+            cards = feedRows.map { PostFeedPage.card($0) }.filter { !session.posts.removed.contains($0.id) && !blocked.contains($0.authorID) }
         } else if source == .preview {
             cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
         } else if CheinData.samplesAllowed {
@@ -299,17 +476,59 @@ struct PostFeedPage: View {
             // Release: an empty live feed that is reloading, or one with only local posts, never shows sample posts.
             cards = []
         }
+        let rowsByCard: [String: L01FeedRow] = Dictionary(feedRows.map { ("live-" + $0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // 为你推荐 are sample people: live feeds leave them out.
         let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                L01ThreadCard(card: card)
+                L01ThreadCard(
+                    card: card,
+                    row: rowsByCard[card.id],
+                    followsLive: card.authorID.map { followedAuthors.contains($0) } ?? false,
+                    onFollow: followAction(card.authorID),
+                    repostLive: repostState(rowsByCard[card.id]),
+                    onRepost: repostAction(rowsByCard[card.id])
+                )
                     // PERF-1224: fetch the next rows' remote photos while this one scrolls in.
                     .onAppear { Self.prefetch(after: index, in: cards) }
                 if index < cards.count - 1 { L01ClubsHairline() }
                 if index == 1 && showsRecs { L01FeedRecs() }
             }
+            if live != nil && (hasMore || moreFailed) { moreFooter }
             Color.clear.frame(height: CheinSpace.titleToContent)
+        }
+    }
+
+    /// The end of a list with older rows: a small spinner that reads the next page while it is on screen (again after
+    /// every page, as long as it stays visible), or after a failed page one line and 重试.
+    @ViewBuilder
+    private var moreFooter: some View {
+        if moreFailed {
+            HStack(spacing: CheinRadius.xs) {
+                L01Text(CheinCopy(zh: "加载失败", en: "Couldn't load more"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                Button {
+                    session.consumeTap { Task { await loadMore() } }
+                } label: {
+                    L01Text(CheinCopy(zh: "重试", en: "Retry"))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01PressStyle(scale: 0.95))
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction { Task { await loadMore() } }
+        } else {
+            ProgressView()
+                .controlSize(.small)
+                .tint(CheinColor.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载更多帖文", en: "Loading more posts").text(lang)))
+                .task(id: moreReads) { await loadMore() }
         }
     }
 
@@ -437,6 +656,14 @@ enum L01LivePostAction: Equatable {
 
 struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
+    /// The live 帖文 row behind the card (nil for 我的 → 帖文 and sample cards).
+    var row: L01FeedRow? = nil
+    /// A live card: the author was followed from the feed, and what 「+」 does.
+    var followsLive: Bool = false
+    var onFollow: (() -> Void)? = nil
+    /// A club post: its repost state and what 转发 does (MP `onRepostPost`).
+    var repostLive: L01FeedRepost? = nil
+    var onRepost: (() -> Void)? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -493,7 +720,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams) } }
+            .onTapGesture { session.consumeTap { openPost() } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -522,7 +749,7 @@ struct L01ThreadCard: View {
     }
 
     private var avatarColumn: some View {
-        let on = session.followed.contains(card.id)
+        let on = card.liveID != nil ? followsLive : session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             if opensProfile {
                 Button(action: openProfile) {
@@ -538,9 +765,15 @@ struct L01ThreadCard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(card.name.text(lang)))
             }
-            if !card.mine, card.follow != nil {
+            if !card.mine, card.follow != nil, card.liveID == nil || onFollow != nil {
                 Button {
-                    session.consumeTap { session.toggleFollow(card.id) }
+                    session.consumeTap {
+                        if card.liveID == nil {
+                            session.toggleFollow(card.id)
+                        } else if !on {
+                            onFollow?()
+                        }
+                    }
                 } label: {
                     Image(systemName: on ? "checkmark" : "plus")
                         .font(.chein(.caption, weight: .heavy))
@@ -595,7 +828,7 @@ struct L01ThreadCard: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
-            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams) } } }
+            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { openPost() } } }
             // The adjacent 44pt avatar announces this name and activates the same profile.
             .accessibilityHidden(true)
         if card.verified {
@@ -757,11 +990,14 @@ struct L01ThreadCard: View {
         .accessibilityAddTraits(.isLink)
     }
 
-    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编.
+    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编. A live post's theme (MP `onPostReference`) is
+    /// the header alone, with the theme's own cover, and opens that theme; the three sample actions have no live
+    /// counterpart on the card.
     private func playCard(_ play: L01Fixtures.FeedPlay) -> some View {
         let isTopic = play.kind.zh == "主题"
         let detail = isTopic ? "topic-detail" : "template-detail"
         let thumb = card.bPlayPicture ?? L01Pictures.cover("topic-anomaly-coordinate")
+        let liveTopic: Int? = card.liveID == nil ? nil : row?.topicID
         let acts: [(CheinCopy, String, Bool)] = [
             (CheinCopy(zh: "试玩", en: "Try it"), detail, false),
             (CheinCopy(zh: "看看模板", en: "Browse templates"), "template-detail", false),
@@ -769,10 +1005,22 @@ struct L01ThreadCard: View {
         ]
         return VStack(spacing: 0) {
             Button {
-                session.consumeTap { session.open(detail) }
+                session.consumeTap {
+                    if let liveTopic {
+                        session.open("topic-detail", params: ["id": String(liveTopic)])
+                    } else {
+                        session.open(detail)
+                    }
+                }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-                    CheinPicture(thumb)
+                    Group {
+                        if card.liveID != nil {
+                            L01LivePicture(.live(url: row?.topicCover), sample: "", symbol: "map")
+                        } else {
+                            CheinPicture(thumb)
+                        }
+                    }
                         .frame(width: L01FeedSize.playThumb, height: L01FeedSize.playThumb)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
@@ -784,10 +1032,12 @@ struct L01ThreadCard: View {
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .multilineTextAlignment(.leading)
-                        L01Text(play.sub)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .multilineTextAlignment(.leading)
+                        if !play.sub.zh.isEmpty {
+                            L01Text(play.sub)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .multilineTextAlignment(.leading)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -795,31 +1045,34 @@ struct L01ThreadCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L01FeedRowPress())
-            L01ClubsHairline()
-            HStack(spacing: 0) {
-                ForEach(acts.indices, id: \.self) { i in
-                    if i > 0 {
-                        Rectangle()
-                            .fill(CheinColor.secondaryFill.opacity(0.45))
-                            .frame(width: 1)
-                            .accessibilityHidden(true)
+            .accessibilityAddTraits(liveTopic == nil ? [] : .isLink)
+            if liveTopic == nil {
+                L01ClubsHairline()
+                HStack(spacing: 0) {
+                    ForEach(acts.indices, id: \.self) { i in
+                        if i > 0 {
+                            Rectangle()
+                                .fill(CheinColor.secondaryFill.opacity(0.45))
+                                .frame(width: 1)
+                                .accessibilityHidden(true)
+                        }
+                        Button {
+                            session.consumeTap { session.open(acts[i].1) }
+                        } label: {
+                            Text(acts[i].0.text(lang))
+                                .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, CheinRadius.xs / 2)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(L01FeedRowPress())
                     }
-                    Button {
-                        session.consumeTap { session.open(acts[i].1) }
-                    } label: {
-                        Text(acts[i].0.text(lang))
-                            .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, CheinRadius.xs / 2)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(L01FeedRowPress())
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .background(CheinColor.textPrimary.opacity(0.05))
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -884,14 +1137,33 @@ struct L01ThreadCard: View {
             pop: 0,
             spin: false
         ) {
-            session.open("post-detail", params: card.detailParams)
+            openPost()
         }
     }
 
     /// F10: there is no repost endpoint for live posts, so a live post offers no 转发 (it would always end in 暂时不能转发).
     @ViewBuilder private var repostAct: some View {
-        if card.liveID == nil || CheinData.samplesAllowed {
+        if clubID != nil, let state = repostLive, let onRepost {
+            clubRepostAct(state, onRepost)
+        } else if card.liveID == nil || (CheinData.samplesAllowed && clubID == nil) {
             sampleRepostAct
+        }
+    }
+
+    /// A club post reposts or undoes at once (MP club-post-repost.js); the icon turns with the server's answer only.
+    private func clubRepostAct(_ state: L01FeedRepost, _ onRepost: @escaping () -> Void) -> some View {
+        actButton(
+            symbol: "arrow.2.squarepath",
+            count: l01FeedCount(state.count, lang),
+            label: state.reposted ? CheinCopy(zh: "撤销转发", en: "Undo repost") : CheinCopy(zh: "转发", en: "Repost"),
+            tint: state.reposted ? CheinColor.success : CheinColor.textSecondary,
+            pop: repostTicks,
+            spin: true,
+            action: onRepost
+        )
+        .accessibilityAddTraits(state.reposted ? .isSelected : [])
+        .onChange(of: state.reposted) { _, now in
+            if now { repostTicks += 1 }
         }
     }
 
@@ -966,7 +1238,7 @@ struct L01ThreadCard: View {
         let body = (session.posts.edits[card.bBaseID] ?? card.body.text(lang)).trimmingCharacters(in: .whitespacesAndNewlines)
         let author = card.name.text(lang)
         let name = body.isEmpty ? author : String(body.prefix(30))
-        return L01ShareTarget(name: name, text: String(body.prefix(80)), link: CheinShareLink.link("pages/square/detail/index?id=\(id)"))
+        return L01ShareTarget(name: name, text: String(body.prefix(80)), link: CheinShareLink.link(linkPath(id)))
     }
 
     // MARK: live post writes (MP 广场: like, delete, report, block)
@@ -978,10 +1250,31 @@ struct L01ThreadCard: View {
         return true
     }
 
-    /// The heart and count change only after the server confirms the like.
+    /// A club post of the 帖文 feed (MP `source: 'club'`): its club; nil for a community post.
+    private var clubID: Int? { row?.clubID }
+
+    /// MP talent/list `onPostTap`: a community post opens post-detail, a club post its club (`pages/club/detail?id=`).
+    private func openPost() {
+        if let clubID {
+            session.open("club-detail", params: ["id": String(clubID)])
+        } else {
+            session.open("post-detail", params: card.detailParams)
+        }
+    }
+
+    /// The link a live post shares and copies: the community post, or the club post on its club page.
+    private func linkPath(_ id: Int) -> String {
+        if let clubID { return "pages/club/detail/index?id=\(clubID)&postId=\(id)" }
+        return "pages/square/detail/index?id=\(id)"
+    }
+
+    /// The heart and count change only after the server confirms the like. A club post likes through
+    /// `api/club/post/like` (MP utils/post-feed-actions.js), a community post through the community data.
     private func toggleLiveLike() {
         guard let id = card.liveID, !liking, !asksSignIn() else { return }
-        guard let community = CheinCommunity.data else {
+        let clubFeed: (any L01PostFeedData)? = clubID == nil ? nil : L01Live.provider as? L01PostFeedData
+        let community: (any CheinCommunityData)? = CheinCommunity.data
+        guard clubFeed != nil || (clubID == nil && community != nil) else {
             session.toast(CheinCopy(zh: "暂时无法点赞", en: "Liking isn't available right now"))
             return
         }
@@ -990,7 +1283,14 @@ struct L01ThreadCard: View {
         liking = true
         lightTicks += 1
         Task { @MainActor in
-            let result = await community.setLike(postID: id, liked: !was)
+            let result: CheinSafetyResult
+            if let clubFeed {
+                result = await clubFeed.l01ClubLike(postID: id, liked: !was)
+            } else if let community {
+                result = await community.setLike(postID: id, liked: !was)
+            } else {
+                result = .failed(message: nil)
+            }
             liking = false
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
@@ -1005,15 +1305,19 @@ struct L01ThreadCard: View {
     /// ⋯ and long-press on a live post.
     private func liveMenu() -> L01Menu {
         guard let id = card.liveID else { return L01Menu(items: []) }
-        let link = CheinShareLink.link("pages/square/detail/index?id=\(id)")
-        let items: [L01MenuItem] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil).map { action in
+        let link = CheinShareLink.link(linkPath(id))
+        let club: Bool = clubID != nil
+        // A club post is edited, deleted and reported on its club page; here it offers its link and 屏蔽.
+        let offered: [L01LivePostAction] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil)
+            .filter { !club || $0 == .copyLink || $0 == .block }
+        let items: [L01MenuItem] = offered.map { action in
             switch action {
             case .copyLink:
                 return L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [session] in
                     #if canImport(UIKit)
                     UIPasteboard.general.string = link
                     #endif
-                    CheinUsage.data?.postLinkCopied(id: id)
+                    if !club { CheinUsage.data?.postLinkCopied(id: id) }
                     session.toast(CheinCopy(zh: "已复制链接", en: "Link copied"))
                 }
             case .edit:
@@ -1044,8 +1348,10 @@ struct L01ThreadCard: View {
         }
     }
 
-    /// The viewer's 举报: a live post reports itself by id; a sample card keeps the sample report page.
-    private var viewerReport: () -> Void {
+    /// The viewer's 举报: a live post reports itself by id; a sample card keeps the sample report page. A club post has
+    /// none here (its report belongs to the club page).
+    private var viewerReport: (() -> Void)? {
+        if clubID != nil { return nil }
         if let id = card.liveID { return { startReport(id) } }
         return { [session] in session.open("report") }
     }
@@ -1576,4 +1882,152 @@ private struct L01FeedViewer: View {
         return nil
         #endif
     }
+}
+
+// MARK: - 帖文 rows and pages (MP pages/talent/list: club posts and community posts, 20 at a time)
+
+/// One row of the 帖文 feed. A club post and a community post may carry the same number, so `id` keeps them apart.
+public struct L01FeedRow: Sendable, Equatable, Identifiable {
+    public let post: L01LivePost
+    /// The club of a club post (MP `source: 'club'`); nil for a community post.
+    public let clubID: Int?
+    /// A repost entry of a club post (MP `itemType: 'repost'`): its own row id; `post` is the original.
+    public let repostID: Int?
+    /// The theme the post refers to (MP `sportTopicId`), its name and cover; nil when the server sent none.
+    public let topicID: Int?
+    public let topicTitle: String?
+    public let topicCover: String?
+    /// MP `isFollowTheUser`: false shows the 「+」 badge; nil when the server did not say.
+    public let followsAuthor: Bool?
+    /// The viewer reposted this club post (MP `viewerReposted`).
+    public let reposted: Bool
+    /// The time the lanes are merged by (publish time, or the repost time of a repost entry), as the server sent it.
+    public let sortTime: String
+
+    public init(post: L01LivePost, clubID: Int? = nil, repostID: Int? = nil, topicID: Int? = nil, topicTitle: String? = nil,
+                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil) {
+        self.post = post
+        self.clubID = clubID.flatMap { $0 > 0 ? $0 : nil }
+        self.repostID = repostID.flatMap { $0 > 0 ? $0 : nil }
+        self.topicID = topicID.flatMap { $0 > 0 ? $0 : nil }
+        self.topicTitle = topicTitle
+        self.topicCover = topicCover
+        self.followsAuthor = followsAuthor
+        self.reposted = reposted
+        self.sortTime = sortTime ?? post.createTime
+    }
+
+    public var id: String {
+        guard clubID != nil else { return post.id }
+        if let repostID { return "club-r\(repostID)" }
+        return "club-" + post.id
+    }
+}
+
+public struct L01FeedPage: Sendable, Equatable {
+    public let rows: [L01FeedRow]
+    public let hasMore: Bool
+
+    public init(rows: [L01FeedRow], hasMore: Bool) {
+        self.rows = rows
+        self.hasMore = hasMore
+    }
+}
+
+/// The two lanes of the 帖文 feed, as MP `utils/discover-feed.js` `createFeedMerger` merges them: each lane is read a
+/// page at a time into its own buffer; rows leave newest first; a lane that is empty but has more is read before the
+/// next row leaves, so an older row never stands above a newer one. A row id already given is never given again.
+public struct L01FeedLanes: Sendable, Equatable {
+    public enum Lane: Int, Sendable, CaseIterable {
+        case club = 0
+        case community = 1
+    }
+
+    public static let pageSize: Int = 20
+    private var buffers: [[L01FeedRow]] = [[], []]
+    private var more: [Bool]
+    private var seen: Set<String> = []
+
+    /// `club: false` (a guest, or no club read in this market): only the community lane.
+    public init(club: Bool) {
+        more = [club, true]
+    }
+
+    public var lanesToFill: [Lane] {
+        Lane.allCases.filter { buffers[$0.rawValue].isEmpty && more[$0.rawValue] }
+    }
+
+    public var hasMore: Bool {
+        Lane.allCases.contains { !buffers[$0.rawValue].isEmpty || more[$0.rawValue] }
+    }
+
+    /// A page of one lane came back. An empty page ends that lane (MP: `hasMore && rows.length`).
+    public mutating func fill(_ lane: Lane, rows: [L01FeedRow], hasMore: Bool) {
+        var fresh: [L01FeedRow] = []
+        for row in rows where seen.insert(row.id).inserted {
+            fresh.append(row)
+        }
+        buffers[lane.rawValue] += fresh
+        more[lane.rawValue] = hasMore && !rows.isEmpty
+    }
+
+    /// Up to `limit` rows, newest first; fewer when a lane must be read first (`lanesToFill`).
+    public mutating func take(_ limit: Int) -> [L01FeedRow] {
+        var out: [L01FeedRow] = []
+        while out.count < limit, lanesToFill.isEmpty {
+            var best: Int?
+            for index in buffers.indices where !buffers[index].isEmpty {
+                if let current = best {
+                    if Self.order(buffers[index][0]) > Self.order(buffers[current][0]) { best = index }
+                } else {
+                    best = index
+                }
+            }
+            guard let pick = best else { break }
+            out.append(buffers[pick].removeFirst())
+        }
+        return out
+    }
+
+    /// "yyyy-MM-dd HH:mm:ss" and "yyyy-MM-ddTHH:mm:ss" compare as the same time.
+    static func order(_ row: L01FeedRow) -> String {
+        String(row.sortTime.replacingOccurrences(of: "T", with: " ").prefix(19))
+    }
+}
+
+/// 帖文 with next pages and both lanes. A provider without it keeps the first page of `l01Posts()`.
+@MainActor
+public protocol L01PostFeedData: AnyObject {
+    /// `more: false` reads the first page again and forgets the older pages; `more: true` gives the rows after the
+    /// ones already given, never one of them again. `.failed(L01LiveFail.signedOut)` when the server refuses a guest.
+    func l01FeedPage(more: Bool) async -> CheinLoad<L01FeedPage>
+    /// MP utils/post-feed-actions.js `toggleLike` for a club post: `POST api/club/post/like` `{liked, postId}`. Done only
+    /// when the server answers the asked state; no answer is `.unconfirmed`, never failed.
+    func l01ClubLike(postID: Int, liked: Bool) async -> CheinSafetyResult
+    /// MP `onFollowPost`: follow the author of a card (`api/user/follow/action`, follow 1). Done also when the author was
+    /// already followed.
+    func l01FollowAuthor(memberID: Int) async -> CheinSafetyResult
+    /// MP utils/club-post-repost.js `toggleRepost`: `api/club/post/repost` or `repost/undo` `{postId}` from the state
+    /// shown. `.busy` while a request for the same post runs (nothing is sent).
+    func l01ClubRepost(postID: Int, reposted: Bool, count: Int) async -> L01RepostAnswer
+}
+
+/// What a card shows of a club post's reposts: whether the viewer reposted it, and the counter.
+public struct L01FeedRepost: Sendable, Equatable {
+    public let reposted: Bool
+    public let count: Int
+
+    public init(reposted: Bool, count: Int) {
+        self.reposted = reposted
+        self.count = max(0, count)
+    }
+}
+
+public enum L01RepostAnswer: Sendable, Equatable {
+    /// The server's state after the change.
+    case done(L01FeedRepost)
+    /// A request for this post is still running: nothing was sent.
+    case busy
+    /// Refused (with the server's sentence), not confirmed, or signed out.
+    case failed(CheinSafetyResult)
 }

@@ -1,4 +1,5 @@
 import XCTest
+import CheinRoute
 import L01Frame
 @testable import Questify
 
@@ -11,5 +12,36 @@ import L01Frame
         XCTAssertEqual(rows.map(\.id), ["11", "12"])
         XCTAssertEqual(rows.first?.place, "静安")
         XCTAssertEqual(rows.first?.distanceMeters, 320)
+    }
+}
+
+/// u3 all-in 5 (feed): the club lane of 帖文 and the answers of a club post write.
+@MainActor final class U3FeedClubLaneTests: XCTestCase {
+    private func json(_ text: String) -> Data { Data(text.utf8) }
+
+    func testClubFeedPageReadsPostsAndRepostsAndTheNextCursor() throws {
+        let body = #"{"code":200,"data":{"hasMore":true,"rows":[{"id":41,"clubId":7,"isPinned":0,"authorMemberId":9,"content":"夜跑","nickname":"阿城","createTime":"2026-12-20 10:00:00","clubName":"夜行社","likeCount":2,"isLiked":1,"sportTopicId":55,"sportName":"老城寻宝","avatar":"https://img.example/a.jpg"},{"id":88,"itemType":"repost","repostId":88,"reposterMemberId":3,"reposterNick":"小北","repostTime":"2026-12-21 09:00:00","post":{"id":40,"clubId":7,"content":"旧帖","createTime":"2026-12-01 10:00:00"}}]}}"#
+        let page = try XCTUnwrap(L01FrameLive.clubFeedPage(json(body), status: 200, viewer: 9))
+        XCTAssertTrue(page.hasMore)
+        XCTAssertEqual(page.next, 88)
+        XCTAssertEqual(page.rows.map(\.id), ["club-41", "club-r88"])
+        XCTAssertEqual(page.rows[0].clubID, 7)
+        XCTAssertEqual(page.rows[0].topicID, 55)
+        XCTAssertTrue(page.rows[0].post.mine)
+        XCTAssertTrue(page.rows[0].post.liked)
+        XCTAssertEqual(page.rows[0].post.avatarURL, "https://img.example/a.jpg")
+        XCTAssertEqual(page.rows[1].sortTime, "2026-12-21 09:00:00")
+        XCTAssertNil(L01FrameLive.clubFeedPage(json(#"{"code":500,"msg":"系统繁忙"}"#), status: 200, viewer: 9))
+        XCTAssertNil(L01FrameLive.clubFeedPage(json("<html>"), status: 502, viewer: 9))
+    }
+
+    func testClubWriteAnswersKeepTheFourResults() {
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json(#"{"code":200,"data":{"liked":true}}"#), status: 200).0, .done)
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json(#"{"code":500,"msg":"这个俱乐部只对成员开放"}"#), status: 200).0,
+                       .failed(message: "这个俱乐部只对成员开放"))
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json(#"{"code":401,"msg":"请先登录"}"#), status: 200).0, .signedOut)
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json("busy"), status: 503).0, .unconfirmed)
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json("<html>"), status: 200).0, .unconfirmed)
+        XCTAssertEqual(L01FrameLive.clubWriteAnswer(json(#"{"data":{}}"#), status: 200).0, .unconfirmed)
     }
 }
