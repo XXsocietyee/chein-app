@@ -46,14 +46,13 @@ struct HomePage: View {
                     L01TabState(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and retry"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
+                        // `.a1-cuv` starts right under the bar (y 100), 10 pt above the passport card's place.
+                        .padding(.top, -10)
                 } else if phase == "loading" {
-                    // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
-                    L01ClubsSkeleton(kind: .home)
-                        .padding(.horizontal, -L01A1.side)
-                        .padding(.top, -CheinSpace.side)
+                    L01HomeSkeleton()
                 } else {
                     passCard
                         .padding(.bottom, L01A1.gap)
@@ -242,6 +241,8 @@ struct HomePage: View {
                         .monospacedDigit()
                         .lineLimit(typeSize.isAccessibilitySize ? 1 : nil)
                         .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
+                        // `.a1-pass-n b` has line-height 1: 64 pt, where the system font takes 76.
+                        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -6)
                         .foregroundStyle(CheinPaper.ink)
                     Text(pass.total.map { "/ \($0) " + CheinCopy(zh: "枚", en: "stamps").text(lang) } ?? CheinCopy(zh: "枚", en: "stamps").text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -273,7 +274,8 @@ struct HomePage: View {
                 }
                 .padding(.top, 15)
             }
-            .padding(20)
+            .padding([.horizontal, .top], 20)
+            .padding(.bottom, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous)
@@ -312,13 +314,15 @@ struct HomePage: View {
             if signedOut {
                 // Signed out the one primary is 登录 (`A1.cta('登录')`), no icon.
                 Text(CheinCopy(zh: "登录", en: "Sign in").text(lang))
+                    .frame(minHeight: CheinSealMetric.cta)
             } else {
                 Label(CheinCopy(zh: "开始探索", en: "Start exploring").text(lang), systemImage: "safari")
                     .labelStyle(L01A1CenteredLabel())
+                    .frame(minHeight: CheinSealMetric.cta)
             }
         }
+        // `.a1-cta` is 54 pt; the kit's dock capsule alone is 52, so the label carries the height.
         .buttonStyle(CheinDockButtonStyle(.primary))
-        .frame(minHeight: CheinSealMetric.cta)
         .accessibilityIdentifier(signedOut ? "home.signInPrimary" : "home.explore")
     }
 
@@ -327,9 +331,9 @@ struct HomePage: View {
             if signedOut {
                 // Signed out: 先逛逛 · 不登录也能看主题和活动 → 漫游 (the primary above already signs in).
                 CheinPaperA1Row(
-                    lead: .icon("safari.fill", tint: CheinSealTone.tileStone),
-                    title: CheinCopy(zh: "先逛逛", en: "Look around first").text(lang),
-                    sub: CheinCopy(zh: "不登录也能看主题和活动", en: "Browse themes and events without signing in").text(lang),
+                    lead: .icon("safari", tint: CheinSealTone.tileStone),
+                    title: CheinCopy(zh: "先逛逛", en: "Browse first").text(lang),
+                    sub: CheinCopy(zh: "不登录也能看主题和活动", en: "Themes and events without an account").text(lang),
                     dense: true
                 ) {
                     taps += 1
@@ -361,7 +365,7 @@ struct HomePage: View {
         if !content.reco.isEmpty || phase == "loading" || unread {
             L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
                       more: CheinCopy(zh: "全部", en: "All").text(lang), identifier: "home.menu.topic-list") { session.open("topic-list") }
-                .padding(.top, L01A1.section)
+                .padding(.top, L01A1.firstSection)
             if unread {
                 sectionLine([.recommended])
             } else {
@@ -376,7 +380,8 @@ struct HomePage: View {
                         }
                     }
                     .padding(.horizontal, L01A1.side)
-                    .padding(.vertical, 4)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
                 }
                 .padding(.horizontal, -L01A1.side)
                 .padding(.top, 12)
@@ -485,6 +490,10 @@ struct HomePage: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             if !typeSize.isAccessibilitySize { nearbyDistance(card) }
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink3)
+                                .accessibilityHidden(true)
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -560,25 +569,25 @@ struct HomePage: View {
 
     private var launchSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01A1Head(title: CheinCopy(zh: "发起", en: "Start").text(lang), more: nil, action: nil)
+            L01A1Head(title: CheinCopy(zh: "发起", en: "Start something").text(lang), more: nil, action: nil)
                 .padding(.top, L01A1.section)
             L01A1Group {
-                L01A1Row(tile: "map.fill", tint: CheinPaper.seal,
+                L01A1Row(tile: "doc.badge.plus", tint: CheinPaper.seal,
                          title: CheinCopy(zh: "发布城市主题", en: "Publish a city theme").text(lang),
                          sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
                 // club-links-1224: no row where a club can neither be created nor applied for, as on 俱乐部.
                 if L01Live.clubHostingOpen {
-                    L01A1Divider(inset: 64)
+                    L01A1Divider(inset: 86)
                     L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
                              title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
-                             sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
+                             sub: CheinCopy(zh: "带同好走城市", en: "Walk the city together").text(lang)) {
                         session.open("club-apply")
                     }
                 }
                 if loginHost.isPreview {
-                    L01A1Divider(inset: 64)
+                    L01A1Divider(inset: 86)
                     L01A1Row(tile: "storefront.fill", tint: CheinPaper.tileOchre,
                              title: CheinCopy(zh: "成为商家", en: "Become a merchant").text(lang),
                              sub: CheinCopy(zh: "让你的店成为一站", en: "Make your shop a stop").text(lang)) {
@@ -628,9 +637,11 @@ struct HomePage: View {
                         .foregroundStyle(CheinPaper.ink)
                         .multilineTextAlignment(.leading)
                     L01A1MetaLine(price: L01A1.price(card, lang), parts: L01A1.feedParts(card, lang))
+                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 2)
                 .padding(.top, 17)
+                .padding(.bottom, 2)
             }
             .contentShape(Rectangle())
         }
@@ -647,25 +658,57 @@ struct HomePage: View {
     private func feedFooter(_ empty: Bool) -> some View {
         Group {
             if !isSample && model.feedFailed[feedTab] {
-                Button { Task { await model.retryFeed(feedTab) } } label: {
-                    Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry").text(lang))
-                }
-                .buttonStyle(L01HomeFadeStyle())
+                if empty { feedRetryLine } else { feedMoreFailed }
             } else if isSample || model.feedMore[feedTab] || (empty && !model.feedRead[feedTab]) {
-                HStack(spacing: 8) {
+                // `.a1-loadrow`
+                HStack(spacing: 10) {
                     ProgressView().tint(CheinPaper.ink2)
                     Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang))
                 }
+                .padding(.top, 4)
+                .accessibilityElement(children: .combine)
             } else if empty {
                 Text(CheinCopy(zh: "暂时没有内容", en: "Nothing here yet").text(lang))
+                    .padding(.top, 4)
             } else {
-                Text(CheinCopy(zh: "已经到底了", en: "You're all caught up").text(lang))
+                // `.a1-endrow`
+                Text(CheinCopy(zh: "没有更多了", en: "No more").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .padding(.top, 4)
             }
         }
         .font(.chein(.subhead))
         .foregroundStyle(CheinPaper.ink2)
-        .frame(maxWidth: .infinity, minHeight: 53)
-        .padding(.top, 28)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    /// The first page did not come back.
+    private var feedRetryLine: some View {
+        Button { Task { await model.retryFeed(feedTab) } } label: {
+            Text(CheinCopy(zh: "加载失败，轻点重试", en: "Couldn't load. Tap to retry").text(lang))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L01HomeFadeStyle())
+    }
+
+    /// home-feed `load-more-error`: one dense row in its own card under the feed.
+    private var feedMoreFailed: some View {
+        let title = feedTab == 0
+            ? CheinCopy(zh: "更多主题加载失败", en: "Couldn't load more themes")
+            : CheinCopy(zh: "更多活动加载失败", en: "Couldn't load more events")
+        return L01A1Group {
+            CheinPaperA1Row(
+                lead: .icon("wifi.slash", tint: CheinPaper.warnTint),
+                title: title.text(lang),
+                sub: CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang),
+                dense: true
+            ) { Task { await model.retryFeed(feedTab) } }
+        }
+        .accessibilityIdentifier("home.feed.retryMore")
     }
 
     // MARK: actions
@@ -1138,6 +1181,8 @@ enum L01A1 {
     static let gap: CGFloat = 16
     /// Section rhythm: 32 pt between a block and the next `.a1-head`.
     static let section: CGFloat = 32
+    /// `data-sec="reco"` in 首页 (`embedded`): 36 pt under the ticket row.
+    static let firstSection: CGFloat = 36
     /// Nav row → passport card: 11 pt in the reference (was 16 with the bar's own 6 pt bottom).
     static let barGap: CGFloat = 5
     static let stampWidth: CGFloat = 228
@@ -1179,6 +1224,36 @@ enum L01A1 {
     }
 }
 
+/// home@loading (zzz-a1-roots-1219f.js): the passport block, the button bar and a shelf of two cards running off the edge.
+struct L01HomeSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            block(300, radius: CheinRadius.fieldArea)
+            block(CheinSealMetric.cta, radius: CheinSealMetric.cta / 2)
+                .padding(.top, L01A1.gap)
+            HStack(spacing: 14) {
+                block(300, width: L01A1.stampWidth, radius: 14)
+                block(300, width: L01A1.stampWidth, radius: 14)
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
+            .padding(.trailing, -L01A1.side)
+            .padding(.top, L01A1.firstSection)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+    }
+
+    private func block(_ height: CGFloat, width: CGFloat? = nil, radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(CheinPaper.card)
+            .frame(width: width, height: height)
+            .l01ClubsShimmer()
+    }
+}
+
 /// `.a1-head`: 22 pt bold section title with an optional `全部 ›` link.
 struct L01A1Head: View {
     let title: String
@@ -1209,10 +1284,11 @@ struct L01A1Head: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L01HomeFadeStyle())
+                // `.a1-more` is 32 pt high; the touch target stays 44.
+                .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -6)
                 .accessibilityIdentifier(identifier ?? "")
             }
         }
-        .frame(minHeight: 32)
     }
 }
 
