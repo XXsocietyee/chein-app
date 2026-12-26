@@ -309,11 +309,18 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
 
     /// One nearby route, or nil (feature off, nothing open, failed). Called only for a finished run.
     func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby?
+
+    /// The link 分享 hands over, issued on the player's tap (it carries a referral token, as the settle's); the public
+    /// topic link when none can be issued. Nil when the report has no link or the account changed meanwhile.
+    func journeyReportShareLink(_ report: JourneyReportLive) async -> String?
 }
 
 public extension JourneyReportData {
     /// A provider whose account never changes while a page is open (samples, tests).
     var journeyReportAccountEpoch: Int { 0 }
+
+    /// Samples and tests issue nothing: the report's own public link.
+    func journeyReportShareLink(_ report: JourneyReportLive) async -> String? { report.shareURL?.absoluteString }
 }
 
 // MARK: - Mapping (live values → the page's own models)

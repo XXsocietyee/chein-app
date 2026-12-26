@@ -189,6 +189,12 @@ struct JourneyReportPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    @State private var successes = 0
+    @State private var warnings = 0
+    /// The link of the last live 分享 tap is on its way.
+    @State private var issuing = false
+    /// That link; it lives only as long as the share sheet shows it.
+    @State private var issued: String?
     /// `nodephoto`: the full-screen photo of a stop.
     @State private var photoShown = false
     @State private var walkingLegs: [[JourneyReportPoint]]?
@@ -277,7 +283,7 @@ struct JourneyReportPage: View {
             title: hero != nil && pastHero && !blocked ? titleCopy : pageTitle,
             showsLargeTitle: false,
             overImage: hero != nil && !pastHero,
-            // Live: 分享 in the bar (below) and at the bottom share the server's link; the sample share sheet is not used.
+            // Live: 分享 in the bar and at the bottom issue the run's link on the tap and open the share sheet with it.
             trailing: barAction
         ) {
             ScrollView {
@@ -330,7 +336,7 @@ struct JourneyReportPage: View {
             L05SheetStack(covers: $covers) { cover in
                 switch cover.kind {
                 case "share":
-                    L05ShareSheet { toast = $0 }
+                    shareSheet
                 case "rank", "memory":
                     sheetBody(cover.kind)
                 default:
@@ -339,8 +345,9 @@ struct JourneyReportPage: View {
             }
         }
         .cheinCover(isPresented: $photoShown) { photoViewer }
-        // Live, the toast says only that a refresh failed; the sample page's says a result.
-        .l05Toast($toast, haptic: isLive ? .warning : .success)
+        .l05Toast($toast, haptic: nil)
+        .cheinHaptic(.success, trigger: successes)
+        .cheinHaptic(.warning, trigger: warnings)
         .onAppear {
             rebuildPath()
             ruler.configure(count: stops.count)
@@ -451,17 +458,52 @@ struct JourneyReportPage: View {
 
     private func refreshNow() async {
         guard let provider, let ask = JourneyReportAsk.from(params), let account = provider.journeyReportAccount else {
-            toast = Self.refreshFailed
+            sayRefreshFailed()
             return
         }
         let head = await provider.journeyReport(ask)
         guard provider.journeyReportAccount == account else { return }
         guard live.applyRefresh(head, account: account), let value = live.report else {
-            toast = Self.refreshFailed
+            sayRefreshFailed()
             return
         }
         state = JourneyReportLiveMapping.state(value)
         await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: true)
+    }
+
+    private func sayRefreshFailed() {
+        toast = Self.refreshFailed
+        warnings += 1
+    }
+
+    private func said(_ outcome: CheinCopy) {
+        toast = outcome
+        successes += 1
+    }
+
+    /// 分享, live: the link is issued on the tap (one at a time) and goes straight into the sheet.
+    private func shareLive() {
+        guard !issuing, let provider, let asked = report else { return }
+        issuing = true
+        Task { @MainActor in
+            let link = await provider.journeyReportShareLink(asked)
+            issuing = false
+            // Only for the run and account it was asked for.
+            guard let link, let now = report, now.account == asked.account, now.runID == asked.runID else { return }
+            guard !covers.contains(where: { $0.kind == "share" }) else { return }
+            issued = link
+            presentShare()
+        }
+    }
+
+    @ViewBuilder
+    private var shareSheet: some View {
+        if !isLive {
+            L05ShareSheet { said($0) }
+        } else if let issued {
+            L05ShareSheet(name: titleCopy, link: issued) { said($0) }
+                .onDisappear { self.issued = nil }
+        }
     }
 
     private static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
@@ -493,6 +535,7 @@ struct JourneyReportPage: View {
         if let loaded = live.report, loaded.account != provider?.journeyReportAccount {
             // Nothing of the last account stays open over the page.
             covers.removeAll()
+            issued = nil
             photoShown = false
             live = JourneyReportLiveState(reload: live.reload + 1)
         } else if live.report == nil, state == JourneyReportFailure.signedOut.rawValue, provider?.journeyReportAccount != nil {
@@ -770,10 +813,12 @@ struct JourneyReportPage: View {
     /// 分享 in the bar, as the approved page: the server's link of the shown report, else no button.
     private var barShare: URL? { isLive && !blocked ? report?.shareURL : nil }
 
-    /// The bar's 分享: live a system share, on the sample page its sheet; none over a state without a report.
+    /// The bar's 分享: the share sheet; none over a state without a report.
     private var barAction: L05BarAction? {
         let share = CheinCopy(zh: "分享", en: "Share")
-        if isLive { return barShare.map { L05BarAction(symbol: "square.and.arrow.up", label: share, share: $0) } }
+        if isLive {
+            return barShare == nil ? nil : L05BarAction(symbol: "square.and.arrow.up", label: share, action: shareLive)
+        }
         return blocked ? nil : L05BarAction(symbol: "square.and.arrow.up", label: share, action: presentShare)
     }
 
@@ -788,7 +833,7 @@ struct JourneyReportPage: View {
         L05RptCTA(vertical: typeSize.isAccessibilitySize || inProgress) {
             if inProgress {
                 L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
-                    if isLive { refreshLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
+                    if isLive { refreshLive() } else { said(CheinCopy(zh: "已是最新结果", en: "Results are up to date")) }
                 }
             } else if isLive {
                 // batch 28: 结算 opens the live journey-settle of this run (its ids only), once the run has ended.
@@ -798,9 +843,16 @@ struct JourneyReportPage: View {
                     }
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: false))
                 }
-                if let url = report?.shareURL {
-                    ShareLink(item: url) {
-                        Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                if report?.shareURL != nil {
+                    Button(action: shareLive) {
+                        HStack(spacing: CheinRadius.xs) {
+                            Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                            if issuing {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(JourneyReportPalette.onInk)
+                            }
+                        }
                     }
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
                 }

@@ -131,8 +131,6 @@ struct L05Back: View {
 struct L05BarAction {
     let symbol: String
     let label: CheinCopy
-    /// A link of the server: the button is the system share of it, and `action` is not used.
-    var share: URL? = nil
     var action: () -> Void = {}
 }
 
@@ -149,13 +147,8 @@ struct L05Screen<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var cheinPushedPage
 
-    @ViewBuilder
     private func barButton(_ item: L05BarAction) -> some View {
-        if let link = item.share {
-            ShareLink(item: link) { barGlyph(item.symbol) }
-        } else {
-            L05HitButton(haptic: .light, action: item.action) { barGlyph(item.symbol) }
-        }
+        L05HitButton(haptic: .light, action: item.action) { barGlyph(item.symbol) }
     }
 
     private func barGlyph(_ symbol: String) -> some View {

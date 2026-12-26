@@ -43,5 +43,27 @@ class StopPhotoTests(unittest.TestCase):
         self.assertIn('tabViewStyle(.page(indexDisplayMode: .never))', page)
 
 
+class ShareTests(unittest.TestCase):
+    def test_the_report_issues_its_link_on_the_tap(self):
+        page = code(REPORT)
+        # One call, from the tap; the bar and the bottom use the same way.
+        self.assertEqual(page.count('journeyReportShareLink('), 1)
+        self.assertIn('await provider.journeyReportShareLink(asked)', body(page, 'private func shareLive() {'))
+        self.assertIn('label: share, action: shareLive)', page)
+        self.assertIn('Button(action: shareLive)', page)
+        self.assertNotIn(' ShareLink(', page)
+        sheet = body(page, 'private var shareSheet: some View {')
+        self.assertIn('L05ShareSheet(name: titleCopy, link: issued)', sheet)
+        self.assertIn('self.issued = nil', sheet)
+
+    def test_the_token_is_the_settles_and_falls_back_to_the_public_link(self):
+        issue = body(code(REPORT_LIVE), 'func journeyReportShareLink(_ report: JourneyReportLive) async -> String? {')
+        self.assertIn('source.issueReferralToken(targetType: type, targetID: target, token: token)', issue)
+        self.assertIn('PlayerJourneyProjection.referralLandingURL($0)', issue)
+        self.assertIn('?? fallback', issue)
+        # Both before the call and after it: the account the report was read for.
+        self.assertEqual(issue.count('report.account == journeyReportAccount'), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
