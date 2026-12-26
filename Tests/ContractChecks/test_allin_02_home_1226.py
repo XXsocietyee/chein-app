@@ -67,7 +67,9 @@ class AllinHome(unittest.TestCase):
         self.assertIn('.task(id: "\\(reloads) \\(account.account?.id ?? 0)") { await load() }', clubs)
         self.assertIn("if person != shownFor || live == nil || L01PullKeep.isFailed(live) { live = .loading }", clubs)
         app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
-        self.assertIn("if directoryAnswer == nil && home.nearby.isEmpty { return .failed(message: \"\") }", app)
+        self.assertIn("let recommendedRead = directoryAnswer != nil || !home.nearby.isEmpty", app)
+        self.assertIn("if value.isEmpty { return recommendedRead ? .empty : .failed(message: \"\") }", app)
+        self.assertIn('} else if shown == "error" || recommendedUnread {', clubs)
 
 
 if __name__ == "__main__":

@@ -214,6 +214,12 @@ struct ClubsPage: View {
 
     // MARK: sections
 
+    /// 推荐 while its directory could not be read (the other tabs were).
+    private var recommendedUnread: Bool {
+        if case .loaded(let value)? = live { return tab == 0 && !value.recommendedRead }
+        return false
+    }
+
     private var merchantPane: Bool {
         live == nil && (shown == "merchant" || shown == "merchant-empty" || shown == "merchant-city")
     }
@@ -286,7 +292,7 @@ struct ClubsPage: View {
             } else if shown == "loading" {
                 L01ClubsSkeleton(kind: .clubCards)
                     .padding(.top, CheinSpace.side)
-            } else if shown == "error" {
+            } else if shown == "error" || recommendedUnread {
                 failed
             } else if shown == "merchant-empty" {
                 L01TabState(
@@ -360,7 +366,10 @@ struct ClubsPage: View {
             title: CheinCopy(zh: "俱乐部加载失败", en: "Couldn't load clubs"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
-        ) { reloads += 1 }
+        ) {
+            live = .loading
+            reloads += 1
+        }
     }
 
     private var empty: some View {

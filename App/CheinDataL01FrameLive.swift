@@ -43,7 +43,7 @@ final class L01FrameLive: L01FrameData {
         // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there. Without
         // those either, 推荐 was not read: a failure, never 还没有俱乐部.
         let directoryAnswer: [ClubRecord]? = await directoryRead
-        if directoryAnswer == nil && home.nearby.isEmpty { return .failed(message: "") }
+        let recommendedRead = directoryAnswer != nil || !home.nearby.isEmpty
         let listed: [ClubRecord] = directoryAnswer ?? []
         let directory: [ClubRecord] = listed.isEmpty ? home.nearby : listed
         var groups: [Int: Int] = [:]
@@ -61,9 +61,11 @@ final class L01FrameLive: L01FrameData {
         let value = L01LiveClubs(
             recommended: directory.map { L01FrameLive.club($0, groups: groups) },
             joined: mine.map { L01FrameLive.club($0, groups: groups) },
-            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) }
+            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) },
+            recommendedRead: recommendedRead
         )
-        return value.isEmpty ? .empty : .loaded(value)
+        if value.isEmpty { return recommendedRead ? .empty : .failed(message: "") }
+        return .loaded(value)
     }
 
     private static func club(_ record: ClubRecord, groups: [Int: Int]) -> L01LiveClub {

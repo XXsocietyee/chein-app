@@ -37,8 +37,11 @@ public struct L01LiveClubs: Sendable, Equatable {
     public let recommended: [L01LiveClub]
     public let joined: [L01LiveClub]
     public let nearby: [L01LiveClub]
+    /// False when 推荐 could not be read: the player's own clubs still show, and 推荐 offers 重试.
+    public let recommendedRead: Bool
 
-    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub]) {
+    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub], recommendedRead: Bool = true) {
+        self.recommendedRead = recommendedRead
         self.recommended = recommended
         self.joined = joined
         self.nearby = nearby
