@@ -207,5 +207,52 @@ class OwnersReview(unittest.TestCase):
         self.assertLess(row.index(".resizable()"), row.index("PrivacyYourDataStyle.symbol, height: PrivacyYourDataStyle.symbol"))
 
 
+class OwnPhotoPreviews(unittest.TestCase):
+    """Owner decision 12-26: small previews of the person's own photos, inside narrow limits."""
+
+    def setUp(self):
+        self.leases = (ROOT / "App/ReleasePlayerReadLeases.swift").read_text(encoding="utf-8")
+        self.selection = (ROOT / "App/OwnMediaImagePreviewSourceSelection.swift").read_text(encoding="utf-8")
+        self.session = (ROOT / "App/AppSession+OwnMediaPreviews.swift").read_text(encoding="utf-8")
+        self.live = (ROOT / "App/CheinDataL15SettingsLive.swift").read_text(encoding="utf-8")
+
+    def test_only_a_listed_photo_of_this_account_gets_an_approval(self):
+        issue = func_body(self.leases, "func ownMediaImagePreview(")
+        for rule in ("ownAccount(context)", "asset.mediaType == .image", "listed.key == key(context)", "listed.seen[asset.id]"):
+            self.assertIn(rule, issue)
+        self.assertIn("static let ownMediaPreviewLife: TimeInterval = 300", self.leases)
+        self.assertIn("productionGatesEnabled == true", func_body(self.selection, "func issueOwnMediaImagePreview("))
+
+    def test_status_and_retry_stay_closed(self):
+        self.assertIn("allowsStatus: false", func_body(self.leases, "func ownMediaList("))
+        self.assertNotIn("allowsStatus: true", self.leases)
+
+    def test_the_hosts_are_the_existing_list(self):
+        issue = func_body(self.leases, "func ownMediaImagePreview(")
+        self.assertIn('forInfoDictionaryKey: "CYStampImageOrigins"', issue)
+        self.assertNotIn("https://", issue)
+
+    def test_sign_out_and_account_change_drop_everything(self):
+        self.assertIn("mediaWatch = session.$account", self.live)
+        drop = func_body(self.live, "private func dropMediaPictures()")
+        self.assertIn("dropOwnMediaImagePreviews()", drop)
+        self.assertIn("L15SettingsMediaPicture.dropped", drop)
+        self.assertIn("revokeAll()", func_body(self.selection, "func dropOwnMediaImagePreviews()"))
+
+    def test_nothing_is_stored_or_logged(self):
+        view = read("PrivacyMediaPicture.swift")
+        for text in (func_body(self.session, "func ownMediaThumbnail("), self.selection, view):
+            for word in ("write(", "FileManager", "UserDefaults", "URLCache", "print(", "Logger", "os_log"):
+                self.assertNotIn(word, text)
+
+    def test_a_row_asks_when_it_is_on_screen_and_says_nothing_when_it_fails(self):
+        view = read("PrivacyMediaPicture.swift")
+        self.assertIn(".task(id: id) { await follow() }", view)
+        self.assertIn("sleep(until: next.until)", view)
+        self.assertNotIn("hub.say", view)
+        page = read("PrivacyScreen.swift")
+        self.assertLess(page.index("LazyVStack(spacing: 0) {"), page.index("ForEach(media) { item in"))
+
+
 if __name__ == "__main__":
     unittest.main()

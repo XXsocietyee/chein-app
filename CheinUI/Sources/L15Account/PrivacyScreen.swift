@@ -416,15 +416,18 @@ struct PrivacyScreen: View {
             } else if !media.isEmpty {
                 // QA-477: the card comes with its rows. An empty card has no width, so it grew sideways and cut every status.
                 AccountGroup(rise: 2) {
-                    ForEach(media) { item in
-                        if item.id != media.first?.id {
-                            // `.member-media + .member-media::before`: a hairline from the row's own margin.
-                            Rectangle().fill(CheinPaper.line).frame(height: AccountMetrics.rule / 2)
-                                .padding(.leading, CheinSpace.side)
-                                .accessibilityHidden(true)
+                    // Lazy: a row asks for its picture when it comes on screen, not all of them at once.
+                    LazyVStack(spacing: 0) {
+                        ForEach(media) { item in
+                            if item.id != media.first?.id {
+                                // `.member-media + .member-media::before`: a hairline from the row's own margin.
+                                Rectangle().fill(CheinPaper.line).frame(height: AccountMetrics.rule / 2)
+                                    .padding(.leading, CheinSpace.side)
+                                    .accessibilityHidden(true)
+                            }
+                            mediaRow(item)
+                                .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
-                        mediaRow(item)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
                 if liveMedia == nil ? !hub.mediaMore : liveCursor != nil {
@@ -662,6 +665,8 @@ struct PrivacyScreen: View {
             Group {
                 if let picture = item.picture {
                     PrivacyPhoto(id: picture)
+                } else if item.live, item.symbol == PrivacyMediaPicture.symbol {
+                    PrivacyMediaPicture(id: item.id)
                 } else {
                     // The row text names the type (3D 模型 / 照片 / 音频).
                     Image(systemName: item.symbol)
@@ -952,7 +957,7 @@ extension MediaItem {
         let kind: CheinCopy
         let symbol: String
         switch row.kind {
-        case .image: kind = C("图片", "Image"); symbol = "photo"
+        case .image: kind = C("图片", "Image"); symbol = PrivacyMediaPicture.symbol
         case .audio: kind = C("音频", "Audio"); symbol = "waveform"
         case .model: kind = C("3D 模型", "3D model"); symbol = "cube"
         case .other: kind = C("媒体", "Media"); symbol = "doc"
