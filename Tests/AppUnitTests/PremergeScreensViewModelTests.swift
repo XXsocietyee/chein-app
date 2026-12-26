@@ -391,4 +391,25 @@ final class PremergeScreensViewModelTests: XCTestCase {
         await model.loadPreview()
         XCTAssertEqual(model.phase, .networkError)
     }
+
+    /// u3 allin2 signupsheet: an earlier cancel still on its way (`.busy`, nothing sent) has its own line, not
+    /// the generic failure; a refusal with English or exception text never shows it.
+    func testActivityHostCancelModelSaysBusyAndFiltersTheRefusal() async {
+        let access = StubHostCancelAccess()
+        let model = ActivityHostCancelModel(activityID: 101, access: access)
+        await model.loadPreview()
+        model.reason = "天气原因延期改期"
+        access.cancelHandler = { _, _ in throw ActivityHostCancelFailure.busy }
+        let busyOK = await model.submit()
+        XCTAssertFalse(busyOK)
+        let busyLine: String = PlayCloseCopy.text("上一次取消还在处理，请稍候", "An earlier cancel is still on its way. Please wait", .current)
+        XCTAssertEqual(model.submitError, busyLine)
+        XCTAssertNotEqual(model.submitError, appLocalized("i18nR3.cancelFailed", locale: .current))
+        XCTAssertFalse(model.busy)
+
+        access.cancelHandler = { _, _ in .rejected("java.lang.IllegalStateException") }
+        let rejectedOK = await model.submit()
+        XCTAssertFalse(rejectedOK)
+        XCTAssertEqual(model.submitError, appLocalized("i18nR3.cancelFailed", locale: .current))
+    }
 }

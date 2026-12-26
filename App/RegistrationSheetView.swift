@@ -852,6 +852,12 @@ struct RegistrationSheetView: View {
     /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
     /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
     /// translates. Nil: the caller's own line.
+    /// The kept waitlist refusal (`RegistrationUIFlow.waitlistRefusal`, already a short Chinese sentence): as is on
+    /// the Chinese page, our own line on the English page. Nil without a refusal.
+    static func waitlistRefusalLine(_ refusal: String?, _ copy: CoreLoopCopy) -> String? {
+        guard let sentence = L11ServerSentence.usable(refusal) else { return nil }
+        return copy.isChinese ? sentence : "The waitlist didn’t accept this. Try again later."
+    }
     static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {
         guard let sentence = L11ServerSentence.usable(message) else { return nil }
         let shown = copy.tr(sentence)
@@ -1503,6 +1509,13 @@ struct RegistrationSheetView: View {
                 } else {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
+                    if let refusal = Self.waitlistRefusalLine(flow.waitlistRefusal, CoreLoopCopy(locale: locale)) {
+                        // #1325: the server refused the join or the cancel (nothing changed); its short Chinese
+                        // sentence above the state that the read after it shows.
+                        L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
+                            .accessibilityIdentifier("registration.waitlist.refusal")
+                            .registrationKitRow()
+                    }
                     if let status = flow.waitlistStatus {
                         // ui-3 (approved `waitlist`): the state and its one line in one row (icon, title, line),
                         // the actions under it.

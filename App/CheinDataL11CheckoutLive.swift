@@ -102,6 +102,8 @@ final class L11CheckoutLive: L11CheckoutData {
             case .cancelled(let message): return .done(message)
             case .rejected(let message): return .refused(message)
             }
+        } catch ActivityHostCancelFailure.busy {
+            return .busy
         } catch { return .failed }
     }
 
@@ -307,10 +309,7 @@ final class L11CheckoutLive: L11CheckoutData {
         else if event.paused { stage = .paused }
         else if event.status == 1 { stage = .upcoming }
         else { stage = .open }
-        let notice: String?
-        if stage == .paused { notice = nonempty(event.pausedReason) }
-        else if event.recruitmentBlocked == true { notice = nonempty(event.recruitmentBlockedReason) }
-        else { notice = nil }
+        let notice: String? = officialNotice(event, paused: stage == .paused, locale: locale)
         return L11LiveOfficialEvent(
             id: String(event.id),
             title: event.title.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -333,6 +332,19 @@ final class L11CheckoutLive: L11CheckoutData {
     }
 
     // MARK: Text
+
+    /// The status note of an official event. Paused: the server's reason on the Chinese page when it is a short
+    /// Chinese sentence, else MP official-detail/index.wxml:122's 等待运营处理后恢复; the English page has our own
+    /// line. A blocked recruitment: only the server's short Chinese sentence on the Chinese page, nothing on English.
+    static func officialNotice(_ event: OfficialEvent, paused: Bool, locale: Locale) -> String? {
+        let chinese: Bool = locale.language.languageCode?.identifier == "zh"
+        if paused {
+            guard chinese else { return "This event is paused for now." }
+            return L11ServerSentence.usable(event.pausedReason) ?? "活动暂时暂停，等待运营处理后恢复"
+        }
+        guard event.recruitmentBlocked == true, chinese else { return nil }
+        return L11ServerSentence.usable(event.recruitmentBlockedReason)
+    }
 
     static func nonempty(_ value: String?) -> String? {
         guard let value else { return nil }
