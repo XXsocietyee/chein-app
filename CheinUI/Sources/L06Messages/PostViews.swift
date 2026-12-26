@@ -266,7 +266,7 @@ struct PostDetailView: View {
                     topicRow
                     sortRow
                     replyList
-                    Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    Color.clear.frame(height: replyBarClearance)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -553,6 +553,16 @@ struct PostDetailView: View {
     private var targetReply: ThreadReply? {
         guard let replyTarget else { return nil }
         return replies.first { $0.id == replyTarget }
+    }
+
+    /// Room under the last reply for the floating reply bar (regular sizes; at accessibility sizes the bar is a safe-area
+    /// inset). The bar grows by its 回复 … row while a reply is targeted and by its lift while typing, so the room grows
+    /// with it and the last reply can still scroll clear of the bar.
+    private var replyBarClearance: CGFloat {
+        var room: CGFloat = CheinSpace.rowHeight + CheinSpace.sectionTop
+        if targetReply != nil, !liveGuest { room += CheinHit.minimum + CheinRadius.xs }
+        if writing { room += 12 }
+        return room
     }
 
     /// post.js signed-out: a live guest gets 登录后参与评论 instead of the reply field.
