@@ -1629,7 +1629,8 @@ struct L17TopicDetail: View {
                                        onSignIn: { session.go(CheinLink.to("login")) },
                                        onReport: { review in liveReviews.reportingID = review.commentID; session.present(.menu(L17ReviewRules.reportMenu(review))) })
             }
-            buyNote
+            // The departure notes are sample words (walk length, gifts, ticket kinds): a live theme has none to show.
+            if !liveMode { buyNote }
             if reportOpen {
                 Button(action: { session.present(.menu(reportMenu(page: true))) }) {
                     Text(L17Copy("举报", "Report").text(lang))
@@ -4321,7 +4322,7 @@ enum L17TopicLineupRules {
     static func refusal(_ server: String?, ours: CheinCopy) -> CheinCopy {
         let text: String = (server ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let chinese: Bool = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
-        guard chinese, text.count <= 40 else { return ours }
+        guard chinese, text.count <= 80 else { return ours }
         return CheinCopy(zh: text, en: ours.en)
     }
 

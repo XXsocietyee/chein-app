@@ -42,6 +42,7 @@ struct L09DirRunSection: View {
 
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var blocked: Bool { busy || locked || consoleLocked }
 
@@ -55,7 +56,7 @@ struct L09DirRunSection: View {
                     L09DirSection(title: CheinCopy(zh: "场次控制", en: "Run control"))
                     OfficeInlineError(title: CheinCopy(zh: "场次控制读取失败", en: "Couldn't load run control"),
                                       actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: reading,
-                                      action: { Task { @MainActor in await load() } })
+                                      action: { Task { @MainActor in _ = await load() } })
                 }
             case .unavailable?:
                 EmptyView()
@@ -63,7 +64,7 @@ struct L09DirRunSection: View {
                 if !desk.isEmpty { section(desk) }
             }
         }
-        .task(id: activityID) { await load() }
+        .task(id: activityID) { _ = await load() }
         .clubSheet(item: $sheet, kind: { (_: Sheet) -> CheinPresentationKind in .tall }) { (item: Sheet) in
             form(item)
         }
@@ -72,13 +73,16 @@ struct L09DirRunSection: View {
 
     // MARK: Reads and writes
 
-    private func load() async {
-        guard !reading else { return }
+    /// Nil when a read was already under way.
+    @discardableResult
+    private func load() async -> L09DirRunRead? {
+        guard !reading else { return nil }
         reading = true
         let next: L09DirRunRead = await ops.l09RunRead(activityID: activityID)
         reading = false
         withAnimation(CheinMotion.push) { read = next }
         if case .ready = next { locked = false }
+        return next
     }
 
     private func send(_ item: Sheet) {
@@ -99,19 +103,25 @@ struct L09DirRunSection: View {
                 formLine = L09DirRunPlan.invalidLine(invalid)
                 return
             }
-            if L09DirRunPlan.locks(outcome) { locked = true }
+            let lost: Bool = L09DirRunPlan.locks(outcome)
+            if lost { locked = true }
             let line: (CheinCopy, CheinHaptic)? = L09DirRunPlan.report(outcome, fallback: item == .fallback)
-            if L09DirRunPlan.closesForm(outcome) || L09DirRunPlan.locks(outcome) {
+            if L09DirRunPlan.closesForm(outcome) || lost {
                 sheet = nil
                 draft = [:]
                 fallbackReason = ""
-                if let line { office.report(line.0, line.1) }
+                // A lost answer is said once the read below came back.
+                if let line, !lost { office.report(line.0, line.1) }
             } else {
                 // The form stays open with what was entered; its line says why.
                 formLine = line?.0
             }
             await onAnswered()
-            await load()
+            let next: L09DirRunRead? = await load()
+            if lost {
+                let after: (CheinCopy, CheinHaptic) = L09DirRunPlan.reread(next)
+                office.report(after.0, after.1)
+            }
         }
     }
 
@@ -137,10 +147,14 @@ struct L09DirRunSection: View {
                     .padding(.bottom, CheinRadius.s)
             }
             if locked {
-                HStack(spacing: CheinSpace.side) {
+                // At accessibility sizes the reload goes under the line.
+                let layout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+                layout {
                     OfficeText(copy: CheinCopy(zh: "结果未确认", en: "Outcome unknown"), style: .subhead, weight: .semibold)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(CheinCopy(zh: "重新读取", en: "Reload").text(lang)) { Task { @MainActor in await load() } }
+                    Button(CheinCopy(zh: "重新读取", en: "Reload").text(lang)) { Task { @MainActor in _ = await load() } }
                         .buttonStyle(CheinButtonStyle(.secondary))
                         .frame(minHeight: CheinHit.minimum)
                         .disabled(reading)

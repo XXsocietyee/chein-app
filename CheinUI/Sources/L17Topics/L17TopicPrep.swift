@@ -54,8 +54,20 @@ enum L17PrepRules {
         }
     }
 
+    /// The window to show: custom hours whose start or end is missing (`–`, `18:00–`, `–22:00`) show as none.
+    static func shown(_ window: L17LivePrep.Window?) -> L17LivePrep.Window? {
+        guard case .hours(let text) = window else { return window }
+        let trimmed: String = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return nil }
+        let dashes: Set<Character> = ["–", "—", "-", "~", "～"]
+        let parts: [Substring] = trimmed.split(omittingEmptySubsequences: false) { (c: Character) -> Bool in dashes.contains(c) }
+        if parts.count < 2 { return window }
+        let filled: Bool = parts.allSatisfy { (part: Substring) -> Bool in !part.trimmingCharacters(in: .whitespaces).isEmpty }
+        return filled ? window : nil
+    }
+
     static func hoursLine(_ prep: L17LivePrep) -> CheinCopy? {
-        guard let window = prep.window else { return nil }
+        guard let window = shown(prep.window) else { return nil }
         let hours: CheinCopy = hours(window)
         return prep.closed ? L17Copy("\(hours.zh) · 当前未开放", "\(hours.en) · not open now") : hours
     }
@@ -68,7 +80,7 @@ enum L17PrepRules {
     }
 
     static func closedLine(_ prep: L17LivePrep) -> CheinCopy {
-        guard let window = prep.window else { return L17Copy("当前未开放", "Not open now") }
+        guard let window = shown(prep.window) else { return L17Copy("当前未开放", "Not open now") }
         let hours: CheinCopy = hours(window)
         return L17Copy("\(hours.zh) 开放", "Open: \(hours.en)")
     }
