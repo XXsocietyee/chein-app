@@ -441,6 +441,14 @@ import UIKit
         let model = ComplianceViewModel(coordinator, isDeregistration: true)
         // st-wechat-reconfirm: WECHAT_APP is offered only when WeChat is installed and the SDK is configured.
         model.proofMethods = AccountDeleteProofMethod.thisPhone(weChatAppReady: session.accountDeleteWeChatReconfirm.isAvailable)
+        // deletion-1226: the page's own sender, on the app's transport (the same route gates).
+        model.contractSender = ComplianceViewModel.ContractSender(
+            baseURL: { [weak session] in session?.regionalConfiguration?.apiConfiguration?.baseURL },
+            token: { [weak session] in session?.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil } },
+            send: { [weak session] request in
+                guard let transport = session?.runtimeHTTPTransport else { throw APIError.invalidRequest }
+                return try await transport.send(request)
+            })
         deregisterModel = model
         guard let intent = model.cancellationIntent() else {
             coordinator.noteSignedOut()
@@ -588,6 +596,10 @@ import UIKit
         if step == .unknown { return await deregisterLookup() }
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
+        }
+        // Nothing was submitted (the agreement was not recorded, or the request never went out): say so.
+        if [ComplianceStep.notice, .verify, .review].contains(step) {
+            return .failed(message: text("fixr3.deregister.applyFailed"))
         }
         return stage(coordinator)
     }
