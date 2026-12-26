@@ -436,7 +436,7 @@ struct ComplaintPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在提交投诉", en: "Submitting complaint").text(lang)))
             } else {
-                CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready) {
+                CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready && !livePending) {
                     didFinish = false
                     phase = "submitting"
                 }
