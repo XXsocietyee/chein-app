@@ -119,5 +119,19 @@ class ObjectCardPages(unittest.TestCase):
         self.assertIn("while coordinator.phase == .ready, coordinator.hasMore, pages < Self.goalPages", source("App/CheinDataL04PassportLive.swift"))
 
 
+class ExportPreparation(unittest.TestCase):
+    def test_the_server_export_is_prepared_only_without_a_passport_file(self) -> None:
+        live = source("App/CheinDataL04PassportLive.swift")
+        prepare = between(live, "func l04PrepareExport(", "private enum PassportWalks {")
+        self.assertEqual(prepare.count("coordinator.prepare("), 1)
+        self.assertLess(prepare.index("passportExport = file"), prepare.index("RoamExportCoordinator(tools: tools)"))
+        self.assertLess(prepare.index("await passportWalks("), prepare.index("await coordinator.prepare("))
+
+    def test_a_long_history_is_read_back_to_the_start_of_the_range(self) -> None:
+        walks = between(source("App/CheinDataL04PassportLive.swift"), "private func passportWalks(", "private static func exportDay(")
+        self.assertIn("runs.allSatisfy({ Self.exportDay($0) >= start })", walks)
+        self.assertIn("return .cut(message: message)", walks)
+
+
 if __name__ == "__main__":
     unittest.main()
