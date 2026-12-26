@@ -46,6 +46,8 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case contact
     /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
     case xmasCard
+    /// 到点提醒: a switch in the list, no page.
+    case reminder
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { [.run, .journal, .entryCode].contains(self) }
