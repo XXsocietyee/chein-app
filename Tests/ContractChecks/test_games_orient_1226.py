@@ -22,8 +22,9 @@ class OrientPageStandard(unittest.TestCase):
         self.assertIn('fix = next\n            watchSignal()', observer)
         self.assertIn('.seconds(PlayLocationFreshness.staleAfter + 1)', observer)
         punch = read('PunchSheet')
-        self.assertIn('if !location.isHeld { return "nativeR2.city.lock.locationOffNoCode" }', punch)
-        self.assertIn('location.signalLost ? "nativeR2.city.lock.noSignal"', punch)
+        self.assertIn('if access == .denied || (!held && (access != .granted || revoked)) {', punch)
+        self.assertIn('scans ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode"', punch)
+        self.assertIn('signalLost ? "nativeR2.city.lock.noSignal"', punch)
         self.assertIn('location.signalLost ? Text("nativeR2.city.lock.noSignal")', read('RunView'))
 
     def test_stop_sheet_has_no_dead_end(self):
@@ -38,6 +39,7 @@ class OrientPageStandard(unittest.TestCase):
             source = read(name)
             self.assertNotIn('"#\\(', source)
             self.assertNotIn('snapshot.lockReason(node),', source)
+        self.assertIn('isChinese(locale) ? sentence(fromServer) : nil', read('PunchSheet'))
         self.assertIn('CityOrientationServerLine.rejection(rejection, locale: locale)', read('PunchSheet'))
 
     def test_largest_text_is_not_cut(self):
@@ -67,6 +69,10 @@ class OrientPageStandard(unittest.TestCase):
         self.assertLess(lobby.index('!model.coordinator.hasCurrentTeamsRead || myTeam != nil'),
                         lobby.index('"nativeR2.city.lobby.noTeam"'))
         self.assertIn('ContentUnavailableView.search(text: query)', lobby)
+        refused = lobby.split('} else if refused {', 1)[1].split('} else if', 1)[0]
+        self.assertIn('"g8jj.team.refused", tableName: G8JJ.table', refused)
+        self.assertNotIn('etry', refused)
+        self.assertLess(lobby.index('} else if refused {'), lobby.index('"nativeR2.city.lobby.failed"'))
 
     def test_result_page_retry_and_medal_share(self):
         finish = read('FinishSummaryView')

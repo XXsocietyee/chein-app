@@ -154,7 +154,9 @@ struct RouteActionPageReadRequest {
         .onChange(of: cameraRead) { _, _ in resetCamera() }
         .task(id: actionReadToken) {
             appearActionRead()
+            #if DEBUG
             await readThisAction()
+            #endif
         }
         .onAppear { cameraGate.appear(); appearActionRead() }
         .onDisappear { cameraGate.disappear(); cameraPreview = nil; cameraIssue = nil }
@@ -173,7 +175,9 @@ struct RouteActionPageReadRequest {
         Task {
             await model.load()
             appearActionRead()
+            #if DEBUG
             await readThisAction()
+            #endif
         }
     }
     /// Appearance records the route page only. It does not read and does not write.
@@ -181,6 +185,7 @@ struct RouteActionPageReadRequest {
         actionReadAppeared = true
     }
     /// Sends GET /api/play/route-action on the held https host.
+    /// Called in development builds only, as is the row that shows it: a player's build sends nothing here.
     /// A missing configuration, a non-https URL, a blank token, or account id 0
     /// closes only this read and does not invent a domain.
     /// An unknown approval refuses the send. A response whose session id, member id,

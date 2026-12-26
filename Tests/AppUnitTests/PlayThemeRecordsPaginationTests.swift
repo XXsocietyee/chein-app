@@ -62,6 +62,26 @@ import XCTest
         XCTAssertFalse(PlayThemeRecordsPagination.isOffered(model))
     }
 
+    func testAFailedPullKeepsTheRowsAndAReadOneTakesTheirPlace() async {
+        let reader = PaginationReader(pages: [.success(firstPage()), .failure(PlayExperienceError.unknownResult),
+            .failure(PlayExperienceError.rejected(403, nil)), .success([.object(["sessionId": .integer(120)])])])
+        let model = PlayThemeRecordsCoordinator(topicID: 71, reader: reader)
+        await model.open()
+        let shown = model.rows
+        await model.refresh()
+        XCTAssertEqual(model.rows, shown)
+        XCTAssertEqual(model.issue, .refreshFailed)
+        XCTAssertFalse(model.busy)
+        await model.refresh()
+        XCTAssertEqual(model.rows, shown)
+        XCTAssertEqual(model.issue, .refused, "A refusal is an answer, not a failed pull")
+        await model.refresh()
+        XCTAssertEqual(model.rows.map(\.sessionID), [120])
+        XCTAssertNil(model.issue)
+        XCTAssertFalse(model.hasMore)
+        XCTAssertEqual(reader.cursors, [nil, nil, nil, nil])
+    }
+
     func testClosingRefusedCardDoesNotReofferRetainedHistoryCursor() async {
         let reader = PaginationReader(pages: [.success(firstPage())])
         let model = PlayThemeRecordsCoordinator(topicID: 71, reader: reader)
@@ -123,16 +143,46 @@ import XCTest
 
     func testTaskButtonOnlyWhereThePageCanFinishTheAction() {
         let cost = PlayThemeCostOptionRow(index: 0, label: "A", amountText: "1", affordable: true, shortfallText: "")
-        XCTAssertTrue(PlayThemeBackpackView.runsHere(row(operation: "QUEST_START")))
-        XCTAssertTrue(PlayThemeBackpackView.runsHere(row(operation: "QUEST_RESOLVE", costs: [cost], frozen: 0)))
-        XCTAssertFalse(PlayThemeBackpackView.runsHere(row(operation: "QUEST_START", costs: [cost])))
-        XCTAssertFalse(PlayThemeBackpackView.runsHere(row(operation: "OPEN_QUEST")))
-        XCTAssertFalse(PlayThemeBackpackView.runsHere(row(operation: "OPEN_OPERATION")))
+        XCTAssertTrue(PlayThemeBackpackView.runsHere(row(operation: "QUEST_START"), opensStops: false))
+        XCTAssertTrue(PlayThemeBackpackView.runsHere(row(operation: "QUEST_RESOLVE", costs: [cost], frozen: 0), opensStops: false))
+        XCTAssertTrue(PlayThemeBackpackView.runsHere(row(operation: "QUEST_START", costs: [cost]), opensStops: false))
+        XCTAssertFalse(PlayThemeBackpackView.runsHere(row(operation: "OPEN_QUEST"), opensStops: false))
+        XCTAssertFalse(PlayThemeBackpackView.runsHere(row(operation: "OPEN_OPERATION"), opensStops: false))
     }
 
     func testTeamBagIsReadAgainOnlyAfterAnAnswer() {
         for kind in [PlayTeamCommandDisplayKind.applied, .failed, .business] { XCTAssertTrue(PlayTeamBackpackView.rereads(after: kind)) }
         for kind in [PlayTeamCommandDisplayKind.blank, .unknown, .refused] { XCTAssertFalse(PlayTeamBackpackView.rereads(after: kind)) }
+    }
+
+    private func teamSnapshot() throws -> PlayTeamBackpackSnapshot {
+        let raw = #"{"activityId":5,"sessionId":61,"revision":7,"status":"RUNNING","availableActions":[],"player":{"playMode":"ROUTE","scope":"TEAM","teamId":3,"authorityEpoch":2,"used":1,"capacity":6,"contents":[]}}"#
+        return try XCTUnwrap(PlayTeamBackpackSnapshot(projection: try JSONDecoder().decode(PlayWireValue.self, from: Data(raw.utf8)), activityID: 5))
+    }
+
+    func testAFailedTeamReadKeepsTheBagOfTheSameRunAndPlayer() throws {
+        let bag = try teamSnapshot(), page = PlayTeamBackpackPage()
+        XCTAssertEqual(page.take(.loaded(bag), activityID: 5, ownerID: 1), bag)
+        XCTAssertNil(page.take(.failed(nil), activityID: 5, ownerID: 1), "An older bag is not what this read brought")
+        XCTAssertTrue(page.active)
+        XCTAssertTrue(page.refreshFailed)
+        XCTAssertEqual(page.take(.loaded(bag), activityID: 5, ownerID: 1), bag)
+        XCTAssertFalse(page.refreshFailed)
+        page.take(.failed(nil), activityID: 5, ownerID: 2)
+        XCTAssertFalse(page.active, "Another player's bag is not kept")
+        page.take(.loaded(bag), activityID: 5, ownerID: 1)
+        page.take(.failed(nil), activityID: 6, ownerID: 1)
+        XCTAssertEqual(page.read, .failed(nil))
+    }
+
+    func testARefusedTasksReadKeepsItsReason() async throws {
+        let base = try APIConfiguration(baseURL: try XCTUnwrap(URL(string: "https://example.test")))
+        let refused = try PlayRuntimeClient(configuration: base, transport: FixedAnswerTransport(body: #"{"code":500,"msg":"本局已结束"}"#), token: "synthetic-token")
+        let refusal = await PlayThemeTasksRead.read(client: refused, topicID: 71, activityID: nil)
+        XCTAssertEqual(refusal, .failed("本局已结束"))
+        let lost = try PlayRuntimeClient(configuration: base, transport: LostAnswerTransport(), token: "synthetic-token")
+        let loss = await PlayThemeTasksRead.read(client: lost, topicID: 71, activityID: nil)
+        XCTAssertEqual(loss, .failed(nil))
     }
 
     func testServerReasonIsShownInChineseOnlyAndNeverAsACode() {
@@ -206,6 +256,12 @@ import XCTest
         for phase in ["idle", "ready", "reviewing", "failed"] { XCTAssertTrue(PlayReadPhaseRow.isSilent(phase)) }
         for phase in ["submitting", "unknown", "stale", "completed"] { XCTAssertFalse(PlayReadPhaseRow.isSilent(phase)) }
     }
+}
+
+@MainActor private final class FixedAnswerTransport: HTTPTransport {
+    let body: String
+    init(body: String) { self.body = body }
+    func send(_ request: URLRequest) async throws -> (Data, Int) { (Data(body.utf8), 200) }
 }
 
 /// Records each body and never answers, so the command stays unconfirmed.

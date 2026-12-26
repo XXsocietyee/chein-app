@@ -25,6 +25,11 @@ import SwiftUI
     var body: some View {
         List {
             if let title { Text(verbatim: title).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            // Above the rows, where the pull was made.
+            if model.issue == .refreshFailed, model.cardSessionID == nil, signIn == nil {
+                CYInlineError(text: Text(issueMessage(.refreshFailed)), retryTitle: "play.retry",
+                              retryIdentifier: "playx.themeRecords.refreshRetry") { Task { await model.refresh() } }
+            }
             ForEach(model.rows) { row in
                 Button { Task { await model.openCard(sessionID: row.sessionID) } } label: { rowLabel(row) }
                     .disabled(!row.hasCard && !row.isTeam)
@@ -47,7 +52,7 @@ import SwiftUI
             }
             if model.cardSessionID == nil, let signIn {
                 signedOutState(signIn)
-            } else if model.cardSessionID == nil, let issue = model.issue {
+            } else if model.cardSessionID == nil, let issue = model.issue, issue != .refreshFailed {
                 // A retryable history read keeps the loaded rows and carries its own retry (and the offline line).
                 // 401 / 403 / code 2 is not offered one.
                 if issue == .historyFailed, PlayThemeRecordsPagination.isOffered(model) {
@@ -67,7 +72,7 @@ import SwiftUI
         // Signing in brings a new model for the new account: its rows are read too.
         .task(id: ObjectIdentifier(model)) { if model.rows.isEmpty { await model.open() } }
         // The rows are kept for the whole play page, so a run that ended since then needs a way to show.
-        .refreshable { await model.open() }
+        .refreshable { await model.refresh() }
         .onDisappear { model.close() }
         .cySheet(isPresented: Binding(get: { model.cardSessionID != nil }, set: { if !$0 { model.closeCard() } }), onDismiss: { openSignInAfterCard() }) { Group {
             NavigationStack { cardContent.toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -143,6 +148,7 @@ import SwiftUI
         case .teamCardMissing: "playx.themeRecords.teamCardMissing"
         case .cardFailed: "playx.themeRecords.cardFailed"
         case .refused where model.cardSessionID != nil: "playx.themeRecords.cardFailed"
+        case .refreshFailed: "play.refreshFailed"
         case .historyFailed, .refused: "playx.themeRecords.historyFailed"
         }
     }

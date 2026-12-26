@@ -37,7 +37,18 @@ class PlayItemsTests(unittest.TestCase):
 
     def test_tasks_tab_can_be_read_again(self):
         self.assertIn('retryIdentifier: "playx.backpack.game.retry"', BAG)
-        self.assertIn('if !Task.isCancelled { liveTasks = .failed }', BAG)
+        sync = BAG.split('private func syncLiveGameplay() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('let client = gap.client() else { liveTasks = .unavailable; return }', sync)
+        self.assertIn('liveTasks = .failed(message)', sync)
+        unavailable = BAG.split('case .unavailable:\n            CYEmptyStateView(systemImage: "checklist"', 1)[1].split('case .failed', 1)[0]
+        self.assertNotIn('etry', unavailable)
+
+    def test_a_failed_pull_keeps_what_is_shown(self):
+        self.assertIn('.refreshable { await model.refresh() }', RECORDS)
+        self.assertIn('case .refreshFailed: "play.refreshFailed"', RECORDS)
+        self.assertEqual(TEAM.count('"play.refreshFailed"'), 3)
+        self.assertIn('reload: { await page.reread(runtimeGap) }', TEAM)
+        self.assertEqual(value('play.refreshFailed', 'zh-Hans'), '刷新失败，请重试')
 
     def test_help_list_can_be_read_again_and_closed(self):
         self.assertIn('.accessibilityIdentifier("playTeam.help.retry")', TEAM)

@@ -62,6 +62,8 @@ import SwiftUI
         XCTAssertEqual(state(.loading, bag: true), .settled)
         XCTAssertEqual(state(.ready, bag: true), .settled)
         XCTAssertEqual(state(nil), .settled)
+        XCTAssertEqual(PlayClueDrawer.failureTitle(hasBackpack: true), "play.refreshFailed")
+        XCTAssertEqual(PlayClueDrawer.failureTitle(hasBackpack: false), "mp.common.loadFailed")
     }
     func testRoleCodeIsNeverShown() {
         XCTAssertEqual(PlayPlayerRoleName.display("NAVIGATOR", locale: en), "Navigator")
@@ -95,6 +97,10 @@ import SwiftUI
         let lost = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.passRequired, message: "通行证已过期", selfPlay: true))
         XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: true), "通行证已过期")
         XCTAssertEqual(PlayBusinessRefusalView.line(lost, chinese: false), "Your self-play pass is no longer valid")
+        for unsafe in ["PASS_REQUIRED", "java.lang.Exception: 通行证"] {
+            let coded = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.passRequired, message: unsafe, selfPlay: true))
+            XCTAssertEqual(PlayBusinessRefusalView.line(coded, chinese: true), "当前自玩资格已失效")
+        }
         let ended = try XCTUnwrap(PlayBusinessRefusal.state(errorCode: PlayBusinessRefusal.sessionEnded, message: nil, selfPlay: false))
         XCTAssertEqual(PlayBusinessRefusalView.line(ended, chinese: false), "This run has ended")
     }

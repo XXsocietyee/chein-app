@@ -30,6 +30,17 @@ class PlayTools1226(unittest.TestCase):
         for part in ['play.clues.loading', 'play.clues.failed', 'play.clues.retry', 'play.clues.done',
                      'if readState == .settled && clues.isEmpty && evidence.isEmpty']:
             self.assertIn(part, drawer)
+        toolbar = drawer.split('.toolbar {', 1)[1]
+        close = toolbar.split('if !pushed {', 1)[1].split('if let openBackpack {', 1)[0]
+        self.assertIn('ToolbarItem(placement: .cancellationAction) {', close)
+        self.assertIn('Button("action.close") { dismiss() }', close)
+        self.assertEqual(drawer.count('dismiss()'), 1)
+        self.assertIn('ToolbarItem(placement: .topBarTrailing) {', toolbar)
+        self.assertIn('.task { await read() }', drawer)
+
+    def test_refusal_tip_goes_through_the_safe_text_filter(self):
+        self.assertIn('PlayerSafeMessage.display(refusal.tip)', self.advanced)
+        self.assertNotIn('return refusal.tip', self.advanced)
 
     def test_dock_falls_back_to_symbols_and_ritual_scrolls(self):
         self.assertIn('if titled { Label(title, systemImage: symbol).labelStyle(.titleAndIcon) }', self.tools)

@@ -69,7 +69,7 @@ import SwiftUI
                         .accessibilityIdentifier("play.offline.banner")
                 }
                 if headsUp.triggersPaused {
-                    Label { Text("play.headsUp.paused") } icon: { Image(systemName: "car.fill").foregroundStyle(.orange) }
+                    Label { Text("play.headsUp.paused") } icon: { Image(systemName: "car.fill").foregroundStyle(CYColor.textSecondary) }
                         .font(.footnote.weight(.semibold))
                         .accessibilityIdentifier("play.headsUp.paused")
                 }
@@ -82,7 +82,7 @@ import SwiftUI
                 }
                 if let festivalLine {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: "sparkles").foregroundStyle(.orange).accessibilityHidden(true)
+                        Image(systemName: "sparkles").foregroundStyle(CYColor.textSecondary).accessibilityHidden(true)
                         Text(verbatim: festivalLine).font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
