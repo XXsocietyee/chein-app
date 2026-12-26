@@ -44,10 +44,11 @@ public enum TopicPlaceCountry {
     }
 
     /// The form fields. `timezone` nil: the two fields as before; else `placeTimezone` too (nil when it is not a zone).
+    /// An empty code clears the country and the zone, so it never carries one.
     public static func fields(topicID: Int, code: String, timezone: String? = nil) -> [String: String]? {
         guard topicID > 0, let value = normalized(code) else { return nil }
         var fields: [String: String] = ["topicId": String(topicID), "placeCountryCode": value]
-        if let timezone {
+        if let timezone, !value.isEmpty {
             guard let name = Self.zone(timezone) else { return nil }
             fields["placeTimezone"] = name
         }

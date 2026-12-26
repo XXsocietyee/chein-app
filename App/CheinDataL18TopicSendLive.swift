@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import CheinRoute
 import L18Publish
 
@@ -412,6 +413,25 @@ extension L18PublishLive {
                     problems = problems.filter { !Self.l18DateCodes.contains($0.code ?? "") } + [L18TopicProblem(code: L18TopicProblem.datesCode)]
                 }
             }
+            // A route whose stops came back without country or zone: the first placed stop is looked up once.
+            if problems.contains(where: { $0.code == Self.l18ZoneCode }), await l18PlaceTimes() {
+                let retry: L18ZoneRetry
+                do {
+                    retry = try await Self.l18RetryZone(
+                        problems, draft: draft, countryCode: countryCode, lookUp: Self.l18LookUpPlace,
+                        send: { code, zone in await self.l18SendCountry(code, timezone: zone, topicID: topicID, session: session) },
+                        check: { try await self.l18Check(target, topicID: topicID, pass: draft.pass) })
+                } catch {
+                    return .failed(step: .publish, topicID: topicID, network: Self.l18IsNetwork(error), message: nil)
+                }
+                switch retry {
+                case .problems(let next): problems = next
+                case .country(.unauthorized): return .signedOut
+                case .country(.rejected(let message)): return .failed(step: .country, topicID: topicID, network: false, message: message)
+                case .country(.network): return .failed(step: .country, topicID: topicID, network: true, message: nil)
+                case .country: return .failed(step: .country, topicID: topicID, network: false, message: nil)
+                }
+            }
             if !problems.isEmpty { return .problems(problems, topicID: topicID) }
         }
         return await l18PublishDraft(target, topicID: topicID, session: session, pageHash: pageHash)
@@ -420,7 +440,44 @@ extension L18PublishLive {
     static let l18DateCodes: Set<String> = ["SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED"]
     static let l18PassStopCodes: Set<String> = l18DateCodes.union([L18TopicProblem.clubCode, "NODE_COUNTRY_REQUIRED",
                                                                    "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID",
-                                                                   "QUESTION_UNANSWERABLE"])
+                                                                   "QUESTION_UNANSWERABLE", l18ZoneCode])
+    static let l18ZoneCode = "NODE_TIMEZONE_REQUIRED"
+
+    enum L18ZoneRetry: Equatable { case problems([L18TopicProblem]), country(L18CountryOutcome) }
+
+    /// The first stop with a picked place, when its position is usable (never 0/0). A later stop never stands in.
+    static func l18FirstPlacedPoint(_ draft: L18TopicDraft) -> (latitude: Double, longitude: Double)? {
+        guard let stop = draft.chapters.flatMap(\.stops).first(where: { $0.latitude != nil && $0.longitude != nil }),
+              let latitude = stop.latitude, let longitude = stop.longitude, latitude.isFinite, longitude.isFinite,
+              latitude != 0, longitude != 0, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+        return (latitude, longitude)
+    }
+
+    /// `NODE_TIMEZONE_REQUIRED`: the first placed stop is looked up once; its zone, with the known country or else the
+    /// looked-up one, goes out through place-country, and publish-check runs once more. No look-up for a known CN
+    /// route or without a placed stop; no zone from the look-up: the problems stay. Never the phone's zone.
+    static func l18RetryZone(_ problems: [L18TopicProblem], draft: L18TopicDraft, countryCode: String?,
+                             lookUp: (Double, Double) async -> (country: String?, zone: String?),
+                             send: (String, String) async -> L18CountryOutcome,
+                             check: () async throws -> [L18TopicProblem]) async throws -> L18ZoneRetry {
+        guard problems.contains(where: { $0.code == l18ZoneCode }) else { return .problems(problems) }
+        func code(_ raw: String?) -> String? { raw.flatMap { TopicPlaceCountry.normalized($0) }.flatMap { $0.isEmpty ? nil : $0 } }
+        let known: String? = code(countryCode)
+        guard known != "CN", let point = l18FirstPlacedPoint(draft) else { return .problems(problems) }
+        let found = await lookUp(point.latitude, point.longitude)
+        guard let zone = TopicPlaceCountry.zone(found.zone), let country = known ?? code(found.country) else { return .problems(problems) }
+        let outcome: L18CountryOutcome = await send(country, zone)
+        guard outcome == .saved else { return .country(outcome) }
+        return .problems(try await check())
+    }
+
+    /// Apple's reverse geocoding of a stop: its country and zone, nil when Apple gives none.
+    static func l18LookUpPlace(_ latitude: Double, _ longitude: Double) async -> (country: String?, zone: String?) {
+        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: latitude, longitude: longitude)).first else {
+            return (nil, nil)
+        }
+        return (mark.isoCountryCode, mark.timeZone?.identifier)
+    }
 
     /// The check lines that stop publishing: level `error`, and for a pass route also the listed codes at `warn`.
     static func l18Problems(_ report: TopicPublishCheckReport, pass: Bool) -> [L18TopicProblem] {

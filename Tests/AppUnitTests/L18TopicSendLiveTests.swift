@@ -1421,3 +1421,89 @@ private let placeSH = L18PublishPlace(name: "外滩源", address: "圆明园路 
     #expect(L18PublishLive.l18RouteZone(route([opening])) == nil)
     #expect(L18TopicStop(name: "x", address: "", about: "", minutes: 30, timeZone: "+08:00").timeZone == nil)
 }
+
+// MARK: NODE_TIMEZONE_REQUIRED (an existing route whose stops came back without country or zone)
+
+@MainActor @Test func anEmptyCountryCodeNeverCarriesAZone() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "", timezone: "America/Los_Angeles") == ["topicId": "501", "placeCountryCode": ""])
+    let cleared = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let plain = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(cleared.httpBody == plain.httpBody)
+    let forged = "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\n\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n"
+    var tampered = plain
+    tampered.httpBody = Data(forged.utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+}
+
+@MainActor private final class ZoneRetryProbe {
+    var lookUps: [(Double, Double)] = []
+    var sent: [(String, String)] = []
+    var checks = 0
+    var found: (country: String?, zone: String?) = ("US", "America/Los_Angeles")
+    var outcome: L18PublishLive.L18CountryOutcome = .saved
+    var after: [L18TopicProblem] = []
+
+    func run(_ problems: [L18TopicProblem], stops: [L18TopicStop], country: String?) async throws -> L18PublishLive.L18ZoneRetry {
+        let draft = L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                                  end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                                  tickets: [], galleryURLs: [])
+        return try await L18PublishLive.l18RetryZone(problems, draft: draft, countryCode: country,
+                                                     lookUp: { self.lookUps.append(($0, $1)); return self.found },
+                                                     send: { self.sent.append(($0, $1)); return self.outcome },
+                                                     check: { self.checks += 1; return self.after })
+    }
+}
+
+private let zoneProblem = L18TopicProblem(code: "NODE_TIMEZONE_REQUIRED", stopID: "s1001")
+private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, id: "s1001",
+                                        latitude: 34.1184, longitude: -118.3004)
+
+@MainActor @Test func theZoneIsLookedUpSentAndCheckedOnceOnly() async throws {
+    let probe = ZoneRetryProbe()
+    probe.after = [zoneProblem]
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: nil)
+    #expect(retry == .problems([zoneProblem]))
+    #expect(probe.lookUps.count == 1)
+    #expect(probe.sent.map { "\($0.0) \($0.1)" } == ["US America/Los_Angeles"])
+    #expect(probe.checks == 1)
+}
+
+@MainActor @Test func aKnownCountryIsKeptAndAFailedSendStops() async throws {
+    let probe = ZoneRetryProbe()
+    probe.found = ("CA", "America/Los_Angeles")
+    probe.outcome = .rejected("no")
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: "us")
+    #expect(probe.sent.map(\.0) == ["US"])
+    #expect(retry == .country(.rejected("no")))
+    #expect(probe.checks == 0)
+}
+
+@MainActor @Test func noLookUpForChinaWithoutAPlacedStopOrAtZeroZero() async throws {
+    var zero = reloadedStop
+    zero.latitude = 0
+    zero.longitude = 0
+    let unplaced = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    for (stops, country) in [([reloadedStop], "CN"), ([unplaced], nil), ([zero, reloadedStop], nil)] as [([L18TopicStop], String?)] {
+        let probe = ZoneRetryProbe()
+        #expect(try await probe.run([zoneProblem], stops: stops, country: country) == .problems([zoneProblem]))
+        #expect(probe.lookUps.isEmpty && probe.sent.isEmpty && probe.checks == 0)
+    }
+}
+
+@MainActor @Test func aLookUpWithoutAZoneShowsTheProblemAndNeverThePhonesZone() async throws {
+    for found in [("US", nil), ("US", "GMT-8"), (nil, "America/Los_Angeles")] as [(String?, String?)] {
+        let probe = ZoneRetryProbe()
+        probe.found = found
+        #expect(try await probe.run([zoneProblem], stops: [reloadedStop], country: nil) == .problems([zoneProblem]))
+        #expect(probe.sent.isEmpty && probe.checks == 0)
+    }
+    let other = ZoneRetryProbe()
+    let problems = [L18TopicProblem(code: "NODE_COUNTRY_REQUIRED")]
+    #expect(try await other.run(problems, stops: [reloadedStop], country: nil) == .problems(problems))
+    #expect(other.lookUps.isEmpty)
+    #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
+}
