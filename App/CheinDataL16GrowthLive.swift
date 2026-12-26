@@ -285,6 +285,11 @@ import L16Growth
         return L15SettingsLive.helpAvailable("report-list", session: session)
     }
 
+    func reportCase(memberID: Int) -> String? {
+        guard let token = session?.token else { return nil }
+        return UGCReportLedger.shared.caseNumber(target: .member(memberID: memberID), token: token)
+    }
+
     private func currentReportReader() -> MemberReportProgressReader? {
         guard let session else { return nil }
         let identity = session.memberReportProgressIdentity

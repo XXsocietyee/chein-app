@@ -976,6 +976,8 @@ struct ReportPage: View {
     @State private var detail: String
     /// The live write's own failure line (server message, or 请先登录).
     @State private var liveFailure: CheinCopy?
+    /// 受理编号 of the accepted live report.
+    @State private var liveCase: String?
     /// The live report is on its way (see `.task(id: phase)`).
     @State private var sending = false
     @State private var shots: [Int] = []
@@ -1029,6 +1031,12 @@ struct ReportPage: View {
         case "俱乐部", "club": CheinCopy(zh: "你正在举报这个俱乐部，请选择原因", en: "You're reporting this club. Choose a reason.")
         default: CheinCopy(zh: "你正在举报这个内容，请选择原因", en: "You're reporting this content. Choose a reason.")
         }
+    }
+
+    /// 受理编号 under 举报已提交: the server's for a live report (no line without one), the approved page's in the preview.
+    private var receipt: CheinCopy? {
+        guard liveTarget != nil else { return CheinCopy(zh: "受理编号 RP20261211-0231", en: "Case RP20261211-0231") }
+        return liveCase.map { CheinCopy(zh: "受理编号 \($0)", en: "Case \($0)") }
     }
 
     /// 查看我的举报 only where the page can be read.
@@ -1116,6 +1124,7 @@ struct ReportPage: View {
         liveFailure = nil
         switch result {
         case .done:
+            liveCase = L16Live.data?.reportCase(memberID: member)
             L16OpenReport.keep(nil, viewer: viewer, member: member)
         case .unconfirmed:
             // Timeout or lost connection after sending: the report may have arrived. No second send on its own.
@@ -1156,9 +1165,9 @@ struct ReportPage: View {
         case "submitting":
             L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交举报", en: "Submitting report"), detail: CheinCopy(zh: "请勿离开本页", en: "Please don't leave this page"))
         case "success":
-            // QA-256: a live report has no case number in the reply, so none is shown; 知道了 returns to the profile.
+            // A live report shows the case number of the server's answer, or none; 知道了 returns to the profile.
             L16RepResult(kind: .ok, title: CheinCopy(zh: "举报已提交", en: "Report submitted"),
-                         detail: liveTarget != nil ? nil : CheinCopy(zh: "受理编号 RP20261211-0231", en: "Case RP20261211-0231")) {
+                         detail: receipt) {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
                 if liveTarget == nil || historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {

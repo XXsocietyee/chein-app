@@ -42,7 +42,11 @@ class Report(unittest.TestCase):
     def test_results_land_on_the_seal_and_claim_no_more(self) -> None:
         self.assertIn('lang == .en ? "✓" : "讫"', block(self.page, "struct L16DoneSeal: View"))
         self.assertIn("L16DoneSeal()", block(self.page, "private var badge: some View"))
-        self.assertIn("detail: liveTarget != nil ? nil :", self.page)
+        # Live shows only a case number the server named; the sample one stays in the preview.
+        receipt = block(self.page, "private var receipt: CheinCopy?")
+        self.assertIn("guard liveTarget != nil else", receipt)
+        self.assertIn("return liveCase.map", receipt)
+        self.assertEqual(self.page.count("RP20261211-0231"), 2)
         for gone in ("网络中断，暂时无法确认", "处理进度会通过系统消息通知你", "结果会更新在"):
             self.assertNotIn(gone, self.page)
         self.assertEqual(self.page.count('zh: "再试一次不会重复提交"'), 2)

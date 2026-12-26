@@ -336,6 +336,14 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "P2",
                                        token: token, requestID: "other-key-02")
         XCTAssertEqual(try key(accepted), "first-key-01")
+        // The answer names the case, for this account and target only.
+        XCTAssertEqual(ledger.caseNumber(target: .member(memberID: 25), token: token), "231")
+        XCTAssertNil(ledger.caseNumber(target: .member(memberID: 26), token: token))
+        XCTAssertNil(ledger.caseNumber(target: .member(memberID: 25), token: "other-token"))
+        XCTAssertEqual(UGCContentSafetyHTTPService.caseNumber(in: Data(#"{"data":{"id":"77"}}"#.utf8)), "77")
+        for none in [#"{"code":200}"#, #"{"data":{}}"#, #"{"data":{"id":0}}"#, #"{"data":{"id":"x"}}"#] {
+            XCTAssertNil(UGCContentSafetyHTTPService.caseNumber(in: Data(none.utf8)))
+        }
         // Answered: the same words again are a new report.
         _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "",
                                        token: token, requestID: "third-key-03")

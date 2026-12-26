@@ -155,7 +155,8 @@ public extension UGCContentSafetyServing {
     }
 }
 
-/// The reports this app run has sent and not yet had an answer for, with the key each went out with. A report sent
+/// The reports this app run has sent and not yet had an answer for, with the key each went out with, and the case
+/// number of each target's last accepted report. A report sent
 /// again before its answer came keeps that key whatever the caller holds, also after a later try that never left the
 /// phone, so the server stores it once.
 public final class UGCReportLedger: @unchecked Sendable {
@@ -172,6 +173,12 @@ public final class UGCReportLedger: @unchecked Sendable {
 
     private let lock = NSLock()
     private var openKeys: [Content: String] = [:]
+    private var caseNumbers: [Receipt: String] = [:]
+
+    private struct Receipt: Hashable {
+        let token: String
+        let target: UGCSafetyReportTarget
+    }
 
     public init() {}
 
@@ -189,6 +196,20 @@ public final class UGCReportLedger: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         openKeys[content] = nil
+    }
+
+    /// The `id` of the accepted report (`CommunityReportVO`); nil when the answer named none.
+    func accept(_ content: Content, caseNumber: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        caseNumbers[Receipt(token: content.token, target: content.target)] = caseNumber
+    }
+
+    /// 受理编号 of the last report this account got accepted against `target` in this app run.
+    public func caseNumber(target: UGCSafetyReportTarget, token: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return caseNumbers[Receipt(token: token, target: target)]
     }
 }
 
@@ -363,7 +384,18 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             }
             throw UGCContentSafetyError.serverRejected(decoded.message)
         }
+        ledger.accept(content, caseNumber: Self.caseNumber(in: data))
         return decoded.message
+    }
+
+    /// report-sheet `receiptId`: `data.id` of the accepted report, a positive whole number.
+    static func caseNumber(in data: Data) -> String? {
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let report = json?["data"] as? [String: Any] else { return nil }
+        let raw: Any? = report["id"]
+        let number: Int64? = (raw as? NSNumber)?.int64Value ?? (raw as? String).flatMap { Int64($0) }
+        guard let id = number, id > 0 else { return nil }
+        return String(id)
     }
 
     public func blockUser(targetMemberID: Int, token: String) async throws {

@@ -355,12 +355,15 @@ public struct L16LiveBounties: Sendable, Equatable {
     var contactIsEmail: Bool { get }
     /// False when this account cannot read its reports (`report-list` would only say 暂未开放): no button leads there.
     var reportHistoryOpen: Bool { get }
+    /// 受理编号 of the report against this member that the server has just accepted; nil when its answer named none.
+    func reportCase(memberID: Int) -> String?
 }
 
 extension L16GrowthData {
     public var inviteLink: String? { nil }
     public var contactIsEmail: Bool { false }
     public var reportHistoryOpen: Bool { true }
+    public func reportCase(memberID: Int) -> String? { nil }
 }
 
 @MainActor enum L16Live {

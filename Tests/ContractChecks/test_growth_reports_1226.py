@@ -78,5 +78,19 @@ class SameKeyRetry(unittest.TestCase):
         self.assertIn("L16OpenReport.Draft(reason: reason, note: note)", live)
 
 
+class CaseNumber(unittest.TestCase):
+    """受理编号 of an accepted report is the server's `data.id`."""
+
+    def test_it_travels_from_the_answer_to_the_page(self) -> None:
+        core = read(CORE)
+        self.assertIn('report["id"]', block(core, "static func caseNumber(in data: Data)"))
+        submit = core[core.index("let ownKey: String"):core.index("public func blockUser(")]
+        self.assertLess(submit.index("guard accepted else"), submit.index("ledger.accept(content"))
+        self.assertIn("UGCReportLedger.shared.caseNumber(target: .member(memberID: memberID)",
+                      block(read(LIVE), "func reportCase(memberID: Int)"))
+        self.assertIn("liveCase = L16Live.data?.reportCase(memberID: member)",
+                      block(read(L16 / "ReportPages.swift"), "private func submitLive("))
+
+
 if __name__ == "__main__":
     unittest.main()
