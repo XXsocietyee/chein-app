@@ -1010,7 +1010,7 @@ struct AccountRow: View {
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     AccountRowTitle(text: hub.text(title))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                     if let subtitle {
                         Text(hub.text(subtitle))
@@ -1023,7 +1023,7 @@ struct AccountRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let value {
                     Text(hub.text(value))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
@@ -1045,8 +1045,8 @@ struct AccountRow: View {
 }
 
 struct AccountBanner: View {
-    /// proto .banner (orange), .banner.info (blue), .banner.err (red), and the green saved banner: 14 % tint, 12 pt corners.
-    /// `plain`: `#phone .r5a .banner` — card2 fill, ink text, the action as the accent `.link` (offline cache, 保存失败).
+    /// `#phone .r5a .banner`: card2 fill, ink text and 16 pt corners for every tone, also a failure; its symbol tells them
+    /// apart. Only the saved banner has its own 14 % tint.
     enum Tone { case info, success, failure, notice, plain }
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -1097,7 +1097,7 @@ struct AccountBanner: View {
         }
         .padding(.horizontal, CheinRadius.s + 2)
         .padding(.vertical, actionTitle == nil || typeSize.isAccessibilitySize ? CheinRadius.s : 0)
-        .background(tone == .plain ? CheinPaper.raised : color.opacity(0.14), in: CheinRadius.continuous(tone == .plain ? CheinRadius.m : CheinRadius.s))
+        .background(tone == .success ? color.opacity(0.14) : CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
@@ -1112,11 +1112,8 @@ struct AccountBanner: View {
 
     private var color: Color {
         switch tone {
-        case .info: CheinColor.accent
         case .success: CheinColor.success
-        case .failure: CheinColor.destructive
-        case .notice: CheinColor.warning
-        case .plain: CheinColor.textPrimary
+        case .info, .failure, .notice, .plain: CheinColor.textPrimary
         }
     }
 }
@@ -1170,7 +1167,7 @@ struct AccountSpinner: View {
 }
 
 /// Member state box (proto core/c7-kit-1219e.js `.state-box` + member ui.empty/error/signedOut/noPermission): a 64 pt
-/// tile (20 pt corners) on two faint rings, a 20 pt bold title, one grey line, one compact white capsule. `busy` swaps the
+/// tile (20 pt corners) on two faint rings, a 22 pt bold title, one grey line, one compact white capsule. `busy` swaps the
 /// tile for the `.member-spin` ring (注销条件核验中). The tile top sits 56 pt under the large title (28 margin + 28 pad).
 struct AccountStatus: View {
     @EnvironmentObject private var hub: AccountHub
@@ -1191,7 +1188,7 @@ struct AccountStatus: View {
                     .padding(.bottom, CheinRadius.card)
             }
             Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1524,7 +1521,7 @@ struct AccountToggleRow: View {
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         AccountRowTitle(text: hub.text(title))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinPaper.ink)
                         if let subtitle {
                             Text(hub.text(subtitle))
@@ -1684,18 +1681,22 @@ struct AccountSheetHeader: View {
     var onConfirm: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
+        // The sheet bar of the HTML and of the system: × leading, the 17 pt title in the middle, ✓ trailing.
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close"))) { hub.closeSheet() }
             Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .accessibilityAddTraits(.isHeader)
             if let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing, action: onConfirm)
                     .accessibilityLabel(Text(hub.text(C("完成", "Done"))))
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).accessibilityHidden(true)
             }
-            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close"))) { hub.closeSheet() }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
