@@ -295,6 +295,8 @@ struct PostFeedPage: View {
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
         // Another person (in, out or changed) reads again: likes and own posts belong to the person.
         .task(id: "\(reloads) \(source.account?.id ?? 0)") { await load() }
+        // 新建帖文 is a sheet, so this page never leaves the screen for it: a post just published or edited is read here.
+        .onChange(of: session.composePresented) { _, open in if !open && live != nil { reloads += 1 } }
         .task(id: state) {
             guard live == nil, state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))

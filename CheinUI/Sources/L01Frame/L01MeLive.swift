@@ -39,6 +39,8 @@ struct L01MeLive: View {
     @State private var morePostsFailed = false
     /// The local posts' revision the list was read at: publishing or deleting a post reads it again.
     @State private var ownPostsRevision = ""
+    /// Times the composer sheet closed over this page.
+    @State private var composes = 0
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -100,6 +102,7 @@ struct L01MeLive: View {
             ownPostsRevision = postsRevision
             await loadPosts()
         }
+        .onChange(of: session.composePresented) { _, open in if !open { composes += 1 } }
         .task(id: account.id) {
             pass = nil
             guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
@@ -109,8 +112,9 @@ struct L01MeLive: View {
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
-    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`).
-    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)" }
+    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`), and when the composer
+    /// closes: a live post goes to the server only, never into `posts.items`.
+    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)-\(composes)" }
 
     private func load() async {
         guard let provider = L01Live.provider else {

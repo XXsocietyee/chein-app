@@ -55,6 +55,13 @@ class AllinHome(unittest.TestCase):
         self.assertLess(load.index("if person != shownFor {"), load.index("await provider.l01PostsPage(after: nil)"))
         self.assertIn("person == shownFor else { return true }", load)
 
+    def test_a_closed_composer_reads_the_posts_again(self):
+        closes = ".onChange(of: session.composePresented) { _, open in if !open"
+        self.assertIn(closes + " && live != nil { reloads += 1 } }", frame("L01PostFeed.swift"))
+        me = frame("L01MeLive.swift")
+        self.assertIn(closes + " { composes += 1 } }", me)
+        self.assertIn('session.posts.removed.count)-\\(composes)"', me)
+
 
 if __name__ == "__main__":
     unittest.main()
