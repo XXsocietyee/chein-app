@@ -33,4 +33,20 @@ final class L13OrderTimeLineTests: XCTestCase {
     func testRefundLineHasNoLooseDot() {
         XCTAssertEqual(L13Copy.ticketLine("单人票", 1, "").zh, "单人票 × 1")
     }
+
+    /// QA-574 (c): the ticket's validity line, English in the L13 form; Chinese as approved.
+    func testTicketValidityReadsAsEnglishDate() {
+        let line = L13TicketDates.validUntil("03.26 10:48")
+        XCTAssertEqual(line.zh, "03.26 10:48 前有效")
+        XCTAssertEqual(line.en, "Valid until Mar 26, 10:48")
+        // A day without a time, or anything unreadable, stays as sent.
+        XCTAssertEqual(L13TicketDates.validUntil("2026-03-26").en, "Valid until 2026-03-26")
+    }
+
+    /// A ticket that starts later: `Starts Mar 26`, as the other English dates of L13.
+    func testUpcomingTagReadsAsEnglishDate() {
+        let tag = L13TicketDates.starts(month: 3, day: 26)
+        XCTAssertEqual(tag.zh, "3月26日开始")
+        XCTAssertEqual(tag.en, "Starts Mar 26")
+    }
 }

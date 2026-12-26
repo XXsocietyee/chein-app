@@ -430,7 +430,8 @@ struct L13TicketWalletView: View {
     private var showsDeck: Bool {
         guard current != nil else { return false }
         switch live {
-        case "normal", "flipped", "qr-error", "locked": return true
+        // `offline` (QA-573): the last list the server gave this account, read only, under the offline line.
+        case "normal", "flipped", "qr-error", "locked", "offline": return true
         case "loading", "focus-loading", "empty", "error", "signed-out", "focus-missing": return false
         default: return false
         }
@@ -453,6 +454,7 @@ struct L13TicketWalletView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if showsDeck {
+                            offlineLine
                             deck(height: L13PresentMetrics.deckHeight)
                                 .padding(.top, 12)
                             // ui-3 (pictures of 25): the HTML leaves about 37 pt between `1 / n` and the team row;
@@ -511,7 +513,9 @@ struct L13TicketWalletView: View {
         }
         // Coming back to a wallet that is already shown keeps the deck, its card and side while the read runs
         // (no skeleton); a failed read over it keeps the deck.
-        let shown: Bool = live == "normal" && session.liveTickets != nil
+        // QA-573: the kept list on screen (`offline`) stays too while the read runs.
+        let keptShown: Bool = live == "offline" && session.liveTickets != nil
+        let shown: Bool = live == "normal" && session.liveTickets != nil || keptShown
         // The card on screen, kept by id (a re-read can put another ticket at the same position).
         let keep: String? = shown ? current?.id : nil
         if !shown {
@@ -536,6 +540,9 @@ struct L13TicketWalletView: View {
             await seatsForFocus()
             guard !Task.isCancelled else { return }
             settleFocus()
+        } else if live == "offline", keep == nil, let focus, let found = Self.focusIndex(focus, in: tickets) {
+            // The kept list opens on the focused ticket too; the focus settles once the server answers.
+            index = found
         } else {
             keepTicket(keep)
         }
@@ -566,7 +573,7 @@ struct L13TicketWalletView: View {
     /// says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
-        let keep: String? = live == "normal" ? current?.id : nil
+        let keep: String? = (live == "normal" || live == "offline") ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
         // Leaving the page during the read says nothing and changes nothing.
         guard !Task.isCancelled else { return }
@@ -653,6 +660,7 @@ struct L13TicketWalletView: View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 if showsDeck {
+                    offlineLine
                     if current?.team != nil && !flipped { teamSlot }
                     deck(height: L13PresentMetrics.deckHeight)
                     if showStart {
@@ -665,6 +673,16 @@ struct L13TicketWalletView: View {
             .padding(.vertical, CheinSpace.side)
         }
         .refreshable { await pullRefresh() }
+    }
+
+    /// QA-573: over the kept list, one short line with 重试 (the page's existing offline banner); nothing else changes.
+    @ViewBuilder
+    private var offlineLine: some View {
+        if live == "offline" {
+            L13ErrBanner(copy: L13Copy.offlineShort, actionTitle: L13StateCopy.tryAgain) { retryLive() }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+        }
     }
 
     private var pillShape: AnyShape {
@@ -839,7 +857,8 @@ struct L13TicketWalletView: View {
         .allowsHitTesting(!hidden && !launching)
         .accessibilityElement(children: isCurrent && flipped ? .contain : .ignore)
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
-        .accessibilityValue(Text(isCurrent && !flipped ? ticket.subtitle.text(lang) : ""))
+        .accessibilityValue(Text(isCurrent && !flipped ? cardValue(ticket) : ""))
+        .accessibilityHint(Text(isCurrent && !flipped ? cardHint(ticket) : ""))
         .accessibilityAction { activate() }
         // A seat on top has no back to turn to: the card is not a button there.
         .accessibilityAddTraits(isCurrent && ticket.seat ? [] : .isButton)
@@ -1089,7 +1108,24 @@ struct L13TicketWalletView: View {
         if flipped {
             return CheinCopy(zh: "翻回正面，\(ticket.title.zh)", en: "Flip back to the front, \(ticket.title.en)").text(lang)
         }
-        return CheinCopy(zh: "出示入场码，\(ticket.title.zh)", en: "Show the entry code, \(ticket.title.en)").text(lang)
+        // QA-574 (a): the front is named by its ticket; what a tap does is the hint (`cardHint`).
+        return ticket.title.text(lang)
+    }
+
+    /// The front's facts for VoiceOver: kind · place, then the validity line the card shows.
+    private func cardValue(_ ticket: L13Ticket) -> String {
+        let place: String = ticket.subtitle.text(lang)
+        guard !ticket.locked, !ticket.seat else { return place }
+        let line: String = ticket.completed ? L13Copy.cleared.text(lang) : (ticket.expiry?.text(lang) ?? "")
+        if line.isEmpty { return place }
+        return lang == .zh ? "\(place)，\(line)" : "\(place), \(line)"
+    }
+
+    /// What a tap on the front does: shows the entry code (a cleared ticket turns to its 通 stub).
+    private func cardHint(_ ticket: L13Ticket) -> String {
+        if ticket.locked || ticket.seat { return "" }
+        if ticket.completed { return CheinCopy(zh: "翻到背面", en: "Turns the ticket over").text(lang) }
+        return CheinCopy(zh: "显示入场码", en: "Shows the entry code").text(lang)
     }
 
     private func go(to next: Int, haptic: Bool = true) {
@@ -1213,9 +1249,11 @@ struct L13TicketWalletView: View {
             flipped = false
             session.toast(L13ReadOnlyRules.alreadyCheckedIn, haptic: .warning)
         case .unreachable:
+            // No connection: the server issues each code for 60 s, so no code is shown, not an old one either;
+            // the card says 入场码需要联网 with 重试 in the place of the code.
             liveCode = nil
-            qr = "error"
-            session.toast(L13Copy.codeFailed, haptic: .error)
+            qr = "offline"
+            session.pulse(.error)
         case .failed(let message):
             liveCode = nil
             qr = "error"
@@ -1297,10 +1335,12 @@ private struct L13TicketFace: View {
                 Text(kicker)
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Text(ticket.title.text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 statusDot
             }
             .padding(.top, 16)
@@ -1343,11 +1383,15 @@ private struct L13TicketFace: View {
             if ticket.completed { return (CheinPaper.jade, L13Copy.cleared.text(lang)) }
             return (CheinColor.success, ticket.expiry?.text(lang) ?? CheinCopy(zh: "可使用", en: "Ready").text(lang))
         }()
-        return HStack(spacing: 6) {
+        // QA-574 (b): at the largest text the line wraps (it was cut to `03.26 10:4…`); the dot sits on its first line.
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 6) {
             Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
+                .padding(.top, typeSize.isAccessibilitySize ? 8 : 0)
             Text(word)
                 .font(.chein(.footnote, weight: .medium))
                 .foregroundStyle(CheinPaper.ink2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1501,6 +1545,11 @@ private struct L13TicketFace: View {
             codeContent
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)
+        } else if typeSize.isAccessibilitySize && qr == "offline" {
+            // 入场码需要联网 · 重试 grows with its text in the same way.
+            codeContent
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)
         } else {
             codeContent
                 .frame(width: 176, height: 176)
@@ -1534,6 +1583,33 @@ private struct L13TicketFace: View {
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "重新生成入场码", en: "Regenerate the entry code").text(lang)))
+            } else if qr == "offline" {
+                // Live without a connection (`L13EntryCode.unreachable`): no code, 重试 in its place.
+                Button(action: onRetry) {
+                    VStack(spacing: 8) {
+                        Image(systemName: "wifi.slash")
+                            .font(.chein(.title3))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .accessibilityHidden(true)
+                        Text(L13Copy.codeNeedsNetwork.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L13StateCopy.tryAgain.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .background(CheinPaper.fill, in: Capsule())
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L13PressStyle())
+                .accessibilityLabel(Text(L13Copy.codeNeedsNetwork.text(lang)))
+                .accessibilityHint(Text(L13StateCopy.tryAgain.text(lang)))
             } else if qr == "ready" {
                 Button(action: onFlip) {
                     Group {
@@ -1601,6 +1677,8 @@ struct L13TicketDetailView: View {
     /// Live: the server-issued entry code (memory only); nil while issuing.
     @State private var liveCode: String?
     @State private var issuing = false
+    /// Live: the last issue found no connection; the error block says 入场码需要联网 with 重试 (no old code).
+    @State private var noNetwork = false
 
     let ticket: L13Ticket
 
@@ -1801,19 +1879,32 @@ struct L13TicketDetailView: View {
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let order, !order.timeLine.zh.isEmpty {
-                    Text(order.timeLine.text(lang))
+                    // English in the L13 form (`Mar 26, 10:48 – 12:00`, as order-detail); Chinese as approved.
+                    Text(lang == .en ? L13PageDate.text(order.timeLine.en, lang: .en) : order.timeLine.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
-                    GridRow {
+                if typeSize.isAccessibilitySize {
+                    // At the largest text the two facts stack instead of squeezing side by side.
+                    VStack(alignment: .leading, spacing: 14) {
                         if let ticketLine = order?.ticketTypeLine(lang) {
                             ticketFact(L13Copy.ticketType, ticketLine)
                         }
                         ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
                     }
+                    .padding(.top, 12)
+                } else {
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+                        GridRow {
+                            if let ticketLine = order?.ticketTypeLine(lang) {
+                                ticketFact(L13Copy.ticketType, ticketLine)
+                            }
+                            ticketFact(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
+                        }
+                    }
+                    .padding(.top, 12)
                 }
-                .padding(.top, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 30 + 24)
@@ -1908,13 +1999,13 @@ struct L13TicketDetailView: View {
 
     private var retryPrompt: some View {
         VStack(spacing: CheinRadius.xs) {
-            Text(L13Copy.codeFailed.text(lang))
+            Text((noNetwork ? L13Copy.codeNeedsNetwork : L13Copy.codeFailed).text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.onPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: retry) {
-                Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
+                Text((retrying ? L13Copy.generating : (noNetwork ? L13StateCopy.tryAgain : L13Copy.tapRetry)).text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
                     .multilineTextAlignment(.center)
@@ -1935,7 +2026,8 @@ struct L13TicketDetailView: View {
                 if offline {
                     Text(L13Copy.offlineCode.text(lang))
                 } else if live == "error" {
-                    Text(L13Copy.codeMissing.text(lang))
+                    // Without a connection the code plate already says 入场码需要联网; no second line.
+                    if !noNetwork { Text(L13Copy.codeMissing.text(lang)) }
                 } else {
                     let seconds = Self.paddedSeconds(left, total: total)
                     Text(CheinCopy(zh: "\(seconds) 秒后自动刷新", en: "Refreshes in \(seconds) s").text(lang))
@@ -2123,6 +2215,7 @@ struct L13TicketDetailView: View {
         switch result {
         case .code(let value, let seconds):
             liveCode = value
+            noNetwork = false
             left = max(seconds, 1)
             total = left
             if live == "error" { live = "normal" }
@@ -2138,9 +2231,12 @@ struct L13TicketDetailView: View {
             live = "used"
             session.pulse(.warning)
         case .unreachable:
+            // The server issues each code for 60 s: without a connection no code shows, not an old one either.
+            noNetwork = true
             live = "error"
-            session.toast(L13Copy.codeFailed, haptic: .error)
+            session.pulse(.error)
         case .failed(let message):
+            noNetwork = false
             live = "error"
             session.toast(CheinCopy(zh: message, en: message), haptic: .error)
         }
@@ -2163,6 +2259,7 @@ struct L13TicketDetailView: View {
         switch result {
         case .code(let value, let seconds):
             liveCode = value
+            noNetwork = false
             left = max(seconds, 1)
             total = left
             if live == "error" { live = "normal" }
@@ -2170,6 +2267,7 @@ struct L13TicketDetailView: View {
         case .unreachable:
             if liveCode == nil || Date() >= validUntil {
                 liveCode = nil
+                noNetwork = true
                 live = "error"
             }
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)

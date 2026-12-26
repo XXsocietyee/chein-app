@@ -26,7 +26,8 @@ public enum L13CompanionSeat {
         let sub = until.map { subline(daysLeft: daysLeft(until: $0, now: now)) } ?? line
         // The expiry line as the other live tickets write it, only from a date that reads.
         let shown = until == nil ? nil : short(CheinZone.wallText(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines), in: zone))
-        let expiry: CheinCopy? = shown.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        // English as the other L13 dates (`Valid until Mar 26, 10:48`, QA-574); Chinese as approved.
+        let expiry: CheinCopy? = shown.map { L13TicketDates.validUntil($0) }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmedTitle.isEmpty ? "—" : trimmedTitle
         let cover = coverURL.trimmingCharacters(in: .whitespacesAndNewlines)
