@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在这台设备上的登录仍然保留，连接恢复后重试即可。"
+            "value": "登录仍然保留，请稍后重试。"
           }
         }
       }
