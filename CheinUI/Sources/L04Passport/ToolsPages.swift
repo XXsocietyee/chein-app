@@ -89,9 +89,10 @@ struct MonthlyPage: View {
         Task { @MainActor in
             let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: before)
             readingMore = false
+            // Another month, kind or a refresh came first: this page, its end and its failure belong to a list that is gone.
+            guard liveMonth == key, kind == recapKind.rawValue, liveRecap?.nextBeforeID == before else { return }
             switch result {
             case .loaded(let next):
-                guard liveMonth == key, kind == recapKind.rawValue else { return }
                 liveRecap = current.appending(next)
                 extra = next.nextBeforeID == nil
             case .empty:

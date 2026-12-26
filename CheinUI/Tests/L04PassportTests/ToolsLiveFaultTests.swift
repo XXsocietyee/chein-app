@@ -158,3 +158,11 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
     #expect(prepare.contains("partRead = nil"))
 }
+
+/// 月度回顾: a next page that answers after another month or kind was chosen neither ends nor fails the list now shown.
+@Test func monthlyDropsAPageOfTheOtherList() throws {
+    let more = try l04Source("ToolsPages.swift", from: "private func loadMoreLive(", to: "private var monthBar: some View")
+    let fence = try #require(more.range(of: "guard liveMonth == key, kind == recapKind.rawValue, liveRecap?.nextBeforeID == before else { return }"))
+    let answer = try #require(more.range(of: "switch result {"))
+    #expect(fence.lowerBound < answer.lowerBound)
+}
