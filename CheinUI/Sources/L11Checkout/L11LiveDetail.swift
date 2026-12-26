@@ -115,6 +115,8 @@ struct L11LiveDetailPage: View {
     @State private var placeOpen = false
     /// 取消活动并退款 of the host opened its reason form.
     @State private var cancelOpen = false
+    /// QA-521: the waitlist form was opened from here; coming back reads the event again (joined, left, or signed up).
+    @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
 
@@ -158,6 +160,8 @@ struct L11LiveDetailPage: View {
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
+            else if waitlistOpened { Task { await pullRefresh() } }
+            waitlistOpened = false
         }
     }
 
@@ -194,10 +198,19 @@ struct L11LiveDetailPage: View {
         } else {
             let result = await data.activity(id: id)
             guard !Task.isCancelled else { return }
-            activity = .read(result)
+            // QA-521: the event shows at once; a slow waitlist answer only changes its button later.
+            if case .read(.loaded) = activity {} else { activity = .read(result) }
+            let answered = await withWaitlist(result)
+            guard !Task.isCancelled else { return }
+            activity = .read(answered)
         }
         readAsSignedIn = signedIn
         reloading = false
+    }
+
+    private func withWaitlist(_ result: L11LiveRead<L11LiveActivity>) async -> L11LiveRead<L11LiveActivity> {
+        guard case .loaded(let event) = result, let place = await data.waitlist(for: event) else { return result }
+        return .loaded(event.with(action: .waitlist(place)))
     }
 
     /// #21: what a pull leaves on the page. A failed read keeps what is shown (nil); any answer replaces it.
@@ -218,7 +231,7 @@ struct L11LiveDetailPage: View {
             guard !Task.isCancelled else { return }
             if let phase = Self.pulled(result) { official = phase; next = true } else { next = false }
         } else {
-            let result = await data.activity(id: id)
+            let result = await withWaitlist(await data.activity(id: id))
             guard !Task.isCancelled else { return }
             if let phase = Self.pulled(result) { activity = phase; next = true } else { next = false }
         }
@@ -377,6 +390,15 @@ struct L11LiveDetailPage: View {
                     go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
                 }
                 .accessibilityIdentifier("activity.signup")
+            }
+        case .waitlist(let place)?:
+            L11Dock {
+                L11DockButton(title: place.title.text(lang)) {
+                    guard let id else { return }
+                    waitlistOpened = true
+                    go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
+                }
+                .accessibilityIdentifier("activity.waitlist")
             }
         case .signedUp?:
             L11Dock {

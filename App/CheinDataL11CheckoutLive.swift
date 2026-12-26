@@ -28,6 +28,8 @@ final class L11CheckoutLive: L11CheckoutData {
     private weak var session: AppSession?
     /// The last allowed activity body per id: the registration page opens on exactly what the detail showed.
     private var details: [String: ActivityDetail] = [:]
+    /// The full ticket whose waitlist the event page offers: the registration page opens on it.
+    private var waitlistTickets: [String: Int] = [:]
     /// One sign-up per official event, so a request still running is found again when its page is reopened.
     private var officialSignups: [Int: L11OfficialSignup] = [:]
 
@@ -49,6 +51,15 @@ final class L11CheckoutLive: L11CheckoutData {
         } catch {
             return Self.activityFailure(error)
         }
+    }
+
+    func waitlist(for event: L11LiveActivity) async -> L11LiveWaitlist? {
+        waitlistTickets[event.id] = nil
+        guard let session, let detail = details[event.id] else { return nil }
+        let found = await Self.waitlist(detail, action: event.action, now: Date(),
+                                        service: session.registrationWaitlistService(activityID: detail.summary.id))
+        waitlistTickets[event.id] = found?.ticketID
+        return found?.place
     }
 
     func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent> {
@@ -97,6 +108,7 @@ final class L11CheckoutLive: L11CheckoutData {
     func registration(activityID: String) -> AnyView? {
         guard let session, session.account != nil, let detail = details[activityID] else { return nil }
         return AnyView(SessionRegistrationSheet(activity: detail)
+            .environment(\.registrationPreselectedTicketID, waitlistTickets[activityID])
             .environmentObject(session)
             .cyPushedChrome(domain: .player))
     }
@@ -209,6 +221,29 @@ final class L11CheckoutLive: L11CheckoutData {
         return .open
     }
 
+    /// Tickets exist, but none can be signed up for.
+    static let noneSelectable = L11LiveAction.unavailable(L11LiveCopy(zh: "暂无可报名票种", en: "No tickets available"))
+
+    /// QA-521: `activity/info` doesn't say whether a full ticket has a waitlist, so its own status is asked, and only for a
+    /// viewer who could sign up here. With places left on another ticket only a place already held goes first. A status
+    /// that can't be read offers nothing: the page keeps 暂无可报名票种 and a pull asks again.
+    static func waitlist(_ detail: ActivityDetail, action: L11LiveAction, now: Date, service: (any RegistrationWaitlistServing)?,
+                         paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) async -> (ticketID: Int, place: L11LiveWaitlist)? {
+        guard let service, action == .signUp || action == noneSelectable else { return nil }
+        var found: (ticketID: Int, place: L11LiveWaitlist)?
+        for ticket in ReleaseCommerce.selectableTickets(detail.tickets, paymentOpen: paymentOpen) where ticket.isSoldOut {
+            guard let scope = try? RegistrationWaitlistScope(activityID: detail.summary.id, ticketID: ticket.id),
+                  let status = try? await service.status(scope) else { continue }
+            switch status.entry(at: now, ticketClosed: ticket.registrationClosed(at: now)) {
+            case .offered?: return (ticket.id, .offered)
+            case .waiting? where found?.place != .waiting: found = (ticket.id, .waiting)
+            case .join? where found == nil: found = (ticket.id, .join)
+            default: break
+            }
+        }
+        return action == noneSelectable ? found : nil
+    }
+
     static func activityAction(_ detail: ActivityDetail, stage: L11LiveStage, signedIn: Bool, merchant: Bool, now: Date,
                                paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveAction {
         switch stage {
@@ -236,9 +271,7 @@ final class L11CheckoutLive: L11CheckoutData {
             // MP scene-play-activity-detail/index.js:400-401: a merchant account cannot register.
             if merchant { return .unavailable(L11LiveCopy(zh: "商家账号不可报名", en: "Unavailable for merchant accounts")) }
             if let block = detail.signUpBlock(now: now) {
-                return .unavailable(block == .noTicketsOpen
-                    ? L11LiveCopy(zh: "暂未开放票种", en: "No tickets open yet")
-                    : L11LiveCopy(zh: "暂无可报名票种", en: "No tickets available"))
+                return block == .noTicketsOpen ? .unavailable(L11LiveCopy(zh: "暂未开放票种", en: "No tickets open yet")) : noneSelectable
             }
             if paidOnly { return notSold }
             return .signUp

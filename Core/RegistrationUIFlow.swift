@@ -338,6 +338,7 @@ public final class RegistrationUIFlow {
         guard canEdit else { block = .sessionChanged; changed(); return }
         guard quoteEnabled else { block = .quotingDisabled; changed(); return }
         quoteGeneration &+= 1
+        guard !waitlistOnly else { isQuoting = false; changed(); return }
         let stamp = generation, quoteStamp = quoteGeneration, identity = openedIdentity
         isQuoting = true; invalidateConfirmation(); changed()
         _ = await coordinator.requestQuote()
@@ -432,6 +433,12 @@ public final class RegistrationUIFlow {
     public var waitlistReadKey: RegistrationWaitlistReadKey? {
         guard hasCurrentSession, let openedIdentity, let scope = waitlistScope else { return nil }
         return .init(identity: openedIdentity, scope: scope)
+    }
+    /// QA-521: a full ticket without a held place in review is only good for its waitlist: no price, no sign-up.
+    public var waitlistOnly: Bool { selectedTicket?.isSoldOut == true && !hasActiveWaitlistOffer }
+    /// A full ticket stays pickable for its waitlist while its own window is open (mini-program `openTicketSheet`).
+    public func canPick(_ ticket: ActivityTicket) -> Bool {
+        !ticket.isSoldOut || (waitlistAvailable && !ticket.registrationClosed(at: now()))
     }
     public var waitlistAvailable: Bool { waitlistService != nil && selectedTicketID != nil }
     public var hasActiveWaitlistOffer: Bool {

@@ -15,6 +15,8 @@ public struct RegistrationWaitlistScope: Codable, Hashable {
 public enum RegistrationWaitlistState: String, Decodable { case none = "NONE", waiting = "WAITING", offered = "OFFERED", claimed = "CLAIMED", converted = "CONVERTED", cancelled = "CANCELLED", expired = "EXPIRED", requested = "REQUESTED", rejected = "REJECTED" }
 public enum RegistrationWaitlistEligibility: String, Decodable { case noSeries = "NO_SERIES", closed = "WAITLIST_CLOSED", notMember = "NOT_MEMBER", registered = "ALREADY_REGISTERED", eligible = "ELIGIBLE", blocked = "BLOCKED" }
 
+public enum RegistrationWaitlistEntry: Equatable { case join, waiting, offered }
+
 /// Exact current-member status. No queue position, capacity, renewal, or quantity is inferred.
 public struct RegistrationWaitlistStatus: Decodable, Equatable {
     public let id: Int?
@@ -56,6 +58,15 @@ public struct RegistrationWaitlistStatus: Decodable, Equatable {
     }
     public var canJoin: Bool { eligibility == .eligible && joinAllowed && [.none, .cancelled, .expired].contains(state) }
     public var canCancel: Bool { [.waiting, .offered].contains(state) }
+    /// QA-521: why the event page may open the sign-up form on this full ticket. nil: no waitlist for this player, so the
+    /// page stays full. A held place is taken out of the stock, so its ticket still counts 0 left.
+    public func entry(at now: Date, ticketClosed: Bool) -> RegistrationWaitlistEntry? {
+        switch state {
+        case .offered: return offer(at: now) != nil ? .offered : .waiting
+        case .waiting, .requested: return .waiting
+        default: return canJoin && !ticketClosed ? .join : nil
+        }
+    }
     /// Host reservation block from `pages/activity/utils/host-reservation.js`.
     /// A sold-out ticket with no reservation stays on the waitlist card.
     public func hostReservation(ticketSoldOut: Bool) -> ActivityHostReservationState {
