@@ -46,6 +46,9 @@ struct QuestifyApp: App {
                 #endif
             }
             .onAppear { ColdStartSignpost.end() }
+            // Opens the start gate. Without it every `ColdStartAfterFirstFrame.waitUntilOpen()` waits for ever (QA-567): the
+            // blocked list, the US age question, location sharing, Live Activity observation.
+            .modifier(ColdStartDeferredLaunch())
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
             .cheinAppUpdateCover(lang: CheinNativeUI.lang(storedLanguage))
             // UI-STANDARD-1220 §2.1: the app-wide tint is our accent token (player dark / merchant light), never system blue.
