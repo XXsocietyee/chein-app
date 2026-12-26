@@ -41,7 +41,7 @@ class R1RefusalReasonRule(unittest.TestCase):
             self.assertNotRegex(text, r"L12Live\.copy\(reason\)", name)
             self.assertNotIn("rejectReason.map(L12Live.copy)", text, name)
         self.assertIn("L12Live.reason(reason, fallback:", read(L12 + "GiftScreen.swift"))
-        self.assertIn("L12Live.reason(reason, fallback: L12Copy.refundDeclinedLine)", read(L12 + "OrderScreen.swift"))
+        self.assertIn("L12Live.reason(feed.rejectReason, fallback: L12Copy.refundDeclinedLine)", read(L12 + "OrderScreen.swift"))
 
 
 class R2RedeemNoAnswerIsNotClosed(unittest.TestCase):
