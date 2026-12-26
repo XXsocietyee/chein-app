@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 enum L06People {
     static let me = "me"
@@ -23,7 +27,8 @@ enum L06People {
     /// `CH.people[k].avatar`: only the player (`P.data.me.avatar`) and 城瘾Hub carry a picture; everyone else is a letter disc.
     static func picture(_ id: String) -> String? {
         switch id {
-        case "me": "avatar.jpg"
+        // QA-550: the sample face is the prototype's player; a live page draws `L06MeFace` (the account's own picture).
+        case "me": CheinData.samplesAllowed ? "avatar.jpg" : nil
         case "hub": "channel/d_profile.jpg"
         // zz-invite-1219d.js CH.people.xia (the team invitation fixture).
         case "xia": "clubs-b/memoji-1.webp"
@@ -201,6 +206,8 @@ struct L06NewMessages: View {
     /// is no server friend list to pick strangers from. nil while loading.
     @State private var liveContacts: [L06PeopleContact]?
     @State private var liveFailed = false
+    /// Live and signed out: the conversations cannot be read, so the page asks to sign in instead of failing.
+    @State private var liveSignedOut = false
     private let live: Bool
 
     init(state: String) {
@@ -239,7 +246,13 @@ struct L06NewMessages: View {
                         peopleTopGroup
                     }
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
-                    if live && liveFailed {
+                    if live && liveSignedOut {
+                        // Same state as im-list signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`.
+                        L06PeopleEmpty(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"),
+                                       actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+                            session.go(CheinLink.to("login"))
+                        }
+                    } else if live && liveFailed {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
                                        detail: L06StateCopy.network,
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
@@ -287,6 +300,13 @@ struct L06NewMessages: View {
     /// says 刷新失败，请重试 once (the app's one wording for a failed pull).
     private func loadLive(pulled: Bool = false) async {
         guard let data = L06Live.data else { return }
+        guard data.isSignedIn else {
+            liveContacts = []
+            liveFailed = false
+            liveSignedOut = true
+            return
+        }
+        liveSignedOut = false
         if !pulled { liveFailed = false }
         switch await data.conversations() {
         case .loaded(let list):
@@ -324,7 +344,7 @@ struct L06NewMessages: View {
             }
             if L06UnservedGate.showsScanAddFriend() {
                 L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: !live) {
-                    session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
+                    session.go(CheinLink.to("scan-entry"))
                 }
             }
         }
@@ -362,6 +382,7 @@ struct L06NewMessages: View {
         // `.searchf{min-height:48px;border-radius:22px;padding:0 10px;gap:6px;font-size:15px}`
         .padding(.leading, CheinRadius.xs + 2)
         .frame(minHeight: CheinHit.minimum + 4)
+        .l06FieldTap($searching)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: query.isEmpty)
@@ -395,5 +416,62 @@ struct L06NewMessages: View {
             .buttonStyle(L06PeopleRowPress())
             .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.name.zh) 发消息", en: "Message \(person.name.en)").text(lang)))
         }
+    }
+}
+
+/// QA-550: the host's answer for the signed-in player's own picture, as 个人主页 shows it.
+@MainActor
+public protocol L06ViewerPicture: AnyObject {
+    /// The account's own picture address; nil when none is set or the account is not known.
+    var viewerAvatarURL: String? { get }
+}
+
+@MainActor
+enum L06Me {
+    /// The account's own picture address, only an absolute https one; nil for a guest, without a host, or with samples.
+    static var pictureURL: URL? {
+        guard let source = L06Live.data as? any L06ViewerPicture, let raw = source.viewerAvatarURL else { return nil }
+        return L06PostPhoto.remoteURL(raw)
+    }
+}
+
+/// QA-550: "me" on the post pages (own post, own reply, the reply box) and every other live place of L06: the
+/// account's approved thumbnail (`cheinMe`), else its picture address, else the person stand-in the 帖文 feed draws for
+/// a live author without a picture. The prototype's sample face only while samples are allowed.
+@MainActor
+struct L06MeFace: View {
+    var size: CGFloat = CheinHit.minimum
+    /// Spoken for a face that is the only content of a button; nil leaves the face as decoration.
+    var label: String? = nil
+    @Environment(\.cheinMe) private var me
+
+    var body: some View {
+        picture
+            .frame(width: size, height: size)
+            .background(CheinPaper.well)
+            .clipShape(Circle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label ?? ""))
+            .accessibilityHidden(label == nil)
+    }
+
+    @ViewBuilder private var picture: some View {
+        if CheinData.samplesAllowed {
+            CheinPicture("avatar.jpg")
+        } else {
+            #if canImport(UIKit)
+            if let data = me?.avatarData, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                remote
+            }
+            #else
+            remote
+            #endif
+        }
+    }
+
+    private var remote: some View {
+        CheinRemotePicture(url: L06Me.pictureURL, symbol: "person.fill", fill: CheinPaper.well, ink: CheinPaper.ink2)
     }
 }

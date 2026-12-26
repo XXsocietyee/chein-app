@@ -82,3 +82,13 @@ private let monopoly = installed.appendingPathComponent("monopoly.html")
     #expect(size.intValue == 603445)
     #expect(L19GamePolicy.vendorURL("vendor/three/LICENSE") != nil)
 }
+
+@Test func onlyASecondEndSoonAfterAReloadIsAFailure() {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    #expect(L19GamePolicy.mayReload(now: now, last: nil))
+    #expect(!L19GamePolicy.mayReload(now: now, last: now))
+    #expect(!L19GamePolicy.mayReload(now: now, last: now.addingTimeInterval(-59)))
+    #expect(L19GamePolicy.mayReload(now: now, last: now.addingTimeInterval(-60)))
+    // the phone's clock was set back
+    #expect(L19GamePolicy.mayReload(now: now, last: now.addingTimeInterval(30)))
+}

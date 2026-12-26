@@ -425,6 +425,265 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(L18PublishLive.l18Representable(draft) == false)
 }
 
+/// The page's form built from scratch by the real builder, on a stored route.
+@MainActor private func topicSendBuilt(_ page: L18TopicDraft, on stored: ProjectEditDraft) -> ProjectEditDraft {
+    var fresh = stored
+    fresh.name = page.name
+    fresh.chapters = page.chapters.compactMap { L18TopicEditWire.chapter($0, product: .city) }
+    fresh.tickets = page.tickets.map { L18TopicEditWire.ticket($0, product: .city) }
+    return fresh
+}
+
+/// What the server returns after `sent`: the stops in the order of the request, every row with a new id.
+@MainActor private func topicSendAnswer(_ sent: ProjectEditDraft, from first: Int, chaptersFrom: Int? = nil) -> ProjectEditDraft {
+    var next = sent
+    // Chapters, stops and tickets are numbered each on their own, so the same numbers come back in every kind (QA-595).
+    var stop = first
+    for c in next.chapters.indices {
+        next.chapters[c].preserved["id"] = .number(Decimal((chaptersFrom ?? first) + c))
+        next.chapters[c].nodes = L18PublishLive.l18SentNodes(next.chapters[c])
+        for n in next.chapters[c].nodes.indices { next.chapters[c].nodes[n].localMetadata["id"] = .number(Decimal(stop)); stop += 1 }
+    }
+    for t in next.tickets.indices { next.tickets[t].localMetadata["id"] = .number(Decimal(first + t)) }
+    return next
+}
+
+/// One visit to the page: each `save` does what 保存草稿 does with the page, the last written page and the row map.
+/// `answered: false` is a save that arrived but whose answer was lost: nothing is learned, and the next save
+/// compares with the stored copy.
+@MainActor private struct TopicSendVisit {
+    var stored: ProjectEditDraft
+    var reference: L18TopicDraft
+    var rows: [String: String] = [:]
+    var next = 7000
+    /// How far the chapter numbers run ahead of the stop numbers.
+    var chapterLead = 0
+    var unsure = false
+
+    init(_ stored: ProjectEditDraft) {
+        self.stored = stored
+        reference = L18PublishLive.l18Draft(from: stored)
+    }
+
+    @discardableResult
+    mutating func save(_ page: L18TopicDraft, answered: Bool = true) throws -> ProjectEditDraft {
+        let named: L18TopicDraft = L18PublishLive.l18Rekeyed(page, rows)
+        let settled: [String: String] = try #require(L18PublishLive.l18Settled(named, stored: stored))
+        if !unsure { #expect(settled == [:]) }
+        let keyed: L18TopicDraft = L18PublishLive.l18Rekeyed(named, settled)
+        let compared: L18TopicDraft = L18PublishLive.l18Reference(written: reference, loaded: nil, unsure: unsure, stored: stored,
+                                                                 rows: rows, settled: settled)
+        rows = L18PublishLive.l18Chained(rows, settled)
+        let sent: ProjectEditDraft = L18PublishLive.l18Merge(page: keyed, loaded: compared, baseline: stored,
+                                                            fresh: topicSendBuilt(keyed, on: stored))
+        stored = topicSendAnswer(sent, from: next, chaptersFrom: next + chapterLead)
+        next += 1000
+        guard answered else {
+            unsure = true
+            return sent
+        }
+        rows = L18PublishLive.l18Chained(rows, L18PublishLive.l18Learn(page: keyed, sent: sent, stored: stored))
+        reference = page
+        unsure = false
+        return sent
+    }
+}
+
+/// The stored route with a story flow over the first chapter's stops, and values the page doesn't show.
+@MainActor private func topicSendStoryRoute() -> ProjectEditDraft {
+    var route = topicSendStoredRoute()
+    route.chapters[0].preserved["termsMode"] = .string("TRAFFIC")
+    for n in route.chapters[0].nodes.indices { route.chapters[0].nodes[n].localMetadata["hookText"] = .string("钩子\(n + 1)") }
+    route.chapters[0].blocks = [ProjectEditBlock(kind: .text, content: "开场")]
+        + route.chapters[0].nodes.map { ProjectEditBlock(kind: .node, nodeID: $0.id) }
+    return route
+}
+
+@MainActor @Test func aValueSetBackAfterASaveIsSentAgain() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    page.tickets[0].price = "60"
+    let first = try visit.save(page)
+    #expect(first.tickets[0].price == "60")
+    page.tickets[0].price = "29"
+    let sent = try visit.save(page)
+    #expect(sent.tickets[0].price == "29")
+    #expect(sent.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
+    #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+}
+
+@MainActor @Test func aValueSetBackAfterASaveWithALostAnswerIsSentAgain() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    #expect(page.tickets[0].price == "29")
+    page.tickets[0].price = "60"
+    try visit.save(page, answered: false)
+    #expect(visit.stored.tickets[0].price == "60")
+    // Back to the value the page last wrote with an answer: the server has 60, so 29 goes out.
+    page.tickets[0].price = "29"
+    let sent = try visit.save(page)
+    #expect(sent.tickets[0].price == "29")
+    #expect(sent.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
+    #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+    // Answered: the next save compares with the page again.
+    #expect(visit.unsure == false)
+    page.tickets[0].price = "60"
+    let last = try visit.save(page)
+    #expect(last.tickets[0].price == "60")
+}
+
+@MainActor @Test func aLostAnswerTwiceStillComparesWithTheServer() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    page.name = "新名字"
+    try visit.save(page)
+    page.chapters[0].title = "改过"
+    page.tickets[1].price = "80"
+    try visit.save(page, answered: false)
+    page.chapters[0].title = "第一章"
+    try visit.save(page, answered: false)
+    page.tickets[1].price = "39"
+    let sent = try visit.save(page)
+    #expect(sent.chapters[0].name == "第一章")
+    #expect(sent.tickets[1].price == "39")
+    #expect(sent.tickets.map { $0.meetingPoint } == ["门1", "门2"])
+    #expect(sent.chapters[0].nodes.map { $0.localMetadata["hookText"] } == [.string("钩子1"), .string("钩子2"), .string("钩子3")])
+}
+
+@MainActor @Test func theReferenceIsTheStoredCopyOnlyWhileAnOutcomeIsUnknown() {
+    let stored = topicSendStoredRoute()
+    var written = L18PublishLive.l18Draft(from: stored)
+    written.tickets[0].price = "50"
+    let sure = L18PublishLive.l18Reference(written: written, loaded: nil, unsure: false, stored: stored, rows: [:], settled: [:])
+    #expect(sure.tickets[0].price == "50")
+    let unsure = L18PublishLive.l18Reference(written: written, loaded: written, unsure: true, stored: stored, rows: [:], settled: [:])
+    #expect(unsure == L18PublishLive.l18Draft(from: stored))
+    let none = L18PublishLive.l18Reference(written: nil, loaded: nil, unsure: false, stored: stored, rows: [:], settled: [:])
+    #expect(none == L18PublishLive.l18Draft(from: stored))
+}
+
+@MainActor @Test func anUpdateWithoutAnAnswerMarksTheTopicAndSettlingKeepsTheMark() async throws {
+    let key = "test-unsure:501"
+    L18TopicRowMemory.unsure.remove(key)
+    defer { L18TopicRowMemory.unsure.remove(key) }
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let session: ProjectEditSession = try #require(owner.session)
+    let (sent, baseline) = try topicSendStalePending()
+    // An update that went out and got no answer, as the app finds it after a restart.
+    var record = ProjectEditPending(operationID: UUID(), ownerKey: session.ownerKey, identity: sent.identity,
+                                    payload: sent.payload, baseline: baseline)
+    record.dispatchStarted = true
+    let store = ProjectEditLocalStore(storage: storage)
+    try store.savePending(record, session: session)
+    service.server = baseline
+    let editor = ProjectEditCoordinator(initial: .init(topicID: 501, draft: baseline.draft), service: service, store: store,
+                                        currentSession: { owner.session })
+    await editor.load()
+    #expect(editor.isLocked)
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key))
+    // Settled later by reading the topic again: the mark stays until a write with an answer or a fresh opening.
+    var other: ProjectEditDraft = baseline.draft
+    other.description = "别处改过"
+    other.baseRevision = "r3"
+    service.server = ProjectEditSnapshot(topicID: 501, scope: .full, draft: other)
+    await editor.resolveStaleUpdate(now: Date().addingTimeInterval(600))
+    #expect(editor.isLocked == false)
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key))
+    #expect(L18PublishLive.l18Reference(written: nil, loaded: L18PublishLive.l18Draft(from: baseline.draft), unsure: true,
+                                        stored: other, rows: [:], settled: [:]).about == "别处改过")
+}
+
+@MainActor @Test func anEditorWithAKnownOutcomeLeavesNoMark() async {
+    let key = "test-unsure:502"
+    L18TopicRowMemory.unsure.remove(key)
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    L18PublishLive.l18NoteUnsure(key, editor)
+    #expect(L18TopicRowMemory.unsure.contains(key) == false)
+}
+
+@MainActor @Test func stopsMovedInTheStoryKeepTheirOwnValuesOverLaterSaves() throws {
+    let route = topicSendStoryRoute()
+    var visit = TopicSendVisit(route)
+    var page = visit.reference
+    func check(_ sent: ProjectEditDraft) {
+        let nodes = L18PublishLive.l18SentNodes(sent.chapters[0])
+        #expect(nodes.map { $0.name } == ["第一章-站2", "第一章-站1", "第一章-站3"])
+        #expect(nodes.map { $0.localMetadata["hookText"] } == [.string("钩子2"), .string("钩子1"), .string("钩子3")])
+        #expect(nodes.map { $0.latitude } == ["31.01", "31.00", "31.02"])
+    }
+    // The story flow moves its blocks; the stop list stays as it was.
+    page.chapters[0].blocks.swapAt(1, 2)
+    check(try visit.save(page))
+    page.name = "新名字"
+    check(try visit.save(page))
+    page.chapters[0].title = "新章节"
+    check(try visit.save(page))
+    page.chapters[0].stops[0].about = "新介绍"
+    let last = try visit.save(page)
+    check(last)
+    #expect(last.chapters[0].nodes.first { $0.name == "第一章-站1" }?.description == "新介绍")
+    // The same page without its row map: which row is which can't be known, so nothing is sent.
+    #expect(L18PublishLive.l18Settled(page, stored: visit.stored) == nil)
+}
+
+@MainActor @Test func stopsMovedInTheListKeepTheirOwnValuesOverLaterSaves() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    page.chapters[0].stops.swapAt(0, 1)
+    for title in ["第一章", "新章节", "再改一次"] {
+        page.chapters[0].title = title
+        let nodes = L18PublishLive.l18SentNodes(try visit.save(page).chapters[0])
+        #expect(nodes.map { $0.name } == ["第一章-站2", "第一章-站1", "第一章-站3"])
+        #expect(nodes.map { $0.localMetadata["hookText"] } == [.string("钩子2"), .string("钩子1"), .string("钩子3")])
+    }
+    #expect(L18PublishLive.l18Settled(page, stored: visit.stored) == nil)
+}
+
+@MainActor @Test func aNewStopIsLearnedAtTheStoryPlaceItWasSentTo() throws {
+    var visit = TopicSendVisit(topicSendStoryRoute())
+    var page = visit.reference
+    page.chapters[0].stops.append(L18TopicStop(name: "新站", address: "新地址", about: "", minutes: 10, id: "page-new",
+                                               latitude: 31.5, longitude: 121.5, countryCode: nil, templateID: 9, photoURL: nil))
+    page.chapters[0].blocks.insert(L18TopicStoryBlock(kind: .node, stopID: "page-new"), at: 1)
+    try visit.save(page)
+    page.name = "新名字"
+    let sent = try visit.save(page)
+    let nodes = L18PublishLive.l18SentNodes(sent.chapters[0])
+    #expect(nodes.map { $0.name } == ["新站", "第一章-站1", "第一章-站2", "第一章-站3"])
+    #expect(nodes.map { $0.localMetadata["hookText"] } == [nil, .string("钩子1"), .string("钩子2"), .string("钩子3")])
+    let key = try #require(visit.rows["page-new"])
+    #expect(visit.stored.chapters[0].nodes.first { L18PublishLive.l18Key($0) == key }?.name == "新站")
+}
+
+/// QA-595: chapters, stops and tickets are numbered each on their own, so a stop, its chapter and a ticket can share a number.
+@MainActor @Test func aStopWithItsChaptersNumberKeepsItsHookAndItsPlace() throws {
+    // The numbers clash again after the save, or not.
+    for (shared, lead) in [("chapter", 0), ("chapter", 500), ("ticket", 0), ("ticket", 500), ("both", 0), ("both", 500)] {
+        var route = topicSendStoryRoute()
+        let number: ProjectEditJSON = try #require(route.chapters[0].nodes[0].localMetadata["id"])
+        if shared != "ticket" { route.chapters[0].preserved["id"] = number }
+        if shared != "chapter" { route.tickets[0].localMetadata["id"] = number }
+        var visit = TopicSendVisit(route)
+        visit.chapterLead = lead
+        var page = visit.reference
+        // The second stop is dragged above the first text, then the chapter is renamed: two saves in one visit.
+        page.chapters[0].blocks.insert(page.chapters[0].blocks.remove(at: 2), at: 0)
+        try visit.save(page)
+        page.chapters[0].title = "第一章 改"
+        try visit.save(page)
+        let chapter = visit.stored.chapters[0]
+        #expect(chapter.name == "第一章 改")
+        #expect(chapter.nodes.map { $0.name } == ["第一章-站2", "第一章-站1", "第一章-站3"])
+        #expect(chapter.nodes.map { $0.localMetadata["hookText"] } == [.string("钩子2"), .string("钩子1"), .string("钩子3")])
+        #expect(chapter.blocks?.map(\.nodeID) == [chapter.nodes[0].id, "", chapter.nodes[1].id, chapter.nodes[2].id])
+        #expect(visit.stored.tickets.map { $0.name } == route.tickets.map { $0.name })
+    }
+}
+
 @MainActor @Test func learnedRowsRekeyAPageDraftAfterAWrite() {
     let stored = topicSendStoredRoute()
     var page = L18PublishLive.l18Draft(from: stored)
@@ -432,13 +691,95 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
         page.chapters[c].id = "page-c\(c)"
         for n in page.chapters[c].stops.indices { page.chapters[c].stops[n].id = "page-c\(c)n\(n)" }
     }
-    let map = L18PublishLive.l18Learn(page: page, stored: stored)
-    #expect(map["page-c0"] == "s100")
+    let map = L18PublishLive.l18Learn(page: page, sent: topicSendBuilt(page, on: stored), stored: stored)
+    #expect(map[L18PublishLive.l18ChapterRow("page-c0")] == L18PublishLive.l18ChapterRow("s100"))
     #expect(map["page-c1n2"] == "s1012")
     var later = page
     later.chapters[0].stops.removeFirst()
     let keyed = L18PublishLive.l18Rekeyed(later, map)
     #expect(keyed.chapters[0].stops.map { $0.id } == ["s1001", "s1002"])
+}
+
+/// The stored route as the server returns it after a save: every chapter, stop and ticket has a new id.
+@MainActor private func topicSendRenumbered(_ stored: ProjectEditDraft, by offset: Int) -> ProjectEditDraft {
+    var next = stored
+    for c in next.chapters.indices {
+        if let id = next.chapters[c].preserved["id"]?.integer { next.chapters[c].preserved["id"] = .number(Decimal(id + offset)) }
+        for n in next.chapters[c].nodes.indices {
+            if let id = next.chapters[c].nodes[n].localMetadata["id"]?.integer {
+                next.chapters[c].nodes[n].localMetadata["id"] = .number(Decimal(id + offset))
+            }
+        }
+    }
+    for t in next.tickets.indices {
+        if let id = next.tickets[t].localMetadata["id"]?.integer { next.tickets[t].localMetadata["id"] = .number(Decimal(id + offset)) }
+    }
+    return next
+}
+
+@MainActor @Test func aPageOfAnEarlierSaveKeepsWhatItDoesNotShow() throws {
+    var before = topicSendStoredRoute()
+    before.chapters[0].preserved["termsMode"] = .string("TRAFFIC")
+    before.chapters[0].preserved["maxMerchant"] = .number(0)
+    before.chapters[1].nodes[1].localMetadata["hookText"] = .string("钟声")
+    let stored = topicSendRenumbered(before, by: 5000)
+    // The app was closed: the page still names the rows of the earlier save.
+    var page = L18PublishLive.l18Draft(from: before)
+    page.name = "新名字"
+    let map = try #require(L18PublishLive.l18Settled(page, stored: stored))
+    let keyed = L18PublishLive.l18Rekeyed(page, map)
+    let loaded = L18PublishLive.l18Draft(from: stored)
+    let merged = L18PublishLive.l18Merge(page: keyed, loaded: loaded, baseline: stored, fresh: stored)
+    #expect(merged.chapters.map { L18PublishLive.l18Key($0) } == stored.chapters.map { L18PublishLive.l18Key($0) })
+    #expect(merged.chapters[0].preserved["termsMode"] == .string("TRAFFIC"))
+    #expect(merged.chapters[0].preserved["maxMerchant"] == .number(0))
+    #expect(merged.chapters[1].nodes[1].localMetadata["hookText"] == .string("钟声"))
+    #expect(merged.tickets.map { L18PublishLive.l18Key($0) } == stored.tickets.map { L18PublishLive.l18Key($0) })
+}
+
+@MainActor @Test func aRowOfAnEarlierSaveNeverGoesOutAsNew() throws {
+    let before = topicSendStoredRoute()
+    let stored = topicSendRenumbered(before, by: 5000)
+    // A new chapter is new; the old rows still find theirs.
+    var page = L18PublishLive.l18Draft(from: before)
+    var added = page.chapters[0]
+    added.id = "page-new"
+    added.stops = []
+    page.chapters.insert(added, at: 0)
+    let map = try #require(L18PublishLive.l18Settled(page, stored: stored))
+    #expect(map["page-new"] == nil)
+    #expect(map[L18PublishLive.l18ChapterRow("s100")] == L18PublishLive.l18ChapterRow("s5100"))
+    // Counts that disagree leave a doubt: nothing is sent.
+    page.chapters.removeLast()
+    #expect(L18PublishLive.l18Settled(page, stored: stored) == nil)
+    // Old rows in another order than their numbers: the same.
+    var swapped = L18PublishLive.l18Draft(from: before)
+    swapped.chapters.swapAt(0, 1)
+    #expect(L18PublishLive.l18Settled(swapped, stored: stored) == nil)
+    // On its own ids nothing is mapped, and a removed chapter is simply gone.
+    var same = L18PublishLive.l18Draft(from: stored)
+    same.chapters.removeLast()
+    #expect(L18PublishLive.l18Settled(same, stored: stored) == [:])
+}
+
+@MainActor @Test func theRowMapTravelsWithTheLocalCopyOnly() async throws {
+    let service = TopicSendService(), storage = ProjectEditMemoryStorage(), owner = TopicSendOwner()
+    let editor = topicSendEditor(service, storage: storage, owner: owner)
+    await editor.load()
+    var wire = topicSendDraft()
+    let map = ["page-c0": "s100", "s90": "s100"]
+    wire.preserved[L18PublishLive.l18PageRowsKey] = L18PublishLive.l18RowsValue(map)
+    let saved = editor.saveLocal(wire)
+    #expect(saved)
+    let reopened = topicSendEditor(service, storage: storage, owner: owner)
+    await reopened.load()
+    guard case .ready(let envelope) = reopened.restore else {
+        Issue.record("the saved draft is offered again")
+        return
+    }
+    #expect(L18PublishLive.l18RowsMap(envelope.draft) == map)
+    editor.prepare(wire, intent: .saveCloudDraft)
+    #expect(try #require(editor.confirmation).payload[L18PublishLive.l18PageRowsKey] == nil)
 }
 
 @MainActor @Test func contentThePageWouldCutOpensViewOnly() {
@@ -921,4 +1262,277 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(wire.collaborators == [7])
     #expect(wire.tickets?.map(\.id) == [81, nil])
     #expect(wire.tickets?.first?.note == "含饮料")
+}
+
+// MARK: 发布活动 / 编辑活动 at the place's time (plan us-event-timezone-20261224)
+// `draft.timeZone` is set by the page only while the server's `clubEventTimezone` switch is on; nil is today's request.
+// The request never reads the phone's zone: a Los Angeles or a Shanghai phone sends the same bytes.
+
+private let placeLA = L18PublishPlace(name: "Griffith", address: "2800 E Observatory Rd", latitude: 34.1184, longitude: -118.3004,
+                                      countryCode: "US", timeZone: "America/Los_Angeles")
+private let placeSH = L18PublishPlace(name: "外滩源", address: "圆明园路 169 号", latitude: 31.2431, longitude: 121.4862,
+                                      countryCode: "CN", timeZone: "Asia/Shanghai")
+
+@MainActor private func placeForm(_ place: L18PublishPlace?, zone: String?, start: String = "2030-01-05 19:00",
+                                  end: String = "2030-01-05 21:00") -> L18ActivityDraft {
+    var form = activityForm(template: nil, place: place)
+    form.start = start
+    form.end = end
+    form.timeZone = zone
+    return form
+}
+
+@MainActor private func placeBody(_ form: L18ActivityDraft) throws -> [String: ProjectEditJSON] {
+    try L18PublishLive.l18ActivityWire(form, coverURL: "https://media.example/cover.jpg").wire()
+}
+
+@Test @MainActor func switchOffOrNoZoneIsTodaysRequestByteForByte() throws {
+    var bare = placeLA
+    bare.timeZone = nil
+    let today = try placeBody(placeForm(bare, zone: nil))
+    #expect(try placeBody(placeForm(placeLA, zone: nil)) == today)
+    #expect(today["timezone"] == nil)
+    #expect(today["startDate"] == .string("2030-01-05 19:00:00"))
+}
+
+@Test @MainActor func shanghaiPlaceSendsTodaysTimesWithItsZone() throws {
+    let today = try placeBody(placeForm(placeSH, zone: nil))
+    var sent = try placeBody(placeForm(placeSH, zone: "Asia/Shanghai"))
+    #expect(sent.removeValue(forKey: "timezone") == .string("Asia/Shanghai"))
+    #expect(sent == today)
+}
+
+@Test @MainActor func losAngelesPlaceSendsChinaTimeAndTheZone() throws {
+    let sent = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles"))
+    #expect(sent["timezone"] == .string("America/Los_Angeles"))
+    #expect(sent["startDate"] == .string("2030-01-06 11:00:00"))
+    #expect(sent["endDate"] == .string("2030-01-06 13:00:00"))
+    let ticket = sent["tickets"]?.array?.first?.object
+    #expect(ticket?["startTime"] == .string("2030-01-06 11:00:00"))
+    #expect(ticket?["endTime"] == .string("2030-01-06 13:00:00"))
+}
+
+@Test @MainActor func theNightsTheClocksChange() throws {
+    // 2026-03-08 02:30 does not exist in Los Angeles: it is 03:30 PDT. 2026-11-01 01:30 happens twice: the first (PDT).
+    let spring = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-03-08 02:30", end: "2026-03-08 04:00"))
+    #expect(spring["startDate"] == .string("2026-03-08 18:30:00"))
+    #expect(spring["endDate"] == .string("2026-03-08 19:00:00"))
+    let autumn = try placeBody(placeForm(placeLA, zone: "America/Los_Angeles", start: "2026-11-01 01:30", end: "2026-11-01 03:00"))
+    #expect(autumn["startDate"] == .string("2026-11-01 16:30:00"))
+    #expect(autumn["endDate"] == .string("2026-11-01 19:00:00"))
+}
+
+@Test func aZoneThatIsNotAnIanaNameIsNotKept() {
+    for value in ["+08:00", "GMT-8", "PST", ""] {
+        #expect(L18PublishPlace(name: "x", address: "", timeZone: value).timeZone == nil, "\(value)")
+    }
+}
+
+@MainActor private func zonedEvent(timezone: String?) throws -> ActivityEditingSnapshot {
+    var body: [String: ProjectEditJSON] = [
+        "id": .number(412), "memberId": .number(7), "timeLocationLocked": .bool(false), "name": .string("Night walk"),
+        "description": .string("Up the hill"), "imgUrl": .string("https://media.example/a.jpg"), "imgArr": .string("https://media.example/a.jpg"),
+        "addressName": .string("Griffith"), "address": .string("2800 E Observatory Rd"),
+        "latitude": .string("34.1184"), "longitude": .string("-118.3004"),
+        "startDate": .string("2030-01-06 11:00:00"), "endDate": .string("2030-01-06 13:00:00"),
+        "startAtUtc": .string("2030-01-06T03:00:00Z"), "endAtUtc": .string("2030-01-06T05:00:00Z"),
+        "categoryIds": .string("3"), "templateId": .number(0),
+        "omsTicketList": .array([.object(["id": .number(91), "name": .string("Standard"), "price": .number(0),
+                                          "totalInventory": .number(20), "startTime": .string("2030-01-06 11:00:00"),
+                                          "endTime": .string("2030-01-06 13:00:00")])]),
+    ]
+    if let timezone { body["timezone"] = .string(timezone) }
+    let session = PublishingSession(namespace: "test", accountID: 7, epoch: UUID(), role: "club", region: .china)
+    return try ActivityEditingSnapshot(id: 412, value: .object(body), session: session)
+}
+
+@MainActor @Test func editingStartsAtThePlaceAndAnUntouchedSaveSendsNothing() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-05 19:00")
+    #expect(seed.end == "2030-01-05 21:00")
+    #expect(seed.timeZone == "America/Los_Angeles")
+    #expect(seed.place?.timeZone == "America/Los_Angeles")
+    let wire = L18PublishLive.l18ActivityEditDraft(seed, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(!wire.changed)
+    #expect(wire.inputs == ActivityEditingDraft(source: source).inputs)
+}
+
+@MainActor @Test func editingWithoutTheSwitchIsTodays() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    #expect(seed.timeZone == nil)
+    var form = seed
+    form.name = "Night walk 2"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.timezone == nil)
+    #expect(wire.text(.startDate) == "2030-01-06 11:00:00")
+}
+
+@MainActor @Test func aNewClockTimeAtThePlaceGoesOutAsChinaTimeWithTheSameZone() throws {
+    let source = try zonedEvent(timezone: "America/Los_Angeles")
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    var form = seed
+    form.start = "2030-01-05 19:30"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-06 11:30:00")
+    #expect(wire.text(.endDate) == "2030-01-06 13:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    var nameOnly = seed
+    nameOnly.name = "Night walk 2"
+    let named = L18PublishLive.l18ActivityEditDraft(nameOnly, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(named.text(.startDate) == "2030-01-06 11:00:00")
+    #expect(named.timezone == "America/Los_Angeles")
+    #expect(named.tickets == nil)
+}
+
+@MainActor @Test func aPlaceInAnotherZoneKeepsTheClockAndMovesTheMoment() throws {
+    // An event without a zone (China time) moved to a Los Angeles place: 11:00 stays 11:00, now in Los Angeles.
+    let source = try zonedEvent(timezone: nil)
+    let seed = L18PublishLive.l18ActivitySeed(source, placeTimes: true).draft
+    #expect(seed.start == "2030-01-06 11:00")
+    var form = seed
+    form.place = placeLA
+    form.timeZone = "America/Los_Angeles"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.startDate) == "2030-01-07 03:00:00")
+    #expect(wire.text(.endDate) == "2030-01-07 05:00:00")
+    #expect(wire.timezone == "America/Los_Angeles")
+    #expect(wire.tickets?.map(\.id) == [91])
+}
+
+// MARK: place-country with the first stop's zone (server draft feat/route-timezone)
+
+@MainActor @Test func placeCountryWithoutAZoneIsTodaysTwoFieldBody() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let today = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", token: "synthetic-topic-send-7", boundary: "B-1")
+    let none = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: nil, token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(none.httpBody == today.httpBody)
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "US") == ["topicId": "501", "placeCountryCode": "US"])
+}
+
+@MainActor @Test func placeCountryWithAZoneIsTheExactThreeFieldForm() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    let request = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+    #expect(body == "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\nUS\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n")
+    #expect(TopicPlaceCountry.accepts(request, baseURL: base))
+    #expect(ProjectEditCompositionRoute(request: request, baseURL: base)?.path == TopicPlaceCountry.path)
+    var tampered = request
+    tampered.httpBody = Data(body.replacingOccurrences(of: "America/Los_Angeles", with: "GMT-8").utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+    for value in ["+08:00", "Etc/GMT+8", "GMT-8", "PST", "", "Not/AZone"] {
+        #expect(throws: APIError.self) {
+            try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "US", timezone: value, token: "synthetic-topic-send-7")
+        }
+    }
+}
+
+@MainActor @Test func theRouteZoneIsTheFirstPlacedStopsAndNeverALaterOne() {
+    func route(_ stops: [L18TopicStop]) -> L18TopicDraft {
+        L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                      end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                      tickets: [], galleryURLs: [])
+    }
+    let opening = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    let la = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, latitude: 34.1184, longitude: -118.3004,
+                          countryCode: "US", timeZone: "America/Los_Angeles")
+    let ny = L18TopicStop(name: "Bryant Park", address: "", about: "", minutes: 30, latitude: 40.7536, longitude: -73.9832,
+                          countryCode: "US", timeZone: "America/New_York")
+    var unknown = la
+    unknown.timeZone = nil
+    #expect(L18PublishLive.l18RouteZone(route([opening, la, ny])) == "America/Los_Angeles")
+    #expect(L18PublishLive.l18RouteZone(route([unknown, ny])) == nil)
+    #expect(L18PublishLive.l18RouteZone(route([opening])) == nil)
+    #expect(L18TopicStop(name: "x", address: "", about: "", minutes: 30, timeZone: "+08:00").timeZone == nil)
+}
+
+// MARK: NODE_TIMEZONE_REQUIRED (an existing route whose stops came back without country or zone)
+
+@MainActor @Test func anEmptyCountryCodeNeverCarriesAZone() throws {
+    let base = URL(string: "https://publish-topic-send.test")!
+    #expect(TopicPlaceCountry.fields(topicID: 501, code: "", timezone: "America/Los_Angeles") == ["topicId": "501", "placeCountryCode": ""])
+    let cleared = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", timezone: "America/Los_Angeles",
+                                                token: "synthetic-topic-send-7", boundary: "B-1")
+    let plain = try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "", token: "synthetic-topic-send-7", boundary: "B-1")
+    #expect(cleared.httpBody == plain.httpBody)
+    let forged = "--B-1\r\nContent-Disposition: form-data; name=\"placeCountryCode\"\r\n\r\n\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"placeTimezone\"\r\n\r\nAmerica/Los_Angeles\r\n"
+        + "--B-1\r\nContent-Disposition: form-data; name=\"topicId\"\r\n\r\n501\r\n--B-1--\r\n"
+    var tampered = plain
+    tampered.httpBody = Data(forged.utf8)
+    #expect(!TopicPlaceCountry.accepts(tampered, baseURL: base))
+}
+
+@MainActor private final class ZoneRetryProbe {
+    var lookUps: [(Double, Double)] = []
+    var sent: [(String, String)] = []
+    var checks = 0
+    var found: (country: String?, zone: String?) = ("US", "America/Los_Angeles")
+    var outcome: L18PublishLive.L18CountryOutcome = .saved
+    var after: [L18TopicProblem] = []
+
+    func run(_ problems: [L18TopicProblem], stops: [L18TopicStop], country: String?) async throws -> L18PublishLive.L18ZoneRetry {
+        let draft = L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                                  end: "2027-12-31", recruitDeadline: "", chapters: [L18TopicChapter(title: "一", story: "", stops: stops)],
+                                  tickets: [], galleryURLs: [])
+        return try await L18PublishLive.l18RetryZone(problems, draft: draft, countryCode: country,
+                                                     lookUp: { self.lookUps.append(($0, $1)); return self.found },
+                                                     send: { self.sent.append(($0, $1)); return self.outcome },
+                                                     check: { self.checks += 1; return self.after })
+    }
+}
+
+private let zoneProblem = L18TopicProblem(code: "NODE_TIMEZONE_REQUIRED", stopID: "s1001")
+private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: "", minutes: 30, id: "s1001",
+                                        latitude: 34.1184, longitude: -118.3004)
+
+@MainActor @Test func theZoneIsLookedUpSentAndCheckedOnceOnly() async throws {
+    let probe = ZoneRetryProbe()
+    probe.after = [zoneProblem]
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: nil)
+    #expect(retry == .problems([zoneProblem]))
+    #expect(probe.lookUps.count == 1)
+    #expect(probe.sent.map { "\($0.0) \($0.1)" } == ["US America/Los_Angeles"])
+    #expect(probe.checks == 1)
+}
+
+@MainActor @Test func aKnownCountryIsKeptAndAFailedSendStops() async throws {
+    let probe = ZoneRetryProbe()
+    probe.found = ("CA", "America/Los_Angeles")
+    probe.outcome = .rejected("no")
+    let retry = try await probe.run([zoneProblem], stops: [reloadedStop], country: "us")
+    #expect(probe.sent.map(\.0) == ["US"])
+    #expect(retry == .country(.rejected("no")))
+    #expect(probe.checks == 0)
+}
+
+@MainActor @Test func noLookUpForChinaWithoutAPlacedStopOrAtZeroZero() async throws {
+    var zero = reloadedStop
+    zero.latitude = 0
+    zero.longitude = 0
+    let unplaced = L18TopicStop(name: "序", address: "", about: "", minutes: 30)
+    for (stops, country) in [([reloadedStop], "CN"), ([unplaced], nil), ([zero, reloadedStop], nil)] as [([L18TopicStop], String?)] {
+        let probe = ZoneRetryProbe()
+        #expect(try await probe.run([zoneProblem], stops: stops, country: country) == .problems([zoneProblem]))
+        #expect(probe.lookUps.isEmpty && probe.sent.isEmpty && probe.checks == 0)
+    }
+}
+
+@MainActor @Test func aLookUpWithoutAZoneShowsTheProblemAndNeverThePhonesZone() async throws {
+    for found in [("US", nil), ("US", "GMT-8"), (nil, "America/Los_Angeles")] as [(String?, String?)] {
+        let probe = ZoneRetryProbe()
+        probe.found = found
+        #expect(try await probe.run([zoneProblem], stops: [reloadedStop], country: nil) == .problems([zoneProblem]))
+        #expect(probe.sent.isEmpty && probe.checks == 0)
+    }
+    let other = ZoneRetryProbe()
+    let problems = [L18TopicProblem(code: "NODE_COUNTRY_REQUIRED")]
+    #expect(try await other.run(problems, stops: [reloadedStop], country: nil) == .problems(problems))
+    #expect(other.lookUps.isEmpty)
+    #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
 }

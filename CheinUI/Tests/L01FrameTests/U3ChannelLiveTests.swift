@@ -280,6 +280,53 @@ private final class ListOnly: U3ChannelLiveData {
         #expect(script.reads == before + 2)
     }
 
+    @Test func noAnswerButTheListShowsTheChangeIsDone() async {
+        let (store, script) = make()
+        await store.load()
+        script.answer = false
+        // The server applied it but the answer was lost: the list read back says so.
+        script.beforeAnswer = { script.chatList = .loaded([chat(1, unread: 0), chat(2, muted: true)]) }
+        #expect(await store.markReadOutcome(1) == .done)
+        #expect(unread(store, 1) == 0)
+        #expect(script.writes == ["read 1"])
+    }
+
+    @Test func noAnswerAndNoListIsNotConfirmed() async {
+        let (store, script) = make()
+        await store.load()
+        script.answer = false
+        script.beforeAnswer = { script.chatList = .offline }
+        #expect(await store.setMutedOutcome(true, 1) == .unconfirmed)
+        // Neither put back nor called done; the next open reads again.
+        #expect(store.chats?.first { $0.id == 1 }?.muted == true)
+        #expect(await store.removeOutcome(2) == .unconfirmed)
+        #expect(script.writes == ["mute 1 true", "remove 2"])
+        let before = script.reads
+        _ = await store.load(force: false)
+        #expect(script.reads == before + 1)
+    }
+
+    @Test func aListThatStillHoldsTheRowSaysRefused() async {
+        let (store, _) = make { $0.answer = false }
+        await store.load()
+        #expect(await store.removeOutcome(1) == .refused)
+        #expect(Set((store.chats ?? []).map(\.id)) == [1, 2])
+    }
+
+    @Test func anotherPersonHearsNothingOfTheChange() async {
+        let (store, script) = make()
+        await store.load()
+        script.answer = false
+        script.beforeAnswer = { script.accountKey = "2" }
+        #expect(await store.markReadOutcome(1) == .gone)
+    }
+
+    @Test func severalRowsSayTheLeastCertainResult() {
+        #expect(U3ChannelLiveWrite.worst(.done, .refused) == .refused)
+        #expect(U3ChannelLiveWrite.worst(.unconfirmed, .refused) == .unconfirmed)
+        #expect(U3ChannelLiveWrite.worst(.done, .done) == .done)
+    }
+
     @Test func openingAChatTakesItsNumberAway() async {
         let (store, script) = make()
         await store.load()

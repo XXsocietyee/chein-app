@@ -32,6 +32,8 @@ struct ComplaintPage: View {
     @State private var pickTaps = 0
     /// Live (or Release): only the rows the server sends (set in `init`); the prototype row is for previews and the review host.
     @State private var history: [ComplaintItem] = []
+    /// Live: the progress could not be read, which is not the same as no complaints.
+    @State private var historyFailed = false
     private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
@@ -54,6 +56,8 @@ struct ComplaintPage: View {
     @State private var signInResume: String?
     /// Refusal or pending text from a live submit, shown in the failed banner.
     @State private var liveFailure: CheinCopy?
+    /// The sent complaint may have arrived: the banner offers no 重试, which would send it a second time.
+    @State private var livePending = false
     private var topics: [CheinCopy] {
         guard let liveTopics else { return L16Live.data != nil ? [] : sampleTopics }
         return liveTopics.map { item in L16LiveMap.same(item.name) }
@@ -74,17 +78,23 @@ struct ComplaintPage: View {
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
+        // The page appears again (another tab, back in the app): a complaint being sent, or one whose result is not
+        // sent or not known, is not covered by a new read.
+        if liveTopics != nil, phase == "submitting" || phase == "failed" { return }
+        let chosen: String? = liveTopics.flatMap { rows in rows.indices.contains(topic) ? rows[topic].id : nil }
         phase = "loading"
         let topicsResult = await data.complaintTopics()
         guard !Task.isCancelled else { return }
         let historyResult = await data.complaintHistory()
         guard !Task.isCancelled else { return }
-        // A failed history read shows no rows, never an earlier or sample row.
+        // A failed history read shows no rows, never an earlier or sample row, and says that it failed.
         if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
+        if case .failed = historyResult { historyFailed = true } else { historyFailed = false }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
-            topic = -1
+            // The event chosen before stays chosen, as the text does.
+            topic = value.firstIndex(where: { $0.id == chosen }) ?? -1
             phase = value.isEmpty ? "empty" : "normal"
         case .empty:
             liveTopics = []
@@ -103,9 +113,11 @@ struct ComplaintPage: View {
         switch result {
         case .loaded(let rows):
             history = rows.map(Self.historyItem)
+            historyFailed = false
             return true
         case .empty:
             history = []
+            historyFailed = false
             return true
         case .failed, .loading:
             return false
@@ -116,6 +128,7 @@ struct ComplaintPage: View {
     private func submitLive(_ data: any L16GrowthData, topics live: [L16LiveComplaintTopic]) async -> Bool {
         guard live.indices.contains(topic) else { return false }
         let kind: String? = Self.kindKeys.indices.contains(type) ? Self.kindKeys[type] : nil
+        livePending = false
         let result = await data.submitComplaint(topicID: live[topic].id, kind: kind, reason: reason, contact: contact)
         switch result {
         case .done:
@@ -126,6 +139,9 @@ struct ComplaintPage: View {
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "投诉没有提交", en: "Complaint not submitted"))
         case .pending(let message):
             liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "提交结果待确认，请稍后在进展里查看", en: "Result pending; check progress below later"))
+            livePending = true
+            // 处理进展 below shows whether it arrived.
+            await refreshLiveHistory(data)
         case .signedOut:
             signInResume = "normal"
             phase = "signed-out"
@@ -161,6 +177,13 @@ struct ComplaintPage: View {
             : CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)")
     }
 
+    /// 继续投诉 opens the form: live only with an event to choose (without one it could never be sent), and not while
+    /// a complaint is being sent.
+    private var canFile: Bool { L16Live.data == nil || (!topics.isEmpty && phase != "submitting") }
+    private static func hasNote(_ row: ComplaintItem) -> Bool {
+        !row.note.zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missingField: String {
         if topic < 0 { return CheinCopy(zh: "先选择要投诉的活动", en: "Choose the event first").text(lang) }
@@ -176,7 +199,8 @@ struct ComplaintPage: View {
                 }
             case "no-permission":
                 L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchants: contact us in the merchant portal"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    phase = "normal"
+                    // Live: read again; the form without the server's events could never be sent.
+                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "loading":
                 L16ComplSkeleton(kind: .blocks(4, CheinSpace.rowHeight + CheinRadius.xs))
@@ -194,10 +218,10 @@ struct ComplaintPage: View {
                 // QA-192: the complaint service is not open in this build; an honest state, not a network error.
                 L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "投诉建议暂未开放", en: "Complaints aren't available yet"))
             case "empty":
-                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Complaints are open for 30 days after an event"))
+                L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "活动结束 30 天内可投诉", en: "Within 30 days of an event"))
                 historyBlock
             case "success":
-                L16ComplResult(kind: .ok, title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理，进展见下方", en: "Handled within 3 business days. See progress below"))
+                L16ComplResult(title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理", en: "Handled within 3 working days"))
                 L16Arrive(index: 1) {
                     CheinButton(CheinCopy(zh: "再提一条", en: "File another").text(lang), kind: .secondary) {
                         didFinish = false
@@ -247,12 +271,15 @@ struct ComplaintPage: View {
                 sheet = nil
                 historyItem = nil
                 didFinish = true
-                guard await submitLive(data, topics: live) else { didFinish = false; return }
-                topic = -1
-                type = -1
-                reason = ""
-                contact = ""
-                phase = "success"
+                // Its own task: leaving the page for another tab must not cut the sending off.
+                Task { @MainActor in
+                    guard await submitLive(data, topics: live) else { didFinish = false; return }
+                    topic = -1
+                    type = -1
+                    reason = ""
+                    contact = ""
+                    phase = "success"
+                }
                 return
             }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
@@ -274,34 +301,36 @@ struct ComplaintPage: View {
         }
     }
 
-    /// `.banner.err` with an inline 重试 that resubmits.
+    /// `.banner.err`: a raised strip, 13 pt, with an inline 重试 that resubmits.
     private var failedBanner: some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text((liveFailure ?? CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout")).text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinRadius.xs)
-            L16HitButton(haptic: .medium) {
-                didFinish = false
-                phase = "submitting"
-            } label: {
-                Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinRadius.s)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+            if !livePending {
+                L16HitButton(haptic: .medium) {
+                    didFinish = false
+                    phase = "submitting"
+                } label: {
+                    Text(CheinCopy(zh: "重试", en: "Retry").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.accent)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
             }
         }
+        .frame(minHeight: CheinHit.minimum)
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, CheinRadius.xs)
-        .padding(.vertical, CheinRadius.xs)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -317,11 +346,13 @@ struct ComplaintPage: View {
                 bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
             })
         }
-        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Follow up").text(lang)) {
-            historyItem = nil
-            didFinish = false
-            phase = "normal"
-        })
+        if canFile {
+            actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Follow up").text(lang)) {
+                historyItem = nil
+                didFinish = false
+                phase = "normal"
+            })
+        }
         return CheinActionsHost(
             row.topic.text(lang),
             actions: actions,
@@ -330,24 +361,35 @@ struct ComplaintPage: View {
         )
     }
 
+    /// The row names the event alone; the sample's list adds its day after ` · ` (trust.js: `split(' · ')[0]`).
+    private var chosenTopic: String {
+        guard topics.indices.contains(topic) else { return "" }
+        let name = topics[topic].text(lang)
+        return liveTopics == nil ? name.components(separatedBy: " · ").first ?? name : name
+    }
+
     /// The A form: 活动 / 类型 picker rows in one `.r5-list` card (value + chevron trailing), two capsule-cornered
     /// fields with the label inside, the counter under the content field, one disabled-until-ready primary.
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L16Arrive(index: 0) {
                 L16ListCard {
-                    pickerRow(
-                        CheinCopy(zh: "活动", en: "Event"),
-                        value: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "选择", en: "Choose").text(lang),
-                        set: topic >= 0
-                    ) { sheet = .topic }
-                    // batch 25 picture: the two cells of the HTML group have no rule between them.
-                    pickerRow(
-                        CheinCopy(zh: "类型", en: "Type"),
-                        value: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "可选", en: "Optional").text(lang),
-                        set: type >= 0
-                    ) { sheet = .type }
+                    VStack(spacing: 0) {
+                        pickerRow(
+                            CheinCopy(zh: "活动", en: "Event"),
+                            value: topic >= 0 ? chosenTopic : CheinCopy(zh: "选择", en: "Choose").text(lang)
+                        ) { sheet = .topic }
+                        // batch 25 picture: the two cells of the HTML group have no rule between them.
+                        pickerRow(
+                            CheinCopy(zh: "类型", en: "Type"),
+                            value: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "可选", en: "Optional").text(lang)
+                        ) { sheet = .type }
+                    }
+                    // `.group` keeps 6 pt above and below its cells.
+                    .padding(.vertical, CheinRadius.xs * 3 / 4)
                 }
+                // A choice sets the page back to the form: not while the complaint is on its way.
+                .disabled(phase == "submitting" && L16Live.data != nil)
             }
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -366,8 +408,8 @@ struct ComplaintPage: View {
                 .padding(.vertical, CheinRadius.s)
                 .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                 Text("\(min(reason.count, 500))/500")
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
                     .padding(.leading, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -402,7 +444,7 @@ struct ComplaintPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在提交投诉", en: "Submitting complaint").text(lang)))
             } else {
-                CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready) {
+                CheinButton(CheinCopy(zh: "提交投诉", en: "Submit complaint").text(lang), enabled: ready && !livePending) {
                     didFinish = false
                     phase = "submitting"
                 }
@@ -413,18 +455,18 @@ struct ComplaintPage: View {
     }
 
     /// `.r5-item` picker row: 17 pt label, the chosen value (or 选择 / 可选) trailing, chevron.
-    private func pickerRow(_ label: CheinCopy, value: String, set: Bool, open: @escaping () -> Void) -> some View {
+    private func pickerRow(_ label: CheinCopy, value: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack(spacing: CheinRadius.s) {
                 Text(label.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize()
                 Spacer(minLength: CheinSpace.side)
                 // One line as drawn (`.r5-is`); at the accessibility sizes the whole value wraps.
                 Text(value)
                     .font(.chein(.subhead))
-                    .foregroundStyle(set ? CheinColor.textPrimary : CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.trailing)
@@ -467,8 +509,8 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.destructive)
             }
         }
-        // `.field label { font: 500 13px; color: var(--ink3); margin: 0 4px 8px }`
-        .font(.chein(.footnote, weight: .medium))
+        // `.field label`: 500 12px, ink3.
+        .font(.chein(.caption, weight: .medium))
         .fixedSize(horizontal: false, vertical: true)
         // batch 25 picture: the label starts at the field's own text edge.
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -500,6 +542,20 @@ struct ComplaintPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
+            if historyFailed, history.isEmpty {
+                // 刷新 above reads it again.
+                Text(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+            } else if history.isEmpty {
+                Text(CheinCopy(zh: "暂时还没有进度记录", en: "No progress yet").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             L16Arrive(index: 2) {
                 L16ListCard {
                     ForEach(Array(history.enumerated()), id: \.element.id) { offset, item in
@@ -515,7 +571,9 @@ struct ComplaintPage: View {
 
     /// `.r5-item`: topic, then `● 已处理 · <处理说明 or 投诉内容>` on one line, chevron.
     private func historyRow(_ item: ComplaintItem) -> some View {
-        Button {
+        // A row with nothing to offer (no note to copy, no event left to complain about) only states.
+        let opens = canFile || Self.hasNote(item)
+        return Button {
             historyItem = item
         } label: {
             HStack(spacing: CheinRadius.s) {
@@ -528,10 +586,12 @@ struct ComplaintPage: View {
                     L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+                if opens {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             // Pictures 27: a note on two lines touched the card's edges; the row keeps 12 pt above and below.
             .padding(.vertical, CheinRadius.s)
@@ -540,8 +600,9 @@ struct ComplaintPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L16ComplRowPress())
+        .disabled(!opens)
         .l16Settle()
-        .accessibilityHint(Text(CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang)))
+        .accessibilityHint(Text(opens ? CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang) : ""))
         .cheinMenuSource()
     }
 
@@ -556,7 +617,7 @@ struct ComplaintPage: View {
                     } label: {
                         HStack(spacing: CheinRadius.s) {
                             Text(options[i].text(lang))
-                                .font(.chein(.body))
+                                .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: CheinSpace.side)
@@ -567,7 +628,7 @@ struct ComplaintPage: View {
                                 .opacity(selected == i ? 1 : 0)
                         }
                         .padding(.horizontal, CheinRadius.xs)
-                        .frame(minHeight: CheinSpace.cta)
+                        .frame(minHeight: CheinSpace.fieldHeight - CheinRadius.xs / 4)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16ComplOptionPress())

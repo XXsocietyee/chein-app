@@ -263,3 +263,25 @@ private func play(_ stops: [JourneyReportLiveStop], choices: [JourneyReportLiveC
     bare.dateText = nil
     #expect(JourneyReportLiveMapping.date(bare) == nil)
 }
+
+// MARK: Opened before the play is finished (12-26)
+
+@Test func liveReportOpenedBeforeThePlayOffersRefreshNotShare() {
+    var head = report(result: .some(.notStarted))
+    head.finished = false
+    #expect(JourneyReportLiveMapping.state(head) == "in-progress")
+    #expect(JourneyReportLiveMapping.pill(head)?.zh == "未开始")
+    head.result = .inProgress
+    #expect(JourneyReportLiveMapping.state(head) == "in-progress")
+    // A result the app does not know is not called unfinished; a finished run and a theme record stay as they were.
+    head.result = nil
+    #expect(JourneyReportLiveMapping.state(head) == "normal")
+    head.result = .notStarted
+    head.legacy = true
+    #expect(JourneyReportLiveMapping.state(head) == "legacy")
+    #expect(!JourneyReportLiveMapping.unfinished(report()))
+}
+
+@MainActor @Test func aProviderWithoutAccountChangesCountsNone() {
+    #expect(JourneyReportStub().journeyReportAccountEpoch == 0)
+}

@@ -36,6 +36,16 @@ import Testing
         #expect(session.detailInvoice()?.id == "fx-inv-3")
     }
 
+    /// orders2 (1226): English says "1 order", never "1 orders"; Chinese keeps 笔订单.
+    @Test func englishOrderCountsAgreeWithTheNumber() {
+        let en = L14Session(pageID: "invoice-apply", state: "normal", lang: .en, params: [:], data: nil)
+        #expect(en.ordersLong(1) == "1 order")
+        #expect(en.ordersLong(3) == "3 orders")
+        #expect(en.ordersPhrase(1) == "1 order")
+        let zh = L14Session(pageID: "invoice-apply", state: "normal", lang: .zh, params: [:], data: nil)
+        #expect(zh.ordersLong(1) == "1 笔订单")
+    }
+
     @Test func invoiceDetailSamplesKeepTheirPicture() {
         let session = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "nope"], data: nil)
         #expect(session.detailInvoice() != nil)

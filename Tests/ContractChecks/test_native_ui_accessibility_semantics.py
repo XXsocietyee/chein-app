@@ -43,7 +43,7 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
     def test_adaptive_review_cancel_preserves_answer_and_consumes_submission_first(self):
         view = source('App/PlayExperienceView.swift')
         consume = view.index('self.review = nil // Consume before adaptive dismissal')
-        send = view.index('Task { await model.submit(review) }', consume)
+        send = view.index('await model.submit(review)', consume)
         self.assertLess(consume, send)
         self.assertIn('if !visible, review != nil { model.cancelReview(); review = nil }', view)
 

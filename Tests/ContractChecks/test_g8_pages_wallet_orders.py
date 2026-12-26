@@ -91,7 +91,8 @@ class G8PagesWalletOrdersParity(unittest.TestCase):
 
     def test_order_detail_sections_follow_mp(self):
         detail = self.orders.split('struct ProfileOrderDetailView', 1)[1].split('struct ProfileOrderTicketScheduleRows', 1)[0]
-        order = detail.split('Section(LocalizedStringKey("profile.orderParity.section.order"))', 1)[1].split('Section(LocalizedStringKey(order.paymentSectionTitleKey))', 1)[0]
+        # Sections became CYGroupedSectionCard helpers (orderDetailsCard, then orderPaymentCard), same keys and order.
+        order = detail.split('CYGroupedSectionCard(LocalizedStringKey("profile.orderParity.section.order"))', 1)[1].split('CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey))', 1)[0]
         for gone in ['"profile.orders.name"', '"profile.orders.state"', '"profile.orders.serverHint"',
                      '"profile.orders.amount"', '"profile.orders.organizer"', 'ProfileOrderNumberCopySection']:
             with self.subTest(gone=gone):

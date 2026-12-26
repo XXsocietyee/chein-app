@@ -194,6 +194,13 @@ extension EnvironmentValues {
         } catch {
             guard ticket == generation, !Task.isCancelled, !(error is CancellationError) else { return }
             toast = failureLine(error)
+            guard case .rejected = error as? SquareReportFailure,
+                  !context.coordinator.isLocked(target: target, identity: review.snapshot.identity) else { return }
+            // The server refused and stored nothing: say why, then offer fresh reasons for a new report.
+            let sentence: String? = context.coordinator.refusal(target: target, identity: review.snapshot.identity)
+            if let sentence, ChannelCopy.isChinese(locale) { toast = sentence }
+            submitting = false
+            await load()
         }
     }
     private func failureLine(_ error: Error) -> String {
@@ -205,8 +212,10 @@ extension EnvironmentValues {
         case .busy:
             return line("举报正在处理中", "A report is already being submitted")
         case .unknown:
-            return line("网络异常，请重试", "Network error. Please try again.")
-        case .rejected, .stale, .locked, .invalid, .malformed:
+            return line("举报结果未确认", "We couldn't confirm the report.")
+        case .locked:
+            return line("已提交过举报", "You already reported this.")
+        case .rejected, .stale, .invalid, .malformed:
             return line("举报失败", "Report failed")
         case nil:
             return error is URLError

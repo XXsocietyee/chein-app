@@ -28,10 +28,18 @@ class ReferenceMapLayoutContracts(unittest.TestCase):
         source = self.read('App/SearchMapExplorerView.swift')
         self.assertIn('if mapEnabled {', source)
         self.assertNotIn('mapEnabled || reader.isOfflineExample', source)
-        self.assertEqual(source.count('mapEnabled = true'), 1)
+        # MP parity c04337411 (地图找局直开): the map opens directly, so it starts enabled; the only other switch-on is
+        # the explicit 显示地图 button. A new area or a new scope no longer hides the map: it recentres on the chosen
+        # area and drops the old reads instead.
+        self.assertEqual(source.count('mapEnabled = true'), 2)
+        self.assertIn('@State private var mapEnabled = true\n', source)
         self.assertIn('Button("searchMap.showMap") { mapCameraIdentityArea = area; mapEnabled = true }', source)
-        for token in ['selectedID: selectedPin', 'mapEnabled = false; mapCameraIdentityArea = nil; invalidate()', 'selectedPin = nil', 'gate.accepts(ticket, scope: reader.scope)', 'filter == query.filter', '.onChange(of: sortType)', 'mapEnabled = false; showsArea = false; showsFilters = false']:
+        for token in ['selectedID: selectedPin', 'reader.selectManualArea(selected); area = selected; mapCameraIdentityArea = selected; invalidate()', 'selectedPin = nil', 'gate.accepts(ticket, scope: reader.scope)', 'filter == query.filter', '.onChange(of: sortType)', 'preparedScope = reader.scope; invalidate(); categories = []; categoryFailed = false\n                mapCameraIdentityArea = area; showsArea = false; showsFilters = false']:
             self.assertIn(token, source)
+        # A map that is on from the start still never asks for or shows the device location: result pins only.
+        for path in ('App/SearchMapExplorerView.swift', 'App/SearchMapCanvas.swift'):
+            for forbidden in ('CLLocationManager', 'requestWhenInUseAuthorization', 'UserAnnotation', 'MapUserLocationButton', 'showsUserLocation'):
+                self.assertNotIn(forbidden, self.read(path))
         self.assertIn('selectPlace("city-\\(row.id)", title: row.name)', source)
         self.assertIn('.accessibilityAddTraits', self.read('App/SearchMapCanvas.swift'))
     def test_card_retains_full_bleed_tokens_and_complete_text(self):

@@ -104,6 +104,32 @@ struct SessionRestorationRetryAlert: ViewModifier {
 extension AppSession {
     /// QA-174: the committed account's id + nickname, so a cold start without a connection stays signed in.
     var cachedSessionAccount: CachedSessionAccountStore? { storageScope.map { .init(defaults: sessionDefaults, namespace: $0.service) } }
+    /// Whose copies this phone still holds. An expired or refused sign-in keeps them (unsent work) for the same person, also
+    /// over a restart; `forgetMember` clears them when somebody else signs in. An id only, never a credential.
+    var lastMemberID: Int? {
+        get { storageScope.flatMap { sessionDefaults.object(forKey: $0.service + ".lastMember") as? Int } }
+        set {
+            guard let storageScope else { return }
+            sessionDefaults.set(newValue, forKey: storageScope.service + ".lastMember")
+        }
+    }
     /// QA-174: restored from the saved credential + cached account while offline; the profile is read again in the foreground.
     var accountRestoredOffline: Bool { cachedSessionAccount?.restoredOffline ?? false }
+}
+
+/// QA-517: the own name and photo come from the profile read (`POST api/user/info`), once for each sign-in or restore and
+/// after each saved profile. `AppSession.applyOwnFace` is the one place that puts them into the account.
+extension AppSession {
+    /// A failed read changes nothing: the known name stays and nobody is signed out by it. `NativeSessionRoot` asks again when
+    /// the app comes back to the front.
+    func loadOwnFace() async {
+        guard let account, account.id > 0, let token, AuthRequestBuilder.isValidToken(token),
+              let api = regionalConfiguration?.apiConfiguration,
+              let request = try? AccountPublishMPContract.userInfoRequest(baseURL: api.baseURL, memberID: String(account.id), token: token)
+        else { return }
+        let attempt = beginOwnFaceRead()
+        guard let (data, status) = try? await runtimeHTTPTransport.send(request), !Task.isCancelled,
+              let face = AccountFace.read(status: status, body: data, accountID: account.id) else { return }
+        applyOwnFace(face, attempt: attempt, credential: token)
+    }
 }

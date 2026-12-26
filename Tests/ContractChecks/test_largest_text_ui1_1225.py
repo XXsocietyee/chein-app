@@ -32,7 +32,7 @@ class LargestText(unittest.TestCase):
         self.assertIn("AnyLayout(VStackLayout(spacing: 10))", read("L04Passport/HistoryPage.swift"))
         tools = read("L04Passport/ToolsPages.swift")
         self.assertIn("if !typeSize.isAccessibilitySize { Spacer(minLength: CheinSpace.side) }", tools)
-        chips = part(tools, "Text(L04Copy.timeRange.text(lang))", "CheinRow(L04Copy.start")
+        chips = part(tools, "Text(L04Copy.timeRange.text(lang))", "L04RangeRow(title: L04Copy.start")
         self.assertIn("ScrollView(.horizontal, showsIndicators: false)", chips)
 
     def test_map_controls_stop_growing(self):

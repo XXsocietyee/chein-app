@@ -37,7 +37,7 @@ import SwiftUI
     @State private var showsWorkspaceEdit = false
     @State private var blockTarget: BlockTarget?
     /// App Store 1.2: a block that didn't reach the server says so instead of silently doing nothing.
-    @State private var blockFailureKey: String?
+    @State private var blockFailure: UGCBlockFailure?
     private struct BlockTarget: Identifiable { let id = UUID(); let memberID: Int; let authorName: String? }
     private struct EditorRoute: Identifiable { let id = UUID(); let purpose: SocialEditorPurpose; let target: SocialActionTarget; let text: String; var enabled = true }
     @State private var editor: EditorRoute?
@@ -77,6 +77,14 @@ import SwiftUI
     @ScaledMetric(relativeTo: .body) private var headAvatarSize: CGFloat = SquarePostsMP.rpx(80)
     @ScaledMetric(relativeTo: .body) private var commentAvatarSize: CGFloat = SquarePostsMP.rpx(64)
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
+    /// The title of the block result: not confirmed, the server's sentence (Chinese page), or our own line.
+    private var blockFailureTitle: String {
+        guard let failure = blockFailure else { return "" }
+        if let title = failure.unconfirmedTitle(locale: locale) { return title }
+        if let sentence = failure.line(locale: locale) { return sentence }
+        let key: String = failure.messageKey
+        return String(localized: LocalizedStringResource(String.LocalizationValue(key), table: "UGCSafety", locale: locale))
+    }
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -206,7 +214,7 @@ import SwiftUI
                     .cyPushedChrome(domain: .player)
             }
         }
-        .onChange(of: key) { _, _ in showsAuthorProfile = false; blockTarget = nil }
+        .onChange(of: key) { _, _ in showsAuthorProfile = false; blockTarget = nil; blockFailure = nil }
         .cyDialogSheet(
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmTitle", table: "UGCSafety", locale: locale))),
             isPresented: Binding(get: { blockTarget != nil }, set: { if !$0 { blockTarget = nil } }),
@@ -216,10 +224,9 @@ import SwiftUI
                 let targetToBlock = target
                 blockTarget = nil
                 Task {
-                    guard let ugcSafety else { blockFailureKey = "ugc.safety.error.signedOut"; return }
-                    do { try await ugcSafety.blockUser(memberID: targetToBlock.memberID, authorName: targetToBlock.authorName) }
-                    catch UGCContentSafetyError.signedOut { blockFailureKey = "ugc.safety.error.signedOut" }
-                    catch { blockFailureKey = "ugc.safety.error.submitFailed" }
+                    // A refusal keeps its sentence (Chinese page only); no answer is "not confirmed", never failed.
+                    blockFailure = await UGCBlockFailure.send(unblock: false, safety: ugcSafety, memberID: targetToBlock.memberID,
+                                                              authorName: targetToBlock.authorName, clubID: nil)
                 }
             } label: {
                 Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmButton", table: "UGCSafety", locale: locale)))
@@ -231,10 +238,13 @@ import SwiftUI
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
         }
         .cyDialogSheet(
-            Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(blockFailureKey ?? "ugc.safety.error.submitFailed"), table: "UGCSafety", locale: locale))),
-            isPresented: Binding(get: { blockFailureKey != nil }, set: { if !$0 { blockFailureKey = nil } })
-        ) {
+            Text(verbatim: blockFailureTitle),
+            isPresented: Binding(get: { blockFailure != nil }, set: { if !$0 { blockFailure = nil } }),
+            presenting: blockFailure
+        ) { _ in
             // No actions: the system adds its standard OK button.
+        } message: { shown in
+            Text(verbatim: shown.unconfirmed ? (shown.line(locale: locale) ?? "") : "")
         }
         .cySheet(item: $reportTarget) { item in
             NavigationStack { SquareReportView(target: item.target, context: reportContext) }

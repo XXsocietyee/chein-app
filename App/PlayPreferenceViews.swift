@@ -28,7 +28,7 @@ import SwiftUI
     private var currentContent: some View {
         List {
             Section {
-                PlayRuntimePhaseText(phase: model.phase)
+                PlayReadPhaseRow(phase: model.phase)
                 if let issue = model.issue ?? error { PlayExperienceIssueView(issue: issue) }
                 // mp-states r3 (MP cy-inline-error · 重试): the retry sits with the failure, not as a loose row at the list end.
                 // An expired session keeps the issue's own 登录 action instead.
@@ -51,16 +51,17 @@ import SwiftUI
                     if let days = submission.evaluation["nextStepDays"].tolerantInteger { LabeledContent("playx.preference.days") { Text(verbatim: String(days)) } }
                 }
                 PlayRewardSection(reward: submission.progress)
-                if let tag = model.pendingTag {
+                // Without the purpose and the recipient there is nothing to agree to, so nothing is asked.
+                if let tag = model.pendingTag, tag.status == 1 || submission.canDiscloseTag {
                     // MP index.wxml `.pref-consent`: 保存为我的主题标签？ · value · purpose · 传给：… · 保存后仍可在完局页随时撤回。
                     Section("playx.preference.saveTagAsk") {
-                        Text(verbatim: tag.code + " · " + tag.value).cyText(.cardTitle)
+                        Text(verbatim: tag.value).cyText(.cardTitle)
                         if let purpose = submission.disclosure["purpose"].text { Text(verbatim: purpose).cyText(.bodyCompact) }
                         if let recipient = submission.disclosure["recipientLabel"].text { Text("playx.preference.sendTo \(recipient)").cyText(.bodyCompact) }
                         if submission.disclosure["revocable"].bool == true { Text("playx.preference.revocable").cyText(.meta).foregroundStyle(.secondary) }
                         if tag.status == 1 { CYStatusChip("playx.preference.confirmedShort", systemImage: "checkmark.seal") }
-                        else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
-                        if submission.availableTagValues.count >= 2 {
+                        else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed") }
+                        if submission.canDiscloseTag, submission.availableTagValues.count >= 2 {
                             // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;
                             // the option sheet is the only path (no second inline picker).
                             Button {
@@ -68,7 +69,7 @@ import SwiftUI
                             } label: {
                                 Text("playx.preference.correctAsk")
                             }
-                            .disabled(model.phase != "completed" || !submission.canDiscloseTag)
+                            .disabled(model.phase != "completed")
                             .accessibilityIdentifier("playx.preference.tagSheetButton")
                         }
                     }
@@ -81,10 +82,10 @@ import SwiftUI
                         Text("playx.preference.inheritTitle").cyText(.cardTitle)
                         Picker("playx.preference.tag", selection: $selectedTagID) {
                             Text("playx.choose").tag(0)
-                            ForEach(model.inheritedTags) { tag in Text(verbatim: tag.code + " · " + tag.value).tag(tag.id) }
+                            ForEach(model.inheritedTags) { tag in Text(verbatim: tag.value).tag(tag.id) }
                         }
                         Button("playx.preference.reuseGenerate") { prepare(reuse: selectedTagID) }.disabled(selectedTagID <= 0 || model.phase != "ready")
-                        Button("playx.preference.answerAgain") { useExisting = false }.disabled(model.phase != "ready" || model.steps.isEmpty)
+                        if !model.steps.isEmpty { Button("playx.preference.answerAgain") { useExisting = false }.disabled(model.phase != "ready") }
                     }
                 } else {
                     let index = min(stepIndex, max(0, model.steps.count - 1))
@@ -103,10 +104,11 @@ import SwiftUI
                                     Button { model.select(stepID: step.id, optionID: option.id); pickFirst = false } label: {
                                         HStack {
                                             Text(verbatim: option.text).cyText(.body).foregroundStyle(Color.primary)
+                                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                             Spacer(minLength: CYSpacing.sm)
                                             if on { Image(systemName: "checkmark.circle").accessibilityHidden(true) }
                                         }
-                                        .padding(.horizontal, CYSpacing.lg).frame(minHeight: 52)
+                                        .padding(.horizontal, CYSpacing.lg).padding(.vertical, CYSpacing.sm).frame(minHeight: 52)
                                         .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(on ? CYColor.bgRaised : Color.clear))
                                         .overlay(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).strokeBorder(on ? Color.primary.opacity(0.8) : CYNight.glassEdgeTop))
                                         .contentShape(Rectangle())
@@ -190,16 +192,27 @@ import SwiftUI
             }
             .onDisappear { model.cancelReview(); review = nil; onFinished() }
     }
+    /// What is saved, for what and to whom: the value the player picked, else the one on screen.
     private var tagConfirmMessage: String {
-        if let disclosure = model.submission?.disclosure,
-           let recipient = disclosure["recipientLabel"].text, let purpose = disclosure["purpose"].text {
-            return recipient + "\n" + purpose
-        }
-        return ""
+        guard let value = correctedValue.isEmpty ? model.pendingTag?.value : correctedValue,
+              let disclosure = model.submission?.disclosure,
+              let recipient = disclosure["recipientLabel"].text, let purpose = disclosure["purpose"].text else { return "" }
+        return [value, purpose, appLocalized("playx.preference.sendTo \(recipient)", locale: locale)].joined(separator: "\n")
     }
     private func prepare(reuse: Int?) {
         do { review = try model.review(reuseTagID: reuse); confirm = true; error = nil }
         catch { self.error = .invalidAction }
+    }
+}
+
+/// Loading as a placeholder, and only the states a player has to know about: "ready" and "not started" say nothing,
+/// and a failure has its own line.
+struct PlayReadPhaseRow: View {
+    let phase: String
+    static func isSilent(_ phase: String) -> Bool { ["idle", "ready", "reviewing", "failed"].contains(phase) }
+    var body: some View {
+        if phase == "loading" { CYSkeleton(label: "playx.loading") }
+        else if !Self.isSilent(phase) { PlayRuntimePhaseText(phase: phase) }
     }
 }
 
@@ -214,6 +227,7 @@ import SwiftUI
     @StateObject private var presentation = PlayOperatingSummaryPresentation()
     @State private var confirm = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     private struct ReadID: Equatable { let active: Bool; let current: Bool }
     var body: some View {
         Group {
@@ -240,10 +254,10 @@ import SwiftUI
         }
         .cyModalConfirm(
             isPresented: confirm,
-            title: appLocalized("playx.os.revoke", locale: .current),
-            message: appLocalized("playx.os.revokeNotice", locale: .current),
-            cancelTitle: appLocalized("playx.cancel", locale: .current),
-            confirmTitle: appLocalized("playx.os.revoke", locale: .current),
+            title: appLocalized("playx.os.revoke", locale: locale),
+            message: appLocalized("playx.os.revokeNotice", locale: locale),
+            cancelTitle: appLocalized("playx.cancel", locale: locale),
+            confirmTitle: appLocalized("playx.os.revoke", locale: locale),
             isDestructive: true,
             onCancel: { confirm = false; presentation.cancelRevocation() },
             onConfirm: {
@@ -258,8 +272,7 @@ import SwiftUI
         List {
             Section {
                 Text("playx.os.private").cyText(.meta).accessibilityIdentifier("playx.os.private")
-                PlayRuntimePhaseText(phase: model.phase)
-                if presentation.loading { CYSkeleton(label: "playx.loading") }
+                if presentation.loading { CYSkeleton(label: "playx.loading") } else { PlayReadPhaseRow(phase: model.phase) }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 CYPillButton("playx.refresh", style: .secondary) {
                     Task { await presentation.load(model: model, current: sourceIsCurrent) }
@@ -269,16 +282,18 @@ import SwiftUI
             if let summary = presentation.displayedSummary(model: model, current: sourceIsCurrent) {
                 if let edition = summary.edition { Section { Text(verbatim: edition) } }
                 if summary.isEmpty { CYEmptyState(systemImage: "tag", "playx.os.empty").listRowBackground(Color.clear) }
-                Section("playx.os.tags") {
-                    ForEach(summary.tags) { tag in
-                        VStack(alignment: .leading) {
-                            Text(verbatim: tag.value).accessibilityIdentifier("playx.os.tag.\(tag.id)")
-                            if tag.revoked { Text("playx.os.revoked").cyText(.meta) }
-                            else { Button("playx.os.revoke", role: .destructive) {
-                                    presentation.prepareRevocation(tagID: tag.id, model: model, current: sourceIsCurrent)
-                                    confirm = presentation.review != nil
-                                }.disabled(model.phase != "ready")
-                                 .disabled(presentation.loading || !model.unresolvedTagIDs.isEmpty)
+                if !summary.tags.isEmpty {
+                    Section("playx.os.tags") {
+                        ForEach(summary.tags) { tag in
+                            VStack(alignment: .leading) {
+                                Text(verbatim: tag.value).accessibilityIdentifier("playx.os.tag.\(tag.id)")
+                                if tag.revoked { Text("playx.os.revoked").cyText(.meta) }
+                                else { Button("playx.os.revoke", role: .destructive) {
+                                        presentation.prepareRevocation(tagID: tag.id, model: model, current: sourceIsCurrent)
+                                        confirm = presentation.review != nil
+                                    }.disabled(model.phase != "ready")
+                                     .disabled(presentation.loading || !model.unresolvedTagIDs.isEmpty)
+                                }
                             }
                         }
                     }
@@ -286,14 +301,16 @@ import SwiftUI
                 ForEach(Array(summary.cards.enumerated()), id: \.offset) { _, card in
                     Section { if !card.title.isEmpty { Text(verbatim: card.title).cyText(.cardTitle) }; if !card.body.isEmpty { Text(verbatim: card.body) } }
                 }
-                Section("playx.os.anchors") {
-                    if !summary.anchors.isEmpty { PlayPreferenceOriginalAnchorMap(anchors: summary.anchors) }
-                    ForEach(Array(summary.anchors.enumerated()), id: \.offset) { _, anchor in
-                        if anchor.name.isEmpty { Text("playRoute.unnamedStop") } else { Text(verbatim: anchor.name) }
+                if !summary.anchors.isEmpty {
+                    Section("playx.os.anchors") {
+                        PlayPreferenceOriginalAnchorMap(anchors: summary.anchors)
+                        ForEach(Array(summary.anchors.enumerated()), id: \.offset) { _, anchor in
+                            if anchor.name.isEmpty { Text("playRoute.unnamedStop") } else { Text(verbatim: anchor.name) }
+                        }
                     }
                 }
-                Section("playx.os.week") { ForEach(Array(summary.actions7Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } }
-                Section("playx.os.month") { ForEach(Array(summary.actions30Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } }
+                if !summary.actions7Days.isEmpty { Section("playx.os.week") { ForEach(Array(summary.actions7Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } } }
+                if !summary.actions30Days.isEmpty { Section("playx.os.month") { ForEach(Array(summary.actions30Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } } }
             }
         }.cyGroupedSurface()
     }

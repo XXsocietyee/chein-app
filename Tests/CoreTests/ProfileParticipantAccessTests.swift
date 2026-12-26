@@ -24,6 +24,21 @@ import FoundationNetworking
         let edit = ["id":"9", "fullName":"林 Test", "mobilePhone":"13900000000", "isDefault":"1", "province":"P", "detailAddress":"A"]
         XCTAssertEqual(ProfileParticipantRoute.parse(try request("action", edit), baseURL: base)?.operation, .edit(9))
     }
+    /// QA-543: a US player saves a participant with a +1 number; the bytes keep the plus sign.
+    func testAUnitedStatesNumberIsCreatedAndEdited() throws {
+        let id = UUID()
+        var draft = ParticipantFormDraft()
+        draft.fullName = "Fixture Name"; draft.mobilePhone = "+14155550132"
+        XCTAssertNil(draft.validation)
+        var fields = try draft.fields()
+        XCTAssertEqual(fields["mobilePhone"], "+14155550132")
+        fields["requestId"] = id.uuidString.lowercased()
+        let create = try request("action", fields)
+        XCTAssertEqual(ProfileParticipantRoute.parse(create, baseURL: base)?.operation, .create(id))
+        XCTAssertTrue(String(decoding: create.httpBody ?? Data(), as: UTF8.self).contains("\r\n\r\n+14155550132\r\n"))
+        let edit = ["id":"9", "fullName":"Fixture Name", "mobilePhone":"+14155550132", "isDefault":"0"]
+        XCTAssertEqual(ProfileParticipantRoute.parse(try request("action", edit), baseURL: base)?.operation, .edit(9))
+    }
     func testRejectsAliasesExtraFieldsMissingIDAndNoncanonicalMultipart() throws {
         var bad: [URLRequest] = [try request("setDefault", ["id":"9", "isDefault":"1"]),
             try request("list", [:]), try request("info", ["id":"09"]), try request("delete", ["id":"-1"]),

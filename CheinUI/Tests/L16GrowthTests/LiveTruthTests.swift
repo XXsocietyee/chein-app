@@ -1,0 +1,95 @@
+import Testing
+import CheinDesign
+@testable import L16Growth
+
+// What the live pages say when the server answered only in part (ui-1, 12-26).
+
+private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Double? = 0) -> L16LiveGrowth {
+    L16LiveGrowth(nickname: nil, avatarURL: nil, level: nil, experience: 0, points: points, badgeCount: badges,
+                  completedTopics: themes, mileageKm: distance, streakDays: nil, pointsRank: nil, badges: [])
+}
+
+@Test func onlyAReadEmptyRecordIsANewPlayer() {
+    #expect(L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0)))
+    #expect(L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0, points: nil, distance: nil)))
+    // The points record, or the finished themes, could not be read.
+    #expect(!L16LiveMap.isNewPlayer(growth(badges: nil, themes: 0)))
+    #expect(!L16LiveMap.isNewPlayer(growth(badges: 0, themes: nil)))
+    // Points or a walked distance are progress.
+    #expect(!L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0, points: 20)))
+    #expect(!L16LiveMap.isNewPlayer(growth(badges: 0, themes: 0, distance: 3.2)))
+}
+
+@Test @MainActor func invitePaidCountIsTheWholeLedger() {
+    // One loaded person of a ledger with three paid ones: the page counts the ledger.
+    let row = L16LiveInvitee(id: "1", name: "a", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120"))
+    let page = L16LiveInvitePage(invitees: [row], total: 40, hasMore: true, rewardsReady: true, paidCount: 3, paidPoints: "360")
+    #expect(InvitePage.paid(page)?.people == 3)
+    #expect(InvitePage.paid(page)?.points == "360")
+    // While the ledger is not ready there is no total to show.
+    let waiting = L16LiveInvitePage(invitees: [row], total: 40, hasMore: true, rewardsReady: false)
+    #expect(InvitePage.paid(waiting) == nil)
+}
+
+@Test func aReportWithoutAReasonNamesNone() {
+    func live(_ reason: String?) -> L16Report {
+        L16LiveMap.report(L16LiveReport(id: "1", targetKey: "CONTENT", reason: reason, stageKey: "SUBMITTED", created: nil, eta: nil,
+                                        decided: false, decision: nil, description: nil, timeline: []))
+    }
+    #expect(live(nil).heading(.zh) == "帖文举报")
+    #expect(live("骚扰或人身攻击").heading(.zh) == "帖文举报 · 骚扰或人身攻击")
+}
+
+@Test @MainActor func onlyAReadInviteHistoryOffersTheShare() {
+    for phase in ["normal", "pending-sync", "empty"] { #expect(InvitePage.sharesLink(phase)) }
+    for phase in ["loading", "error", "signed-out", "no-permission"] { #expect(!InvitePage.sharesLink(phase)) }
+}
+
+@Test @MainActor func aRoleCardShowsTheStateTheServerNamed() {
+    let row = L16LiveCharacterAttribute(key: "a", label: "a", value: 0, min: 0, max: 5, kind: "stars", kept: true)
+    func card(created: Bool, running: Bool = false, rows: [L16LiveCharacterAttribute] = []) -> L16LiveCharacter {
+        L16LiveCharacter(topicName: nil, created: created, running: running, attributes: rows, momentum: nil, clocks: [], traits: [])
+    }
+    #expect(CharacterPage.phase(for: card(created: true)) == "normal")
+    #expect(CharacterPage.phase(for: card(created: true, running: true)) == "running")
+    #expect(CharacterPage.phase(for: card(created: false, rows: [row])) == "template")
+    #expect(CharacterPage.phase(for: card(created: false)) == "empty")
+    #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: nil, run: true)).zh == "本局特质")
+    #expect(CharacterPage.traitLine(L16LiveCharacterTrait(label: "a", about: "b", run: false)).en == "Trait · b")
+}
+
+@Test @MainActor func aDecisionIsAppealableOnlyWhenTheServerSaysSo() {
+    func live(_ stage: String, appealable: Bool) -> L16LiveReport {
+        L16LiveReport(id: "1", targetKey: "CONTENT", reason: nil, stageKey: stage, created: nil, eta: nil,
+                      decided: stage == "RESOLVED", decision: nil, description: nil, timeline: [], appealable: appealable)
+    }
+    #expect(L16LiveMap.report(live("RESOLVED", appealable: true)).appealable)
+    #expect(!L16LiveMap.report(live("RESOLVED", appealable: false)).appealable)
+    #expect(ReportDetailPage.phase(for: live("RESOLVED", appealable: true)) == "normal")
+    #expect(ReportDetailPage.phase(for: live("APPEALED", appealable: false)) == "appealing")
+    #expect(L16LiveMap.report(live("APPEALED", appealable: false)).stage.zh == "申诉中")
+    // The server sends no case number: the live answer names none.
+    #expect(!ReportDetailPage.accepted(live: true).zh.contains("AP-"))
+}
+
+@Test @MainActor func aPageNobodyOwnsSaysItCannotOpen() {
+    let bus = L16Bus()
+    bus.push("l16-no-such-page", lang: .zh)
+    #expect(bus.pending == nil)
+    #expect(bus.pushToken == 0)
+    #expect(bus.toast == "暂时无法打开")
+    bus.push("l16-no-such-page", lang: .en)
+    #expect(bus.toast == "Can't open this yet")
+}
+
+@Test @MainActor func aReportsLineNamesTheDueDayOnlyWhileItIsOpen() {
+    func live(_ stage: String, eta: String?) -> L16Report {
+        L16LiveMap.report(L16LiveReport(id: "1", targetKey: "MEMBER", reason: nil, stageKey: stage, created: nil, eta: eta,
+                                        decided: stage == "RESOLVED", decision: nil, description: nil, timeline: []))
+    }
+    let open = live("INVESTIGATING", eta: "2026-12-12 18:00")
+    #expect(ReportDetailPage.statusLine(open, appealing: false).zh == "平台正在调查相关事实 · 2026-12-12 18:00 前给出结论")
+    #expect(ReportDetailPage.statusLine(open, appealing: true).zh == "申诉已受理，平台会重新调查")
+    #expect(ReportDetailPage.statusLine(live("INVESTIGATING", eta: nil), appealing: false).zh == "平台正在调查相关事实")
+    #expect(ReportDetailPage.statusLine(live("RESOLVED", eta: "2026-12-12 18:00"), appealing: false).zh == "平台已给出处理结论")
+}

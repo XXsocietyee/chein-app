@@ -52,6 +52,55 @@ public enum PlayTeamItemCommandBody {
     }
 }
 
+/// The player's own commands of 本局线索, exactly as `PlayPlayerCommand.json` sends them: CONFIRM_ROLE, PLAYER_CHOICE,
+/// PLAYER_SUBMIT, PLAYER_HINT, PLAYER_REVEAL. The body is rebuilt by the app's own command and must be the same bytes, so an
+/// extra, missing or repeated key, another type or another number form is refused.
+/// `authorityEpoch` may be present, as in the TEAM item check. The server decides who the player is.
+public enum PlayPlayerCommandBody {
+    static let maxBytes = 8_192
+    static let envelopeKeys: Set<String> = ["activityId", "nodeId", "requestId", "expectedRevision", "action", "payload"]
+
+    /// `evidenceOrigins`: the approved upload-result origins (`RetainedImageOrigin.configured`) a photo address must have.
+    public static func accepts(_ data: Data, evidenceOrigins: Set<String>) -> Bool {
+        guard data.count <= maxBytes, let object = (try? JSONDecoder().decode(PlayWireValue.self, from: data))?.object,
+              Set(object.keys).subtracting(["authorityEpoch"]) == envelopeKeys,
+              let activity = object["activityId"]?.integer, let revision = object["expectedRevision"]?.integer,
+              let requestID = object["requestId"]?.text, requestID.utf8.allSatisfy({ $0 > 32 }),
+              let name = object["action"]?.text, let action = PlayPlayerCommand.Action(rawValue: name),
+              let payload = object["payload"]?.object, let rawNode = object["nodeId"] else { return false }
+        let node = rawNode.integer
+        guard node != nil || rawNode == .null,
+              textIsClean(payload["choiceId"]), textIsClean(payload["taskCode"]),
+              evidenceIsApproved(payload["evidenceUrls"], origins: evidenceOrigins),
+              let command = try? PlayPlayerCommand(activityID: activity, nodeID: node, requestID: requestID,
+                                                   expectedRevision: revision, action: action, payload: payload) else { return false }
+        var expected = command.json
+        if let rawEpoch = object["authorityEpoch"] {
+            guard let epoch = rawEpoch.integer, (1...2_147_483_647).contains(epoch) else { return false }
+            expected["authorityEpoch"] = .int(epoch)
+        }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        guard let bytes = try? encoder.encode(expected) else { return false }
+        return bytes == data
+    }
+
+    /// Codes carry no control characters. An absent key is judged by the command itself.
+    private static func textIsClean(_ value: PlayWireValue?) -> Bool {
+        guard let text = value?.text else { return true }
+        return text.unicodeScalars.allSatisfy { $0.value >= 32 && $0.value != 127 }
+    }
+
+    /// Typed and scanned answers are checked by `PlayPlayerCommand`; every other value must be an approved upload address.
+    private static func evidenceIsApproved(_ value: PlayWireValue?, origins: Set<String>) -> Bool {
+        (value?.array ?? []).allSatisfy { row in
+            guard let text = row.text else { return false }
+            if text.hasPrefix("text:") || text.hasPrefix("scan:") { return true }
+            guard let url = URL(string: text) else { return false }
+            return RetainedImageOrigin.accepts(url, origins: origins)
+        }
+    }
+}
+
 public enum PlayTeamCommandAnswer: Equatable {
     case applied(PlayTeamCommandReceipt)
     case failed(PlayTeamCommandReceipt, reason: String)

@@ -26,7 +26,7 @@ class SeatReadTests(unittest.TestCase):
     def test_live_reads_seats_and_tickets_apart(self):
         live = code(LIVE)
         own = body(live, 'func walletOwn() async -> L13WalletOwn {', 'func walletSeats() async')
-        self.assertIn('try await session.ticketWalletReader.ticketWallet().tickets', own)
+        self.assertIn('try await session.ticketWalletReader.ticketWallet()', own)
         self.assertIn('guard !Task.isCancelled else', own)
         seats = body(live, 'func walletSeats() async -> [L13Ticket] {', 'private nonisolated static func readSeats')
         self.assertIn('await Self.readSeats(source)', seats)

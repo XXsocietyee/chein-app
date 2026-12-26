@@ -19,6 +19,10 @@ final class L13OrdersLive: L13OrdersData {
     private weak var session: AppSession?
     private var lifecycle: OrderLifecycleCoordinator?
     private var lifecycleIdentity: ProfileReadIdentity?
+    /// The server's answer to the last refund per order that came back done (memory only).
+    private var receipts: [String: L13RefundReceipt] = [:]
+    /// The last order read per id, so the explore-completion read is gated on the server's own order facts.
+    private var readOrders: [String: ProfileOrder] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -69,6 +73,7 @@ final class L13OrdersLive: L13OrdersData {
         do {
             let row = try await session.ownedOrderReader.profileOrder(id: number)
             guard row.id == number else { return .failed(message: L13LiveText.unavailable) }
+            readOrders[id] = row
             var order = L13LiveMap.order(row, now: Date())
             // batch 28: 管理席位 opens the native lobby by the old order detail's rule (`seatsOpen`), only where it can open.
             if row.seatsOpen, let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive, seats.opens {
@@ -77,6 +82,25 @@ final class L13OrdersLive: L13OrdersData {
             return .loaded(order)
         } catch {
             return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    /// MP scene-member-order-detail `loadCompletion`: only a paid explore order (`ExploreCompletionTarget`), through
+    /// the reviewed reader (`exploreCompletionProvider`: Core `/api/registration/explore-completion` liveInProduction,
+    /// App player-read path `ReviewedPlayerWriteLeases.swift:616`). A failed or refused read shows no block, as there.
+    func completion(id: String) async -> L13Completion? {
+        guard let session, let number = Int(id), number > 0, let row = readOrders[id],
+              let provider = session.exploreCompletionProvider, provider.matches(origin: session.ownedOrderReader),
+              let target = ExploreCompletionTarget(order: row, requestedID: number,
+                                                   accountID: provider.owner.readIdentity.accountID) else { return nil }
+        let reader = provider.reader
+        let identity = provider.owner.readIdentity
+        do {
+            let snapshot = try await reader.read(target, isCurrent: { reader.identity == identity })
+            guard !Task.isCancelled, snapshot.registrationID == number, reader.identity == identity else { return nil }
+            return L13LiveMap.completion(snapshot)
+        } catch {
+            return nil
         }
     }
 
@@ -90,24 +114,81 @@ final class L13OrdersLive: L13OrdersData {
         await runLifecycle(.refund, id: id)
     }
 
-    /// load (fresh `info`) → local review → confirm, the same steps the old detail's review sheet takes.
-    private func runLifecycle(_ action: OrderLifecycleAction, id: String) async -> L13WriteResult {
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult {
+        await runLifecycle(.refund, id: id, expecting: expecting)
+    }
+
+    /// `api/registration/info` read fresh through the lifecycle coordinator (the same read the refund sends after),
+    /// so what the page shows is what the server states now. Opening it also lets the coordinator free an old lock.
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> {
+        guard let coordinator = currentLifecycle() else { return .failed(message: L13LiveText.unavailable) }
+        guard let number = Int(id), number > 0 else { return .failed(message: L13LiveText.unavailable) }
+        await coordinator.load(id: number)
+        guard coordinator.issue == nil, let detail = coordinator.detail, detail.id == number else {
+            return .failed(message: L13LiveText.unavailable)
+        }
+        return .loaded(L13LiveMap.quote(detail))
+    }
+
+    func refundReceipt(id: String) -> L13RefundReceipt? { receipts[id] }
+
+    /// load (fresh `info`) → local review → confirm, the same steps the old detail's review sheet takes. With
+    /// `expecting`, a refund is sent only while the fresh read still states the figures the player confirmed.
+    private func runLifecycle(_ action: OrderLifecycleAction, id: String, expecting: L13RefundQuote? = nil) async -> L13WriteResult {
         guard let coordinator = currentLifecycle() else { return .needsSignIn }
         guard let number = Int(id), number > 0 else { return .refused(message: L13LiveText.unavailable) }
+        receipts.removeValue(forKey: id)
         await coordinator.load(id: number)
         if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        if let expecting, let detail = coordinator.detail, L13LiveMap.quote(detail) != expecting {
+            return .refused(message: L13LiveText.quoteChanged)
+        }
         coordinator.prepare(action, orderID: number)
         guard let review = coordinator.review else {
             return L13LiveText.result(coordinator.issue ?? .ineligible, server: coordinator.serverMessage)
         }
         await coordinator.confirm(reviewID: review.id)
-        if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        if let issue = coordinator.issue {
+            return Self.outcome(issue, refused: coordinator.wasRefusedByServer,
+                                attempt: coordinator.attempt(orderID: number), server: coordinator.serverMessage)
+        }
         guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
         switch attempt {
-        case .responseReceived, .acknowledged:
+        case .responseReceived(_, let observation):
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(observation, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
+            return .done
+        case .acknowledged:
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(nil, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
             return .done
         case .submitted, .outcomeUnknown, .paymentObserved:
             return .unknown
+        }
+    }
+
+    /// The page's result for a cancel or refund that ended with an issue. A refusal is the server's answer and keeps
+    /// its reason; its lock goes only when the read back shows the order untouched (QA-534). Sent and no answer (timeout, lost
+    /// connection, 5xx after the reservation) is 结果未知, never 网络异常 / not submitted.
+    static func outcome(_ issue: OrderLifecycleCoordinatorIssue, refused: Bool, attempt: OrderLifecycleAttemptState?,
+                        server: String?) -> L13WriteResult {
+        if refused { return .refused(message: L13LiveText.reason(server) ?? L13LiveText.refused) }
+        if unanswered(attempt) { return .unknown }
+        return L13LiveText.result(issue, server: server)
+    }
+
+    /// A request that left the phone without an answer read back.
+    static func unanswered(_ attempt: OrderLifecycleAttemptState?) -> Bool {
+        guard let attempt else { return false }
+        switch attempt {
+        case .submitted, .outcomeUnknown:
+            return true
+        case .responseReceived, .acknowledged, .paymentObserved:
+            return false
         }
     }
 
@@ -139,16 +220,37 @@ final class L13OrdersLive: L13OrdersData {
     /// upcoming ones apart, so the seats go between them.
     func walletOwn() async -> L13WalletOwn {
         guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+        // QA-573: whose kept list this read may write or show, taken before the read (an account change during it
+        // ends the read as cancelled in `TicketWalletSessionReader`).
+        let owner: (accountID: Int, market: String)? = Self.keptOwner(session)
         do {
-            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            let snapshot = try await session.ticketWalletReader.ticketWallet()
+            let rows = snapshot.tickets
             guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
             let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
             let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            // A complete answer replaces the kept list, also an empty one. Half an answer (event or theme tickets missing)
+            // does not: the missing half would be gone at the gate.
+            if let owner, snapshot.partialFailure == nil {
+                L13KeptWalletStore.shared.save(usable + upcoming, accountID: owner.accountID, market: owner.market)
+            }
             return L13WalletOwn(usable: usable, upcoming: upcoming)
         } catch {
-            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
+            // Only a missing connection shows the kept list; a refusal, 401 or 5xx never does.
+            var kept: [L13Ticket]?
+            if let owner, L13KeptWallet.isConnectionLoss(error) {
+                kept = L13KeptWalletStore.shared.load(accountID: owner.accountID, market: owner.market)
+            }
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error), kept: kept)
         }
+    }
+
+    /// The signed-in account and its server (the same namespace the app's per-account stores use); nil for a guest.
+    private static func keptOwner(_ session: AppSession) -> (accountID: Int, market: String)? {
+        guard let account = session.account, account.id > 0, session.token != nil,
+              let market = session.storageScope?.service, !market.isEmpty else { return nil }
+        return (account.id, market)
     }
 
     /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same
@@ -189,7 +291,7 @@ final class L13OrdersLive: L13OrdersData {
 
     /// The page's answer for a presented ticket code. A failure without a server sentence (no connection, a
     /// timeout, a broken or non-2xx answer) is `.unreachable`: the page keeps a code that still has time and says
-    /// its own line. A reason the server states stays `.failed` with that sentence, shown as it is.
+    /// its own line. A reason the server states stays `.failed`, with its sentence only where `L13LiveText.reason` keeps it.
     static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {
         switch coordinator.phase {
         case .ready:
@@ -207,7 +309,8 @@ final class L13OrdersLive: L13OrdersData {
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
             switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
             case .alreadyUsed: return .alreadyUsed
-            case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)
+            // Only a Chinese sentence for people on a Chinese page (`L13LiveText.reason`); else our own line.
+            case .retryable(let message): return .failed(message: L13LiveText.reason(message) ?? L13LiveText.codeFailed)
             }
         }
     }
@@ -379,6 +482,85 @@ enum L13LiveMap {
         return NSDecimalNumber(decimal: value).doubleValue
     }
 
+    /// The refund page's facts, only as the server states them: `cancelRefundAmount` (nil: no figure),
+    /// `refundInfo.ratio` below 1 as a percent, `refundInfo.manualReview` and the Chinese `refundInfo.reason`.
+    static func quote(_ detail: OrderLifecycleDetail, chinese: Bool = L13LiveText.chinese) -> L13RefundQuote {
+        let amount: Double? = detail.cancelRefundAmount.map { number($0) }
+        var percent: Int?
+        if let ratio = detail.refundRatio, ratio < 1 {
+            let share: Double = number(ratio) * 100
+            percent = Int(share.rounded())
+        }
+        return L13RefundQuote(refundable: detail.refundable == true, manualReview: detail.refundManualReview == true,
+                              amount: amount, percent: percent,
+                              reason: L13LiveText.reason(detail.refundReason, chinese: chinese),
+                              currency: detail.currency)
+    }
+
+    /// The cancel-refund answer: `msg` by the sentence rule, `cashRefundAmount` only when sent, and of
+    /// `cashRefundStatus` only SUCCESS is money that arrived. Code 200 is not refunded: MANUAL_REVIEW (cancellation or
+    /// cash) refunded nothing yet, and then the case status is read (the answer's, else the order read back after);
+    /// NO_REFUND says nothing is refunded.
+    static func receipt(_ observation: OrderCancellationObservation?, message: String?, caseStatus: String? = nil,
+                        chinese: Bool = L13LiveText.chinese) -> L13RefundReceipt {
+        let status: String = observation?.cashRefundStatus ?? ""
+        let manual = status == "MANUAL_REVIEW" || observation?.cancellationStatus == "MANUAL_REVIEW"
+        let amount: Double? = observation?.cashRefundAmount.map { number($0) }
+        let caseNow: String? = observation?.manualRefundCaseStatus ?? caseStatus
+        let noRefund = caseNow == "NO_REFUND"
+        return L13RefundReceipt(message: L13LiveText.reason(message, chinese: chinese), amount: noRefund ? nil : amount,
+                                arrived: status == "SUCCESS" && !manual && !noRefund,
+                                manualReview: manual && !noRefund, noRefund: noRefund)
+    }
+
+    /// `toCompletionView`: a server shell without a theme shows nothing; awards only when credited with rows;
+    /// a figure only where the server sent one; the next edition only with its theme id.
+    static func completion(_ value: ExploreCompletionSnapshot) -> L13Completion? {
+        guard value.hasTopic else { return nil }
+        let stamps: [L13Completion.Stamp] = value.stamps.map { stamp in
+            L13Completion.Stamp(id: stamp.chapterID, title: plain(stamp.title), collected: stamp.collected)
+        }
+        var awards: [L13Completion.Award] = []
+        if value.awards.credited {
+            for item in value.awards.items {
+                guard let title = plain(item.title) else { continue }
+                awards.append(L13Completion.Award(title: title, amount: item.amount))
+            }
+        }
+        let next: ExploreCompletionSnapshot.NextEdition? = value.revisit?.nextEdition
+        return L13Completion(completed: value.completed, required: value.requiredChapterCount,
+                             redeemed: value.redeemedChapterCount, stamps: stamps, awards: awards,
+                             nextTopicID: next.map { String($0.topicID) }, nextName: plain(next?.name),
+                             nextStart: monthDayText(next?.startDate))
+    }
+
+    /// A server name, trimmed; nil when empty.
+    static func plain(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// `String(startDate).slice(5, 10)` of the mini-program: `MM-DD`; epoch milliseconds in the player's zone.
+    static func monthDayText(_ value: ExploreCompletionTime?, zone: TimeZone = CheinZone.player) -> String? {
+        guard let value else { return nil }
+        switch value {
+        case .text(let raw):
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 10 else { return nil }
+            let chars = Array(trimmed)
+            let part = String(chars[5..<10])
+            return part.allSatisfy { $0.isNumber || $0 == "-" } ? part : nil
+        case .milliseconds(let ms):
+            let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let parts = calendar.dateComponents([.month, .day], from: date)
+            guard let month = parts.month, let day = parts.day else { return nil }
+            return String(format: "%02d-%02d", month, day)
+        }
+    }
+
     static func status(_ state: OrderLifecycleState) -> L13OrderStatus {
         switch state {
         case .manualRefund: return .manualRefund
@@ -389,8 +571,9 @@ enum L13LiveMap {
         case .completed: return .completed
         case .nonRefundable: return .nonRefundable
         case .notStarted: return .notStarted
-        // Unknown offers no write (the detail shows no cancel / refund for 进行中).
-        case .inProgress, .unknown: return .inProgress
+        case .inProgress: return .inProgress
+        // Unknown is never 进行中 and offers no write (order-detail draws no footer for it).
+        case .unknown: return .unknown
         }
     }
 
@@ -399,7 +582,7 @@ enum L13LiveMap {
         row.historyFacts.totalAmountIsZero && number(row.actualPaidAmount) == 0 && number(row.pointDeductAmount) == 0
     }
 
-    static func order(_ row: ProfileOrder, now: Date) -> L13Order {
+    static func order(_ row: ProfileOrder, now: Date, phone: TimeZone = CheinZone.player) -> L13Order {
         let state = status(row.historyState(now: now))
         let mode: CheinCopy
         let tone: L13Tone
@@ -410,14 +593,13 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        let start = short(eventTime(row.startDate)) ?? ""
-        let end = short(eventTime(row.endDate)) ?? ""
-        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        let when = whenText(row, phone: phone)
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
         let free = isFree(row)
         let address = row.addressName ?? row.meetingPoint
+        let firstScan: String? = firstScan(row)
         // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
         // Until when it can be used and refunded follows the event (rule 2); a day without a time stays as sent.
         let facts = L13OrderFacts(
@@ -427,8 +609,11 @@ enum L13LiveMap {
             phone: ContactPhoneMask.display(row.phone),
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
-            validUntil: eventTime(row.expiresAt ?? row.endDate),
-            refundDeadline: eventTime(row.refundDeadlineDisplay))
+            validUntil: validUntil(row, phone: phone),
+            refundDeadline: OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
+                ?? eventTime(row.refundDeadlineDisplay),
+            playStarted: row.startedByPlayOnly(now: now),
+            firstScanAt: firstScan)
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
@@ -461,9 +646,35 @@ enum L13LiveMap {
             statusTag: statusTag(row.historyTagKey(now: now)))
     }
 
-    /// QA-442: the order says what its ticket says. These four words share a state with another one.
+    /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone
+    /// (`OrderPlaceTime`), else exactly as before.
+    static func whenText(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
+        let place = row.placeTime
+        let placeStart = OrderPlaceTime.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
+        let placeEnd = OrderPlaceTime.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
+        let start = placeStart.map { OrderPlaceTime.short($0) } ?? short(eventTime(row.startDate)) ?? ""
+        let end = placeEnd.map { OrderPlaceTime.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
+        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        return when
+    }
+
+    /// 可玩至 / 权益有效至: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func validUntil(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.expiresAt == nil ? place.endAtUtc : nil)
+        return OrderPlaceTime.wallText(row.expiresAt ?? row.endDate, utc: utc, place, phone: phone)
+            ?? eventTime(row.expiresAt ?? row.endDate)
+    }
+
+    /// QA-442: the order says what its ticket says. These words share a state with another one.
+    /// registrationStatus 4 is 已过期 (server `CmsRegistration`: 1待支付 2报名成功 3已取消 4已过期, set by
+    /// `OrderCloseTask.closeExpired` on an unpaid order; MP order-status.js:94): it stays under `.cancelled` (closed, no
+    /// write) but never reads 已取消.
     static func statusTag(_ key: String) -> CheinCopy? {
         switch key {
+        case "orderLifecycle.state.expired": return CheinCopy(zh: "已过期", en: "Expired")
+        // QA-584: a pass started with one tap (`playStartedAt`) stays `.notStarted` for 申请退款 / 取消报名, but reads 进行中.
+        case "orderLifecycle.state.inProgress": return CheinCopy(zh: "进行中", en: "In progress")
         case "orderLifecycle.state.passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
         case "orderLifecycle.state.passEnded": return CheinCopy(zh: "已结束", en: "Ended")
         case "playerJourney.parity.state.activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")
@@ -480,7 +691,7 @@ enum L13LiveMap {
         return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
-    @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
+    @MainActor static func ticket(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> L13Ticket {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
@@ -490,16 +701,18 @@ enum L13LiveMap {
         if row.isRefunding {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
-            if let day = monthDay(eventTime(row.usableFrom)) {
-                tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
+            if let day = walletStart(row) {
+                // English as the other L13 dates (`Starts Mar 26`); Chinese as approved.
+                tag = L13TicketDates.starts(month: day.month, day: day.day)
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
             }
         } else if let cleared = row.clearedFlag {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
-        let until = short(eventTime(row.usableUntil ?? row.endDate))
-        let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        let until = walletUntil(row, phone: phone)
+        // QA-574 (c): English in the L13 form (`Valid until Mar 26, 10:48`); Chinese as approved.
+        let expiry: CheinCopy? = until.map { L13TicketDates.validUntil($0) }
         return L13Ticket(
             id: String(row.id),
             title: text(row.title),
@@ -517,10 +730,25 @@ enum L13LiveMap {
             topicID: row.ownerType == 1 ? row.ownerID.map { String($0) } : nil)
     }
 
+    /// 票夹 「M月D日开始」: the day of `usableFromUtc` at the place when the server sends its zone, else as before.
+    static func walletStart(_ row: TicketWalletTicket) -> (month: Int, day: Int)? {
+        let from = OrderPlaceTime.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime)
+        return monthDay(from?.text ?? eventTime(row.usableFrom))
+    }
+
+    /// 票夹 「MM.dd HH:mm 前有效」: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func walletUntil(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.usableUntil == nil ? place.endAtUtc : nil)
+        return OrderPlaceTime.wall(row.usableUntil ?? row.endDate, utc: utc, place, phone: phone).map { OrderPlaceTime.short($0) }
+            ?? short(eventTime(row.usableUntil ?? row.endDate))
+    }
+
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
     static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {
         L13CompanionSeat.ticket(invitationID: row.invitationID, ownerID: row.ownerID, ownerType: row.ownerType,
-                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now)
+                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now,
+                                topicID: row.topicID)
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
@@ -566,6 +794,14 @@ enum L13LiveMap {
             used: used)
     }
 
+    /// QA-584: the server's `firstSuccessfulScanAt` on the phone's clock, only for a real scan; "0", empty, unreadable
+    /// or not sent (a pass started with one tap, an old answer) is no scan.
+    static func firstScan(_ row: ProfileOrder, zone: TimeZone = CheinZone.player) -> String? {
+        let raw: String? = row.historyFacts.firstSuccessfulScanAt
+        guard OrderLifecycleTime.date(raw) != nil else { return nil }
+        return playerTime(raw, zone: zone)
+    }
+
     /// A Beijing wall-clock source time of something the player did, written in the same pattern on the phone's clock.
     /// A day without a time and anything unreadable are kept as sent.
     static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
@@ -596,17 +832,113 @@ enum L13LiveMap {
     }
 }
 
+/// The time of an event, ticket or order at its place (`CheinPlaceTime`, plan us-event-timezone-20261224), for the
+/// order, wallet and pass pages. Every function gives nil when the server sent no known `timezone` or the text is no
+/// moment: the caller then keeps today's line letter by letter. Nothing is guessed from a country, a market or the phone.
+/// The zone name is added only when the place's clock differs from the phone's at that moment (`needsZoneName`).
+enum OrderPlaceTime {
+    /// The place's zone the server sent, or nil.
+    static func zone(_ fields: PlaceTimeFields) -> TimeZone? { CheinPlaceTime.zone(fields.timezone) }
+
+    /// The server's China text written in the same pattern at the place, with the short zone name when it differs
+    /// from the phone's. The moment is `utc` when it reads, else the China text.
+    static func wall(_ text: String?, utc: String?, _ fields: PlaceTimeFields,
+                     phone: TimeZone = CheinZone.player) -> (text: String, zoneName: String?)? {
+        guard let place = zone(fields),
+              let written = CheinPlaceTime.wallText(utc: utc, chinaText: text, timezone: fields.timezone),
+              let moment = CheinPlaceTime.moment(utc: utc, chinaText: text) else { return nil }
+        let name = CheinPlaceTime.needsZoneName(place: place, phone: phone, at: moment)
+            ? CheinPlaceTime.shortName(place, at: moment) : nil
+        return (written, name)
+    }
+
+    /// `wall` as one text: `2026-12-11 16:40:00 PST`.
+    static func wallText(_ text: String?, utc: String?, _ fields: PlaceTimeFields,
+                         phone: TimeZone = CheinZone.player) -> String? {
+        wall(text, utc: utc, fields, phone: phone).map { joined($0.text, $0.zoneName) }
+    }
+
+    /// `L13LiveMap.short` of a place time (`12.11 16:40 PST`). The end of a range drops the name the start already
+    /// shows, so a zone is never written twice in one line.
+    static func short(_ value: (text: String, zoneName: String?),
+                      after start: (text: String, zoneName: String?)? = nil) -> String {
+        let name = value.zoneName != nil && value.zoneName == start?.zoneName ? nil : value.zoneName
+        return joined(L13LiveMap.short(value.text) ?? value.text, name)
+    }
+
+    /// `OrderLifecycleTime.display` at the place, with the zone name. Nil unless the China text reads as a moment.
+    static func civil(_ raw: String?, utc: String?, _ fields: PlaceTimeFields, locale: Locale,
+                      phone: TimeZone = CheinZone.player) -> (text: String, zoneName: String?)? {
+        guard let place = zone(fields), CheinPlaceTime.chinaMoment(raw) != nil,
+              let moment = CheinPlaceTime.moment(utc: utc, chinaText: raw) else { return nil }
+        let source = CheinPlaceTime.utcMoment(utc) != nil ? utc : raw
+        guard let shown = OrderLifecycleTime.display(source, locale: locale, zone: place), !shown.isEmpty else { return nil }
+        let name = CheinPlaceTime.needsZoneName(place: place, phone: phone, at: moment)
+            ? CheinPlaceTime.shortName(place, at: moment) : nil
+        return (shown, name)
+    }
+
+    /// `civil` as one text.
+    static func civilText(_ raw: String?, utc: String?, _ fields: PlaceTimeFields, locale: Locale,
+                          phone: TimeZone = CheinZone.player) -> String? {
+        civil(raw, utc: utc, fields, locale: locale, phone: phone).map { joined($0.text, $0.zoneName) }
+    }
+
+    /// The order page's 时间 row (`start – end`) at the place; the end drops the start's zone name and a same end.
+    static func civilRange(start: String?, end: String?, _ fields: PlaceTimeFields, locale: Locale,
+                           phone: TimeZone = CheinZone.player) -> String? {
+        guard let first = civil(start, utc: fields.startAtUtc, fields, locale: locale, phone: phone) else { return nil }
+        let opening = joined(first.text, first.zoneName)
+        guard let last = civil(end, utc: fields.endAtUtc, fields, locale: locale, phone: phone),
+              last.text != first.text else { return opening }
+        let name = last.zoneName != nil && last.zoneName == first.zoneName ? nil : last.zoneName
+        return opening + " – " + joined(last.text, name)
+    }
+
+    /// The server's refund line (`可免费取消至 2026-12-11 19:30`) with its time at the place. Only when the server sent
+    /// `refundDeadlineUtc` and a known zone, the line holds exactly one wall time that reads in China time as that very
+    /// moment, and it names no zone yet. Anything else keeps the server's line: it may already be written at the place
+    /// with its own zone label, and a zone is never shown twice.
+    static func refundLine(_ line: String?, _ fields: PlaceTimeFields, phone: TimeZone = CheinZone.player) -> String? {
+        guard let line, zone(fields) != nil, let deadline = CheinPlaceTime.utcMoment(fields.refundDeadlineUtc) else { return nil }
+        let pattern = #"[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?"#
+        guard let range = line.range(of: pattern, options: .regularExpression),
+              line[range.upperBound...].range(of: pattern, options: .regularExpression) == nil else { return nil }
+        let after = line[range.upperBound...]
+        let named = ["时间", "时区", "北京", "GMT", "UTC"].contains { line.contains($0) }
+            || after.contains { $0.isASCII && ($0.isLetter || $0 == "+") }
+        let found = String(line[range])
+        guard !named, let read = CheinPlaceTime.chinaMoment(found), abs(read.timeIntervalSince(deadline)) < 60,
+              let shown = wallText(found, utc: fields.refundDeadlineUtc, fields, phone: phone) else { return nil }
+        return line.replacingCharacters(in: range, with: shown)
+    }
+
+    static func joined(_ text: String, _ name: String?) -> String { name.map { "\(text) \($0)" } ?? text }
+}
+
 /// Short player-facing failure lines (zh first, as the old screens).
 enum L13LiveText {
-    private static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? true }
+    static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? true }
     private static func pick(_ zh: String, _ en: String) -> String { chinese ? zh : en }
 
     static var unavailable: String { pick("暂时无法读取，请稍后重试", "Couldn't load. Try again later") }
+    static var refused: String { pick("操作未被接受，请联系客服", "Not accepted. Contact Support") }
     static var codeFailed: String { pick("入场码生成失败，请重试", "Couldn't create the entry code. Try again") }
+    /// The server's refund figures changed between the confirm dialog and the send: nothing was sent.
+    static var quoteChanged: String { pick("退款金额已更新，未提交，请重新确认", "The refund amount changed. Nothing was sent. Check it again") }
 
     static func message(_ error: Error) -> String {
         if let api = error as? APIError, api == .unauthorized { return pick("登录已失效，请重新登录", "Session expired. Sign in again") }
         return unavailable
+    }
+
+    /// The server's own refusal sentence, kept only on a Chinese page and only when it reads as a sentence for people
+    /// (`PlayerSafeMessage`, at most 80 characters, no error words). English pages and anything else get our line.
+    static func reason(_ server: String?, chinese: Bool = L13LiveText.chinese) -> String? {
+        guard chinese, let text = PlayerSafeMessage.display(server), text.count <= 80 else { return nil }
+        let lowered = text.lowercased()
+        if lowered.contains("exception") || lowered.contains("error") { return nil }
+        return text
     }
 
     static func result(_ issue: OrderLifecycleCoordinatorIssue, server: String?) -> L13WriteResult {
@@ -614,7 +946,7 @@ enum L13LiveText {
         case .login:
             return .needsSignIn
         case .ineligible:
-            return .refused(message: server ?? pick("当前订单状态不支持此操作", "This order can't do that right now"))
+            return .refused(message: reason(server) ?? pick("当前订单状态不支持此操作", "This order can't do that right now"))
         case .alreadyAttempted:
             return .unknown
         case .dispatchDisabled, .notConfigured:
@@ -622,7 +954,7 @@ enum L13LiveText {
         case .network:
             return .refused(message: pick("网络异常，请稍后重试", "Network error. Please try again later."))
         default:
-            return .refused(message: server ?? unavailable)
+            return .refused(message: reason(server) ?? unavailable)
         }
     }
 }

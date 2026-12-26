@@ -24,14 +24,13 @@ import XCTest
         let repeated = await subject.save(review)
         XCTAssertNil(repeated); XCTAssertEqual(service.writes, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownMatchingReadbackStaysLockedWithoutReceiptOrResend() async throws {
         let current = try session(), service = SavedReturnService(); service.unknown = true
         let subject = ProfileEditCoordinator(service: service, currentSession: { current })
         let review = try await reviewed(subject), receipt = await subject.save(review)
-        XCTAssertNil(receipt); XCTAssertTrue(subject.isLocked)
-        XCTAssertEqual(subject.messageKey, "profile.edit.readbackUnconfirmed")
-        await subject.load()
-        XCTAssertTrue(subject.isLocked)
+        XCTAssertNotNil(receipt); XCTAssertFalse(subject.isLocked)
+        XCTAssertEqual(subject.messageKey, "profile.edit.saved")
         let repeated = await subject.save(review)
         XCTAssertNil(repeated); XCTAssertEqual(service.writes, 1)
     }

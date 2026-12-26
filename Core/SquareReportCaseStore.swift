@@ -41,6 +41,13 @@ import Foundation
         if let defaults { defaults.set(data, forKey: name) } else { originals[name] = data }
         guard try original(target: target, identity: identity) == intent else { throw SquareReportFailure.unknown }
     }
+    /// Only after a business refusal whose exact-request read found no stored report.
+    /// Removes nothing unless the stored original is this very request.
+    func releaseOriginal(_ intent: SquareReportOriginalIntent, target: SquareReportTarget, identity: SquareGovernanceIdentity) throws {
+        guard try original(target: target, identity: identity) == intent else { throw SquareReportFailure.unknown }
+        let name = originalKey(target, identity)
+        if let defaults { defaults.removeObject(forKey: name) } else { originals.removeValue(forKey: name) }
+    }
     func reference(target: SquareReportTarget, identity: SquareGovernanceIdentity) throws -> Int? {
         let name = key(target, identity)
         if let saved = defaults?.object(forKey: name) {

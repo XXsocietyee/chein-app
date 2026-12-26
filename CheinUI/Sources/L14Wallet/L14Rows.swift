@@ -353,6 +353,8 @@ struct L14Timeline: View {
     let steps: [L14Step]
     /// Withdrawal steps show 1 · 2 · 3 in the waiting nodes.
     var numbers = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(spacing: 0) {
@@ -382,13 +384,15 @@ struct L14Timeline: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // AX sizes: the time moves under the title instead of squeezing it.
+                if typeSize.isAccessibilitySize, let meta = step.meta {
+                    metaText(meta)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let meta = step.meta {
-                Text(meta)
-                    .font(.chein(.footnote, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textTertiary)
+            if !typeSize.isAccessibilitySize, let meta = step.meta {
+                metaText(meta)
                     .fixedSize(horizontal: true, vertical: true)
             }
         }
@@ -405,6 +409,25 @@ struct L14Timeline: View {
             .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
+        // The node is hidden, so VoiceOver hears the step's state here.
+        .accessibilityValue(Text(stateWord(step.state).text(lang)))
+    }
+
+    private func metaText(_ meta: String) -> some View {
+        Text(meta)
+            .font(.chein(.footnote, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(CheinColor.textTertiary)
+    }
+
+    private func stateWord(_ state: L14Step.State) -> CheinCopy {
+        switch state {
+        case .done: return CheinCopy(zh: "已完成", en: "Done")
+        case .run: return CheinCopy(zh: "进行中", en: "In progress")
+        case .todo: return CheinCopy(zh: "未开始", en: "Not started")
+        case .fail: return CheinCopy(zh: "未通过", en: "Not passed")
+        case .warn: return CheinCopy(zh: "需处理", en: "Needs attention")
+        }
     }
 
     /// The rail below step `index`: green from a finished step into one that started, grey otherwise.

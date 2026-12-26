@@ -84,7 +84,9 @@ class W207SquareParity(unittest.TestCase):
                       'accessibilityIdentifier("square.detail.bookmark")',
                       # fix-1128b-social gap #1 (audit 1128-plan M-01b, M-13b): v1 like / bookmark send at once when the
                       # community writer is issued; the reviewed editors remain the fallback (legacy square, writes off).
-                      'Button { likeTapped(post, actions: actions) }', 'Button { bookmarkTapped(post, actions: actions) }',
+                      # The like button now plays a selection haptic first; the tap still goes straight to likeTapped.
+                      'Button {\n                CYHaptics.selection.play()\n                likeTapped(post, actions: actions)\n            } label: {',
+                      'Button { bookmarkTapped(post, actions: actions) }',
                       'fallback: .init(purpose: .like, target: .post(post.id), text: "")',
                       'fallback: .init(purpose: .bookmark, target: .post(post.id), text: "", enabled: post.isBookmarked != 1)',
                       'editor = fallback']:

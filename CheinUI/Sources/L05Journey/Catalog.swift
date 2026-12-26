@@ -6,7 +6,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-report",
             title: "本局战报",
-            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules", "live"]
+            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules", "live", "unavailable"]
         ),
         CheinPageSpec(
             id: "journey-landing",
@@ -21,7 +21,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-promo",
             title: "邀请与收益",
-            states: ["normal", "empty", "loading", "signed-out", "error", "missing-param"]
+            states: ["normal", "empty", "loading", "signed-out", "error", "missing-param", "unavailable"]
         ),
         CheinPageSpec(
             id: "journey-settle",
@@ -36,7 +36,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-xmas-city",
             title: "圣诞寻树",
-            states: ["normal", "resume", "picked", "chosen", "nomap", "notfound"]
+            states: ["normal", "resume", "picked", "chosen", "nomap", "notfound", "live"]
         ),
         CheinPageSpec(
             id: "p3-badge-wall",

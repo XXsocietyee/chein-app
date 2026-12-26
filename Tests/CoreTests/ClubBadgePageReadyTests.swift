@@ -42,7 +42,8 @@ import FoundationNetworking
         var memberRows: [[String: Any]] = [["memberId": 42, "nickname": "Ada", "role": 0, "isOwner": false]]
         lazy var service = ClubBadgeManagementService(context: source.context, clubID: 7, transport: wire,
             current: { self.source.current }, approval: { _ in self.source.approval })
-        lazy var flow = ClubBadgeManagementFlow(service: service, journal: source.journal)
+        var now = Date()
+        lazy var flow = ClubBadgeManagementFlow(service: service, journal: source.journal, now: { self.now })
         init() throws {
             source = try ClubBadgeOriginalConsumerRecoveryTests.Fixture()
             wire.handler = { [unowned self] request in
@@ -65,6 +66,54 @@ import FoundationNetworking
             }
         }
         var unknownBody: [String: Any] = ["state": "UNKNOWN"]
+    }
+
+    /// A request without an answer blocks the next one for ten minutes, and longer while the list or ownership is not
+    /// fresh. Then it stops blocking; nothing is sent again.
+    func testAnUnansweredRequestStopsBlockingAfterTenMinutes() async throws {
+        let s = try Scenario()
+        let entry = try s.source.entry()
+        try s.source.journal.reserve(entry, context: s.source.context)
+        func outcome() throws -> String? { try s.source.journal.read(s.source.context, clubID: 7).first?.outcome }
+        let start = s.now
+
+        s.now = start.addingTimeInterval(9 * 60); await s.flow.refresh()
+        XCTAssertEqual(try outcome(), "UNKNOWN"); XCTAssertFalse(s.flow.canCreate); XCTAssertTrue(s.flow.unconfirmed)
+
+        s.now = start.addingTimeInterval(11 * 60)
+        s.badgesStatus = 503; await s.flow.refresh()
+        XCTAssertEqual(try outcome(), "UNKNOWN", "no fresh list")
+        s.badgesStatus = 200; s.owner = false; await s.flow.refresh()
+        XCTAssertEqual(try outcome(), "UNKNOWN", "not the owner now")
+
+        s.owner = true; await s.flow.refresh()
+        XCTAssertEqual(try outcome(), "LAPSED"); XCTAssertTrue(s.flow.canCreate); XCTAssertTrue(s.flow.unconfirmed)
+        await s.flow.refresh()
+        XCTAssertTrue(s.flow.canCreate); XCTAssertFalse(s.flow.unconfirmed)
+        XCTAssertFalse(s.wire.requests.contains { ["create", "grant"].contains($0.url?.lastPathComponent ?? "") })
+    }
+
+    /// The server closed the id without a badge: the next request is free at once.
+    func testANotAppliedReceiptFreesTheNextRequest() async throws {
+        let s = try Scenario()
+        let entry = try s.source.entry()
+        try s.source.journal.reserve(entry, context: s.source.context)
+        var body = s.source.receipt(entry, terminal: false)
+        body["state"] = "NOT_APPLIED"
+        s.unknownBody = body
+        await s.flow.refresh()
+        XCTAssertEqual(try s.source.journal.read(s.source.context, clubID: 7).first?.outcome, "NOT_SENT")
+        XCTAssertTrue(s.flow.canCreate); XCTAssertFalse(s.flow.unconfirmed)
+    }
+
+    /// Entries written by an older version carry no time: they count as old.
+    func testAnEntryWithoutATimeCountsAsOld() throws {
+        let entry = try ClubBadgeOriginalConsumerRecoveryTests.Fixture().entry()
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        XCTAssertFalse(entry.lapsed(at: Date()))
+        fields.removeValue(forKey: "sentAtEpochMs")
+        let old = try JSONDecoder().decode(ClubBadgeManagementEntry.self, from: JSONSerialization.data(withJSONObject: fields))
+        XCTAssertNil(old.sentAtEpochMs); XCTAssertTrue(old.lapsed(at: Date()))
     }
 
     func testLiteralZeroStaysZeroAndMissingOrUnknownStaysEmDash() throws {
@@ -155,16 +204,16 @@ import FoundationNetworking
         XCTAssertEqual(s.flow.badges.count, 1)
     }
 
-    func testLiveBadgeRoutesStayWiredAndReceiptStaysHidden() {
+    func testLiveBadgeRoutesAndTheOriginalReceiptStayWired() {
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/list"), .liveInProduction)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/create"), .liveInProduction)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/grant"), .liveInProduction)
-        // 2026-11-13 backend-final-gaps: served on TEST r2; the app feature is still not wired (listed for follow-up).
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        // Server #985 (12-26): the original result of a create or grant can be read back.
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .liveInProduction)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/list"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/create"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/grant"))
-        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/original-receipt"))
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/original-receipt"))
     }
 
     func testPlayerFirstLaunchDoesNotSurfaceBadgeManagement() throws {

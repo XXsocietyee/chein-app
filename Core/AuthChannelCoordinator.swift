@@ -71,6 +71,8 @@ public struct AuthChannelState: Equatable {
     /// Presentation only: never changes session authority or SMS outcome/cooldown.
     public fileprivate(set) var requiresAppUpdate = false
     public fileprivate(set) var smsSent = false
+    /// The send ended without an answer: a code may be on its way, so the page takes one and never says it was sent.
+    public fileprivate(set) var smsUnconfirmed = false
     public fileprivate(set) var signedIn = false
     /// Non-secret cooldown timestamp. No automatic resend is triggered when it expires.
     public fileprivate(set) var nextSMSAllowedAt: Date?
@@ -239,7 +241,7 @@ public final class AuthChannelCoordinator {
         return sms ? .smsOutcomeUnknown : .network
     }
     /// Exactly one request; cooldown starts BEFORE dispatch because a lost response does
-    /// not prove the SMS was not sent. It also covers all numbers, not a per-number cache.
+    /// not prove the SMS was not sent. Only a request that never left the phone gives it back. It also covers all numbers, not a per-number cache.
     public func sendSMSCode(phone: String) async {
         guard !state.isWorking else { return }
         let normalized: String
@@ -247,18 +249,28 @@ public final class AuthChannelCoordinator {
         catch { reject(.invalidPhone); return }
         guard smsCooldownRemaining == 0 else { reject(.rateLimited); return }
         guard let (id, snapshot) = begin(.sendingSMS), let service else { return }
+        // A later refusal does not take back an earlier text to the same number that got no answer.
+        let earlierUnconfirmed = state.smsUnconfirmed
         state.smsSent = false
+        state.smsUnconfirmed = false
         state.nextSMSAllowedAt = now().addingTimeInterval(60)
         publish()
         defer { finish(id) }
         do {
             try await service.sendSMSCode(phone: normalized)
             guard isCurrent(id, snapshot) else { return }
-            if Task.isCancelled { state.issue = .smsOutcomeUnknown; return }
+            if Task.isCancelled { state.issue = .smsOutcomeUnknown; state.smsUnconfirmed = true; return }
             state.smsSent = true
         } catch {
             guard isCurrent(id, snapshot) else { return }
+            if OfflineIdempotentWriteQueue.isPreSendUnreachable(error) {
+                // The request never left the phone: nothing was sent, so the next tap need not wait.
+                state.issue = .network; state.smsUnconfirmed = earlierUnconfirmed; state.nextSMSAllowedAt = nil
+                return
+            }
             state.issue = issue(for: error, sms: true)
+            // 426: the server refused this app version, so no code comes.
+            state.smsUnconfirmed = earlierUnconfirmed || (state.issue == .smsOutcomeUnknown && !state.requiresAppUpdate)
         }
     }
     public func loginWithPhone(phone: String, code: String) async {
@@ -386,12 +398,14 @@ public final class AuthChannelCoordinator {
     public func cancel() {
         generation = UUID(); appleAttempt = nil; appleRawNonce = nil
         state.work = nil; state.issue = nil; state.requiresAppUpdate = false; state.smsSent = false; state.signedIn = false
+        state.smsUnconfirmed = false
         state.passwordLockedUntil = nil; state.passwordDisabled = false
         publish()
     }
     public func resetPhoneFeedback() {
         guard !state.isWorking else { return }
-        state.smsSent = false; state.issue = nil; state.requiresAppUpdate = false; state.passwordLockedUntil = nil; publish()
+        state.smsSent = false; state.smsUnconfirmed = false; state.issue = nil; state.requiresAppUpdate = false
+        state.passwordLockedUntil = nil; publish()
     }
     /// The person edits the password or switches between code and password: only the message goes, a sent code stays usable.
     public func clearIssue() {
