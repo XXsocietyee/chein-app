@@ -787,8 +787,6 @@ enum L13LiveMap {
             used: used)
     }
 
-    /// A Beijing wall-clock source time of something the player did, written in the same pattern on the phone's clock.
-    /// A day without a time and anything unreadable are kept as sent.
     /// QA-584: the server's `firstSuccessfulScanAt` on the phone's clock, only for a real scan; "0", empty, unreadable
     /// or not sent (a pass started with one tap, an old answer) is no scan.
     static func firstScan(_ row: ProfileOrder, zone: TimeZone = CheinZone.player) -> String? {
@@ -797,6 +795,8 @@ enum L13LiveMap {
         return playerTime(raw, zone: zone)
     }
 
+    /// A Beijing wall-clock source time of something the player did, written in the same pattern on the phone's clock.
+    /// A day without a time and anything unreadable are kept as sent.
     static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
         CheinZone.wallText(value, in: zone)
     }
