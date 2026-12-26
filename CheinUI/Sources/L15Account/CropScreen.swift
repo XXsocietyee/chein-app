@@ -38,6 +38,9 @@ struct CropScreen: View {
     /// A live `from=hero` link has no cover to crop either (the cover is not part of the profile).
     private var liveMissing: Bool { L15ALive.data != nil && livePhoto == nil }
 
+    /// The picked photo is on its way to the server.
+    private var sendingLive: Bool { L15ALive.data != nil && phase == "submitting" }
+
     /// Drawn height of the source at 520 pt wide, keeping its own aspect.
     private var drawnHeight: CGFloat {
         if let photo = livePhoto, photo.width > 0 {
@@ -362,6 +365,10 @@ struct CropScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
+            // An upload that has started cannot be called back: Core counts a broken one as unknown and takes no
+            // other photo after it. So 取消 waits for the answer, as the swipe back does.
+            .disabled(sendingLive)
+            .opacity(sendingLive ? 0.38 : 1)
             if !stacked { Spacer(minLength: 0) }
             if ["normal", "failed", "submitting", "queue"].contains(phase) {
                 Button {

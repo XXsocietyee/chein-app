@@ -18,6 +18,10 @@ import SwiftUI
     private var pendingPhotos: [String: L15APendingPhoto] = [:]
     /// JPEG previews of staged uploads, keyed by the staged replacement id.
     private var stagedPreviews: [UUID: Data] = [:]
+    /// The profile read, save or upload that runs now; the next one waits for it (`inOrder`).
+    private var profileWork: Task<Void, Never>?
+    /// The photo being sent. Closing its flow now would leave an open upload that refuses every later photo.
+    private var uploadingPhotoID: String?
 
     init(session: AppSession) {
         self.session = session
@@ -159,7 +163,24 @@ import SwiftUI
 
     // MARK: 个人资料
 
+    /// Profile reads, saves and uploads share one coordinator, and a page can be left or opened again while one of
+    /// them runs. So each runs to its end (a cancelled upload or save counts as unknown, and Core then refuses every
+    /// later one), and the next one starts after it.
+    private func inOrder<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {
+        let before = profileWork
+        let task = Task { @MainActor () async -> Value in
+            await before?.value
+            return await work()
+        }
+        profileWork = Task { @MainActor in _ = await task.value }
+        return await task.value
+    }
+
     func editableProfile() async -> CheinLoad<L15AEditableProfile> {
+        await inOrder { await self.readProfile() }
+    }
+
+    private func readProfile() async -> CheinLoad<L15AEditableProfile> {
         guard let session, accountID != nil else { return .failed(message: "signed-out") }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
         guard coordinator.isConfigured else { return .failed(message: "unavailable") }
@@ -197,6 +218,10 @@ import SwiftUI
     }
 
     func saveProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult {
+        await inOrder { await self.sendProfile(name: name, intro: intro, preferenceIDs: preferenceIDs) }
+    }
+
+    private func sendProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
         if let model = media, mediaAccountID == accountID, !model.draft.stagedUploads.isEmpty {
             return await saveWithPhotos(model: model, name: name, intro: intro, preferenceIDs: preferenceIDs)
@@ -291,6 +316,14 @@ import SwiftUI
     }
 
     func uploadPhoto(id: String, crop: L15ACrop?) async -> L15AWriteResult {
+        await inOrder { () async -> L15AWriteResult in
+            self.uploadingPhotoID = id
+            defer { self.uploadingPhotoID = nil }
+            return await self.sendPhoto(id: id, crop: crop)
+        }
+    }
+
+    private func sendPhoto(id: String, crop: L15ACrop?) async -> L15AWriteResult {
         guard session != nil, accountID != nil else { return .signedOut }
         guard let item: L15APendingPhoto = pendingPhotos[id] else { return .notSent }
         let flow: ProfileAvatarFlow = item.flow
@@ -340,6 +373,7 @@ import SwiftUI
     }
 
     func cancelPhoto(id: String) {
+        guard uploadingPhotoID != id else { return }
         dropPhoto(id)
     }
 
@@ -353,6 +387,7 @@ import SwiftUI
     }
 
     func discardStagedPhotos() {
+        guard uploadingPhotoID == nil else { return }
         retireMedia()
     }
 

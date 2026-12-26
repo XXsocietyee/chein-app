@@ -47,5 +47,29 @@ class Showcase(unittest.TestCase):
         self.assertNotIn('casePics.split(separator: ",")', live)
 
 
+class WritesRunToTheirEnd(unittest.TestCase):
+    """A view's task ends when its page leaves the screen. Core counts a cancelled write as unknown and then refuses
+    every later one, so the adapter runs each write in its own task."""
+
+    def test_profile_save_and_upload(self) -> None:
+        live = read(LIVE)
+        order = func_body(live, "private func inOrder<")
+        self.assertIn("await before?.value", order)
+        self.assertIn("profileWork = Task { @MainActor in _ = await task.value }", order)
+        for name in ("func editableProfile(", "func saveProfile(", "func uploadPhoto("):
+            with self.subTest(name):
+                self.assertIn("await inOrder {", func_body(live, name))
+
+    def test_a_running_upload_is_not_closed(self) -> None:
+        live = read(LIVE)
+        self.assertIn("guard uploadingPhotoID != id else { return }", func_body(live, "func cancelPhoto("))
+        self.assertIn("guard uploadingPhotoID == nil else { return }", func_body(live, "func discardStagedPhotos()"))
+        crop = read(L15 / "CropScreen.swift")
+        self.assertIn('private var sendingLive: Bool { L15ALive.data != nil && phase == "submitting" }', crop)
+        bar = crop[crop.index("private var bar: some View"):crop.index("private var rightTitle")]
+        self.assertLess(bar.index("dropLivePhoto()"), bar.index(".disabled(sendingLive)"))
+        self.assertLess(bar.index(".disabled(sendingLive)"), bar.index('C("还原", "Restore")'))
+
+
 if __name__ == "__main__":
     unittest.main()
