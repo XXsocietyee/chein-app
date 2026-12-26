@@ -505,11 +505,14 @@ struct HomePage: View {
                          sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
-                L01A1Divider(inset: 64)
-                L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
-                         title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
-                         sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
-                    session.open("club-apply")
+                // club-links-1224: no row where a club can neither be created nor applied for, as on 俱乐部.
+                if L01Live.clubHostingOpen {
+                    L01A1Divider(inset: 64)
+                    L01A1Row(tile: "person.2.fill", tint: CheinPaper.tileGreen,
+                             title: CheinCopy(zh: "创建俱乐部", en: "Create a club").text(lang),
+                             sub: CheinCopy(zh: "带同好走城市", en: "Lead friends around the city").text(lang)) {
+                        session.open("club-apply")
+                    }
                 }
                 if loginHost.isPreview {
                     L01A1Divider(inset: 64)
