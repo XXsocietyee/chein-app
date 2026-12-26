@@ -5,7 +5,7 @@ import FoundationNetworking
 
 /// QA-541: the server's `msg` of the last request it refused (HTTP 200, another code). Scoped copies of one service
 /// share it, so the coordinator reads the sentence that came with `SquareWorkspaceFailure.rejected(code)`.
-@MainActor final class SquareWorkspaceRefusalNote {
+final class SquareWorkspaceRefusalNote {
     var message: String?
     init() {}
 }
