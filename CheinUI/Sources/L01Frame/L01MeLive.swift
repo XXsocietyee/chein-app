@@ -260,7 +260,7 @@ struct L01MeLive: View {
                               sub: t("主题、模板与草稿", "Themes, templates and drafts"),
                               action: { session.open("my-projects") })
             }
-            if let pass { passRow(pass) }
+            if let pass, pass.active || !pass.readOnly { passRow(pass) }
         }
         .padding(.top, 24)
     }
@@ -269,7 +269,8 @@ struct L01MeLive: View {
         CheinPaperList(radius: CheinPaperMetric.a1Radius) {
             CheinPaperA1Row(lead: .icon("ticket.fill", tint: CheinPaper.tintGold), title: t("城瘾通行证", "Chein Pass"),
                             sub: pass.validTo.map { t("有效期至 \($0)", "Valid until \($0)") },
-                            action: { session.open("market-membership") })
+                            chevron: !pass.readOnly,
+                            action: pass.readOnly ? nil : { session.open("market-membership") })
         }
         .accessibilityIdentifier("me.pass")
         .padding(.top, 16)
