@@ -560,7 +560,7 @@ enum L13LiveMap {
         row.historyFacts.totalAmountIsZero && number(row.actualPaidAmount) == 0 && number(row.pointDeductAmount) == 0
     }
 
-    static func order(_ row: ProfileOrder, now: Date) -> L13Order {
+    static func order(_ row: ProfileOrder, now: Date, phone: TimeZone = CheinZone.player) -> L13Order {
         let state = status(row.historyState(now: now))
         let mode: CheinCopy
         let tone: L13Tone
@@ -571,9 +571,7 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        let start = short(eventTime(row.startDate)) ?? ""
-        let end = short(eventTime(row.endDate)) ?? ""
-        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        let when = whenText(row, phone: phone)
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
@@ -588,8 +586,9 @@ enum L13LiveMap {
             phone: ContactPhoneMask.display(row.phone),
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
-            validUntil: eventTime(row.expiresAt ?? row.endDate),
-            refundDeadline: eventTime(row.refundDeadlineDisplay))
+            validUntil: validUntil(row, phone: phone),
+            refundDeadline: OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
+                ?? eventTime(row.refundDeadlineDisplay))
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
@@ -622,6 +621,26 @@ enum L13LiveMap {
             statusTag: statusTag(row.historyTagKey(now: now)))
     }
 
+    /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone
+    /// (`OrderPlaceTime`), else exactly as before.
+    static func whenText(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
+        let place = row.placeTime
+        let placeStart = OrderPlaceTime.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
+        let placeEnd = OrderPlaceTime.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
+        let start = placeStart.map { OrderPlaceTime.short($0) } ?? short(eventTime(row.startDate)) ?? ""
+        let end = placeEnd.map { OrderPlaceTime.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
+        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
+        return when
+    }
+
+    /// 可玩至 / 权益有效至: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func validUntil(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.expiresAt == nil ? place.endAtUtc : nil)
+        return OrderPlaceTime.wallText(row.expiresAt ?? row.endDate, utc: utc, place, phone: phone)
+            ?? eventTime(row.expiresAt ?? row.endDate)
+    }
+
     /// QA-442: the order says what its ticket says. These four words share a state with another one.
     static func statusTag(_ key: String) -> CheinCopy? {
         switch key {
@@ -641,7 +660,7 @@ enum L13LiveMap {
         return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
-    @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
+    @MainActor static func ticket(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> L13Ticket {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
@@ -651,7 +670,7 @@ enum L13LiveMap {
         if row.isRefunding {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
-            if let day = monthDay(eventTime(row.usableFrom)) {
+            if let day = walletStart(row) {
                 tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
@@ -659,7 +678,7 @@ enum L13LiveMap {
         } else if let cleared = row.clearedFlag {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
-        let until = short(eventTime(row.usableUntil ?? row.endDate))
+        let until = walletUntil(row, phone: phone)
         let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         return L13Ticket(
             id: String(row.id),
@@ -676,6 +695,20 @@ enum L13LiveMap {
             play: playParams(row),
             eventID: activity ? row.ownerID.map { String($0) } : nil,
             topicID: row.ownerType == 1 ? row.ownerID.map { String($0) } : nil)
+    }
+
+    /// 票夹 「M月D日开始」: the day of `usableFromUtc` at the place when the server sends its zone, else as before.
+    static func walletStart(_ row: TicketWalletTicket) -> (month: Int, day: Int)? {
+        let from = OrderPlaceTime.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime)
+        return monthDay(from?.text ?? eventTime(row.usableFrom))
+    }
+
+    /// 票夹 「MM.dd HH:mm 前有效」: `usableUntilUtc` at the place when the server sends its zone, else as before.
+    static func walletUntil(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> String? {
+        let place = row.placeTime
+        let utc = place.usableUntilUtc ?? (row.usableUntil == nil ? place.endAtUtc : nil)
+        return OrderPlaceTime.wall(row.usableUntil ?? row.endDate, utc: utc, place, phone: phone).map { OrderPlaceTime.short($0) }
+            ?? short(eventTime(row.usableUntil ?? row.endDate))
     }
 
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
@@ -756,6 +789,90 @@ enum L13LiveMap {
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return formatter.date(from: value)
     }
+}
+
+/// The time of an event, ticket or order at its place (`CheinPlaceTime`, plan us-event-timezone-20261224), for the
+/// order, wallet and pass pages. Every function gives nil when the server sent no known `timezone` or the text is no
+/// moment: the caller then keeps today's line letter by letter. Nothing is guessed from a country, a market or the phone.
+/// The zone name is added only when the place's clock differs from the phone's at that moment (`needsZoneName`).
+enum OrderPlaceTime {
+    /// The place's zone the server sent, or nil.
+    static func zone(_ fields: PlaceTimeFields) -> TimeZone? { CheinPlaceTime.zone(fields.timezone) }
+
+    /// The server's China text written in the same pattern at the place, with the short zone name when it differs
+    /// from the phone's. The moment is `utc` when it reads, else the China text.
+    static func wall(_ text: String?, utc: String?, _ fields: PlaceTimeFields,
+                     phone: TimeZone = CheinZone.player) -> (text: String, zoneName: String?)? {
+        guard let place = zone(fields),
+              let written = CheinPlaceTime.wallText(utc: utc, chinaText: text, timezone: fields.timezone),
+              let moment = CheinPlaceTime.moment(utc: utc, chinaText: text) else { return nil }
+        let name = CheinPlaceTime.needsZoneName(place: place, phone: phone, at: moment)
+            ? CheinPlaceTime.shortName(place, at: moment) : nil
+        return (written, name)
+    }
+
+    /// `wall` as one text: `2026-12-11 16:40:00 PST`.
+    static func wallText(_ text: String?, utc: String?, _ fields: PlaceTimeFields,
+                         phone: TimeZone = CheinZone.player) -> String? {
+        wall(text, utc: utc, fields, phone: phone).map { joined($0.text, $0.zoneName) }
+    }
+
+    /// `L13LiveMap.short` of a place time (`12.11 16:40 PST`). The end of a range drops the name the start already
+    /// shows, so a zone is never written twice in one line.
+    static func short(_ value: (text: String, zoneName: String?),
+                      after start: (text: String, zoneName: String?)? = nil) -> String {
+        let name = value.zoneName != nil && value.zoneName == start?.zoneName ? nil : value.zoneName
+        return joined(L13LiveMap.short(value.text) ?? value.text, name)
+    }
+
+    /// `OrderLifecycleTime.display` at the place, with the zone name. Nil unless the China text reads as a moment.
+    static func civil(_ raw: String?, utc: String?, _ fields: PlaceTimeFields, locale: Locale,
+                      phone: TimeZone = CheinZone.player) -> (text: String, zoneName: String?)? {
+        guard let place = zone(fields), CheinPlaceTime.chinaMoment(raw) != nil,
+              let moment = CheinPlaceTime.moment(utc: utc, chinaText: raw) else { return nil }
+        let source = CheinPlaceTime.utcMoment(utc) != nil ? utc : raw
+        guard let shown = OrderLifecycleTime.display(source, locale: locale, zone: place), !shown.isEmpty else { return nil }
+        let name = CheinPlaceTime.needsZoneName(place: place, phone: phone, at: moment)
+            ? CheinPlaceTime.shortName(place, at: moment) : nil
+        return (shown, name)
+    }
+
+    /// `civil` as one text.
+    static func civilText(_ raw: String?, utc: String?, _ fields: PlaceTimeFields, locale: Locale,
+                          phone: TimeZone = CheinZone.player) -> String? {
+        civil(raw, utc: utc, fields, locale: locale, phone: phone).map { joined($0.text, $0.zoneName) }
+    }
+
+    /// The order page's 时间 row (`start – end`) at the place; the end drops the start's zone name and a same end.
+    static func civilRange(start: String?, end: String?, _ fields: PlaceTimeFields, locale: Locale,
+                           phone: TimeZone = CheinZone.player) -> String? {
+        guard let first = civil(start, utc: fields.startAtUtc, fields, locale: locale, phone: phone) else { return nil }
+        let opening = joined(first.text, first.zoneName)
+        guard let last = civil(end, utc: fields.endAtUtc, fields, locale: locale, phone: phone),
+              last.text != first.text else { return opening }
+        let name = last.zoneName != nil && last.zoneName == first.zoneName ? nil : last.zoneName
+        return opening + " – " + joined(last.text, name)
+    }
+
+    /// The server's refund line (`可免费取消至 2026-12-11 19:30`) with its time at the place. Only when the server sent
+    /// `refundDeadlineUtc` and a known zone, the line holds exactly one wall time that reads in China time as that very
+    /// moment, and it names no zone yet. Anything else keeps the server's line: it may already be written at the place
+    /// with its own zone label, and a zone is never shown twice.
+    static func refundLine(_ line: String?, _ fields: PlaceTimeFields, phone: TimeZone = CheinZone.player) -> String? {
+        guard let line, zone(fields) != nil, let deadline = CheinPlaceTime.utcMoment(fields.refundDeadlineUtc) else { return nil }
+        let pattern = #"[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?"#
+        guard let range = line.range(of: pattern, options: .regularExpression),
+              line[range.upperBound...].range(of: pattern, options: .regularExpression) == nil else { return nil }
+        let after = line[range.upperBound...]
+        let named = ["时间", "时区", "北京", "GMT", "UTC"].contains { line.contains($0) }
+            || after.contains { $0.isASCII && ($0.isLetter || $0 == "+") }
+        let found = String(line[range])
+        guard !named, let read = CheinPlaceTime.chinaMoment(found), abs(read.timeIntervalSince(deadline)) < 60,
+              let shown = wallText(found, utc: fields.refundDeadlineUtc, fields, phone: phone) else { return nil }
+        return line.replacingCharacters(in: range, with: shown)
+    }
+
+    static func joined(_ text: String, _ name: String?) -> String { name.map { "\(text) \($0)" } ?? text }
 }
 
 /// Short player-facing failure lines (zh first, as the old screens).

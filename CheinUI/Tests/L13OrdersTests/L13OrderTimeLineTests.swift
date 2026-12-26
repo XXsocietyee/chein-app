@@ -30,6 +30,17 @@ final class L13OrderTimeLineTests: XCTestCase {
         }
     }
 
+    /// The live adapter hands a place time with its zone name on the start (`12.11 16:40 PST – 12.11 18:00`): the page's
+    /// day form keeps the name and the end's own day stamp.
+    func testPlaceTimeWithAZoneNameKeepsThePageDayForm() {
+        let when = order(when: "12.11 16:40 PST – 12.11 18:00", until: nil).timeLine
+        XCTAssertEqual(L13PageDate.copy(when).zh, "12月11日 16:40 PST – 18:00")
+        XCTAssertEqual(L13PageDate.copy(when).en, "Dec 11, 16:40 PST – 18:00")
+        XCTAssertEqual(L13PageDate.stepStart(L13PageDate.copy(when)).zh, "12月11日 16:40 PST")
+        XCTAssertEqual(L13PageDate.stepEnd(L13PageDate.copy(when)).zh, "12月11日 18:00")
+        XCTAssertEqual(L13PageDate.stepEnd(L13PageDate.copy(when)).en, "Dec 11, 18:00")
+    }
+
     func testRefundLineHasNoLooseDot() {
         XCTAssertEqual(L13Copy.ticketLine("单人票", 1, "").zh, "单人票 × 1")
     }
