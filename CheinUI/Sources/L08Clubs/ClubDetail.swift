@@ -2763,7 +2763,11 @@ struct ClubDetailPage: View {
             } else if let liveData, let live {
                 withAnimation(CheinMotion.press) { joinPhase = 1 }
                 Task { @MainActor in
-                    let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    // As 退出: a join without a readable answer is checked by a club read, so a landed join is not
+                    // offered again as 加入 (a second tap would be answered as a refusal).
+                    if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                       L08WriteCheck.landed(.join, fresh: fresh) { result = .done }
                     guard result == .done else {
                         withAnimation(CheinMotion.push) { joinPhase = 0 }
                         sayWrite(result)
@@ -4021,7 +4025,10 @@ struct ClubDetailPage: View {
             guard busyKey == nil else { return }
             busyKey = "apply"
             Task { @MainActor in
-                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                var result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                // As 退出: an application without a readable answer is checked by a club read (pending = it landed).
+                if case .unknown = result, case .loaded(let fresh) = await liveData.clubDetail(clubID: live.clubID),
+                   L08WriteCheck.landed(.apply, fresh: fresh) { result = .done }
                 busyKey = nil
                 if result == .done { finishApply() } else { sayWrite(result) }
             }
