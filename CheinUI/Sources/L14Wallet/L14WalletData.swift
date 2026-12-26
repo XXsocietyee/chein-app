@@ -58,11 +58,14 @@ public struct L14WalletTitle: Sendable, Equatable {
 public struct L14WalletOrder: Sendable, Equatable {
     public let id: String
     public let name: String
+    /// The English page's name: the same server title, but our own English word when the server sent none.
+    public let nameEN: String
     public let amount: Double
 
-    public init(id: String, name: String, amount: Double) {
+    public init(id: String, name: String, nameEN: String? = nil, amount: Double) {
         self.id = id
         self.name = name
+        self.nameEN = nameEN ?? name
         self.amount = amount
     }
 }

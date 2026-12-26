@@ -67,7 +67,11 @@ struct CityCodeLivePage: View {
     var body: some View {
         ZStack {
             CheinColor.ground.ignoresSafeArea()
-            content
+            // Scrolls only when it is taller than the screen: at the largest text the hint ran out of a 320 pt phone.
+            ScrollView {
+                content.frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .task(id: "\(attempt)-\(scenePhase == .active)") { await run() }
         .onDisappear { source?.stop() }
@@ -144,6 +148,8 @@ struct CityCodeLivePage: View {
         }
     }
 
+    private static let noCode = L04Copy.c("暂时无法生成核销码，请稍后重试", "Can't generate a code right now. Try again later.")
+
     private var failed: Bool {
         if case .failed = phase { return true }
         return false
@@ -161,7 +167,7 @@ struct CityCodeLivePage: View {
                     .foregroundStyle(cardInk)
                     .padding(.top, CheinSpace.side)
                     .accessibilityHidden(true)
-                Text(message ?? L04Copy.c("暂时无法生成核销码，请稍后重试", "Can't generate a code right now. Try again later.").text(lang))
+                Text(L04ServerLine.copy(message ?? "", or: Self.noCode).text(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)

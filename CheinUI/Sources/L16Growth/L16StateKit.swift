@@ -52,6 +52,7 @@ struct L16StateTile: View {
                 // 12-21 pairs: the reference glyph spans ~58 % of the 64 pt tile (≈ 36 pt), not a 22 pt icon.
                 Image(systemName: L16StateGlyph.solid(symbol))
                     .font(.chein(.largeTitle, weight: .semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the tile keeps its size
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }

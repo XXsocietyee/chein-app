@@ -381,11 +381,18 @@ public struct L08LivePost: Sendable, Equatable, Identifiable {
     public let followsAuthor: Bool?
     /// The member id a follow is sent for (`memberId`, else the author); nil when unknown.
     public let followMemberID: Int?
+    /// The theme the post links to (`sportTopicId`, `sportName`); nil when it links none or the read left it out.
+    public let themeID: Int?
+    public let themeTitle: String?
 
     public init(id: String, author: String, when: String, text: String, imageURL: String, likes: Int, liked: Bool,
                 pinned: Bool, edited: Bool, notice: Bool, authorID: Int? = nil, reposted: Bool = false, reposts: Int = 0,
-                followsAuthor: Bool? = nil, followMemberID: Int? = nil) {
+                followsAuthor: Bool? = nil, followMemberID: Int? = nil, themeID: Int? = nil, themeTitle: String? = nil) {
         self.id = id
+        let title: String = (themeTitle ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let linked: Bool = (themeID ?? 0) > 0 && !title.isEmpty
+        self.themeID = linked ? themeID : nil
+        self.themeTitle = linked ? title : nil
         self.authorID = authorID
         self.reposted = reposted
         self.reposts = max(0, reposts)
@@ -504,6 +511,58 @@ public struct L08PostActionsOpen: Sendable, Equatable {
     }
 
     public static let closed = L08PostActionsOpen(like: false, repost: false, follow: false)
+}
+
+// MARK: club-detail post management (edit, pin as notice, delete, edit history)
+
+/// Which post management writes and reads this build may send. A closed one is hidden, never a dead control.
+public struct L08PostManageOpen: Sendable, Equatable {
+    public let edit: Bool
+    public let pin: Bool
+    public let delete: Bool
+    public let history: Bool
+
+    public init(edit: Bool, pin: Bool, delete: Bool, history: Bool) {
+        self.edit = edit
+        self.pin = pin
+        self.delete = delete
+        self.history = history
+    }
+
+    public static let closed = L08PostManageOpen(edit: false, pin: false, delete: false, history: false)
+}
+
+/// One earlier version of a post (`api/club/post/history`).
+public struct L08LivePostRevision: Sendable, Equatable, Identifiable {
+    public let id: String
+    /// The server's version number; nil when it sent none.
+    public let version: Int?
+    /// Server time text, empty when none.
+    public let when: String
+    public let text: String
+    public let pictures: Int
+
+    public init(id: String, version: Int?, when: String, text: String, pictures: Int) {
+        self.id = id
+        self.version = version.flatMap { (value: Int) -> Int? in value > 0 ? value : nil }
+        self.when = when
+        self.text = text
+        self.pictures = max(0, pictures)
+    }
+}
+
+/// Live post management on club-detail. The app registers it next to `L08ClubsData`; previews and tests do not,
+/// so the sample page keeps its local edit / pin / delete. Resolve with `CheinData.resolve(L08PostManageData.self)`.
+@MainActor
+public protocol L08PostManageData: AnyObject {
+    func postManage(clubID: String) -> L08PostManageOpen
+    /// Saves `text` over the post, keeping its pictures. `.notSent` when the server's text is no longer `base`.
+    func editPost(clubID: String, postID: String, base: String, text: String) async -> L08WriteResult
+    /// Pins (`true`) or unpins a club notice; `.done` when the server already has that state.
+    func setPostPinned(clubID: String, postID: String, pinned: Bool) async -> L08WriteResult
+    func deletePost(clubID: String, postID: String) async -> L08WriteResult
+    /// The post's earlier versions, newest first as the server sends them. `.empty` = none.
+    func postHistory(clubID: String, postID: String) async -> CheinLoad<[L08LivePostRevision]>
 }
 
 // MARK: wave 3 — club-roles, club-notify, club-badges

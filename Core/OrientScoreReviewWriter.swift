@@ -47,41 +47,54 @@ import FoundationNetworking
     public func submit(kind: OrientScoreReviewModel.Kind, reason: String, key: String, entryID: Int?, nodeID: Int? = nil) async throws {
         if let saved {
             guard saved.pending.key == key else { throw OrientScoreReviewOutcome.unknown }
+            // The locked request keeps its own text. When the player has changed theirs since, only the earlier one can be
+            // on the server, so this one is never reported as sent.
+            let same = try operation(kind: kind, reason: reason, entryID: entryID, nodeID: nodeID) == saved.pending.operation
             if try await confirmed(saved.pending) {
                 self.saved = nil
-                return
+            } else {
+                do {
+                    try await transmit(saved.pending)
+                } catch OrientScoreReviewOutcome.rejected(_) where !same {
+                    throw OrientScoreReviewOutcome.rejected(W8Text.t("这次的内容还没有提交，请再提交一次", "This wasn't sent yet. Submit it again."))
+                }
             }
-            try await transmit(saved.pending)
+            guard same else {
+                throw OrientScoreReviewOutcome.rejected(W8Text.t("上一次的内容已提交，这次的没有提交", "Your earlier text was submitted. This one was not."))
+            }
             return
         }
         let pending = try makePending(kind: kind, reason: reason, key: key, entryID: entryID, nodeID: nodeID)
         try await transmit(pending)
     }
 
-    private func makePending(kind: OrientScoreReviewModel.Kind, reason: String, key: String, entryID: Int?, nodeID: Int?) throws -> OrientSessionPending {
+    /// What the player asks for, before any check against the ledger. Nil when an appeal names neither an entry nor a stop.
+    private func operation(kind: OrientScoreReviewModel.Kind, reason: String, entryID: Int?, nodeID: Int?) throws -> OrientSessionOperation? {
         let text = try OrientSessionScoreReason.normalized(reason)
-        let operation: OrientSessionOperation
         switch kind {
         case .appeal:
             // MP submitReview: a selected ledger row wins; otherwise the 漏记任务 node id.
-            let node = nodeID.flatMap { $0 > 0 ? $0 : nil }
             if let entryID, entryID > 0 {
-                guard timelineEntryIDs().contains(entryID) else {
-                    throw OrientScoreReviewOutcome.rejected(W8Text.t("请选择一条计分记录", "Choose a ledger entry"))
-                }
-                operation = .appeal(sessionID: score.sessionID, entryID: entryID, nodeID: nil, reason: text)
-            } else if let node {
-                operation = .appeal(sessionID: score.sessionID, entryID: nil, nodeID: node, reason: text)
-            } else {
-                throw OrientScoreReviewOutcome.rejected(W8Text.t("请选择一条计分记录", "Choose a ledger entry"))
+                return .appeal(sessionID: score.sessionID, entryID: entryID, nodeID: nil, reason: text)
             }
+            guard let nodeID, nodeID > 0 else { return nil }
+            return .appeal(sessionID: score.sessionID, entryID: nil, nodeID: nodeID, reason: text)
         case .dispute:
-            guard score.status == 1 || score.status == 2 else {
-                throw OrientScoreReviewOutcome.rejected(W8Text.t("对局结束后才能提交争议", "A dispute can be sent after the round ends"))
-            }
-            operation = .dispute(sessionID: score.sessionID, reason: text)
+            return .dispute(sessionID: score.sessionID, reason: text)
         }
-        return try OrientSessionPending(owner: owner, scope: score.scope, key: key, operation: operation)
+    }
+
+    private func makePending(kind: OrientScoreReviewModel.Kind, reason: String, key: String, entryID: Int?, nodeID: Int?) throws -> OrientSessionPending {
+        guard let asked = try operation(kind: kind, reason: reason, entryID: entryID, nodeID: nodeID) else {
+            throw OrientScoreReviewOutcome.rejected(W8Text.t("请选择一条计分记录", "Choose a score entry"))
+        }
+        if case .appeal(_, let entry?, _, _) = asked, !timelineEntryIDs().contains(entry) {
+            throw OrientScoreReviewOutcome.rejected(W8Text.t("请选择一条计分记录", "Choose a score entry"))
+        }
+        if kind == .dispute, score.status != 1, score.status != 2 {
+            throw OrientScoreReviewOutcome.rejected(W8Text.t("对局结束后才能提交争议", "A dispute can be sent after the round ends"))
+        }
+        return try OrientSessionPending(owner: owner, scope: score.scope, key: key, operation: asked)
     }
 
     private func transmit(_ pending: OrientSessionPending) async throws {
@@ -102,7 +115,9 @@ import FoundationNetworking
             throw outcome
         } catch let failure as OrientSessionFailure where Self.confirmedClientError(failure) {
             saved = nil
-            throw OrientScoreReviewOutcome.rejected(W8Text.t("服务器没有接受这次提交。", "The server did not accept this."))
+            // The server's own sentence on a Chinese page when it is one for players; our line everywhere else.
+            let said = W8Text.isChinese ? PlayerSafeMessage.display(failure.message) : nil
+            throw OrientScoreReviewOutcome.rejected(said ?? W8Text.t("服务器没有接受这次提交。", "The server did not accept this."))
         } catch is CancellationError {
             throw CancellationError()
         } catch {

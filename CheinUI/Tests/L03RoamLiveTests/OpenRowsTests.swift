@@ -23,7 +23,7 @@ private func l03Source(_ name: String) throws -> String {
         #expect(!text.contains("L03Text.openAmap"), "\(file) still answers 高德地图 with a message")
         #expect(!text.contains("L03Text.openTencent"), "\(file) still answers 腾讯地图 with a message")
     }
-    #expect(try l03Source("L03Map.swift").contains("chrome.maps(for: poi.name.text(lang), lang: lang)"))
+    #expect(try l03Source("L03Map.swift").contains("chrome.maps(for: poi.name.text(lang), address: point == nil ? \"\" : poi.sub.text(lang), point: point, lang: lang)"))
     #expect(try l03Source("OfficialViews.swift").contains("chrome.maps(for: name, address: stop.address.text(lang), point: L03RouteStopPoint.of(live), lang: lang)"))
     // poi-detail hands its node's point to the rows too (Amap and Tencent open the node; Apple keeps walking directions).
     #expect(try l03Source("POIDetailLiveView.swift").contains("point: CheinMapPoint(latitude: place.latitude, longitude: place.longitude), lang: lang)"))

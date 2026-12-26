@@ -232,6 +232,8 @@ public protocol L13OrdersData: AnyObject {
     func walletOwn() async -> L13WalletOwn
     /// The claimed companion seats (MP 同伴席位), in the server's order; a failed read is no seats. Defaults to none.
     func walletSeats() async -> [L13Ticket]
+    /// 我的队伍 of the tickets the last `walletOwn()` gave, by ticket id; read after they are on screen. Defaults to none.
+    func walletTeams() async -> [String: L13TeamRef]
     /// The owner's coupon history (`coupon-wallet`).
     func coupons() async -> CheinLoad<[L13Coupon]>
     /// One coupon of the owner (`coupon-detail?id=`).
@@ -275,6 +277,7 @@ public extension L13OrdersData {
         }
     }
     func walletSeats() async -> [L13Ticket] { [] }
+    func walletTeams() async -> [String: L13TeamRef] { [:] }
     func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> { .empty }
     func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult { await refundOrder(id: id) }
     func refundReceipt(id: String) -> L13RefundReceipt? { nil }
@@ -577,6 +580,9 @@ extension L13Session {
         liveTicketsOwnFailed = false
         seatJoin?.cancel()
         seatJoin = nil
+        teamJoin?.cancel()
+        teamJoin = nil
+        if data.ticketAccess == .signedOut { liveTeams = [:] }
         if data.ticketAccess == .signedOut { return "signed-out" }
         seatGeneration += 1
         let generation = seatGeneration
@@ -603,6 +609,12 @@ extension L13Session {
                 return nil
             }
             seatJoinCount += 1
+            // The team rows come after the tickets: a slow or failed team read leaves the deck as it is.
+            teamJoin = Task { @MainActor [weak self] in
+                let teams: [String: L13TeamRef] = await data.walletTeams()
+                guard !Task.isCancelled, let self, self.seatGeneration == generation else { return }
+                self.liveTeams = teams
+            }
             return "normal"
         }
         // QA-573: no connection, nothing on screen yet: the last list the server gave this account, read only.

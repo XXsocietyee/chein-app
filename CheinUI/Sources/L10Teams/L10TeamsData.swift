@@ -530,6 +530,10 @@ public protocol L10TeamsData: AnyObject {
     func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>?
     /// 同意 / 拒绝 one applicant (`api/team/command` action handle). `.done` only when the server says APPLIED.
     func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult
+    /// 举报队伍 can be sent here (signed in, `/api/team/report` admitted for this market). False: no entry.
+    var reportsTeam: Bool { get }
+    /// `POST /api/team/report {teamId, reason}`. `.done` only when the server accepted it.
+    func reportTeam(id: Int, reason: String) async -> L10TeamWriteResult
 }
 
 public extension L10TeamsData {
@@ -538,6 +542,8 @@ public extension L10TeamsData {
     func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { .notSent }
     func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? { nil }
     func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { .notSent }
+    var reportsTeam: Bool { false }
+    func reportTeam(id: Int, reason: String) async -> L10TeamWriteResult { .notSent }
 }
 
 /// One open join request (`/api/team/applications` row: memberId, memberName, memberAvatar, applyMessage, appliedAt).

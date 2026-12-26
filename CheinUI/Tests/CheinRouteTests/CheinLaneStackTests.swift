@@ -82,6 +82,7 @@ private let laneStackAllowed: [String: Int] = [
     "L08Clubs/MeetupAlbumPage.swift": 1, // MeetupAlbumPreview (#Preview only)
     "L08Clubs/MeetupAlbumSheets.swift": 2, // share and hidden sheets, .sheet from MeetupAlbumPage
     "L08Clubs/MeetupAlbumViewer.swift": 2, // the viewer (.fullScreenCover / .sheet) and its remove sheet (.sheet)
+    "L08Clubs/L08PostTalk.swift": 1, // L08PostComposeSheet, .sheet
     "L09ClubOffice/DirectorMerchants.swift": 2, // merchants and invite sheets, clubSheet from DirectorScreen
     "L09ClubOffice/InviteLogScreen.swift": 2, // #Preview
     "L09ClubOffice/LeadGroupStopView.swift": 1, // leadGroupCover (.fullScreenCover)
@@ -92,6 +93,7 @@ private let laneStackAllowed: [String: Int] = [
     "L10Teams/L10ReceivedInvite.swift": 2, // received invite and join code sheets, .sheet from MyTeamsView
     "L10Teams/L10TablesFloor.swift": 1, // one table, l10TablesCover (.fullScreenCover)
     "L10Teams/L10TablesMine.swift": 1, // L10TablesStartSheet, .sheet
+    "L10Teams/L10TopicStoryParts.swift": 1, // L10NodeAnswerSheet, .sheet
     "L11Checkout/ActivityDetailView.swift": 1, // peopleSheet, .sheet
     "L11Checkout/Chrome.swift": 1, // L11InfoSheet, .sheet
     "L11Checkout/L11LiveDetail.swift": 1, // codeSheet, .sheet
@@ -100,6 +102,8 @@ private let laneStackAllowed: [String: Int] = [
     "L12Passes/LibraryScreen.swift": 1, // L12LibraryDragSheet, CheinSheetHost
     "L12Passes/ParticipationListScreen.swift": 1, // L12RecordSheet, .sheet
     "L15Account/ProfilePhoneLink.swift": 1, // DEBUG sample form, cheinSheet from ProfileEditScreen
+    "L17Topics/ProjectsFidKit.swift": 2, // L17ProjReviewSheet and its appeal form, .sheet
+    "L17Topics/TopicPlayerActions.swift": 1, // L17TopicSessionPicker, .sheet
     "L17Topics/Sheets.swift": 1, // L17SheetRouter, inside CheinSheetHost
     "L18Publish/ARModelImportScreen.swift": 2, // #Preview
     "L18Publish/GameImportScreen.swift": 5, // #Preview

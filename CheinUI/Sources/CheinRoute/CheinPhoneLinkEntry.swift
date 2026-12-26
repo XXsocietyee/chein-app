@@ -28,7 +28,7 @@ public enum CheinPhoneLinkText {
     public static func signInAgain(_ masked: String) -> CheinCopy {
         CheinCopy(zh: "未收到合并结果，请使用 \(masked) 重新登录。", en: "No result was received. Sign in again with \(masked).")
     }
-    public static let phone = CheinCopy(zh: "手机号", en: "Phone")
+    public static let phone = CheinCopy(zh: "手机号", en: "Phone number")
     public static let linkRow = CheinCopy(zh: "绑定手机号", en: "Link a phone number")
     public static let alreadyPurchased = CheinCopy(zh: "已购买本主题", en: "Already purchased")
     public static let keepPlaying = CheinCopy(zh: "继续游玩", en: "Keep playing")

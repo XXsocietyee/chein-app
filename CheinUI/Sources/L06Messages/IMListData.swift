@@ -136,7 +136,7 @@ struct L06IMListItem: Identifiable {
     func resolved(blocked: Set<Int>) -> L06IMListItem {
         guard let line else { return self }
         var next = self
-        next.preview = line.copy(blocked: blocked)
+        next.preview = line.copy(blocked: blocked).map(L06IMListPreviewText.shown)
         return next
     }
 
@@ -144,6 +144,64 @@ struct L06IMListItem: Identifiable {
         if needle.isEmpty { return true }
         let haystack = [title.zh, title.en, preview?.zh ?? "", preview?.en ?? "", invite?.topic.zh ?? "", invite?.topic.en ?? ""]
         return haystack.contains { $0.lowercased().contains(needle) }
+    }
+}
+
+/// The live second line as the player reads it. The server's text filter stores `x<y` as `x&lt;y`, so the line is
+/// decoded once, as the mini-program's list does (`utils/display-text.js`: the five entities only, single pass).
+/// The server's own route line (ImServiceImpl `projectRouteMessage`: 路线已不可用, no marker) gets its English form.
+enum L06IMListPreviewText {
+    static let routeGone = "路线已不可用"
+    static let routeGoneEnglish = "Route no longer available"
+
+    static func shown(_ copy: CheinCopy) -> CheinCopy {
+        var en: String = decoded(copy.en)
+        if en == routeGone {
+            en = routeGoneEnglish
+        } else if en == "You: " + routeGone {
+            en = "You: " + routeGoneEnglish
+        }
+        return CheinCopy(zh: decoded(copy.zh), en: en)
+    }
+
+    private static let entities: [String: String] = [
+        "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": "\"", "&#39;": "'"
+    ]
+    private static let numeric: [Int: String] = [60: "<", 62: ">", 38: "&", 34: "\"", 39: "'"]
+
+    /// `&amp;lt;` becomes `&lt;`, never `<`; unknown entities, a missing `;` and other letter cases stay as sent.
+    static func decoded(_ value: String) -> String {
+        guard value.contains("&") else { return value }
+        var result: String = ""
+        var rest: Substring = Substring(value)
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[rest.startIndex..<amp]
+            let tail: Substring = rest[amp...]
+            if let semi = tail.prefix(10).firstIndex(of: ";"), let plain = plainText(String(tail[amp...semi])) {
+                result += plain
+                rest = tail[tail.index(after: semi)...]
+            } else {
+                result += "&"
+                rest = tail.dropFirst()
+            }
+        }
+        result += rest
+        return result
+    }
+
+    private static func plainText(_ token: String) -> String? {
+        if let named = entities[token] { return named }
+        guard token.hasPrefix("&#"), token.count > 3 else { return nil }
+        let body: Substring = token.dropFirst(2).dropLast()
+        let code: Int?
+        if body.first == "x" || body.first == "X" {
+            let digits: Substring = body.dropFirst()
+            code = digits.isEmpty ? nil : Int(digits, radix: 16)
+        } else {
+            code = body.allSatisfy(\.isNumber) ? Int(body) : nil
+        }
+        guard let code else { return nil }
+        return numeric[code]
     }
 }
 

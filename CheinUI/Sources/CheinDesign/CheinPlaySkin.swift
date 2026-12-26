@@ -107,6 +107,7 @@ public struct CheinPaperRowLabel: View {
     private let tall: Bool
     private let chevron: Bool
     private let divider: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(lead: CheinPlayLead = .none, title: String, subtitle: String? = nil, value: String? = nil, tall: Bool = false, chevron: Bool = true, divider: Bool = false) {
         self.lead = lead
@@ -150,15 +151,11 @@ public struct CheinPaperRowLabel: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .multilineTextAlignment(.leading)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { valueText }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                Text(value)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink2)
-                    .fixedSize()
-            }
+            if !typeSize.isAccessibilitySize { valueText.fixedSize() }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -179,6 +176,15 @@ public struct CheinPaperRowLabel: View {
         }
         .contentShape(Rectangle())
     }
+
+    @ViewBuilder private var valueText: some View {
+        if let value {
+            Text(value)
+                .font(.chein(.subhead))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+        }
+    }
 }
 
 /// Pressed `.r4-row` / `button:active`: the `--r4-fill` wash.
@@ -196,6 +202,7 @@ public struct CheinPlaySection: View {
     private let title: String
     private let link: String?
     private let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, link: String? = nil, action: (() -> Void)? = nil) {
         self.title = title
@@ -204,12 +211,12 @@ public struct CheinPlaySection: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        CheinLargeText.line(typeSize, alignment: .firstTextBaseline, stacked: 0) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if let link, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
@@ -226,6 +233,7 @@ public struct CheinPlaySection: View {
                 .buttonStyle(.plain)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 32)
         .padding(.bottom, 12 - 6)
     }
@@ -284,8 +292,7 @@ public struct CheinPaperCapsuleStyle: ButtonStyle {
             .background(prominent ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -304,8 +311,7 @@ public struct CheinPaperButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(prominent ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }

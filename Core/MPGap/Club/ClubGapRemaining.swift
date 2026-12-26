@@ -108,13 +108,11 @@ public struct ClubRemainingGapClient {
 
     public func toggleFollowAuthor(targetUserID: Int, follow: Bool, token: String) async throws {
         guard targetUserID > 0 else { throw APIError.invalidRequest }
-        try await MPGapHTTP.postFormAction(
-            configuration: configuration,
-            transport: transport,
-            path: "api/user/follow/action",
-            fields: ["follow_member_id": String(targetUserID), "follow": follow ? "1" : "0"],
-            token: token
-        )
+        // The same multipart form as the other follow buttons: the reviewed route rebuilds it byte for byte.
+        let request = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent("api/user/follow/action"),
+            fields: ["follow_member_id": String(targetUserID), "follow": follow ? "1" : "0"], token: token)
+        let (data, status) = try await transport.send(request)
+        try MPGapHTTP.validateActionResponse(data: data, status: status)
     }
 
     public func fetchHostNodeAnswer(topicID: Int, nodeID: Int, scope: String, token: String) async throws -> ClubHostNodeAnswer {

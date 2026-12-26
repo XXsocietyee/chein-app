@@ -125,7 +125,7 @@ struct AppealPage: View {
                         if knowsReputation {
                             L16DotStatus(
                                 word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                                tone: restricted ? CheinColor.destructive : CheinColor.success
+                                tone: restricted ? CheinColor.warning : CheinColor.success
                             )
                             .animation(CheinMotion.pop, value: restricted)
                         }
@@ -175,7 +175,7 @@ struct AppealPage: View {
     private var rows: some View {
         if filtered.isEmpty {
             L16ComplStateBox(symbol: "tray", title: tab == 2
-                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a ruling yet")
+                ? CheinCopy(zh: "还没有已有结论的申诉", en: "No appeals with a decision yet")
                 : CheinCopy(zh: "没有处理中的申诉", en: "No appeals in progress"))
         } else {
             L16Arrive(index: 1) {
@@ -211,6 +211,7 @@ struct AppealPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
         .contentShape(Rectangle())
@@ -239,6 +240,7 @@ struct AppealPage: View {
         HStack(alignment: .center, spacing: CheinRadius.m) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
                 .background(CheinColor.textPrimary.opacity(0.08), in: Circle())

@@ -127,7 +127,12 @@ public struct L13Order: Identifiable, Sendable {
     /// Live only: the activity / topic cover (https). Nil in samples, which keep the bundled picture.
     var coverURL: String?
     /// Live only: the server's invoice status for this order. Nil derives it from the order status.
-    var invoice: L13InvoiceStatus?
+    public var invoice: L13InvoiceStatus?
+    /// Live only: the server's invoice request for this order (`invoiceApplicationId`, digits), set together with
+    /// `invoice`; 查看申请 opens it. Nil in samples and when the order has no request.
+    public var invoiceApplicationID: String? = nil
+    /// Live only: the issued invoice number (`invoiceNo`); nil hides the 发票号 row.
+    public var invoiceNo: String? = nil
     /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
     /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
     var play: [String: String]
@@ -200,11 +205,15 @@ public struct L13OrderFacts: Sendable {
 
 public struct L13TeamRef: Sendable {
     let title: CheinCopy
+    /// `joinedCount/maxMembers`; empty when the server sent either as null (no value is drawn).
     let count: String
+    /// Live only: the team's id from `/api/team/my`; team-detail opens it. Nil in samples.
+    let teamID: String?
 
-    public init(title: CheinCopy, count: String) {
+    public init(title: CheinCopy, count: String, teamID: String? = nil) {
         self.title = title
         self.count = count
+        self.teamID = teamID
     }
 }
 
@@ -341,7 +350,7 @@ enum L13Fixtures {
         L13Order(id: "o4", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.20 14:00 – 18:00", en: "12.20 14:00 – 18:00"), address: CheinCopy(zh: "浦东 · 世纪大道 100 号", en: "Pudong · 100 Century Avenue"), status: .refunding, price: 59, qty: 1, points: 0, pointYuan: 0, number: "CY202611211402118", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: L13Copy.reasonPlans),
         L13Order(id: "o5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.02 13:00 – 16:00", en: "12.02 13:00 – 16:00"), address: CheinCopy(zh: "徐汇 · 武康路 393 号", en: "Xuhui · 393 Wukang Road"), status: .completed, price: 39, qty: 1, points: 0, pointYuan: 0, number: "CY202612021300087", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: nil),
         L13Order(id: "o6", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), mode: CheinCopy(zh: "自由探索", en: "Free Explore"), modeTone: .ok, when: CheinCopy(zh: "11.18 10:00 – 11.30 23:59", en: "11.18 10:00 – 11.30 23:59"), address: nil, status: .refunded, price: 29, qty: 1, points: 300, pointYuan: 3, number: "CY202611181000776", ticket: CheinCopy(zh: "单人票", en: "Single ticket"), org: CheinCopy(zh: "城瘾官方", en: "Chein Official"), team: false, free: false, reason: L13Copy.reasonWrong),
-        L13Order(id: "o7", title: CheinCopy(zh: "城市相机漫步", en: "City Camera walk"), mode: CheinCopy(zh: "活动", en: "Events"), modeTone: .mute, when: CheinCopy(zh: "12.13 14:00 – 16:00", en: "12.13 14:00 – 16:00"), address: CheinCopy(zh: "武康路 · 武康大楼", en: "Wukang Road · Wukang Mansion"), status: .notStarted, price: 0, qty: 1, points: 0, pointYuan: 0, number: "CY202612081400213", ticket: CheinCopy(zh: "免费票", en: "Free ticket"), org: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), team: false, free: true, reason: nil),
+        L13Order(id: "o7", title: CheinCopy(zh: "城市相机漫步", en: "City Camera walk"), mode: CheinCopy(zh: "活动", en: "Event"), modeTone: .mute, when: CheinCopy(zh: "12.13 14:00 – 16:00", en: "12.13 14:00 – 16:00"), address: CheinCopy(zh: "武康路 · 武康大楼", en: "Wukang Road · Wukang Mansion"), status: .notStarted, price: 0, qty: 1, points: 0, pointYuan: 0, number: "CY202612081400213", ticket: CheinCopy(zh: "免费票", en: "Free ticket"), org: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), team: false, free: true, reason: nil),
         L13Order(id: "o8", title: CheinCopy(zh: "寻宝猎人", en: "Treasure Hunter"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "12.20 10:00 – 12:30", en: "12.20 10:00 – 12:30"), address: CheinCopy(zh: "豫园 · 九曲桥", en: "Yu Garden · Nine-Turn Bridge"), status: .nonRefundable, price: 88, qty: 1, points: 0, pointYuan: 0, number: "CY202612051000654", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), team: false, free: false, reason: nil),
         L13Order(id: "o9", title: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), mode: CheinCopy(zh: "城市定向", en: "City Orienteering"), modeTone: .warn, when: CheinCopy(zh: "11.28 19:30 – 21:30", en: "11.28 19:30 – 21:30"), address: CheinCopy(zh: "外滩老码头 · 中山东二路 22 号", en: "Bund Old Dock · 22 Zhongshan East 2nd Road"), status: .manualRefund, price: 68, qty: 1, points: 0, pointYuan: 0, number: "CY202611281930441", ticket: CheinCopy(zh: "成人票", en: "Adult ticket"), org: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), team: false, free: false, reason: nil)
     ]

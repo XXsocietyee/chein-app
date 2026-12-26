@@ -135,9 +135,10 @@ class ImpactMonthFirstFrameTests(unittest.TestCase):
         page = body(read('CheinUI/Sources/L01Frame/ImpactSafety.swift'), 'struct ImpactMonthPage: View', 'private func openCard()')
         self.assertIn('return L01Live.provider == nil ? nil : .loading', page)
         draw = page[page.index('var body: some View'):]
-        self.assertIn('if shown == nil {', draw)
+        self.assertEqual(draw.count('if sharesMonth {'), 2)
         self.assertIn('if let shown {\n                    liveBody(shown)', draw)
-        self.assertIn('enabled: shown == nil && (state == "normal" || state == "first-month")', draw)
+        self.assertIn('enabled: sharesMonth)', draw)
+        self.assertIn('sharesMonth: Bool { shown == nil && (state == "normal" || state == "first-month") }', page)
         self.assertIsNone(re.search(r'\blive == nil\b|if let live \{', draw))
 
 

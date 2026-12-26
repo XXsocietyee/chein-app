@@ -39,6 +39,19 @@ class GamesLiveXmas1226(unittest.TestCase):
         self.assertIn('@Environment(\\.l19OpenStop) private var openStop', self.xmas)
         self.assertIn('{ openStop(next.id) }', self.xmas)
 
+    def test_the_book_says_all_lit_only_when_it_shows_the_whole_route(self):
+        whole = func(self.xmas, 'showsWholeRoute')
+        self.assertIn('snapshot.availability == .completed', whole)
+        self.assertIn('snapshot.route?.isBranch != true && snapshot.visibleNodes.count == snapshot.result.nodes.count', whole)
+        self.assertIn('guard trees.whole else {', func(self.xmas, 'count'))
+        self.assertIn('return trees.whole ? allLit : foundLit', func(self.xmas, 'none'))
+        self.assertEqual(self.xmas.count('allLit'), 2)
+
+    def test_a_play_that_is_gone_is_not_a_lit_route(self):
+        self.assertIn('if let trees, !trees.isEmpty {', self.xmas)
+        self.assertIn('PlayLiveXmasWords.unavailable', self.xmas)
+        self.assertNotIn('map(PlayLiveXmasHunt.trees) ?? []', self.xmas)
+
     def test_the_finished_hunt_shows_the_existing_card(self):
         self.assertIn('guard isOn(snapshot), snapshot.availability == .completed,', func(self.xmas, 'finale'))
         self.assertIn('NR2XmasFinaleView(finale: run.finale,', self.xmas)

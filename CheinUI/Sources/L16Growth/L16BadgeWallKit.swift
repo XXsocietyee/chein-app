@@ -72,6 +72,13 @@ struct L16BadgeWallListSkeleton: View {
     }
 }
 
+/// `.g5-grid`: three columns; one at the accessibility sizes, where a third of the width breaks a name letter by letter.
+enum L16BadgeColumns {
+    static func items(_ size: DynamicTypeSize) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: size.isAccessibilitySize ? 1 : 3)
+    }
+}
+
 /// `.g5-grid` while loading (growth.js badges `loading`): 20 pt down, two rows of three 72 pt medal blocks
 /// (10 pt corners) over a 56 × 14 name line.
 struct L16BadgeGridBones: View {
@@ -184,6 +191,7 @@ struct L16BadgeWallRing: View {
                     .opacity(lit == 0 ? 0 : 1)
                 Text("\(lit)")
                     .font(.chein(.subhead, weight: .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the ring keeps its size; the count stands beside it
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
@@ -193,6 +201,8 @@ struct L16BadgeWallRing: View {
                 Text("\(lit) / \(total)")
                     .font(.cheinNumber(30, relativeTo: .title))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(CheinCopy(zh: "已点亮", en: "earned").text(lang))
                     .font(.chein(.subhead))
@@ -204,7 +214,7 @@ struct L16BadgeWallRing: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement()
-        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges earned" : "已点亮 \(lit) 枚，共 \(total) 枚"))
         .onAppear {
             guard !shown else { return }
             withAnimation(reduceMotion ? nil : CheinMotion.push.speed(0.4).delay(0.1)) { shown = true }

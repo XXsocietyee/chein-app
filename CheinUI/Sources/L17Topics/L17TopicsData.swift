@@ -372,6 +372,115 @@ public enum L17LiveWriteResult: Sendable {
     case unavailable
 }
 
+// MARK: - 我的项目: review record, appeal, 另存为模板, 提交广场
+
+/// One row of a project's review record (`api/audit/timeline`).
+public struct L17LiveAuditRow: Sendable, Identifiable, Equatable {
+    public let id: String
+    /// SUBMIT, APPROVE, REJECT, REVERT or CANCEL; nil for a problem the reviewer named on one part.
+    public let action: String?
+    /// The round: SUBMIT, REPORT or APPEAL.
+    public let round: String
+    /// The reviewer's reasons and the time, as the server wrote them; empty when it sent none.
+    public let detail: String
+
+    public init(id: String, action: String?, round: String, detail: String) {
+        self.id = id
+        self.action = action
+        self.round = round
+        self.detail = detail
+    }
+}
+
+/// What the page says under the record after a step of the appeal.
+public enum L17LiveAppealNote: Sendable, Equatable {
+    /// The receipt names this appeal.
+    case confirmed
+    /// Sent, but its answer is not known yet: read the receipt before anything else.
+    case unconfirmed
+    /// The receipt could not be read.
+    case readFailed
+    /// The server refused; its own sentence when it sent one.
+    case refused(message: String?)
+    /// The appeal could not be kept on this device; nothing more is sent.
+    case storageFailed
+    /// A picture was not attached; the server's sentence when it sent one.
+    case imageFailed(message: String?)
+}
+
+/// A review record and its appeal, as they stand after a read or a step.
+public struct L17LiveAudit: Sendable, Equatable {
+    public let rows: [L17LiveAuditRow]
+    /// SUBMITTED, REVIEWING, ACCEPTED, REJECTED or WITHDRAWN as the server sent it; nil without an appeal.
+    public let appealState: String?
+    /// The server allows an appeal and none is on its way or made.
+    public let canAppeal: Bool
+    public let canAddImages: Bool
+    public let imageSlots: Int
+    public let attachments: Int
+    /// An appeal was sent without a known answer: only its receipt is read, nothing is sent again.
+    public let pending: Bool
+    public let uploading: Bool
+    public let note: L17LiveAppealNote?
+
+    public init(rows: [L17LiveAuditRow], appealState: String?, canAppeal: Bool, canAddImages: Bool, imageSlots: Int,
+                attachments: Int, pending: Bool, uploading: Bool, note: L17LiveAppealNote?) {
+        self.rows = rows
+        self.appealState = appealState
+        self.canAppeal = canAppeal
+        self.canAddImages = canAddImages
+        self.imageSlots = imageSlots
+        self.attachments = attachments
+        self.pending = pending
+        self.uploading = uploading
+        self.note = note
+    }
+}
+
+/// One step of the review sheet.
+public enum L17LiveAppealStep: Sendable {
+    case read
+    /// Picked pictures, as the picker gave them; the app makes them JPEG.
+    case addImages([Data])
+    case removeImage(Int)
+    case dismissImageProblem
+    case submit(reason: String)
+    /// Read the receipt of the appeal that was sent.
+    case receipt
+}
+
+/// The answer to 另存为模板 and 提交广场.
+public enum L17LiveSaveResult: Sendable, Equatable {
+    /// The server confirmed it, or a read after an unclear answer shows it.
+    case done
+    /// The server refused; its own sentence when it sent one.
+    case refused(message: String?)
+    /// Nothing was sent (a read before it failed, or the row no longer allows it).
+    case failed
+    /// Sent without a known answer; the next tap reads first, and a second send needs the person's own confirmation.
+    case unconfirmed
+    /// Not in this build or for this account.
+    case unavailable
+}
+
+/// 我的项目's review record and appeal (`api/audit/timeline`, `api/audit/appeal`, `api/audit/appeal/receipt`),
+/// 另存为模板 (`api/template/topic-template/save-as`) and 提交广场 (`api/template/{id}/market-submit`).
+/// China host only; a build without it registers nothing and the pages hide the entries.
+@MainActor public protocol L17ProjectReviewData: AnyObject {
+    /// `kind`: topic, activity or template; `state`: the row's server state (rejected, offline …).
+    func l17ReviewOffered(kind: String, id: Int, state: String) -> Bool
+    func l17Review(kind: String, id: Int, state: String, step: L17LiveAppealStep) async -> CheinLoad<L17LiveAudit>
+    /// The reason saved with the appeal (a draft or the one sent); empty when none.
+    func l17AppealReason(kind: String, id: Int, state: String) -> String
+    var l17SaveAsTemplateOpen: Bool { get }
+    /// The last save of this theme had no known answer: 另存为模板 then asks again before a second one.
+    func l17SaveAsTemplatePending(topicID: Int) -> Bool
+    func l17SaveAsTemplate(topicID: Int) async -> L17LiveSaveResult
+    /// The template is approved and not on the plaza (or was sent back), as the last read of 我的模板 says.
+    func l17MarketSubmitOffered(templateID: Int) -> Bool
+    func l17MarketSubmit(templateID: Int) async -> L17LiveSaveResult
+}
+
 public struct L17LiveStop: Sendable {
     public let name: String
     public let address: String
@@ -600,6 +709,25 @@ public extension L17TopicsData {
     /// Conformers without the copy draw no 用这个模板 on a live theme.
     var l17ThemeUseOpen: Bool { false }
     func l17UseTheme(id: Int) async -> L17ThemeUseResult { .unconfirmed }
+}
+
+/// 举报 of a library play template (mini-program `templatedetail.js` reportTemplate, `POST api/template/report`): the
+/// app's shared report sheet, which reads the platform's reasons, sends one report per intent and says done, refused
+/// (with the server's sentence), not confirmed or sign in. A provider without it draws no 举报 on a live page.
+@MainActor public protocol L17TemplateReportData: AnyObject {
+    /// The report sheet for library template `id`; nil when it can't be sent now.
+    func l17TemplateReportPage(id: Int, title: String) -> AnyView?
+}
+
+@MainActor enum L17TemplateReport {
+    /// The live provider when it also reports templates. A DEBUG `@live` sample does not: 举报 stays hidden.
+    static var provider: L17TemplateReportData? { L17Live.provider as? L17TemplateReportData }
+
+    /// A live 举报 row is drawn only for a library template (never my own), with a provider that sends it.
+    static func offered(live: Bool, libraryID: String?, mine: Bool, hasProvider: Bool) -> Bool {
+        guard live, !mine, hasProvider, let libraryID, let id = Int(libraryID), id > 0 else { return false }
+        return true
+    }
 }
 
 // MARK: - Lane-side cache
@@ -873,6 +1001,23 @@ enum L17LiveCache {
 
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
+    /// A template's `players` arrives as "1-4", "1-4人" or "4 人" (`DiscoveryPlayTemplate.playersRange`): Chinese as
+    /// sent, English "1-4 players" / "1 player". Any other text stays as sent in both.
+    nonisolated static func people(_ raw: String) -> CheinCopy {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var range: String = text
+        for unit in ["人数", "人"] where range.hasSuffix(unit) {
+            range = String(range.dropLast(unit.count))
+            break
+        }
+        range = range.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed: Set<Character> = Set("0123456789-–~～ ")
+        guard !range.isEmpty, range.allSatisfy({ allowed.contains($0) }), range.contains(where: { $0.isNumber }) else {
+            return L17Copy(text, text)
+        }
+        return L17Copy(text, range == "1" ? "1 player" : "\(range) players")
+    }
+
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
         L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
                   currency: row.currency)
@@ -958,7 +1103,7 @@ enum L17LiveCache {
             short: short,
             group: curated?.group ?? "city",
             minutes: live.minutes,
-            people: live.players.isEmpty ? (curated?.people ?? copy("")) : copy(live.players),
+            people: live.players.isEmpty ? (curated?.people ?? copy("")) : people(live.players),
             difficulty: live.difficulty.isEmpty ? (curated?.difficulty ?? copy("")) : copy(live.difficulty),
             uses: live.uses,
             symbol: curated?.symbol ?? "sparkles",

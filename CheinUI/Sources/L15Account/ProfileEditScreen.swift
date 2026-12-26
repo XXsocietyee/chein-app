@@ -830,8 +830,40 @@ enum ProfilePrefs {
         "解谜推理": "Puzzle and deduction",
         "亲子": "Family",
         "户外徒步": "Outdoor hiking",
-        "约会": "Date"
+        "约会": "Date",
+        // The server's theme categories (`api/category/list`, type 1) with the words Discover and the publish form use.
+        "城市漫步": "City stroll",
+        "美食探店": "Food shop hunting",
+        "解谜冒险": "Puzzle adventure",
+        "摄影打卡": "Photography check-in",
+        "亲子同行": "Family outings",
+        "艺术展览": "Art exhibitions",
+        "城市运动": "City sports",
+        "娱乐休闲": "Leisure and entertainment",
+        "生活美学": "Lifestyle"
     ]
+
+    /// Several names on one line: 摄影 · 夜游 / Photography · Night tours. A name without an English word stays as sent.
+    static func line(_ names: [String]) -> CheinCopy {
+        let words: [String] = names.map { english[$0] ?? $0 }
+        return C(names.joined(separator: " · "), words.joined(separator: " · "))
+    }
+}
+
+/// The home city as the server sends it (上海, 上海市), with its English name on the English page.
+enum ProfileCityName {
+    static let english: [String: String] = [
+        "上海": "Shanghai", "北京": "Beijing", "杭州": "Hangzhou", "苏州": "Suzhou", "成都": "Chengdu",
+        "广州": "Guangzhou", "深圳": "Shenzhen", "南京": "Nanjing", "武汉": "Wuhan", "西安": "Xi’an",
+        "重庆": "Chongqing", "厦门": "Xiamen", "天津": "Tianjin", "长沙": "Changsha", "郑州": "Zhengzhou",
+        "青岛": "Qingdao", "昆明": "Kunming", "沈阳": "Shenyang", "济南": "Jinan", "合肥": "Hefei"
+    ]
+
+    /// A city without an English name stays as sent.
+    static func copy(_ name: String) -> CheinCopy {
+        let short: String = name.hasSuffix("市") ? String(name.dropLast()) : name
+        return C(name, english[short] ?? name)
+    }
 }
 
 private struct ProfileEditor<Fields: View>: View {
@@ -1543,7 +1575,7 @@ private struct ProfileLine: View {
                         .font(.chein(.subhead))
                         .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                         .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
                 if action != nil {
@@ -1562,7 +1594,7 @@ private struct ProfileLine: View {
     private var chipWrap: some View {
         ViewThatFits(in: .horizontal) {
             chipRow
-            VStack(alignment: .trailing, spacing: AccountMetrics.thumbGap) {
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: AccountMetrics.thumbGap) {
                 ForEach(chips.indices, id: \.self) { index in
                     chipLabel(chips[index])
                 }
@@ -1599,6 +1631,7 @@ struct ProfileKitForm: View {
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var presence = AccountPagePresence()
     @StateObject private var checker = NicknameChecker()
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     let params: [String: String]
     @State private var nick = ""
@@ -1792,12 +1825,12 @@ struct ProfileKitForm: View {
     /// proto account.js M.inp.nick: a taken name brings free ones; 换一批 asks for others.
     private var nicknameSuggestions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 Text(hub.text(C("可以用这些昵称", "You can use these nicknames")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     hub.pulse(.selection)
                     Task { @MainActor in
@@ -1867,8 +1900,14 @@ struct ProfileKitForm: View {
         prefs = picked
         original = name
         // A longer saved value is never cut by the counter.
-        nickCap = max(16, name.count)
-        bioCap = max(60, intro.count)
+        let caps = Self.caps(live: L15ALive.data != nil)
+        nickCap = max(caps.nick, name.count)
+        bioCap = max(caps.bio, intro.count)
+    }
+
+    /// Live: 24 and 140, as the mini-program and the server take them. The HTML's counters (16, 60) stay on the samples.
+    nonisolated static func caps(live: Bool) -> (nick: Int, bio: Int) {
+        live ? (nick: 24, bio: 140) : (nick: 16, bio: 60)
     }
 
     /// Opened straight (not from the profile rows) in the live app: read the profile to edit.

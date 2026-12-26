@@ -1,4 +1,5 @@
 import CheinRoute
+import CheinDesign
 import SwiftUI
 
 // MARK: - Live data of official-inbox (官方活动邀约) and official-mine (我发布的)
@@ -126,6 +127,118 @@ public protocol L11OfficialOpsData: AnyObject {
     func published() async -> L11OpsRead<L11OpsPublished>
     /// `GET api/official/broadcast/{id}/stats`: the notice's reach line (`站内触达 N 人 · 点击 M 人` or the delivery counts).
     func noticeReach(id: Int) async -> L11OpsRead<L11LiveCopy>
+    /// official-detail 榜单 · 奖励 · 全城点亮 from `GET api/official/events/{id}`; nil: nothing to draw, or no answer.
+    func standings(eventID: String) async -> L11OfficialStandings?
+}
+
+extension L11OfficialOpsData {
+    public func standings(eventID: String) async -> L11OfficialStandings? { nil }
+}
+
+/// official-detail 榜单 · 奖励 · 全城点亮 (MP official-detail wxml:143-180, index.js:364-390), in a type of its own so the
+/// event's live model stays as it is. Only what the server sent: a part it did not send is nil and draws nothing.
+public struct L11OfficialStandings: Sendable, Equatable {
+    public struct Rank: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let rank: Int
+        /// nil: the server sent no name; the page says 城瘾玩家 / Chein player.
+        public let name: String?
+        /// `done / total`, with ` · h:mm:ss` when the server sent the time.
+        public let score: String
+        public init(id: String, rank: Int, name: String?, score: String) {
+            self.id = id
+            self.rank = rank
+            self.name = name
+            self.score = score
+        }
+    }
+
+    /// `leaderboard` with `enabled === true`.
+    public struct Board: Sendable, Equatable {
+        public let rows: [Rank]
+        public let myRank: Int?
+        public let isFinal: Bool
+        public init(rows: [Rank], myRank: Int?, isFinal: Bool) {
+            self.rows = rows
+            self.myRank = myRank
+            self.isFinal = isFinal
+        }
+    }
+
+    /// The rewards `rewardJson` really configures (MP `_rewards`), in its order.
+    public enum Reward: Sendable, Equatable {
+        case badge
+        case coupon
+        case experience(String)
+        /// The group coupon; `goalOn`: the organizer opened the city goal (enabled and a threshold above 0).
+        case collective(goalOn: Bool)
+    }
+
+    /// `collective` with `enabled === true`.
+    public struct Collective: Sendable, Equatable {
+        public let percent: Int?
+        public let current: Int?
+        public let threshold: Int?
+        /// A valid group coupon is configured: only then the page promises it.
+        public let hasReward: Bool
+        public init(percent: Int?, current: Int?, threshold: Int?, hasReward: Bool) {
+            self.percent = percent
+            self.current = current
+            self.threshold = threshold
+            self.hasReward = hasReward
+        }
+    }
+
+    public let board: Board?
+    public let rewards: [Reward]
+    public let collective: Collective?
+
+    public init(board: Board?, rewards: [Reward], collective: Collective?) {
+        self.board = board
+        self.rewards = rewards
+        self.collective = collective
+    }
+
+    public var isEmpty: Bool { board == nil && rewards.isEmpty && collective == nil }
+}
+
+/// The words of `L11OfficialStandingsSection`, apart from the view so they can be tested.
+public enum L11OfficialStandingsCopy {
+    /// MP `_board.chip`: 第 N 名 once final, 暂列第 N 名 before; nothing without a rank.
+    public static func chip(_ board: L11OfficialStandings.Board) -> CheinCopy? {
+        guard let rank = board.myRank, rank > 0 else { return nil }
+        if board.isFinal { return CheinCopy(zh: "第 \(rank) 名", en: "Rank \(rank)") }
+        return CheinCopy(zh: "暂列第 \(rank) 名", en: "Rank \(rank) so far")
+    }
+
+    /// MP `_rewards` words without the emoji.
+    public static func title(_ reward: L11OfficialStandings.Reward) -> CheinCopy {
+        switch reward {
+        case .badge: return CheinCopy(zh: "结算限定徽章", en: "Results badge")
+        case .coupon: return CheinCopy(zh: "结算专属券", en: "Results coupon")
+        case .experience(let amount): return CheinCopy(zh: "\(amount) 成长值", en: "\(amount) growth points")
+        case .collective: return CheinCopy(zh: "集体达标券", en: "Group goal coupon")
+        }
+    }
+
+    /// MP `_collectiveRewardText`: the group coupon says both conditions.
+    public static func subtitle(_ reward: L11OfficialStandings.Reward) -> CheinCopy? {
+        guard case .collective(let goalOn) = reward else { return nil }
+        if goalOn {
+            return CheinCopy(zh: "全城达标且本人完成全部任务后发放", en: "Given when the city goal is met and you finish every task")
+        }
+        return CheinCopy(zh: "主办方未开启全城达标，开启后达标且本人完成全部任务才发放",
+                         en: "The city goal isn't on. Once on, it's given when the goal is met and you finish every task")
+    }
+
+    public static func symbol(_ reward: L11OfficialStandings.Reward) -> String {
+        switch reward {
+        case .badge: return "medal.fill"
+        case .coupon: return "ticket"
+        case .experience: return "sparkles"
+        case .collective: return "person.3"
+        }
+    }
 }
 
 private struct L11OfficialOpsKey: EnvironmentKey {
@@ -410,5 +523,73 @@ public enum L11OrganizerRule {
         }
         if !publicConfirmed { return L11LiveCopy(zh: "请确认联系方式可公开", en: "Confirm the contacts may be public") }
         return nil
+    }
+}
+
+/// The publish-check lines are written by the server's code, not by people (`OfficialEventV2ServiceImpl`
+/// `check.block` / `check.risk`), so the English page maps them; codes, ids and names inside them stay as sent.
+/// A line not known here reads as one English sentence of our own on the English page, never as Chinese.
+public enum L11OrganizerCheckWords {
+    private static let exact: [String: String] = [
+        "活动不存在": "The event doesn’t exist",
+        "历史 V1 活动不能按 V2 发布": "An older V1 event can’t be published this way",
+        "参与型活动至少需要一项任务": "A participation event needs at least one task",
+        "报名、开始、结束和结算完成时间均不能为空": "Set the sign-up, start, end and settlement times",
+        "时间必须满足 报名开始 < 活动开始 < 活动结束 < 结算完成": "Times must run sign-up < start < end < settlement",
+        "参与型活动必须恰有一位已接受的有效主办方": "A participation event needs exactly one accepted organizer",
+        "ROAM_SESSION_AREA 是 P1，P0 不允许发布": "ROAM_SESSION_AREA can’t be published yet",
+        "EVENT_POINT_ARRIVAL 尚未完成 Gate 0 受控定位验证，不能发布或计奖": "EVENT_POINT_ARRIVAL isn’t verified yet; it can’t be published or rewarded",
+        "ROAM_POI_ARRIVAL 尚未完成 Gate 0 抗伪造到达事实验证，不能发布或自动计奖": "ROAM_POI_ARRIVAL isn’t verified yet; it can’t be published or rewarded",
+        "ROAM_AREA 在 P0 仅可展示，不能作为任务目标": "ROAM_AREA is display only and can’t be a task target",
+        "DISPLAY_ONLY 不能作为任务目标": "DISPLAY_ONLY can’t be a task target",
+        "引用绑定缺少来源对象": "A reference binding has no source",
+        "P0 同一绑定只能对应一个可计奖任务，避免来源事实跨任务复用": "One binding can serve only one rewarded task",
+        "存在空绑定": "There is an empty binding",
+        "SELF_RUN 不能配置外部履约需求": "A self-run event can’t have outside fulfillment needs",
+        "未知承接策略": "Unknown fulfillment policy"
+    ]
+    /// (prefix, suffix, English before, English after): the part between them (a code or an id) stays as sent.
+    private static let framed: [(String, String, String, String)] = [
+        ("任务 ", " 缺少绑定", "Task ", " has no binding"),
+        ("任务 ", " 的 required_count 必须为 1", "Task ", ": required_count must be 1"),
+        ("任务 ", " 与绑定类型不兼容", "Task ", " doesn’t fit its binding type"),
+        ("任务 ", " 的绑定来源模式不兼容，无法由服务端证据适配器核验", "Task ", ": its binding source can’t be verified by the server"),
+        ("任务 ", " 的可用开始必须早于结束", "Task ", ": its start must be before its end"),
+        ("任务 ", " 的可用开始不能早于活动开始", "Task ", " can’t start before the event"),
+        ("任务 ", " 的可用结束不能晚于活动结束", "Task ", " can’t end after the event"),
+        ("绑定 ", " 的来源模式与绑定类型不兼容", "Binding ", ": its source doesn’t fit its type"),
+        ("绑定 ", " 的活动自有点坐标或半径不合法", "Binding ", ": the point’s coordinates or radius aren’t valid"),
+        ("绑定 ", " 缺少来源对象", "Binding ", " has no source"),
+        ("绑定 ", " 与活动城市不一致", "Binding ", " isn’t in the event’s city"),
+        ("引用 POI 不可用：", "", "Referenced place unavailable: ", ""),
+        ("引用主题不可用：", "", "Referenced theme unavailable: ", ""),
+        ("官方主办账号不可用：", "", "Official organizer account unavailable: ", ""),
+        ("商家承接主体不可用：", "", "Partner merchant unavailable: ", ""),
+        ("俱乐部承接主体不可用：", "", "Partner club unavailable: ", ""),
+        ("承接主体类型不合法：", "", "Partner type isn’t valid: ", ""),
+        ("关键履约缺口：", "", "Key fulfillment gap: ", "")
+    ]
+
+    /// The English form of one server line.
+    public static func english(_ line: String) -> String {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hit = exact[text] { return hit }
+        for (head, tail, enHead, enTail) in framed where text.hasPrefix(head) && text.hasSuffix(tail) {
+            let middle = String(text.dropFirst(head.count).dropLast(tail.count))
+            if !middle.isEmpty, !hasHan(middle) { return enHead + middle + enTail }
+        }
+        return hasHan(text) ? "A setup item needs fixing" : text
+    }
+
+    /// One line per language: Chinese as sent, joined with 、; English mapped, joined with "; ".
+    public static func joined(_ lines: [String], english: Bool) -> String {
+        english ? lines.map(Self.english).joined(separator: "; ") : lines.joined(separator: "、")
+    }
+
+    /// True when the text holds Chinese characters (the App console asks this of its own server lines).
+    public static func hasChinese(_ text: String) -> Bool { hasHan(text) }
+
+    static func hasHan(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) }
     }
 }

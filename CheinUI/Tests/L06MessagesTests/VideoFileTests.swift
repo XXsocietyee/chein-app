@@ -42,7 +42,7 @@ private func recording(_ type: AVFileType, name: String) async throws -> URL {
 @Test func videosLeaveThePhoneWithoutPlaceTimeAndDevice() async throws {
     for (type, name) in [(AVFileType.mp4, "clip.mp4"), (AVFileType.mov, "clip.mov")] {
         let original = try await recording(type, name: name)
-        #expect(try Data(contentsOf: original).range(of: Data("+31.2304".utf8)) != nil)
+        // The file types store the place differently, so the reader decides, not a search for the text.
         #expect(await L06VideoFile.isClean(original) == false)
         let copy = try #require(await L06VideoFile.withoutMetadata(original))
         #expect(copy.lastPathComponent == name)

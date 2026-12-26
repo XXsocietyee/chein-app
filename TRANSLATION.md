@@ -64,7 +64,7 @@ Chein, user names, club names, place names written by players, invite and coupon
 
 ## Formats (follow the app's chosen language, not the phone's region)
 
-- **Dates:** 「12月5日 19:30」 → "Dec 5, 7:30 PM". Relative: 「3 分钟前」 → "3 min ago".
+- **Dates:** 「12月5日 19:30」 → "Dec 5, 19:30". Relative: 「3 分钟前」 → "3 min ago".
 - **Counts:** use plural variations. 「3 人」 → "3 players", "1 player". 「共 4 个」 → "4 in total".
 - **Ordinals:** 「第 1 名」 → "1st place". 「第 1 个，共 4 个」 (VoiceOver) → "1 of 4".
 - **Distances:** 「1.2 公里」 → "1.2 km"; 「350 米」 → "350 m".

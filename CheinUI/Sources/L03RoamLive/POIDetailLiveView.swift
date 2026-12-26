@@ -342,6 +342,9 @@ struct POIDetailLivePage: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
+                if place.closed {
+                    L03R4Dot(word: L03PartsCopy.offline.text(lang), tone: CheinColor.textTertiary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             progressReader { snapshot in
@@ -386,8 +389,9 @@ struct POIDetailLivePage: View {
         let canStamp = CheinCityStampGate.isOpen
         extrasReader { snapshot in
             let canReview = snapshot?.canWrite == true
-            if canSave || place.located || canStamp || canReview {
-                HStack(spacing: L03Measure.tight) {
+            let count: Int = [canSave, place.located, canStamp, canReview].filter { $0 }.count
+            if count > 0 {
+                L03TileGrid(count: count) {
                     if canSave {
                         tile(saved ? L03Text.saved.text(lang) : L03Text.save.text(lang), symbol: saved ? "heart.fill" : "heart") {
                             toggleSave(place)
@@ -423,6 +427,7 @@ struct POIDetailLivePage: View {
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, L03Measure.tight)
@@ -451,7 +456,7 @@ struct POIDetailLivePage: View {
         }
         if pending {
             // HTML pending: 查询状态 / 重新核验 side by side under the card.
-            HStack(spacing: 10) {
+            L03AdaptiveRow(spacing: 10) {
                 CheinButton(L03Text.checkStatus.text(lang), kind: .secondary, enabled: !rereading && !snapshot.working) { reread() }
                 if place.published, !snapshot.storageFailed {
                     // 重新现场核验: the check-in flow again on the open attempt (L03LiveProgressSection).
@@ -500,9 +505,11 @@ struct POIDetailLivePage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .contentShape(CheinRadius.continuous(CheinRadius.card))
         return Group {
-            if ready || done || pending {
+            if ready || done || pending || redeem {
                 Button {
-                    if done { chrome.say(L03PartsCopy.challengeDoneToast, lang) }
+                    if redeem {
+                        if parts?.codeOpen == true { openCode(place) } else { chrome.say(L03PartsCopy.checkInRedeem, lang) }
+                    } else if done { chrome.say(L03PartsCopy.challengeDoneToast, lang) }
                     else if pending { chrome.say(L03POICopy.pending, lang) }
                     else { openChallenge(place) }
                 } label: { label }
@@ -654,30 +661,36 @@ struct POIDetailLivePage: View {
     @ViewBuilder private func dock(_ place: L03LivePlaceDetail, snapshot: L03ProgressSnapshot) -> some View {
         let done = snapshot.completed ?? place.completed
         let pending = snapshot.pending && !done
-        let challenge = challengeReady(place) || (place.challengeTitle != nil && (done || pending) && parts?.challengeOpen == true)
+        // The reward waits: the server takes no second check-in, only the code finishes the visit (MP 出示核销码).
+        let redeem = snapshot.needRedeem ?? place.pendingRedeem
+        let challenge = redeem || challengeReady(place) || (place.challengeTitle != nil && (done || pending) && parts?.challengeOpen == true)
         if place.located || challenge {
             L03R4Dock {
                 if typeSize.isAccessibilitySize || !(place.located && challenge) {
                     VStack(spacing: L03Measure.tight) {
-                        dockButtons(place, challenge: challenge, done: done, pending: pending)
+                        dockButtons(place, challenge: challenge, redeem: redeem, done: done, pending: pending)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
-                        dockButtons(place, challenge: challenge, done: done, pending: pending, shared: true)
+                        dockButtons(place, challenge: challenge, redeem: redeem, done: done, pending: pending, shared: true)
                     }
                 }
             }
         }
     }
 
-    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, done: Bool, pending: Bool, shared: Bool = false) -> some View {
+    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, redeem: Bool, done: Bool, pending: Bool, shared: Bool = false) -> some View {
         if place.located {
             CheinButton(L03Text.navigate.text(lang), kind: challenge ? .secondary : .primary) { directions(place) }
                 .cheinMenuSource()
                 .modifier(L03DockShare(part: shared ? 1 : nil))
         }
-        if challenge {
+        if redeem {
+            let open: Bool = parts?.codeOpen == true
+            CheinButton((open ? L03PartsCopy.code : L03PartsCopy.checkInRedeem).text(lang), enabled: open) { openCode(place) }
+                .modifier(L03DockShare(part: shared ? 1.4 : nil))
+        } else if challenge {
             CheinButton(done ? L03Text.challengeDone.text(lang) : pending ? L03Text.pending.text(lang) : L03Text.startChallenge.text(lang),
                         enabled: !done && !pending) {
                 openChallenge(place)
@@ -738,6 +751,27 @@ struct POIDetailLivePage: View {
         item.name = place.name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
         #endif
+    }
+}
+
+/// `.r4-acts`: the action tiles share one row; above the normal text size two stand in a row, at the accessibility sizes
+/// one, so "Directions" is never broken inside the word.
+struct L03TileGrid<Content: View>: View {
+    let count: Int
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var inRow: Int {
+        if typeSize.isAccessibilitySize { return 1 }
+        return typeSize > .large ? min(2, count) : count
+    }
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: L03Measure.tight), count: max(1, inRow))
+    }
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: L03Measure.tight) { content() }
     }
 }
 
@@ -856,9 +890,9 @@ struct L03LiveGallery: View {
 
 enum L03POILiveCopy {
     static let cityNode = CheinCopy(zh: "城市据点", en: "City spot")
-    static let merchant = CheinCopy(zh: "商家", en: "Merchant")
-    static let done = CheinCopy(zh: "已完成", en: "Done")
-    static let redeem = CheinCopy(zh: "已完成 · 待核销", en: "Done · to redeem")
+    static let merchant = CheinCopy(zh: "商家", en: "Shop")
+    static let done = CheinCopy(zh: "已完成", en: "Completed")
+    static let redeem = CheinCopy(zh: "已完成 · 待核销", en: "Completed · ready to redeem")
     static let challenge = CheinCopy(zh: "地点挑战", en: "Place challenge")
 }
 

@@ -121,7 +121,8 @@ import L16Growth
                                             points: max(0, entry.score ?? 0), memberID: member))
             }
             if rows.isEmpty { return .empty }
-            return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))
+            let mine = board.me.memberID.flatMap { $0 > 0 ? String($0) : nil }
+            return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score, myMemberID: mine))
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
@@ -264,9 +265,11 @@ import L16Growth
         let aspects = (sheet?.aspects ?? []).map { L16LiveCharacterTrait(label: $0.label, about: GrowthCenterFormatting.nonempty($0.desc), run: true) }
         return L16LiveCharacter(
             topicName: topicName, created: card.created, running: card.running,
-            attributes: card.attributes.map { row in
-                L16LiveCharacterAttribute(key: row.stateKey, label: row.label, value: row.value, min: row.min, max: row.max,
-                                          kind: row.displayType, kept: row.persistScope == "topic")
+            attributes: card.attributes.map { row -> L16LiveCharacterAttribute in
+                let level = row.levelLabel(levels: card.attributeLevels[row.stateKey] ?? [])
+                return L16LiveCharacterAttribute(key: row.stateKey, label: row.label, value: row.value, min: row.min, max: row.max,
+                                                 kind: row.displayType, kept: row.persistScope == "topic",
+                                                 level: GrowthCenterFormatting.nonempty(level))
             },
             momentum: sheet?.momentum.map { L16LiveCharacterMeter(label: nil, value: $0.value, total: $0.max) },
             clocks: (sheet?.clocks ?? []).map { L16LiveCharacterMeter(label: $0.label, value: $0.value, total: $0.segments) },
@@ -294,9 +297,12 @@ import L16Growth
     }
 
     private func liveReport(_ record: MemberReportProgressRecord, reason: String?) -> L16LiveReport {
-        let events: [L16LiveReportEvent] = (record.timeline ?? []).map { event in
-            L16LiveReportEvent(stageKey: event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
-                               time: event.createTime?.display())
+        let events: [L16LiveReportEvent] = (record.timeline ?? []).map { event -> L16LiveReportEvent in
+            // report-common/view.js `eventTitle`: the kind of the event names 提交 and 申诉, else the new stage does.
+            let kind = event.eventType.uppercased()
+            let named = kind == "SUBMITTED" || kind == "APPEALED"
+            return L16LiveReportEvent(stageKey: named ? kind : event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
+                                      time: event.createTime?.display())
         }
         // The record has no field of its own for it: the server's stage decides, as in the old report page.
         let appealable = CommunityTrustPlayerService.appealableStages.contains(record.stageKey) && session?.playerCapabilityClient() != nil
@@ -452,13 +458,13 @@ import L16Growth
         let controller = ProfileComplaintPreparationController(reader: reader, isCurrent: { true })
         await controller.load()
         if let issue = controller.issue {
-            return .failed(message: Self.complaintFailure(issue, message: controller.issueSourceSubtitle))
+            return .failed(message: Self.complaintFailure(issue, message: controller.issueServerMessage))
         }
         guard let topics = controller.topics else { return .failed(message: "") }
         complaintTopicCache = topics
         if topics.isEmpty { return .empty }
         return .loaded(topics.map { topic in
-            L16LiveComplaintTopic(id: String(topic.id), name: GrowthCenterFormatting.nonempty(topic.name) ?? "#\(topic.id)")
+            L16LiveComplaintTopic(id: String(topic.id), name: GrowthCenterFormatting.nonempty(topic.name) ?? "")
         })
     }
 
@@ -468,6 +474,8 @@ import L16Growth
         guard reader.session != nil else { return .failed(message: "signed-out") }
         let controller = ProfileComplaintProgressController(reader: reader, isCurrent: { true })
         await controller.load()
+        // complaint/index.js `historyAccessError`: a refusal carries the server's sentence.
+        if case .denied(let sentence)? = controller.issue { return .failed(message: sentence ?? "") }
         if controller.issue != nil || controller.loadFailed { return .failed(message: "") }
         if controller.rows.isEmpty { return .empty }
         return .loaded(controller.rows.map { row in
