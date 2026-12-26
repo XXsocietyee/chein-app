@@ -512,8 +512,10 @@ struct GoalsPage: View {
 
     init(state: String) {
         self.state = state
-        // Live: the first frame is the loading state, never the prototype's goals.
-        _mode = State(initialValue: l04Live(L04PassportData.self) != nil && state == "normal" ? "loading" : state)
+        // Live: the first frame is the loading state, never the prototype's goals (nor under a form opened meanwhile).
+        let live = l04Live(L04PassportData.self) != nil
+        _mode = State(initialValue: live && state == "normal" ? "loading" : state)
+        if live { _goals = State(initialValue: []) }
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
@@ -548,21 +550,24 @@ struct GoalsPage: View {
         livePeriods = data.l04GoalPeriods()
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
-        if liveGoals == nil { mode = "loading" }
+        if liveGoals == nil && mode != "creating" { mode = "loading" }
         let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value { await data.l04Goals() }
         if Task.isCancelled { return }
+        // The form was opened while this read ran: the goals under it change, the form and what is typed stay.
+        let editing = mode == "creating"
         switch result {
         case .loaded(let value):
             liveGoals = value
             goals = value.map { L04GoalsLive.goal($0) }
-            mode = data.l04GoalPending ? "pending" : "normal"
+            if !editing { mode = data.l04GoalPending ? "pending" : "normal" }
         case .empty:
             liveGoals = []
             goals = []
-            mode = data.l04GoalPending ? "pending" : "empty"
+            if !editing { mode = data.l04GoalPending ? "pending" : "empty" }
         case .failed:
             // Never show the prototype goals g1 / g2 under a live read failure.
             if liveGoals == nil { goals = [] }
+            if editing { break }
             if keeps && liveGoals != nil { session.say(L04Copy.refreshFailed) } else { mode = "error" }
         case .loading:
             break
@@ -585,6 +590,26 @@ struct GoalsPage: View {
             session.say(CheinCopy(zh: message, en: message))
             if mode == "detail" { mode = "normal" }
         }
+    }
+
+    /// 先不定: back to the list. Goals that were never read are read now, not shown as none.
+    private func closeForm() {
+        guard let data = liveData else {
+            mode = "normal"
+            return
+        }
+        if liveGoals == nil {
+            mode = "loading"
+            liveTick += 1
+        } else {
+            mode = data.l04GoalPending ? "pending" : "normal"
+        }
+    }
+
+    /// 还没有探索目标 only once the goals were really read.
+    private var showsNone: Bool {
+        guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }
+        return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
     private var listed: [L04Goal] {
@@ -634,7 +659,7 @@ struct GoalsPage: View {
                 ForEach(listed) { goal in
                     goalCard(goal)
                 }
-                if listed.isEmpty && mode != "loading" && mode != "error" && mode != "signed-out" {
+                if showsNone {
                     // `xcxArt` (tools.js 78): the kit's drawing (168 × 150) over one 15 pt semibold line, on the page.
                     VStack(spacing: 18) {
                         CheinEmptyFigure()
@@ -800,7 +825,7 @@ struct GoalsPage: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             createControl
                 .padding(.top, CheinRadius.xs)
-            CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
+            CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { closeForm() }
         }
         .padding(.horizontal, CheinSpace.side)
     }

@@ -87,3 +87,13 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     _ = await reads.value(read)
     #expect(asked == 2)
 }
+
+/// 探索目标: the form opened during the first read stays open, over the player's own goals and never the prototype's.
+@Test func goalsFormStaysWhileTheListIsRead() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains("if live { _goals = State(initialValue: []) }"))
+    #expect(page.contains("let editing = mode == \"creating\""))
+    #expect(page.contains("if !editing { mode = data.l04GoalPending ? \"pending\" : \"normal\" }"))
+    #expect(page.contains("if !editing { mode = data.l04GoalPending ? \"pending\" : \"empty\" }"))
+    #expect(page.contains("guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }"))
+}
