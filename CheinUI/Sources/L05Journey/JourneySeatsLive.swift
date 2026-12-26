@@ -77,7 +77,7 @@ struct JourneySeatsLivePage: View {
 
     var body: some View {
         L05Screen(
-            title: CheinCopy(zh: "开局大厅", en: "Round lobby"),
+            title: CheinCopy(zh: "开局大厅", en: "Game lobby"),
             trailing: (shownContent?.canInvite ?? false)
                 ? L05BarAction(symbol: "plus", label: CheinCopy(zh: "邀请同行", en: "Invite a companion"), action: presentInvite)
                 : nil

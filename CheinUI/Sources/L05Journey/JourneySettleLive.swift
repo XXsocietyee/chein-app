@@ -314,7 +314,7 @@ struct JourneySettleLivePage: View {
         case .unavailable:
             L05Unavailable()
         case .notFinished:
-            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
+            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This run isn't over yet"), boxed: true)
         case .gone:
             // No HTML state: the report's own sentence and one way back.
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
@@ -372,7 +372,7 @@ struct JourneySettleLivePage: View {
         }
         if let place = content.rank, place > 0 {
             let open: (() -> Void)? = hasBoard ? { go(.rank) } : nil
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This round"), action: open))
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "Rank"), action: open))
         }
         return items
     }
@@ -432,7 +432,7 @@ struct JourneySettleLivePage: View {
                 }
                 // What the old screen showed and the approved page has no cell for: plain rows of the same list.
                 if content.assistedCount > 0 {
-                    L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Assisted"),
+                    L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Completed with help"),
                                    value: CheinCopy(zh: "\(content.assistedCount) 站", en: content.assistedCount == 1 ? "1 stop" : "\(content.assistedCount) stops"),
                                    divider: true)
                 }
@@ -570,7 +570,7 @@ struct JourneySettleLivePage: View {
                     .padding(.horizontal, CheinSpace.side - CheinSpace.titleToContent)
                     .padding(.bottom, CheinRadius.s)
             }
-            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
+            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this run?"), style: .title2, weight: .heavy, align: .center)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, CheinRadius.s - 2)
             starRow
@@ -1215,7 +1215,7 @@ struct L05SettleRankBoard: View {
         L05Status(
             symbol: "medal",
             title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
-            detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
+            detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this run to make the leaderboard")
         )
     }
 

@@ -38,6 +38,12 @@ class EnglishTests(unittest.TestCase):
         self.assertIn('one: "roam", live?.trips', passport)
         self.assertIn('one: "shop", live?.shops', passport)
 
+    def test_a_run_is_a_run_on_every_journey_page(self):
+        for name in ('JourneyLanding', 'JourneyReport', 'JourneySettle', 'JourneySettleLive', 'JourneySeats', 'JourneySeatsLive'):
+            text = code(L05 + name + '.swift')
+            for wrong in ('this round', 'This round', 'Round lobby', 'This game', 'this game', '"Assisted"'):
+                self.assertNotIn(wrong, text, name)
+
 
 class LargestTextTests(unittest.TestCase):
     def test_streak_card_stacks_and_its_week_fits(self):
