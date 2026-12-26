@@ -88,6 +88,7 @@ import L11Checkout
 enum L11OfficialOpsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L11OfficialOpsData.self, L11OfficialOpsLive(session: session))
+        CheinData.register(L11OrganizerData.self, L11OrganizerLive(session: session))
     }
 }
 
@@ -107,8 +108,11 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
     func invites() async -> L11OpsRead<[L11OpsInvite]> {
         guard let session, session.account != nil else { return .signedOut }
         do {
+            let started = Date()
             let found = try await session.officialEventReader.partyInbox()
             rows = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            // A reply without a proving answer ends when this read shows the party settled, or unchanged 120 s on.
+            session.officialActionCoordinator?.settleParties(found, readStartedAt: started)
             return .loaded(found.map(Self.invite))
         } catch {
             return Self.readFailure(error)
@@ -162,7 +166,7 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
             let city = nonBlank(event.city) ?? "—"
             return L11OpsPublished.Event(id: event.id, title: nonBlank(event.title) ?? "未命名官方活动",
                                          meta: L11LiveCopy(zh: city + category, en: city + category),
-                                         status: ownerStatus(event.status))
+                                         status: ownerStatus(event.status), console: event.isV2)
         }
         let notices = value.broadcasts.filter { $0.id > 0 }.map { item -> L11OpsPublished.Notice in
             let reached = item.reach ?? 0
@@ -316,5 +320,261 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
             let name = (1...12).contains(month) ? names[month - 1] : String(month)
             return "\(name) \(day) " + String(format: "%02d:%02d", hour, minute)
         }
+    }
+}
+
+// MARK: - L11 主办控制台 (ui-3 allin7 organizer)
+//
+// The native console over the old console's own model (`OfficialOrganizerConsoleModel`, App/OfficialOrganizerConsoleView.swift):
+// publish-check and the event state through `coordinator.organizer`, every command with a request id saved before it is
+// sent (one per account and event), and only the server's receipt says what happened. Attendance goes through
+// `OfficialAttendanceService` as the MP's event-attendance component (organizer) sends it.
+
+@MainActor
+final class L11OrganizerLive: L11OrganizerData {
+    private weak var session: AppSession?
+    /// One console model per event, made for the account that opened it.
+    private var models: [Int: (account: Int, model: OfficialOrganizerConsoleModel)] = [:]
+    /// An attendance command without a proving answer: sent again only with the same id and the same input.
+    private var openAttendance: [String: (requestID: String, fields: [String: String])] = [:]
+    private var attendanceBusy: Set<String> = []
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+
+    private func model(_ eventID: Int) -> OfficialOrganizerConsoleModel? {
+        guard eventID > 0, let session, let account = session.account?.id,
+              let access = session.officialActionCoordinator?.organizer else { return nil }
+        if let kept = models[eventID], kept.account == account { return kept.model }
+        let made = OfficialOrganizerConsoleModel(eventID: eventID, access: access)
+        models[eventID] = (account, made)
+        return made
+    }
+
+    func load(eventID: Int) async -> L11OrganizerLoad {
+        guard session?.account != nil else { return .signedOut }
+        guard let model = model(eventID) else { return .failed(accountChanged: false) }
+        await model.load()
+        return Self.load(model)
+    }
+
+    func canOrganize(eventID: Int) async -> Bool {
+        guard eventID > 0, let session, session.account != nil,
+              let access = session.officialActionCoordinator?.organizer else { return false }
+        guard case .allowed(_)? = try? await access.publishCheck(eventID: eventID) else { return false }
+        return true
+    }
+
+    func command(eventID: Int, _ action: L11OrganizerAction, picks: [String: String], extras: [String: String],
+                 resumeNote: String) async -> L11OrganizerResult {
+        guard session?.account != nil else { return .signedOut }
+        guard let model = model(eventID), let wanted = OfficialOrganizerAction(rawValue: action.rawValue) else { return .notSent }
+        for field in OfficialOrganizerRules.pauseFields {
+            model.pause[field] = OfficialOrganizerPauseEntry(preset: picks[field] ?? "", extra: extras[field] ?? "")
+        }
+        model.resumeReason = resumeNote
+        // `canStart`: the console is ready, no request is open or running, and the state allows the action.
+        guard model.canStart(wanted), model.validate(wanted) else { return .notSent }
+        await model.start(wanted)
+        return Self.result(model)
+    }
+
+    func recover(eventID: Int, _ mode: L11OrganizerRecovery) async -> L11OrganizerResult {
+        guard session?.account != nil else { return .signedOut }
+        guard let model = model(eventID), model.hasPendingIntent, !model.busy else { return .notSent }
+        model.outcome = nil
+        switch mode {
+        case .query: await model.send(.query)
+        case .retry: await model.send(.submit)
+        case .cancel: await model.send(.cancel)
+        }
+        return Self.result(model)
+    }
+
+    // MARK: Attendance (MP event-attendance, organizer)
+
+    private var attendanceService: OfficialAttendanceService? {
+        guard let session, session.account != nil, let api = session.regionalConfiguration?.apiConfiguration else { return nil }
+        return OfficialAttendanceService(configuration: api, transport: session.compositionTransport)
+    }
+
+    func attendance(eventID: Int) async -> L11OpsRead<L11OrganizerAttendance> {
+        guard let session, session.account != nil else { return .signedOut }
+        guard eventID > 0, let service = attendanceService else { return .failed(nil) }
+        do {
+            let snapshot = try await service.fetchAttendance(eventID: eventID, organizer: true, token: session.token)
+            return .loaded(Self.attendance(snapshot))
+        } catch OfficialOrganizerFailure.unauthorized {
+            return session.account == nil ? .signedOut : .noAccess
+        } catch {
+            return .failed(nil)
+        }
+    }
+
+    func saveAttendance(eventID: Int, fields: [String: String], publicConfirmed: Bool, configVersion: Int?) async -> L11OrganizerResult {
+        let key = "config"
+        let frozen = openAttendance[openKey(eventID, key)]?.fields
+        guard let body = frozen ?? Self.configBody(fields, publicConfirmed: publicConfirmed, configVersion: configVersion) else { return .notSent }
+        return await attendanceCommand(eventID, key: key, action: .attendanceConfig, body: body)
+    }
+
+    func verify(eventID: Int, code: String) async -> L11OrganizerResult {
+        let text = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard L11OrganizerRule.isFullCode(text) else { return .notSent }
+        return await attendanceCommand(eventID, key: "verify:" + text, action: .attendanceVerify, body: ["credentialCode": text])
+    }
+
+    private func openKey(_ eventID: Int, _ key: String) -> String {
+        "\(session?.account?.id ?? 0):\(eventID):\(key)"
+    }
+
+    /// One tap, one request: a running command blocks a second; an unconfirmed one is sent again with its own id and input,
+    /// which the server answers with the stored receipt (TeamEventCommandService `locked` / `view`).
+    private func attendanceCommand(_ eventID: Int, key: String, action: OfficialAttendanceAction,
+                                   body: [String: String]) async -> L11OrganizerResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard eventID > 0, let service = attendanceService else { return .notSent }
+        let slot = openKey(eventID, key)
+        guard !attendanceBusy.contains(slot) else { return .notSent }
+        let open: (requestID: String, fields: [String: String]) = openAttendance[slot]
+            ?? (requestID: OfficialOrganizerCommand.newRequestID(), fields: body)
+        openAttendance[slot] = open
+        attendanceBusy.insert(slot)
+        defer { attendanceBusy.remove(slot) }
+        do {
+            let receipt = try await service.sendCommand(eventID: eventID, action: action, fields: open.fields,
+                                                        token: session.token, requestId: open.requestID)
+            guard let receipt else { return .unconfirmed }
+            openAttendance[slot] = nil
+            switch receipt.state {
+            case .applied: return .applied(Self.nonBlank(receipt.message), seen: true)
+            case .rejected: return .refused(Self.nonBlank(receipt.message))
+            case .cancelled: return .cancelled
+            }
+        } catch let refusal as OfficialAttendanceCommandRefusal {
+            // Refused before the server registered it: nothing ran, the next save is a new request.
+            openAttendance[slot] = nil
+            return .refused(refusal.message)
+        } catch OfficialOrganizerFailure.unauthorized {
+            return .signedOut
+        } catch OfficialOrganizerFailure.invalid {
+            openAttendance[slot] = nil
+            return .notSent
+        } catch {
+            return .unconfirmed
+        }
+    }
+
+    // MARK: Mapping (pure, unit-tested)
+
+    static func load(_ model: OfficialOrganizerConsoleModel) -> L11OrganizerLoad {
+        switch model.phase {
+        case .signedOut: return .signedOut
+        case .denied(let message): return .denied(message)
+        case .loading, .error: return .failed(accountChanged: model.accountChanged)
+        case .ready:
+            if model.staleSnapshotNotice {
+                // A later read failed: the page keeps what it shows and says so.
+                model.staleSnapshotNotice = false
+                return .failed(accountChanged: false)
+            }
+            return .loaded(console(model), pending: pending(model))
+        }
+    }
+
+    static func console(_ model: OfficialOrganizerConsoleModel) -> L11OrganizerConsole {
+        let state = model.state ?? OfficialOrganizerEventState(status: nil, control: nil)
+        let check = model.check
+        let availability = model.availability
+        var allowed: Set<L11OrganizerAction> = []
+        for action in L11OrganizerAction.allCases {
+            guard let core = OfficialOrganizerAction(rawValue: action.rawValue), availability[core]?.enabled == true else { continue }
+            if core == .schedule && !check.pass { continue }
+            allowed.insert(action)
+        }
+        let paused: Bool? = state.control.map { $0 == .paused }
+        return L11OrganizerConsole(title: state.title, status: state.status, paused: paused, pausedReason: state.pausedReason,
+                                   resumeNote: state.resumeNote, checkKnown: check.known, blockers: check.blockers,
+                                   risks: check.risks, allowed: allowed, missing: model.eventMissing)
+    }
+
+    static func pending(_ model: OfficialOrganizerConsoleModel) -> L11OrganizerPending? {
+        guard let intent = model.intent, let action = L11OrganizerAction(rawValue: intent.action) else { return nil }
+        return L11OrganizerPending(action: action, requestID: intent.requestId)
+    }
+
+    /// The model's state after a send: no receipt keeps the request open; a receipt is the only proof.
+    static func result(_ model: OfficialOrganizerConsoleModel) -> L11OrganizerResult {
+        if model.phase == .signedOut { return .signedOut }
+        if model.unconfirmedMessage != nil { return .unconfirmed }
+        switch model.outcome {
+        case .applied(_, let message)?: return .applied(nonBlank(message), seen: true)
+        case .notConfirmed?: return .applied(nil, seen: false)
+        case .rejected(let message)?: return .refused(nonBlank(message))
+        case .cancelled?: return .cancelled
+        case nil: return model.hasPendingIntent ? .unconfirmed : .notSent
+        }
+    }
+
+    /// MP event-attendance `reload` view (Beijing time, `formatted`).
+    static func attendance(_ s: OfficialAttendanceSnapshot) -> L11OrganizerAttendance {
+        let duty: L11LiveCopy
+        switch s.dutyState {
+        case "UNCONFIGURED": duty = L11LiveCopy(zh: "未配置值班联络", en: "No duty contact set")
+        case "NOT_STARTED": duty = L11LiveCopy(zh: "值班尚未开始", en: "Duty hasn't started")
+        case "ON_DUTY": duty = L11LiveCopy(zh: "配置的值班时段内", en: "Within the set duty hours")
+        case "ENDED": duty = L11LiveCopy(zh: "值班已结束", en: "Duty has ended")
+        default: duty = L11LiveCopy(zh: "值班状态未知", en: "Duty status unknown")
+        }
+        func window(_ start: Double?, _ end: Double?) -> String? {
+            guard let start else { return nil }
+            return L11OrganizerRule.beijing(start) + " 至 " + (end.map { L11OrganizerRule.beijing($0) } ?? "")
+        }
+        func number(_ value: Double?) -> String { value.map { String($0) } ?? "" }
+        func time(_ value: Double?) -> String { value.map { L11OrganizerRule.beijing($0) } ?? "" }
+        let fields: [String: String] = [
+            "phone": s.phone, "role": s.role, "backupPhone": s.backupPhone, "backupRole": s.backupRole,
+            "dutyStart": time(s.dutyStartMs), "dutyEnd": time(s.dutyEndMs),
+            "meetingName": s.meetingName, "meetingAddress": s.meetingAddress,
+            "latitude": number(s.latitude), "longitude": number(s.longitude),
+            "checkinOpenAt": time(s.checkinOpenAtMs), "checkinCloseAt": time(s.checkinCloseAtMs)
+        ]
+        return L11OrganizerAttendance(duty: duty, dutyWindow: window(s.dutyStartMs, s.dutyEndMs),
+                                      checkinWindow: window(s.checkinOpenAtMs, s.checkinCloseAtMs),
+                                      meetingName: s.meetingName, meetingAddress: s.meetingAddress, phone: s.phone,
+                                      backupPhone: s.backupPhone, fields: fields, publicConfirmed: s.publicConfirmed,
+                                      configVersion: s.configVersion)
+    }
+
+    /// MP `saveConfig`: `attendanceConfig` is the JSON text of the form, times in epoch ms, coordinates as numbers, and
+    /// `publicConfirmed`; `configVersion` as the server sent it. Nil when the form is not complete (the page says why).
+    static func configBody(_ fields: [String: String], publicConfirmed: Bool, configVersion: Int?) -> [String: String]? {
+        guard L11OrganizerRule.attendanceProblem(fields, publicConfirmed: publicConfirmed) == nil else { return nil }
+        var config: [String: Any] = ["publicConfirmed": publicConfirmed]
+        for field in L11OrganizerRule.attendanceFields {
+            let value = fields[field.key] ?? ""
+            if L11OrganizerRule.timeKeys.contains(field.key) {
+                guard let ms = L11OrganizerRule.beijingMS(value) else { return nil }
+                config[field.key] = NSNumber(value: ms)
+            } else if field.key == "latitude" || field.key == "longitude" {
+                guard let number = Double(value.trimmingCharacters(in: .whitespaces)), number.isFinite else { return nil }
+                config[field.key] = NSNumber(value: number)
+            } else {
+                config[field.key] = value
+            }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: config, options: [.sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        var body = ["attendanceConfig": text]
+        if let configVersion { body["configVersion"] = String(configVersion) }
+        return body
+    }
+
+    static func nonBlank(_ text: String?) -> String? {
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

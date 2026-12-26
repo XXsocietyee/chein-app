@@ -126,7 +126,8 @@ class LinksOpenTheNativePages(unittest.TestCase):
         rows = section(entry, "static let rows: [String: Row] = [", "\n    ]\n")
         self.assertIn('"pages/activity/official-inbox/index": Row(page: "official-inbox"),', rows)
         self.assertIn('"pages/activity/official-mine/index": Row(page: "official-mine"),', rows)
-        self.assertNotIn('"pages/activity/official-organizer/index"', rows)
+        # allin7 organizer (2): the console link now opens the native page, which reads the server.
+        self.assertIn('"pages/activity/official-organizer/index": Row(page: "official-organizer", params: ["id": "id"], fallback: "official-mine"),', rows)
 
 
 if __name__ == "__main__":

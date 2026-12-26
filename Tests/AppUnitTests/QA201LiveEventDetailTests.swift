@@ -841,3 +841,122 @@ final class OfficialHostLivePagesTests: XCTestCase {
         XCTAssertEqual(value.notices[1].reach.zh, "站内触达 0 人")
     }
 }
+
+// MARK: - allin7 organizer: 主办控制台 over the old console's model
+
+@MainActor private final class OrganizerFakeAccess: OfficialOrganizerAccess {
+    var accountID: Int? = 7
+    var enabled = true
+    var check: OfficialOrganizerCheckResult = .allowed(OfficialOrganizerCheck(known: true, blockers: [], risks: [], risksKnown: true))
+    var state: OfficialOrganizerEventState? = OfficialOrganizerEventState(status: 0, control: .normal, title: "Synthetic event")
+    /// The receipt state of each next command; nil is no proving answer.
+    var answers: [OfficialOrganizerReceipt.State?] = []
+    var sent: [(requestID: String, mode: OfficialOrganizerCommandMode, fields: [String: String])] = []
+
+    func publishCheck(eventID: Int) async throws -> OfficialOrganizerCheckResult { check }
+    func eventState(eventID: Int) async throws -> OfficialOrganizerEventState? { state }
+    func command(_ command: OfficialOrganizerCommand, mode: OfficialOrganizerCommandMode) async throws -> OfficialOrganizerReceipt? {
+        sent.append((command.requestId, mode, command.fields))
+        let next: OfficialOrganizerReceipt.State? = answers.isEmpty ? nil : answers.removeFirst()
+        guard let next else { return nil }
+        if next == .applied, command.action == .schedule { state = OfficialOrganizerEventState(status: 1, control: .normal, title: "Synthetic event") }
+        return OfficialOrganizerReceipt(requestId: command.requestId, state: next, message: next == .rejected ? "活动时间已过" : "原请求已执行")
+    }
+}
+
+@MainActor final class OrganizerConsoleLiveTests: XCTestCase {
+    private func model(_ access: OrganizerFakeAccess) -> OfficialOrganizerConsoleModel {
+        OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: UserDefaults(suiteName: "organizer-" + UUID().uuidString)!)
+    }
+
+    func testConsoleOffersOnlyWhatTheStateAndTheCheckAllow() async {
+        let access = OrganizerFakeAccess()
+        let draft = model(access)
+        await draft.load()
+        guard case .loaded(let console, let pending) = L11OrganizerLive.load(draft) else { return XCTFail("loaded") }
+        XCTAssertEqual(console.allowed, [.schedule])
+        XCTAssertNil(pending)
+        XCTAssertEqual(console.paused, false)
+
+        access.check = .allowed(OfficialOrganizerCheck(known: true, blockers: ["缺少任务"], risks: [], risksKnown: true))
+        let blocked = model(access)
+        await blocked.load()
+        guard case .loaded(let held, _) = L11OrganizerLive.load(blocked) else { return XCTFail("loaded") }
+        XCTAssertFalse(held.allowed.contains(.schedule))
+        XCTAssertEqual(held.blockers, ["缺少任务"])
+
+        access.check = .denied("无官方发布权限")
+        let denied = model(access)
+        await denied.load()
+        XCTAssertEqual(L11OrganizerLive.load(denied), .denied("无官方发布权限"))
+    }
+
+    /// Publish without an answer: one request, kept on the device; 查询 with the same id settles it from the receipt.
+    func testUnconfirmedPublishKeepsItsRequestUntilAReceipt() async {
+        let access = OrganizerFakeAccess()
+        let console = model(access)
+        await console.load()
+        await console.start(.schedule)
+        XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
+        XCTAssertEqual(access.sent.count, 1)
+        guard case .loaded(_, let pending?) = L11OrganizerLive.load(console) else { return XCTFail("pending") }
+        XCTAssertEqual(pending.action, .schedule)
+        XCTAssertEqual(pending.requestID, access.sent[0].requestID)
+        // A second tap sends nothing while the request is open.
+        XCTAssertFalse(console.canStart(.schedule))
+
+        access.answers = [.applied]
+        await console.send(.query)
+        XCTAssertEqual(L11OrganizerLive.result(console), .applied("原请求已执行", seen: true))
+        XCTAssertEqual(access.sent.map(\.mode), [.submit, .query])
+        XCTAssertEqual(access.sent[1].requestID, access.sent[0].requestID)
+        XCTAssertNil(L11OrganizerLive.pending(console))
+    }
+
+    func testRefusedPauseKeepsTheServersSentenceAndFreesTheForm() async {
+        let access = OrganizerFakeAccess()
+        access.state = OfficialOrganizerEventState(status: 2, control: .normal, title: "Synthetic event")
+        access.answers = [.rejected]
+        let console = model(access)
+        await console.load()
+        for field in OfficialOrganizerRules.pauseFields { console.pause[field] = OfficialOrganizerPauseEntry(preset: "天气或安全原因") }
+        await console.start(.pause)
+        XCTAssertEqual(L11OrganizerLive.result(console), .refused("活动时间已过"))
+        XCTAssertNil(L11OrganizerLive.pending(console))
+        XCTAssertEqual(access.sent.first?.fields["reason"], "天气或安全原因")
+    }
+
+    func testAttendanceFormIsSentAsTheMiniProgramSendsIt() throws {
+        var fields: [String: String] = [:]
+        for field in L11OrganizerRule.attendanceFields { fields[field.key] = "值" }
+        fields["dutyStart"] = "2026-12-20T18:00"; fields["dutyEnd"] = "2026-12-20T22:00"
+        fields["checkinOpenAt"] = "2026-12-20T18:30"; fields["checkinCloseAt"] = "2026-12-20T19:30"
+        fields["latitude"] = "31.2304"; fields["longitude"] = "121.4737"
+        XCTAssertNil(L11OrganizerLive.configBody(fields, publicConfirmed: false, configVersion: 3))
+        let body = try XCTUnwrap(L11OrganizerLive.configBody(fields, publicConfirmed: true, configVersion: 3))
+        XCTAssertEqual(body["configVersion"], "3")
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(body["attendanceConfig"]).utf8)) as? [String: Any])
+        // 2026-12-20 18:00 Beijing is 10:00 UTC.
+        XCTAssertEqual((config["dutyStart"] as? NSNumber)?.int64Value, 1_797_760_800_000)
+        XCTAssertEqual(config["latitude"] as? Double, 31.2304)
+        XCTAssertEqual(config["publicConfirmed"] as? Bool, true)
+        XCTAssertEqual(config["phone"] as? String, "值")
+        fields["dutyEnd"] = "2026-02-30T22:00"
+        XCTAssertNil(L11OrganizerLive.configBody(fields, publicConfirmed: true, configVersion: 3))
+    }
+
+    func testAttendanceReadShowsBeijingWindowsAndTheForm() {
+        var snapshot = OfficialAttendanceSnapshot(dutyState: "ON_DUTY", configVersion: 4, meetingName: "老码头广场", phone: "13800001234")
+        snapshot.checkinOpenAtMs = 1_797_762_600_000
+        snapshot.checkinCloseAtMs = 1_797_766_200_000
+        snapshot.publicConfirmed = true
+        let view = L11OrganizerLive.attendance(snapshot)
+        XCTAssertEqual(view.duty, L11LiveCopy(zh: "配置的值班时段内", en: "Within the set duty hours"))
+        XCTAssertEqual(view.checkinWindow, "2026-12-20T18:30 至 2026-12-20T19:30")
+        XCTAssertNil(view.dutyWindow)
+        XCTAssertEqual(view.fields["checkinOpenAt"], "2026-12-20T18:30")
+        XCTAssertEqual(view.fields["phone"], "13800001234")
+        XCTAssertEqual(view.configVersion, 4)
+        XCTAssertTrue(view.publicConfirmed)
+    }
+}

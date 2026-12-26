@@ -124,9 +124,35 @@ struct L11LiveDetailPage: View {
     @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
+    /// The official event whose publish-check answered yes for this account: 主办控制台 is offered (MP official-detail
+    /// `od-organizer-entry`, index.js:341-361).
+    @State private var organizes: String?
     @Environment(\.cheinRootTab) private var rootTab
 
     private var isOfficial: Bool { pageID == "official-detail" }
+
+    /// The loaded official event of a signed-in account, the key of the publish-check read.
+    private var organizerProbe: String? {
+        guard isOfficial, data.isSignedIn, case .read(.loaded(let value)) = official else { return nil }
+        return value.id
+    }
+
+    /// 主办控制台 of this event, only after its publish-check said yes.
+    private func organizeAction(_ eventID: String) -> (() -> Void)? {
+        guard organizes == eventID else { return nil }
+        let open = go
+        return { open(L11Dest("official-organizer", params: ["id": eventID])) }
+    }
+
+    /// One publish-check per event and account; anything but a yes leaves the row out.
+    @MainActor private func probeOrganizer() async {
+        guard let eventID = organizerProbe else { organizes = nil; return }
+        guard organizes != eventID else { return }
+        guard let number = Int(eventID), number > 0, let organizer = CheinData.resolve(L11OrganizerData.self) else { return }
+        let allowed = await organizer.canOrganize(eventID: number)
+        guard organizerProbe == eventID else { return }
+        organizes = allowed ? eventID : nil
+    }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
     private var hidesTools: Bool { stateWord != "normal" }
     private var offersHostCancel: Bool {
@@ -168,6 +194,7 @@ struct L11LiveDetailPage: View {
             }
         }
         .task(id: loads) { await load() }
+        .task(id: organizerProbe) { await probeOrganizer() }
         .onChange(of: offersHostCancel) { _, offers in
             guard asksCancel, offers, !cancelAsked else { return }
             cancelAsked = true
@@ -370,7 +397,8 @@ struct L11LiveDetailPage: View {
                                         ? L11LiveAttendanceSection(eventID: value.id, signedUp: value.signedUp, data: data, note: { refreshNote = $0 },
                                                                    signIn: { go(L11Dest("login")) })
                                         : nil,
-                                    openTask: { openTask($0, in: value) })
+                                    openTask: { openTask($0, in: value) },
+                                    organize: organizeAction(value.id))
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                 if cancelOpen, value.action == .hostCancel {
@@ -688,6 +716,8 @@ struct L11LiveOfficialBody: View {
     var attendance: L11LiveAttendanceSection?
     /// A tap on a task (MP `onMissionTap`); nil draws the tasks as plain rows.
     var openTask: ((L11LiveMission) -> Void)?
+    /// 主办控制台, only after this account's publish-check said yes (HTML zzz-r2-1219f.js :251, state `organizer`).
+    var organize: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     @ViewBuilder private var metaLabels: some View {
@@ -762,6 +792,15 @@ struct L11LiveOfficialBody: View {
                                 CheinPaperDot(word.text(lang), color: Self.taskTone(mission))
                             }
                         }
+                    }
+                }
+            }
+            if let organize {
+                CheinPaperSection(t("主办", "Organizer"))
+                CheinPaperList {
+                    CheinPaperRow(t("主办控制台", "Host console"), subtitle: t("发布 · 暂停 · 恢复", "Publish · pause · resume"),
+                                  titleWeight: .semibold, action: organize) {
+                        CheinPaperLeadIcon("gearshape")
                     }
                 }
             }
