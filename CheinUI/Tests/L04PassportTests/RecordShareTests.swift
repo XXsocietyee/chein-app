@@ -69,7 +69,8 @@ import Testing
 @Test func recordShareOffersALinkOnlyWithAPublisher() {
     #expect(RecordShareImageOnly.offered(linkOpen: true, reason: nil) == nil)
     #expect(RecordShareImageOnly.offered(linkOpen: true, reason: .trackExpired) == .trackExpired)
-    for reason in [nil, RecordShareImageOnly.signedOut, .noSession, .trackExpired] {
+    let reasons: [RecordShareImageOnly?] = [nil, .signedOut, .noSession, .trackExpired]
+    for reason in reasons {
         #expect(RecordShareImageOnly.offered(linkOpen: false, reason: reason) == .linkClosed)
     }
     #expect(RecordShareText.reason(.linkClosed).zh == "仅可存成图片。")
