@@ -87,6 +87,8 @@ private final class FakeChatData: U3ChatLiveData {
     func hide(conversationID: Int) async -> U3ChatLiveOutcome { .done }
     private(set) var noticeClicks: [Int] = []
     func noticeOpened(broadcastID: Int) async { noticeClicks.append(broadcastID) }
+    var unreadReports: Int?
+    func reportUnread() async -> Int? { unreadReports }
     var pollAnswers: [U3ChatLivePoll?] = []
     private(set) var pollReadCount = 0
     func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
@@ -1547,4 +1549,21 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     store.noticeOpened(0)
     for _ in 0..<5 { await Task.yield() }
     #expect(data.noticeClicks == [91])
+}
+
+// chat2-1226 (FN F-im row 22): 我的举报 shows the server's count of new report updates, and no figure without one.
+@MainActor
+@Test func theReportEntryShowsTheServerCountOnly() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "通知")])]
+    let (store, _) = await openStore(data)
+    #expect(store.reportUnread == nil)
+    data.unreadReports = 3
+    await store.readReportUnread()
+    #expect(store.reportUnread == 3)
+    data.unreadReports = nil
+    await store.readReportUnread()
+    #expect(store.reportUnread == nil)
+    #expect(L06ChatView.reportLabel(nil) == CheinCopy(zh: "我的举报", en: "My reports"))
+    #expect(L06ChatView.reportLabel(2) == CheinCopy(zh: "我的举报，2 条新进度", en: "My reports, 2 new updates"))
 }

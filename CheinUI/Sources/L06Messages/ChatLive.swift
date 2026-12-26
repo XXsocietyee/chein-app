@@ -22,6 +22,11 @@ extension L06ChatView {
         return "\(live.conversationID)"
     }
 
+    var liveReportKey: String? {
+        guard live.isOn, isSystem, live.phase == .ready else { return nil }
+        return "\(live.conversationID)-\(reportReads)"
+    }
+
     func liveLayer(_ page: some View) -> some View {
         page
             .task(id: livePollKey) {
@@ -41,7 +46,15 @@ extension L06ChatView {
             .onChange(of: live.pendingPoll) { _, waiting in
                 if waiting == nil, pollForm?.pending != nil { pollForm = nil }
             }
-            .onAppear { live.setOnScreen(true) }
+            // The system chat's 我的举报 count, read again on every show (also back from report-list).
+            .task(id: liveReportKey) {
+                guard liveReportKey != nil else { return }
+                await live.readReportUnread()
+            }
+            .onAppear {
+                live.setOnScreen(true)
+                reportReads += 1
+            }
             .onDisappear { live.setOnScreen(false) }
     }
 

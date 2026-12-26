@@ -685,6 +685,15 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         refused.insert(id)
     }
 
+    /// FN F-im row 22: the 我的举报 count of the system chat, through the existing unread reader (read grant only, never
+    /// a mark-read). nil when signed out or the account changed while it was read.
+    func reportUnread() async -> Int? {
+        guard let session, let owner = session.account?.id else { return nil }
+        let count: Int? = await CloudB3SessionBridge.reportUnread(session)
+        guard session.account?.id == owner else { return nil }
+        return count
+    }
+
     /// FN F-im row 49: the notice click as the mini-program counts it (`_openCardTarget`), through the reader's own
     /// best-effort request; its answer is never shown.
     func noticeOpened(broadcastID id: Int) async {

@@ -521,10 +521,14 @@ public protocol U3ChatLiveData: AnyObject {
     /// The player opened the card of official notice `broadcastID` (`POST api/official/broadcast/{id}/click`, as the
     /// mini-program counts it). Best effort: nothing is shown either way.
     func noticeOpened(broadcastID: Int) async
+    /// New updates of the player's own reports (`GET api/v1/community/notifications`, unread `REPORT_*` rows), for the
+    /// 我的举报 entry of the system chat. nil = not read (signed out, read closed, no answer): no figure is shown.
+    func reportUnread() async -> Int?
 }
 
 public extension U3ChatLiveData {
     func noticeOpened(broadcastID: Int) async {}
+    func reportUnread() async -> Int? { nil }
     var viewerName: String? { nil }
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
@@ -761,6 +765,8 @@ final class U3ChatLiveStore: ObservableObject {
     private(set) var pollNotConfirmed = false
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
+    /// New updates of my reports as the server last said; nil = not known, no badge.
+    @Published private(set) var reportUnread: Int?
     @Published private(set) var muted = false
     @Published private(set) var ended = false
     /// The messages on screen are the ones held from before; the server has not answered for this visit yet.
@@ -1402,6 +1408,14 @@ final class U3ChatLiveStore: ObservableObject {
         // What the page shows comes from the page read, not from the request.
         if outcome == .done { await refreshLatest() }
         return outcome
+    }
+
+    /// The 我的举报 badge of the system chat, read again each time the page shows (after report-list too).
+    func readReportUnread() async {
+        guard let data, current() else { return }
+        let count: Int? = await data.reportUnread()
+        guard current() else { return }
+        reportUnread = count.flatMap { $0 >= 0 ? $0 : nil }
     }
 
     /// Counts one click of the notice whose card was just opened; only for the account that read it.

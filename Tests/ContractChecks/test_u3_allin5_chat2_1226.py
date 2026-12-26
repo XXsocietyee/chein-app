@@ -56,5 +56,22 @@ class NoticeClickTests(unittest.TestCase):
         self.assertIn("func noticeOpened(broadcastID: Int) async {}", live)
 
 
+class ReportEntryTests(unittest.TestCase):
+    """FN F-im row 22: the system chat's 我的举报 shows the real count of new report updates."""
+
+    def test_adapter_reads_the_existing_unread_reader(self):
+        src = body(read("App/CheinDataL06MessagesLive.swift"), "func reportUnread() async -> Int?")
+        self.assertIn("CloudB3SessionBridge.reportUnread(session)", src)
+        self.assertIn("session.account?.id == owner", src)
+
+    def test_page_draws_no_made_up_figure_live(self):
+        src = read("CheinUI/Sources/L06Messages/ChatView.swift")
+        badge = body(src, "var reportBadge: Int? {")
+        self.assertIn("guard live.isOn else { return 1 }", badge)
+        self.assertIn("guard let count = live.reportUnread, count > 0 else { return nil }", badge)
+        self.assertNotIn('if !live.isOn {\n                    Text("1")', src)
+        self.assertIn("await live.readReportUnread()", read(CHAT))
+
+
 if __name__ == "__main__":
     unittest.main()
