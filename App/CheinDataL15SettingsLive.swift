@@ -1,5 +1,6 @@
 import AuthenticationServices
 import CheinRoute
+import Combine
 import Foundation
 import L15Account
 import UIKit
@@ -20,9 +21,20 @@ import UIKit
     /// 帖文处置与申诉: one coordinator, access and last snapshot per sheet visit (SettingsPostGovernanceSheet's state).
     private var governance: (coordinator: SquareGovernanceCoordinator, access: SquareGovernanceSessionAccess)?
     private var governanceSnapshot: SquareGovernanceSnapshot?
+    /// 我的照片审核: the rows of the account's own list, and the watch that drops them and every preview at sign-out and
+    /// account change.
+    private var mediaRows: [Int64: OwnMediaAsset] = [:]
+    private var mediaWatch: AnyCancellable?
 
     init(session: AppSession) {
         self.session = session
+        mediaWatch = session.$account
+            .map { account in account.map { "\($0.id)|\($0.effectiveRole)" } }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.dropMediaPictures() }
+            }
     }
 
     var isSignedIn: Bool { session.isSignedIn }
@@ -399,6 +411,8 @@ import UIKit
         let before: Int64? = cursor.flatMap { Int64($0) }
         do {
             let page: OwnMediaPage = try await reader.page(before: before)
+            session.noteOwnMediaListed(page.rows, before: before)
+            for row in page.rows { mediaRows[row.id] = row }
             let items: [L15SettingsMedia] = page.rows.map { row in
                 let status: L15SettingsMediaStatus
                 switch row.reviewState {
@@ -423,6 +437,20 @@ import UIKit
         } catch {
             return .failed(message: text("fixr3.common.retry"))
         }
+    }
+
+    /// The small picture of one own photo; nil draws the neutral symbol. Asked for only by a row on screen.
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture? {
+        guard let number = Int64(id), let row = mediaRows[number], row.mediaType == .image,
+              let picture = await session.ownMediaThumbnail(row, currentAsset: { [weak self] in self?.mediaRows[number] }) else { return nil }
+        return L15SettingsMediaPicture(data: picture.jpeg, until: picture.until)
+    }
+
+    private func dropMediaPictures() {
+        mediaRows = [:]
+        session.composition.dropOwnMediaImagePreviews()
+        // A picture that is on screen goes too.
+        NotificationCenter.default.post(name: L15SettingsMediaPicture.dropped, object: nil)
     }
 
     // MARK: 账号注销

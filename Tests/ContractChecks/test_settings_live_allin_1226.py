@@ -40,7 +40,7 @@ class PrivacyPage(unittest.TestCase):
         self.assertIn("var showsMedia: Bool { L15SettingsSource.data?.privacyMediaOffered ?? true }", self.page)
         self.assertIn("return reader.isSignedIn && reader.isAvailable", func_body(self.live, "var privacyMediaOffered: Bool"))
 
-    def test_an_unread_nearby_value_keeps_the_way_to_turn_it_off(self):
+    def test_a_nearby_value_that_was_read_can_be_turned_off_and_an_unread_one_has_no_row(self):
         load = func_body(self.page, "fileprivate func loadLive() async")
         self.assertNotIn("nearbyReadFailed", load)
         off = func_body(self.page, "private func turnNearbyOff()")
