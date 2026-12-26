@@ -202,8 +202,11 @@ public enum ContextualReviewState: Equatable { case idle, submitting, acknowledg
             switch error {
             // A resend that never left says nothing about the first send: its lock and request_id stay.
             case .notSent: states[key] = resending ? .unknown : .notSent
-            case .rejected: states[key] = .rejected
-            case .refused(_, let message): states[key] = .rejected; refusals[key] = message
+            case .rejected(let code):
+                states[key] = resending && !Self.provesNotStored(code: code, message: nil) ? .unknown : .rejected
+            case .refused(let code, let message):
+                if resending, !Self.provesNotStored(code: code, message: message) { states[key] = .unknown }
+                else { states[key] = .rejected; refusals[key] = message }
             case .storedDifferently:
                 states[key] = resending ? .acknowledged : .unknown
                 if resending { kept.insert(key) }
@@ -214,6 +217,12 @@ public enum ContextualReviewState: Equatable { case idle, submitting, acknowledg
             if states[key] == .acknowledged { requestIDs[key] = nil; record.acknowledgedSteps = 1; try journal?.write(record) }
             else if states[key] == .notSent || states[key] == .rejected { try journal?.clear(record) }
         } catch { states[key] = .unknown }
+    }
+    /// Whether the answer to a resend also settles the first send. The server looks the id up before it checks the
+    /// text, so its business refusal does; "still being submitted" (the first request is running), a sign-in or a rate
+    /// refusal does not, and the id has to stay.
+    static func provesNotStored(code: Int, message: String?) -> Bool {
+        code == 500 && message?.contains("提交中") != true
     }
     /// Same rating and text under the same owner reuse the first request_id; an edited draft gets a new one.
     private func stamp(_ draft: ContextualReviewDraft, key: Key) -> ContextualReviewDraft {

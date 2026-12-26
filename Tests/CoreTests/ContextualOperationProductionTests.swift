@@ -232,6 +232,23 @@ import FoundationNetworking
         await owner.resend(.init(rating: 2, contents: "Edited"), expected: expected)
         XCTAssertEqual(owner.state, .acknowledged); XCTAssertTrue(owner.keptEarlierReview)
     }
+    /// A refused resend frees the review only when it also settles the first send.
+    func testRefusedResendKeepsTheIDUnlessItSettlesTheFirstSend() async throws {
+        for (reply, released) in [(#"{"code":500,"msg":"评论提交中，请稍后查看"}"#, false), (#"{"code":401,"msg":"请登录"}"#, false),
+                                  (#"{"code":429}"#, false), (#"{"code":500,"msg":"内容不合适"}"#, true)] {
+            let c = try context(), wire = ContextualProductionWire(); wire.failWrite = true
+            let writer = try reviews(wire, approval: reviewApproval(), current: { c }), store = try journal()
+            let owner = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8)), expected = try XCTUnwrap(writer.session)
+            await owner.submit(draft, expected: expected)
+            wire.failWrite = false; wire.writeReply = reply
+            await owner.resend(draft, expected: expected)
+            XCTAssertEqual(owner.state, released ? .rejected : .unknown)
+            XCTAssertEqual(owner.canResend, !released); XCTAssertEqual(owner.canSubmit, released)
+            XCTAssertEqual(owner.refusalMessage, released ? "内容不合适" : nil)
+            let reopened = ContextualReviewHost(writer: writer, journal: store).coordinator(.topic(8))
+            XCTAssertEqual(reopened.canResend, !released)
+        }
+    }
     func testReviewRefusalKeepsTheServersSentence() async throws {
         let c = try context(), wire = ContextualProductionWire(); wire.writeReply = #"{"code":500,"msg":" 内容不合适 "}"#
         let writer = try reviews(wire, approval: reviewApproval(), current: { c })
