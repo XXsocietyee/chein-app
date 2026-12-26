@@ -33,12 +33,23 @@ class LocksAllIn1226(unittest.TestCase):
         self.assertIn('catch let refusal as SocialActionRefusal { outcome = .rejected; sentence = refusal.sentence }', coordinator)
         self.assertIn('public func refusal(target: SocialActionTarget, generation: SquareContentGeneration? = nil) -> String?', coordinator)
 
+    def test_refused_message_report_is_rejected_not_unknown(self):
+        value = self.read('Core/IMConversationSafety.swift')
+        self.assertIn('[400, 401, 403, 404].contains(code) || Self.refusalStoresNothing(action)', value)
+        helper = value[value.index('static func refusalStoresNothing'):]
+        self.assertIn('case .report, .reportWithReason: return true', helper)
+        self.assertIn('case .hide, .block, .unblock: return false', helper)
+        # No answer (an HTTP status) still stays unknown.
+        self.assertIn('failure.httpStatus == nil', value)
+
     def test_swift_tests_name_each_repaired_case(self):
         tests = self.read('Tests/CoreTests/SocialMemberActionFactoryTests.swift')
         for name in ['testRefusedFollowWithUnchangedReadbackFreesLockForANewReview',
                      'testRefusedFollowWithChangedReadbackStaysUnknown',
                      'testRefusedStartChatFreesLockWithoutConversationRead']:
             self.assertIn('func %s()' % name, tests)
+        self.assertIn('func testRefusedReportWithCode500IsRejectedAndFreesTheConversation()',
+                      self.read('Tests/CoreTests/IMConversationSafetyTests.swift'))
         self.assertIn('func testRefusalKeepsTheServerSentenceUntilTheNextAnswer()',
                       self.read('Tests/CoreTests/SquareCommunityActionAccessTests.swift'))
 
