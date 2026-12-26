@@ -169,6 +169,27 @@ private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnaps
     #expect(L13OrderStatus.unknown.text.zh != L13OrderStatus.inProgress.text.zh)
 }
 
+/// u3-allin11 orderwords: registrationStatus 4 is 已过期 (server CmsRegistration, OrderCloseTask.closeExpired; MP
+/// order-status.js:94) on order-list and order-detail, never 已取消; 3 keeps 已取消, an unknown code is never a done word.
+@Test func anExpiredUnpaidOrderReadsExpiredNotCanceled() throws {
+    func row(_ status: Int) throws -> ProfileOrder {
+        try JSONDecoder().decode(ProfileOrder.self, from: Data(#"{"id":41,"memberId":81,"ownerType":2,"ownerId":7,"registrationStatus":\#(status),"paymentStatus":0}"#.utf8))
+    }
+    // The page word is `statusTag ?? status.text` (L13Order.statusText), fed by `historyTagKey` (L13LiveMap.order).
+    func tag(_ status: Int) throws -> String? { L13LiveMap.statusTag(try row(status).historyTagKey(now: nextMorning))?.zh }
+    func state(_ status: Int) throws -> L13OrderStatus { L13LiveMap.status(try row(status).historyState(now: nextMorning)) }
+    #expect(try state(4) == .cancelled)
+    #expect(try tag(4) == "已过期")
+    #expect(L13LiveMap.statusTag("orderLifecycle.state.expired")?.en == "Expired")
+    #expect(try state(3) == .cancelled)
+    #expect(try tag(3) == nil)
+    #expect(try state(1) == .pendingPayment)
+    #expect(try state(99) == .unknown)
+    #expect(try tag(99) == nil)
+    #expect(L13LiveMap.statusTag("orderLifecycle.state.expired")?.zh == "已过期")
+    #expect(L13LiveMap.statusTag("orderLifecycle.state.cancelled") == nil)
+}
+
 // MARK: place time on the order, wallet and pass pages (plan us-event-timezone-20261224, L13 / L12)
 // A Los Angeles event: China 2026-12-12 08:40 is 2026-12-11 16:40 PST (the local day is the day before the China
 // day); China 2026-07-04 10:00 is 2026-07-03 19:00 PDT. Each case names the phone's zone.
