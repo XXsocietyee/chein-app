@@ -76,6 +76,11 @@ class Walk(unittest.TestCase):
         self.assertIn(".l03SealStage($seal, counts: false)", self.page)
         self.assertIn("if counts { chrome.seals += 1 }", read(LANE + "L03Seal.swift"))
 
+    def test_the_answer_of_a_check_in_is_seen(self):
+        # The page's notice stands under a sheet.
+        visit = part(self.page, "private func visit(_ place", "private func landed()")
+        self.assertLess(visit.index("placesShown = false"), visit.index("await data.visit("))
+
     def test_a_check_in_waits_for_the_running_sample(self):
         visit = part(self.live, "func visit(placeID: String)", "guard let owner = controller, let raw = Int(placeID),")
         self.assertIn("await waitUntilFree(owner)", visit)

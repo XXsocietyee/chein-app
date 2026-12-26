@@ -1088,20 +1088,82 @@ struct L03WalkLivePage: View {
     /// 地图内容 (`ro-list`): 据点 with their status; 附近的人 and 街区 names have no live source. It takes the walk's card rows
     /// (`L03CardGroup` / `L03CardRow`): one card, a hairline between places. Empty and failed are one
     /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
-    private var placesSheet: some View {
-        let picked: L03WalkPlace? = L03WalkPlacesRule.picked(snap, id: pickedPlace)
-        let listed: [L03WalkPlace] = picked.map { [$0] } ?? snap.places
+    @ViewBuilder private var placesSheet: some View {
+        if let place = L03WalkPlacesRule.picked(snap, id: pickedPlace) { placeSheet(place) } else { listSheet }
+    }
+
+    /// A tapped pin (`poi`): kind and status, 打卡 held as on the arrival card, 据点详情 and 核销码.
+    private func placeSheet(_ place: L03WalkPlace) -> some View {
+        L03SheetNav {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                HStack(spacing: CheinRadius.s) {
+                    Text((place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, 6)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                    Text(sheetStatus(place))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                sheetCheckIn(place)
+                if let detail = place.detailID {
+                    cardActions {
+                        CheinButton(L03Text.spot.text(lang), kind: .secondary) { openDetail(detail) }
+                        // std-poi-detail-1223: only with the app's live code source.
+                        if L03PlaceDetailPartsWire.codeEntry(detail) {
+                            CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                                openingDetail = true
+                                placesShown = false
+                                chrome.go(CheinLink.to("citynode-code"), params: ["poiId": detail])
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .l03SheetBody(place.name) { placesShown = false }
+        }
+        .cheinPresentation(.medium)
+        .environmentObject(chrome) // the held button says 按住按钮盖印 through it
+    }
+
+    private func sheetStatus(_ place: L03WalkPlace) -> String {
+        if place.confirmed { return L03Text.stampIn.text(lang) }
+        if place.unresolved { return L03WalkText.unresolvedMsg.text(lang) }
+        if let gap = farGap(place) { return L03WalkText.farHint(gap, lang) }
+        return place.gapMeters == 0 ? L03Text.arrivedHere.text(lang) : L03WalkPlacesRule.line(place).text(lang)
+    }
+
+    @ViewBuilder private func sheetCheckIn(_ place: L03WalkPlace) -> some View {
+        if place.confirmed {
+            CheinButton(L03WalkText.checked.text(lang), kind: .secondary, enabled: false) {}
+        } else if place.unresolved {
+            CheinButton(L03WalkText.pending.text(lang), kind: .secondary, enabled: false) {}
+        } else if farGap(place) != nil {
+            CheinButton(L03Text.notYet.text(lang), kind: .secondary, enabled: false) {}
+        } else if snap.phase == .active, visiting == nil {
+            L03SealHoldButton(title: L03Text.checkIn.text(lang)) { visit(place) }
+        } else {
+            CheinButton(L03Text.checkIn.text(lang), enabled: false) {}
+        }
+    }
+
+    private var listSheet: some View {
+        let listed: [L03WalkPlace] = snap.places
         return L03SheetNav {
             ScrollView {
                 VStack(spacing: 0) {
-                    if picked == nil {
-                        Text(L03Text.pins.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, CheinSpace.side + CheinSpace.bannerInset)
-                            .accessibilityAddTraits(.isHeader)
-                    }
+                    Text(L03Text.pins.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side + CheinSpace.bannerInset)
+                        .accessibilityAddTraits(.isHeader)
                     L03CardGroup {
                         if listed.isEmpty {
                             Text(L03WalkPlacesRule.emptyLine(snap).text(lang))
@@ -1117,17 +1179,12 @@ struct L03WalkLivePage: View {
                         }
                     }
                     .padding(.top, CheinRadius.s)
-                    if let detail = picked?.detailID {
-                        CheinButton(L03Text.spot.text(lang), kind: .secondary) { openDetail(detail) }
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.top, CheinRadius.s)
-                    }
                     Color.clear.frame(height: CheinSpace.sectionTop).accessibilityHidden(true)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(CheinColor.sheet.ignoresSafeArea())
-            .l03SheetBar(picked?.name ?? L03Text.mapContent.text(lang)) { placesShown = false }
+            .l03SheetBar(L03Text.mapContent.text(lang)) { placesShown = false }
         }
         .cheinPresentation(.tall)
     }
@@ -1532,14 +1589,15 @@ struct L03WalkLivePage: View {
     private func visit(_ place: L03WalkPlace) {
         guard visiting == nil else { return }
         visiting = place.id
+        // The sheet closes first, as in the approved page: the dock shows the check-in running, and its answer would
+        // stand unseen under the sheet.
+        placesShown = false
         Task {
             let result: L03WalkVisitResult = await data.visit(placeID: place.id)
             visiting = nil
             model.refresh()
             switch result {
             case .confirmed:
-                // As in the approved page the sheet closes before the seal falls; here the server has said yes by then.
-                placesShown = false
                 sealed = place.name
                 seal = L03SealRequest(glyph: "游", title: L03SealText.arriveTitle.text(lang), sub: place.name, label: L03SealText.label.text(lang))
             case .tooFar(let meters):
