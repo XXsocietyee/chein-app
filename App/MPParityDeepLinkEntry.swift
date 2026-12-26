@@ -359,6 +359,16 @@ enum NotificationTapPage {
         "pages/agreement/index": Row(page: "legal"),
         "pages/club/apply/index": Row(page: "club-apply"),
         "pages/club/create/index": Row(page: "club-create"),
+        // The old management page: the club itself, whose role decides what it shows. A ban, appeal or report about one
+        // member (`mode`, `targetId`, `targetType`) keeps the reviewed screen.
+        "pages/club/governance/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-detail", param: "id")],
+                                           reviewedOnly: ["mode", "targetId", "targetType"]),
+        // A club's theme (L10 club-topic-detail reads `topicId`; the mini-program also takes it as `id`). Without a theme
+        // the club it names, else 我的俱乐部.
+        "pages/club/topic-detail/index": Row(page: "club-mine", details: [
+            Detail(key: "topicId", page: "club-topic-detail", param: "topicId"),
+            Detail(key: "id", page: "club-topic-detail", param: "topicId"),
+            Detail(key: "clubId", page: "club-detail", param: "id")]),
         // L08 reads the club from `id` or `clubId` (`L08Screen`); without one the page loads the one owned club.
         "pages/club/enroll/index": Row(page: "club-enroll", details: [Detail(key: "clubId", page: "club-enroll", param: "clubId"),
                                                                      Detail(key: "id", page: "club-enroll", param: "clubId")]),
@@ -410,6 +420,13 @@ enum NotificationTapPage {
                                             reviewedOnly: ["scope"]),
         "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
         "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // The mini-program's publish form; `?id=` edits one of the author's own, so 我的项目 opens (as for an activity).
+        "pages/publish/fabu/index": Row(page: "publish-topic", details: [Detail(key: "id", page: "my-projects")],
+                                        reviewedOnly: ["scope"]),
+        // The mini-program's template editor: a new one; `?id=` is one of the author's own, so 我的项目 opens. `from` only
+        // says where the author came from; `scope=my` is asked in `page(path:query:content:)`.
+        "pages/publish/temp/index": Row(page: "template-editor", details: [Detail(key: "id", page: "my-projects")],
+                                        reviewedOnly: ["scope"]),
         // The mini-program's quick theme publish: the same native page (the link takes no key).
         "pages/publish/simple/index": Row(page: "publish-topic"),
         // `keyword` is free text and never a param: the search page opens empty.
@@ -533,6 +550,12 @@ enum NotificationTapPage {
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // The author's own template: its number is a member template's and names another one in the library.
+        if path == "pages/templatedetail/templatedetail", query["scope"] == "my" { return CheinOpenRequest(page: "my-projects") }
+        // `scope=my` is the author's own side, which the native editor always is.
+        if path == "pages/publish/temp/index", query["scope"] == "my" {
+            return page(path: path, query: query.filter { $0.key != "scope" }, content: content)
+        }
         // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
         if content, let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
            let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
@@ -598,13 +621,13 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: row.page, params: params)
     }
 
-    /// A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
+    /// A play (MP pages/play/index): play-session opens only by its vetted `activityId` or `topicId` (`L19RootParams`).
     /// links-native-1224: shared play links and QR codes open it too, never the old play page.
     /// - Only a registration (`registrationId`, or the older `regId`): L12 participation-detail reads it live
     ///   (`api/registration/info?id=`); no other page opens a registration by its id.
     /// - `inviteCode` is the 同行 invitation the old play page consumed itself (play/index.js:742). It is not the
-    ///   team code L10 team-join takes (`api/team/join`). links-next-1224: it is prepared (`topicPlay`), but
-    ///   play-session does not read it yet, so the play opens by its id. A code alone, without a play, opens 首页.
+    ///   team code L10 team-join takes (`api/team/join`). It goes along with its topic (`topicPlay`), and play-session
+    ///   joins with it once. A code alone, without a play, opens 首页.
     /// - `topicName` is free text and never a param.
     static func play(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
@@ -636,9 +659,9 @@ enum NotificationTapPage {
         return CheinOpenRequest(page: "play-circle")
     }
 
-    /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,
-    /// the code stays off; it turns true in the same change that adds `inviteCode` to `L19RootParams`.
-    static let playSessionReadsInvite = false
+    /// play-session reads `inviteCode` (`L19PlayEntry`, games-1226), so a play link hands it over. It changes only
+    /// together with `inviteCode` in `L19RootParams`.
+    static let playSessionReadsInvite = true
 
     /// The 同行 invitation of a play or circle link: only together with its topic, and only in the form Core's
     /// `PlayCircleLegacyLink` takes (1 to 64 letters, digits, `-`, `_`). Nil without a topic or in any other form.
@@ -647,7 +670,7 @@ enum NotificationTapPage {
         return code
     }
 
-    /// The play of a topic; its invitation only once play-session reads it.
+    /// The play of a topic, with its invitation.
     private static func topicPlay(_ id: String, _ query: [String: String]) -> CheinOpenRequest {
         var params: [String: String] = ["topicId": id]
         if playSessionReadsInvite, let code = playInvite(query) { params["inviteCode"] = code }

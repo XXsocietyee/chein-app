@@ -124,7 +124,7 @@ struct PlayNodeDetailView: View {
                     )
                     .accessibilityIdentifier("play.node.weatherLocked")
                 }
-                if let reason = snapshot.lockReason(node), !reason.isEmpty { Text(verbatim: reason) }
+                if let reason = PlayServerText.lockReason(node, in: snapshot, locale: locale), !reason.isEmpty { Text(verbatim: reason) }
                 if let note = snapshot.result.timeNote, snapshot.availability != .active, !note.isEmpty { Text(verbatim: note) }
                 if let hours = node.businessTime, !hours.isEmpty { LabeledContent("play.businessTime") { Text(verbatim: hours) } }
                 // MP play-open-state.js: 营业中 / 即将打烊 / 已打烊, from the server or the hours; nothing when unknown.
@@ -158,10 +158,13 @@ struct PlayNodeDetailView: View {
                         if let difficulty = node.difficulty, !difficulty.isEmpty { LabeledContent("play.difficulty") { Text(verbatim: difficulty) } }
                     }
                 }
-                if let ext = node.externalGame {
+                // Without a game session there is nothing to start, so no button that does nothing.
+                if let ext = node.externalGame, externalGameSession != nil {
                     LiquidFormSection(W8Text.t("节点挑战小游戏", "Stop mini-game")) {
-                        Text(verbatim: ext.gameName ?? ext.gameID).cyText(.cardTitle)
-                            .accessibilityIdentifier("play.node.externalGame.title")
+                        if let name = ext.gameName, !name.isEmpty {
+                            Text(verbatim: name).cyText(.cardTitle)
+                                .accessibilityIdentifier("play.node.externalGame.title")
+                        }
                         if let minScore = ext.minScore, minScore > 0 {
                             Text(verbatim: W8Text.t("通关要求：得分 ≥ \(minScore)", "Min score: \(minScore)"))
                                 .cyText(.meta)
@@ -169,11 +172,11 @@ struct PlayNodeDetailView: View {
                         if let extGameIssue {
                             Text(verbatim: extGameIssue).cyText(.meta).foregroundStyle(CYColor.dangerText)
                         }
-                        Button(isLaunchingExtGame ? W8Text.t("正在准备小游戏…", "Loading game…") : W8Text.t("启动外部小游戏", "Launch External Game")) {
+                        Button(isLaunchingExtGame ? W8Text.t("正在准备小游戏…", "Loading game…") : W8Text.t("开始小游戏", "Start game")) {
                             Task { await launchBoundExternalGame(ext.gameID) }
                         }
-                        .disabled(isLaunchingExtGame || externalGameSession == nil)
-                        .accessibilityLabel(Text(verbatim: isLaunchingExtGame ? W8Text.t("正在准备小游戏", "Loading game") : W8Text.t("启动外部小游戏 \(ext.gameName ?? ext.gameID)", "Launch \(ext.gameName ?? ext.gameID)")))
+                        .disabled(isLaunchingExtGame)
+                        .accessibilityLabel(Text(verbatim: isLaunchingExtGame ? W8Text.t("正在准备小游戏", "Loading game") : W8Text.t("开始小游戏 \(ext.gameName ?? "")", "Start game \(ext.gameName ?? "")")))
                         .accessibilityIdentifier("play.node.externalGame.launch")
                     }
                     .accessibilityIdentifier("play.node.externalGame")
@@ -183,6 +186,12 @@ struct PlayNodeDetailView: View {
                         Text(verbatim: question).accessibilityIdentifier("play.question")
                         if node.validationMethod == 3, let options = node.options {
                             ForEach(options.keys.sorted(), id: \.self) { key in
+                                // A page that cannot send an answer shows the options as text, not as buttons.
+                                if !model.reader.supportsAnswerSubmission {
+                                    Text(verbatim: key + ". " + (options[key] ?? ""))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("play.option.\(key)")
+                                } else {
                                 Button {
                                     guard availability.canAnswer, !model.isSubmitting, !model.needsProgressCheck else { return }
                                     answer = key
@@ -190,14 +199,15 @@ struct PlayNodeDetailView: View {
                                     HStack(alignment: .top) {
                                         Image(systemName: selectedAnswer == key ? "largecircle.fill.circle" : "circle").foregroundStyle(selectedAnswer == key ? CYColor.textPrimary : CYColor.textTertiary)
                                         Text(verbatim: key + ". " + (options[key] ?? ""))
-                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(!availability.canAnswer || model.isSubmitting || model.needsProgressCheck)
                                 .accessibilityAddTraits(selectedAnswer == key ? .isSelected : [])
                                 .accessibilityIdentifier("play.option.\(key)")
+                                }
                             }
-                        } else if availability == .text {
+                        } else if availability == .text, model.reader.supportsAnswerSubmission {
                             TextField("play.answer.placeholder", text: $answer, axis: .vertical)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .disabled(model.isSubmitting || model.needsProgressCheck)
@@ -212,7 +222,7 @@ struct PlayNodeDetailView: View {
                     Text(verbatim: reviewLocalized("expired")).accessibilityIdentifier("play.answer.review.issue")
                 }
                 if let issue = model.actionIssue {
-                    if let message = issue.message, !message.isEmpty { Text(verbatim: message) }
+                    if let message = PlayServerReason.sentence(issue.message, locale: locale) { Text(verbatim: message) }
                     else { Text("play.answer.failed") }
                 }
                 if model.isSubmitting {
@@ -222,18 +232,18 @@ struct PlayNodeDetailView: View {
                     CYPillButton("play.answer.refreshProgress", style: .secondary) { Task { await model.load(keepingReceipt: true) } }
                         .disabled(model.isLoading || model.isSubmitting)
                         .accessibilityIdentifier("play.answer.refreshProgress")
+                } else if !model.reader.supportsAnswerSubmission, availability != .completed, availability != .locked, availability != .sessionUnavailable {
+                    // This page only reads: every open task is done on the play page.
+                    Text("play.answer.readOnly").foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 } else if availability.canAnswer {
-                    if model.reader.supportsAnswerSubmission {
-                        Text("play.answer.instructions").cyText(.meta).foregroundStyle(CYColor.textTertiary)
-                        CYPillButton(verbatim: reviewLocalized("review")) {
-                            do {
-                                try reviewOwner.prepare(answer: answer, offered: offeredAnswer)
-                                answerReviewIssue = nil
-                            } catch { answerReviewIssue = PlayLoadIssue(error) }
-                        }
-                        .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isSubmitting || !model.reader.canSubmitAnswer)
-                        .accessibilityIdentifier("play.answer.submit")
-                    } else { Text("play.answer.readOnly").foregroundStyle(.secondary) }
+                    CYPillButton(verbatim: reviewLocalized("review")) {
+                        do {
+                            try reviewOwner.prepare(answer: answer, offered: offeredAnswer)
+                            answerReviewIssue = nil
+                        } catch { answerReviewIssue = PlayLoadIssue(error) }
+                    }
+                    .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isSubmitting || !model.reader.canSubmitAnswer)
+                    .accessibilityIdentifier("play.answer.submit")
                 } else {
                     Text(LocalizedStringKey(availability.detailKey)).foregroundStyle(.secondary)
                 }
@@ -252,8 +262,6 @@ struct PlayNodeDetailView: View {
                     if let score = node.puzzleScore { LabeledContent("play.puzzleScore") { Text(verbatim: String(score)) } }
                     if let presented = PlayCompletionModePresentation(raw: node.completionMode) {
                         LabeledContent("play.completionMode") { Text(LocalizedStringKey(presented.titleKey)) }
-                    } else if let mode = node.completionMode, !mode.isEmpty {
-                        LabeledContent("play.completionMode") { Text(verbatim: mode) }
                     }
                 }
             }

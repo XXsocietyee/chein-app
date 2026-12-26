@@ -25,6 +25,7 @@ struct PlayEmptyStateCard: View {
     let kind: PlayEmptyKind
     var topicID: Int? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var route: MPParityRoute?
 
     var body: some View {
@@ -50,7 +51,7 @@ struct PlayEmptyStateCard: View {
         case .signup: Text("playx.empty.signup")
         case .empty: Text("playx.empty.route")
         case .needPass(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playx.empty.needPass") }
+            if ChannelCopy.isChinese(locale), let message = PlayerSafeMessage.display(message) { Text(verbatim: message) } else { Text("playx.empty.needPass") }
         }
     }
 
@@ -64,16 +65,18 @@ struct PlayEmptyStateCard: View {
             Button("action.back") { dismiss() }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playx.empty.back")
+        case .needPass where passRoute == nil:
+            // No topic to open: the button says what it does.
+            CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.back") }
+                .accessibilityIdentifier("playx.empty.back")
         case .needPass:
-            CYStateActionButton(style: .primary, action: { openPass() }) { Text("playx.empty.getPass") }
+            CYStateActionButton(style: .primary, action: { route = passRoute }) { Text("playx.empty.getPass") }
                 .accessibilityIdentifier("playx.empty.getPass")
         }
     }
 
-    private func openPass() {
-        guard let topicID else { dismiss(); return }
-        route = MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": String(topicID)])
-        if route == nil { dismiss() }
+    private var passRoute: MPParityRoute? {
+        topicID.flatMap { MPParityRoute(miniProgramPath: "pages/topic/index/index", query: ["id": String($0)]) }
     }
 }
 

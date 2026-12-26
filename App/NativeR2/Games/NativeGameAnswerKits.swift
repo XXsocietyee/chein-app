@@ -432,7 +432,11 @@ extension PlayKitScreen {
                 }
                 .cyHaptic(.selection, trigger: nativeIndex)
             } else {
-                Section { Text("mp.common.loadFailed") }
+                Section {
+                    Text("mp.common.loadFailed")
+                    Button("mp.common.reload", action: nativeReload)
+                        .accessibilityIdentifier("playkit.estimate.loadFailed.reload")
+                }
             }
         }
         // MP `retryLine` (2026-11-24, guess again): not closed yet, a miss came back ⇒ one red line, reel and 就这个数 stay.

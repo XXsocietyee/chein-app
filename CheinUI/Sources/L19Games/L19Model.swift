@@ -180,6 +180,9 @@ final class L19Session: ObservableObject {
     @Published var state: String
     /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
     @Published var routeParams: [String: String] = [:]
+    /// The invitation the opened play link carried (`L19PlayEntry.inviteCode`), until its one try. Memory only, and
+    /// never part of `routeParams`, so no other page gets it.
+    var inviteCode: String?
     /// Steps pushed from this page; each is its own page (`L19Pushed`) with a session copied from this one.
     @Published var pushes: [L19Frame] = []
     /// Set while the page is pushed (by another lane or an earlier step): back pops that page, not the frame.
@@ -303,6 +306,12 @@ final class L19Session: ObservableObject {
     /// Pages of this run on screen (the live run, the finished page; `L19ChapterCover`). A count, so the order of one
     /// page's onDisappear and the next one's onAppear does not matter.
     var livePagesInFront = 0
+    /// The chapter page closes for 本局回顾; the report opens once its cover is gone.
+    private(set) var recapWanted = false
+    /// 再玩一次 is on its way.
+    @Published private(set) var replayBusy = false
+    /// What the last 再玩一次 came to, kept over the finish page's reload.
+    @Published private(set) var replayNote: L19ReplayNote?
     /// Reading position per chapter (paragraph index), memory only, while this run is open.
     var chapterMarks: [Int: Int] = [:]
     /// What the last command of the open station came to, shown in its sheet (the page's banner sits under the sheet).
@@ -348,7 +357,8 @@ final class L19Session: ObservableObject {
             ? "play-session" : link
         self.pageID = id
         self.state = L19Session.known(id, state)
-        self.routeParams = params
+        self.routeParams = params.filter { $0.key != "inviteCode" }
+        self.inviteCode = id == "play-session" ? L19PlayEntry.inviteCode(params) : nil
         // CheinHost / DEBUG `--look`: theme N in its own look (`themeN`) or an explicit one (`fam.pal.font.tN`).
         let launch = L19LaunchLook.current
         let index = min(max(0, launch?.themeIndex ?? 0), L19Content.themes.count - 1)
@@ -1005,6 +1015,7 @@ final class L19Session: ObservableObject {
         }
         switch read.availability {
         case .active:
+            replayNote = nil
             livePlayGated = false
             show("normal")
             openWaitingChapter()
@@ -1059,6 +1070,51 @@ final class L19Session: ObservableObject {
         liveChapter = nil
     }
 
+    /// 本局回顾 for this play (journey-report). From the chapter page its cover closes first.
+    func openRecap() {
+        guard liveChapter == nil else {
+            recapWanted = true
+            liveChapter = nil
+            return
+        }
+        recapWanted = false
+        go("journey-report", params: L19FinishRecordView.reportParams(routeParams))
+    }
+
+    /// The chapter page's cover has gone.
+    func chapterCoverClosed() {
+        if recapWanted { openRecap() } else { openWaitingChapter() }
+    }
+
+    /// 再玩一次, after the player's confirmation: the existing replay request, then the new run from the server.
+    func playAgain() async {
+        guard !replayBusy, pageID == "play-session", let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope else { return }
+        if L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) {
+            accountSwitched()
+            return
+        }
+        replayBusy = true
+        replayNote = nil
+        let outcome = await data.l19Replay(scope: scope)
+        replayBusy = false
+        guard pageID == "play-session", livePlay?.scope == scope,
+              !L19ResumePolicy.accountChanged(from: liveAccount, to: data.l19AccountKey) else { return }
+        switch outcome {
+        case .started:
+            // The new run learns its own chapters, stops and version; nothing of the finished one is carried over.
+            liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil; liveNotice = nil
+            liveChapter = nil; chapterUnlocks.reset(); chapterMarks = [:]
+            replayNote = .started
+            await loadLivePlay()
+        case .unconfirmed:
+            replayNote = .unconfirmed
+            pulse(.warning)
+        case .failed:
+            replayNote = .failed
+            pulse(.error)
+        }
+    }
+
     /// The play page is in front and nothing covers it or plays: no station sheet (camera and answer field live there),
     /// no chapter page, no page sheet, dialog or seal, no pushed page, no gate state, no running narration.
     var chapterPageFree: Bool { chapterGate.free }
@@ -1074,7 +1130,7 @@ final class L19Session: ObservableObject {
         }
         return L19ChapterGate(page: page, inFront: livePagesInFront > 0, stationSheet: liveStop != nil,
                               chapterOpen: liveChapter != nil,
-                              otherCover: sheet != nil || dialog != nil || seal != nil || !pushes.isEmpty,
+                              otherCover: sheet != nil || dialog != nil || seal != nil || !pushes.isEmpty || recapWanted,
                               narrating: L19NarrationPlayer.anyPlaying)
     }
 

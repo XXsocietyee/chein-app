@@ -7,6 +7,7 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// MP index.wxml:1668 保存足迹卡: the letter drawn as one image, handed to the share sheet (which offers 存储图像).
     @State private var footprintCard: Image?
 
@@ -94,7 +95,8 @@ import SwiftUI
     }
 
     private var bottomActions: some View {
-        HStack(spacing: CYDS.Space.x3) {
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: CYDS.Space.x3))
+        return row {
             if let footprintCard {
                 ShareLink(item: footprintCard, preview: SharePreview(Text("playFree.ending.title"), image: footprintCard)) {
                     Label("playFree.ending.saveCard", systemImage: "square.and.arrow.down")

@@ -214,13 +214,16 @@ enum L04RootParams {
 /// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
 /// play-session's scope from the pushing lane (票夹 开始游戏: the vetted `topicId` / `activityId`). Without it the
 /// live play has nothing to read and shows 链接已失效. A `registrationId` (plain digits) comes along only with a scope:
-/// the finish page hands it to journey-report for its 同行席位 row; it never opens or selects a play.
+/// the finish page hands it to journey-report for its 同行席位 row, and a shop stop shows its code; it never opens or
+/// selects a play. An `inviteCode` (同行) comes along only with a topic; L19 checks its form and tries it once.
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
         let scope = params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
         guard !scope.isEmpty else { return [:] }
-        return scope.merging(L05SeatsAsk.params(params)) { kept, _ in kept }
+        var kept = scope.merging(L05SeatsAsk.params(params)) { first, _ in first }
+        if scope["topicId"] != nil, scope["activityId"] == nil, let code = params["inviteCode"] { kept["inviteCode"] = code }
+        return kept
     }
 }
 

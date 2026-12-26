@@ -66,6 +66,13 @@ struct L19ChapterPage: View {
                     .padding(.top, hasPicture ? -overlap : 8)
                     .padding(.bottom, CheinSpace.sectionTop)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    if model.livePlay?.finished(chapter) == true {
+                        L19ChapterDoneActions(chapter: chapter)
+                            .frame(maxWidth: measure)
+                            .padding(.horizontal, sides)
+                            .padding(.bottom, CheinSpace.sectionTop)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
                 }
             }
             .scrollPosition(id: $anchor, anchor: .top)
@@ -77,6 +84,17 @@ struct L19ChapterPage: View {
                     L19NarrationBar(narration: narration)
                         .padding(.bottom, 8)
                         .cheinBottomFade(overlapping: 0)
+                }
+            }
+            // What a save came to. The stage's own line (L19OutcomeBanner) is under this cover: it speaks and clears it.
+            .overlay(alignment: .bottom) {
+                if let outcome = model.outcome {
+                    L19Text(text: outcome.text(lang), style: .footnote, weight: .semibold)
+                        .padding(CheinSpace.side)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .padding(CheinSpace.side)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .toolbar {
@@ -155,7 +173,7 @@ struct L19ChapterCover: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .cheinCover(item: $model.liveChapter, showsClose: false, onDismiss: { model.openWaitingChapter() }) { ref in
+            .cheinCover(item: $model.liveChapter, showsClose: false, onDismiss: { model.chapterCoverClosed() }) { ref in
                 if let chapter = model.liveChapterRead(ref.id) {
                     L19ChapterPage(chapter: chapter)
                         .environmentObject(model)
@@ -206,6 +224,10 @@ struct L19ChapterSection: View {
         let rows = L19PlayChapter.listed(chapters)
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+                if let finished = model.livePlay?.lastFinishedChapter {
+                    doneCard(finished)
+                        .padding(.bottom, CheinSpace.side / 2)
+                }
                 L19Text(text: L19ChapterCopy.chapters.text(lang), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
@@ -220,6 +242,22 @@ struct L19ChapterSection: View {
             }
             .accessibilityIdentifier("play.chapter.list")
         }
+    }
+
+    /// 第一章 · 已完成: the chapter just finished, its picture to keep and the run so far.
+    private func doneCard(_ chapter: L19PlayChapter) -> some View {
+        L19Card {
+            VStack(alignment: .leading, spacing: 2) {
+                L19Text(text: L19ChapterCopy.done(chapter.number, lang: lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                if let title = chapter.title {
+                    L19Text(text: title, style: .body, weight: .semibold)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            L19ChapterDoneActions(chapter: chapter)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("play.chapter.done")
     }
 
     private func row(_ chapter: L19PlayChapter) -> some View {
@@ -281,5 +319,77 @@ struct L19ChapterSection: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// 保存图片 | 本局回顾 for a finished chapter. The picture is offered only when the chapter has one.
+struct L19ChapterDoneActions: View {
+    let chapter: L19PlayChapter
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var preparing = false
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+        layout {
+            if let url = chapter.pictureURL {
+                CheinButton(L19Copy.saveImage.text(lang), kind: .secondary, enabled: !preparing && !model.savingPicture, haptic: .light,
+                            identifier: "play.chapter.save") {
+                    save(url)
+                }
+            }
+            CheinButton(L19ChapterCopy.recap.text(lang), kind: .secondary, haptic: .light, identifier: "play.chapter.recap") {
+                model.openRecap()
+            }
+        }
+    }
+
+    /// The picture the page already loaded, on a card with the chapter's name, through the page's picture export
+    /// (`L19Session.savePicture`: add-only Photos access, asked on the first save; it says what happened).
+    private func save(_ url: URL) {
+        guard !preparing else { return }
+        preparing = true
+        Task { @MainActor in
+            let size = CGSize(width: L19SharePicture.width, height: L19ChapterPictureCard.height)
+            var made: L19SharePicture.Made?
+            if let picture = await CheinImagePipeline.shared.image(.remote(url), points: size, scale: 3) {
+                let card = L19ChapterPictureCard(picture: picture, mark: L19ChapterCopy.mark(chapter.number, lang: lang), title: chapter.title,
+                                                 play: model.livePlay?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+                made = L19SharePicture.make(card, ground: CheinColor.ground, lang: lang, palette: palette, scheme: scheme)
+            }
+            preparing = false
+            model.savePicture(made)
+        }
+    }
+}
+
+/// The saved chapter picture: the server's picture, then 第一章, its title and the play.
+private struct L19ChapterPictureCard: View {
+    static let height: CGFloat = 270
+    let picture: CGImage
+    let mark: String
+    let title: String?
+    let play: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+                .overlay { Image(decorative: picture, scale: 1).resizable().aspectRatio(contentMode: .fill) }
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+            if title != nil {
+                L19Text(text: mark, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            }
+            L19Text(text: title ?? mark, style: .title2, weight: .bold)
+            if !play.isEmpty {
+                L19Text(text: play, style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
     }
 }

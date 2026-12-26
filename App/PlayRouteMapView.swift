@@ -40,7 +40,6 @@ struct RouteActionPageReadRequest {
     @State private var cameraWitness = "none"
     #endif
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let context = model.interactionContext
@@ -57,6 +56,10 @@ struct RouteActionPageReadRequest {
                         stopName(current).cyText(.cardTitle)
                         CYPillButton("playRoute.openCurrent") { choose(id, snapshot: snapshot, context: context) }
                             .accessibilityIdentifier("playRoute.openCurrent").e1ActionRow()
+                    } else if snapshot.availability == .completed {
+                        // A finished run has no current stop: say it is done, not that a stop is missing.
+                        Label { Text("continue.finished", tableName: "PlayTaskOutcome") } icon: { Image(systemName: "checkmark.circle.fill") }
+                            .accessibilityIdentifier("playRoute.current.finished")
                     } else { Text("playRoute.noCurrent").accessibilityIdentifier("playRoute.noCurrent") }
                 }
                 Section {
@@ -104,6 +107,8 @@ struct RouteActionPageReadRequest {
                     }
                 }
             }
+            #if DEBUG
+            // Development read-back only: a player never sees an action id, nor a failure line for a read that is not theirs.
             if actionRead != nil {
                 Section {
                     if let shownActionRow {
@@ -117,12 +122,11 @@ struct RouteActionPageReadRequest {
                     }
                 }
             }
+            #endif
             Section {
                 CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { retryRouteRead() }
                     .disabled(!model.available || model.phase == .loading || model.phase == .submitting)
                     .accessibilityIdentifier("playRoute.refresh").e1ActionRow()
-                CYPillButton("playRoute.back", style: .tertiary) { selected = nil; dismiss() }
-                    .accessibilityIdentifier("playRoute.back").e1ActionRow()
             }
         }.cyGroupedSurface()
         .privacySensitive()

@@ -172,7 +172,7 @@ enum PlayThemeTitleCardMemory {
 /// Nil, or `allowed == false`, keeps the button hidden. A false `replay()` is an unconfirmed outcome.
 @MainActor protocol PlayThemeReplayBinding: AnyObject {
     var allowed: Bool { get }
-    /// True while a saved request id is still unconfirmed. The visible unknown mark is an em dash.
+    /// True while a saved request id is still unconfirmed.
     var showsUnknown: Bool { get }
     /// Loads `replayAllowed` for this finish-sheet session.
     func focus(sessionID: Int) async -> Bool
@@ -188,43 +188,75 @@ extension EnvironmentValues {
     }
 }
 
-@MainActor struct PlayThemeReplayButton: View {
-    var sessionID: Int
-    @Environment(\.playThemeReplay) private var binding
-    @State private var allowed = false
-    @State private var busy = false
-    @State private var unconfirmed = false
-    var body: some View {
-        Group {
-            if allowed {
-                Button {
-                    guard !busy, let binding else { return }
-                    Task {
-                        busy = true
-                        let confirmed = await binding.replay()
-                        unconfirmed = !confirmed && binding.showsUnknown
-                        allowed = binding.allowed
-                        busy = false
-                    }
-                } label: {
-                    Label(LocalizedStringKey(busy ? "mpd.replay.busy" : "mpd.replay.title"), systemImage: "arrow.counterclockwise")
-                }
-                .disabled(busy)
-                .accessibilityIdentifier("playx.themeRecords.replay")
-                if unconfirmed {
-                    Text("mpd.replay.unknown")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.warningText)
-                        .accessibilityLabel(Text("mpd.replay.unconfirmed"))
-                }
-            }
-        }
-        .task(id: sessionID) { await load() }
+/// What a tap on 再玩一次 came to. Only a read-back that names the new run counts as started.
+@MainActor @Observable final class PlayThemeReplayState {
+    enum Outcome: Equatable { case none, started, unconfirmed, failed }
+    private(set) var allowed = false
+    private(set) var busy = false
+    private(set) var outcome = Outcome.none
+
+    func load(sessionID: Int?, binding: (any PlayThemeReplayBinding)?) async {
+        outcome = .none
+        guard let sessionID, sessionID > 0, let binding else { allowed = false; return }
+        let answer = await binding.focus(sessionID: sessionID)
+        guard !Task.isCancelled else { return }
+        allowed = answer
+        outcome = binding.showsUnknown ? .unconfirmed : .none
     }
 
-    func load() async {
-        guard sessionID > 0, let binding else { allowed = false; unconfirmed = false; return }
-        allowed = await binding.focus(sessionID: sessionID)
-        unconfirmed = binding.showsUnknown
+    func replay(binding: (any PlayThemeReplayBinding)?) async {
+        guard !busy, let binding else { return }
+        busy = true; outcome = .none
+        let confirmed = await binding.replay()
+        outcome = confirmed ? .started : binding.showsUnknown ? .unconfirmed : .failed
+        allowed = binding.allowed
+        busy = false
+    }
+}
+
+@MainActor struct PlayThemeReplayButton: View {
+    var sessionID: Int
+    /// A List host passes its own state and loads it: a row that draws nothing yet never runs its `.task` there
+    /// (games-1223 #2), so the button never appeared on the result sheet.
+    var hosted: PlayThemeReplayState? = nil
+    @Environment(\.playThemeReplay) private var binding
+    @State private var own = PlayThemeReplayState()
+    private var state: PlayThemeReplayState { hosted ?? own }
+
+    var body: some View {
+        if hosted != nil { content } else {
+            // On its own page the first row is always there: `.task` never runs on a view that draws nothing (F33).
+            VStack(spacing: 0) {
+                Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                content
+            }
+            .task(id: sessionID) { await own.load(sessionID: sessionID, binding: binding) }
+        }
+    }
+
+    private var content: some View {
+        Group {
+            if state.allowed {
+                Button {
+                    Task { await state.replay(binding: binding) }
+                } label: {
+                    Label(LocalizedStringKey(state.busy ? "mpd.replay.busy" : "mpd.replay.title"), systemImage: "arrow.counterclockwise")
+                }
+                .disabled(state.busy)
+                .accessibilityIdentifier("playx.themeRecords.replay")
+            }
+            switch state.outcome {
+            case .none: EmptyView()
+            case .started: line("mpd.replay.started", CYColor.textSecondary)
+            case .unconfirmed: line("mpd.replay.unconfirmed", CYColor.warningText)
+            case .failed: line("mpd.replay.failed", CYColor.dangerText)
+            }
+        }
+    }
+
+    private func line(_ key: LocalizedStringKey, _ color: Color) -> some View {
+        Text(key).cyText(.meta).foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("playx.themeRecords.replay.outcome")
     }
 }

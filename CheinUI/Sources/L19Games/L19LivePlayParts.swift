@@ -116,12 +116,18 @@ struct L19LiveTopBar: View {
     let total: Int
     /// A running play shows the system Close, so its title belongs in that bar (`CheinPageRow`); the pill stays here.
     var inBar = false
+    /// The run whose tools the ⋯ button opens (L19LiveTools.swift); a run without tools has no button.
+    var scope: L19PlayScope? = nil
+    var openTools: () -> Void = {}
     let back: () -> Void
     @Environment(\.cheinLang) private var lang
 
+    /// Read in the body, so the button comes and goes with the run's tools.
+    private var hasTools: Bool { !L19LiveTools.tools(scope).isEmpty }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: CheinSpace.side / 2) {
-            CheinPageRow(title: title, inBar: inBar) { row }
+            CheinPageRow(title: title, inBar: inBar, showsTrailing: hasTools, trailing: { L19LiveToolsButton(inBar: true, open: openTools) }) { row }
             Text(verbatim: "\(done)/\(total)")
                 .font(.chein(.footnote, weight: .semibold))
                 .monospacedDigit()
@@ -146,6 +152,7 @@ struct L19LiveTopBar: View {
                 CheinBackButton(action: back)
                     .background(.ultraThinMaterial, in: Circle())
                 Spacer(minLength: CheinSpace.side)
+                if hasTools { L19LiveToolsButton(open: openTools) }
             }
         }
         .frame(minHeight: CheinSpace.rowHeight)
