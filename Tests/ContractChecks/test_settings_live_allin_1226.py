@@ -163,7 +163,7 @@ class MarketingPage(unittest.TestCase):
         self.assertIn("ShezhiMarketingIndexPageModel.routeIsLive(ShezhiMarketingIndexPageModel.resultPath)",
                       func_body(live, "var settingsMarketingWritable: Bool"))
         # Why: the write asks the result route before it sends anything.
-        service = func_body(read(ROOT / "Core/AccountComplianceService.swift"), "public func setMarketing(")
+        service = read(ROOT / "Core/AccountComplianceService.swift").split("public func setMarketing(", 1)[1]
         self.assertLess(service.index("let prior=try await client.result("), service.index("try await client.write("))
 
     def test_a_live_failure_never_blames_the_network(self):

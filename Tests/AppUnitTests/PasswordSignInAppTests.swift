@@ -197,4 +197,11 @@ private final class PasswordWire: HTTPTransport {
         for _ in 0..<200 where model.state.issue == nil { try await Task.sleep(nanoseconds: 5_000_000) }
         XCTAssertNotNil(model.codeError); XCTAssertNil(model.passwordError); XCTAssertFalse(model.state.codeSent)
     }
+
+    /// 账号注销 › 预计执行时间: the page's own form in China time, never the server's raw text.
+    func testTheDeletionTimeIsWrittenInChinaTime() {
+        XCTAssertEqual(L15SettingsLive.executeAfterText("2027-01-15T16:00:00Z"), "2027-01-16 00:00")
+        XCTAssertEqual(L15SettingsLive.executeAfterText("2027-01-15 16:00:00"), "2027-01-15 16:00")
+        XCTAssertEqual(L15SettingsLive.executeAfterText("soon"), "—")
+    }
 }
