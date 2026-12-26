@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Only shown inside the native entry sheet, whose toolbar × is the one close control.
@@ -30,6 +31,20 @@ import SwiftUI
                 .accessibilityIdentifier("nativeNav.error.home")
         }.navigationTitle("nativeNav.error.title").navigationBarTitleDisplayMode(.inline)
             .accessibilityElement(children: .contain).accessibilityIdentifier("nativeNav.error")
+    }
+}
+
+/// QA-554: a code or link with only a shop's own number. 1.0 has neither a shop page nor a read that names its member, so
+/// the search by name is the way on.
+@MainActor struct ShopNumberCodeView: View {
+    let session: AppSession
+    var body: some View {
+        NativeRouteErrorView(failure: .cannotOpen, goHome: { open("home") }, searchShop: { open("search") })
+    }
+    /// Closes the entry sheet when there is one; the shell then opens the page, as for a scanned door.
+    private func open(_ page: String) {
+        session.dismissNativeEntry()
+        QuestAppIntentInbox.shared.post(CheinOpenRequest(page: page))
     }
 }
 

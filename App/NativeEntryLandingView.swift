@@ -86,11 +86,7 @@ struct NativeEntryPageLeaves: PreferenceKey {
                     case .publicMerchant(.legacyMerchantRowID):
                         // QA-554: only the shop's own number, and 1.0 has neither a shop page nor a read that names its member.
                         // Search finds shops by name, for guests too.
-                        NativeRouteErrorView(failure: .cannotOpen, goHome: { session.dismissNativeEntry(); goHome() },
-                            searchShop: {
-                                session.dismissNativeEntry()
-                                QuestAppIntentInbox.shared.post(CheinOpenRequest(page: "search"))
-                            })
+                        ShopNumberCodeView(session: session)
                     case .content(let target):
                         AuditedContentEntry(target: target, session: session, goHome: goHome)
                     case .miniProgramPage(let link):
