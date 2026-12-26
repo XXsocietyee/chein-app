@@ -89,6 +89,7 @@ struct L19LivePlay: View {
             }
             // The tools of this run; closing the sheet reads the play again, as closing a stop does.
             .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: toolsClosed))
+            .modifier(L19WalkNotices(covered: toolsOpen))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())

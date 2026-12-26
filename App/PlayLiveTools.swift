@@ -34,7 +34,8 @@ import QuestifyCore
         let rows: [L19LiveTool?] = [
             runTool(run), journalTool(snapshot), entryCodeTool(), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), castTool(run), cluesTool(run), casebookTool(run),
             journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
-            characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot)
+            characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot),
+            reminderTool(snapshot)
         ]
         run.lastTools = rows.compactMap { $0 }
         return run.lastTools
@@ -48,6 +49,7 @@ import QuestifyCore
         case .journal: page = AnyView(PlayLiveJournalPage(model: runtime))
         case .entryCode: page = AnyView(PlayLiveEntryCodePage(session: session))
         case .cast: page = AnyView(PlayLiveCastPage(model: runtime))
+        case .reminder: page = nil
         case .clues: page = cluesPage(session, run, runtime)
         case .casebook: page = casebookPage(session, run)
         case .journeyRewards: page = journeyRewardsPage(session, run, runtime)
