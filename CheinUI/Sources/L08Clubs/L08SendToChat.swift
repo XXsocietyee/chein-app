@@ -14,7 +14,7 @@ enum L08SendToChat {
     static func request(clubID: String, club: L08Club, picture: String?, lang: CheinLang) -> CheinSendToChatRequest? {
         let title = club.name.text(lang).trimmingCharacters(in: .whitespacesAndNewlines)
         guard CheinSendToChatRequest.isServerID(clubID), !title.isEmpty else { return nil }
-        let members = club.members > 0 ? CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) members").text(lang) : ""
+        let members = club.members > 0 ? CheinCopy(zh: "\(club.members) 位成员", en: "\(cheinCount(club.members, "member", "members"))").text(lang) : ""
         let line = [club.city.text(lang), club.type.text(lang), members].filter { !$0.isEmpty }.joined(separator: " · ")
         return CheinSendToChatRequest(kind: .club, id: clubID, title: title, line: line, picture: picture, link: link(clubID: clubID))
     }

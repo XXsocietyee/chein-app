@@ -202,7 +202,7 @@ struct DirectorLiveScreen: View {
                 let people = counts.compactMap { $0 }.reduce(0, +)
                 tags.append(CheinCopy(zh: "本场 \(people) 人", en: "\(people) in this session"))
             }
-            if !desk.teams.isEmpty { tags.append(CheinCopy(zh: "\(desk.teams.count) 队", en: "\(desk.teams.count) teams")) }
+            if !desk.teams.isEmpty { tags.append(CheinCopy(zh: "\(desk.teams.count) 队", en: "\(cheinCount(desk.teams.count, "team", "teams"))")) }
         }
         let empty = CheinCopy(zh: "", en: "")
         let dates: CheinCopy = hero?.dates.map { CheinCopy(zh: $0, en: hero?.datesEn ?? $0) } ?? empty
@@ -473,7 +473,7 @@ struct DirectorLiveScreen: View {
                     let picked = chapterID == chapter.id
                     let title: String = chapter.title ?? ""
                     L09DirRow(title: title.isEmpty ? CheinCopy(zh: "未命名章节", en: "Untitled chapter") : CheinCopy(zh: title, en: title),
-                              subtitle: chapter.waitingTeams.map { CheinCopy(zh: "\($0) 队在等", en: "\($0) teams waiting") },
+                              subtitle: chapter.waitingTeams.map { CheinCopy(zh: "\($0) 队在等", en: "\(cheinCount($0, "team", "teams")) waiting") },
                               value: picked ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "解锁", en: "Unlock"),
                               tone: picked ? .ok : .hi) { chapterID = chapter.id }
                         .accessibilityAddTraits(picked ? .isSelected : [])
@@ -664,7 +664,7 @@ struct DirectorLiveScreen: View {
                         if let id = team.teamID {
                             let on = broadcastTeam == id
                             L09DirRow(title: L09DirLivePlan.teamName(team, index: index),
-                                      subtitle: team.memberCount.map { CheinCopy(zh: "\($0) 人", en: "\($0) people") },
+                                      subtitle: team.memberCount.map { CheinCopy(zh: "\($0) 人", en: "\(cheinCount($0, "person", "people"))") },
                                       value: on ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select"),
                                       tone: on ? .ok : .hi) { broadcastTeam = id }
                         }
@@ -673,7 +673,7 @@ struct DirectorLiveScreen: View {
                     ForEach(desk.roles) { role in
                         let on = broadcastRole == role.code
                         L09DirRow(title: CheinCopy(zh: role.label, en: role.label),
-                                  subtitle: role.count.map { CheinCopy(zh: "\($0) 人", en: "\($0) people") },
+                                  subtitle: role.count.map { CheinCopy(zh: "\($0) 人", en: "\(cheinCount($0, "person", "people"))") },
                                   value: on ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select"),
                                   tone: on ? .ok : .hi) { broadcastRole = role.code }
                     }
