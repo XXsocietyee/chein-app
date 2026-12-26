@@ -369,7 +369,13 @@ struct TeamInviteQRSection: View {
 }
 
 private struct TeamTrailHeldByPageKey: EnvironmentKey { static let defaultValue = false }
+private struct TeamTrailOnPageKey: EnvironmentKey { static let defaultValue: TeamTrailHost? = nil }
 extension EnvironmentValues {
+    /// The trail a page with a run map holds (`TeamTrailRunMap`): the section on that page shows it and runs none of its own.
+    var teamTrailOnPage: TeamTrailHost? {
+        get { self[TeamTrailOnPageKey.self] }
+        set { self[TeamTrailOnPageKey.self] = newValue }
+    }
     /// The page itself holds the team trail and shows it in its own place, so a section on that page neither draws nor
     /// runs a second one.
     var teamTrailHeldByPage: Bool {
@@ -383,10 +389,12 @@ extension EnvironmentValues {
 /// one coarse 500 m area, and only while a teammate also shares.
 ///
 /// As a section of its own it also holds its trail (`TeamTrailHost`), so leaving the screen ends it. A page that holds the
-/// trail itself sets `teamTrailHeldByPage` and shows `TeamTrailRows` where it wants.
+/// trail itself sets `teamTrailHeldByPage` and shows `TeamTrailRows` where it wants, or hands its trail over in
+/// `teamTrailOnPage` and leaves the rows here.
 struct TeamTrailSection: View {
     @Environment(\.playerGapService) private var service
     @Environment(\.teamTrailHeldByPage) private var heldByPage
+    @Environment(\.teamTrailOnPage) private var pageTrail
     let activityID: Int
     /// Count of done nodes on the run (`team-trail.js` `done()`).
     var done: () -> Int = { 0 }
@@ -394,10 +402,14 @@ struct TeamTrailSection: View {
 
     var body: some View {
         if !heldByPage {
-            TeamTrailRows(host: host)
-                .task(id: activityID) { await host.run(service: service, activityID: activityID, done: done) }
-                .modifier(TeamTrailHosting(host: host))
-                .onDisappear { host.end() }
+            if let pageTrail {
+                TeamTrailRows(host: pageTrail)
+            } else {
+                TeamTrailRows(host: host)
+                    .task(id: activityID) { await host.run(service: service, activityID: activityID, done: done) }
+                    .modifier(TeamTrailHosting(host: host))
+                    .onDisappear { host.end() }
+            }
         }
     }
 }
@@ -432,6 +444,12 @@ extension TeamTrailForegroundRecorder: TeamTrailRecording {}
 
     /// L01-039: never upload for a player who has not decided, even when the server's default says share.
     var recording: Bool { sceneActive && !left && model?.canRun == true && model?.needsConsent == false }
+
+    /// The teammates a map may show now: only while this player shares.
+    var shownTeams: [TeamTrailTeam] {
+        guard !left, let model, model.canRun else { return [] }
+        return model.teams
+    }
 
     /// A page's visit: runs until `end()`, whatever is on the screen meanwhile. One visit, one run.
     func start(service: PlayerGapService?, activityID: Int, done: @escaping () -> Int) {
@@ -471,9 +489,15 @@ extension TeamTrailForegroundRecorder: TeamTrailRecording {}
     func scene(active: Bool) {
         sceneActive = active
         // Back from Settings with location turned off: stop sharing now, not on the next 12 s tick.
-        guard active, let model, model.canRun, !access().isGranted else { return }
-        recorder.stop()
-        Task { await model.stopSharing(.permissionRevoked) }
+        guard active, let model, model.canRun else { return }
+        if !access().isGranted {
+            recorder.stop()
+            Task { await model.stopSharing(.permissionRevoked) }
+        } else if model.remaining() == 0 {
+            // The time ran out while the app was away: end now too. An expired `tick` sends only the stop.
+            recorder.stop()
+            Task { await model.tick(points: [], done: 0) }
+        }
     }
 
     func teamLeft() {

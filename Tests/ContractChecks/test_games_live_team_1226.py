@@ -67,6 +67,19 @@ class GamesLiveTeam1226(unittest.TestCase):
         for word in ['TeamTrailModel(service:', 'recorder.start()', 'recorder.stop()', 'await model.finish()']:
             self.assertIn(word, host, word)
 
+    def test_the_run_map_page_holds_one_trail_and_the_section_shows_it(self):
+        hold = struct(self.team, 'TeamTrailRunMap')
+        for word in ['.environment(\\.teamTrailOnPage, trail)', 'closed: { [trail] in trail.end() }', '.modifier(TeamTrailHosting(host: trail))',
+                     '.onChange(of: trail.shownTeams, initial: true) { _, shown in teams = shown }',
+                     'model.gameplayMode == .cityOrientation, case .activity(let id) = model.scope']:
+            self.assertIn(word, hold, word)
+        for word in ['.sync', '.tick(', 'consent(', '.onDisappear']:
+            self.assertNotIn(word, hold, word)
+        gap = read('App/PlayerGapViews.swift')
+        held = struct(gap, 'TeamTrailSection').split('if let pageTrail {', 1)[1].split('} else {', 1)[0]
+        self.assertEqual(held.strip(), 'TeamTrailRows(host: pageTrail)')
+        self.assertIn('guard !left, let model, model.canRun else { return [] }', struct(gap, 'TeamTrailHost'))
+
     def test_leaving_the_run_ends_the_trail(self):
         visit, mark = struct(self.team, 'PlayLiveTeamVisit'), struct(self.team, 'PlayLiveVisitMark')
         self.assertIn('@State private var trail = TeamTrailHost()', visit)

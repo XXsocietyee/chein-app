@@ -45,6 +45,8 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     @Published private(set) var duration: Double?
     @Published private(set) var rate: Float = 1
     @Published private(set) var failed = false
+    /// The player tapped play and the sound is not there yet (slow or no network).
+    @Published private(set) var waiting = false
     /// The best length known so far: the server's, else the one the file told (`loadLength`, a tick). A dropped
     /// player (stop, a failed start) falls back to it, so the bar keeps its length and position line.
     private var knownLength: Double?
@@ -55,6 +57,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     /// Observers of the current item; dropped with it.
     private var itemObservers: [NSObjectProtocol] = []
     private var statusObservation: NSKeyValueObservation?
+    private var waitingObservation: NSKeyValueObservation?
     /// The audio session interruption observer and the lock screen commands; kept until `stop`.
     private var sessionObservers: [NSObjectProtocol] = []
     private var commandTargets: [Any] = []
@@ -91,22 +94,29 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         let wasFailed = failed
         failed = false
         activateSession()
-        if wasFailed || player?.currentItem?.status == .failed { discardPlayer() }
+        if wasFailed || player?.currentItem?.status == .failed {
+            // A recording that broke off goes on where it stopped.
+            let place = position
+            discardPlayer()
+            position = place
+        }
         installSessionObservers()
         let fresh = self.player == nil
         let player = self.player ?? makePlayer()
-        // The position line can be moved before the first play: start from there.
+        // The position line can be moved before the first play, and a new item takes over a failed one's place.
         if fresh, position > 0 {
             player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         }
         player.playImmediately(atRate: rate)
         playing = true
+        readWaiting()
         publishNowPlaying()
     }
 
     func pause() {
         player?.pause()
         playing = false
+        waiting = false
         publishNowPlaying()
     }
 
@@ -161,12 +171,20 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
             guard item.status == .failed else { return }
             Task { @MainActor in self?.fail() }
         }
+        waitingObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.readWaiting() }
+        }
         return player
+    }
+
+    private func readWaiting() {
+        waiting = playing && player?.timeControlStatus == .waitingToPlayAtSpecifiedRate
     }
 
     private func fail() {
         failed = true
         playing = false
+        waiting = false
         player?.pause()
         publishNowPlaying()
     }
@@ -178,6 +196,9 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
         timeObserver = nil
         statusObservation?.invalidate()
         statusObservation = nil
+        waitingObservation?.invalidate()
+        waitingObservation = nil
+        waiting = false
         itemObservers.forEach(NotificationCenter.default.removeObserver)
         itemObservers.removeAll()
         player = nil
@@ -289,14 +310,13 @@ struct L19NarrationBar: View {
         VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 12) {
             Button(action: player.toggle) {
-                Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryText)
+                symbol
                     .frame(width: 48, height: 48)
                     .background(CheinColor.primaryFill, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.playing ? L19NarrationCopy.pause.text(lang) : L19NarrationCopy.play.text(lang))
+            .accessibilityValue(player.waiting ? L19NarrationCopy.loading.text(lang) : "")
             .cheinHaptic(.selection, trigger: player.playing)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
@@ -335,11 +355,28 @@ struct L19NarrationBar: View {
         .padding(.horizontal, 12)
         .task { await player.loadLength() }
         .onDisappear { player.stop() }
+        .onChange(of: player.failed) { _, failed in
+            if failed { AccessibilityNotification.Announcement(L19NarrationCopy.failed.text(lang)).post() }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("play.story.narration")
     }
 
     private var twoRows: Bool { typeSize.isAccessibilitySize }
+
+    /// The spinner stands in while the sound is on its way; a tap still pauses. The round button keeps its 48 pt, so
+    /// the symbol stops growing before it would reach over the edge.
+    @ViewBuilder
+    private var symbol: some View {
+        if player.waiting {
+            ProgressView().tint(CheinColor.primaryText)
+        } else {
+            Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+    }
 
     private var time: some View {
         Text(timeText)
@@ -392,5 +429,6 @@ enum L19NarrationCopy {
     static let pause = CheinCopy(zh: "暂停旁白", en: "Pause narration")
     static let speed = CheinCopy(zh: "播放速度", en: "Playback speed")
     static let position = CheinCopy(zh: "播放位置", en: "Position")
+    static let loading = CheinCopy(zh: "正在加载", en: "Loading")
     static let failed = CheinCopy(zh: "录音暂时无法播放", en: "Recording unavailable")
 }

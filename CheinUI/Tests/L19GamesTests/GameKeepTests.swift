@@ -69,6 +69,13 @@ import Testing
     #expect(!L19GameKeep.keepsScreenOn(gamesOnScreen: 1, appActive: false))
 }
 
+@Test func aGameRunsOnlyInFrontOfThePlayer() {
+    #expect(L19GameKeep.runs(onScreen: true, covered: false, appActive: true))
+    #expect(!L19GameKeep.runs(onScreen: true, covered: false, appActive: false)) // a phone call, another app
+    #expect(!L19GameKeep.runs(onScreen: true, covered: true, appActive: true))   // the channel is in front
+    #expect(!L19GameKeep.runs(onScreen: false, covered: false, appActive: true)) // closed
+}
+
 @Test func pauseCallsNeverThrowIntoThePage() {
     for call in [L19GamePause.pauseCall, L19GamePause.resumeCall] {
         #expect(call.hasPrefix("(function(){try{"))

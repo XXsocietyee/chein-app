@@ -30,7 +30,11 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     case plans
     /// 我的角色卡: the attributes this route gives the player.
     case character
+    /// 新生活总结: the player's saved tags of this route. `L19FinishRecordView` draws its row in place.
+    case lifeTags
     case record
+    /// 本局计分 of a scored orienteering run.
+    case score
     case leaderboard
     /// 联系主办 / 联系商家.
     case contact

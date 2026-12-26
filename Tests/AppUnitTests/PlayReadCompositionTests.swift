@@ -329,7 +329,7 @@ import UIKit
         let nothing = await PlayCheckRuntimeLoader.load(binding: nil, nodeID: 701, routeSessionID: nil, nodeDone: false)
         XCTAssertNil(nothing)
         let calls = LiveStopLoaderCalls()
-        let skipped: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, encounter: nil, make: { _ in calls.made += 1; return 1 })
+        let skipped: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, ask: nil, make: { _ in calls.made += 1; return 1 })
         XCTAssertNil(skipped); XCTAssertEqual(calls.made, 0)
         let binding = try XCTUnwrap(PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71))
         let after = PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, binding: binding)
@@ -338,12 +338,36 @@ import UIKit
         XCTAssertNotEqual(after, PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, arrived: true, binding: binding))
         XCTAssertEqual(after, PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil,
                                                        binding: PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71)))
-        let none: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, encounter: { calls.encounters += 1; return nil },
+        let none: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, ask: { calls.encounters += 1; return .noCheck },
                                                           make: { _ in calls.made += 1; return 1 })
         XCTAssertNil(none); XCTAssertEqual(calls.encounters, 1); XCTAssertEqual(calls.made, 0)
-        let done: Int? = await PlayCheckRuntimeLoader.load(nodeDone: true, encounter: { calls.encounters += 1; return nil },
+        let done: Int? = await PlayCheckRuntimeLoader.load(nodeDone: true, ask: { calls.encounters += 1; return .noCheck },
                                                           make: { _ in calls.made += 1; return 1 })
         XCTAssertNil(done); XCTAssertEqual(calls.encounters, 1)
+    }
+    /// No answer is not "no check": it is asked again, what the page showed stays, and an open check outlives its offer.
+    func testUnansweredCheckIsAskedAgainAndKeepsWhatIsShown() async throws {
+        let raw = try JSONDecoder().decode(PlayWireValue.self, from: Data(
+            #"{"allowedActions":["check"],"check":{"checkId":"c1","skill":"Lore","tier":"easy"}}"#.utf8))
+        let problem = try XCTUnwrap(JourneyCheckProblem(encounter: raw))
+        let calls = LiveStopLoaderCalls(), short: [Duration] = [.milliseconds(1), .milliseconds(1)]
+        let late: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, pauses: short,
+            ask: { calls.encounters += 1; return calls.encounters < 3 ? .unread : .check(problem) }, make: { _ in 7 })
+        XCTAssertEqual(late, 7); XCTAssertEqual(calls.encounters, 3)
+        calls.encounters = 0
+        let offline: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, shown: 5, pauses: short,
+            ask: { calls.encounters += 1; return .unread }, make: { _ in 7 })
+        XCTAssertEqual(offline, 5); XCTAssertEqual(calls.encounters, 3)
+        let open: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, shown: 5, keeps: { _ in true }, ask: { .noCheck }, make: { _ in 7 })
+        XCTAssertEqual(open, 5)
+        let settled: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, shown: 5, ask: { .noCheck }, make: { _ in 7 })
+        XCTAssertNil(settled)
+
+        func answer(_ status: Int, _ code: Int?, _ data: PlayWireValue = .null) -> PlayCheckAnswer {
+            PlayCheckAnswer(PlayRuntimeEnvelope(status: status, code: code, msg: nil, errorCode: nil, data: data))
+        }
+        XCTAssertEqual(answer(200, 200, raw), .check(problem)); XCTAssertEqual(answer(200, 200), .noCheck)
+        XCTAssertEqual(answer(200, 403), .noCheck); XCTAssertEqual(answer(503, nil), .unread); XCTAssertEqual(answer(200, 500), .unread)
     }
     /// The page's task starts again with every route version. A question in flight survives that and is asked once;
     /// the arrival replaces a question from before it.

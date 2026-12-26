@@ -548,6 +548,7 @@ struct PlayThemeMusicKey: Equatable {
         .modifier(PlayRetentionLayer(model: model, speed: cityLocation.speed, headsUp: $headsUp, showReportIssue: $showReportIssue))
         .modifier(PlaySessionLocationHold(identity: model.identity, running: model.clock.phase == .running,
                                           currentIdentity: { [model] in model.identity }))
+        .modifier(TeamTrailRunMap(model: model, teams: $cityTeams))
         // BGPAUSE-r11-1 (D-68/D-77): going to the background no longer pauses the city-orientation run. The run clock
         // keeps going and in-run audio keeps playing; only the explicit pause control or a real exit stops it.
         // MP pages/play/index.js:1210-1217 (`keepsRunningInBackground`).
@@ -802,20 +803,6 @@ struct PlayThemeMusicKey: Equatable {
                         Button("playx.retryExact") { Task { await model.retryExactBranchAfterReadback() } }
                             .accessibilityIdentifier("playx.retryExact")
                     }
-                }
-            }
-            if model.hasCurrentMediaSnapshot, model.available {
-                // U05-04: download for this run; the page states what is (not) usable offline.
-                Section {
-                    NavigationLink {
-                        PlayOfflinePackHost(make: {
-                            PlayOfflinePackEnvironment.store().flatMap {
-                                model.makeOfflinePackModel(store: $0, fetch: PlayOfflinePackEnvironment.fetch(approvedHosts: approvedArtworkHosts))
-                            }
-                        })
-                    } label: {
-                        Label { Text("pack.entry", tableName: "PlayRecovery") } icon: { Image(systemName: "arrow.down.circle") }
-                    }.accessibilityIdentifier("playRecovery.pack.open")
                 }
             }
             if let ambientModel { PlayAmbientView(model: ambientModel) }
@@ -1311,7 +1298,6 @@ struct PlayThemeMusicKey: Equatable {
             }
         }
         .cyToast(verbatimMessage: $runEndLine)
-        .environment(\.cityOrientationTeamsSink, { teams in cityTeams = teams })
         // r17-L16 heads-up layer: arrival punches stay closed while the passenger check pauses triggers.
         .onChange(of: headsUp.triggersPaused) { _, _ in cityPunchNode = nil }
         .cySheet(item: cityPunchBinding) { target in
@@ -2112,6 +2098,14 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             // object must read again. `canRestoreRecorded` stops a second read on an object that already has a state.
             .task(id: RecordedAdvancedRestoreKey(sessionID: node?.recordedAdvancedSessionID, lifetimeID: advanced?.readLifetimeID)) {
                 await restoreRecordedAdvanced()
+            }
+            // MP `_questAwaitsArrival`: in a theme with tasks the server can want the arrival before the special game.
+            .task(id: model.interactionContext) {
+                guard let node, node.hasAdvancedPrerequisite, node.arrived != true, node.done != true,
+                      let state = await runtimeGap?.themeState(), !Task.isCancelled else { return }
+                model.noteArrivalFirst(nodeID: node.id, (state["quests"].array ?? []).contains {
+                    $0["nodeId"].tolerantInteger == node.id && $0["disabledReason"].text == "NOT_ARRIVED"
+                })
             }
             .onDisappear { journey?.roleContent.close(); arrival?.cancel(); model.cancelReview(); review = nil; hintContext = nil; answer = ""; showHelpPanel = false; cooldown.clear() }
             // QA-093: this stop page hosts its own camera / library sheets (it is often pushed, so the play page's

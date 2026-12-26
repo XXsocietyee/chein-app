@@ -263834,6 +263834,23 @@
         }
       }
     },
+    "playkit.compass.byHand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn the dial by hand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用手动操作"
+          }
+        }
+      }
+    },
     "playkit.compass.caution": {
       "extractionState": "manual",
       "localizations": {
@@ -278017,13 +278034,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load the 3D view. The still image is shown instead."
+            "value": "AR couldn't load"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已批准的图片未能加载，仍可使用静态图片回落。"
+            "value": "AR 加载失败"
           }
         }
       }
@@ -278051,13 +278068,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spatial rendering hasn't been enabled for this session"
+            "value": "AR isn't available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前会话尚未启用空间渲染"
+            "value": "AR 暂不可用"
           }
         }
       }
@@ -278068,13 +278085,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spatial viewing was interrupted. No task result was submitted."
+            "value": "AR didn't work this time. Here's the picture."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "空间观看已中断，没有提交任务结果。"
+            "value": "AR 没能打开，先看图片。"
           }
         }
       }
@@ -278085,13 +278102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add the reference image's real width before tracking can start"
+            "value": "AR isn't available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始图像追踪前，需要提供识别图的实际宽度"
+            "value": "AR 暂不可用"
           }
         }
       }
@@ -278119,13 +278136,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This spatial mode is not supported"
+            "value": "AR isn't available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂不支持这种空间模式"
+            "value": "AR 暂不可用"
           }
         }
       }
@@ -278136,13 +278153,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This model is outside the approved GLB profile or asset origins. Use the returned image instead."
+            "value": "AR couldn't load"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个模型不符合已批准的 GLB 格式或资源来源要求，请改看返回的图片。"
+            "value": "AR 加载失败"
           }
         }
       }
@@ -278289,13 +278306,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open spatial view"
+            "value": "View in AR"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开空间视图"
+            "value": "用 AR 查看"
           }
         }
       }
@@ -278306,13 +278323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the camera for spatial placement?"
+            "value": "Use the camera for AR?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用相机进行空间放置？"
+            "value": "使用相机查看 AR？"
           }
         }
       }
@@ -445533,13 +445550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can take it back on the finish page any time."
+            "value": "You can take it back any time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存后仍可在完局页随时撤回。"
+            "value": "保存后可随时撤回。"
           }
         }
       }

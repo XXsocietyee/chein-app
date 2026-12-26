@@ -6,6 +6,31 @@ import RealityKit
 import Combine
 import simd
 
+/// What the page offers after the server confirmed the scan: the AR button, one short line in its place, or nothing.
+/// The revealed picture is on the page in every case, and nothing here counts for the stop.
+enum PlayKitSpatialOffer: Equatable {
+    /// The segment is no confirmed 显形 (another reply kind, or not scanned yet).
+    case hidden
+    /// AR can be opened; the line is the last try's reason, if any.
+    case button(PlayKitSpatialError?)
+    /// AR cannot run here, so there is no button that would do nothing.
+    case line(PlayKitSpatialError)
+
+    static func of(segment: PlayWireValue, approval: PlayKitSpatialApproval, deviceSupported: Bool,
+                   failedThisVisit: Bool, issue: PlayKitSpatialError?) -> PlayKitSpatialOffer {
+        do { _ = try PlayKitSpatialRequest(segment: segment, approval: approval) }
+        catch {
+            let reason = error as? PlayKitSpatialError ?? .assetUnavailable
+            return reason == .unvalidatedScan ? .hidden : .line(reason)
+        }
+        guard deviceSupported else { return .line(.deviceUnavailable) }
+        if failedThisVisit { return .line(issue ?? .interrupted) }
+        // Only Settings can change a refusal; its button stands under the line.
+        if issue == .permissionDenied { return .line(.permissionDenied) }
+        return .button(issue)
+    }
+}
+
 @MainActor struct PlayKitSpatialRevealButton: View {
     let segment: PlayWireValue; let approval: PlayKitSpatialApproval
     let identity: String; let active: Bool
@@ -24,14 +49,25 @@ import simd
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     private var configuration: PlayKitSpatialRequest? { try? .init(segment: segment, approval: approval) }
-    var body: some View {
+    private var offer: PlayKitSpatialOffer {
+        .of(segment: segment, approval: approval, deviceSupported: ARWorldTrackingConfiguration.isSupported,
+            failedThisVisit: failedThisVisit, issue: issue)
+    }
+    @ViewBuilder var body: some View {
+        if offer != .hidden { reveal }
+    }
+    private var reveal: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CYPillButton("playkitSpatial.open") { purpose = true }
-                .disabled(configuration == nil || !active || working || failedThisVisit || !ARWorldTrackingConfiguration.isSupported)
-            if configuration == nil { Text(LocalizedStringKey("playkitSpatial.error." + configurationError.rawValue)).cyText(.bodyCompact) }
-            if !ARWorldTrackingConfiguration.isSupported { Text("playkitSpatial.error.deviceUnavailable").cyText(.bodyCompact) }
-            if let issue { Text(LocalizedStringKey("playkitSpatial.error." + issue.rawValue)).cyText(.bodyCompact) }
-            if issue == .permissionDenied {
+            switch offer {
+            case .hidden: EmptyView()
+            case .button(let reason):
+                CYPillButton("playkitSpatial.open") { purpose = true }
+                    .disabled(!active || working)
+                    .accessibilityIdentifier("playkit.spatial.open")
+                if let reason { line(reason) }
+            case .line(let reason): line(reason)
+            }
+            if offer == .line(.permissionDenied) {
                 Button(action: openCameraSettings) { Text("scanner.openSettings") }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.spatial.openSettings")
@@ -62,17 +98,18 @@ import simd
             CYHaptics.success.play()
         }) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
-                prepared = nil; failedThisVisit = true; issue = .deviceUnavailable
-            }, onPlaced: { placedInSession = true }).privacySensitive()
+                prepared = nil; failedThisVisit = true; issue = .interrupted
+            }, onPlaced: { placedInSession = true }, choosePicture: { prepared = nil }).privacySensitive()
         }
         .onChange(of: identity) { _, _ in cancel(); failedThisVisit = false; issue = nil }
         .onChange(of: active) { _, value in if !value { cancel() } }
         .onChange(of: scenePhase) { _, value in if value == .background || (value != .active && !authorizing) { cancel() } }
         .onDisappear { if prepared == nil { cancel() } }
     }
-    private var configurationError: PlayKitSpatialError {
-        do { _ = try PlayKitSpatialRequest(segment: segment, approval: approval); return .disabled }
-        catch { return error as? PlayKitSpatialError ?? .assetUnavailable }
+    private func line(_ reason: PlayKitSpatialError) -> some View {
+        Text(LocalizedStringKey("playkitSpatial.error." + reason.rawValue)).cyText(.bodyCompact)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("playkit.spatial.line")
     }
     private func prepare() {
         guard active, !working, !failedThisVisit, let configuration, ARWorldTrackingConfiguration.isSupported,
@@ -142,6 +179,8 @@ import simd
     var givesUp = true
     /// Told once the artwork is placed. The host plays no haptic while the camera runs (NATIVE-RULES §3.9).
     var onPlaced: (() -> Void)? = nil
+    /// 改成叠图 is the player's choice, not a failure: back to the picture, and AR can be opened again. Nil uses `fallback`.
+    var choosePicture: (() -> Void)? = nil
     @State private var phase = PlayKitSpatialPlacement.Phase.searching
     @State private var coaching = true
     @State private var limited: String?
@@ -196,7 +235,7 @@ import simd
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CYDS.Space.x2)
             if givesUp {
-                Button(action: fallback) {
+                Button(action: choosePicture ?? fallback) {
                     Text("playkitSpatial.fallback").cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text)
                         .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x2)
                         .cyGlass(in: Capsule())
