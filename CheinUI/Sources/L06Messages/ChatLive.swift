@@ -221,9 +221,12 @@ extension L06ChatView {
             }
             session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: items)
         case .route, .card:
+            // FN F-im row 49: opening an official notice's card counts its click, as the mini-program does.
             if let target = bubble.opens {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
                 openTarget(target)
             } else if let topic = bubble.topicID {
+                if let notice = bubble.noticeID { live.noticeOpened(notice) }
                 session.go("topic-detail", context: ["topic": topic], zoom: true)
             }
         default:

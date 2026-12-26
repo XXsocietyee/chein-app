@@ -685,6 +685,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         refused.insert(id)
     }
 
+    /// FN F-im row 49: the notice click as the mini-program counts it (`_openCardTarget`), through the reader's own
+    /// best-effort request; its answer is never shown.
+    func noticeOpened(broadcastID id: Int) async {
+        guard let session, session.account != nil, id > 0 else { return }
+        await session.messagingReader.reportBroadcastClick(id: id)
+    }
+
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
         let captured = accountKey
         await owner.confirm()
@@ -1183,14 +1190,15 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: projection?.topicID,
                                   cover: IMRemoteAvatar<EmptyView>.url(projection?.imageURL), stops: projection?.locationCount)
         case .signup:
-            return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID)
+            return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID, broadcastID: card.broadcastID)
         case .generic:
             // Rows 6 and 10: a review result or organizer notice opens the post, theme or event its `result` names.
             let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 3, extraJSON: message.extraJSON)
             // Row 7: what to do next and the task number the follow-up sentence asks for.
             let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
-                                  target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task)
+                                  target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task,
+                                  broadcastID: card.broadcastID)
         }
     }
 

@@ -99,9 +99,11 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// What to do next and the task number of a review or takedown card (server `result.followUp`, `result.taskId`).
     public let followUp: String?
     public let taskNumber: Int?
+    /// The official notice this card belongs to (`bcId`); opening the card counts one click for it. nil = none.
+    public let broadcastID: Int?
 
     public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
-                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil) {
+                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil) {
         self.kind = kind
         self.title = title
         self.lines = lines
@@ -111,6 +113,7 @@ public struct U3ChatLiveCard: Sendable, Equatable {
         self.target = target
         self.followUp = followUp
         self.taskNumber = taskNumber
+        self.broadcastID = broadcastID.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -515,9 +518,13 @@ public protocol U3ChatLiveData: AnyObject {
     /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
     /// (`U3ChatLiveRetryDecision`); a refused route the engine no longer holds goes out as new (`attachment`).
     func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
+    /// The player opened the card of official notice `broadcastID` (`POST api/official/broadcast/{id}/click`, as the
+    /// mini-program counts it). Best effort: nothing is shown either way.
+    func noticeOpened(broadcastID: Int) async
 }
 
 public extension U3ChatLiveData {
+    func noticeOpened(broadcastID: Int) async {}
     var viewerName: String? { nil }
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
@@ -1397,6 +1404,12 @@ final class U3ChatLiveStore: ObservableObject {
         return outcome
     }
 
+    /// Counts one click of the notice whose card was just opened; only for the account that read it.
+    func noticeOpened(_ broadcastID: Int) {
+        guard let data, broadcastID > 0, current() else { return }
+        Task { @MainActor in await data.noticeOpened(broadcastID: broadcastID) }
+    }
+
     func hide() async -> U3ChatLiveOutcome {
         guard let data, allowed.hide, !busy, current() else { return .unavailable }
         busy = true
@@ -1661,6 +1674,7 @@ final class U3ChatLiveStore: ObservableObject {
             case .signup, .other:
                 var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
                 bubble.opens = card.target
+                bubble.noticeID = card.broadcastID
                 // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
                 if let next = nextStep(card) {
                     // The row splits its detail at the first line break, so the server's own text keeps none.

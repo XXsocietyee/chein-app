@@ -29,6 +29,8 @@ struct L06Bubble: Identifiable, Equatable {
     var invite: L06TeamInvite? = nil
     /// A live system card: the page its server id names (`U3ChatLiveCard.target`).
     var opens: U3ChatLiveTarget? = nil
+    /// A live official notice card: its `bcId`, counted when the card is opened.
+    var noticeID: Int? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in

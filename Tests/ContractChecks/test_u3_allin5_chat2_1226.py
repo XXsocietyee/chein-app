@@ -38,5 +38,23 @@ class LateAnswerTests(unittest.TestCase):
         self.assertIn("let depth: [String] = session.stack", src)
 
 
+class NoticeClickTests(unittest.TestCase):
+    """FN F-im row 49: opening an official notice's card counts its click (`bcId`), best effort and signed in."""
+
+    def test_adapter_counts_through_the_reader(self):
+        src = body(read("App/CheinDataL06MessagesLive.swift"), "func noticeOpened(broadcastID id: Int) async")
+        self.assertIn("session.account != nil", src)
+        self.assertIn("await session.messagingReader.reportBroadcastClick(id: id)", src)
+        cards = read("App/CheinDataL06MessagesLive.swift")
+        self.assertEqual(cards.count("broadcastID: card.broadcastID"), 2)
+
+    def test_page_counts_only_when_the_card_opens(self):
+        src = read(CHAT)
+        self.assertEqual(src.count("if let notice = bubble.noticeID { live.noticeOpened(notice) }"), 2)
+        live = read("CheinUI/Sources/L06Messages/U3ChatLive.swift")
+        self.assertIn("bubble.noticeID = card.broadcastID", live)
+        self.assertIn("func noticeOpened(broadcastID: Int) async {}", live)
+
+
 if __name__ == "__main__":
     unittest.main()
