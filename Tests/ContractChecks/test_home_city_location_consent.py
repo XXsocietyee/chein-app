@@ -18,7 +18,14 @@ class HomeCityLocationConsentWiring(unittest.TestCase):
         self.assertNotIn('TextField', host)
         self.assertNotIn('.searchable', host)
         # P-021: one search, the system field drawn by `globalSearchField` (no second field, no capsule).
-        self.assertEqual(host.count('.globalSearchField(search)'), 1)
+        # PR #179 (be3b3ed6c) took the field off the old App home, which the live MP home lacks: no search there now,
+        # and the one home search is the native home-feed's single 搜索 button (no field of its own on that page).
+        self.assertEqual(host.count('.globalSearchField('), 0)
+        native = (ROOT / 'CheinUI/Sources/L02Discover/HomeFeed.swift').read_text()
+        self.assertEqual(native.count('session.open(CheinLink.to("search"))'), 1)
+        self.assertIn('L02SNGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }', native)
+        for field in ('TextField', '.searchable', '.globalSearchField('):
+            self.assertNotIn(field, native)
         card = feed.index('if let consent = cityLocationConsent')
         rails = feed.index('feedSection(.recommended)')
         self.assertLess(card, rails)

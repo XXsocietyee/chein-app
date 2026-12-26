@@ -81,13 +81,18 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
     /// Nil: the key is left out and the server keeps what it has.
     public var tickets: [ActivityEditingTicket]?
     public var collaborators: [Int]?
+    /// IANA zone of the place, sent only while the server's `clubEventTimezone` switch is on; `startDate` / `endDate`
+    /// stay China time. Nil: the key is left out, as before.
+    public var timezone: String?
     public init(source: ActivityEditingSnapshot) {
         id = UUID(); self.source = source
         inputs = Dictionary(uniqueKeysWithValues: ActivityEditingField.allCases.map { ($0.rawValue, source.text($0)) })
     }
     public func text(_ field: ActivityEditingField) -> String { inputs[field.rawValue] ?? source.text(field) }
     public mutating func set(_ field: ActivityEditingField, _ value: String) { inputs[field.rawValue] = value }
-    public var changed: Bool { tickets != nil || collaborators != nil || ActivityEditingField.allCases.contains { Array(text($0).utf8) != Array(source.text($0).utf8) } }
+    public var changed: Bool { tickets != nil || collaborators != nil || zoneChanged || ActivityEditingField.allCases.contains { Array(text($0).utf8) != Array(source.text($0).utf8) } }
+    /// A zone the event does not have yet.
+    var zoneChanged: Bool { timezone.map { $0 != source.raw["timezone"]?.text } ?? false }
     public func body(session: PublishingSession) throws -> [String: ProjectEditJSON] {
         let validated = try ActivityEditingSnapshot(id: source.id, value: .object(source.raw), session: session)
         guard ProjectEditPendingMaterials.exactData(validated) == ProjectEditPendingMaterials.exactData(source) else { throw PublishModesError.invalidContract }
@@ -140,6 +145,10 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
         if let collaborators {
             guard collaborators.allSatisfy({ $0 > 0 }), Set(collaborators).count == collaborators.count else { throw PublishModesError.invalidDraft }
             result["collaborators"] = .array(collaborators.map { .number(Decimal($0)) })
+        }
+        if let timezone {
+            if source.timeLocationLocked && zoneChanged { throw PublishModesError.forbidden }
+            result["timezone"] = .string(timezone)
         }
         if session.role == "merchant" { result["scope"] = .string("MERCHANT") }
         // Omitted tickets mean no ticket mutation. Never reconstruct a destructive ticket list from public summaries.

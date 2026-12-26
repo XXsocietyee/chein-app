@@ -2,6 +2,19 @@ import CheinRoute
 import CheinDesign
 import SwiftUI
 
+/// 账号注销 as the approved page renders it (402 pt wide).
+enum DeregisterMetrics {
+    /// `.member-card`: 20 pt above and below, 18 at the sides.
+    static let cardTop: CGFloat = 20
+    static let cardSide: CGFloat = 18
+    /// 15 pt lines on 24 pt.
+    static let lineGap: CGFloat = 4
+    /// `.member-cbox`: the 22 pt ring starts at the page margin, inside its 44 pt target.
+    static let ringInset: CGFloat = 11
+    /// The field stands 10 pt under the note.
+    static let fieldTop: CGFloat = 10
+}
+
 struct DeregisterScreen: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -28,10 +41,13 @@ struct DeregisterScreen: View {
     @State private var liveBlockers: [String]?
     @State private var liveExecuteAfter: String?
     @State private var liveError: String?
+    /// Live: the form was drawn from an answer of the server, so coming back from 注销须知 can keep it.
+    @State private var formRead = false
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        // Live: checking from the first frame, not a form nobody has checked.
+        _phase = State(initialValue: L15SettingsSource.data == nil ? state : "loading")
     }
 
     private var wechat: Bool { phase == "wechat" }
@@ -53,15 +69,16 @@ struct DeregisterScreen: View {
             if agreed { formNote = nil }
             hub.pulse(.selection)
         } label: {
-            HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            HStack(alignment: .center, spacing: 0) {
                 AccountCheckRing(on: agreed)
                 Text(hub.text(C("我已阅读并理解注销后果", "I have read and understand the consequences of deleting my account")))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: CheinHit.minimum)
+            .padding(.leading, -DeregisterMetrics.ringInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(LanePressStyle())
@@ -81,6 +98,9 @@ struct DeregisterScreen: View {
                 VStack(spacing: 0) {
                     AccountLargeTitle(title: C("账号注销", "Account deletion"))
                     content
+                    // At the accessibility sizes the notice, the agreement and the button take half the screen: pinned,
+                    // they covered the code field. There they end the page.
+                    if showsConfirm && typeSize.isAccessibilitySize { confirmBar }
                 }
             }
             // The code field uses the number pad, which has no return key: a scroll closes the keyboard.
@@ -88,55 +108,9 @@ struct DeregisterScreen: View {
             // The bar is the scroll view's bottom inset with the kit fade: the content (and a focused code field) ends
             // above it instead of being cut by a straight edge.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsConfirm {
-                // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
-                VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
-                        // `.dock-legal .legal-pin`: the notice link sits above the agreement row.
-                    Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
-                        Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
-                            .font(.chein(.footnote))
-                            .underline()
-                            .foregroundStyle(CheinPaper.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    agreeRow
-                        .disabled(phase == "submitting")
-                    CheinCapsuleButton(
-                        hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")),
-                        kind: .destructive,
-                        isLoading: phase == "submitting",
-                        haptic: .warning
-                    ) {
-                        guard deck.layers.isEmpty else { return }
-                        if complete {
-                            formNote = nil
-                            deck.dialog(
-                                C("确认注销账号？", "Delete your account?"),
-                                message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
-                                confirm: C("确认注销", "Confirm deletion"),
-                                destructive: true
-                            ) {
-                                guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
-                                formPhase = phase
-                                withAnimation(CheinMotion.glass) { phase = "submitting" }
-                            }
-                        } else {
-                            formNote = hub.text(missing)
-                        }
-                    }
-                    .opacity(complete || phase == "submitting" || phase == "verify-unavailable" ? 1 : AccountMetrics.dim)
-                    .disabled(phase == "verify-unavailable")
-                    if let formNote {
-                        CheinFieldFooter(error: formNote)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinFormMetrics.buttonGap)
-                .padding(.bottom, CheinFormMetrics.dockBottom)
-                .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
+            if showsConfirm && !typeSize.isAccessibilitySize {
+                confirmBar
+                    .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
             }
             }
         }
@@ -157,6 +131,8 @@ struct DeregisterScreen: View {
             rechecking = false
         }
         .task {
+            // Back from 注销须知: the code, the agreement and what was typed stay.
+            if formRead, phase == "normal" || phase == "wechat", L15SettingsSource.data?.deregisterResumed() == true { return }
             await loadLive()
         }
         .task(id: sending) {
@@ -167,7 +143,8 @@ struct DeregisterScreen: View {
                 switch result {
                 case .sent(let hint):
                     sent = true
-                    smsHint = hint.map { C($0, $0) } ?? C("验证码已发送至绑定的手机号", "Verification code sent to your linked phone")
+                    // The hint is Chinese only.
+                    smsHint = C(hint ?? "验证码已发送至绑定的手机号", "Verification code sent to your linked phone")
                     cooldown = 60
                     hub.pulse(.success)
                 case .noPhone:
@@ -176,7 +153,7 @@ struct DeregisterScreen: View {
                 case .moved(let stage):
                     apply(stage)
                 case .failed(let message):
-                    formNote = message
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("验证码没有发送", "The code wasn't sent")))
                     hub.pulse(.warning)
                 }
                 return
@@ -207,7 +184,15 @@ struct DeregisterScreen: View {
                 case .failed(let message):
                     // The form stays; the server's reason sits under the button.
                     withAnimation(CheinMotion.pop) { phase = formPhase }
-                    formNote = message
+                    // Not "not submitted": after a lost answer the reason can be that the status could not be read.
+                    formNote = hub.text(L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again.")))
+                    dropCode()
+                    hub.pulse(.warning)
+                case .form:
+                    // The server holds no application: nothing was submitted.
+                    apply(stage)
+                    formNote = hub.text(C("注销申请没有提交", "Deletion request not submitted"))
+                    dropCode()
                     hub.pulse(.warning)
                 default:
                     apply(stage)
@@ -261,6 +246,56 @@ struct DeregisterScreen: View {
         }
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    private var confirmBar: some View {
+        // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
+        VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
+            // `.dock-legal .legal-pin`: the notice link sits above the agreement row.
+            Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
+                Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
+                    .font(.chein(.caption))
+                    .underline()
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(LanePressStyle())
+            agreeRow
+                .disabled(phase == "submitting")
+            CheinCapsuleButton(
+                hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")),
+                kind: .destructive,
+                isLoading: phase == "submitting",
+                haptic: .warning
+            ) {
+                guard deck.layers.isEmpty else { return }
+                if complete {
+                    formNote = nil
+                    deck.dialog(
+                        C("确认注销账号？", "Delete your account?"),
+                        message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
+                        confirm: C("确认注销", "Confirm deletion"),
+                        destructive: true
+                    ) {
+                        guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
+                        formPhase = phase
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    }
+                } else {
+                    formNote = hub.text(missing)
+                }
+            }
+            .opacity(complete || phase == "submitting" || phase == "verify-unavailable" ? 1 : AccountMetrics.dim)
+            .disabled(phase == "verify-unavailable")
+            if let formNote {
+                CheinFieldFooter(error: formNote)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.buttonGap)
+        .padding(.bottom, CheinFormMetrics.dockBottom)
     }
 
     private var showsConfirm: Bool {
@@ -359,7 +394,7 @@ struct DeregisterScreen: View {
                 ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted early in the morning. You can still cancel before then.")
                 : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can withdraw the request before the cooling-off period ends")))
                 .font(.chein(.subhead))
-                .lineSpacing(AccountMetrics.stackGap + 3)
+                .lineSpacing(DeregisterMetrics.lineGap)
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             // proto .member-kv: 9 pt rows under a .5 pt --line, tabular semibold value.
@@ -380,8 +415,9 @@ struct DeregisterScreen: View {
                     .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
                     .frame(height: AccountMetrics.rule / 2)
             }
-            .padding(.top, AccountMetrics.hair)
-            if !ended && liveExecuteAfter == nil {
+            .padding(.top, 4)
+            // Live has no start of the seven days, only their end: no day is counted.
+            if !ended && L15SettingsSource.data == nil {
                 Capsule()
                     .fill(CheinColor.secondaryFill)
                     .frame(height: AccountMetrics.hair)
@@ -391,6 +427,7 @@ struct DeregisterScreen: View {
                             .frame(maxWidth: .infinity)
                             .scaleEffect(x: max(meter, 0.001), anchor: .leading)
                     }
+                    .padding(.top, 4)
                     .onAppear {
                         withAnimation(CheinMotion.sheet.delay(0.2)) { meter = 1.0 / 7.0 }
                     }
@@ -398,18 +435,20 @@ struct DeregisterScreen: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            Color.clear.frame(height: CheinSpace.side - AccountMetrics.stackGap)
+            // 16 pt over the button or the message.
+            Color.clear.frame(height: CheinSpace.side - AccountMetrics.stackGap * 2)
             if phase == "cancel-error" {
                 AccountBanner(
-                    tone: .failure,
+                    tone: .plain,
                     text: C("撤销没有完成", "Withdrawal didn't finish"),
                     detail: C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish"),
                     actionTitle: C("重试", "Retry"),
-                    busy: formBusy
+                    busy: formBusy,
+                    glyph: "exclamationmark.triangle"
                 ) {
                     retryForm(to: "pending")
                 }
-                .padding(.horizontal, -CheinSpace.side)
+                .padding(.bottom, AccountMetrics.hair)
             }
             Button {
                 let fail: CheinCopy? = phase == "cancel-error"
@@ -423,13 +462,14 @@ struct DeregisterScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.buttonHeight)
-                    .background(CheinColor.raised, in: Capsule())
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
             }
             .buttonStyle(LanePressStyle())
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.side + 2)
+        .padding(.horizontal, DeregisterMetrics.cardSide)
+        .padding(.vertical, DeregisterMetrics.cardTop)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accountRise(0)
@@ -468,11 +508,9 @@ struct DeregisterScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 if let liveBlockers {
+                    // The server names the reason, not a page: a line without an arrow. 我已处理，重新检查 checks again.
                     ForEach(liveBlockers.indices, id: \.self) { index in
-                        blockedRow(title: C(liveBlockers[index], liveBlockers[index]), subtitle: nil, action: {
-                            guard !rechecking else { return }
-                            rechecking = true
-                        })
+                        blockedRow(title: C(liveBlockers[index], liveBlockers[index]), subtitle: nil, action: nil)
                     }
                 } else if L15SettingsSource.data == nil {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Withdraw it, then apply"), action: { hub.go(CheinLink.to("withdraw-history")) })
@@ -480,9 +518,9 @@ struct DeregisterScreen: View {
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the host of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
                 }
             }
-            .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinRadius.s + 2)
+            // The rows start at the edge of the heading, as in the HTML; the card has the side margin.
+            .padding(.top, 10)
+            .padding(.bottom, CheinSpace.side)
             Button {
                 guard !rechecking else { return }
                 rechecking = true
@@ -502,40 +540,50 @@ struct DeregisterScreen: View {
             .buttonStyle(LanePressStyle())
             .disabled(rechecking)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.side + 2)
+        .padding(.horizontal, DeregisterMetrics.cardSide)
+        .padding(.vertical, DeregisterMetrics.cardTop)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accountRise(0)
     }
 
-    private func blockedRow(title: CheinCopy, subtitle: CheinCopy?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: AccountMetrics.tight) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text(hub.text(title))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    if let subtitle {
-                        Text(hub.text(subtitle))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                    }
+    /// `action` nil: a line that says what to do and opens nothing.
+    @ViewBuilder private func blockedRow(title: CheinCopy, subtitle: CheinCopy?, action: (() -> Void)?) -> some View {
+        if let action {
+            Button(action: action) { blockedLine(title: title, subtitle: subtitle, opens: true) }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            blockedLine(title: title, subtitle: subtitle, opens: false)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func blockedLine(title: CheinCopy, subtitle: CheinCopy?, opens: Bool) -> some View {
+        HStack(spacing: AccountMetrics.tight) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                if let subtitle {
+                    Text(hub.text(subtitle))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
                 }
-                .lineSpacing(2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .lineSpacing(2)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if opens {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 14)
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(AccountPressStyle())
+        .padding(.vertical, AccountMetrics.tight)
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     private var form: some View {
@@ -568,7 +616,6 @@ struct DeregisterScreen: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinPaper.side)
-            .padding(.top, 8)
             .accountRise(0)
             AccountSectionTitle(title: C("注销条件", "Before you delete"))
                 .padding(.top, -CheinSpace.side)
@@ -594,29 +641,34 @@ struct DeregisterScreen: View {
                 .padding(.top, -CheinSpace.side)
             if phase == "verify-unavailable" {
                 Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check unavailable. Check the deletion conditions again")))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
             } else if wechat {
                 Text(hub.text(liveApple
                     ? C("此账号未绑定手机号，提交时将通过 Apple 重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity with Apple on submit.")
                     : C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
             } else {
                 if phase == "sms-error" {
                     AccountBanner(
-                        tone: .failure,
+                        tone: .plain,
                         text: C("验证码没有发送", "Code not sent"),
                         detail: C("网络异常，验证码没有发送", "Network error. The code wasn't sent"),
                         actionTitle: C("重试", "Retry"),
-                        busy: formBusy
+                        busy: formBusy,
+                        glyph: "exclamationmark.triangle"
                     ) {
                         retryForm(to: "normal")
                     }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 }
                 // At the accessibility sizes 获取验证码 goes under the field, as on 登录密码.
                 (typeSize.isAccessibilitySize
@@ -652,6 +704,7 @@ struct DeregisterScreen: View {
                     .disabled(cooldown > 0 || sending)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, phase == "sms-error" ? 0 : DeregisterMetrics.fieldTop - CheinSpace.side)
                 if let smsHint {
                     Text(hub.text(smsHint))
                         .font(.chein(.caption))
@@ -663,14 +716,16 @@ struct DeregisterScreen: View {
             }
             if phase == "apply-error" {
                 AccountBanner(
-                    tone: .failure,
+                    tone: .plain,
                     text: C("注销申请没有提交", "Deletion request not submitted"),
                     detail: C("网络异常，验证码和确认状态已保留，请重试", "Network error. Your code and confirmation are saved. Try again"),
                     actionTitle: C("重试", "Retry"),
-                    busy: formBusy
+                    busy: formBusy,
+                    glyph: "exclamationmark.triangle"
                 ) {
                     retryForm(to: "normal")
                 }
+                .padding(.horizontal, CheinSpace.side)
             }
         }
     }
@@ -686,6 +741,12 @@ struct DeregisterScreen: View {
             withAnimation(CheinMotion.pop) { phase = next }
             hub.pulse(.success)
         }
+    }
+
+    /// Every try needs its own code, so a used one and its 已发送 line go; the button says 重新获取.
+    private func dropCode() {
+        code = ""
+        smsHint = nil
     }
 
     private var codeButton: String {
@@ -715,15 +776,27 @@ extension DeregisterScreen {
         }
         if !["blocked", "pending", "cooling-ended"].contains(phase) { phase = "loading" }
         let stage: L15SettingsDeregisterStage = await data.deregisterStatus()
+        // Left while it was read: the next appearance reads again.
+        guard !Task.isCancelled else { return }
+        dropCode()
         apply(stage)
+        // QA-572: opening the page sends nothing, so a read that broke off says so (the page's own connection line) and
+        // not that an action did not finish. Every other reason stays, above all that an earlier request is unconfirmed.
+        if case .failed(let message) = stage, Self.brokenOff.contains(message) { liveError = nil }
     }
+
+    /// `compliance.failed`, the line App has for any request without an answer, in both languages.
+    private static let brokenOff: Set<String> = [
+        "操作未完成，请先查看状态再重试。",
+        "That didn't finish. Check the status before trying again."
+    ]
 
     /// Danger confirm for 撤销注销申请. Nil lets the done card stand in for the old toast.
     @MainActor fileprivate func performCancel() async -> CheinCopy? {
         if let data = L15SettingsSource.data {
             let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
             if case .failed(let message) = stage {
-                return C(message, message)
+                return L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again."))
             }
             switch stage {
             case .form, .formViaWeChat:
@@ -744,18 +817,21 @@ extension DeregisterScreen {
     fileprivate func apply(_ stage: L15SettingsDeregisterStage) {
         var next = phase
         liveError = nil
+        if L15SettingsSource.data != nil { formRead = false }
         switch stage {
         case .form(let viaApple):
             liveApple = viaApple
             liveBlockers = nil
             liveExecuteAfter = nil
             next = viaApple ? "wechat" : "normal"
+            formRead = true
         case .formViaWeChat:
             // st-wechat-reconfirm: the page's existing WeChat form (微信确认并申请注销).
             liveApple = false
             liveBlockers = nil
             liveExecuteAfter = nil
             next = "wechat"
+            formRead = true
         case .blocked(let reasons):
             liveBlockers = reasons
             next = "blocked"
@@ -773,7 +849,7 @@ extension DeregisterScreen {
             liveError = hub.text(C("本机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
-            liveError = message
+            liveError = hub.text(L15ALive.serverCopy(message, or: C("注销条件没有核验成功，请重试", "Couldn't check deletion conditions. Try again.")))
             next = "error"
         }
         withAnimation(CheinMotion.pop) { phase = next }

@@ -27,6 +27,8 @@ struct L02MyLikes: View {
     @State private var successTaps = 0
     /// Live 我的收藏 (nil = prototype sample data).
     @State private var livePosts: [L02PostCard]?
+    /// Unsaves the server did not answer; the next read of the list decides whether they come back.
+    @State private var unconfirmed: Set<String> = []
     @State private var liveTopics: [L02Fav]?
     /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
     @State private var liveFaces: [String: String] = [:]
@@ -37,14 +39,21 @@ struct L02MyLikes: View {
     /// Live paging of each list (`L02SavedPaging`): which page comes next, one read at a time, 加载失败 · 重试.
     @State private var postPaging: L02SavedPaging?
     @State private var topicPaging: L02SavedPaging?
+    /// u3-allin5-1226: live saved 据点 (one full read, MP `pages/mylike`); nil until the first answer.
+    @State private var liveNodes: [L02Fav]?
+    /// The last read of the saved 据点 did not answer.
+    @State private var nodesFailed = false
 
     private var live: String { phase.isEmpty ? state : phase }
     private var showNote: Bool { live == "normal" || live == "refreshing" || live == "partial" }
     /// Live data registered: every control writes through it or is not there, and no sample shows.
     private var isLive: Bool { L02SocialLive.data != nil }
+    /// Live: the 据点 segment only where this account can read and remove saved 据点.
+    private var nodesOffered: Bool { L02SocialLive.data?.savedNodesOffered ?? false }
+    /// The live 据点 tab is on screen.
+    private var liveNodesTab: Bool { isLive && tab == 2 }
     private var tabs: [String] {
-        // Live: saved strongholds have no read in the app, so the 据点 segment is not offered (it could only be empty).
-        if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
+        if isLive && !nodesOffered { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
         return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Spots").text(lang)]
     }
 
@@ -173,7 +182,20 @@ struct L02MyLikes: View {
             )
         } else if live == "loading" {
             skeletons
-        } else if live == "empty" {
+        } else if liveNodesTab && liveNodes == nil {
+            if nodesFailed {
+                L02SNStateBox(
+                    symbol: "tray",
+                    title: CheinCopy(zh: "收藏加载失败", en: "Couldn't load saved items").text(lang),
+                    detail: L02Copy.net.text(lang),
+                    actionTitle: L02Copy.retry.text(lang),
+                    busy: busy,
+                    action: retry
+                )
+            } else {
+                skeletons
+            }
+        } else if live == "empty" && !liveNodesTab {
             L02SNStateBox(
                 symbol: emptySymbol,
                 title: emptyTitle.text(lang),
@@ -546,8 +568,8 @@ struct L02MyLikes: View {
         (livePosts ?? L02Favs.posts).filter { showsPost($0.id) }
     }
     private var visibleFavs: [L02Fav] {
-        // Live: saved strongholds have no reader in the app yet (and the tab is not offered), so never samples.
-        let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes
+        // Live: only what the server listed, never samples.
+        let nodes: [L02Fav] = isLive ? (liveNodes ?? []) : L02Favs.nodes
         return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains(Self.favKey($0.kind, $0.id)) }
     }
     /// Every filter of the saved posts: not just removed from 收藏 (`hiddenFavs`), not by a blocked person.
@@ -627,14 +649,19 @@ struct L02MyLikes: View {
         }
         guard let data = L02SocialLive.data else { return }
         let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
-        guard parts.count == 2, parts[0] == "post" || parts[0] == "topic" else { return }
+        guard parts.count == 2, parts[0] == "post" || parts[0] == "topic" || parts[0] == "node" else { return }
         let kind: String = parts[0]
         let id: String = parts[1]
         // The write goes out once the undo window has passed and the item is still removed.
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02Timing.toast)
             guard session.hiddenFavs.contains(key) else { return }
-            let result: L02LiveWrite = await data.unsave(kind: kind, id: id)
+            let result: L02LiveWrite
+            if kind == "node" {
+                result = await data.unsaveNode(id: id)
+            } else {
+                result = await data.unsave(kind: kind, id: id)
+            }
             switch result {
             case .done:
                 // The server's list closed up: the next read starts on the page that holds the next unread row.
@@ -642,6 +669,9 @@ struct L02MyLikes: View {
                 if kind == "post" {
                     livePosts = livePosts?.filter { $0.id != id }
                     dropped = postPaging?.removed(id) ?? false
+                } else if kind == "node" {
+                    liveNodes = liveNodes?.filter { $0.id != id }
+                    dropped = false
                 } else {
                     liveTopics = liveTopics?.filter { $0.id != id }
                     dropped = topicPaging?.removed(id) ?? false
@@ -649,10 +679,18 @@ struct L02MyLikes: View {
                 _ = session.hiddenFavs.remove(key)
                 if dropped { loadMore(kind) }
             case .unknown:
+                // u3-allin-1226: no answer is not a removal. The row stays out until the next read of the list, which
+                // is the server's word: refreshing shows it again if it is still saved (`loadLive` clears these).
+                unconfirmed.insert(key)
                 session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
-            case .signInRequired, .failed:
+                // MP mylike.js: a 据点 toggle without a clear answer reads the list again (never a second toggle).
+                if kind == "node" { await loadNodes() }
+            case .signInRequired:
                 withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
-                session.say(CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave"), lang)
+                session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
+            case .failed(let message):
+                withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
+                session.say(L02Reason.copy(message, else: CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave")), lang)
             }
         }
     }
@@ -763,7 +801,39 @@ struct L02MyLikes: View {
         liveAuthors = [:]
         postPaging = nil
         topicPaging = nil
+        liveNodes = nil
+        nodesFailed = false
         session.hiddenFavs.removeAll()
+    }
+
+    /// u3-allin5-1226: reads the saved 据点 (when offered). A failed read keeps the rows shown.
+    private func loadNodes() async {
+        guard let data = L02SocialLive.data, data.savedNodesOffered else { return }
+        let result: CheinLoad<[L02LiveSavedNode]> = await data.savedNodes()
+        switch result {
+        case .loaded(let rows):
+            settleNodeUnsaves()
+            liveNodes = rows.map { row in
+                L02Fav(id: row.id, name: CheinCopy(zh: row.name, en: row.name), type: CheinCopy(zh: row.address, en: row.address),
+                       page: "poi-detail", kind: "node", imageURL: row.cover)
+            }
+            nodesFailed = false
+        case .empty:
+            settleNodeUnsaves()
+            liveNodes = []
+            nodesFailed = false
+        case .failed, .loading:
+            nodesFailed = true
+        }
+    }
+
+    /// The server's list decides an unconfirmed 据点 removal: still listed shows again, gone stays gone.
+    private func settleNodeUnsaves() {
+        let keys: [String] = Array(unconfirmed.filter { $0.hasPrefix("node:") })
+        for key in keys {
+            unconfirmed.remove(key)
+            session.hiddenFavs.remove(key)
+        }
     }
 
     /// Reads 我的收藏 from the app. Without a live provider the prototype states stay as they are.
@@ -776,6 +846,14 @@ struct L02MyLikes: View {
         let hadData = livePosts != nil
         if first { phase = "loading" }
         let result: CheinLoad<L02LiveSaved> = await data.saved()
+        switch result {
+        case .loaded, .empty:
+            // The list as the server has it now: an unconfirmed unsave shows again if the row is still saved.
+            for key in unconfirmed { session.hiddenFavs.remove(key) }
+            unconfirmed.removeAll()
+        case .failed, .loading:
+            break
+        }
         switch result {
         case .loaded(let value):
             livePosts = value.posts.map { item in
@@ -810,6 +888,7 @@ struct L02MyLikes: View {
         case .loading:
             break
         }
+        await loadNodes()
     }
 
     private func retry() {
@@ -839,7 +918,10 @@ struct L02MyLikes: View {
             }
             await loadLive(first: false)
             if live == "refreshing" { withAnimation(CheinMotion.push) { phase = "normal" } }
-            if live == "normal" {
+            if liveNodesTab && nodesFailed {
+                // The 据点 on screen were not read again: never 已刷新 over them.
+                session.say(CheinCopy(zh: "刷新没有成功，显示的是上次的收藏", en: "Refresh failed. Showing your last saved items."), lang)
+            } else if live == "normal" {
                 successTaps += 1
                 session.say(L02SNCopy.refreshed, lang)
             }
@@ -1218,7 +1300,10 @@ struct L02Notifications: View {
             return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
             return CheinCopy(zh: "请先登录", en: "Sign in first")
-        case .done, .failed:
+        case .failed(let message):
+            // u3-allin-1226: the server's reason (hide is refused with one) on the Chinese page when it is a short sentence.
+            return L02Reason.copy(message, else: CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
+        case .done:
             return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
     }
@@ -1288,21 +1373,26 @@ struct L02Notifications: View {
         let item = session.notices[index]
         withAnimation(CheinMotion.push) { _ = session.notices.remove(at: index) }
         session.beginUndo(L02Copy.deleted) { [session] in
-            withAnimation(CheinMotion.push) {
-                session.notices.insert(item, at: min(index, session.notices.count))
-            }
+            withAnimation(CheinMotion.push) { session.restoreNotice(item, at: index) }
         }
         guard let data = L02SocialLive.data else { return }
-        // Live: the conversation is hidden once the undo window has passed and the row is still gone.
+        // LATE L02-1: the id stays pending, so a pull or a reload in the undo window keeps the row out and
+        // the hide is still sent once the window has passed (unless 撤销 took the id back).
+        session.pendingNoticeHides.insert(id)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02Timing.toast)
-            guard !session.notices.contains(where: { $0.id == id }) else { return }
+            guard session.pendingNoticeHides.contains(id) else { return }
             let result: L02LiveWrite = await data.noticeHide(param: item.param)
-            guard result != .done else { return }
-            if result != .unknown, !session.notices.contains(where: { $0.id == id }) {
-                withAnimation(CheinMotion.push) {
-                    session.notices.insert(item, at: min(index, session.notices.count))
-                }
+            if result == .done {
+                // The server leaves the row out from now on; a new message may bring the conversation back.
+                session.pendingNoticeHides.remove(id)
+                return
+            }
+            if result == .unknown {
+                // Not confirmed: the next read shows what the server kept.
+                session.pendingNoticeHides.remove(id)
+            } else {
+                withAnimation(CheinMotion.push) { session.restoreNotice(item, at: index) }
             }
             session.say(writeFailure(result), lang)
         }
@@ -1322,11 +1412,12 @@ struct L02Notifications: View {
         let result: CheinLoad<[L02LiveNotice]> = await data.notices()
         switch result {
         case .loaded(let rows):
-            session.notices = rows.map { row in
+            let fresh: [L02Notice] = rows.map { row in
                 L02Notice(id: row.id, kind: row.kind, unread: row.unread, symbol: row.symbol,
                           title: CheinCopy(zh: row.title, en: row.titleEN ?? row.title), body: CheinCopy(zh: row.body, en: row.bodyEN ?? row.body),
                           when: CheinCopy(zh: row.when, en: row.whenEN ?? row.when), page: row.page, param: row.param)
             }
+            session.notices = session.liveNotices(fresh)
             withAnimation(CheinMotion.push) { phase = "normal" }
         case .empty:
             session.notices = []
@@ -1381,6 +1472,7 @@ private struct L02SNNoticeRow: View {
     let onOpen: () -> Void
     let onMore: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var pressed = false
 
     var body: some View {
@@ -1391,6 +1483,8 @@ private struct L02SNNoticeRow: View {
                 .foregroundStyle(CheinPaper.onSeal)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background { iconFill.clipShape(Circle()) }
+                // u3-allin-1226: the icon of a fixed 44 pt circle caps at .xxxLarge.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -1421,8 +1515,16 @@ private struct L02SNNoticeRow: View {
         .accessibilityAction(named: Text(L02SNCopy.more.text(lang)), onMore)
     }
 
+    /// u3-allin-1226: at accessibility sizes the time goes under the title instead of squeezing it into a narrow column.
+    private var titleLayout: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+        }
+        return AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
+    }
+
     private var titleLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        titleLayout {
             HStack(alignment: .center, spacing: CheinRadius.xs - 2) {
                 if item.unread {
                     Circle()
@@ -1508,6 +1610,8 @@ struct L02NotifySettings: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    /// u3-allin-1226: coming back from iOS Settings re-reads the permission, so 去设置 → allow → back clears the banner.
+    @Environment(\.scenePhase) private var scenePhase
     @State private var flags: [String: Bool] = [:]
     @State private var phase = ""
     @State private var quietSheet = false
@@ -1569,6 +1673,10 @@ struct L02NotifySettings: View {
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)
         .task { await readLivePush() }
+        .onChange(of: scenePhase) { _, next in
+            guard next == .active else { return }
+            Task { @MainActor in await readLivePush() }
+        }
     }
 
     /// State gap (create area): the toggles are saved to the account, so guests sign in first and the read can

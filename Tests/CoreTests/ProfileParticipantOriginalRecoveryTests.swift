@@ -15,6 +15,7 @@ import XCTest
         XCTAssertEqual(flow.savedParticipant?.fullName, "Name")
         _ = await flow.confirm(review); XCTAssertEqual(io.ids.count, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownCurrentNeverUnlocksAndRetryKeepsOriginalUUID() async throws {
         let io = ParticipantRecoverySpecimen()
         let coordinator = ParticipantMutationCoordinator(writer: io, reader: io)
@@ -23,12 +24,17 @@ import XCTest
         let review = try coordinator.prepare(.save(draft), expectedIdentity: io.identity!)
         let original = try XCTUnwrap(ParticipantOriginalCreateRetry(confirmation: review))
         _ = await coordinator.confirm(review)
-        _ = await coordinator.readBackUncertainOutcome()
         XCTAssertEqual(coordinator.state, .outcomeUnknown(.transport)); XCTAssertFalse(coordinator.canPrepare)
-        XCTAssertEqual(io.ids, [review.id]); XCTAssertEqual(io.reads, 1)
-        io.fail = false
         _ = await coordinator.retryOriginalCreate(original)
-        XCTAssertEqual(io.ids, [review.id, review.id]); XCTAssertEqual(io.mutations, [review.mutation, review.mutation])
+        XCTAssertEqual(coordinator.state, .outcomeUnknown(.transport)); XCTAssertEqual(io.ids, [review.id, review.id])
+        _ = await coordinator.readBackUncertainOutcome()
+        XCTAssertEqual(coordinator.state, .notSent); XCTAssertTrue(coordinator.canPrepare); XCTAssertEqual(io.reads, 1)
+        XCTAssertFalse(coordinator.canRetryOriginalCreate(original))
+        io.fail = false
+        let again = try coordinator.prepare(review.mutation, expectedIdentity: io.identity!)
+        _ = await coordinator.confirm(again)
+        XCTAssertEqual(io.ids, [review.id, review.id, review.id])
+        XCTAssertEqual(io.mutations, [review.mutation, review.mutation, review.mutation])
         XCTAssertEqual(coordinator.state, .succeeded)
     }
     func testNilCreateRowStaysUnknownButEditDeleteACKDoNotRequireEcho() async throws {
@@ -53,11 +59,13 @@ import XCTest
         _ = await flow.confirm(review)
         io.identity = .init(accountID: 7, epoch: 1, viewerRevision: 1, approvalRevision: UUID())
         flow.synchronizeSession(); XCTAssertFalse(flow.canRetryOriginalCreate(original)); XCTAssertFalse(flow.canPrepare)
-        _ = await flow.readBackUncertainOutcome(); XCTAssertFalse(flow.canPrepare)
+        // Content and id belong to the old grant: the same person again is a new request, only after the list was read.
+        XCTAssertThrowsError(try flow.prepare(review.mutation, expectedIdentity: io.identity!))
         io.identity = .init(accountID: 8, epoch: 2)
         flow.synchronizeSession(); XCTAssertEqual(flow.state, .idle); XCTAssertEqual(flow.readbackState, .idle)
         io.identity = .init(accountID: 7, epoch: 3)
         flow.synchronizeSession(); XCTAssertFalse(flow.canPrepare)
+        _ = await flow.readBackUncertainOutcome(); XCTAssertEqual(flow.state, .idle); XCTAssertTrue(flow.canPrepare)
         let restarted = ParticipantMutationCoordinator(writer: io, reader: io)
         XCTAssertEqual(restarted.state, .idle) // Existing memory-only boundary, not durable recovery.
         XCTAssertEqual(io.ids.count, 1)

@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import SceneKit
 import UniformTypeIdentifiers
+import L06Messages
 import UIKit
 #if canImport(QuestifyCore)
 import QuestifyCore
@@ -460,11 +461,11 @@ struct TemplateScanSheetSession: Identifiable {
 
 // MARK: - Upload consent (privacy gate)
 
-/// Shown once before the first creator upload from this device: what leaves the phone and who sees it.
+/// Shown once per member before the first creator upload from this device: what leaves the phone and who sees it.
 private struct TemplateScanUploadConsent: ViewModifier {
     @Binding var isPresented: Bool
     let proceed: () -> Void
-    @AppStorage("cy_scan_media_upload_consent") private var agreed = false
+    @AppStorage(DeletedAccountLocalData.scanUploadConsentKey) private var agreed = false
 
     func body(content: Content) -> some View {
         content.cyDialogSheet(Text("scanAR.consent.title"), isPresented: $isPresented) {
@@ -483,7 +484,7 @@ private extension View {
 }
 
 private enum TemplateScanConsent {
-    static var agreed: Bool { UserDefaults.standard.bool(forKey: "cy_scan_media_upload_consent") }
+    static var agreed: Bool { UserDefaults.standard.bool(forKey: DeletedAccountLocalData.scanUploadConsentKey) }
 }
 
 // MARK: - Image (显形图 / 识别图 / 图片)
@@ -598,7 +599,10 @@ private enum TemplateScanConsent {
         }
         let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
         let longest = max(pixels.width, pixels.height)
-        if raw.count <= TemplateScanAR.maximumUploadBytes && longest <= PlayerContentImageUploader.maximumEdge { return (data: raw, png: true) }
+        if raw.count <= TemplateScanAR.maximumUploadBytes && longest <= PlayerContentImageUploader.maximumEdge {
+            // QA-589: the PNG's own metadata does not go out with it.
+            return L06PictureFile.safeToSend(raw, mimeType: "image/png").map { (data: $0.data, png: $0.mimeType == "image/png") }
+        }
         guard longest > 0 else { return nil }
         let scale = min(1, PlayerContentImageUploader.maximumEdge / longest)
         let target = CGSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())

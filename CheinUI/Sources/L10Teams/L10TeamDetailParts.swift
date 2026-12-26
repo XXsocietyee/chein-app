@@ -279,7 +279,8 @@ struct L10TeamSectionTitle: View {
 
 /// `.clubs-b-mini`: 32 pt capsule, 13 semibold; `.danger` coral on ink 7 %, `.pri` cream.
 struct L10TeamPill: View {
-    enum Kind { case danger, primary }
+    /// `quiet`: the second choice (拒绝), grey; `danger` is only for steps that take something away.
+    enum Kind { case danger, primary, quiet }
     let title: CheinCopy
     var kind: Kind = .primary
     var enabled = true
@@ -288,17 +289,25 @@ struct L10TeamPill: View {
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
 
+    private var ink: Color {
+        switch kind {
+        case .primary: CheinPaper.onPrimary
+        case .danger: CheinPaper.danger
+        case .quiet: CheinPaper.ink
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             ZStack {
                 if busy {
-                    ProgressView().tint(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
+                    ProgressView().tint(ink)
                 } else {
                     Text(title.text(lang))
                 }
             }
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(kind == .primary ? CheinPaper.onPrimary : CheinPaper.danger)
+            .foregroundStyle(ink)
             .padding(.horizontal, 14)
             .frame(minWidth: 54, minHeight: 32)
             .background(kind == .primary ? CheinPaper.primary : CheinPaper.ink.opacity(0.07), in: Capsule())

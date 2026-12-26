@@ -232,14 +232,18 @@ private enum ContextualOperationBoundary {
             let result = try JSONDecoder().decode(ClubGovernanceValue.self, from: data)
             if status == 401 || result["code"].int == 401 { onUnauthorized(captured) }
             guard (200..<300).contains(status), let code = result["code"].int else { throw ContextualReviewFailure.unknown }
-            guard code == 200 else { throw ContextualReviewFailure.rejected(code) }
+            guard code == 200 else {
+                let message = (result["msg"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                throw message.isEmpty ? ContextualReviewFailure.rejected(code) : .refused(code, message)
+            }
             // add returns the authoritative inserted row. A bare code or a different target
             // cannot acknowledge this review. The normal detail screen independently reloads.
             let receipt = result["data"]
             guard let id = receipt["id"].int, id > 0, receipt["memberId"].int == captured.session.accountID,
                   receipt["ownerType"].int == target.ownerType, receipt["ownerId"].int == target.ownerID,
-                  receipt["replyId"].int == 0, receipt["rating"].int == draft.rating,
-                  receipt["contents"].string == draft.contents.trimmingCharacters(in: .whitespacesAndNewlines) else { throw ContextualReviewFailure.unknown }
+                  receipt["replyId"].int == 0 else { throw ContextualReviewFailure.unknown }
+            guard receipt["rating"].int == draft.rating,
+                  receipt["contents"].string == draft.contents.trimmingCharacters(in: .whitespacesAndNewlines) else { throw ContextualReviewFailure.storedDifferently }
         } catch let error as ContextualReviewFailure { throw error }
         catch { throw ContextualReviewFailure.unknown }
     }

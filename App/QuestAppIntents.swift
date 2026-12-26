@@ -49,6 +49,19 @@ enum QuestAppIntentPage: Hashable {
 
     var request: CheinOpenRequest { CheinOpenRequest(page: pageID, params: params) }
 
+    /// The mini-program page behind it: `NativeSessionLinkWait` decides by it, as for a link, whether the page opens at
+    /// once or waits for the saved sign-in.
+    var pagePath: String {
+        switch self {
+        case .roam: return "pages/roam/index"
+        case .stories: return "subpackageMember/mycanyu/mycanyu"
+        case .passport: return "subpackageP3/pages/stamp-album/index/index"
+        case .tickets: return "subpackageMember/signup/index"
+        case .teams: return "subpackageRoam/my-teams/index"
+        case .runningTeam: return "pages/play/index"
+        }
+    }
+
     /// The page a control opens (开始漫游 → the 漫游 tab, 我的票 → the ticket list).
     init(control route: QuestControlRoute) {
         switch route {
@@ -74,16 +87,28 @@ enum QuestAppIntentRoute {
     }
 }
 
-/// Holds the page an intent or a control asked for until the shell takes it. An intent that launches the app runs
-/// before the shell exists; the intake reads the page when it appears.
+/// taps-1226: a page asked for outside the links (a notification tap, an island, Siri, a control, a scanned code), with
+/// the mini-program page it came from. `NativeSessionLinkIntake` opens it by the rules of a link.
+struct QuestOutsidePage: Equatable, Sendable {
+    let request: CheinOpenRequest
+    /// The mini-program page and its query; nil opens at once (首页, or a caller that knows the account already).
+    var path: String? = nil
+    var query: [String: String] = [:]
+}
+
+/// Holds the page an intent, a control or a tap asked for until the shell takes it. An intent that launches the app runs
+/// before the shell exists; the intake reads the page when it appears, and leaves it here while it waits for the account.
 @MainActor final class QuestAppIntentInbox: ObservableObject {
     static let shared = QuestAppIntentInbox()
-    @Published private(set) var pending: CheinOpenRequest?
+    @Published private(set) var pending: QuestOutsidePage?
 
-    func post(_ page: QuestAppIntentPage) { pending = page.request }
+    func post(_ page: QuestAppIntentPage) { pending = QuestOutsidePage(request: page.request, path: page.pagePath) }
 
-    /// A page asked for outside the intents (notification taps, `MPNotificationTapRouter`), already as a request.
-    func post(_ request: CheinOpenRequest) { pending = request }
+    /// A page the running app asks for (a scanned code): it opens at once.
+    func post(_ request: CheinOpenRequest) { pending = QuestOutsidePage(request: request) }
+
+    /// A notification or island tap (`MPNotificationTapRouter`), with the page path it carried.
+    func post(_ page: QuestOutsidePage) { pending = page }
 
     /// Moves a control's request (in the app, or parked by the widget extension) into the inbox.
     func collectControls() {
@@ -94,36 +119,32 @@ enum QuestAppIntentRoute {
         }
     }
 
-    func take() -> CheinOpenRequest? {
-        defer { pending = nil }
-        return pending
+    /// Gives the page once. Without one nothing is published.
+    @discardableResult func take() -> QuestOutsidePage? {
+        guard let page = pending else { return nil }
+        pending = nil
+        return page
     }
 }
 
-/// Applied on the native shell next to `NativeSessionLinkIntake` (see the PR's shared entries): opens the page an
-/// intent or a control asked for through the shell's own open request, the same way a link opens a page.
+/// Applied on the native shell next to `NativeSessionLinkIntake`: brings the page a control asked for into the inbox.
+/// taps-1226: it does not open the page any more. `NativeSessionLinkIntake` does, because it knows the account; opened
+/// here, a member page of a cold start showed its sign-in box to a signed-in player.
 @MainActor struct QuestAppIntentIntake: ViewModifier {
-    @ObservedObject private var inbox = QuestAppIntentInbox.shared
-    @Binding private var open: CheinOpenRequest?
     @Environment(\.scenePhase) private var phase
 
-    init(open: Binding<CheinOpenRequest?>) {
-        _open = open
-    }
+    /// The shell's open request is written by `NativeSessionLinkIntake` alone.
+    init(open: Binding<CheinOpenRequest?>) {}
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: inbox.pending?.id, initial: true) { _, _ in deliver() }
-            .onReceive(NotificationCenter.default.publisher(for: QuestControlRouteIntent.requested)) { _ in deliver() }
+            .onReceive(NotificationCenter.default.publisher(for: QuestControlRouteIntent.requested)) { _ in collect() }
             .onChange(of: phase, initial: true) { _, next in
-                if next == .active { deliver() }
+                if next == .active { collect() }
             }
     }
 
-    private func deliver() {
-        inbox.collectControls()
-        if let request = inbox.take() { open = request }
-    }
+    private func collect() { QuestAppIntentInbox.shared.collectControls() }
 }
 
 struct StartRoamIntent: AppIntent {

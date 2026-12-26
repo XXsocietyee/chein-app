@@ -98,7 +98,10 @@ struct MarketScreen: View {
                     danger: true,
                     onConfirm: {
                         self.dialog = nil
+                        // Sample only: 撤回 has no server call behind it, so Release says nothing was revoked.
+                        #if DEBUG
                         session.report(L12Copy.revoked, lang: lang, haptic: .success)
+                        #endif
                     },
                     onCancel: { self.dialog = nil }
                 )

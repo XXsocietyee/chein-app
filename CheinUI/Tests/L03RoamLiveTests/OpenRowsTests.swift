@@ -179,5 +179,41 @@ private func routeDetail(_ stops: [(Double?, Double?)]) -> L03LiveRouteDetail {
     #expect(L03StartLive.choices(live: nil, isLive: false).count == L03Data.choices.count)
     #expect(L03StartLive.firstState("normal", isLive: true, loaded: false) == "loading")
     #expect(L03StartLive.firstState("normal", isLive: true, loaded: true) == "normal")
+    #expect(L03StartLive.state(walk: .unfinished, locationAllowed: false) == "in-progress")
+    #expect(L03StartLive.state(walk: .finishPending, locationAllowed: true) == "in-progress")
+    #expect(L03StartLive.state(walk: .none, locationAllowed: true) == "normal")
+    #expect(L03StartLive.state(walk: .none, locationAllowed: false) == "no-permission")
     #expect(L03StartLive.firstState("offline", isLive: false, loaded: false) == "offline")
+}
+
+/// QA-507: only a newly opened walk page may put a settled walk away; coming back from 查看本次记录 keeps the results.
+@MainActor private final class OpenedCounter: L03RoamWalkData {
+    var openings = 0
+    var purposeAccepted: Bool { true }
+    func opened() { openings += 1 }
+    func snapshot() -> L03WalkSnapshot { .signedOut }
+    func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void) {}
+    func disappear() {}
+    func setForeground(_ foreground: Bool) {}
+    func start(presence: Bool) async {}
+    func pulse() async {}
+    func pause() {}
+    func resume(presence: Bool) async {}
+    func recover() async {}
+    func continueUnstarted() {}
+    func finish() async {}
+    func retryPlaces() async {}
+    func visit(placeID: String) async -> L03WalkVisitResult { .failed }
+    func setPresence(visible: Bool) async -> Bool? { nil }
+}
+
+@MainActor @Test func returningToTheResultsIsNotANewWalkPage() {
+    let data = OpenedCounter()
+    let page = L03WalkModel()
+    page.bind(data, foreground: true)
+    page.unbind()
+    page.bind(data, foreground: true)
+    #expect(data.openings == 1)
+    L03WalkModel().bind(data, foreground: true)
+    #expect(data.openings == 2)
 }

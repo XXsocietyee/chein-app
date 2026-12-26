@@ -38,7 +38,9 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
     public let ownerKey: String
     public let targetKey: String
     public var phase: Phase
-    public init(operationID: UUID, ownerKey: String, targetKey: String, phase: Phase = .prepared) { self.operationID = operationID; self.ownerKey = ownerKey; self.targetKey = targetKey; self.phase = phase }
+    /// When the write was sent, then when it was acknowledged (whole seconds since 1970). Nil in records of earlier app versions.
+    public var phaseAt: Int?
+    public init(operationID: UUID, ownerKey: String, targetKey: String, phase: Phase = .prepared, phaseAt: Int? = nil) { self.operationID = operationID; self.ownerKey = ownerKey; self.targetKey = targetKey; self.phase = phase; self.phaseAt = phaseAt }
 }
 @MainActor public protocol NearbyTeamDispatchJournal: AnyObject {
     func read(owner: String, target: String) throws -> NearbyTeamDispatchRecord?
@@ -100,6 +102,36 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
         case .handle(let team, let applicant, _): return "handle:\(team.rawValue):\(applicant.rawValue)"
         }
     }
+    /// How long a request can still be under way, and a read can still show the state before it (as in the coordinator's lock).
+    private static let requestWindow = 120
+    private var seconds: Int { Int(now().timeIntervalSince1970) }
+    /// The earlier write for the same target when it is over, so that this review may follow it; nil while it still counts.
+    /// An acknowledged apply or withdrawal is over: the fresh read that comes next must show the state this review needs.
+    /// A write without an answer, and a decision about an applicant, are over once the window has passed. The same review
+    /// is never sent twice.
+    private func finished(owner: String, target: String, for review: NearbyTeamReview) throws -> NearbyTeamDispatchRecord? {
+        guard let record = try journal.read(owner: owner, target: target), record.operationID != review.id else { return nil }
+        if record.phase == .acknowledged {
+            switch review.action { case .apply, .withdraw: return record; case .handle: break }
+        }
+        guard let at = record.phaseAt else { return record }
+        return (0..<Self.requestWindow).contains(seconds - at) ? nil : record
+    }
+    /// An acknowledged withdrawal proves that the application before it arrived, and an acknowledged application that no
+    /// earlier one was left to withdraw: the record of that other write, if it still waits for its answer, has it now.
+    private func endOpposite(_ action: NearbyTeamAction, owner: String) {
+        let opposite: NearbyTeamAction
+        switch action {
+        case .apply(let team): opposite = .withdraw(team)
+        case .withdraw(let team): opposite = .apply(team)
+        case .handle: return
+        }
+        let target = Self.targetKey(opposite)
+        guard !inFlight.contains(owner + "|" + target), var record = try? journal.read(owner: owner, target: target),
+              record.phase != .acknowledged else { return }
+        record.phase = .acknowledged; record.phaseAt = seconds
+        try? journal.write(record)
+    }
     public func submit(_ review: NearbyTeamReview) async -> NearbyWriteResult {
         if case .apply = review.action { guard AgeSessionGate.shared.enter(.clubJoin) else { return .notSent } }
         let session = review.session
@@ -114,9 +146,11 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
         inFlight.insert(operationKey); defer { inFlight.remove(operationKey) }
         var record = NearbyTeamDispatchRecord(operationID: review.id, ownerKey: owner, targetKey: target)
         let request: URLRequest
+        let earlier: NearbyTeamDispatchRecord?
         do {
-            // Existing prepared, dispatched or acknowledged records all fail closed on restart/replay.
-            if try journal.read(owner: owner, target: target) != nil { return .unknown }
+            // A record that still counts fails closed on restart and replay. One that is over ends below, after the fresh read.
+            earlier = try finished(owner: owner, target: target, for: review)
+            if try journal.read(owner: owner, target: target) != nil, earlier == nil { return .unknown }
         } catch { return .unknown }
         do {
             try check(session)
@@ -140,7 +174,9 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
         } catch { return .notSent }
         do {
             // Recheck after the evidence await: another adapter instance may have dispatched meanwhile.
+            if let earlier, try journal.read(owner: owner, target: target) == earlier { try journal.remove(earlier) }
             if try journal.read(owner: owner, target: target) != nil { return .unknown }
+            record.phaseAt = seconds
             try journal.write(record); try check(session)
             guard try journal.read(owner: owner, target: target) == record else { return .unknown }
             record.phase = .dispatched; try journal.write(record)
@@ -153,7 +189,8 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
             let outcome = NearbyTeamService.decodeWrite(.init(status: status, data: data), action: review.action, synthetic: false)
             switch outcome {
             case .acknowledged:
-                record.phase = .acknowledged; try journal.write(record)
+                record.phase = .acknowledged; record.phaseAt = seconds; try journal.write(record)
+                endOpposite(review.action, owner: owner)
             case .rejected:
                 try journal.remove(record) // A valid business-rejection envelope proves no acknowledged change.
             default: break

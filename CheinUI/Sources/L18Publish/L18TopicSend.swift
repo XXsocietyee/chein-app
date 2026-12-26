@@ -197,6 +197,7 @@ extension L18PublishData {
     }
     public func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> { .empty }
     public func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]> { .empty }
+    public func l18SourceNotes(topicID: Int) async -> Int { 0 }
 }
 
 /// Page-side rules for publish-topic's saving and sending (kept out of the view so they can be tested).
@@ -300,6 +301,68 @@ enum L18TopicSend {
         return (CheinCopy(zh: "未通过", en: "Not approved"), line, CheinCopy(zh: "修改", en: "Edit"))
     }
 
+    /// Where a picture of the page stands.
+    enum PictureSpot: Equatable {
+        case cover, wideCover
+        case stop(chapter: Int, index: Int, name: String)
+        case story(chapter: Int, title: String)
+        case unknown
+    }
+
+    static let pictureSourceCode = "ASSET_LICENSE_MISSING"
+
+    /// The stored picture a line names (`media-asset:<number>`), nil when it names none.
+    static func pictureKey(_ message: String) -> String? {
+        guard let hit = message.range(of: "media-asset:[0-9]+", options: .regularExpression) else { return nil }
+        return String(message[hit])
+    }
+
+    /// A picture the server holds: a link, a site path or a stored picture. A stored theme's cover in any of these stays
+    /// as it is on save; only the prototype's sample files are left out.
+    static func isStoredPicture(_ reference: String) -> Bool {
+        reference.hasPrefix("http") || reference.hasPrefix("/") || pictureKey(reference) == reference
+    }
+
+    static func namesPicture(_ problem: L18TopicProblem) -> Bool {
+        problem.code == pictureSourceCode || pictureKey(problem.message) != nil
+    }
+
+    /// Finds the named picture among the page's own; one that is not on the page (a template's, say) is `unknown`.
+    static func pictureSpot(_ problem: L18TopicProblem, in form: TopicEditorScreen.Draft) -> PictureSpot {
+        guard let key = pictureKey(problem.message) else { return .unknown }
+        if form.coverV == key { return .cover }
+        if form.coversH.contains(key) { return .wideCover }
+        for (chapter, row) in form.chapters.enumerated() {
+            if let index = row.nodes.firstIndex(where: { $0.photoURL == key }) {
+                return .stop(chapter: chapter, index: index, name: row.nodes[index].name)
+            }
+            if row.blocks.contains(where: { $0.type == "image" && $0.url == key }) { return .story(chapter: chapter, title: row.title) }
+        }
+        return .unknown
+    }
+
+    /// A picture without a source on record: which one.
+    /// The server took the theme and only notes that some files have no source on record.
+    static func sourceNote(_ count: Int) -> CheinCopy? {
+        guard count > 0 else { return nil }
+        return CheinCopy(zh: "\(count) 个素材的来源待确认", en: count == 1 ? "1 file has no source on record" : "\(count) files have no source on record")
+    }
+
+    static func pictureWords(_ spot: PictureSpot) -> CheinCopy {
+        func line(_ zh: String, _ en: String) -> CheinCopy {
+            CheinCopy(zh: "\(zh)缺少来源说明", en: "\(en) has no source on record")
+        }
+        switch spot {
+        case .cover: return line("竖版封面", "The vertical cover")
+        case .wideCover: return line("横版封面", "The landscape cover")
+        case .stop(_, _, let name):
+            return name.isEmpty ? line("节点图片", "A stop's picture") : line("节点「\(name)」的图片", "The picture of “\(name)”")
+        case .story(_, let title):
+            return title.isEmpty ? line("故事流图片", "A story picture") : line("「\(title)」的故事图片", "A story picture in “\(title)”")
+        case .unknown: return line("有一张图片", "A picture")
+        }
+    }
+
     /// Our own words for a `publish-check` code; a code we don't know shows its reason in Chinese, else a general line.
     static func problemWords(_ problem: L18TopicProblem) -> CheinCopy {
         switch problem.code ?? "" {
@@ -311,6 +374,8 @@ enum L18TopicSend {
             return CheinCopy(zh: "请为节点选择地点", en: "Pick a place for the stop")
         case "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID":
             return CheinCopy(zh: "节点位置无效，请重新选择地点", en: "This stop's place isn't valid. Pick it again.")
+        case "NODE_TIMEZONE_REQUIRED":
+            return CheinCopy(zh: "无法确认节点所在时区，请重试或重新选择地点", en: "Couldn't confirm this stop's time zone. Try again or pick its place again.")
         case "QUESTION_UNANSWERABLE":
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
@@ -327,7 +392,8 @@ enum L18TopicSend {
     static func problemPlace(_ problem: L18TopicProblem) -> ProblemPlace {
         switch problem.code ?? "" {
         case L18TopicProblem.clubCode: return .club
-        case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID": return .place(stopID: problem.stopID)
+        case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID", "NODE_TIMEZONE_REQUIRED":
+            return .place(stopID: problem.stopID)
         case "QUESTION_UNANSWERABLE", "STOP_NOT_COMPLETABLE": return .stop(stopID: problem.stopID)
         default: return .nothing
         }
@@ -543,11 +609,18 @@ enum L18TopicSend {
 enum L18Reason {
     static func words(_ message: String?, else general: CheinCopy) -> CheinCopy {
         let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // The refusal of a template or a live theme: the code stands in the message itself, without the file.
+        if text.contains(L18TopicSend.pictureSourceCode) { return L18TopicSend.pictureWords(.unknown) }
         let low: String = text.lowercased()
-        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error"), !hasKey(text) else { return general }
         if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
         guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
         return CheinCopy(zh: general.zh, en: text)
+    }
+
+    /// True when the text carries a server key (`media-asset:12`, `SALE_DATES_MISSING`): it says nothing to an author.
+    static func hasKey(_ text: String) -> Bool {
+        text.range(of: "media-asset:[0-9]|[A-Z][A-Z0-9]*_[A-Z0-9_]+", options: .regularExpression) != nil
     }
 
     /// True when the text holds a CJK ideograph.

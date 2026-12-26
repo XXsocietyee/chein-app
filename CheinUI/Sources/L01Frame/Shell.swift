@@ -40,8 +40,10 @@ struct L01ShellBody: View {
             }
         }
         .task(id: session.outcome?.zh) {
-            guard session.outcome != nil,
-                  (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+            guard let outcome = session.outcome else { return }
+            // The line fades by itself and takes no focus: VoiceOver hears it here, or not at all.
+            AccessibilityNotification.Announcement(outcome.text(lang)).post()
+            guard (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
             session.outcome = nil
         }
         // Outside the stack: the safe area of the screen itself. The probe ignores the keyboard, so only the home
@@ -610,7 +612,9 @@ struct L01ShellBody: View {
                 case .share: shareSheet
                 case .impactCard: ImpactCardSheet()
                 case .account: EmptyView()
-                case .playerCode: playerCodeSheet
+                case .playerCode:
+                    // The drawn code below is a sample: a live app shows the server's or nothing.
+                    if L01Live.provider != nil || !CheinData.samplesAllowed { L01MePlayerCode() } else { playerCodeSheet }
                 case .shareProfile: shareProfileSheet
                 case .server: ServerInfoSheet()
                 case .invite: InviteSheet()

@@ -73,10 +73,17 @@ struct L10TablesTableView: View {
             .shadow(color: Color.black.opacity(0.75), radius: 13, y: 14)
     }
 
+    /// A Chinese name of 5 to 8 characters breaks in the middle, so no single character is left on a line.
+    static func balanced(_ title: String) -> String {
+        guard (5...8).contains(title.count), title.unicodeScalars.allSatisfy({ (0x4E00...0x9FFF).contains($0.value) }) else { return title }
+        let middle = title.index(title.startIndex, offsetBy: (title.count + 1) / 2)
+        return title[..<middle] + "\n" + title[middle...]
+    }
+
     @ViewBuilder private var centerText: some View {
         switch center {
         case .title(let title):
-            Text(verbatim: title)
+            Text(verbatim: Self.balanced(title))
                 .font(.chein(big ? .title2 : .subhead, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)

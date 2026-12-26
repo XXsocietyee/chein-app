@@ -1,3 +1,4 @@
+import L06Messages
 import CheinRoute
 import SwiftUI
 import UIKit
@@ -599,7 +600,11 @@ import UniformTypeIdentifiers
                 chapterVideoError = appLocalized("projectEdit.chapterVideo.posterUnreadable", locale: storyImageLocale)
                 return
             }
-            guard let video = try? Data(contentsOf: url) else {
+            // QA-589: the video leaves the phone without place, time and device.
+            let copy: URL? = await L06VideoFile.withoutMetadata(url)
+            defer { if let copy { L06VideoFile.remove(copy) } }
+            guard token == chapterVideoToken, !Task.isCancelled else { return }
+            guard let copy, let video = try? Data(contentsOf: copy) else {
                 chapterVideoError = appLocalized("projectEdit.chapterVideo.uploadFailed", locale: storyImageLocale)
                 return
             }

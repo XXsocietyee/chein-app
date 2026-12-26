@@ -357,38 +357,46 @@ struct U3ImListInviteSheet: View {
     let openTopic: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        CheinNavigationRoot {
+        // Accessibility sizes: partner, status and time stack instead of squeezing the name.
+        let stacked = typeSize.isAccessibilitySize
+        let heading = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return CheinNavigationRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    heading {
                         Text(invite.partner.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                         U3ImListTag(copy: invite.status.label)
-                        Spacer(minLength: 0)
+                        if !stacked { Spacer(minLength: 0) }
                         Text(invite.time.text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textSecondary)
                     }
                     Button(action: openTopic) {
-                        Group {
-                            if let picture = invite.picture {
-                                CheinPicture(picture)
-                            } else {
-                                CheinColor.surface
+                        // The theme name is part of the card's height: a long name at large sizes makes the card
+                        // taller instead of running out of the 150 pt picture over the row above.
+                        Text(invite.topic.text(lang))
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: 150, alignment: .bottomLeading)
+                            .background {
+                                if let picture = invite.picture {
+                                    CheinPicture(picture)
+                                } else {
+                                    CheinColor.surface
+                                }
                             }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
                         .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
-                        .overlay(alignment: .bottomLeading) {
-                            Text(invite.topic.text(lang))
-                                .font(.chein(.title3, weight: .bold))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                                .padding(CheinSpace.side)
-                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(CheinCopy(zh: "查看主题 \(invite.topic.zh)", en: "Open theme \(invite.topic.en)").text(lang)))
@@ -399,7 +407,9 @@ struct U3ImListInviteSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !invite.sent && invite.status == .pending {
-                        HStack(spacing: 10) {
+                        // Accessibility sizes: the two answers stack, each at full width.
+                        let answers = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                        answers {
                             CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .light) { answer(false); dismiss() }
                             CheinButton(CheinCopy(zh: "接受合作", en: "Accept").text(lang), haptic: .success) { answer(true); dismiss() }
                         }

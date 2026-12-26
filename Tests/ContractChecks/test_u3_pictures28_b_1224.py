@@ -30,7 +30,9 @@ class EmptyDiscTests(unittest.TestCase):
         body = between(page, 'title: CheinCopy(zh: "官方活动"', "content: {")
         self.assertIn("showsTrailing: L02Live.data == nil", body)
         menu = between(page, "private var moreMenu: some View {", "Menu {")
-        self.assertIn("if L02Live.data == nil {", menu)
+        # allin7 organizer (3): a live list draws the menu once it has loaded (邀约; 我发布的 only with can-publish).
+        self.assertIn("if L02Live.data == nil || liveMenuShown {", menu)
+        self.assertIn("private var liveMenuShown: Bool { L02Live.data != nil && liveEvents != nil && liveState == \"normal\" }", page)
 
 
 class SearchChipsTests(unittest.TestCase):

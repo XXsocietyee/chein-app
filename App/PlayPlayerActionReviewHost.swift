@@ -85,7 +85,7 @@ import Combine
         Section {
             if owner.canConfirm(offered) {
                 Text(verbatim: localized(actionKey)).cyText(.cardTitle)
-                if let title = offered.value.title { Text(verbatim: title) }
+                if let title { Text(verbatim: title) }
                 if let question = offered.value.question { Text(verbatim: question) }
                 if let detail = offered.value.detail { Text(verbatim: detail).textSelection(.enabled).accessibilityIdentifier("playx.player.review.detail") }
                 if let level = offered.value.hintLevel { LabeledContent { Text(level, format: .number) } label: { Text(verbatim: localized("level")) } }
@@ -100,6 +100,10 @@ import Combine
             Button { owner.cancel(offered) } label: { Text(verbatim: localized("cancel")) }
                 .accessibilityIdentifier("playx.player.review.cancel")
         } header: { Text(verbatim: localized("title")) }
+    }
+    /// A role without a name carries its code as the title; that code is never shown.
+    private var title: String? {
+        offered.value.command.action == .confirmRole ? PlayPlayerRoleName.display(offered.value.title, locale: locale) : offered.value.title
     }
     private var actionKey: String {
         switch offered.value.command.action { case .confirmRole: return "role"; case .submit: return "text"; case .choice: return "choice"; case .hint: return "hint"; case .reveal: return "reveal" }

@@ -164,10 +164,17 @@ struct PickupTeamsView: View {
             liveTeams = []
             shown = "empty"
         case .failed(let message):
-            shown = message == L10TeamsDataMessage.locationNeeded ? "no-area" : "error"
+            shown = Self.failedState(message)
         case .loading:
             shown = "loading"
         }
+    }
+
+    /// A failed nearby read: no area → 无法获取位置, signed out (the server refused the session) → the sign-in lock, never
+    /// 加载失败 with a 重试 that cannot succeed; anything else → 加载失败.
+    static func failedState(_ message: String?) -> String {
+        if message == L10TeamsDataMessage.locationNeeded { return "no-area" }
+        return L10TeamsDataMessage.isSignedOut(message) ? "signed-out" : "error"
     }
 
     private static func team(_ row: L10NearbyTeamData, lang: CheinLang) -> L10PickupTeam {

@@ -47,6 +47,8 @@ class NativeChannelAppealLocalizationContracts(unittest.TestCase):
             if not call.startswith('verbatim:'):
                 keys.update(re.findall(r'"([^"]+)"', call.split('tableName:')[0]))
         keys.update(re.findall(r'(?:originalFact|fact)\("([^"]+)"', SOURCE))
+        # Liquid Dark (2baf46ac6): the retry floating dialog takes resolved strings through appealText(key).
+        keys.update(re.findall(r'appealText\("([^"]+)"\)', SOURCE))
         keys.update(re.findall(r'(?:case [^\n]+|default): "((?:status|operation)\.[^"]+)"', SOURCE))
         self.assertGreater(len(keys), 60)
         self.assertEqual(keys, set(STRINGS))
@@ -63,7 +65,14 @@ class NativeChannelAppealLocalizationContracts(unittest.TestCase):
             self.assertIn('Text(verbatim: ' + value + ')', SOURCE)
         self.assertNotIn('LocalizedStringKey(flow.reviewedText', SOURCE)
         self.assertNotIn('String(format:', SOURCE)
-        self.assertNotIn('String(localized:', SOURCE)
+        # The floating dialog needs resolved strings: String(localized:) is allowed once, in appealText, for owned
+        # table keys in the app's chosen locale; it is never applied to a server value.
+        self.assertEqual(SOURCE.count('String(localized:'), 1)
+        self.assertIn('private func appealText(_ key: String) -> String {\n        String(localized: LocalizedStringResource(String.LocalizationValue(key), table: "NativeChannelAppealDetails", locale: locale))\n    }', SOURCE)
+        calls = re.findall(r'appealText\(([^)]*)\)', SOURCE.replace('private func appealText(_ key: String)', ''))
+        self.assertTrue(calls)
+        for arg in calls:
+            self.assertRegex(arg, r'^"[a-zA-Z.]+"$')
         self.assertNotIn('Locale.current', SOURCE)
 
     def testActionHandlersStillUseTheOriginalPermissionAndRecoveryGuards(self):
@@ -76,7 +85,13 @@ class NativeChannelAppealLocalizationContracts(unittest.TestCase):
                       'if flow.canRecover {', 'if flow.canRetry {', 'if flow.isCurrent, !reading { await flow.refresh() }']:
             self.assertIn(guard, SOURCE)
         self.assertEqual(SOURCE.count('.disabled(!validExplanation)'), 3)
-        self.assertIn('isPresented: $retryConfirmation, titleVisibility: .visible', SOURCE)
+        # Liquid Dark (2baf46ac6): the retry confirmation is the floating dialog with a visible title; only its primary
+        # button retries, after closing the dialog.
+        dialog = SOURCE.split('.cyFloatingDialog(isPresented: $retryConfirmation) {', 1)[1].split('.privacySensitive()', 1)[0]
+        self.assertIn('verbatimTitle: appealText("retry.confirmation")', dialog)
+        self.assertIn('onPrimary: {\n                    retryConfirmation = false\n                    Task { await flow.retryOriginal() }\n                }', dialog)
+        self.assertIn('onSecondary: { retryConfirmation = false }', dialog)
+        self.assertIn('Button { retryConfirmation = true } label:', SOURCE)
 
     def testLengthAndLifecycleGuardsRemainExact(self):
         self.assertIn('explanation.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count', SOURCE)

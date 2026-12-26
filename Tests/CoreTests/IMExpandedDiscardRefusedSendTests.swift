@@ -62,6 +62,20 @@ import FoundationNetworking
         XCTAssertEqual(store.rows, rows)
     }
 
+    /// QA-523: a refused route card (code 500) that the server does not hold is a failure, not an open question.
+    func testARefusedCardWithoutAReceiptIsRejectedOnlyWhenTheReceiptWasReallyRead() async throws {
+        for reads in [true, false] {
+            let writer = ReceiptWriter()
+            writer.canReadSent = reads
+            let owner = try IMExpandedCoordinator(scope: scope(), writer: writer, recovery: nil)
+            let route = try IMOutgoingIntent(scope: scope(), payload: .route(topicID: 3), clientMessageID: first)
+            XCTAssertTrue(owner.review(.send(route)))
+            await owner.confirm()
+            XCTAssertEqual(owner.visibleState, reads ? .rejected(.send(route)) : .outcomeUnknown(.send(route)))
+            XCTAssertEqual(owner.refusal, reads ? "路线不存在" : nil)
+        }
+    }
+
     func testAnUnknownOutcomeWithoutAReceiptAnswerIsNotLetGo() async throws {
         let store = DiscardStorage(), writer = DiscardWriter()
         let journal = IMExpandedRecoveryJournal(storage: store, scope: try .init(context: context(), conversationID: 9))
@@ -73,6 +87,19 @@ import FoundationNetworking
         XCTAssertFalse(owner.discardRefusedSend(clientMessageID: first))
         XCTAssertEqual(owner.visibleState, .outcomeUnknown(.send(try voice(first))))
         XCTAssertFalse(store.rows.isEmpty)
+    }
+}
+
+@MainActor private final class ReceiptWriter: IMExpandedWriting, IMSentReading {
+    var identity: MessagingReadIdentity? = .init(accountID: 7, epoch: 1)
+    var isConfigured = true
+    var canReadSent = true
+    func perform(_ mutation: IMMutation, expectedIdentity: MessagingReadIdentity) async throws -> IMMutationReceipt {
+        throw MessagingReadFailure(code: 500, message: "路线不存在")
+    }
+    func readSent(_ intent: IMOutgoingIntent, expectedIdentity: MessagingReadIdentity) async throws -> MessagingMessage? { nil }
+    func upload(_ selection: IMMediaSelection, consent: IMMediaConsent, expectedIdentity: MessagingReadIdentity) async throws -> URL {
+        throw APIError.notConfigured
     }
 }
 

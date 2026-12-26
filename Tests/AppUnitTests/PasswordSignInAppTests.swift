@@ -17,6 +17,7 @@ private final class PasswordWire: HTTPTransport {
     var flags = #"{"passwordSignIn":true}"#
     var signIn = #"{"code":200,"token":"synthetic-7","data":{"id":7,"role":"player"}}"#
     var status = #"{"code":200,"data":{"enabled":true,"available":true,"set":false,"phoneMasked":"138****0000"}}"#
+    var sendCode = #"{"code":200}"#
     var save = #"{"code":200,"data":{"enabled":true,"available":true,"set":true,"phoneMasked":"138****0000"}}"#
     /// Runs while the sign-in or the save is out.
     var during: (@MainActor () -> Void)?
@@ -33,6 +34,7 @@ private final class PasswordWire: HTTPTransport {
         if path.hasSuffix("/api/config/features") { return reply("{\"code\":200,\"data\":\(flags)}") }
         if path.hasSuffix("/api/login/password") { await during?(); return reply(signIn) }
         if path.hasSuffix("/api/user/login-password/status") { return reply(status) }
+        if path.hasSuffix("/api/user/login-password/send-code") { return reply(sendCode) }
         if path.hasSuffix("/api/user/login-password/set") { await during?(); return reply(save) }
         return reply(#"{"code":200}"#)
     }
@@ -117,6 +119,19 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertEqual(model.password, "", "back to the code"); XCTAssertEqual(model.phone, phone)
     }
 
+    /// The message belongs to the code that was refused, not to the next one or to the number.
+    func testTheNextCodeRemovesTheMessageAndKeepsTheNumber() async throws {
+        let (session, _, wire, _, _) = try await harness(), model = await form(session)
+        for next in ["4", ""] {
+            model.code = "123456"; model.signIn()
+            await settled(model)
+            XCTAssertNotNil(model.state.issue); XCTAssertEqual(model.code, "")
+            model.code = next; model.codeChanged()
+            XCTAssertNil(model.state.issue); XCTAssertEqual(model.phone, phone); XCTAssertEqual(model.code, next)
+        }
+        XCTAssertEqual(wire.count("/api/login/phone"), 2); XCTAssertEqual(wire.count("/api/sms/send"), 0)
+    }
+
     func testLockedAndDisabled() async throws {
         let locked = try await harness(), first = await form(locked.session)
         locked.wire.signIn = #"{"code":500,"errorCode":"PASSWORD_LOCKED","data":{"retryAfterSeconds":541}}"#
@@ -184,5 +199,22 @@ private final class PasswordWire: HTTPTransport {
         XCTAssertEqual(model.passwordError, LoginPasswordCopy.tooSimple); XCTAssertEqual(model.password, ""); XCTAssertEqual(model.code, "123456")
         model.setPassword(secret); model.wipePassword()
         XCTAssertEqual(model.password, "")
+    }
+
+    /// A send the server refused: the error stands under the code field, not under the password, and nothing counts as sent.
+    func testASendErrorStandsUnderTheCodeField() async throws {
+        let (session, _, wire, _, _) = try await harness(token: "synthetic-7"), model = LoginPasswordPageModel(flow: session.loginPasswordFlow)
+        model.open()
+        wire.sendCode = #"{"code":500,"errorCode":"SOMETHING_ELSE"}"#
+        model.send()
+        for _ in 0..<200 where model.state.issue == nil { try await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertNotNil(model.codeError); XCTAssertNil(model.passwordError); XCTAssertFalse(model.state.codeSent)
+    }
+
+    /// 账号注销 › 预计执行时间: the page's own form in China time, never the server's raw text.
+    func testTheDeletionTimeIsWrittenInChinaTime() {
+        XCTAssertEqual(L15SettingsLive.executeAfterText("2027-01-15T16:00:00Z"), "2027-01-16 00:00")
+        XCTAssertEqual(L15SettingsLive.executeAfterText("2027-01-15 16:00:00"), "2027-01-15 16:00")
+        XCTAssertEqual(L15SettingsLive.executeAfterText("soon"), "—")
     }
 }

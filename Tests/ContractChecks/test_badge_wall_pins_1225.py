@@ -14,7 +14,8 @@ class BadgeWallPinTests(unittest.TestCase):
         self.art = (LANE / "AlbumParity.swift").read_text(encoding="utf-8")
 
     def test_every_pin_has_its_lit_and_its_locked_file(self):
-        table = self.art.split("static let pinNames")[1].split("]\n")[0]
+        shared = (ROOT / "CheinUI/Sources/CheinRoute/CheinBadgePin.swift").read_text(encoding="utf-8")
+        table = shared.split("static let names")[1].split("]\n")[0]
         names = re.findall(r'"[A-Z_]+": "([a-z]+)"', table)
         self.assertEqual(len(names), 11)
         for name in names:

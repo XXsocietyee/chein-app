@@ -41,8 +41,6 @@ import SwiftUI
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
-    /// Read once per station open; the 背景音乐 toggle lives on the play page, which owns the stored preference.
-    private var stationBGMOn: Bool { PlaySoundSettings.shared.musicOn }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body: some View {
         // QA-093: one stable view (not a `Group`), so the device sheet host below appears and leaves once, not per branch.
@@ -51,13 +49,6 @@ import SwiftUI
             else if let refusal = model.refusal { PlayBusinessRefusalView(refusal: refusal) }
             else { currentContent }
         }
-        // PLAY-r11-1: station 背景音乐 (`playKit.backgroundMusic`, MP pages/play/index.js:4175-4192, :1513-1518).
-        .task(id: PlayThemeMusicKey(url: model.state?.playKit["backgroundMusic"]["audioUrl"].text, enabled: stationBGMOn)) {
-            let music = model.state?.playKit["backgroundMusic"]
-            PlayBackgroundMusic.shared.syncStation(rawURL: music?["audioUrl"].text, loop: music?["loop"].bool != false,
-                                                   enabled: stationBGMOn, approvedHosts: approvedArtworkHosts)
-        }
-        .onDisappear { PlayBackgroundMusic.shared.stopStation() }
         // QA-093: the page hosts the camera / library sheets while no kit sheet is open; an open kit sheet hosts them itself.
         .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
     }
@@ -198,7 +189,11 @@ import SwiftUI
                 // Existing non-screen kits remain explicitly distinct from this migration.
                 ForEach((state.playKit.object ?? [:]).keys.filter { PlayKitScreenKind(rawValue: $0) == nil && !PlayAdvancedKitSheet.ownKeys.contains($0) }.sorted(), id: \.self) { kind in
                     Section {
-                        Text(verbatim: state.playKit[kind]["title"].text ?? kind).cyText(.cardTitle)
+                        Group {
+                            if let title = state.playKit[kind]["title"].text, !title.isEmpty { Text(verbatim: title) }
+                            else { Text("playx.advanced") }
+                        }
+                        .cyText(.cardTitle)
                         if let description = state.playKit[kind]["description"].text { Text(verbatim: description) }
                         // Same as the stop page: a task this app cannot run is never a dead end.
                         Text("playx.stop.cannotComplete").cyText(.bodyCompact)
@@ -281,13 +276,16 @@ extension PlayAdvancedView {
         case .hangman:
             Group {
                 if let segment = model.state?.playKit["hangman"], segment.object != nil {
+                    ScrollView {
                     if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                     PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
                         stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
                         segment: segment, nodeID: model.state?.nodeID)
                         .padding()
-                        .nativeGameStageSurface(.page)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .nativeGameStageSurface(.page)
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
@@ -418,12 +416,14 @@ extension PlayAdvancedView {
                         }
                     }
                 }
+                    .buttonStyle(.cy(.primary))
                     .accessibilityIdentifier("playkit.album.reconcile")
                 Button {
                     showingAlbumRetry = true
                 } label: {
                     Text(verbatim: PlayCloseCopy.text("查看/重试审核", "View / retry review", locale))
                 }
+                .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playkit.album.retryReview")
             }
             .padding(.horizontal)
@@ -504,9 +504,24 @@ enum PlayAdvancedStatusWord {
 struct PlayBusinessRefusalView: View {
     let refusal: PlayBusinessRefusal
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    /// The server's reason in Chinese when it is a sentence for people; our own line otherwise and in English.
+    static func line(_ refusal: PlayBusinessRefusal, chinese: Bool) -> String {
+        if chinese {
+            // Our own Chinese line is the tip the same refusal has without a server text.
+            let code = refusal.next == .missing ? PlayBusinessRefusal.sessionEnded : PlayBusinessRefusal.passRequired
+            let own = PlayBusinessRefusal.state(errorCode: code, message: nil, selfPlay: refusal.next == .needPass)
+            return PlayerSafeMessage.display(refusal.tip) ?? own?.tip ?? ""
+        }
+        switch refusal.next {
+        case .missing: return "This run has ended"
+        case .needPass: return "Your ticket is no longer valid"
+        case .signup: return "Your registration is no longer valid"
+        }
+    }
     var body: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: refusal.tip) } icon: {
+            Label { Text(verbatim: Self.line(refusal, chinese: ChannelCopy.isChinese(locale))) } icon: {
                 Image(systemName: refusal.next == .missing ? "flag.checkered" : "ticket")
             }
         } actions: {

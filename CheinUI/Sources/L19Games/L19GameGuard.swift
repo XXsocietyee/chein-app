@@ -48,6 +48,16 @@ enum L19GamePolicy {
         return frameURL.standardizedFileURL.path == game.standardizedFileURL.path
     }
 
+    /// A game whose web process ended is loaded again. Only a second end soon after that counts as a failure: iOS also ends
+    /// the process of a game that waited long in the background, and that may happen many times in one visit.
+    static let reloadGap: TimeInterval = 60
+
+    static func mayReload(now: Date, last: Date?) -> Bool {
+        guard let last else { return true }
+        let gap = now.timeIntervalSince(last)
+        return gap < 0 || gap >= reloadGap
+    }
+
     static let threePath = "vendor/three/three.min.js"
 
     static func vendorURL(_ path: String) -> URL? { CheinVendorFile.url(path) }
@@ -98,8 +108,8 @@ enum L19GameScripts {
     static let three: String? = CheinVendorFile.text(L19GamePolicy.threePath)
 }
 
-/// Navigation and UI delegate of a game web view: keeps it on the bundled files, reloads once after a web content
-/// crash, and reports a failed load (or a second crash) so the shell shows its missing view.
+/// Navigation and UI delegate of a game web view: keeps it on the bundled files, reloads after a web content crash
+/// (L19GamePolicy.mayReload), and reports a failed load (or a second crash at once) so the shell shows its missing view.
 /// A delegate the web view already had (load timing, the recovery screen) keeps hearing about finished loads and about
 /// the failures this guard could not recover from; it never sees navigations the guard cancelled.
 @MainActor
@@ -110,23 +120,28 @@ final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let root: URL?
     private let load: (WKWebView) -> Void
     private let giveUp: () -> Void
+    private let restarted: () -> Void
     private weak var next: WKNavigationDelegate?
     private var finished = false
-    private var reloaded = false
+    private var lastReload: Date?
     private var gaveUp = false
 
-    private init(game: URL, next: WKNavigationDelegate?, load: @escaping (WKWebView) -> Void, giveUp: @escaping () -> Void) {
+    private init(game: URL, next: WKNavigationDelegate?, load: @escaping (WKWebView) -> Void, giveUp: @escaping () -> Void,
+                 restarted: @escaping () -> Void) {
         self.game = game
         self.next = next
         self.root = L19GamePolicy.gamesRoot(for: game)
         self.load = load
         self.giveUp = giveUp
+        self.restarted = restarted
     }
 
     /// Attaches the guard, the network block and (world only) three.js, then loads. `load` gets the web view
-    /// passed in so the guard never holds it. Set any other navigation delegate before calling this.
-    static func install(on web: WKWebView, game: URL, giveUp: @escaping () -> Void, load: @escaping (WKWebView) -> Void) {
-        let keeper = L19GameGuard(game: game, next: web.navigationDelegate, load: load, giveUp: giveUp)
+    /// passed in so the guard never holds it. `restarted` runs just before a game is loaded again. Set any other
+    /// navigation delegate before calling this.
+    static func install(on web: WKWebView, game: URL, giveUp: @escaping () -> Void, restarted: @escaping () -> Void,
+                        load: @escaping (WKWebView) -> Void) {
+        let keeper = L19GameGuard(game: game, next: web.navigationDelegate, load: load, giveUp: giveUp, restarted: restarted)
         objc_setAssociatedObject(web, &L19GameGuard.key, keeper, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         web.navigationDelegate = keeper
         web.uiDelegate = keeper
@@ -182,14 +197,19 @@ final class L19GameGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // G3: a paused game whose process ended is dropped (L19GameKeeper), not reloaded off screen.
         if L19GameKeeper.shared.processEnded(webView) { return }
-        guard !reloaded else {
+        guard L19GamePolicy.mayReload(now: Date(), last: lastReload) else {
             next?.webViewWebContentProcessDidTerminate?(webView)
             fail()
             return
         }
-        reloaded = true
         finished = false
-        load(webView)
+        // In the background iOS would end the new process too: the game loads when the player is back.
+        L19GameKeeper.shared.whenActive { [weak self, weak webView] in
+            guard let self, let webView, webView.navigationDelegate === self else { return }
+            self.lastReload = Date()
+            self.restarted()
+            self.load(webView)
+        }
     }
 
     func webView(

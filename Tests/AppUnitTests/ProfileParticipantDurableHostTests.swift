@@ -31,7 +31,8 @@ import XCTest
         XCTAssertEqual(h.wire.addressRequests.count, 1)
         h.wire.failAddress = false
         _ = await restarted.coordinator.readBackUncertainOutcome()
-        XCTAssertFalse(restarted.coordinator.canPrepare)
+        XCTAssertEqual(restarted.coordinator.state, .idle); XCTAssertTrue(restarted.coordinator.canPrepare)
+        XCTAssertEqual(try host(h, epoch: 101).coordinator.state, .idle)
         XCTAssertEqual(h.wire.addressRequests.count, 2)
         XCTAssertTrue(h.wire.addressRequests.last?.url?.path.hasSuffix("/list") == true)
     }

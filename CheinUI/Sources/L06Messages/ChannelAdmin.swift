@@ -184,6 +184,8 @@ fileprivate struct L06ChannelCellIcon: View {
         // Reference `.cell .ic`: a small filled glyph centred in the 40 pt disc.
         Image(systemName: name)
             .font(.chein(.footnote, weight: .semibold))
+            // The disc keeps its size, so its glyph stops growing before the edge.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: L06ChannelMetric.cellIcon, height: L06ChannelMetric.cellIcon)
             .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
@@ -282,6 +284,8 @@ fileprivate struct L06ChannelFace: View {
         } else {
             Text(L06People.letter(id))
                 .font(.chein(size > CheinHit.minimum ? .title3 : .subhead, weight: .bold))
+                // The circle keeps its size, so its letter stops growing before the edge.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: size, height: size)
                 .background(L06People.color(id), in: Circle())
@@ -719,6 +723,8 @@ struct ChannelCreateView: View {
         Button(action: cycleColor) {
             Text(name.isEmpty ? "群" : String(name.prefix(1)))
                 .font(.chein(.largeTitle, weight: .bold))
+                // The mark keeps its size, so its letter stops growing before the edge.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: L06ChannelMetric.mark, height: L06ChannelMetric.mark)
                 .background(L06Lists.groupColors[colorIndex], in: CheinRadius.continuous(CheinRadius.l))

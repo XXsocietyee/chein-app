@@ -75,6 +75,15 @@ public final class RegistrationUIFlow {
     public private(set) var isReadingWaitlist = false
     public private(set) var isMutatingWaitlist = false
     public private(set) var waitlistOutcomeUnknown = false
+    /// The server's own sentence for the last refused join or cancel (nil: none, or not a short Chinese sentence).
+    /// Cleared by the next join, cancel or opening of the form.
+    public private(set) var waitlistRefusal: String?
+    private var waitlistRefusalScope: RegistrationWaitlistScope?
+    /// ui-3 12-26: the kept refusal, only while the sheet still shows the ticket it was for. The page draws this one.
+    public var shownWaitlistRefusal: String? {
+        guard let waitlistRefusal, waitlistRefusalScope == waitlistScope else { return nil }
+        return waitlistRefusal
+    }
     public private(set) var durableCreation: RegistrationDurableCreation = .none
     public private(set) var durableStatus: RegistrationStatusSnapshot?
     public private(set) var durableStatusFailed = false
@@ -146,6 +155,24 @@ public final class RegistrationUIFlow {
     /// R11-PC-C-2: MP quote-view.js CONFLICT_TEXT — 优惠已变化或与本单不一致… or 价格已更新，请重新确认.
     public var createConflictMessage: String? { hasCurrentSession ? coordinator.createConflictMessage : nil }
     public var readbackState: RegistrationReadbackState { hasCurrentSession ? coordinator.readbackState : .idle }
+    /// QA-533 (d): the server's answer to a refused create of this event (the page filters the sentence).
+    public var createRefusal: RegistrationCreateRefusal? {
+        hasCurrentSession && !retainedForAnotherActivity ? coordinator.createRefusal : nil
+    }
+    public var canRecheckRefusedCreate: Bool { hasCurrentSession && !isReadingStatus && coordinator.canRecheckRefusedCreate }
+    /// One read of the player's own orders after a refused create whose first read failed. Never a second create.
+    public func recheckRefusedCreate() async {
+        guard canRecheckRefusedCreate else { return }
+        let stamp = generation, identity = openedIdentity
+        isReadingStatus = true; changed()
+        _ = await coordinator.recheckRefusedCreate()
+        guard matches(stamp, identity) else { return }
+        isReadingStatus = false
+        if coordinator.retainedIntent == nil, case .received = coordinator.quoteState { quoteReceivedAt = now() }
+        refreshCreationLock()
+        changed()
+        if case .responseReceived = creationState { await readKnownStatus() }
+    }
     public var canReadStatus: Bool {
         guard hasCurrentSession, !isReadingStatus else { return false }
         if case .responseReceived = creationState { return true }
@@ -194,6 +221,8 @@ public final class RegistrationUIFlow {
         clearForm()
         openedIdentity = currentIdentity()
         guard hasCurrentSession else { block = .sessionChanged; changed(); return }
+        // QA-533 (c): this event's own record, or none; an unknown sign-up of another event no longer blocks this one.
+        coordinator.focus(activityID: activity.summary.id)
         if let intent = coordinator.retainedIntent {
             selectedTicketID = intent.selection.ticketID; usePoints = intent.selection.usePoints; childAge = intent.selection.childAge
             promoCode = intent.selection.promoCode
@@ -338,6 +367,7 @@ public final class RegistrationUIFlow {
         guard canEdit else { block = .sessionChanged; changed(); return }
         guard quoteEnabled else { block = .quotingDisabled; changed(); return }
         quoteGeneration &+= 1
+        guard !waitlistOnly else { isQuoting = false; changed(); return }
         let stamp = generation, quoteStamp = quoteGeneration, identity = openedIdentity
         isQuoting = true; invalidateConfirmation(); changed()
         _ = await coordinator.requestQuote()
@@ -381,8 +411,11 @@ public final class RegistrationUIFlow {
         isSubmitting = false
         // R11-PC-C-2: MP baoming.js:1492-1498 — after a quote-conflict 409 the coordinator has re-quoted.
         // Stamp the new quote and re-read the durable lock (cleared for this refusal) so confirm reopens.
-        if coordinator.createConflictMessage != nil {
+        if coordinator.createConflictMessage != nil || (coordinator.createRefusal != nil && coordinator.retainedIntent == nil) {
             if case .received = coordinator.quoteState { quoteReceivedAt = now() } else { quoteReceivedAt = nil }
+            refreshCreationLock()
+        } else if coordinator.createRefusal != nil {
+            // QA-533: the production journal may have freed or acknowledged its record after the receipt read.
             refreshCreationLock()
         }
         changed()
@@ -432,6 +465,12 @@ public final class RegistrationUIFlow {
     public var waitlistReadKey: RegistrationWaitlistReadKey? {
         guard hasCurrentSession, let openedIdentity, let scope = waitlistScope else { return nil }
         return .init(identity: openedIdentity, scope: scope)
+    }
+    /// QA-521: a full ticket without a held place in review is only good for its waitlist: no price, no sign-up.
+    public var waitlistOnly: Bool { selectedTicket?.isSoldOut == true && !hasActiveWaitlistOffer }
+    /// A full ticket stays pickable for its waitlist while its own window is open (mini-program `openTicketSheet`).
+    public func canPick(_ ticket: ActivityTicket) -> Bool {
+        !ticket.isSoldOut || (waitlistAvailable && !ticket.registrationClosed(at: now()))
     }
     public var waitlistAvailable: Bool { waitlistService != nil && selectedTicketID != nil }
     public var hasActiveWaitlistOffer: Bool {
@@ -555,7 +594,7 @@ public final class RegistrationUIFlow {
     private func mutateWaitlist(join: Bool) async {
         guard let scope = waitlistScope, let waitlistService else { return }
         let stamp = generation, identity = openedIdentity
-        isMutatingWaitlist = true; activeWaitlistOffer = nil; consented = false; applySelection(); changed()
+        isMutatingWaitlist = true; waitlistRefusal = nil; activeWaitlistOffer = nil; consented = false; applySelection(); changed()
         do {
             let result: RegistrationWaitlistStatus
             if join { result = try await waitlistService.join(scope) }
@@ -563,12 +602,32 @@ public final class RegistrationUIFlow {
             guard matches(stamp, identity), waitlistScope == scope, !Task.isCancelled else { return }
             guard result.matches(scope, accountID: identity?.accountID ?? 0) else { throw APIError.malformedResponse }
             waitlistStatus = result; waitlistOutcomeUnknown = false
+        } catch let failure as RegistrationResponseFailure {
+            // The server answered with a refusal (code ≠ 200). `ClubWaitlistServiceImpl.join/cancel` run in one
+            // transaction that rolls back on refusal, so nothing changed: not "unknown". Keep its sentence and
+            // read the place again; that read, not this refusal, decides what the player can do next.
+            guard matches(stamp, identity) else { return }
+            waitlistStatus = nil; waitlistOutcomeUnknown = false
+            waitlistRefusal = Self.waitlistRefusalSentence(failure.message)
+            waitlistRefusalScope = scope
+            isMutatingWaitlist = false; changed()
+            await loadWaitlist()
+            return
         } catch {
             guard matches(stamp, identity) else { return }
             waitlistStatus = nil; waitlistOutcomeUnknown = true; block = .waitlistUnavailable
         }
         guard matches(stamp, identity) else { return }
         isMutatingWaitlist = false; changed()
+    }
+    /// The server's reason for a waitlist refusal, for the Chinese page: a sentence with Chinese characters,
+    /// at most 80, never a code or a raw error. Nil otherwise; the page then says its own line.
+    nonisolated static func waitlistRefusalSentence(_ raw: String?) -> String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 80 else { return nil }
+        let low = text.lowercased()
+        guard !low.contains("exception"), !low.contains("error") else { return nil }
+        let han = text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }
+        return han ? text : nil
     }
     public func reviewWaitlistOffer() async {
         guard canEdit, !isReadingWaitlist else { return }
@@ -590,7 +649,7 @@ public final class RegistrationUIFlow {
     private func resetWaitlist() {
         waitlistCancellation = nil
         waitlistGeneration &+= 1; waitlistStatus = nil; activeWaitlistOffer = nil; consented = false
-        waitlistOutcomeUnknown = false; isReadingWaitlist = false; isMutatingWaitlist = false; isRecordingConsent = false
+        waitlistOutcomeUnknown = false; waitlistRefusal = nil; isReadingWaitlist = false; isMutatingWaitlist = false; isRecordingConsent = false
     }
     private var expectedSelection: RegistrationQuoteRequest? {
         try? RegistrationQuoteRequest(ownerID: activity.summary.id, ticketID: selectedTicketID, usePoints: usePoints, waitlistOffer: activeWaitlistOffer,

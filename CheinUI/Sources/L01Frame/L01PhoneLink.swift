@@ -24,6 +24,7 @@ public enum L01PhoneLinkAsk: Equatable, Sendable {
 
 public enum L01PhoneLinkCopy {
     static let title = CheinCopy(zh: "绑定手机号", en: "Link your phone")
+    static let purpose = CheinCopy(zh: "用于支付和找回账号", en: "For payment and account recovery")
     static let link = CheinCopy(zh: "绑定", en: "Link")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")
     static let join = CheinCopy(zh: "合并账号", en: "Merge accounts")
@@ -78,6 +79,7 @@ public struct L01PhoneLinkForm: View {
     private let sending: Bool
     private let linking: Bool
     private let sent: Bool
+    private let unconfirmed: Bool
     private let locked: Bool
     private let error: String?
     private let cooldown: Int
@@ -88,11 +90,12 @@ public struct L01PhoneLinkForm: View {
     private let answer: (Answer) -> Void
     @StateObject private var session = L01PhoneLinkForm.frameSession()
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSheetDepth) private var depth
 
     public enum Answer: Sendable { case join, pay, contact, cancel }
 
     public init(
-        phone: Binding<String>, code: Binding<String>, sending: Bool, linking: Bool, sent: Bool, locked: Bool,
+        phone: Binding<String>, code: Binding<String>, sending: Bool, linking: Bool, sent: Bool, unconfirmed: Bool = false, locked: Bool,
         error: String?, cooldown: Int, inSheet: Bool, ask: L01PhoneLinkAsk?,
         send: @escaping () -> Void, submit: @escaping () -> Void, answer: @escaping (Answer) -> Void
     ) {
@@ -101,6 +104,7 @@ public struct L01PhoneLinkForm: View {
         self.sending = sending
         self.linking = linking
         self.sent = sent
+        self.unconfirmed = unconfirmed
         self.locked = locked
         self.error = error
         self.cooldown = cooldown
@@ -122,9 +126,11 @@ public struct L01PhoneLinkForm: View {
         L01SignInForm(
             link: L01PhoneLinkUse(inSheet: inSheet, locked: locked, cancel: { answer(.cancel) }),
             phone: phone, code: code, sending: sending, signingIn: linking, sent: sent,
-            error: error, cooldown: cooldown, send: send, submit: submit
+            unconfirmed: unconfirmed, error: error, cooldown: cooldown, send: send, submit: submit
         )
         .environmentObject(session)
+        // The profile's sheet and the checkout's sheet: the fields take the kit's fill for a sheet.
+        .environment(\.cheinSheetDepth, max(1, depth))
         .alert(
             ask.map { L01PhoneLinkCopy.title($0).text(lang) } ?? "",
             // The answer decides when it closes, so a button can never be mistaken for a cancel.
@@ -150,6 +156,48 @@ public struct L01PhoneLinkForm: View {
             Button(L01PhoneLinkCopy.contact.text(lang)) { answer(.contact) }
         }
         Button(L01PhoneLinkCopy.cancel.text(lang), role: .cancel) { answer(.cancel) }
+    }
+}
+
+/// The ground and the buttons of the form. Sign-in: the glow and the kit's dock. Linking a phone: the flat sheet
+/// (proto `.lk`: #1C1C1E, no glow), and the buttons fade into that ground, not into the page's black.
+struct L01FormGround<Dock: View>: ViewModifier {
+    let linking: Bool
+    @ViewBuilder let dock: () -> Dock
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if linking {
+            content
+                .background { CheinPresentationSurface().ignoresSafeArea() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { pinned }
+        } else {
+            content
+                .background { CheinFlowGlow() }
+                .cheinFormDock(dock)
+        }
+    }
+
+    /// At the accessibility sizes the buttons follow the last field in the page (`L01PhoneLinkButtons`).
+    @ViewBuilder private var pinned: some View {
+        if !typeSize.isAccessibilitySize {
+            VStack(spacing: CheinFormMetrics.buttonGap) { dock() }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinFormMetrics.dockTop)
+                .padding(.bottom, CheinFormMetrics.dockBottom)
+                .cheinBottomFade(overlapping: CheinFormMetrics.dockTop, ground: CheinColor.surface)
+        }
+    }
+}
+
+/// The link form's buttons inside the page, at the accessibility sizes.
+struct L01PhoneLinkButtons<Dock: View>: View {
+    @ViewBuilder let dock: () -> Dock
+
+    var body: some View {
+        VStack(spacing: CheinFormMetrics.buttonGap) { dock() }
+            .frame(maxWidth: .infinity)
+            .padding(.top, CheinFormMetrics.dockTop)
     }
 }
 

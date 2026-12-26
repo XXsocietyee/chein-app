@@ -28,7 +28,6 @@ struct L02HomeFeed: View {
     @State private var citySheet = false
     @State private var splashStart = Date()
     @State private var promoIn = false
-    @State private var locateIn = false
     @State private var locating = false
     @State private var retrying = false
     @State private var pullTicks = 0
@@ -195,8 +194,12 @@ struct L02HomeFeed: View {
         if isLive {
             if live == "normal" { mode = "refreshing" }
             await loadLive()
-            session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
-            settleTicks += 1
+            // u3-allin-1226: 已刷新 and the success tap only when every read answered; a failed read shows its own
+            // error box or section retry row instead of a toast that says it worked.
+            if liveFailed.isEmpty && mode != "error" {
+                session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
+                settleTicks += 1
+            }
             return
         }
         session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
@@ -392,58 +395,11 @@ struct L02HomeFeed: View {
         .accessibilityLabel(Text(CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol").text(lang)))
     }
     private var locate: some View {
-        VStack {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-                Text(CheinCopy(zh: "首页城市定位", en: "Home city location").text(lang))
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Text(CheinCopy(zh: "用一次当前位置确定首页城市，位置只在本机匹配，不会上传，也不用于附近排序。", en: "Uses your current location once to set your home city. It is matched on this iPhone, never uploaded, and not used to sort nearby results.").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-                let actions = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
-                    : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap * 0.6))
-                actions {
-                    L02HFBusyPill(
-                        title: CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang),
-                        ink: CheinColor.textPrimary,
-                        fill: CheinColor.secondaryFill,
-                        wide: true,
-                        text: .footnote,
-                        inset: CheinRadius.s
-                    ) {
-                        guard !locating else { return }
-                        withAnimation(CheinMotion.push) { mode = "normal" }
-                        session.say(CheinCopy(zh: "已使用默认城市：\(session.city.zh)", en: "Using default city: \(session.city.en)"), lang)
-                    }
-                    L02HFBusyPill(
-                        title: CheinCopy(zh: "同意定位", en: "Allow location").text(lang),
-                        wide: true,
-                        busy: locating,
-                        inset: CheinRadius.s
-                    ) { allowLocation() }
-                }
-                .padding(.top, CheinRadius.xs * 0.75)
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .overlay {
-                CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinColor.secondaryFill, lineWidth: 1)
-            }
-            .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
-            .offset(y: locateIn ? 0 : CheinSpace.side + 2)
-            .opacity(locateIn ? 1 : 0)
-            .onAppear {
-                locateIn = false
-                withAnimation(CheinMotion.pop) { locateIn = true }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinHit.minimum)
-            Spacer()
-        }
+        L02HomeCityConsentCard(busy: locating, onDecline: {
+            guard !locating else { return }
+            withAnimation(CheinMotion.push) { mode = "normal" }
+            session.say(CheinCopy(zh: "已使用默认城市：\(session.city.zh)", en: "Using default city: \(session.city.en)"), lang)
+        }, onAgree: { allowLocation() })
     }
 
     /// `data-busy` (900 ms, success haptic) → state normal, then `data-hs-after` toast at 950 ms.
@@ -503,6 +459,13 @@ struct L02HomeFeed: View {
                     actionTitle: L02Copy.retry.text(lang),
                     busy: retrying
                 ) { retry() }
+            } else if live == "empty" && isLive {
+                // u3-allin-1226: the live feed is read without a city (`l02HomeSection` / `l02FeedPage` take none), so
+                // neither the city nor 切换城市, which only said 已切换 and showed the same page (topic-list does the same).
+                G1CUnavailable(
+                    symbol: L02HFSymbol.route,
+                    title: CheinCopy(zh: "还没有主题", en: "No themes yet").text(lang)
+                )
             } else if live == "empty" {
                 G1CUnavailable(
                     symbol: L02HFSymbol.route,
@@ -513,7 +476,7 @@ struct L02HomeFeed: View {
                 recoSection
                 nearSection
                 if !loading {
-                    seasonSection
+                    if !isLive || L02HFSeason.showing(Date()) { seasonSection }
                     makeSection
                 }
                 feedSection
@@ -562,11 +525,11 @@ struct L02HomeFeed: View {
                         busy: retrying
                     ) { retry() }
                 } else {
+                    // Live only: the rail is read without a city, so no 切换城市 (it would change nothing).
                     G1CUnavailable(
                         symbol: L02HFSymbol.route,
-                        title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No featured themes in this city yet").text(lang),
-                        actionTitle: L02Copy.switchCity.text(lang)
-                    ) { citySheet = true }
+                        title: CheinCopy(zh: "还没有推荐主题", en: "No featured themes yet").text(lang)
+                    )
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -646,11 +609,11 @@ struct L02HomeFeed: View {
                         busy: retrying
                     ) { retry() }
                 } else {
+                    // Live only: the rail is read without a city, so no 切换城市 (it would change nothing).
                     G1CUnavailable(
                         symbol: "mappin.and.ellipse",
-                        title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
-                        actionTitle: L02Copy.switchCity.text(lang)
-                    ) { citySheet = true }
+                        title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang)
+                    )
                 }
             } else {
                 CheinSealList(nearRows)
@@ -786,7 +749,7 @@ struct L02HomeFeed: View {
     }
 
     private var makeRows: [CheinSealRowModel] {
-        var rows = [
+        var rows: [CheinSealRowModel] = [
             CheinSealRowModel(
                 id: "make.publish",
                 lead: .icon("doc.badge.plus", tint: CheinSealTone.seal),
@@ -795,14 +758,18 @@ struct L02HomeFeed: View {
             ) {
                 // `{ tab: 'publish' }`: the 发布 tab's root page is the template library (proto P.roots).
                 if let rootTab { rootTab("template", nil, nil) } else { session.open(CheinLink.to("template")) }
-            },
-            CheinSealRowModel(
+            }
+        ]
+        // u3-allin2-1226: live, 创建俱乐部 follows the club-hosting gate of Settings and the Clubs ＋ menu; samples keep it.
+        let clubOpen: Bool = L02Live.data?.l02ClubHostingOpen ?? true
+        if clubOpen {
+            rows.append(CheinSealRowModel(
                 id: "make.club",
                 lead: .icon("person.2.fill", tint: CheinSealTone.tileJade),
                 title: CheinCopy(zh: "创建俱乐部", en: "Start a club").text(lang),
                 subtitle: AnyView(Text(CheinCopy(zh: "带同好走城市", en: "Walk the city with your people").text(lang)))
-            ) { session.open(CheinLink.to("club-apply")) }
-        ]
+            ) { session.open(CheinLink.to("club-apply")) })
+        }
         if merchantAccess == .preview {
             rows.append(CheinSealRowModel(
                 id: "make.merchant",
@@ -1024,6 +991,19 @@ fileprivate enum L02HFCopy {
     static let xmasDates = CheinCopy(zh: "12月20日 – 12月26日", en: "Dec 20 – Dec 26")
 }
 
+/// u3-allin2-1226: 季节限定 has no server source. The mini-program ends its own Christmas screen on a fixed day
+/// (utils/index/home-xmas.js `isXmasOn`, local day); here the card prints 12月20日 – 12月26日, so live it is drawn
+/// through 2026-12-26 on the phone's calendar and never after, so it never advertises a finished event.
+enum L02HFSeason {
+    static let lastDay = DateComponents(year: 2026, month: 12, day: 26)
+
+    static func showing(_ now: Date, calendar: Calendar = .current) -> Bool {
+        guard let last: Date = calendar.date(from: lastDay),
+              let end: Date = calendar.date(byAdding: .day, value: 1, to: last) else { return false }
+        return now < end
+    }
+}
+
 fileprivate enum L02HFSymbol {
     /// The prototype's `route` glyph.
     static let route = "point.topleft.down.curvedto.point.bottomright.up"
@@ -1069,6 +1049,68 @@ fileprivate enum L02HFMetric {
     /// `.a1-tcard` stamp: 228 × 270.
     static let stampWidth: CGFloat = 228
     static let stampHeight: CGFloat = 270
+}
+
+/// The home-city location consent card (首页城市定位 · 暂不定位 · 同意定位), drawn by home-feed and, live, by
+/// city-picker before 当前定位 (all-in 6 reasons) in the same look.
+struct L02HomeCityConsentCard: View {
+    var busy: Bool
+    let onDecline: () -> Void
+    let onAgree: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var shown = false
+
+    var body: some View {
+        VStack {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+                Text(CheinCopy(zh: "首页城市定位", en: "Home city location").text(lang))
+                    .font(.chein(.subhead, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Text(CheinCopy(zh: "用一次当前位置确定首页城市，位置只在本机匹配，不会上传，也不用于附近排序。", en: "Uses your current location once to set your home city. It is matched on this iPhone, never uploaded, and not used to sort nearby results.").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+                let actions = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap * 0.6))
+                actions {
+                    L02HFBusyPill(
+                        title: CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang),
+                        ink: CheinColor.textPrimary,
+                        fill: CheinColor.secondaryFill,
+                        wide: true,
+                        text: .footnote,
+                        inset: CheinRadius.s
+                    ) { onDecline() }
+                    L02HFBusyPill(
+                        title: CheinCopy(zh: "同意定位", en: "Allow location").text(lang),
+                        wide: true,
+                        busy: busy,
+                        inset: CheinRadius.s
+                    ) { onAgree() }
+                }
+                .padding(.top, CheinRadius.xs * 0.75)
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.secondaryFill, lineWidth: 1)
+            }
+            .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
+            .offset(y: shown ? 0 : CheinSpace.side + 2)
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                shown = false
+                withAnimation(CheinMotion.pop) { shown = true }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinHit.minimum)
+            Spacer()
+        }
+    }
 }
 
 // MARK: - pieces

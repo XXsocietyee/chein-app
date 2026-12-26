@@ -117,11 +117,12 @@ import XCTest
         source.readbackPictures = "Still present"; await model.save(try XCTUnwrap(model.confirmation)); XCTAssertTrue(model.coordinator.isLocked)
         source.readbackPictures = nil; await model.requestReload(); XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(source.saves, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownClearRemainsLockedEvenWithEmptyReadbackAndNeverRepeatsPost() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmCasePictureRemoval(try open(model), remove: true)); await model.prepare()
         source.unknown = true; await model.save(try XCTUnwrap(model.confirmation)); source.fields["casePics"] = ""; await model.requestReload()
-        XCTAssertTrue(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.readbackUnconfirmed")
-        model.beginTextEdit(.casePictures); XCTAssertNil(model.textEdit); XCTAssertEqual(source.saves, 1)
+        XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
+        model.beginTextEdit(.casePictures); XCTAssertNotNil(model.textEdit); XCTAssertEqual(source.saves, 1)
     }
     func testRejectedWriteAndFailedRefreshKeepRemovalProposal() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmCasePictureRemoval(try open(model), remove: true)); await model.prepare()

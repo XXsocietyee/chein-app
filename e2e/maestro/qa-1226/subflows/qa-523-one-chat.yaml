@@ -1,0 +1,60 @@
+appId: invalid.example.questify.ios
+---
+# One chat of QA-523. Env from the caller:
+#   CHAT       short name for the pictures (room, club, team, game)
+#   CHAT_PAGE  the page with its params, e.g. channel-chat?conversation=123&kind=group
+#   OK_TEXT    a plain message the text check accepts (made unique per chat by the caller)
+#   REFUSED_TEXT  from the main flow
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "${CHAT_PAGE}"
+- runFlow: ./consent-if-shown.yaml
+# The composer: 发消息… or 发消息到 #<channel> (ChatView.swift:1591,1626). No identifier in L06 chat.
+- extendedWaitUntil:
+    visible: "发消息.*"
+    timeout: 30000
+- takeScreenshot: qa523-${CHAT}-01-open
+- tapOn: "发消息.*"
+- inputText: ${REFUSED_TEXT}
+# >>> WRITE: the refused message goes to the server <<<
+- tapOn: "^发送$"
+# CHECK 1: the refused message is marked as not sent (red mark / line 发送失败，点此重试).
+- extendedWaitUntil:
+    visible: "发送失败，点此重试"
+    timeout: 30000
+- assertNotVisible: "上一条消息还没有发出"
+- takeScreenshot: qa523-${CHAT}-02-refused-marked
+- tapOn: "发消息.*"
+- inputText: ${OK_TEXT}
+# >>> WRITE: the next message <<<
+- tapOn: "^发送$"
+# CHECK 2: the next message is sent: it shows, no 还没有发出 toast, and only ONE not-sent mark (the refused one).
+- extendedWaitUntil:
+    visible: ${OK_TEXT}
+    timeout: 30000
+- assertNotVisible: "上一条消息还没有发出"
+- extendedWaitUntil:
+    notVisible: "发送中"
+    timeout: 30000
+- assertNotVisible:
+    text: "发送失败，点此重试"
+    index: 1
+- takeScreenshot: qa523-${CHAT}-03-next-sent
+# CHECK 3: the refused message's menu names the reason (or 这条消息没有发送成功); 删除 takes it off this screen
+# only (a failed row never reached the chat).
+- tapOn: "发送失败，点此重试"
+- extendedWaitUntil:
+    visible: "删除"
+    timeout: 10000
+- takeScreenshot: qa523-${CHAT}-04-refused-menu
+- tapOn: "删除"
+- extendedWaitUntil:
+    notVisible: "发送失败，点此重试"
+    timeout: 10000
+- takeScreenshot: qa523-${CHAT}-05-refused-removed

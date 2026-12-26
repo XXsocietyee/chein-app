@@ -131,6 +131,14 @@ struct MarketPassOrderScreen: View {
         }
     }
 
+    /// Under 退款进度 when declined: the server's Chinese reason (`L12Live.reason`), else the lane's line.
+    /// Without a `rejectReason` (null or blank) the live page reads the lane's own line, never an empty one.
+    private var rejectLine: CheinCopy {
+        guard let feed else { return L12Copy.alreadyPlayed }
+        let reason: String? = feed.rejectReason
+        return L12Live.reason(reason, fallback: L12Copy.refundDeclinedLine)
+    }
+
     private var name: String { feed?.name ?? L12Copy.memberName.text(lang) }
     private var sub: String { feed?.sub ?? L12Copy.monthLine.text(lang) }
     private var amount: String { feed?.amount ?? L12Data.priceMonth }
@@ -210,7 +218,7 @@ struct MarketPassOrderScreen: View {
                 }
             }
             if live == "refund-rejected" {
-                Text((feed?.rejectReason.map(L12Live.copy) ?? (feed == nil ? L12Copy.alreadyPlayed : nil))?.text(lang) ?? "")
+                Text(rejectLine.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
                     .padding(.horizontal, L12Paper.side + 4)
@@ -344,6 +352,8 @@ struct MarketPassOrderScreen: View {
     }
 
     private func continuePay() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         busy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
@@ -351,9 +361,12 @@ struct MarketPassOrderScreen: View {
             settled += 1
             session.open(CheinLink.to("pass-reveal"), state: "active")
         }
+        #endif
     }
 
     private func submitRefund() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             reasonError = true
             warnTick += 1
@@ -366,6 +379,7 @@ struct MarketPassOrderScreen: View {
             live = "refunding"
             session.report(L12Copy.refundSent, lang: lang, haptic: .success)
         }
+        #endif
     }
 
     private func retryLoad() {

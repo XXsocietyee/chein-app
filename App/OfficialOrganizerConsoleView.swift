@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import L11Checkout
 
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
 /// Not a top-level page: it is pushed from the official event detail and from 我发布的 rows. Permission
@@ -8,7 +9,7 @@ import UIKit
 @MainActor final class OfficialOrganizerConsoleModel: ObservableObject {
     enum Phase: Equatable { case loading, signedOut, denied(String?), error, ready }
     struct Intent: Codable, Equatable { var requestId: String; var action: String; var fields: [String: String] }
-    enum Outcome: Equatable { case applied(OfficialOrganizerAction, String), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
+    enum Outcome: Equatable { case applied(OfficialOrganizerAction, String), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction), notSent }
 
     let eventID: Int
     private let access: any OfficialOrganizerAccess
@@ -155,7 +156,33 @@ import UIKit
         busy = true; defer { busy = false }
         recoveryRequestID = intent.requestId
         let command = OfficialOrganizerCommand(eventID: eventID, action: action, requestId: intent.requestId, fields: intent.fields)
-        let receipt = try? await access.command(command, mode: mode)
+        let receipt: OfficialOrganizerReceipt?
+        do {
+            let answer = try await access.command(command, mode: mode)
+            if mode == .submit, !freshSubmit, let answer, answer.state == .rejected {
+                // A refused repeat says nothing about the earlier send, which may have run: its own state decides.
+                let earlier = try await access.command(command, mode: .query)
+                receipt = earlier?.state == .rejected ? answer : earlier
+            } else {
+                receipt = answer
+            }
+        } catch let failure as OfficialOrganizerFailure where Self.provesNotSent(failure) {
+            // `OfficialOrganizerHTTPAccess.command` throws these before a request exists: nothing went out, so this
+            // attempt is not "unknown". A first submit leaves no open request behind; an earlier send stays open.
+            unconfirmedMessage = nil
+            if freshSubmit {
+                saveIntent(nil)
+                recoveryRequestID = nil
+                if failure != .unauthorized { outcome = .notSent }
+            }
+            if failure == .unauthorized {
+                state = nil
+                phase = .signedOut
+            }
+            return
+        } catch {
+            receipt = nil
+        }
         guard let receipt else {
             unconfirmedMessage = "unknown"   // outcome unknown: keep the intent, never claim success or rollback
             return
@@ -172,6 +199,15 @@ import UIKit
         case .cancelled: outcome = .cancelled; saveIntent(nil)
         }
     }
+    /// The failures `OfficialOrganizerHTTPAccess.command` raises before it sends (disabled, no valid token, bad id).
+    /// `.network` and anything else may come after the request left: those stay unknown.
+    nonisolated static func provesNotSent(_ failure: OfficialOrganizerFailure) -> Bool {
+        switch failure {
+        case .disabled, .invalid, .unauthorized: return true
+        case .network: return false
+        }
+    }
+
     private func clearForm(_ action: OfficialOrganizerAction) {
         switch action {
         case .pause: for f in OfficialOrganizerRules.pauseFields { pause[f] = OfficialOrganizerPauseEntry() }
@@ -404,7 +440,7 @@ struct OfficialOrganizerConsoleView: View {
                     .foregroundStyle(CYColor.warningText)
                     .fixedSize(horizontal: false, vertical: true)
             case .rejected(let message):
-                Label(message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message),
+                Label(rejectedLine(message),
                       systemImage: "xmark.octagon.fill")
                     .cyText(.body, weight: .medium)
                     .foregroundStyle(CYColor.dangerText)
@@ -413,6 +449,11 @@ struct OfficialOrganizerConsoleView: View {
                 Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
                     .cyText(.body, weight: .medium)
                     .foregroundStyle(CYDS.Tone.text)
+            case .notSent:
+                Label(locale.pick("未发送，请重试", "Not sent. Try again."), systemImage: "exclamationmark.triangle.fill")
+                    .cyText(.body, weight: .medium)
+                    .foregroundStyle(CYColor.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let id = model.recoveryRequestID { requestIDRow(id, showsIdentifier: true) }
             Button { model.acknowledgeRecovery() } label: {
@@ -423,6 +464,15 @@ struct OfficialOrganizerConsoleView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("official.organizer.result")
+    }
+
+    /// A refusal now also carries the server's own `msg`: shown only as `L11ServerSentence` allows (a short Chinese
+    /// sentence on the Chinese page, or one the app translates); else the page's own line.
+    private func rejectedLine(_ message: String) -> String {
+        let own: String = appLocalized("activityR3.official.organizer.result.rejected", locale: locale)
+        guard let sentence = L11ServerSentence.usable(message) else { return own }
+        let shown: String = c.tr(sentence)
+        return c.isChinese || shown != sentence ? shown : own
     }
 
     private var recoverySection: some View {
