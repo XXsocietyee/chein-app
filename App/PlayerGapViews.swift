@@ -368,17 +368,149 @@ struct TeamInviteQRSection: View {
     }
 }
 
+private struct TeamTrailHeldByPageKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The page itself holds the team trail and shows it in its own place, so a section on that page neither draws nor
+    /// runs a second one.
+    var teamTrailHeldByPage: Bool {
+        get { self[TeamTrailHeldByPageKey.self] }
+        set { self[TeamTrailHeldByPageKey.self] = newValue }
+    }
+}
+
 /// Round 9 m2 #2, narrowed: teammates only (never other teams on the activity). Consent first; polling only
 /// while the player shares, the app is foreground, and location is already granted. Each sync uploads at most
 /// one coarse 500 m area, and only while a teammate also shares.
+///
+/// As a section of its own it also holds its trail (`TeamTrailHost`), so leaving the screen ends it. A page that holds the
+/// trail itself sets `teamTrailHeldByPage` and shows `TeamTrailRows` where it wants.
 struct TeamTrailSection: View {
     @Environment(\.playerGapService) private var service
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.teamTrailHeldByPage) private var heldByPage
     let activityID: Int
     /// Count of done nodes on the run (`team-trail.js` `done()`).
     var done: () -> Int = { 0 }
-    @State private var model: TeamTrailModel?
-    @State private var recorder = TeamTrailForegroundRecorder()
+    @State private var host = TeamTrailHost()
+
+    var body: some View {
+        if !heldByPage {
+            TeamTrailRows(host: host)
+                .task(id: activityID) { await host.run(service: service, activityID: activityID, done: done) }
+                .modifier(TeamTrailHosting(host: host))
+                .onDisappear { host.end() }
+        }
+    }
+}
+
+/// What `TeamTrailHost` samples with. The app's is `TeamTrailForegroundRecorder`.
+@MainActor protocol TeamTrailRecording: AnyObject {
+    var points: [TeamTrailPoint] { get }
+    func start()
+    func stop()
+}
+
+extension TeamTrailForegroundRecorder: TeamTrailRecording {}
+
+/// One visit's team trail: its read, its recorder, the sync loop and the end of sharing. Whoever holds the visit owns it
+/// (the live play page, or the section that stands alone); the rows only show it, so a row or a sheet that goes away
+/// changes nothing here.
+@MainActor @Observable final class TeamTrailHost {
+    private(set) var model: TeamTrailModel?
+    /// O5: the player left the team; nothing more is uploaded from this visit.
+    private(set) var left = false
+    /// The consent sheet opened by itself on this visit (see `TeamTrailRows`).
+    @ObservationIgnored var consentAsked = false
+    private var sceneActive = false
+    @ObservationIgnored private let recorder: any TeamTrailRecording
+    @ObservationIgnored private let access: () -> LocationAccess
+    @ObservationIgnored private var visit: Task<Void, Never>?
+
+    init(recorder: (any TeamTrailRecording)? = nil, access: (() -> LocationAccess)? = nil) {
+        self.recorder = recorder ?? TeamTrailForegroundRecorder()
+        self.access = access ?? { TeamTrailForegroundRecorder.access }
+    }
+
+    /// L01-039: never upload for a player who has not decided, even when the server's default says share.
+    var recording: Bool { sceneActive && !left && model?.canRun == true && model?.needsConsent == false }
+
+    /// A page's visit: runs until `end()`, whatever is on the screen meanwhile. One visit, one run.
+    func start(service: PlayerGapService?, activityID: Int, done: @escaping () -> Int) {
+        guard visit == nil else { return }
+        visit = Task { [weak self] in await self?.run(service: service, activityID: activityID, done: done) }
+    }
+
+    /// Reads the trail, then syncs until the task that runs it is cancelled.
+    func run(service: PlayerGapService?, activityID: Int, done: @escaping () -> Int) async {
+        guard !Task.isCancelled else { return }
+        guard activityID > 0, let service else { model = nil; return }
+        let trail = TeamTrailModel(service: service, activityID: activityID, access: access)
+        model = trail
+        await trail.load()
+        var wait = TeamTrailModel.interval
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(wait))
+            // O9: no isAuthorized guard here — a revoked permission or an expiry must reach `tick`, which ends
+            // sharing and revokes on the server; `wantsTick` also keeps a pending revoke retrying.
+            // O5: nothing more after leaving the team (leaving calls `finish()`).
+            // A revoke still owed (for example after the time ran out and the row asks again) keeps retrying.
+            guard !Task.isCancelled, !left, sceneActive,
+                  trail.session.revokePending || (trail.wantsTick && !trail.needsConsent) else { continue }
+            let ok = await trail.tick(points: recorder.points, done: done())
+            // Also without a view on screen to see the change: sampling ends with the sharing it was for.
+            if !recording { recorder.stop() }
+            wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
+        }
+    }
+
+    /// Sampling follows `recording`.
+    func follow() { if recording { recorder.start() } else { recorder.stop() } }
+
+    /// The model dropped what it held; the sampler drops its points with it.
+    func purge() { recorder.stop() }
+
+    func scene(active: Bool) {
+        sceneActive = active
+        // Back from Settings with location turned off: stop sharing now, not on the next 12 s tick.
+        guard active, let model, model.canRun, !access().isGranted else { return }
+        recorder.stop()
+        Task { await model.stopSharing(.permissionRevoked) }
+    }
+
+    func teamLeft() {
+        guard !left else { return }
+        left = true
+        finish()
+    }
+
+    /// The visit is over: the page of the run has gone, or the section that stood alone.
+    func end() {
+        visit?.cancel()
+        finish()
+    }
+
+    private func finish() {
+        recorder.stop()
+        if let model { Task { await model.finish() } }
+    }
+}
+
+/// What a `TeamTrailHost` hears from the app, on the view that holds it: never on a row of a page-held trail.
+struct TeamTrailHosting: ViewModifier {
+    let host: TeamTrailHost
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase, initial: true) { _, phase in host.scene(active: phase == .active) }
+            .onChange(of: host.recording, initial: true) { _, _ in host.follow() }
+            .onChange(of: host.model?.purgeGeneration ?? 0) { _, _ in host.purge() }
+            .onReceive(NotificationCenter.default.publisher(for: .cheinTeamLeft)) { _ in host.teamLeft() }
+    }
+}
+
+/// The trail as the player sees it: the consent question, the indicator, the teammates and the share buttons.
+struct TeamTrailRows: View {
+    let host: TeamTrailHost
     /// PLAY-r8-1 (MP AUDIT-1122 L01-039): the share switch starts off; only the player's own choice turns it on.
     @State private var share = false
     /// Native r2 city run map: mirrors this section's last team read onto the map (no extra request).
@@ -387,15 +519,11 @@ struct TeamTrailSection: View {
     /// mp-journey r3: the consent sheet (`teamConsent`), opened by itself at most once per entry and only before the
     /// player has decided; later (time ran out) only the row asks.
     @State private var consentShown = false
-    @State private var consentAsked = false
     /// G8 tools_popups #25 (MP index.js:5875-5889): closing the sheet without 开始 decides nothing, so it asks again.
     @State private var consentDecided = false
-    /// L01-039: never upload for a player who has not decided, even when the server's default says share.
-    private var recording: Bool { scenePhase == .active && !left && model?.canRun == true && model?.needsConsent == false }
-    /// O5: the player left the team; nothing more is uploaded from this section.
-    @State private var left = false
 
     var body: some View {
+        let model = host.model
         Group {
             if let model, model.state.available {
                 VStack(alignment: .leading, spacing: 8) {
@@ -436,60 +564,24 @@ struct TeamTrailSection: View {
                 }
             }
         }
-        .task(id: activityID) {
-            guard activityID > 0, let service = service else { model = nil; return }
-            let trail = TeamTrailModel(service: service, activityID: activityID, access: { TeamTrailForegroundRecorder.access })
-            model = trail
-            await trail.load()
-            var wait = TeamTrailModel.interval
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(wait))
-                // O9: no isAuthorized guard here — a revoked permission or an expiry must reach `tick`, which ends
-                // sharing and revokes on the server; `wantsTick` also keeps a pending revoke retrying.
-                // O5: nothing more after leaving the team (leaving calls `finish()`).
-                // A revoke still owed (for example after the time ran out and the row asks again) keeps retrying.
-                guard !Task.isCancelled, !left, scenePhase == .active,
-                      trail.session.revokePending || (trail.wantsTick && !trail.needsConsent) else { continue }
-                let ok = await trail.tick(points: recorder.points, done: done())
-                wait = ok ? TeamTrailModel.interval : min(wait * 2, TeamTrailModel.maxInterval)
-            }
-        }
         .onChange(of: model?.needsConsent == true, initial: true) { _, needs in
             // Mid-run (the player already chose on this entry) the row asks; the sheet never opens by itself.
-            guard needs, !consentAsked, model?.decidedThisEntry != true else { return }
-            consentAsked = true
+            guard needs, !host.consentAsked, model?.decidedThisEntry != true else { return }
+            host.consentAsked = true
             consentShown = true
         }
         .onAppear {
             // Back on the page with the choice still open: ask again (MP resets `_teamConsentAsked` on close).
-            if !consentAsked, model?.needsConsent == true, model?.decidedThisEntry != true { consentAsked = true; consentShown = true }
+            if !host.consentAsked, model?.needsConsent == true, model?.decidedThisEntry != true { host.consentAsked = true; consentShown = true }
         }
         .sheet(isPresented: $consentShown, onDismiss: {
-            if !consentDecided { consentAsked = false }
+            if !consentDecided { host.consentAsked = false }
             consentDecided = false
             share = false // the switch starts off every time the sheet opens
         }) {
             if let model { consentSheet(model) }
         }
-        .onChange(of: recording, initial: true) { _, on in if on { recorder.start() } else { recorder.stop() } }
-        .onChange(of: model?.purgeGeneration ?? 0) { _, _ in recorder.stop() }
-        .onChange(of: scenePhase) { _, phase in
-            // Back from Settings with location turned off: stop sharing now, not on the next 12 s tick.
-            guard phase == .active, let model, model.canRun, !TeamTrailForegroundRecorder.isAuthorized else { return }
-            recorder.stop()
-            Task { await model.stopSharing(.permissionRevoked) }
-        }
         .onChange(of: model?.state.share == true ? (model?.teams ?? []) : [], initial: true) { _, teams in teamsSink?(teams) }
-        .onDisappear {
-            recorder.stop()
-            if let model { Task { await model.finish() } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .cheinTeamLeft)) { _ in
-            guard !left else { return }
-            left = true
-            recorder.stop()
-            if let model { Task { await model.finish() } }
-        }
     }
 
     /// The teammate's avatar initial: the first character of the nickname (the row has no avatar image).

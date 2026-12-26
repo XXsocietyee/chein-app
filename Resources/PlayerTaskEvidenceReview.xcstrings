@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this evidence"
+            "value": "Review your evidence"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认本次证据"
+            "value": "确认凭证"
           }
         }
       }
@@ -24,13 +24,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The photo chosen for this review"
+            "value": "Selected photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次确认选定的照片"
+            "value": "所选照片"
           }
         }
       }
@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this photo once"
+            "value": "Upload photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此照片一次"
+            "value": "上传照片"
           }
         }
       }
@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit this evidence once"
+            "value": "Submit evidence"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交此证据一次"
+            "value": "提交凭证"
           }
         }
       }
@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This uploads only the photo shown here. Uploading does not complete or submit the task."
+            "value": "You still need to submit the task after uploading"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅上传此处显示的照片。上传本身不会完成或提交任务。"
+            "value": "上传后还需提交任务"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit only the evidence shown here. The response and fresh task record determine its status."
+            "value": "The result is checked after you submit"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅提交此处显示的证据。状态以响应及最新任务记录为准。"
+            "value": "提交后核验结果"
           }
         }
       }

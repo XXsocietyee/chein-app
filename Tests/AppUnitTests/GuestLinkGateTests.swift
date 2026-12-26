@@ -30,13 +30,14 @@ import CheinRoute
         XCTAssertTrue(NativeSessionLinkPage.clubDetailUnsupportedKeys.isSuperset(of: ["tab", "postId"]))
     }
 
-    func testClubScanLinksKeepTheReviewedPage() throws {
-        // club-links-1224: `owner=1` opens the native page now (`testClubOwnerLinksOpenTheNativePages`); 扫码核销 stays.
-        for raw in ["chein://mp/pages/club/detail/index?id=7006&scan=1", "chein://mp/pages/club/detail/index?id=7006&scope=club",
-                    "chein://mp/pages/club/detail/index"] {
-            if let link = MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: raw))) {
-                XCTAssertNil(NativeSessionLinkPage.request(link), raw)
-            }
+    /// QA-524: 扫码核销 links open the native club page too; the old one's scanner never started.
+    func testClubScanLinksOpenTheNativePage() throws {
+        let scan = try XCTUnwrap(clubRequest("chein://mp/pages/club/detail/index?id=7006&scan=1"))
+        XCTAssertEqual(scan.page, "club-detail")
+        XCTAssertEqual(scan.params, ["id": "7006"])
+        for raw in ["chein://mp/pages/club/detail/index?id=7006&scope=club", "chein://mp/pages/club/detail/index"] {
+            guard let link = MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: raw))) else { continue }
+            XCTAssertEqual(NativeSessionLinkPage.request(link)?.page, raw.contains("id=") ? "club-detail" : nil, raw)
         }
     }
 

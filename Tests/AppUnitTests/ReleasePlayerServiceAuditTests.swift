@@ -91,8 +91,8 @@ import XCTest
         // City board is on for a China player only when QuestifyCityGameRegion is set (Debug gaps-a-test).
         // Release leaves the region empty, so the same row stays off by design there.
         let cityBoardOn = ReviewedProductionGateLeases.cityGameRegion != nil
-        XCTAssertEqual(on, 53 + (cityBoardOn ? 1 : 0))
-        XCTAssertEqual(designed, 27 - (cityBoardOn ? 1 : 0))
+        XCTAssertEqual(on, 54 + (cityBoardOn ? 1 : 0))
+        XCTAssertEqual(designed, 26 - (cityBoardOn ? 1 : 0))
         XCTAssertEqual(fixed, 11)
     }
 
@@ -279,7 +279,9 @@ import XCTest
         XCTAssertNil(runtime.signupDocument)
         XCTAssertNil(runtime.nativePlatform)
         XCTAssertNil(runtime.walkingNavigation)
-        XCTAssertNil(runtime.journeyNarrativeImageReader)
+        // Decision on #1372: story pictures load. The mini-program shows them, and a page that always says
+        // 插图暂不可用 is not finished.
+        XCTAssertEqual(runtime.journeyNarrativeImageReader?.enabled, true)
         XCTAssertFalse(runtime.configuration?.journeyReads ?? true)
         XCTAssertFalse(runtime.configuration?.nearbyLocation ?? true)
         XCTAssertNil(root.projectTopicImageUploadApproval(context))
@@ -287,6 +289,41 @@ import XCTest
         XCTAssertNil(root.bundleApprovals.read(context))
         XCTAssertNil(root.makeSession().personalLocationShareScope)
         XCTAssertFalse(try PlayerLaunch.merchantCenterEnabled && merchantCenterIsOnInReleaseSource())
+    }
+
+    /// #1372: the released reader takes the play picture hosts only. Every address below is refused before any request.
+    func testStoryPictureReaderRefusesEveryOtherHost() async throws {
+        let (_, root) = try releaseRoot()
+        let context = try playerContext(root, market: .china)
+        let runtime = root.sessionDependencies(context)
+        let reader = try XCTUnwrap(runtime.journeyNarrativeImageReader)
+        let host = try XCTUnwrap(runtime.configuration?.artworkHosts.first)
+        XCTAssertTrue(reader.enabled)
+        for address in ["https://pictures.example.test/a.jpg", "https://\(host).example.test/a.jpg",
+                        "http://\(host)/a.jpg", "https://\(host):8443/a.jpg", "https://user@\(host)/a.jpg"] {
+            let url = try XCTUnwrap(URL(string: address))
+            do {
+                _ = try await reader.image(url: url)
+                XCTFail("accepted \(address)")
+            } catch {
+                XCTAssertEqual(error as? RetainedImageFailure, .disabled, address)
+            }
+        }
+    }
+
+    /// The hosts the reader is built from are exactly the play picture hosts, and an approved address passes the check.
+    func testStoryPictureReaderIsBuiltFromThePlayPictureHosts() throws {
+        let (_, root) = try releaseRoot()
+        let context = try playerContext(root, market: .china)
+        let hosts = try XCTUnwrap(root.sessionDependencies(context).configuration?.artworkHosts)
+        XCTAssertEqual(hosts, ReviewedProductionGateLeases.playArtworkHosts(apiBase: context.baseURL))
+        let origins = Set(hosts.map { "https://" + $0 })
+        for host in hosts {
+            let url = try XCTUnwrap(URL(string: "https://\(host)/a.jpg"))
+            XCTAssertTrue(RetainedImageOrigin.accepts(url, origins: origins))
+        }
+        let text = try source("App/ReviewedPlayerWriteLeases.swift")
+        XCTAssertTrue(text.contains("guard let hosts = playConfiguration(context)?.artworkHosts, !hosts.isEmpty else { return nil }"))
     }
 
     func testMerchantCenterStaysFalseOutsideDebug() throws {
@@ -428,7 +465,8 @@ import XCTest
             Row(service: "Account deletion source", kind: off) { $0.reviewed?.accountDeregistrationOriginalSource != nil },
             Row(service: "Password login", kind: off) { $0.reviewed?.regional.availability(of: .usernamePassword) == .available },
             Row(service: "Journey reads", kind: off) { $0.sessionDependencies($1).configuration?.journeyReads == true },
-            Row(service: "Journey narrative images", kind: off) { $0.sessionDependencies($1).journeyNarrativeImageReader != nil },
+            // Decision on #1372: the mini-program shows these pictures. Play picture hosts only.
+            Row(service: "Journey narrative images", kind: on) { $0.sessionDependencies($1).journeyNarrativeImageReader != nil },
             Row(service: "Native platform acceptance", kind: off) { $0.sessionDependencies($1).nativePlatform != nil },
             Row(service: "Walking navigation", kind: off) { $0.sessionDependencies($1).walkingNavigation != nil },
             Row(service: "Personal location share", kind: off) { $0.makeSession().personalLocationShareScope != nil },

@@ -369,6 +369,114 @@ public protocol L19GamesData: AnyObject {
     func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
     /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
+    /// The end of a run (`App/PlayLiveFinish.swift`). True when the post editor can publish for this account.
+    var l19CanPost: Bool { get }
+    /// The run's ending and what is kept of it. `.empty`: this play has none; `.failed`: retryable.
+    func l19FinishEnding(scope: L19PlayScope) async -> CheinLoad<L19FinishEnding>
+    /// The app's own page for one part of the ending; nil when it cannot open now. `toSquare`: the ending letter's 去广场.
+    func l19FinishPage(scope: L19PlayScope, part: L19FinishPart, toSquare: @escaping @MainActor () -> Void) -> AnyView?
+    /// The next route after a completed run, only while its server switch is on. `.failed` is retryable.
+    func l19FinishRoute(scope: L19PlayScope) async -> CheinLoad<L19FinishRoute>
+    /// Whether the server lets this run be played again.
+    func l19ReplayOffer(scope: L19PlayScope) async -> L19ReplayOffer
+    /// The existing replay request. `.started` only after the server's read names the new run.
+    func l19Replay(scope: L19PlayScope) async -> L19ReplayOutcome
+    /// games-1226 S: the server offers its help ladder at this open stop, so the stop sheet shows 提示.
+    func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool
+    /// The app's help ladder for the stop (hints, skip, answer, and the team's pool in a team run), as a sheet's page.
+    /// `changed` runs when the server took one of them; `close` closes the sheet.
+    func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView?
+    /// What the player can do after a refused arrival at the stop (next step, replacement stop, appeal); nil without one.
+    func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView?
+    /// The app's report sheet for a problem at the stop.
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView?
+    /// The tools of this run in the order they are listed: only those the server or the run says exist. Read inside a
+    /// view's body, so an adapter that reads `@Observable` state redraws the list by itself. Empty draws no button.
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool]
+    /// A tool's own page, pushed in the tools sheet's stack; nil while the run cannot be opened.
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView?
+    /// Shows nothing. Mounted behind the play page for as long as it holds this run, for reads and sharing that belong to
+    /// the run and not to a tool's page; nil when the run needs none.
+    func l19RunHost(scope: L19PlayScope) -> AnyView?
+}
+
+/// What a finished run has to read again. Each part draws its row only when it is true.
+public struct L19FinishEnding: Sendable, Equatable {
+    /// The ending letter (`/api/play/ending`): opener and one block per stop; its page keeps it as a picture.
+    public let letter: Bool
+    /// The free exploration archive kept on the phone.
+    public let archive: Bool
+    /// The run's own ending record: badge, people, exhibits, photos.
+    public let record: Bool
+    /// The letter could not be read while another part is there.
+    public let letterFailed: Bool
+
+    public init(letter: Bool, archive: Bool, record: Bool, letterFailed: Bool = false) {
+        self.letter = letter
+        self.archive = archive
+        self.record = record
+        self.letterFailed = letterFailed
+    }
+}
+
+public enum L19FinishPart: String, Sendable, Equatable {
+    case letter, archive, record
+}
+
+/// The one route offered after a run. It opens the route's own page; it is not a sign-up.
+public struct L19FinishRoute: Sendable, Equatable {
+    public enum Target: Sendable, Equatable {
+        case topic(Int)
+        case activity(Int)
+    }
+
+    public let target: Target
+    public let title: String?
+    /// The server's one line about the route, or the place of a nearby one.
+    public let detail: String?
+    /// https only.
+    public let cover: URL?
+    /// Metres from the run's last located stop (never from the phone).
+    public let distanceMeters: Double?
+
+    public init(target: Target, title: String?, detail: String?, cover: URL?, distanceMeters: Double? = nil) {
+        self.target = target
+        self.title = title
+        self.detail = detail
+        self.cover = cover
+        self.distanceMeters = distanceMeters
+    }
+}
+
+public enum L19ReplayOffer: Sendable, Equatable {
+    /// Not allowed, or not known: no button.
+    case hidden
+    case offered
+    /// An earlier tap was sent and its result is still unknown; the next tap only checks it.
+    case unconfirmed
+}
+
+public enum L19ReplayOutcome: Sendable, Equatable {
+    case started
+    case unconfirmed
+    case failed
+}
+
+/// The ways on that the stop sheet itself has, for `l19RefusedArrival`. A nil way draws no button.
+public struct L19RefusedArrivalWays {
+    /// A new arrival with a new location reading, as 我到了.
+    public let arriveAgain: (() -> Void)?
+    public let scan: (() -> Void)?
+    public let refresh: () -> Void
+    /// Opens the replacement stop the server approved.
+    public let openStation: (Int) -> Void
+
+    public init(arriveAgain: (() -> Void)?, scan: (() -> Void)?, refresh: @escaping () -> Void, openStation: @escaping (Int) -> Void) {
+        self.arriveAgain = arriveAgain
+        self.scan = scan
+        self.refresh = refresh
+        self.openStation = openStation
+    }
 }
 
 extension L19GamesData {
@@ -380,4 +488,17 @@ extension L19GamesData {
     public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
+    public var l19CanPost: Bool { false }
+    public func l19FinishEnding(scope: L19PlayScope) async -> CheinLoad<L19FinishEnding> { .empty }
+    public func l19FinishPage(scope: L19PlayScope, part: L19FinishPart, toSquare: @escaping @MainActor () -> Void) -> AnyView? { nil }
+    public func l19FinishRoute(scope: L19PlayScope) async -> CheinLoad<L19FinishRoute> { .empty }
+    public func l19ReplayOffer(scope: L19PlayScope) async -> L19ReplayOffer { .hidden }
+    public func l19Replay(scope: L19PlayScope) async -> L19ReplayOutcome { .failed }
+    public func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool { false }
+    public func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? { nil }
+    public func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? { nil }
+    public func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? { nil }
+    public func l19Tools(scope: L19PlayScope) -> [L19LiveTool] { [] }
+    public func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { nil }
+    public func l19RunHost(scope: L19PlayScope) -> AnyView? { nil }
 }

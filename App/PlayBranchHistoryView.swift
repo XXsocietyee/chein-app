@@ -43,7 +43,7 @@ struct PlayBranchHistoryView: View {
                     }
                 }
                 #endif
-                ToolbarItem(placement: .bottomBar) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button(branchHistoryLocalized("branchHistory.close", locale: locale)) { dismiss() }
                         .accessibilityIdentifier("branchHistory.close")
                 }

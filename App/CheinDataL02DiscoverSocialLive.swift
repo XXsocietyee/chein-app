@@ -415,10 +415,16 @@ import L06Messages
                 return .open(page: request.page, params: request.params)
             }
             return landing(intent)
+        case .publicMerchant:
+            // QA-554: a shop code opens the native member page; one with only the shop's number can't be opened (the landing says so).
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
+        case .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }

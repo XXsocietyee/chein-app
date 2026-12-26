@@ -287,26 +287,40 @@ struct JourneyCheckDCTrack: View {
 }
 @MainActor struct PlayAmbientView: View {
     @Bindable var model: JourneyAmbientCoordinator
-    var locationSource: (any JourneyAmbientLocationSource)? = nil
     var body: some View {
-        Group {
-            // The companion line is the MP floating bubble (`PlayNavBubbleOverlay`), not a list row.
-            if let egg = model.eggBubble {
-                Section("journey.egg") {
-                    Text(verbatim: egg.text).accessibilityIdentifier("journey.egg.text")
-                    if model.collected.contains(egg.id) { Text("journey.egg.collected") }
-                    Button("journey.close") { model.dismissBubble() }
-                }.accessibilityIdentifier("journey.egg.bubble")
-            }
+        // The companion line is the MP floating bubble (`PlayNavBubbleOverlay`), not a list row.
+        if let egg = model.eggBubble {
+            Section("journey.egg") {
+                Text(verbatim: egg.text).accessibilityIdentifier("journey.egg.text")
+                    .onAppear { AccessibilityNotification.Announcement(egg.text).post() }
+                    // The bubble is the only thing here that runs out, so the one second timer lives as long as it does.
+                    .task(id: egg.id) {
+                        while !Task.isCancelled, model.eggBubble != nil {
+                            model.tick(now: Date())
+                            try? await Task.sleep(for: .seconds(1))
+                        }
+                    }
+                if model.collected.contains(egg.id) { Text("journey.egg.collected") }
+                Button("journey.close") { model.dismissBubble() }
+            }.accessibilityIdentifier("journey.egg.bubble")
         }
-        .task {
-            if let locationSource { await model.track(source: locationSource) }
-        }
-        .task {
-            while !Task.isCancelled {
-                model.tick(now: Date())
-                try? await Task.sleep(for: .seconds(1))
-            }
+    }
+}
+
+/// Follows the eggs of a run while its page is in front. It belongs on the page, not on `PlayAmbientView`: that view
+/// draws nothing without a bubble, and SwiftUI runs no `.task` on a view that draws nothing. `source` comes from an
+/// owner that already has the player's consent; nothing here asks for permission or starts a location manager.
+@MainActor struct PlayAmbientTracking: ViewModifier {
+    let model: JourneyAmbientCoordinator?
+    let source: (any JourneyAmbientLocationSource)?
+    /// The loaded run has at least one egg (`PlayNodesResult.eggs`).
+    let hasEggs: Bool
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.task(id: hasEggs && scenePhase == .active) {
+            guard hasEggs, scenePhase == .active, let model, let source else { return }
+            await model.track(source: source)
         }
     }
 }

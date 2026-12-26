@@ -50,9 +50,9 @@ import Testing
 }
 
 /// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a
-/// scope for the finish page's 查看成绩 and never opens a play alone; `inviteCode` never reaches play-session
-/// (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
-@Test func playSessionTakesARegistrationOnlyWithItsScopeAndNoInviteCode() {
+/// scope for the finish page's 查看成绩 and never opens a play alone. games-1226: `inviteCode` comes along only with a
+/// topic's play (`NotificationTapPage.playSessionReadsInvite` is on), never with an activity's or alone.
+@Test func playSessionTakesARegistrationAndAnInviteOnlyWithTheirScope() {
     let pushed = ["activityId": "9", "topicId": "4", "registrationId": "77", "inviteCode": "ab-12"]
     #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["activityId": "9", "registrationId": "07x"]) == ["activityId": "9"])
@@ -60,6 +60,8 @@ import Testing
     #expect(L19FinishRecordView.reportParams(["activityId": "9", "registrationId": "77", "title": "x"])
         == ["activityId": "9", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["inviteCode": "ab-12"]).isEmpty)
+    #expect(L19RootParams.filter("play-session", ["topicId": "4", "inviteCode": "ab-12"]) == ["topicId": "4", "inviteCode": "ab-12"])
+    #expect(L19RootParams.filter("theme-picker", ["topicId": "4", "inviteCode": "ab-12"]).isEmpty)
 }
 
 /// std-roam-1223: a place opened from search, the passport or a topic keeps its node id; a walk's 查看本次记录 keeps
