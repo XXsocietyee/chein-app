@@ -39,7 +39,7 @@ class PlayStory1226(unittest.TestCase):
         self.assertNotIn('playAfterSelect', self.parts)
         # The one question before the first clip stays.
         start = self.between(self.parts, 'private func startOrReview()', 'private func skip()')
-        self.assertIn('if consented {', start)
+        self.assertIn('if NR2StoryAudioConsent.given(member: PlaySoundSettings.shared.member) {', start)
         self.assertIn('review = true', start)
 
     def test_the_end_button_names_the_page_it_opens(self):
