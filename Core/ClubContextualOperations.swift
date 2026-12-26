@@ -25,6 +25,43 @@ public struct ClubOpsTimeRequest: Equatable, Encodable {
         guard normalized.count == 19, let date = f.date(from: normalized), f.string(from: date) == normalized else { return nil }; return date
     }
 }
+extension ClubOpsTimeRequest {
+    /// The mini-program's call (pages/club/topic-detail `confirmOpsTime`): POST JSON exactly `{activityId, startDate}`,
+    /// the session token in Authorization. It is sent through the caller's own transport and its gates.
+    public func urlRequest(baseURL: URL, token: String) throws -> URLRequest {
+        guard AuthRequestBuilder.isValidToken(token) else { throw APIError.invalidRequest }
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/club/lead/edit-ops"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        request.httpBody = try encoder.encode(self)
+        return request
+    }
+}
+/// The server's answer to one edit-ops request, as plain values. A refusal keeps its `errorCode`
+/// (`CLUB_OPS_SOLD_LOCKED` for a sold session); a success keeps the notice receipt.
+public struct ClubOpsTimeReply: Equatable {
+    public let status: Int
+    public let code: Int?
+    public let errorCode: String?
+    public let message: String?
+    public let organizerNotified: Bool?
+    public let noticeReceipt: String?
+    public init(data: Data, status: Int) {
+        self.status = status
+        let value: ClubGovernanceValue? = try? JSONDecoder().decode(ClubGovernanceValue.self, from: data)
+        code = value?["code"].int
+        errorCode = value?["errorCode"].string
+        message = value?["msg"].string
+        organizerNotified = value?["data"]["organizerNotified"].bool
+        noticeReceipt = value?["data"]["noticeReceipt"].string
+    }
+}
 public struct ClubOpsTimeSession: Equatable {
     public let identity: ClubReadIdentity
     public let accountID: Int

@@ -35,6 +35,13 @@ import SwiftUI
     private let accountKey: @MainActor () -> String?
     /// The last shared control per session and the account it was read for (forms are built from it).
     private var controls: [Int: (account: String, value: PlayWireValue)] = [:]
+    /// 集合时间: the event read (`AppSession.activityDetail`, `api/activity/info`).
+    private let meetDetail: (@MainActor (Int) async -> ActivityDetail?)?
+    /// 集合时间: one edit-ops request on the app's runtime transport (the same transport and lease as the console's
+    /// other writes); nil where this build has no API configuration or no token.
+    private let meetSend: (@MainActor (ClubOpsTimeRequest) async -> Result<ClubOpsTimeReply, Error>?)?
+    /// Sessions whose 集合时间 request is on its way: one request per tap.
+    private var meetSending: Set<Int> = []
 
     init(session: AppSession) {
         path = L09DirectorPath()
@@ -61,6 +68,26 @@ import SwiftUI
             guard let session, let send = session.popupCloseActions().submitPlanFallback else { return nil }
             return await send(activityID, revision, reason)
         }
+        meetDetail = { [weak session] (activityID: Int) -> ActivityDetail? in
+            guard let session, case .allowed(let detail)? = try? await session.activityDetail(id: activityID) else { return nil }
+            return detail
+        }
+        meetSend = { [weak session] (body: ClubOpsTimeRequest) -> Result<ClubOpsTimeReply, Error>? in
+            guard let session, let api: APIConfiguration = session.regionalConfiguration?.apiConfiguration,
+                  let token: String = session.token, AuthRequestBuilder.isValidToken(token) else { return nil }
+            let request: URLRequest
+            do {
+                request = try body.urlRequest(baseURL: api.baseURL, token: token)
+            } catch {
+                return nil
+            }
+            do {
+                let answer: (Data, Int) = try await session.runtimeHTTPTransport.send(request)
+                return .success(ClubOpsTimeReply(data: answer.0, status: answer.1))
+            } catch {
+                return .failure(error)
+            }
+        }
         accountKey = { [weak session] () -> String? in session?.token }
     }
 
@@ -77,6 +104,8 @@ import SwiftUI
         runSubmit = nil
         fallbackSubmit = nil
         accountKey = { () -> String? in nil }
+        meetDetail = nil
+        meetSend = nil
     }
 
     /// What this build may send on this coordinator: per action, `PlayDirectorGate.capability(for:enabled:)` on the
@@ -788,5 +817,52 @@ enum L09DirectorRunMap {
             if let text = value[key].text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { return text }
         }
         return nil
+    }
+}
+
+// MARK: - 集合时间 (L09DirectorMeetTime)
+
+/// The mini-program's 集合时间 (pages/club/topic-detail `openOpsTimeSheet` / `confirmOpsTime`) on the new console:
+/// the time from the event read, one edit-ops request, and the answer as the receipt says it. The page reads the
+/// event again after an answer; it never changes the time itself. The server keeps the leader check and the
+/// sold-session lock.
+extension L09DirectorLive: L09DirectorMeetTime {
+    static var meetRouteAdmitted: Bool {
+        ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/lead/edit-ops")
+    }
+
+    func l09MeetRead(activityID: Int) async -> L09DirMeetTime? {
+        guard activityID > 0, Self.meetRouteAdmitted, isSignedIn(), let meetDetail, let account = accountKey() else { return nil }
+        guard let detail: ActivityDetail = await meetDetail(activityID) else { return nil }
+        // Signed out or another account meanwhile: this read is not theirs.
+        guard accountKey() == account, detail.summary.id == activityID,
+              let raw: String = detail.summary.startDate, let instant: Date = ClubOpsTimeRequest.date(raw) else { return nil }
+        let zone: TimeZone = L09EventOpsZone.displayZone(sessionZone: detail.summary.placeTime.timezone, phone: TimeZone.current)
+        return L09DirMeetTime(instant: instant, zone: zone, registrations: detail.people.registrationCount)
+    }
+
+    func l09MeetSave(activityID: Int, startDate: String) async -> L09DirMeetOutcome {
+        guard Self.meetRouteAdmitted, isSignedIn(), let meetSend, let account = accountKey(),
+              !meetSending.contains(activityID) else { return .unavailable }
+        let body: ClubOpsTimeRequest
+        do {
+            body = try ClubOpsTimeRequest(activityID: activityID, startDate: startDate)
+        } catch {
+            return .unavailable
+        }
+        meetSending.insert(activityID)
+        let result: Result<ClubOpsTimeReply, Error>? = await meetSend(body)
+        meetSending.remove(activityID)
+        // An answer for another account is dropped.
+        guard accountKey() == account, let result else { return .unavailable }
+        switch result {
+        case .success(let reply):
+            return L09DirMeetPlan.outcome(status: reply.status, code: reply.code, errorCode: reply.errorCode, message: reply.message,
+                                          organizerNotified: reply.organizerNotified, noticeReceipt: reply.noticeReceipt)
+        case .failure(let error):
+            // The app's transport refused it before sending: nothing went out. Anything else may have been saved.
+            if let refused = error as? APIError, refused == .notConfigured { return .unavailable }
+            return .unclear
+        }
     }
 }
