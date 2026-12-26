@@ -37,3 +37,31 @@ class ImListSwipeWithoutActions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlockedUsersLive(unittest.TestCase):
+    """blocked-users: 移出 sent a new unblock for every tap while one waited; signed out had no way to sign in."""
+
+    def setUp(self):
+        source = read(L06 + "PeopleViews.swift")
+        self.page = between(source, "struct BlockedUsersView: View {", "// MARK: - social-privacy")
+
+    def test_one_unblock_per_row_until_the_server_answers(self):
+        remove = between(self.page, "private func remove(_ person: L06PeopleBlocked, at index: Int) {", "\n    }\n}")
+        self.assertLess(remove.index("guard removing.insert(person.id).inserted else { return }"),
+                        remove.index("await safety.unblock(memberID: memberID)"))
+        self.assertIn("defer { removing.remove(person.id) }", remove)
+        self.assertIn(".disabled(removing.contains(person.id))", self.page)
+
+    def test_no_answer_rereads_the_list_and_is_never_done(self):
+        remove = between(self.page, "private func remove(_ person: L06PeopleBlocked, at index: Int) {", "\n    }\n}")
+        unconfirmed = remove.index("if result == .unconfirmed { await loadLive(pulled: true) }")
+        self.assertLess(unconfirmed, remove.index('session.toast("已移出黑名单"'))
+
+    def test_signed_out_offers_sign_in(self):
+        signed = between(self.page, 'title: CheinCopy(zh: "登录后查看黑名单"', "} else if liveFailed != nil {")
+        self.assertIn('session.go(CheinLink.to("login"))', signed)
+
+    def test_a_row_is_one_element(self):
+        self.assertIn(".accessibilityElement(children: .combine)", self.page)
+        self.assertNotIn(".accessibilityElement(children: .contain)\n            .accessibilityLabel(Text(person.name.text(lang)))", self.page)
