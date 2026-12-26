@@ -244,7 +244,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         let sortTime: String = item.isRepost ? (nonempty(item.repostTime) ?? post.createTime) : post.createTime
         return L01FeedRow(post: live, clubID: post.clubID, repostID: item.repostID, topicID: post.navigableTopicID,
                           topicTitle: nonempty(post.sportName), topicCover: nonempty(post.sportCover),
-                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime)
+                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime,
+                          reposter: item.isRepost ? item.reposterName : nil)
     }
 
     /// One JSON write of a club post (`api/club/post/like`, `repost`, `repost/undo`) over the guarded transport; the
@@ -509,24 +510,69 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
 
     // MARK: 漫游
 
+    /// MP `unfinishedRoam`: the journal `L03RoamLiveLive.walkStatus` reads; a finish on its way is not a walk to go on with.
+    var l01WalkUnfinished: Bool {
+        guard let session, session.account != nil else { return false }
+        let status: RoamLocalWalkStatus? = try? session.roamExperienceReader.localWalkStatus()
+        return status == .unfinished
+    }
+
     func l01Roam() async -> CheinLoad<L01LiveRoam> { await settled { await self.readRoam() } }
 
     private func readRoam() async -> CheinLoad<L01LiveRoam> {
         guard let session else { return .failed(message: "") }
         async let topicsRead = roamTopics(session)
         async let activitiesRead = roamNearby(session)
+        async let teamsRead = roamTeams(session)
         let topics: [DiscoveryTopicTemplate]? = await topicsRead
         let nearby: [L01LiveActivity]? = await activitiesRead
+        let teams: Int = await teamsRead
         guard topics != nil || nearby != nil else { return .failed(message: "") }
         let tickets: [L01LiveTemplate] = (topics ?? []).prefix(3).map(L01FrameLive.theme)
-        let activities: [L01LiveActivity] = nearby ?? []
-        let value = L01LiveRoam(tickets: tickets, activities: activities)
-        return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+        var activities: [L01LiveActivity] = nearby ?? []
+        // MP `_loadEntryFallback`: with no event near, the band shows public themes. A failed read is still a failure.
+        if nearby?.isEmpty == true { activities = await publicThemes(session) }
+        let value = L01LiveRoam(tickets: tickets, activities: activities, teams: teams)
+        return tickets.isEmpty && activities.isEmpty && teams == 0 ? .empty : .loaded(value)
     }
 
     private func roamTopics(_ session: AppSession) async -> [DiscoveryTopicTemplate]? {
         guard session.isConfigured else { return nil }
         return try? await session.discoveryTopicTemplates()
+    }
+
+    /// MP `introTeamsLive`: how many teams `api/team/nearby` lists around the area already known. No area, a guest or a
+    /// read that failed: 0, so the ticket says nothing. Never asks for the location.
+    private func roamTeams(_ session: AppSession) async -> Int {
+        guard session.account != nil, let area = session.roamArea else { return 0 }
+        return await session.roamEntryTeams(area: area)?.count ?? 0
+    }
+
+    /// The first public themes (`api/topic/list`, as 发现 › 主题), eight as the mini-program; without a distance.
+    private func publicThemes(_ session: AppSession) async -> [L01LiveActivity] {
+        let reader = session.homeFeedReader
+        guard session.restorationFinished, reader.isConfigured else { return [] }
+        let query = HomeFeedQuery(kind: .topics, pageSize: 8)
+        guard let page = try? await reader.page(query: query, number: 1) else { return [] }
+        return Self.themeCards(page.items)
+    }
+
+    static func themeCards(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
+        var rows: [L01LiveActivity] = []
+        for item in items {
+            guard case .topic(let id) = item.id else { continue }
+            rows.append(L01LiveActivity(
+                id: String(id),
+                title: item.name,
+                startDate: "",
+                place: L01FrameLive.nonempty(item.place) ?? "",
+                distanceMeters: nil,
+                coverURL: L01FrameLive.nonempty(item.imageURL),
+                productType: item.productType,
+                isTopic: true
+            ))
+        }
+        return rows
     }
 
     /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it
@@ -615,7 +661,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         do {
             let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
-            let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
+            let rows = items.filter { seen.insert($0.id).inserted }.map { L01FrameLive.homeCard($0, upcoming: section == .upcoming) }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
             return Self.homeLoadIsCancelled(error) ? .loading : .failed(message: "")
@@ -665,7 +711,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         guard page > 0 else { return .empty }
         do {
             let result = try await reader.page(query: HomeFeedQuery(kind: activities ? .activities : .topics), number: page)
-            let rows = result.items.map(L01FrameLive.homeCard)
+            let rows = result.items.map { L01FrameLive.homeCard($0) }
             if rows.isEmpty && page == 1 { return .empty }
             return .loaded(L01LiveHomePage(cards: rows, hasMore: result.hasMore && !rows.isEmpty))
         } catch {
@@ -708,7 +754,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return placeText(item.startDate, activity.placeTime)
     }
 
-    private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
+    private static func homeCard(_ item: HomeFeedItem, upcoming: Bool = false) -> L01LiveHomeCard {
         let isActivity: Bool
         let id: String
         switch item.id {
@@ -722,7 +768,10 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         }
         var time = ""
         if let raw = startText(item), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            time = HomeFeedDate.display(raw, locale: Locale.current)
+            // The server's wall-clock text goes as it is: the page writes it in its language (`L01Live.startCopy`). Only an
+            // instant with its own zone is written here, in the app's language, not the phone's.
+            let locale = Locale(identifier: CheinNativeUI.currentLang == .en ? "en" : "zh-Hans")
+            time = HomeFeedDate.parse(raw) == nil ? raw : HomeFeedDate.display(raw, locale: locale)
         }
         var price: Int?
         if let amount = item.amount {
@@ -731,6 +780,10 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         }
         var stops: Int?
         if case .topic(let topic) = item { stops = topic.locationCount }
+        var opensAt: Date?
+        if upcoming, case .activity(let activity) = item {
+            opensAt = CheinPlaceTime.moment(utc: activity.placeTime.startAtUtc, chinaText: item.startDate)
+        }
         return L01LiveHomeCard(
             id: id,
             isActivity: isActivity,
@@ -743,7 +796,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             distance: distance,
             beta: item.isBeta,
             productType: item.productType,
-            stops: stops
+            stops: stops,
+            opensAt: opensAt
         )
     }
 
