@@ -97,7 +97,7 @@ final class L02Session: ObservableObject {
     @Published var history: [String] = ["外滩", "夜行"]
     // QA-211: the seeded notices (bell badge 3) are preview-only; Release starts empty until the live read lands.
     @Published var notices: [L02Notice] = CheinData.samplesAllowed ? L02Notice.seed : []
-    /// LATE L02-1: inbox rows deleted whose hide is waiting or was confirmed; a reload keeps them out.
+    /// LATE L02-1: inbox rows deleted whose hide is waiting; a reload keeps them out until the server does.
     @Published var pendingNoticeHides: Set<String> = []
     @Published var hiddenFavs: Set<String> = []
     @Published var pushOn = false
