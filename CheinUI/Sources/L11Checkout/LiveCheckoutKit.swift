@@ -99,6 +99,7 @@ public struct L11LiveAddRow: View {
 
 /// `R2.kv` inside a group: label left, value right (tabular), chevron when it acts. `strong` is the 合计 row.
 public struct L11LiveValueRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let detail: String?
     private let value: String
@@ -132,6 +133,9 @@ public struct L11LiveValueRow: View {
         }
     }
 
+    /// AX5: the value goes under the title with the full width, so an amount never breaks inside its digits.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+
     private var row: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
@@ -145,11 +149,12 @@ public struct L11LiveValueRow: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if stacked { valueText }
             }
             // No layout priority here: the greedy title took the whole row and a value that may wrap stood in no width,
             // one character per line (QA-487).
             .frame(maxWidth: .infinity, alignment: .leading)
-            valueText
+            if !stacked { valueText }
             if action != nil {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -169,7 +174,7 @@ public struct L11LiveValueRow: View {
                 .font(.cheinNumber(28, relativeTo: .title))
                 .monospacedDigit()
                 .foregroundStyle(CheinPaper.ink)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         } else {
@@ -178,7 +183,7 @@ public struct L11LiveValueRow: View {
                 .monospacedDigit()
                 .strikethrough(struck)
                 .foregroundStyle(struck ? CheinPaper.ink3 : CheinPaper.ink)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -498,6 +503,7 @@ public struct L11LiveTicketOption: Identifiable, Equatable, Sendable {
 /// the price on the right. Tapping a row picks it; the caller closes the sheet and quotes again.
 public struct L11LiveTicketSheet: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let options: [L11LiveTicketOption]
     private let selectedID: Int?
     private let onPick: (Int) -> Void
@@ -542,12 +548,11 @@ public struct L11LiveTicketSheet: View {
                             .foregroundStyle(CheinPaper.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // AX5: the price under the name, never squeezed into a column beside it.
+                    if typeSize.isAccessibilitySize { price(option) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(option.price)
-                    .font(.chein(.body, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink)
+                if !typeSize.isAccessibilitySize { price(option) }
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 16)
@@ -561,6 +566,14 @@ public struct L11LiveTicketSheet: View {
         .overlay(alignment: .top) {
             if index > 0 { CheinPaperHairline(inset: 54) }
         }
+    }
+
+    private func price(_ option: L11LiveTicketOption) -> some View {
+        Text(option.price)
+            .font(.chein(.body, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(CheinPaper.ink)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -606,6 +619,7 @@ public struct L11LiveSuccessHeader: View {
 /// `checkout-success` entry ticket without a code stub (the live result has no entry code here; the wallet shows it):
 /// kicker (`标准票 × 1`), event name, `date · place` and up to two fields.
 public struct L11LiveTicketCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     public struct Field: Identifiable, Equatable, Sendable {
         public let id: String
         public let value: String
@@ -645,7 +659,11 @@ public struct L11LiveTicketCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !fields.isEmpty {
-                HStack(alignment: .top, spacing: 12) {
+                // AX5: the fields stack, each label over its value with the card's full width.
+                let layout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
                     ForEach(fields) { field in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(field.id)
