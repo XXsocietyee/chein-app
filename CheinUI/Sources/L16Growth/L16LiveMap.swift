@@ -107,7 +107,8 @@ enum L16LiveMap {
         case "CLOSED":
             return (CheinCopy(zh: "已关闭", en: "Closed"), .secondary, CheinCopy(zh: "本次举报已关闭", en: "This report is closed"))
         case "APPEALED":
-            return (CheinCopy(zh: "复核中", en: "Under review"), .warning, CheinCopy(zh: "平台正在复核处理结论", en: "The platform is reviewing the decision"))
+            // trust.js `report-detail` appealing: 申诉中 and its line.
+            return (CheinCopy(zh: "申诉中", en: "Appeal in progress"), .warning, CheinCopy(zh: "申诉已受理，平台会重新调查", en: "Appeal accepted; the platform will investigate again"))
         default:
             return (CheinCopy(zh: "处理中", en: "In progress"), .secondary, CheinCopy(zh: "平台正在处理", en: "The platform is handling it"))
         }
@@ -126,8 +127,7 @@ enum L16LiveMap {
             created: live.created ?? "",
             eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "预计 \($0) 前给出结论", en: "Decision expected by \($0)") },
             decided: live.decided,
-            // The app's report reader has no appeal write; the 申诉 action stays off for live reports.
-            appealable: false,
+            appealable: live.appealable,
             decision: live.decision.map(same),
             desc: live.description.map(same),
             due: live.decided ? nil : live.eta.flatMap(L16ReportDate.due)
