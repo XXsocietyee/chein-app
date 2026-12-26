@@ -887,16 +887,16 @@ enum L17TopicsLiveFormat {
 
 // MARK: - topic-detail player actions (CheinUI L17Topics/TopicPlayerActions.swift)
 
-/// What the actions below read last, by account: a later account never sees an earlier one's session or team.
+/// What the actions below read last: a later account never sees an earlier one's session. The 收藏 host belongs to one
+/// sign-in (it is fenced to the session it was made in), so signing in again as the same account makes a new one.
 @MainActor private enum L17TopicActionsLiveStore {
-    static var favorite: (account: Int, host: TopicFavoriteHost)?
+    static var favorite: (revision: UInt64, host: TopicFavoriteHost)?
     static var sessions: [Int: (account: Int?, detail: ActivityDetail)] = [:]
-    static var teams: [Int: (account: Int?, rows: [NearbyTeam])] = [:]
 }
 
 /// 收藏 as `TopicDetailView` (`api/topic/like`, readback through `api/topic/like_list`), 场次 → 票种 → 报名 as
 /// `TopicSessionSelectionView` (`api/activity/info`, then `SessionRegistrationSheet` with the ticket chosen, as the L11
-/// live registration mounts it), 组队 as `TopicTeamsCard` (`api/team/nearby`, then the team lobby). No new endpoint.
+/// live registration mounts it), 组队 as `TopicTeamsCard` (`api/team/nearby`; the rows open the native team pages). No new endpoint.
 extension L17TopicsLive: L17TopicActionsData {
     /// The China host with reviewed routes; the US build has none, so every action stays hidden there.
     private var chinaReviewed: Bool {
@@ -905,10 +905,11 @@ extension L17TopicsLive: L17TopicActionsData {
     }
 
     private func favoriteHost() -> TopicFavoriteHost? {
-        guard let session, let account = session.account?.id else { return nil }
-        if let kept = L17TopicActionsLiveStore.favorite, kept.account == account { return kept.host }
+        guard let session, session.account != nil else { return nil }
+        let revision: UInt64 = session.sessionRevision
+        if let kept = L17TopicActionsLiveStore.favorite, kept.revision == revision { return kept.host }
         guard let made = session.makeTopicFavoriteHost() else { return nil }
-        L17TopicActionsLiveStore.favorite = (account, made)
+        L17TopicActionsLiveStore.favorite = (revision, made)
         return made
     }
 
@@ -982,9 +983,9 @@ extension L17TopicsLive: L17TopicActionsData {
         guard session.account?.id == account else { return .failed }
         switch access {
         case .clubRequired: return .clubOnly
-        case .cancelled: return .failed
+        case .cancelled: return .cancelled
         case .allowed(let detail):
-            guard !detail.isCancelled else { return .failed }
+            guard !detail.isCancelled else { return .cancelled }
             L17TopicActionsLiveStore.sessions[sessionID] = (account, detail)
             return .tickets(Self.sessionTickets(detail, now: Date(), paymentOpen: ReleaseMoneyWriteSwitch.paymentEnabled))
         }
@@ -1042,11 +1043,11 @@ extension L17TopicsLive: L17TopicActionsData {
         guard session.account?.id == account else { return .failed }
         guard let read else { return .failed }
         let mine: [NearbyTeam] = read.filter { $0.topicID == topicID }
-        L17TopicActionsLiveStore.teams[topicID] = (account, mine)
         let rows: [L17LiveTeam] = mine.map { team in
             let title: String = team.title.isEmpty ? team.activityName : team.title
             let line: String = [Self.teamStart(team, topic: detail), team.addressName].filter { !$0.isEmpty }.joined(separator: " · ")
-            return L17LiveTeam(id: team.teamID.rawValue, title: title, line: line, joined: team.joinedCount, size: team.maxMembers)
+            return L17LiveTeam(id: team.teamID.rawValue, title: title, line: line, joined: team.joinedCount, size: team.maxMembers,
+                               mine: team.viewerStatus == .joined || team.viewerStatus == .leader)
         }
         return .teams(rows, opens: Self.opensTeams(detail))
     }
@@ -1061,21 +1062,5 @@ extension L17TopicsLive: L17TopicActionsData {
         let zone: TimeZone = PlaceTimeLive.teamZone(topic) ?? CheinZone.fixed(CheinZone.place(nil))
         let style: Date.FormatStyle = Date.FormatStyle(locale: .current, timeZone: zone).month(.defaultDigits).day().hour().minute()
         return date.formatted(style) + PlaceTimeLive.teamSuffix(topic, at: date)
-    }
-
-    func l17TeamPage(topicID: Int, teamID: Int) -> AnyView? {
-        guard let session, let account = session.account?.id, let detail = details[topicID], Self.opensTeams(detail),
-              let kept = L17TopicActionsLiveStore.teams[topicID], kept.account == account,
-              let team = kept.rows.first(where: { $0.teamID.rawValue == teamID }) else { return nil }
-        // MP `openTeamLobby`: by the team's activity when it has one, else by the topic.
-        let start: String = Self.teamStart(team, topic: detail)
-        let scope: String = start.isEmpty ? detail.name : "\(detail.name) · \(start)"
-        let ownerType: Int
-        let ownerID: Int
-        if let activity = team.activityID, activity > 0 { ownerType = 2; ownerID = activity } else { ownerType = 1; ownerID = topicID }
-        if NativeR2Flags.cityOrientation {
-            return AnyView(CityOrientationTeamLobbyView(ownerType: ownerType, ownerID: ownerID, scopeTitle: scope).environmentObject(session))
-        }
-        return AnyView(OrientLobbyTeamsView(ownerType: ownerType, ownerID: ownerID, scopeTitle: scope).environmentObject(session))
     }
 }

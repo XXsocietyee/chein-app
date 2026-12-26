@@ -81,3 +81,13 @@ private func team(_ id: Int, joined: Int, size: Int) -> L17LiveTeam {
     #expect(L17TopicActionRules.price(39) == CheinCopy(zh: "¥39", en: "¥39"))
     #expect(L17TopicActionRules.price(nil) == nil)
 }
+
+@Test func aTeamRowOpensTheViewersTeamOrFindTeammates() {
+    let own: L17LiveTeam = L17LiveTeam(id: 7, title: "", line: "", joined: 4, size: 4, mine: true)
+    #expect(L17TopicActionRules.teamLink(own, opens: false) == .team(7))
+    #expect(L17TeamLink.team(7).page == "team-detail")
+    #expect(L17TeamLink.team(7).params == ["teamId": "7"])
+    #expect(L17TopicActionRules.teamLink(team(2, joined: 1, size: 4), opens: true) == .pickup)
+    #expect(L17TopicActionRules.teamLink(team(2, joined: 1, size: 4), opens: false) == nil)
+    #expect(L17TopicActionRules.openTeams([own]).map(\.id) == [7])
+}

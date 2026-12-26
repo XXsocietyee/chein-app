@@ -80,6 +80,8 @@ public enum L17SessionTicketsRead: Sendable, Equatable {
     case tickets([L17LiveSessionTicket])
     /// Only club members may sign up for this session.
     case clubOnly
+    /// The host cancelled this session.
+    case cancelled
     case failed
 }
 
@@ -92,8 +94,11 @@ public struct L17LiveTeam: Sendable, Identifiable, Equatable {
     public let joined: Int
     /// 0 when the server sent no size.
     public let size: Int
+    /// The viewer leads or belongs to this team.
+    public let mine: Bool
 
-    public init(id: Int, title: String, line: String, joined: Int, size: Int) {
+    public init(id: Int, title: String, line: String, joined: Int, size: Int, mine: Bool = false) {
+        self.mine = mine
         self.id = id
         self.title = title
         self.line = line
@@ -104,7 +109,7 @@ public struct L17LiveTeam: Sendable, Identifiable, Equatable {
 
 /// The teams read of one topic.
 public enum L17TeamsRead: Sendable, Equatable {
-    /// `opens`: this player may open a team's page (signed up for the topic).
+    /// `opens`: this player may ask to join a team (signed up for the topic).
     case teams([L17LiveTeam], opens: Bool)
     case signedOut
     case failed
@@ -124,8 +129,6 @@ public protocol L17TopicActionsData: AnyObject {
     /// True when the teams read can reach the server (China host, reviewed route) and the topic has a stop to search from.
     func l17TeamsOffered(topicID: Int) -> Bool
     func l17Teams(topicID: Int) async -> L17TeamsRead
-    /// The page of a team last read for this topic; nil when there is none.
-    func l17TeamPage(topicID: Int, teamID: Int) -> AnyView?
 }
 
 @MainActor
@@ -178,9 +181,14 @@ enum L17TopicActionRules {
         asked.topic == now.topic && asked.account == now.account
     }
 
-    /// Teams with a free place, at most five.
+    /// The viewer's own team and teams with a free place, at most five.
     static func openTeams(_ rows: [L17LiveTeam]) -> [L17LiveTeam] {
-        Array(rows.filter { $0.size == 0 || $0.joined < $0.size }.prefix(5))
+        Array(rows.filter { $0.mine || $0.size == 0 || $0.joined < $0.size }.prefix(5))
+    }
+
+    static func teamLink(_ team: L17LiveTeam, opens: Bool) -> L17TeamLink? {
+        if team.mine { return .team(team.id) }
+        return opens ? .pickup : nil
     }
 
     static func missing(_ team: L17LiveTeam) -> Int { team.size > team.joined ? team.size - team.joined : 0 }
@@ -300,7 +308,7 @@ struct L17TopicSessionPicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Phase: Equatable { case loading, loaded([L17LiveSession]), empty, failed }
-    private enum TicketPhase: Equatable { case idle, loading, loaded([L17LiveSessionTicket]), clubOnly, failed }
+    private enum TicketPhase: Equatable { case idle, loading, loaded([L17LiveSessionTicket]), clubOnly, cancelled, failed }
 
     @State private var phase: Phase = .loading
     @State private var picked: Int?
@@ -411,6 +419,9 @@ struct L17TopicSessionPicker: View {
             L17Skeleton(rows: 2)
         case .clubOnly:
             L17EmptyState(symbol: "person.3", title: L17Copy("该场次仅限俱乐部成员报名", "This session is for club members only"), compact: true)
+                .frame(maxWidth: .infinity)
+        case .cancelled:
+            L17EmptyState(symbol: "calendar", title: L17Copy("场次已取消", "Session canceled"), compact: true)
                 .frame(maxWidth: .infinity)
         case .failed:
             L17ErrorState(title: L17Copy("票种没有加载", "Ticket types didn't load")) {
@@ -556,6 +567,7 @@ struct L17TopicSessionPicker: View {
             tickets = .loaded(rows)
             ticket = L17TopicActionRules.pick(rows, keeping: kept)
         case .clubOnly: tickets = .clubOnly; ticket = nil
+        case .cancelled: tickets = .cancelled; ticket = nil
         case .failed: tickets = .failed; ticket = nil
         }
     }
@@ -570,7 +582,8 @@ struct L17TopicSessionPicker: View {
 
 // MARK: - 组队
 
-/// 组队 on a live topic: this topic's open teams near its first stop; a signed-up player opens a team's page.
+/// 组队 on a live topic: this topic's open teams near its first stop. The viewer's own team opens its page; a signed-up
+/// player opens 找队友 to ask for a place in another one.
 struct L17TopicTeamsSection: View {
     let topicID: Int
     @Binding var session: L17Session
@@ -579,7 +592,6 @@ struct L17TopicTeamsSection: View {
     private enum Phase: Equatable { case loading, loaded([L17LiveTeam], opens: Bool), signedOut, failed }
 
     @State private var phase: Phase = .loading
-    @State private var opened: L17TeamPage?
 
     private var key: String { "\(topicID)-\(L17TopicActions.accountKey ?? "guest")" }
 
@@ -594,7 +606,6 @@ struct L17TopicTeamsSection: View {
             CheinPaperList { rows }
         }
         .task(id: key) { await load() }
-        .sheet(item: $opened) { item in NavigationStack { item.page } }
     }
 
     @ViewBuilder private var rows: some View {
@@ -628,7 +639,8 @@ struct L17TopicTeamsSection: View {
     private func teamRow(_ team: L17LiveTeam, opens: Bool, first: Bool) -> some View {
         let missing: Int = L17TopicActionRules.missing(team)
         let faces: Int = max(1, min(4, team.size > 0 ? team.size : team.joined))
-        let action: (() -> Void)? = opens ? { open(team) } : nil
+        let link: L17TeamLink? = L17TopicActionRules.teamLink(team, opens: opens)
+        let action: (() -> Void)? = link.map { (to: L17TeamLink) -> () -> Void in { open(to) } }
         return CheinPaperRow(team.title.isEmpty ? L17Copy("未命名队伍", "Untitled team").text(lang) : team.title,
                              subtitle: team.line, chevron: false, separator: first ? nil : 16, action: action) {
             EmptyView()
@@ -658,14 +670,11 @@ struct L17TopicTeamsSection: View {
             }
             .fixedSize()
         }
-        .accessibilityHint(opens ? Text(L17Copy("打开队伍", "Opens the team").text(lang)) : Text(""))
+        .accessibilityHint(link.map { Text($0.hint.text(lang)) } ?? Text(""))
     }
 
-    private func open(_ team: L17LiveTeam) {
-        guard let page = L17TopicActions.provider?.l17TeamPage(topicID: topicID, teamID: team.id) else {
-            return session.report(L17Copy("队伍暂时无法打开", "This team can't be opened right now"))
-        }
-        opened = L17TeamPage(id: team.id, page: page)
+    private func open(_ link: L17TeamLink) {
+        session.go(CheinLink.to(link.page), params: link.params)
     }
 
     private func load() async {
@@ -683,7 +692,15 @@ struct L17TopicTeamsSection: View {
     }
 }
 
-struct L17TeamPage: Identifiable {
-    let id: Int
-    let page: AnyView
+/// Where a team row leads: the native team page needs membership, 找队友 takes applications.
+enum L17TeamLink: Equatable {
+    case team(Int)
+    case pickup
+
+    var page: String { self == .pickup ? "pickup-teams" : "team-detail" }
+    var params: [String: String] {
+        if case .team(let id) = self { return ["teamId": String(id)] }
+        return [:]
+    }
+    var hint: CheinCopy { self == .pickup ? L17Copy("打开找队友", "Opens Find teammates") : L17Copy("打开队伍", "Opens the team") }
 }
