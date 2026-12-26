@@ -28,7 +28,6 @@ struct L02HomeFeed: View {
     @State private var citySheet = false
     @State private var splashStart = Date()
     @State private var promoIn = false
-    @State private var locateIn = false
     @State private var locating = false
     @State private var retrying = false
     @State private var pullTicks = 0
@@ -396,58 +395,11 @@ struct L02HomeFeed: View {
         .accessibilityLabel(Text(CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol").text(lang)))
     }
     private var locate: some View {
-        VStack {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-                Text(CheinCopy(zh: "首页城市定位", en: "Home city location").text(lang))
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Text(CheinCopy(zh: "用一次当前位置确定首页城市，位置只在本机匹配，不会上传，也不用于附近排序。", en: "Uses your current location once to set your home city. It is matched on this iPhone, never uploaded, and not used to sort nearby results.").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-                let actions = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
-                    : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap * 0.6))
-                actions {
-                    L02HFBusyPill(
-                        title: CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang),
-                        ink: CheinColor.textPrimary,
-                        fill: CheinColor.secondaryFill,
-                        wide: true,
-                        text: .footnote,
-                        inset: CheinRadius.s
-                    ) {
-                        guard !locating else { return }
-                        withAnimation(CheinMotion.push) { mode = "normal" }
-                        session.say(CheinCopy(zh: "已使用默认城市：\(session.city.zh)", en: "Using default city: \(session.city.en)"), lang)
-                    }
-                    L02HFBusyPill(
-                        title: CheinCopy(zh: "同意定位", en: "Allow location").text(lang),
-                        wide: true,
-                        busy: locating,
-                        inset: CheinRadius.s
-                    ) { allowLocation() }
-                }
-                .padding(.top, CheinRadius.xs * 0.75)
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .overlay {
-                CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(CheinColor.secondaryFill, lineWidth: 1)
-            }
-            .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
-            .offset(y: locateIn ? 0 : CheinSpace.side + 2)
-            .opacity(locateIn ? 1 : 0)
-            .onAppear {
-                locateIn = false
-                withAnimation(CheinMotion.pop) { locateIn = true }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinHit.minimum)
-            Spacer()
-        }
+        L02HomeCityConsentCard(busy: locating, onDecline: {
+            guard !locating else { return }
+            withAnimation(CheinMotion.push) { mode = "normal" }
+            session.say(CheinCopy(zh: "已使用默认城市：\(session.city.zh)", en: "Using default city: \(session.city.en)"), lang)
+        }, onAgree: { allowLocation() })
     }
 
     /// `data-busy` (900 ms, success haptic) → state normal, then `data-hs-after` toast at 950 ms.
@@ -1097,6 +1049,68 @@ fileprivate enum L02HFMetric {
     /// `.a1-tcard` stamp: 228 × 270.
     static let stampWidth: CGFloat = 228
     static let stampHeight: CGFloat = 270
+}
+
+/// The home-city location consent card (首页城市定位 · 暂不定位 · 同意定位), drawn by home-feed and, live, by
+/// city-picker before 当前定位 (all-in 6 reasons) in the same look.
+struct L02HomeCityConsentCard: View {
+    var busy: Bool
+    let onDecline: () -> Void
+    let onAgree: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var shown = false
+
+    var body: some View {
+        VStack {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+                Text(CheinCopy(zh: "首页城市定位", en: "Home city location").text(lang))
+                    .font(.chein(.subhead, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Text(CheinCopy(zh: "用一次当前位置确定首页城市，位置只在本机匹配，不会上传，也不用于附近排序。", en: "Uses your current location once to set your home city. It is matched on this iPhone, never uploaded, and not used to sort nearby results.").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l02Wrap()
+                let actions = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap * 0.6))
+                actions {
+                    L02HFBusyPill(
+                        title: CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang),
+                        ink: CheinColor.textPrimary,
+                        fill: CheinColor.secondaryFill,
+                        wide: true,
+                        text: .footnote,
+                        inset: CheinRadius.s
+                    ) { onDecline() }
+                    L02HFBusyPill(
+                        title: CheinCopy(zh: "同意定位", en: "Allow location").text(lang),
+                        wide: true,
+                        busy: busy,
+                        inset: CheinRadius.s
+                    ) { onAgree() }
+                }
+                .padding(.top, CheinRadius.xs * 0.75)
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.secondaryFill, lineWidth: 1)
+            }
+            .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
+            .offset(y: shown ? 0 : CheinSpace.side + 2)
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                shown = false
+                withAnimation(CheinMotion.pop) { shown = true }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinHit.minimum)
+            Spacer()
+        }
+    }
 }
 
 // MARK: - pieces

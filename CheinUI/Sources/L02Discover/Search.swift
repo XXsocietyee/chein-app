@@ -545,6 +545,11 @@ struct L02SearchResults: View {
 
     // Live data (nil: prototype sample data).
     @State private var liveRows: [L02Result]?
+    /// all-in 6 reasons: live next pages per lane (主题, 活动): the last page read, the lanes that may have more, and
+    /// the lanes whose next page failed (their rows stay; 重试本页 reads that page again).
+    @State private var livePage: [String: Int] = [:]
+    @State private var liveMore: Set<String> = []
+    @State private var liveMoreFailed: Set<String> = []
 
     private var live: String { phase.isEmpty ? state : phase }
     private var isLive: Bool { L02Live.data != nil }
@@ -580,6 +585,24 @@ struct L02SearchResults: View {
 
     private var activeTab: String {
         tabs.contains(where: { $0.0 == tab }) ? tab : "all"
+    }
+
+    /// The lanes with pages under the chosen tab: both on 全部, else the tab's own.
+    private var liveTabLanes: [String] {
+        let lanes: [String] = activeTab == "all" ? ["topic", "activity"] : [activeTab]
+        return lanes.filter { $0 == "topic" || $0 == "activity" }
+    }
+
+    /// No next page under this tab (没有更多了).
+    private var noMore: Bool {
+        guard isLive else { return loadedMore }
+        return !liveTabLanes.contains { liveMore.contains($0) }
+    }
+
+    /// A next page under this tab failed (这一页加载失败 · 重试本页).
+    private var pageFailed: Bool {
+        guard isLive else { return moreFailed }
+        return liveTabLanes.contains { liveMoreFailed.contains($0) }
     }
 
     private var shown: [L02Result] {
@@ -786,7 +809,7 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .id(draw)
-            if moreFailed {
+            if pageFailed {
                 L02SRBanner(
                     symbol: "wifi.slash",
                     text: CheinCopy(zh: "这一页加载失败", en: "Couldn't load this page").l02(lang),
@@ -804,13 +827,15 @@ struct L02SearchResults: View {
     /// `.home-search-pager`: 加载更多 (busy 800 ms → one more post, then 没有更多了) over a quiet 重新搜索.
     private var pager: some View {
         VStack(spacing: CheinRadius.s - 2) {
-            if loadedMore {
+            if pageFailed {
+                EmptyView()
+            } else if noMore {
                 Text(L02Copy.noMore.l02(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(minHeight: CheinHit.minimum)
                     .transition(.opacity)
-            } else if !moreFailed {
+            } else {
                 L02SRPill(title: CheinCopy(zh: "加载更多", en: "Load more").l02(lang), busy: loadingMore, haptic: .light) { loadMore() }
             }
             Button(action: searchAgain) {
@@ -826,7 +851,7 @@ struct L02SearchResults: View {
         .frame(maxWidth: .infinity)
         .padding(.top, CheinSpace.side + 4)
         .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.push, value: loadedMore)
+        .animation(CheinMotion.push, value: noMore)
     }
 
     // MARK: cards
@@ -1223,18 +1248,24 @@ struct L02SearchResults: View {
             case .loaded(let value):
                 liveRows = value.results.map { L02Live.result($0) }
                 phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
+                liveMore = value.moreKinds
             case .empty:
                 liveRows = []
                 phase = "empty"
+                liveMore = []
             case .failed(let message):
                 liveRows = nil
                 // A search service this build/account has not configured is unavailable, not a failed search.
                 phase = message == "notConfigured" ? "unavailable" : "error"
+                liveMore = []
             case .loading:
                 phase = "loading"
             }
-            // One request returns every lane; there is no next page.
-            loadedMore = true
+            // all-in 6 reasons: a new first page starts the pages of 主题 and 活动 again.
+            livePage = [:]
+            liveMoreFailed = []
+            loadedMore = liveMore.isEmpty
+            moreFailed = false
             draw += 1
         }
     }
@@ -1299,10 +1330,21 @@ struct L02SearchResults: View {
 
     private func loadMore() {
         guard !loadingMore else { return }
-        if isLive {
-            withAnimation(CheinMotion.push) {
-                loadedMore = true
-                moreFailed = false
+        if let data = L02Live.data {
+            // all-in 6 reasons: the next page of every lane under this tab that may have more, one read per lane.
+            let lanes: [String] = liveTabLanes.filter { liveMore.contains($0) }
+            guard !lanes.isEmpty else { return }
+            loadingMore = true
+            let token = searchToken
+            let request = L02Live.query(keyword: session.liveCategoryID == nil ? session.keyword : "", categoryID: session.liveCategoryID, filter: session.filter)
+            Task { @MainActor in
+                for lane in lanes {
+                    let next: Int = (livePage[lane] ?? 1) + 1
+                    let result: CheinLoad<L02LiveResults> = await data.l02SearchMore(request, kind: lane, page: next)
+                    guard token == searchToken else { return }
+                    appendPage(result, lane: lane, page: next)
+                }
+                loadingMore = false
             }
             return
         }
@@ -1317,6 +1359,29 @@ struct L02SearchResults: View {
                 moreFailed = false
                 loadedMore = true
                 draw += 1
+            }
+        }
+    }
+
+    /// all-in 6 reasons: one next page of a lane. New rows go after the ones shown (never twice); a failed page keeps
+    /// the rows and marks the lane for 重试本页; a page that is not full, or brings nothing new, ends the lane.
+    private func appendPage(_ result: CheinLoad<L02LiveResults>, lane: String, page: Int) {
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                let shownRows: [L02Result] = liveRows ?? []
+                let known: Set<String> = Set(shownRows.map { $0.id })
+                let fresh: [L02Result] = value.results.map { L02Live.result($0) }.filter { !known.contains($0.id) }
+                liveRows = shownRows + fresh
+                livePage[lane] = page
+                liveMoreFailed.remove(lane)
+                if !value.moreKinds.contains(lane) || (!value.results.isEmpty && fresh.isEmpty) { liveMore.remove(lane) }
+            case .empty:
+                livePage[lane] = page
+                liveMoreFailed.remove(lane)
+                liveMore.remove(lane)
+            case .failed, .loading:
+                liveMoreFailed.insert(lane)
             }
         }
     }

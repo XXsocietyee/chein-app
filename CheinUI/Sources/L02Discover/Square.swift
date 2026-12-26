@@ -1782,12 +1782,18 @@ private struct L02SQAvatar: View {
     let size: CGFloat
     var mine = false
 
-    /// social.js: every author, commenter and `me` uses `assets/avatar.jpg`.
+    /// social.js: every author, commenter and `me` uses `assets/avatar.jpg`. all-in 6 reasons (QA-550): that sample face
+    /// only where samples are allowed; a live build draws the letter of the name, as the saved list's live cards do
+    /// (the live post itself opens on post-detail, which draws the account's own picture).
     var body: some View {
-        CheinPicture(L02Pic.avatar)
-            .frame(width: size, height: size)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        if CheinData.samplesAllowed {
+            CheinPicture(L02Pic.avatar)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            L02SNFace(name: name, url: nil, size: size)
+        }
     }
 }
 
