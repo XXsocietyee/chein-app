@@ -156,6 +156,43 @@ import XCTest
         XCTAssertFalse(flow.busy)
     }
 
+    private func taskView(_ json: String) throws -> PlayThemeGameplayCoordinator {
+        PlayThemeGameplayCoordinator(rawView: try JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
+    }
+
+    func testAStopButtonNeedsAWayToOpenTheStop() throws {
+        let tasks = try taskView(#"{"sessionId":61,"version":3,"activeQuest":"q1","quests":[{"questKey":"q1","nodeId":701}],"allowedActions":[]}"#)
+        let row = try XCTUnwrap(tasks.actionRows.first)
+        XCTAssertEqual(row.operation, "OPEN_QUEST")
+        XCTAssertFalse(PlayThemeBackpackView.runsHere(row, opensStops: false))
+        XCTAssertTrue(PlayThemeBackpackView.runsHere(row, opensStops: true))
+    }
+
+    func testAnOutcomeIsConfirmedOnceAndADisabledOneNever() throws {
+        let tasks = try taskView(#"{"sessionId":61,"version":3,"activeQuest":"q1","quests":[{"questKey":"q1","nodeId":701,"choices":[{"choiceKey":"a","label":"A"},{"choiceKey":"b","label":"B"},{"choiceKey":"c","label":"C","disabled":true}]}],"allowedActions":[{"operation":"QUEST_RESOLVE","contentId":"q1"}]}"#)
+        XCTAssertNil(tasks.tapGameplayAction(index: 0).immediateOperation)
+        XCTAssertEqual(PlayThemeTaskChoice(waitingOn: tasks)?.options.map(\.enabled), [true, true, false])
+        XCTAssertNil(PlayThemeTaskChoice.confirm("c", on: tasks))
+        XCTAssertEqual(PlayThemeTaskChoice.confirm("b", on: tasks), .init(operation: "QUEST_RESOLVE", contentID: "q1", costOption: nil, choiceKey: "b"))
+        XCTAssertNil(PlayThemeTaskChoice.confirm("b", on: tasks), "A second tap finds nothing to send")
+    }
+
+    func testAChosenCostIsResentWithTheSameActionID() async throws {
+        let tasks = try taskView(#"{"sessionId":61,"version":3,"actions":9,"hp":9,"hpEnabled":true,"quests":[{"questKey":"q1","costOptions":[{"actionCost":1,"affordable":true},{"hpCost":1,"affordable":true}]}],"allowedActions":[{"operation":"QUEST_START","contentId":"q1"}]}"#)
+        XCTAssertNil(tasks.tapGameplayAction(index: 0).immediateOperation)
+        let option = try XCTUnwrap(PlayThemeTaskChoice(waitingOn: tasks)?.options.last(where: \.enabled))
+        let command = try XCTUnwrap(PlayThemeTaskChoice.confirm(option.key, on: tasks))
+        XCTAssertEqual(command.operation, "QUEST_START"); XCTAssertEqual(command.costOption, option.id)
+        let wire = LostAnswerTransport()
+        let client = try PlayRuntimeClient(configuration: .init(baseURL: try XCTUnwrap(URL(string: "https://example.test"))), transport: wire, token: "synthetic-token")
+        let flow = PlayThemeGameplayFlow()
+        await flow.start(operation: command.operation, contentID: command.contentID, costOption: command.costOption, choiceKey: command.choiceKey,
+                         view: tasks.rawView, client: client, applied: { _ in XCTFail("No answer is not a success") })
+        XCTAssertTrue(flow.unknown); XCTAssertEqual(wire.bodies.count, 1)
+        await flow.retry(client: client, applied: { _ in XCTFail("No answer is not a success") })
+        XCTAssertEqual(wire.bodies.count, 2); XCTAssertEqual(wire.bodies[0], wire.bodies[1])
+    }
+
     func testHelpSheetClosesWhileItsListIsRead() {
         let page = PlayTeamBackpackPage()
         XCTAssertFalse(page.closeHelp())
@@ -168,5 +205,14 @@ import XCTest
     func testQuietPhasesSayNothing() {
         for phase in ["idle", "ready", "reviewing", "failed"] { XCTAssertTrue(PlayReadPhaseRow.isSilent(phase)) }
         for phase in ["submitting", "unknown", "stale", "completed"] { XCTAssertFalse(PlayReadPhaseRow.isSilent(phase)) }
+    }
+}
+
+/// Records each body and never answers, so the command stays unconfirmed.
+@MainActor private final class LostAnswerTransport: HTTPTransport {
+    var bodies: [Data] = []
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        bodies.append(request.httpBody ?? Data())
+        throw URLError(.timedOut)
     }
 }

@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 import L19Games
 import SwiftUI
@@ -19,6 +20,10 @@ import XCTest
         func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .confirmed(next()) }
         func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
         func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { AnyView(EmptyView()) }
+        func l19Tools(scope: L19PlayScope) -> [L19LiveTool] {
+            [L19LiveTool(id: .backpack, title: .init(zh: "背包", en: "Backpack"), symbol: "backpack")]
+        }
+        func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { tool == .backpack ? AnyView(EmptyView()) : nil }
     }
 
     private let scope = L19PlayScope.topic(12)
@@ -54,6 +59,14 @@ import XCTest
         live.cityGameFailed(game: "monopoly", reason: "other")
         XCTAssertEqual(seen, [.cityGameStarted(.monopoly, resumed: false), .cityGameStarted(.orienteering, resumed: true),
                               .cityGameFinished(.mist), .cityGameFailed(.mist, reason: .crash)])
+    }
+
+    /// The protocol has defaults for both, so a wrapper without them would hide every tool.
+    func testToolsPassThrough() {
+        let usage = L19GamesUsage(Games(), owner: { 7 }, record: { _ in })
+        XCTAssertEqual(usage.l19Tools(scope: scope).map(\.id), [.backpack])
+        XCTAssertNotNil(usage.l19ToolPage(scope: scope, tool: .backpack))
+        XCTAssertNil(usage.l19ToolPage(scope: scope, tool: .clues))
     }
 
     func testARouteReportsStartStopsAndFinishOnce() async {
