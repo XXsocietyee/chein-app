@@ -803,11 +803,11 @@ enum PlaceTimeLive {
     static func wall(_ text: String?, utc: String?, _ fields: PlaceTimeFields,
                      phone: TimeZone = CheinZone.player) -> (text: String, zoneName: String?)? {
         guard let place = zone(fields),
-              let wall = CheinPlaceTime.wallText(utc: utc, chinaText: text, timezone: fields.timezone),
+              let written = CheinPlaceTime.wallText(utc: utc, chinaText: text, timezone: fields.timezone),
               let moment = CheinPlaceTime.moment(utc: utc, chinaText: text) else { return nil }
         let name = CheinPlaceTime.needsZoneName(place: place, phone: phone, at: moment)
             ? CheinPlaceTime.shortName(place, at: moment) : nil
-        return (wall, name)
+        return (written, name)
     }
 
     /// `wall` as one text: `2026-12-11 16:40:00 PST`.
