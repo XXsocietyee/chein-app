@@ -475,12 +475,15 @@ public enum OrderLifecycleProductionResult {
     /// QA-534: a cancel or refund lock this phone already holds (a refusal before this repair, or a request from an
     /// earlier launch that got no answer). One fresh `api/registration/info` read of the order frees it only when the
     /// order may still be cancelled or refunded and has no refund application or case, so nothing happened.
-    /// `refused`: the server answered this lock with a refusal, so its age does not matter. True when freed.
-    public func releaseUntouched(orderID: Int, refused: Bool) async -> Bool {
+    /// `refused`: the server answered this lock with a refusal, so its age does not matter. `reviewed`: the order as
+    /// the player saw it when that request was refused; an order that reads differently now keeps its lock, as in
+    /// `releaseRefusedCancel`. True when freed.
+    public func releaseUntouched(orderID: Int, refused: Bool, reviewed: OrderLifecycleDetail? = nil) async -> Bool {
         guard isCurrent, let record = try? journal.pending(owner: owner, orderID: orderID),
               let action = OrderLifecycleAction(rawValue: record.action), action != .payment else { return false }
         if !refused, let at = record.reservedAt, now().timeIntervalSince(at) < Self.oldLockAge { return false }
         guard let readback = try? await readOrder(orderID), isCurrent, readback.id == orderID else { return false }
+        if let reviewed, readback != reviewed { return false }
         // QA-538 (backend, #1374): a refund lock goes only while the order is still paid (status 2) with no manual
         // case and no refund application (so never PENDING_MANUAL). A repeated request that worked answers code 500
         // while the refund runs, which is why a lock without an answer is decided by this read and never resent first.
