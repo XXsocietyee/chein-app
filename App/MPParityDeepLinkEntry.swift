@@ -359,6 +359,16 @@ enum NotificationTapPage {
         "pages/agreement/index": Row(page: "legal"),
         "pages/club/apply/index": Row(page: "club-apply"),
         "pages/club/create/index": Row(page: "club-create"),
+        // The old management page: the club itself, whose role decides what it shows. A ban, appeal or report about one
+        // member (`mode`, `targetId`, `targetType`) keeps the reviewed screen.
+        "pages/club/governance/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-detail", param: "id")],
+                                           reviewedOnly: ["mode", "targetId", "targetType"]),
+        // A club's theme (L10 club-topic-detail reads `topicId`; the mini-program also takes it as `id`). Without a theme
+        // the club it names, else 我的俱乐部.
+        "pages/club/topic-detail/index": Row(page: "club-mine", details: [
+            Detail(key: "topicId", page: "club-topic-detail", param: "topicId"),
+            Detail(key: "id", page: "club-topic-detail", param: "topicId"),
+            Detail(key: "clubId", page: "club-detail", param: "id")]),
         // L08 reads the club from `id` or `clubId` (`L08Screen`); without one the page loads the one owned club.
         "pages/club/enroll/index": Row(page: "club-enroll", details: [Detail(key: "clubId", page: "club-enroll", param: "clubId"),
                                                                      Detail(key: "id", page: "club-enroll", param: "clubId")]),
@@ -410,6 +420,13 @@ enum NotificationTapPage {
                                             reviewedOnly: ["scope"]),
         "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
         "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // The mini-program's publish form; `?id=` edits one of the author's own, so 我的项目 opens (as for an activity).
+        "pages/publish/fabu/index": Row(page: "publish-topic", details: [Detail(key: "id", page: "my-projects")],
+                                        reviewedOnly: ["scope"]),
+        // The mini-program's template editor: a new one; `?id=` is one of the author's own, so 我的项目 opens. `from` only
+        // says where the author came from; `scope=my` is asked in `page(path:query:content:)`.
+        "pages/publish/temp/index": Row(page: "template-editor", details: [Detail(key: "id", page: "my-projects")],
+                                        reviewedOnly: ["scope"]),
         // The mini-program's quick theme publish: the same native page (the link takes no key).
         "pages/publish/simple/index": Row(page: "publish-topic"),
         // `keyword` is free text and never a param: the search page opens empty.
@@ -533,6 +550,12 @@ enum NotificationTapPage {
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // The author's own template: its number is a member template's and names another one in the library.
+        if path == "pages/templatedetail/templatedetail", query["scope"] == "my" { return CheinOpenRequest(page: "my-projects") }
+        // `scope=my` is the author's own side, which the native editor always is.
+        if path == "pages/publish/temp/index", query["scope"] == "my" {
+            return page(path: path, query: query.filter { $0.key != "scope" }, content: content)
+        }
         // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
         if content, let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
            let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
