@@ -857,7 +857,8 @@ struct L13TicketWalletView: View {
         .allowsHitTesting(!hidden && !launching)
         .accessibilityElement(children: isCurrent && flipped ? .contain : .ignore)
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
-        .accessibilityValue(Text(isCurrent && !flipped ? ticket.subtitle.text(lang) : ""))
+        .accessibilityValue(Text(isCurrent && !flipped ? cardValue(ticket) : ""))
+        .accessibilityHint(Text(isCurrent && !flipped ? cardHint(ticket) : ""))
         .accessibilityAction { activate() }
         // A seat on top has no back to turn to: the card is not a button there.
         .accessibilityAddTraits(isCurrent && ticket.seat ? [] : .isButton)
@@ -1107,7 +1108,24 @@ struct L13TicketWalletView: View {
         if flipped {
             return CheinCopy(zh: "翻回正面，\(ticket.title.zh)", en: "Flip back to the front, \(ticket.title.en)").text(lang)
         }
-        return CheinCopy(zh: "出示入场码，\(ticket.title.zh)", en: "Show the entry code, \(ticket.title.en)").text(lang)
+        // QA-574 (a): the front is named by its ticket; what a tap does is the hint (`cardHint`).
+        return ticket.title.text(lang)
+    }
+
+    /// The front's facts for VoiceOver: kind · place, then the validity line the card shows.
+    private func cardValue(_ ticket: L13Ticket) -> String {
+        let place: String = ticket.subtitle.text(lang)
+        guard !ticket.locked, !ticket.seat else { return place }
+        let line: String = ticket.completed ? L13Copy.cleared.text(lang) : (ticket.expiry?.text(lang) ?? "")
+        if line.isEmpty { return place }
+        return lang == .zh ? "\(place)，\(line)" : "\(place), \(line)"
+    }
+
+    /// What a tap on the front does: shows the entry code (a cleared ticket turns to its 通 stub).
+    private func cardHint(_ ticket: L13Ticket) -> String {
+        if ticket.locked || ticket.seat { return "" }
+        if ticket.completed { return CheinCopy(zh: "翻到背面", en: "Turns the ticket over").text(lang) }
+        return CheinCopy(zh: "显示入场码", en: "Shows the entry code").text(lang)
     }
 
     private func go(to next: Int, haptic: Bool = true) {
@@ -1317,10 +1335,12 @@ private struct L13TicketFace: View {
                 Text(kicker)
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Text(ticket.title.text(lang))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 statusDot
             }
             .padding(.top, 16)
@@ -1363,11 +1383,15 @@ private struct L13TicketFace: View {
             if ticket.completed { return (CheinPaper.jade, L13Copy.cleared.text(lang)) }
             return (CheinColor.success, ticket.expiry?.text(lang) ?? CheinCopy(zh: "可使用", en: "Ready").text(lang))
         }()
-        return HStack(spacing: 6) {
+        // QA-574 (b): at the largest text the line wraps (it was cut to `03.26 10:4…`); the dot sits on its first line.
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 6) {
             Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
+                .padding(.top, typeSize.isAccessibilitySize ? 8 : 0)
             Text(word)
                 .font(.chein(.footnote, weight: .medium))
                 .foregroundStyle(CheinPaper.ink2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

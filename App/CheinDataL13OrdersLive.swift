@@ -679,7 +679,8 @@ enum L13LiveMap {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
         let until = short(eventTime(row.usableUntil ?? row.endDate))
-        let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        // QA-574 (c): English in the L13 form (`Valid until Mar 26, 10:48`); Chinese as approved.
+        let expiry: CheinCopy? = until.map { L13TicketDates.validUntil($0) }
         return L13Ticket(
             id: String(row.id),
             title: text(row.title),

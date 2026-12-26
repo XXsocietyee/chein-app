@@ -116,5 +116,31 @@ class EntryCodeOfflineTests(unittest.TestCase):
         self.assertIn("if liveCode == nil || Date() >= validUntil {", pull)
 
 
+class TicketFrontTests(unittest.TestCase):
+    """QA-574: the front's VoiceOver name, its validity line at the largest text, the English date."""
+
+    def test_front_is_named_by_its_ticket_with_a_hint(self):
+        views = read(L13 + "TicketViews.swift")
+        card = between(views, "private func deckCard(_ ticket: L13Ticket, offset: Int, size: CGSize)", "private func interactiveCard")
+        self.assertIn(".accessibilityHint(Text(isCurrent && !flipped ? cardHint(ticket) : \"\"))", card)
+        access = between(views, "private func cardAccess(_ ticket: L13Ticket, offset: Int) -> String {", "private func go(to next")
+        self.assertIn("return ticket.title.text(lang)", access)
+        self.assertIn('CheinCopy(zh: "显示入场码", en: "Shows the entry code")', access)
+
+    def test_validity_line_wraps(self):
+        views = read(L13 + "TicketViews.swift")
+        dot = between(views, "private var statusDot: some View {", "/// `.tb2-front::before")
+        self.assertIn(".fixedSize(horizontal: false, vertical: true)", dot)
+        self.assertNotIn("lineLimit(1)", dot)
+
+    def test_english_date_in_the_l13_form(self):
+        data = read(L13 + "L13OrdersData.swift")
+        dates = between(data, "public enum L13TicketDates {", "\n}\n")
+        self.assertIn('CheinCopy(zh: "\\(until) 前有效", en: "Valid until \\(L13PageDate.text(until, lang: .en))")', dates)
+        ticket = between(read(LIVE), "@MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {", "return L13Ticket(")
+        self.assertIn("L13TicketDates.validUntil($0)", ticket)
+        self.assertNotIn('en: "Valid until \\($0)"', ticket)
+
+
 if __name__ == "__main__":
     unittest.main()

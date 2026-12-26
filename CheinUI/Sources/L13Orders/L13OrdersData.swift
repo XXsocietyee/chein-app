@@ -297,6 +297,15 @@ public struct L13WalletOwn: Sendable {
     var holdsTickets: Bool { failure == nil && !(usable.isEmpty && upcoming.isEmpty) }
 }
 
+/// QA-574 (c): the validity line of a ticket. Chinese as approved (`03.26 10:48 前有效`); English in the form of
+/// the other L13 pages (`L13PageDate`, `Valid until Mar 26, 10:48`). `until` is the `MM.dd HH:mm` stamp.
+public enum L13TicketDates {
+    public static func validUntil(_ until: String) -> CheinCopy {
+        CheinCopy(zh: "\(until) 前有效", en: "Valid until \(L13PageDate.text(until, lang: .en))")
+    }
+
+}
+
 /// QA-573: the last 票夹 list the server gave one account, kept on the phone so a player at the gate without a
 /// signal still sees the tickets (title, time, place, state). Only for that account on that server (`accountID` and
 /// `market` are written into the file and checked on read); removed at sign-out and account deletion
