@@ -427,7 +427,7 @@ struct LiveBoardScreen: View {
     private func peopleLine(_ team: L09BoardTeam, ended: Bool) -> String? {
         let updated: String? = L09BoardText.updated(team.updatedText, lang: lang)
         guard let count = team.memberCount else { return updated }
-        let people = CheinCopy(zh: "\(count) 人", en: "\(count) people").text(lang)
+        let people = CheinCopy(zh: "\(count) 人", en: "\(cheinCount(count, "person", "people"))").text(lang)
         if ended { return people }
         if team.state == .notStarted { return people + CheinCopy(zh: " · 未出发", en: " · not started").text(lang) }
         return [people, updated].compactMap { $0 }.joined(separator: " · ")
@@ -622,7 +622,7 @@ struct L09LiveBoardTeamDetail: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .padding(.top, CheinSpace.sectionTop)
                         HStack {
-                            Text(CheinCopy(zh: "\(count) 人", en: "\(count) people").text(lang))
+                            Text(CheinCopy(zh: "\(count) 人", en: "\(cheinCount(count, "person", "people"))").text(lang))
                                 .font(.chein(.body))
                                 .foregroundStyle(CheinColor.textPrimary)
                             Spacer(minLength: CheinSpace.side)

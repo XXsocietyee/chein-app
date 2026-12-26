@@ -1098,7 +1098,7 @@ struct ClubNotifyPage: View {
         phase = campaign.failed > 0 ? "partial-failed" : "delivered"
         if campaign.failed == 0 {
             successes += 1
-            if announce { session.say(CheinCopy(zh: "已送达 \(campaign.total) 人", en: "Delivered to \(campaign.total) people")) }
+            if announce { session.say(CheinCopy(zh: "已送达 \(campaign.total) 人", en: "Delivered to \(cheinCount(campaign.total, "person", "people"))")) }
         }
     }
 
@@ -1378,7 +1378,7 @@ struct ClubNotifyPage: View {
                 L08Text(copy: count == 0 && !countUnknown ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
                 Spacer(minLength: CheinSpace.side)
                 if !countUnknown {
-                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(cheinCount(count, "person", "people"))"), weight: .bold)
                 }
             }
             if count > 0 && data == nil {
@@ -1406,7 +1406,7 @@ struct ClubNotifyPage: View {
                 metric(CheinCopy(zh: "状态", en: "Status"), deliveryStatus ?? CheinCopy(zh: "投递中", en: "Delivering"))
                 // Not known yet (the preview sent no count): left out until the server's campaign says it.
                 if total > 0 || data == nil {
-                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(cheinCount(total, "person", "people"))"))
                 }
             }
             .padding(.vertical, CheinRadius.xs)
@@ -1606,7 +1606,7 @@ struct ClubNotifyPage: View {
         let total = count
         pop = L08Dialog(
             title: countUnknown ? CheinCopy(zh: "发送通知？", en: "Send this notice?")
-                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
+                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(cheinCount(total, "person", "people"))?"),
             message: CheinCopy(zh: "发出后不能撤回", en: "Can't be recalled once sent"),
             confirmTitle: CheinCopy(zh: "发送", en: "Send"),
             cancelTitle: L08Strings.cancel,
@@ -1674,7 +1674,7 @@ struct ClubNotifyPage: View {
             phase = bad > 0 ? "partial-failed" : "delivered"
             if bad == 0 {
                 successes += 1
-                if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(total) people")) }
+                if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(cheinCount(total, "person", "people"))")) }
             }
         }
     }

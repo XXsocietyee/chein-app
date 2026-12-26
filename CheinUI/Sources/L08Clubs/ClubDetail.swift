@@ -2984,7 +2984,7 @@ struct ClubDetailPage: View {
                         }
                     }
                     if full || p.members || p.roles {
-                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people").text(lang)) {
+                        CheinRow(CheinCopy(zh: "成员管理", en: "Member management").text(lang), value: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))").text(lang)) {
                             goAfterSheet("club-members", state: "manage", params: ["id": club.id])
                         }
                     }
@@ -3188,7 +3188,7 @@ struct ClubDetailPage: View {
         ]
         if fullManager || p.members || p.roles {
             rows.append(L08ChannelAdminRow(id: "members", title: CheinCopy(zh: "成员管理", en: "Member management"),
-                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(club.members) people"), symbol: "person.2") {
+                                           detail: CheinCopy(zh: "\(club.members) 人", en: "\(cheinCount(club.members, "person", "people"))"), symbol: "person.2") {
                 go("club-members", state: "manage", params: ["id": club.id])
             })
         }
@@ -3621,7 +3621,7 @@ struct ClubDetailPage: View {
             }
             L08Text(copy: club.name, style: .title2, weight: .bold, color: ink)
             L08Text(
-                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(memberCount) members"),
+                copy: CheinCopy(zh: "\(club.type.zh) · \(memberCount) 名成员", en: "\(club.type.en) · \(cheinCount(memberCount, "member", "members"))"),
                 style: .subhead,
                 color: ink
             )
