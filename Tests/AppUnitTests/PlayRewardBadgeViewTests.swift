@@ -53,6 +53,18 @@ import SwiftUI
 
 /// parity g8: station-card numbers and lede (MP pages/play/index.js:6566-6578; utils/play-stage-pops.js:59-88).
 final class CityOrientationPlaceFactsTests: XCTestCase {
+    /// Chinese keeps the server's reason; English has its own line and never shows Chinese or a code.
+    func testServerReasonIsShownInChineseOnly() {
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
+        let far = PlayArrivalRejection(server: .tooFar, message: "离起点太远了", distanceMeters: nil)
+        XCTAssertEqual(CityOrientationServerLine.rejection(far, locale: zh), "离起点太远了")
+        XCTAssertNil(CityOrientationServerLine.rejection(far, locale: en))
+        let technical = PlayArrivalRejection(server: .tooFar, message: "No value present", distanceMeters: nil)
+        XCTAssertNil(CityOrientationServerLine.rejection(technical, locale: zh))
+        let other = PlayArrivalRejection(server: .server("SOMETHING_NEW"), message: "请稍后再试", distanceMeters: nil)
+        XCTAssertEqual(CityOrientationServerLine.rejection(other, locale: en),
+                       BackendErrorCatalog.sentence(code: "SOMETHING_NEW", language: .en))
+    }
     func testHoursCompactAndAllDayDropped() {
         XCTAssertEqual(CityOrientationPlaceFacts.compactHours("9:00-18:00"), "9–18")
         XCTAssertEqual(CityOrientationPlaceFacts.compactHours("09:30 至 21:00"), "09:30–21")

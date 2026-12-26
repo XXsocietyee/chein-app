@@ -257,7 +257,19 @@ extension EnvironmentValues {
             guard let id = followedTeamID else { return }
             if let team = teams.first(where: { $0.id == id }) { centre(on: team) } else { followedTeamID = nil }
         }
+        .accessibilityChildren { spokenStops }
         .accessibilityIdentifier("nativeR2.city.map")
+    }
+
+    /// VoiceOver: a map marker says its name only. Each stop reads as a button with its number, name and state.
+    private var spokenStops: some View {
+        VStack {
+            ForEach(route?.mappedStops ?? []) { stop in
+                Button { onPunch(stop.id) } label: { Text(verbatim: "\(stop.order) · " + stopTitle(stop)) }
+                    .accessibilityValue(Text(LocalizedStringKey(stop.state.labelKey)))
+            }
+            ForEach(teammates.filter { !$0.points.isEmpty }) { team in Text(verbatim: team.name) }
+        }
     }
 
     /// MP `onTeamRailTap`: centre on the team's last point; the same team again stops following.
@@ -361,7 +373,7 @@ extension EnvironmentValues {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if currentDistance == nil, !inHighlight, location.access != .denied {
-                            Text("u10.template.stopNo \(stop.order)")
+                            (location.signalLost ? Text("nativeR2.city.lock.noSignal") : Text("u10.template.stopNo \(stop.order)"))
                                 .cyText(.bodyCompact)
                                 .foregroundStyle(surface.text2)
                         } else {
@@ -403,11 +415,14 @@ extension EnvironmentValues {
     private var controls: some View {
         HStack(spacing: 8) {
             // Design pass roam (P6): teammates sharing their area sit next to the map controls.
-            if !teammates.isEmpty {
+            let followable = teammates.filter { !$0.points.isEmpty }
+            if !teammates.isEmpty, followable.isEmpty {
+                CityOrientationTeamStack(teams: teammates)
+            } else if !teammates.isEmpty {
                 // MP `.team-rail` (index.wxml:234-240, `onTeamRailTap` index.js:5925): pick a team and the map follows
                 // it; pick it again to stop.
                 Menu {
-                    ForEach(teammates.filter { !$0.points.isEmpty }) { team in
+                    ForEach(followable) { team in
                         Button {
                             follow(team)
                         } label: {
@@ -420,6 +435,8 @@ extension EnvironmentValues {
                     }
                 } label: {
                     CityOrientationTeamStack(teams: teammates)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .labelStyle(.titleAndIcon)
                 .buttonStyle(.plain)
@@ -547,6 +564,7 @@ extension EnvironmentValues {
             Text(leadsWithNextStop ? "designR2Play.city.metric.toNext" : "nativeR2.city.metric.distance")
                 .cyText(.caption).foregroundStyle(surface.text2)
         }
+        .accessibilityElement(children: .combine)
         .fixedSize()
     }
     private var pointsCell: some View {
@@ -561,6 +579,7 @@ extension EnvironmentValues {
             Text("nativeR2.city.metric.points")
                 .cyText(.caption).foregroundStyle(surface.text2)
         }
+        .accessibilityElement(children: .combine)
         .fixedSize()
     }
 }
@@ -679,16 +698,18 @@ extension EnvironmentValues {
             Button(action: onPunch) {
                 LabeledContent {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: CityOrientationFormat.distance(distance, locale: locale))
-                            .cyText(.bodyCompact, monospacedDigit: true)
-                            .foregroundStyle(surface.text)
-                            .contentTransition(.numericText(value: distance ?? 0))
+                        if let distance {
+                            Text(verbatim: CityOrientationFormat.distance(distance, locale: locale))
+                                .cyText(.bodyCompact, monospacedDigit: true)
+                                .foregroundStyle(surface.text)
+                                .contentTransition(.numericText(value: distance))
+                        }
                         CityOrientationETAText(meters: distance)
                             .cyText(.caption)
                             .foregroundStyle(surface.text2)
                     }
                 } label: {
-                    Text(verbatim: node.name ?? "#\(node.id)")
+                    Text(verbatim: node.playerName ?? appLocalized("playRoute.unnamedStop", locale: locale))
                         .cyText(.cardTitle)
                         .foregroundStyle(surface.text)
                         .cyLookTitle()
@@ -704,13 +725,13 @@ extension EnvironmentValues {
                     .cyText(.bodyCompact)
                     .foregroundStyle(surface.text2)
             }
-            if let reason = snapshot.lockReason(node), snapshot.isLocked(node) {
+            if let reason = CityOrientationServerLine.lockReason(node, in: snapshot, locale: locale), snapshot.isLocked(node) {
                 Label { Text(verbatim: reason) } icon: { Image(systemName: "lock") }
                     .cyText(.bodyCompact)
                     .foregroundStyle(surface.text2)
             }
             if let makeExternalMaps {
-                let destination = PlatformMapDestination(name: node.name ?? "", address: node.addressHidden == true ? nil : node.address,
+                let destination = PlatformMapDestination(name: node.playerName ?? "", address: node.addressHidden == true ? nil : node.address,
                                                          latitude: node.latitude, longitude: node.longitude)
                 if destination.hasCoordinates {
                     CityOrientationNavigateRow(destination: destination, makeModel: makeExternalMaps)
@@ -738,13 +759,30 @@ extension EnvironmentValues {
     private var surface: CYDSSurface { CYDSSurface(look: look) }
 
     var body: some View {
-        Button { model?.refreshApps(); review = true } label: {
-            Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
-                .fontDesign(look?.buttonDesign ?? .default)
-                .foregroundStyle(look != nil ? surface.link : surface.accent)
+        VStack(alignment: .leading, spacing: 4) {
+            Button { model?.refreshApps(); review = true } label: {
+                Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                    .fontDesign(look?.buttonDesign ?? .default)
+                    .foregroundStyle(look != nil ? surface.link : surface.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .disabled(model == nil || model?.state == .gated || model?.state == .opening)
+            .accessibilityIdentifier("nativeR2.city.navigate")
+            // The map app did not open: say so and offer the address, as the stop sheet's map button does.
+            if let model, model.state == .launchFailed || model.state == .copied || model.state == .copyFailed {
+                Text(LocalizedStringKey("platform.map." + String(describing: model.state)))
+                    .cyText(.meta).foregroundStyle(surface.text2)
+                    .accessibilityIdentifier("nativeR2.city.navigate.state")
+                if model.state != .copied {
+                    Button { model.copySelectedAddress() } label: {
+                        Text("platform.map.copy").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                        .accessibilityIdentifier("nativeR2.city.navigate.copy")
+                }
+            }
         }
-        .disabled(model == nil || model?.state == .gated || model?.state == .opening)
-        .accessibilityIdentifier("nativeR2.city.navigate")
+        .buttonStyle(.borderless)
         .confirmationDialog(PlatformMapApp.reviewTitle(model?.apps ?? []), isPresented: $review, titleVisibility: .visible) {
             if let model {
                 ForEach(model.apps, id: \.self) { app in

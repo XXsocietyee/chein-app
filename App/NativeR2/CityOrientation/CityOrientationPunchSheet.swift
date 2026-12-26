@@ -44,6 +44,7 @@ import SwiftUI
     /// MP `previewNodeImages` (index.wxml:1139): the station's photos, full size.
     @State private var photosShown = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cyThemeLook) private var look
 
     private var surface: CYDSSurface { CYDSSurface(look: look) }
@@ -54,6 +55,7 @@ import SwiftUI
     /// c1-P2-3 (MP `_hasStationCodes`): only routes with merchant stops have codes to scan; street routes never offer scanning.
     /// (`merchantId` is a node extra, read from the same nodes response.)
     private var hasStationCodes: Bool { model.snapshot?.visibleNodes.contains { (model.extras[$0.id]?.merchantID ?? 0) > 0 } == true }
+    private var stopName: String { node?.playerName ?? appLocalized("playRoute.unnamedStop", locale: locale) }
     private var done: Bool {
         guard let snapshot = model.snapshot, let node else { return false }
         return snapshot.isDone(node)
@@ -156,7 +158,7 @@ import SwiftUI
                     Label("nativeR2.city.punch.locked", systemImage: "lock")
                 } description: {
                     // MP index.js:2889-2908 `_lockedTip`: the server reason, else 先完成「X」才会解锁, else 前路未知.
-                    if let reason = snapshot.lockReason(node) { Text(verbatim: reason) }
+                    if let reason = CityOrientationServerLine.lockReason(node, in: snapshot, locale: locale) { Text(verbatim: reason) }
                     else if let name = node.unlockAfterNodeID.flatMap({ id in snapshot.result.nodes.first(where: { $0.id == id }) })?.name, !name.isEmpty {
                         Text("nativeR2.city.punch.lockedAfter \(name)")
                     } else {
@@ -188,7 +190,10 @@ import SwiftUI
                                     .background(surface.card, in: cardShape)
                             }
                             if submittedHere, !done, model.phase != .submitting, let issue = model.issue {
-                                PlayExperienceIssueView(issue: issue)
+                                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                                    PlayExperienceIssueView(issue: issue)
+                                    refreshButton
+                                }
                                     .padding(CYDS.Space.x4)
                                     .background(surface.card, in: cardShape)
                             }
@@ -197,6 +202,8 @@ import SwiftUI
                                     .padding(CYDS.Space.x4)
                                     .background(surface.card, in: cardShape)
                             }
+                            // At accessibility sizes the pinned buttons would cover the page, so they scroll with it.
+                            if typeSize.isAccessibilitySize { bottomActions }
                         }
                         .playGuardAppealHost(guardAppeal, scope: model.scope,
                                              reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
@@ -205,10 +212,16 @@ import SwiftUI
                         .padding(.bottom, CYDS.Space.x4)
                     }
                     .scrollIndicators(.hidden)
-                    bottomActions
+                    if !typeSize.isAccessibilitySize { bottomActions }
                 }
                 .background(surface.bg)
             }
+        } else if model.snapshot == nil {
+            // The route is being read again: nothing is known about this stop yet.
+            CYSkeleton(variant: .detail, label: "playx.loading")
+                .padding(CYDS.Space.pageX)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(surface.bg)
         } else {
             CYEmptyState(systemImage: "mappin.slash", "nativeR2.city.punch.missing")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -289,7 +302,7 @@ import SwiftUI
                 .accessibilityIdentifier("nativeR2.city.punch.cover")
 
             VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                Text(verbatim: node.name ?? "#\(nodeID)")
+                Text(verbatim: stopName)
                     .cyText(.sheetTitle)
                     .foregroundStyle(surface.text)
                     .cyLookTitle()
@@ -299,7 +312,7 @@ import SwiftUI
                 metaLine(node: node)
                     .cyText(.meta)
                     .foregroundStyle(surface.text2)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             // MP index.js:6578: a description that only repeats the station name is not written again.
@@ -367,9 +380,11 @@ import SwiftUI
             hours.map { ("open", $0, "nativeR2.city.punch.open") },
         ].compactMap { $0 }
         if !items.isEmpty {
-            HStack(spacing: 0) {
+            // Three columns cut their words at accessibility sizes; there the facts stack.
+            let stacked = typeSize.isAccessibilitySize
+            (stacked ? AnyLayout(VStackLayout(spacing: CYDS.Space.x3)) : AnyLayout(HStackLayout(spacing: 0))) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 {
+                    if index > 0, !stacked {
                         Divider()
                             .frame(height: 28)
                             .overlay(surface.hairline)
@@ -396,7 +411,7 @@ import SwiftUI
             Text(label)
                 .cyText(.caption)
                 .foregroundStyle(surface.text2)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .padding(.horizontal, CYDS.Space.x2)
     }
@@ -454,11 +469,6 @@ import SwiftUI
             .padding(CYDS.Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(surface.card, in: cardShape)
-            if !done, offer == .stationTap {
-                Text("playArrival.station.hint")
-                    .cyText(.caption)
-                    .foregroundStyle(surface.text2)
-            }
         }
     }
 
@@ -476,6 +486,7 @@ import SwiftUI
                 enableLocationButton
                 if hasStationCodes {
                     Button("nativeR2.city.punch.scan") { startScan() }
+                        .buttonStyle(.cy(.link))
                         .disabled(model.phase == .submitting)
                         .accessibilityIdentifier("nativeR2.city.punch.firstStopScan")
                 }
@@ -491,6 +502,7 @@ import SwiftUI
     @ViewBuilder private var enableLocationButton: some View {
         if let onEnableLocation {
             Button("nativeR2.city.enableLocation", action: onEnableLocation)
+                .buttonStyle(.cy(.link))
                 .accessibilityIdentifier("nativeR2.city.punch.enableLocation")
         }
     }
@@ -501,7 +513,9 @@ import SwiftUI
         case .start?:
             guard let fix = location.freshFix, let distance else {
                 if location.access == .denied { return hasStationCodes ? "nativeR2.city.lock.locationOff" : "nativeR2.city.lock.locationOffNoCode" }
-                return "nativeR2.city.lock.noFix"
+                // Permission not asked yet, or this use stopped on the privacy page: nothing is being read.
+                if !location.isHeld { return "nativeR2.city.lock.locationOffNoCode" }
+                return location.signalLost ? "nativeR2.city.lock.noSignal" : "nativeR2.city.lock.noFix"
             }
             switch PlayArrivalPolicy.start(distanceMeters: distance, accuracyMeters: fix.accuracyMeters) {
             case .pass: return "nativeR2.city.lock.pass"
@@ -520,7 +534,7 @@ import SwiftUI
         case .submitting: ProgressView("playArrival.submitting")
         case .succeeded: Label("playArrival.succeeded", systemImage: "checkmark.circle")
         case .rejected(let rejection):
-            if let message = rejection.message, !message.isEmpty {
+            if let message = CityOrientationServerLine.rejection(rejection, locale: locale) {
                 Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
             } else {
                 Label { Text(LocalizedStringKey(rejection.reason.localizationKey)) } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -529,10 +543,24 @@ import SwiftUI
         case .unknown:
             Text("playArrival.unknown")
             Button("playArrival.reread") { Task { await arrival.reread() } }
-        case .unavailable: Text("playArrival.unavailable")
+                .buttonStyle(.cy(.link))
+        case .unavailable:
+            Text("playArrival.unavailable")
+            refreshButton
         case .locationUnavailable: Text("playArrival.location.unavailable")
         case .idle: EmptyView()
         }
+    }
+
+    /// Reads the route again; nothing is sent. A submission without an answer is settled by this read.
+    private var refreshButton: some View {
+        Button("playx.refresh") {
+            arrival?.cancel()
+            Task { await model.load() }
+        }
+        .buttonStyle(.cy(.link))
+        .disabled(model.phase == .submitting)
+        .accessibilityIdentifier("nativeR2.city.punch.refresh")
     }
 
     // MARK: task
@@ -677,7 +705,10 @@ import SwiftUI
                 // S1 Visual Focal Sheet: when arrival isn't offered (e.g. scan/stop card), 扫码到达 IS the
                 // solid white primary CTA; next to 我已到达 it is the secondary capsule.
                 Button { if scanArrives { startScan() } else { onOpenTask(nodeID) } } label: {
-                    Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder")
+                    // A stop that does not scan here opens its task page, and the button says so.
+                    if scanArrives { Label("nativeR2.city.punch.scan", systemImage: "qrcode.viewfinder") }
+                    else if node?.validationMethod == 2 { Label("nativeR2.city.punch.photo", systemImage: "camera") }
+                    else { Label("nativeR2.city.punch.task", systemImage: "list.bullet.clipboard") }
                 }
                 .buttonStyle(.cy(offersArrival ? .secondary : .primary, fullWidth: true))
                 .disabled(scanArrives && model.phase == .submitting)
@@ -735,12 +766,30 @@ import SwiftUI
     /// MP 导航 (index.wxml:1187, 1203): only for a station with coordinates, through the existing maps chooser.
     @ViewBuilder private var navigateButton: some View {
         if let node, node.latitude != nil, node.longitude != nil, let makeExternalMaps, let mediaScope, model.hasCurrentMediaSnapshot {
-            PlatformExternalMapHost(destination: .init(name: node.name ?? "#\(node.id)", address: node.address,
+            PlatformExternalMapHost(destination: .init(name: stopName, address: node.address,
                                                        latitude: node.latitude, longitude: node.longitude),
                                     scope: mediaScope, makeModel: makeExternalMaps)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("nativeR2.city.punch.navigate")
         }
+    }
+}
+
+/// The server writes its reasons in Chinese. Chinese shows them; English shows the app's own line for the same case.
+enum CityOrientationServerLine {
+    static func isChinese(_ locale: Locale) -> Bool { locale.language.languageCode?.identifier == "zh" }
+
+    /// Nil leaves the line to the caller (先完成「X」 / 前路未知).
+    static func lockReason(_ node: PlayNode, in snapshot: PlaySnapshot, locale: Locale) -> String? {
+        let fromServer = snapshot.route?.lockReasons[node.id] ?? node.lockReason
+        return isChinese(locale) || fromServer == nil ? snapshot.lockReason(node) : nil
+    }
+
+    /// Nil shows the reason's own line (`playArrival.rejected.…`).
+    static func rejection(_ rejection: PlayArrivalRejection, locale: Locale) -> String? {
+        if isChinese(locale) { return PlayerSafeMessage.display(rejection.message) }
+        if case .server(let code) = rejection.reason { return BackendErrorCatalog.sentence(code: code, language: .en) }
+        return nil
     }
 }
 
@@ -788,8 +837,11 @@ private struct CityOrientationStationPhotos: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: CYSpacing.md) {
-                    ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
+                    ForEach(Array(sources.enumerated()), id: \.offset) { index, source in
                         PlayStationArtwork(image: PlayStationImage(source: source, tier: .station), title: title, aspectRatio: 4.0 / 3.0)
+                            .accessibilityElement()
+                            .accessibilityLabel(Text(verbatim: title + " ") + CYFractionSpeech.label("\(index + 1)/\(sources.count)"))
+                            .accessibilityAddTraits(.isImage)
                     }
                 }
                 .padding()
