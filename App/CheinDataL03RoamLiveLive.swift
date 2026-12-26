@@ -202,6 +202,42 @@ import QuestifyCore
         }
     }
 
+    /// 主题 and 活动 of the mini-program's nearby map (`GET /api/roam/hangout/nearby`), read by the reader the old roam map
+    /// uses, around the same roam area. A theme without its kind of play is not on the map there (`isMapItem`).
+    func nearbyEvents(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> {
+        guard let session, session.account != nil else { return .empty }
+        let reader: RoamNearbyEventsReader = session.roamNearbyEventsReader
+        guard reader.isConfigured else { return .empty }
+        guard reader.searchArea != nil else { return .failed(message: "") }
+        let radius: Int = min(max(radiusMeters, 100), RoamNearbyEventsReadRoute.maximumRadius)
+        do {
+            let answer: RoamEvents = try await reader.roamEvents(radiusM: radius)
+            let rows: [L03LivePlace] = answer.items.compactMap { Self.event($0) }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return Self.unanswered()
+        }
+    }
+
+    private static func event(_ event: RoamEvent) -> L03LivePlace? {
+        let kind: L03LivePlaceKind
+        switch (event.kind, event.productType) {
+        case ("activity", _): kind = .event
+        case ("topic", 1?): kind = .theme(free: false)
+        case ("topic", 2?): kind = .theme(free: true)
+        default: return nil
+        }
+        guard event.sourceID > 0, !event.title.isEmpty else { return nil }
+        var line: [String] = []
+        if let address = event.addressName, !address.isEmpty { line.append(address) }
+        if let distance = event.distance { line.append(NearbyTeamPresentation.distanceText(distance)) }
+        return L03LivePlace(
+            id: String(event.sourceID), name: event.title, isShop: false, address: line.joined(separator: " · "),
+            found: false, pendingRedeem: false, latitude: event.coordinate?.latitude, longitude: event.coordinate?.longitude,
+            summary: event.description ?? "", kind: kind
+        )
+    }
+
     /// `/roam/pois` sends the tags as a JSON list or a comma list; the shared decoder splits both on the commas, so the
     /// brackets and quotes of the first kind are taken off here (as `RoamCityGuide` and the old map card do).
     private static func tags(_ raw: [String]) -> [String] {
@@ -335,6 +371,23 @@ import QuestifyCore
             return .signIn
         default:
             return .failed(message: coordinator.serverMessage.isEmpty ? unconfirmed(coordinator) : coordinator.serverMessage)
+        }
+    }
+
+    var canReportTeams: Bool { session?.teamOrientBoardAccess?.enabled == true }
+
+    /// 举报队伍: `POST api/team/report`, the call of the old nearby card (`TeamReportReasonSheet`). A lost answer is not a
+    /// refusal: the report may have arrived.
+    func reportTeam(id: String, reason: String) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard let team = Int(id), team > 0 else { return .failed(message: nil) }
+        let state: TeamReportState = await TeamReportSubmission.run(access: session.teamOrientBoardAccess, teamID: team, reason: reason)
+        switch state {
+        case .submitted: return .done
+        case .failed(.unauthorized): return .signedOut
+        case .failed(.rejected(let message)): return .failed(message: message)
+        case .failed(.network): return .unconfirmed
+        case .failed(.invalid), .failed(.unavailable), .unavailable, .idle, .submitting: return .failed(message: nil)
         }
     }
 
@@ -497,7 +550,9 @@ import QuestifyCore
             longitude: node.coordinate?.longitude,
             merchantID: node.merchantId,
             published: node.isPublished,
-            checkIn: checkInRule(node)
+            checkIn: checkInRule(node),
+            ratingCount: node.ratingCount,
+            closed: node.status == 0
         )
     }
 

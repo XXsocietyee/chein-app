@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CheinRoute
 import L12Passes
 
@@ -219,9 +220,10 @@ final class L12PassesLive: L12PassesData {
         let source = PlatformPassGiftClaimSource(configuration: configuration, transport: session.composition.makeTransport())
         let outcome = await source.claim(giftToken: giftToken, requestID: requestID, token: token)
         switch outcome {
-        case .claimed:
+        case .claimed(let registrationID):
             giftRequestIDs[giftToken] = nil
-            return .claimed
+            // MP goOrder: 查看 opens the registration the gift became (`data.registrationId`).
+            return .claimedOpening(registrationID: registrationID, topicID: nil)
         case .missing:
             return .missing
         case .failed(let code):
@@ -275,7 +277,8 @@ final class L12PassesLive: L12PassesData {
             if envelope.netFail { return .unknown }
             if envelope.ok {
                 codeRequestIDs[trimmed] = nil
-                return .claimed
+                // MP redeemCode: `data.topicIds` with exactly one id makes 去玩 open that theme.
+                return .claimedOpening(registrationID: nil, topicID: Self.singleTopic(envelope.dataJSON))
             }
             let key = PlatformCodeRedeemPage.titleKey(for: envelope)
             return .failed(reason: appLocalized(String.LocalizationValue(key), locale: Locale.current))
@@ -284,6 +287,19 @@ final class L12PassesLive: L12PassesData {
         } catch {
             return .unknown
         }
+    }
+
+    /// `ChannelRedeemResult.topicIds` of a redeem answer's `data`: the id when the list holds exactly one, else nil
+    /// (a collection, an empty list or no list keeps 去玩 on the library).
+    static func singleTopic(_ data: Data?) -> String? {
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = object["topicIds"] as? [Any], list.count == 1 else { return nil }
+        let item: Any = list[0]
+        if let text = item as? String { return text }
+        if let number = item as? NSNumber, CFGetTypeID(number as CFTypeRef) != CFBooleanGetTypeID() {
+            return number.stringValue
+        }
+        return nil
     }
 
     // MARK: Participation (我的参与)
@@ -316,7 +332,8 @@ final class L12PassesLive: L12PassesData {
         }
         do {
             let detail = try await reader.detail(id: number)
-            return .loaded(Self.record(detail.record, canCancel: detail.canCancel()))
+            let score: (topicID: Int, activityID: Int)? = ParticipationOrientScoreEntry.request(detail, accountID: session.account?.id)
+            return .loaded(Self.record(detail.record, canCancel: detail.canCancel(), score: score))
         } catch is CancellationError {
             return .loading
         } catch {
@@ -339,6 +356,15 @@ final class L12PassesLive: L12PassesData {
         // An account switch while the two reads ran: the card belongs to the old viewer.
         guard session.account?.id == viewer else { return nil }
         return String(topicID)
+    }
+
+    /// 本次定向成绩: the app's score page (`OrientScoreDeepLinkScreen`, the reviewed `orient-score` deep link) for the
+    /// ids `participation(id:)` put on the record. Ids that are not plain positive digits (activity: 0 or more) draw none.
+    func orientScorePage(topicID: String, activityID: String) -> AnyView? {
+        guard let session else { return nil }
+        guard let topic = Int(topicID), topic > 0, String(topic) == topicID else { return nil }
+        guard let activity = Int(activityID), activity >= 0, String(activity) == activityID else { return nil }
+        return AnyView(OrientScoreDeepLinkScreen(session: session, topicID: topic, activityID: activity))
     }
 
     /// The registration's theme id (`ParticipationDetail.topicID`, the consistent owner rule), only for the viewer's
@@ -449,7 +475,8 @@ final class L12PassesLive: L12PassesData {
             cover: card.cover)
     }
 
-    private static func record(_ record: ParticipationRecord, canCancel: Bool) -> L12LiveRecord {
+    private static func record(_ record: ParticipationRecord, canCancel: Bool,
+                               score: (topicID: Int, activityID: Int)? = nil) -> L12LiveRecord {
         let order = record.order
         // QA-483: the order list's rule (MP `summarizeOrderState`), which knows the server's 通关.
         let now = Date()
@@ -465,7 +492,8 @@ final class L12PassesLive: L12PassesData {
         } else {
             verified = nil
         }
-        let cover = (record.cover ?? "").split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        // The server sends one URL, a comma or `;` list, or a JSON list: Core's reader takes all three.
+        let cover: String = TopicChapterCards.imageList(record.cover).first ?? ""
         return L12LiveRecord(
             id: String(record.id),
             sourceID: record.sourceID.map { String($0) } ?? "",
@@ -478,7 +506,9 @@ final class L12PassesLive: L12PassesData {
             verified: verified,
             voucher: order.registrationStatus == 2,
             cover: cover,
-            canCancel: cancels)
+            canCancel: cancels,
+            scoreTopicID: score.map { String($0.topicID) } ?? "",
+            scoreActivityID: score.map { String($0.activityID) } ?? "")
     }
 
     /// One word per order state on order-list and participation-list (MP mycanyu and order both call

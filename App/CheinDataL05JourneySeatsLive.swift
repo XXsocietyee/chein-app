@@ -216,6 +216,10 @@ enum L05SeatsMapping {
         if facts.ownerType == 2, let activity = facts.ownerID, l05SeatsPlainID(activity) {
             query.append("activityId=" + activity)
         }
+        // As the mini-program's lobby: the play keeps its ticket, so its finish page can show 同行席位.
+        if let registration = facts.registrationID, l05SeatsPlainID(registration) {
+            query.append("registrationId=" + registration)
+        }
         query.append("topicId=" + topic)
         return "play-session?" + query.joined(separator: "&")
     }

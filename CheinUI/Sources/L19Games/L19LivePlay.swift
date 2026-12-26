@@ -80,7 +80,7 @@ struct L19LivePlay: View {
                         .environmentObject(model)
                         .presentationDetents([.large])
                 } else {
-                    L19LiveStopSheet(stationID: ref.id)
+                    L19LiveStopSheet(stationID: ref.id, sampleNavigates: sampleMap != nil)
                         .environmentObject(model)
                         .environment(\.cheinSystemBack, false)
                         .presentationDetents([.medium, .large])
@@ -89,6 +89,7 @@ struct L19LivePlay: View {
             }
             // The tools of this run; closing the sheet reads the play again, as closing a stop does.
             .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: toolsClosed))
+            .modifier(L19WalkNotices(covered: toolsOpen))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
@@ -179,7 +180,7 @@ struct L19LivePlay: View {
             L19Banner(text: L19LiveCopy.confirmed.text(lang), tone: CheinColor.textSecondary, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.confirmed")
         case .failed(_, let message):
-            L19Banner(text: message.isEmpty ? L19LiveCopy.rejected.text(lang) : message, tone: CheinColor.destructive, icon: "exclamationmark.triangle")
+            L19Banner(text: L19LiveCopy.serverLine(message, own: L19LiveCopy.rejected, lang: lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle")
         }
     }
 
@@ -207,7 +208,7 @@ struct L19LivePlay: View {
     private func status(_ station: L19PlayStation, submission: L19Submission?) -> String {
         if station.done { return L19LiveCopy.done.text(lang) }
         if station.locked { return station.lockReason ?? L19LiveCopy.locked.text(lang) }
-        if station.closed { return station.closedReason.isEmpty ? L19RecoveryCopy.title(.closed).text(lang) : station.closedReason }
+        if station.closed { return L19LiveCopy.serverLine(station.closedReason, own: L19RecoveryCopy.title(.closed), lang: lang) }
         if let submission, submission.stationID == station.id {
             switch submission {
             case .checking: return L19LiveCopy.checking.text(lang)
@@ -215,7 +216,7 @@ struct L19LivePlay: View {
             default: break
             }
         }
-        if station.arrived { return L19LiveCopy.arrived.text(lang) }
+        if station.arrived { return L19LiveCopy.arrivedLine(station).text(lang) }
         return L19LiveCopy.open.text(lang)
     }
 }
@@ -224,6 +225,8 @@ struct L19LivePlay: View {
 /// journaled command and waits for the receipt; the page never marks the station itself.
 struct L19LiveStopSheet: View {
     let stationID: Int
+    /// CheinHost samples only: 开始导航 is drawn without a place and only taps, as on the sample's cards.
+    var sampleNavigates = false
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @State private var answer = ""
@@ -258,6 +261,10 @@ struct L19LiveStopSheet: View {
                     if !station.story.isEmpty {
                         L19Text(text: station.story)
                     }
+                    // play-session.js stop sheet: 开始导航 under the story while the player is still on the way.
+                    if station.awaitsWalk, station.place != nil || sampleNavigates {
+                        L19LiveNavButton(place: station.place)
+                    }
                     actions(station)
                     helpLinks(station)
                 }
@@ -289,7 +296,7 @@ struct L19LiveStopSheet: View {
     }
 
     private static let hints = CheinCopy(zh: "提示", en: "Hints")
-    private static let report = CheinCopy(zh: "报告问题", en: "Report a problem")
+    private static let report = CheinCopy(zh: "遇到问题", en: "Report a problem")
     private static let nextStep = CheinCopy(zh: "到达本站后再试，或使用现场的码", en: "Try again at this stop, or use the code on site")
 
     private var data: L19GamesData? { CheinData.resolve(L19GamesData.self) }
@@ -416,7 +423,7 @@ struct L19LiveStopSheet: View {
             L19Banner(text: station.lockReason ?? L19LiveCopy.locked.text(lang), tone: CheinColor.textSecondary, icon: "lock")
         } else if station.closed {
             // O5: a closed / unsafe place never gets an arrive or answer button, only safe ways on.
-            L19Banner(text: station.closedReason.isEmpty ? L19RecoveryCopy.detail(.closed).text(lang) : station.closedReason,
+            L19Banner(text: L19LiveCopy.serverLine(station.closedReason, own: L19RecoveryCopy.detail(.closed), lang: lang),
                       tone: CheinColor.destructive, icon: "xmark.octagon")
                 .accessibilityIdentifier("play.live.closed")
             CheinButton(L19RecoveryCopy.otherStop.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.closedOther") {

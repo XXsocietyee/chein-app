@@ -124,3 +124,16 @@ import Testing
         L17LiveCache.games["live-88"] = nil
     }
 }
+
+// u3-allin14 (12-26): 分享主题模板 carries the theme template's own page, and nothing without a share base.
+struct TopicTemplateShareLinkTests {
+    @Test func theLinkHasTheMiniProgramForm() {
+        let link: String? = L17TplShareLink.topicTemplate(id: 12, link: { "https://share.invalid/\($0)" })
+        #expect(link == "https://share.invalid/pages/templatedetail/topic-detail/index?id=12")
+    }
+
+    @Test func noBaseOrNoIdMeansNoLink() {
+        #expect(L17TplShareLink.topicTemplate(id: 12, link: { _ in nil }) == nil)
+        #expect(L17TplShareLink.topicTemplate(id: 0, link: { "https://share.invalid/\($0)" }) == nil)
+    }
+}

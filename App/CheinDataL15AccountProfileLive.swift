@@ -177,6 +177,25 @@ import SwiftUI
         return .loaded(rows)
     }
 
+    /// MP cy/profile `loadMyClubPosts` (`api/club/post/feed`, author = me): the request of the old own profile.
+    func selfClubPosts() async -> [L15APost]? {
+        guard let session, let owner = accountID, let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.regionalConfiguration?.apiConfiguration?.baseURL,
+              let request = try? AccountPublishMPContract.ownClubPostsRequest(baseURL: base, token: token),
+              let (data, status) = try? await session.runtimeHTTPTransport.send(request),
+              (200..<300).contains(status), accountID == owner else { return nil }
+        let posts: [AccountPublishMPContract.ClubFeedPost] = AccountPublishMPContract.ownClubPosts(from: data)
+        return posts.compactMap { (post: AccountPublishMPContract.ClubFeedPost) -> L15APost? in
+            // Without its club a post has no page to open.
+            guard let id = post.id, id > 0, let club = post.clubID, club > 0 else { return nil }
+            let when: CheinCopy = L15APost.line(place: nil, created: post.createTime)
+            let line = CheinCopy(zh: when.zh.isEmpty ? "俱乐部" : "俱乐部 · " + when.zh,
+                                 en: when.en.isEmpty ? "Club" : "Club · " + when.en)
+            let picture: String? = post.images.first { $0.hasPrefix("https://") }
+            return L15APost(id: String(id), whereWhen: line, text: post.content, pictureURL: picture, clubID: club)
+        }
+    }
+
     // MARK: 个人资料
 
     /// Profile reads, saves and uploads share one coordinator, and a page can be left or opened again while one of

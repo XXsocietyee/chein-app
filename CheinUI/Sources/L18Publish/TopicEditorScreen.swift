@@ -121,6 +121,11 @@ struct TopicEditorScreen: View {
     /// of it. `editTopicID` is the route opened with `topicId` (nil for a new route).
     private let editTopicID: Int?
     @State private var liveSend: L18TopicLive?
+    /// The theme values the page can show of the route it loaded or restored (nil until one is).
+    @State private var liveStoredRead: L18TopicStoredTheme?
+    /// 到访方式 of the route's stored stops by server id (nil: not offered or not read).
+    @State private var liveVisits: [Int: L18StopVisit]?
+    @State private var liveVisitBusy = false
     @State private var livePlace: L18TopicDraftPlace?
     @State private var liveOutcome: L18TopicOutcome?
     @State private var liveUnconfirmed: L18TopicStep?
@@ -1130,6 +1135,47 @@ struct TopicEditorScreen: View {
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
                     }
+                    // Live 商家招商 (openMerchantPool) and 俱乐部承接 (openClubPool, city routes without an owning club).
+                    if livePublish, let open = liveMerchantPool {
+                        sectionHead(c("商家招商", "Merchant recruitment"), missing: 0, target: "")
+                        group {
+                            toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: liveFlagBinding(open, \.merchantPool))
+                        }
+                        .l18TopicRise(2)
+                    }
+                    if livePublish, let lead = liveClubLead {
+                        sectionHead(c("俱乐部承接", "Club takeover"), missing: 0, target: "")
+                        group {
+                            toggleRow("person.2", c("邀请俱乐部带队", "Invite a club to lead"), isOn: liveFlagBinding(lead, \.clubLead))
+                        }
+                        .l18TopicRise(3)
+                    }
+                    // Live 玩家组队 (teamMode, teamMaxMembers): city routes, when the stored values are ones the page can show.
+                    if livePublish, let team = liveTeam {
+                        sectionHead(c("玩家组队", "Player teams"), missing: 0, target: "")
+                        group {
+                            toggleRow("person.2", c("支持组队", "Team play supported"), isOn: liveTeamOnBinding)
+                            if team.mode != 0 {
+                                L18TopicEdSeparator()
+                                staticRow(icon: "clock", title: c("入口时机", "Entry timing")) {
+                                    segment([c("报名时", "When signing up"), c("报名后", "After signing up")], selected: team.mode == 2 ? 1 : 0) { pick in
+                                        liveSetTeam(L18TopicTeam(mode: pick == 0 ? 1 : 2, maximum: team.maximum))
+                                    }
+                                    .frame(maxWidth: 200)
+                                }
+                                .transition(.l18TopicInsert)
+                                L18TopicEdSeparator()
+                                staticRow(icon: "person", title: c("队伍人数上限", "Team size limit")) {
+                                    stepper(team.maximum, text: c("\(team.maximum) 人", cheinCount(team.maximum, "person", "people")), range: L18TopicTeam.sizes) { value in
+                                        liveSetTeam(L18TopicTeam(mode: team.mode, maximum: value))
+                                    }
+                                }
+                                .transition(.l18TopicInsert)
+                            }
+                        }
+                        .animation(CheinMotion.pop, value: team.mode)
+                        .l18TopicRise(4)
+                    }
                     sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 1 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
                     if passRoute {
@@ -1882,7 +1928,7 @@ struct TopicEditorScreen: View {
         case .mode: modeSheet
         case .cast: castSheet
         case .role: roleSheet
-        case .look: lookSheet
+        case .look: if liveSend != nil { liveLookSheet } else { lookSheet }
         case .chapter: chapterSheet
         case .node: nodeSheet
         case .games: gamesSheet
@@ -2183,7 +2229,14 @@ struct TopicEditorScreen: View {
                         .animation(CheinMotion.pop, value: form.coversH)
                     }
                 }
-                // 主题配乐, 画面风格, 伏笔 and 可玩时段 are samples with no field the page sends: not offered in a live build.
+                // 主题配乐, 伏笔 and 可玩时段 are samples with no field the page sends: not offered in a live build.
+                // 画面风格 is live (look) when the stored look is one the page can show.
+                if livePublish, let look = liveLook {
+                    group {
+                        navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: liveLookValue(look), valueSet: true) { openSheet(.look) }
+                    }
+                    .padding(.bottom, CheinSpace.titleToContent - 2)
+                }
                 if !livePublish {
                 group {
                     navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
@@ -2196,8 +2249,7 @@ struct TopicEditorScreen: View {
                 }
                 .padding(.bottom, CheinSpace.titleToContent - 2)
                 }
-                // 剧情详情 and 通关条件 have no field the page sends (no plain-text theme story; 完成大部分节点 has no count
-                // for completeRuleJson): not offered in a live build.
+                // 剧情详情 has no field the page sends (no plain-text theme story): not offered in a live build.
                 if !livePublish {
                 labeled(c("剧情详情", "Story details")) {
                     areaField(c("写下这个主题的故事…", "Write the story of this theme…"), text: plotBinding)
@@ -2208,6 +2260,9 @@ struct TopicEditorScreen: View {
                         markDirty()
                     }
                 }
+                } else if let rule = liveClearRule {
+                    // Live 通关条件 (completeRuleJson): city routes, and only when the stored rule is one the page can show.
+                    liveClearSection(rule)
                 }
                 group {
                     if !livePublish {
@@ -2976,6 +3031,15 @@ struct TopicEditorScreen: View {
                             .transition(.l18TopicInsert)
                         }
                     }
+                }
+                // Live 到访方式 and 范围: a free-explore route's stored stop, through its own write (visit-config).
+                if form.playMode == 2, liveSend != nil {
+                    if let stopID = L18TopicVisits.serverID(node.id), let visit = liveVisits?[stopID] {
+                        liveVisitSection(visit)
+                    }
+                    Color.clear.frame(height: 0)
+                        .accessibilityHidden(true)
+                        .task(id: node.id) { await liveReadVisits() }
                 }
                 // 到达与引导 and 下一站 have no field the page sends either: not offered in a live build.
                 if !livePublish {
@@ -3996,7 +4060,7 @@ struct TopicEditorScreen: View {
                         navRow(
                             icon: "medal",
                             title: c("\(form.name.isEmpty ? "未命名主题" : form.name) · 通关", "\(Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name)) · Cleared"),
-                            sub: livePublish ? nil : (form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear"))
+                            sub: livePublish ? liveClearLine : (form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear"))
                         ) { openSheet(.detail) }
                     }
                     .l18TopicRise(7)
@@ -4569,6 +4633,317 @@ struct TopicEditorScreen: View {
         case "branch": c("分支任务", "Branch quest")
         case "dialogue", "line": c("对白", "Dialogue")
         default: c("玩法节点", "Game stop")
+        }
+    }
+
+    // MARK: live theme settings (L18TopicTheme.swift)
+
+    /// What the page can show of the stored route's theme values: read with the route, or a new route's defaults.
+    private var liveStored: L18TopicStoredTheme { liveStoredRead ?? (editTopicID == nil ? .newRoute : .unknown) }
+
+    private var liveStopCount: Int { form.chapters.reduce(0) { (sum: Int, chapter: Chapter) -> Int in sum + chapter.nodes.count } }
+
+    /// 通关条件 to show: nil hides it (a free-explore route, or a stored rule the page can't show).
+    private var liveClearRule: L18TopicClearRule? {
+        guard liveSend != nil, form.playMode == 1 else { return nil }
+        return L18TopicThemeRules.clearRule(form.theme, stored: liveStored)
+    }
+
+    private var liveClearLine: CheinCopy? {
+        guard let rule = liveClearRule else { return nil }
+        if rule.all { return c("完成全部节点即通关", "Complete all nodes to clear") }
+        return c("完成 \(rule.count) 个节点即通关", "Complete \(cheinCount(rule.count, "stop", "stops")) to clear")
+    }
+
+    private var liveLook: L18TopicLook? {
+        guard liveSend != nil else { return nil }
+        return L18TopicThemeRules.look(form.theme, stored: liveStored, chapterIDs: form.chapters.map(\.id))
+    }
+
+    private func liveStyleIndex(_ look: L18TopicLook) -> Int { L18TopicLook.styles.firstIndex(of: look.style) ?? 0 }
+
+    private func livePaletteIndex(_ look: L18TopicLook) -> Int? { L18TopicLook.palettes.firstIndex(of: look.palette) }
+
+    private func liveLookValue(_ look: L18TopicLook) -> CheinCopy {
+        let style: CheinCopy = styleName(liveStyleIndex(look))
+        guard let palette = livePaletteIndex(look) else { return style }
+        return c("\(style.zh) · \(Self.paletteNames[palette].0)", "\(style.en) · \(Self.paletteNames[palette].1)")
+    }
+
+    private static let weatherNames: [CheinCopy] = [
+        CheinCopy(zh: "晴", en: "Clear"), CheinCopy(zh: "雨", en: "Rain"), CheinCopy(zh: "暴风", en: "Storm"), CheinCopy(zh: "沙暴", en: "Sandstorm")
+    ]
+    private static let timeNames: [CheinCopy] = [
+        CheinCopy(zh: "清晨", en: "Dawn"), CheinCopy(zh: "正午", en: "Noon"), CheinCopy(zh: "黄昏", en: "Dusk"), CheinCopy(zh: "夜晚", en: "Night")
+    ]
+
+    private func liveTimeName(_ time: String) -> CheinCopy {
+        guard let index = L18TopicLook.times.firstIndex(of: time) else { return c("未设置", "Not set") }
+        return Self.timeNames[index]
+    }
+
+    private func liveSetLook(_ change: (inout L18TopicLookEdits) -> Void) {
+        lockOr {
+            var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+            var look: L18TopicLookEdits = edits.look ?? L18TopicLookEdits()
+            change(&look)
+            edits.look = look
+            withAnimation(CheinMotion.pop) { form.theme = edits }
+            markDirty()
+        }
+    }
+
+    private func liveMenuRow<Items: View>(icon: String?, title: CheinCopy, value: CheinCopy, @ViewBuilder items: () -> Items) -> some View {
+        let content: Items = items()
+        return Menu {
+            content
+        } label: {
+            staticRow(icon: icon, title: title) {
+                L18Label(copy: value, style: .body, color: CheinColor.textPrimary, align: .trailing)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden)
+        .tint(CheinColor.textPrimary)
+        .accessibilityLabel(c("\(title.zh)：\(value.zh)", "\(title.en): \(value.en)").text(lang))
+    }
+
+    /// Live 画面风格: style and palette; for 末世 its weather and each chapter's time of day.
+    private var liveLookSheet: some View {
+        let look: L18TopicLook = liveLook ?? .newRoute
+        let style: Int = liveStyleIndex(look)
+        let palette: Int? = livePaletteIndex(look)
+        return VStack(spacing: 0) {
+            sheetHead(c("画面风格", "Visual style"), onLeading: { dismissCover() }) {
+                confirmGlass { closeSheet() }
+            }
+            sheetScroll {
+                ZStack(alignment: .bottomLeading) {
+                    styleBackground(style)
+                    if let palette {
+                        Circle()
+                            .fill(Self.paletteColor[palette % Self.paletteColor.count])
+                            .frame(width: 22, height: 22)
+                            .padding(CheinRadius.m - 2)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                }
+                .frame(height: 120)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.titleToContent - 2)
+                .animation(CheinMotion.glass, value: style)
+                .accessibilityHidden(true)
+                labeled(c("风格", "Style")) {
+                    segment(Self.styleNames, selected: style, label: { c("选择\($0.zh)风格", "Choose the \($0.en) style") }) { pick in
+                        liveSetLook { $0.style = L18TopicLook.styles[pick] }
+                    }
+                }
+                labeled(c("配色", "Colors")) {
+                    HStack(spacing: CheinRadius.xs + 2) {
+                        ForEach(Self.paletteNames.indices, id: \.self) { index in
+                            Button {
+                                liveSetLook { $0.palette = L18TopicLook.palettes[index] }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    CheinRadius.continuous(CheinRadius.m)
+                                        .fill(Self.paletteColor[index % Self.paletteColor.count])
+                                        .frame(width: 36, height: 36)
+                                        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(palette == index ? CheinColor.textPrimary : Color.clear, lineWidth: 2))
+                                    L18Label(copy: c(Self.paletteNames[index].0, Self.paletteNames[index].1), style: .caption, color: palette == index ? CheinColor.textPrimary : CheinColor.textSecondary, align: .center)
+                                }
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L18TopicEdPress(scale: 0.9))
+                            .accessibilityLabel(c("配色：\(Self.paletteNames[index].0)", "Colors: \(Self.paletteNames[index].1)").text(lang))
+                            .accessibilityAddTraits(palette == index ? .isSelected : [])
+                        }
+                    }
+                    .animation(CheinMotion.pop, value: palette)
+                    .cheinHaptic(.selection, trigger: palette)
+                }
+                if look.style == L18TopicLook.survival, look.weather != nil || look.times != nil {
+                    group {
+                        if let weather = look.weather {
+                            let index: Int = L18TopicLook.weathers.firstIndex(of: weather) ?? 0
+                            liveMenuRow(icon: "cloud.rain", title: c("天气", "Weather"), value: Self.weatherNames[index]) {
+                                ForEach(L18TopicLook.weathers.indices, id: \.self) { option in
+                                    Button(Self.weatherNames[option].text(lang)) {
+                                        liveSetLook { $0.weather = L18TopicLook.weathers[option] }
+                                    }
+                                }
+                            }
+                        }
+                        if let times = look.times {
+                            ForEach(Array(form.chapters.enumerated()), id: \.element.id) { index, chapter in
+                                if look.weather != nil || index > 0 { L18TopicEdSeparator() }
+                                liveMenuRow(icon: "clock", title: chTitle(chapter, index), value: liveTimeName(index < times.count ? times[index] : "")) {
+                                    ForEach(L18TopicLook.times.indices, id: \.self) { option in
+                                        Button(Self.timeNames[option].text(lang)) {
+                                            liveSetLook { $0.times = ($0.times ?? [:]).merging([chapter.id: L18TopicLook.times[option]]) { _, new in new } }
+                                        }
+                                    }
+                                    Button(c("未设置", "Not set").text(lang)) {
+                                        liveSetLook { $0.times = ($0.times ?? [:]).merging([chapter.id: ""]) { _, new in new } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, CheinRadius.s)
+                }
+            }
+        }
+    }
+
+    private var liveMerchantPool: Bool? {
+        guard liveSend != nil, let was = liveStored.merchantPool else { return nil }
+        return form.theme?.merchantPool ?? was
+    }
+
+    /// 邀请俱乐部带队: city routes with no owning club chosen on the page.
+    private var liveClubLead: Bool? {
+        guard liveSend != nil, form.playMode == 1, form.club.isEmpty, let was = liveStored.clubLead else { return nil }
+        return form.theme?.clubLead ?? was
+    }
+
+    private func liveFlagBinding(_ shown: Bool, _ key: WritableKeyPath<L18TopicThemeEdits, Bool?>) -> Binding<Bool> {
+        Binding(get: { shown }, set: { on in
+            lockOr {
+                var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+                edits[keyPath: key] = on
+                withAnimation(CheinMotion.pop) { form.theme = edits }
+                markDirty()
+            }
+        })
+    }
+
+    private func liveVisitData() -> (any L18TopicVisitData)? {
+        CheinData.resolve(L18PublishData.self) as? any L18TopicVisitData
+    }
+
+    private func liveReadVisits() async {
+        guard form.playMode == 2, let topicID = liveSend?.topicID, let data = liveVisitData() else {
+            liveVisits = nil
+            return
+        }
+        let rows: [L18StopVisit]? = await data.l18StopVisits(topicID: topicID)
+        guard !Task.isCancelled else { return }
+        liveVisits = rows.map { L18TopicVisits.byStop($0) }
+    }
+
+    private static let visitMethods: [L18StopVisit.Method] = [.gps, .scan, .online]
+
+    private func liveVisitSection(_ visit: L18StopVisit) -> some View {
+        let radius: Int = visit.radius ?? L18StopVisit.radii[0]
+        let selected: Int = Self.visitMethods.firstIndex(of: visit.method) ?? 0
+        return labeled(c("到访方式", "Visit method")) {
+            segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan"), c("仅线上", "Online only")], selected: selected, label: { c("到访方式选\($0.zh)", "Visit method: \($0.en)") }) { pick in
+                liveSaveVisit(visit, method: Self.visitMethods[pick], radius: radius)
+            }
+            .disabled(liveVisitBusy)
+            if visit.method == .gps {
+                HStack {
+                    L18Label(copy: c("范围（米）", "Radius (m)"), style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: CheinSpace.side)
+                    if liveVisitBusy { ProgressView().accessibilityLabel(c("正在保存", "Saving").text(lang)) }
+                    stepper(radius, text: c("\(radius) 米", "\(radius) m"), range: L18StopVisit.radii[0]...L18StopVisit.radii[L18StopVisit.radii.count - 1], step: 100) { value in
+                        liveSaveVisit(visit, method: .gps, radius: value)
+                    }
+                    .disabled(liveVisitBusy)
+                }
+                .padding(.top, CheinRadius.xs + 2)
+                .transition(.l18TopicInsert)
+            }
+        }
+    }
+
+    /// One request per tap; the page shows the new value only after the server took it.
+    private func liveSaveVisit(_ visit: L18StopVisit, method: L18StopVisit.Method, radius: Int) {
+        guard !liveVisitBusy, let topicID = liveSend?.topicID, let data = liveVisitData() else { return }
+        lockOr {
+            liveVisitBusy = true
+            Task { @MainActor in
+                let result: L18StopVisitSave = await data.l18SaveStopVisit(topicID: topicID, stopID: visit.stopID, method: method,
+                                                                           radius: method == .gps ? radius : nil)
+                liveVisitBusy = false
+                switch result {
+                case .saved(let rows):
+                    if rows.contains(where: { $0.stopID == visit.stopID }) {
+                        liveVisits = L18TopicVisits.byStop(rows)
+                    } else {
+                        liveVisits?[visit.stopID] = L18StopVisit(stopID: visit.stopID, method: method, radius: method == .gps ? radius : nil, hasPlace: visit.hasPlace)
+                    }
+                    report(c("到访方式已保存", "Visit method saved"))
+                case .refused(let message):
+                    let line: String = String((message ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+                    report(c(line.isEmpty ? "未能保存到访方式" : line, "Visit method not saved"))
+                case .needsPlace:
+                    report(c("该节点没有坐标，不能使用 GPS", "This stop has no location for GPS"))
+                case .unconfirmed(let rows):
+                    if let rows { liveVisits = L18TopicVisits.byStop(rows) }
+                    report(c("未确认是否已保存，请查看后再试", "Not confirmed. Check, then try again"))
+                case .failed:
+                    report(c("未能保存到访方式", "Visit method not saved"))
+                }
+            }
+        }
+    }
+
+    /// 玩家组队 to show: nil hides it (a free-explore route, or stored values the page can't show).
+    private var liveTeam: L18TopicTeam? {
+        guard liveSend != nil, form.playMode == 1 else { return nil }
+        return L18TopicThemeRules.team(form.theme, stored: liveStored)
+    }
+
+    private var liveTeamOnBinding: Binding<Bool> {
+        Binding(get: { (liveTeam?.mode ?? 0) != 0 }, set: { on in
+            guard let team = liveTeam else { return }
+            liveSetTeam(L18TopicTeam(mode: on ? (team.mode == 0 ? 1 : team.mode) : 0, maximum: team.maximum))
+        })
+    }
+
+    private func liveSetTeam(_ team: L18TopicTeam) {
+        lockOr {
+            var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+            edits.team = team
+            withAnimation(CheinMotion.pop) { form.theme = edits }
+            markDirty()
+        }
+    }
+
+    private func liveSetClear(_ rule: L18TopicClearRule) {
+        var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+        edits.clearRule = rule
+        withAnimation(CheinMotion.pop) { form.theme = edits }
+        markDirty()
+    }
+
+    private func liveClearSection(_ rule: L18TopicClearRule) -> some View {
+        let range: ClosedRange<Int> = L18TopicThemeRules.countRange(totalStops: liveStopCount)
+        let count: Int = min(rule.count, range.upperBound)
+        return labeled(c("通关条件", "Clear conditions")) {
+            segment([c("完成全部节点", "Complete all nodes"), c("完成大部分节点", "Complete most nodes")], selected: rule.all ? 0 : 1) { pick in
+                lockOr {
+                    let next: L18TopicClearRule = pick == 0 ? .everyStop
+                        : L18TopicClearRule(all: false, count: L18TopicThemeRules.firstCount(totalStops: liveStopCount))
+                    liveSetClear(next)
+                }
+            }
+            if !rule.all {
+                HStack {
+                    L18Label(copy: c("至少完成的节点数", "Stops to complete"), style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: CheinSpace.side)
+                    stepper(count, text: c("\(count) 个节点", cheinCount(count, "stop", "stops")), range: range) { value in
+                        lockOr { liveSetClear(L18TopicClearRule(all: false, count: value)) }
+                    }
+                }
+                .padding(.top, CheinRadius.xs + 2)
+                .transition(.l18TopicInsert)
+            }
         }
     }
 
@@ -5649,6 +6024,8 @@ extension TopicEditorScreen {
         /// Live: the id of a new route's form, made when it starts and kept in the saved page (optional, so older
         /// saved pages still open). A lost create is continued only by the page with the same id.
         var routeID: String? = nil
+        /// Live: theme values the author set (nil or empty = none; stored values the page did not change stay as they are).
+        var theme: L18TopicThemeEdits? = nil
         var name = ""
         var color = ""
         var desc = ""
@@ -6675,6 +7052,7 @@ extension TopicEditorScreen {
                 form = seeded
                 // The page's own wire shape of the loaded route: fields still equal to it keep the stored values.
                 sender.adopt(seed, echo: liveDraftWithIDs())
+                liveStoredRead = seed.stored
                 baseline = seeded
                 liveRestoredCopy = false
                 liveCopySaved = false
@@ -6871,6 +7249,7 @@ extension TopicEditorScreen {
         withAnimation(CheinMotion.push) { form = restored }
         baseline = restored
         sender.adopt(saved)
+        liveStoredRead = saved.stored
         livePlace = saved.place
         liveCloudDraft = saved.place == .cloud
         liveApplyClubRule()
@@ -7073,6 +7452,7 @@ extension TopicEditorScreen {
         }
         sender.forgetDraft()
         livePlace = nil
+        if editTopicID == nil { liveStoredRead = nil }
         liveCloudDraft = sender.cloudDraft
         var fresh = Draft()
         fresh.idents = []

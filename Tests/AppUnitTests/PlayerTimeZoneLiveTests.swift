@@ -358,3 +358,29 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
     #expect(L13LiveMap.statusTag(neither.historyTagKey(now: nextMorning))?.zh == "可使用")
     #expect(!neither.startedByPlayOnly(now: nextMorning))
 }
+
+/// Fourteenth group, orders (1): the order detail's 发票 block reads the order's own invoice request from
+/// `api/registration/info`, as the MP order detail `loadInvoice`: a status other than NONE counts only with its request
+/// id; NONE, REJECTED, an unpaid order or a missing id leave it to the apply rule.
+@Test func orderInvoiceStateComesFromTheRegistrationRead() throws {
+    func row(_ extra: String, paid: Int = 2) throws -> ProfileOrder {
+        let json = #"{"id":41,"ownerType":2,"ownerId":7,"registrationStatus":2,"paymentStatus":"# + String(paid) + extra + "}"
+        return try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8))
+    }
+    let issued = try #require(L13LiveMap.invoice(try row(#","invoiceStatus":"ISSUED","invoiceApplicationId":"88","invoiceNo":"2631200001""#)))
+    #expect(issued.status == .issued)
+    #expect(issued.applicationID == "88")
+    #expect(issued.number == "2631200001")
+    let issuing = try #require(L13LiveMap.invoice(try row(#","invoiceStatus":"PROCESSING","invoiceApplicationId":"89","invoiceNo":"x""#)))
+    #expect(issuing.status == .issuing)
+    #expect(issuing.number == nil)
+    let paused = try #require(L13LiveMap.invoice(try row(#","invoiceStatus":"PAUSED","invoiceApplicationId":"90""#)))
+    #expect(paused.status == .paused)
+    #expect(L13LiveMap.invoice(try row(#","invoiceStatus":"NONE","invoiceApplicationId":"91""#)) == nil)
+    #expect(L13LiveMap.invoice(try row(#","invoiceStatus":"REJECTED","invoiceApplicationId":"92""#)) == nil)
+    #expect(L13LiveMap.invoice(try row(#","invoiceStatus":"ISSUED""#)) == nil)
+    #expect(L13LiveMap.invoice(try row(#","invoiceStatus":"ISSUED","invoiceApplicationId":"93""#, paid: 1)) == nil)
+    let order = L13LiveMap.order(try row(#","invoiceStatus":"ISSUED","invoiceApplicationId":"88","invoiceNo":"2631200001""#), now: Date())
+    #expect(order.invoiceApplicationID == "88")
+    #expect(order.invoiceNo == "2631200001")
+}

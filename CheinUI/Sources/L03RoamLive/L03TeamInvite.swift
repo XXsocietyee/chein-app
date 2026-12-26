@@ -233,7 +233,7 @@ struct L03InviteCardLayer: View {
         .rotationEffect(.degrees(-1.2))
         .animation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.pop, value: phase == .joined)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: invite.teamTitle.text(lang) + (lang == .en ? ", " : "，") + invite.topicTitle.text(lang)))
+        .accessibilityLabel(Text(verbatim: invite.teamTitle.text(lang) + L03Text.comma(lang) + invite.topicTitle.text(lang)))
     }
 
     /// `.ivA-facts`: 场次 · 章节 · 队员 n/4 · the club.

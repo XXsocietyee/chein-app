@@ -249,7 +249,8 @@ class HeroStatsStack(unittest.TestCase):
 
     def test_stats_stack_and_wrap(self):
         stats = between(read(L17 + "Topics.swift"), "private var bigStats: some View {", "// MARK: club meetup")
-        self.assertIn("let stacked = typeSize.isAccessibilitySize", stats)
+        self.assertIn("let stacked = largeType", stats)
+        self.assertIn("private var largeType: Bool { max(typeSize, reading.size).isAccessibilitySize }", read(L17 + "Topics.swift"))
         self.assertIn("AnyLayout(VStackLayout(alignment: .leading", stats)
         self.assertIn("let columns = stacked ? items.count : max(items.count, 3)", stats)
         self.assertIn("layout {", stats)

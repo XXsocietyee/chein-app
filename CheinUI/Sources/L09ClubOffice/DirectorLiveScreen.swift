@@ -277,6 +277,11 @@ struct DirectorLiveScreen: View {
                     }
                 }
             }
+            // 场次控制: the shared-run operations and 默认结局收尾, where the provider has them.
+            if let ops = data as? L09DirectorRunOps, let activityID, L09DirRunPlan.reads(desk.stage) {
+                L09DirRunSection(ops: ops, activityID: activityID, consoleLocked: locked) { await reload() }
+                    .id(activityID)
+            }
         }
     }
 

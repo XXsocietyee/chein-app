@@ -276,7 +276,7 @@ struct JourneyLandingPage: View {
             L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "full":
             // State-gap lane (play): every companion seat was claimed before this player opened the link.
-            L05Status(symbol: "person.2", title: CheinCopy(zh: "席位已经领完了", en: "All seats are taken"), detail: CheinCopy(zh: "这一局的同行席位都有人了，可以请阿柚再开一局", en: "Every seat in this round is taken. Ask Ayou to start another"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
+            L05Status(symbol: "person.2", title: CheinCopy(zh: "席位已经领完了", en: "All seats are taken"), detail: CheinCopy(zh: "这一局的同行席位都有人了，可以请阿柚再开一局", en: "Every seat in this run is taken. Ask Ayou to start another"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
         default:
             EmptyView()
         }

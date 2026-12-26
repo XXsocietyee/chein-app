@@ -39,6 +39,10 @@ enum L01HomeCity {
     /// zh 选择城市 / en Choose a city: the home bar while no city is chosen or located.
     static let choose = CheinCopy(zh: "选择城市", en: "Choose a city")
 
+    /// The same in the bar's button: "Choose a city" is wider than the button on a 375 pt screen and was cut. VoiceOver
+    /// and the large preview keep the whole words.
+    static let chooseShort = CheinCopy(zh: "选择城市", en: "City")
+
     /// The stored city in its full form (宁波 → 宁波市), or nil when nothing was stored: no city is invented.
     static func chosen(_ raw: String) -> String? {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)

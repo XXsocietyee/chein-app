@@ -227,7 +227,7 @@ enum L03Data {
 
     static let recent: [L03Past] = [
         .init(id: "s1", title: CheinCopy(zh: "外滩源一小圈", en: "Rockbund mini loop"), when: CheinCopy(zh: "12月10日", en: "Dec 10"), km: "3.2"),
-        .init(id: "s2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek film plan"), when: CheinCopy(zh: "12月6日", en: "Dec 6"), km: "4.6")
+        .init(id: "s2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), when: CheinCopy(zh: "12月6日", en: "Dec 6"), km: "4.6")
     ]
 
     static let rewards: [L03Reward] = [
@@ -346,7 +346,7 @@ enum L03Data {
         "activity-detail": CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"),
         "team-detail": CheinCopy(zh: "队伍", en: "Team"),
         "report": CheinCopy(zh: "举报", en: "Report"),
-        "p3-stamp-camera": CheinCopy(zh: "拍照", en: "Take a photo"),
+        "p3-stamp-camera": CheinCopy(zh: "拍照", en: "Take photo"),
         "journey-xmas": CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"),
         "im-new": CheinCopy(zh: "添加联系人", en: "Add a contact"),
         "safety-share": CheinCopy(zh: "夜行安全", en: "Night safety")
@@ -354,12 +354,15 @@ enum L03Data {
 }
 
 enum L03Text {
+    /// Between the parts of a VoiceOver name.
+    static func comma(_ lang: CheinLang) -> String { lang == .en ? ", " : "，" }
+
     static let start = CheinCopy(zh: "开始漫游", en: "Start roaming")
     static let roaming = CheinCopy(zh: "漫游中", en: "Roaming")
     static let cityMap = CheinCopy(zh: "城市地图", en: "City map")
     static let nearbyGames = CheinCopy(zh: "附近的局", en: "Nearby sessions")
     static let spot = CheinCopy(zh: "据点详情", en: "Spot details")
-    static let routes = CheinCopy(zh: "官方线路", en: "Official route")
+    static let routes = CheinCopy(zh: "官方线路", en: "Official routes")
     static let routeDetail = CheinCopy(zh: "线路详情", en: "Route details")
     static let signInDetail = CheinCopy(zh: "登录后开始漫游，点亮你走过的街区", en: "Sign in to start roaming and light up the blocks you’ve walked")
     static let signInTitle = CheinCopy(zh: "登录后查看", en: "Sign in to view")
@@ -464,7 +467,7 @@ enum L03Text {
     static let shareHourEnd = CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour")
     static let shareBegan = CheinCopy(zh: "已开始与", en: "Sharing with ")
     static let cardDone = CheinCopy(zh: "完成 · 2026年12月11日", en: "Completed · Dec 11, 2026")
-    static let explore = CheinCopy(zh: "探索度", en: "Exploration level")
+    static let explore = CheinCopy(zh: "探索度", en: "Explored")
     static let places = CheinCopy(zh: "处到达", en: " places reached")
     static let brand = CheinCopy(zh: "城瘾 · CityFog", en: "Chein · City Fog")
     static let pausedRec = CheinCopy(zh: "已暂停记录", en: "Recording paused")
@@ -495,7 +498,7 @@ enum L03Text {
     static let recoverTitle = CheinCopy(zh: "继续上次的漫游？", en: "Resume your last roam?")
     static let recoverMsg = CheinCopy(zh: "昨天 21:40 · 已走 1.8 公里 · 点亮 6 个街区", en: "Yesterday 21:40 · Walked 1.8 km · Lit up 6 blocks")
     static let recoverEndTitle = CheinCopy(zh: "结束并保存上次的漫游？", en: "End and save your last roam?")
-    static let recoverEndMsg = CheinCopy(zh: "已走的 1.8 公里和 6 个街区都会保存，本次从零开始。", en: "The 1.8 km and 6 blocks you covered are saved. This round starts from zero.")
+    static let recoverEndMsg = CheinCopy(zh: "已走的 1.8 公里和 6 个街区都会保存，本次从零开始。", en: "The 1.8 km and 6 blocks you covered are saved. This roam starts from zero.")
     static let bgTitle = CheinCopy(zh: "锁屏后不会记录轨迹", en: "Routes aren't recorded when the screen is locked")
     static let bgMsg = CheinCopy(zh: "请在设置里将定位权限改为“始终”。", en: "Set location access to “Always” in Settings.")
     static let fine = CheinCopy(zh: "先这样", en: "Not now")
@@ -553,14 +556,14 @@ enum L03Text {
     static let all = CheinCopy(zh: "全部", en: "All")
     static let themeTeams = CheinCopy(zh: "主题队伍", en: "Theme teams")
     static let placeGame = CheinCopy(zh: "地点玩法", en: "Place game")
-    static let needNearby = CheinCopy(zh: "开启定位后才能看到附近的局", en: "Turn on location to see games nearby")
+    static let needNearby = CheinCopy(zh: "开启定位后才能看到附近的局", en: "Turn on location to see sessions nearby")
     static let radius = CheinCopy(zh: "范围", en: "Radius")
     static let mapStyle = CheinCopy(zh: "地图样式", en: "Map style")
     static let myTeams = CheinCopy(zh: "我的队伍", en: "My teams")
     static let swipeUp = CheinCopy(zh: "上滑展开", en: "Swipe up to expand")
     static let pullDown = CheinCopy(zh: "下滑收起", en: "Pull down to collapse")
     static let noNodes = CheinCopy(zh: "附近暂无节点", en: "Nothing nearby")
-    static let noNodesSub = CheinCopy(zh: "换个范围试试，或者自己发起一个局", en: "Try another range, or start a game yourself")
+    static let noNodesSub = CheinCopy(zh: "换个范围试试，或者自己发起一个局", en: "Try another radius, or start a session yourself")
     static let nearbyFail = CheinCopy(zh: "附近信息获取失败", en: "Couldn't get nearby info")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let cantView = CheinCopy(zh: "当前内容无法查看", en: "This content can't be viewed right now")
@@ -572,9 +575,9 @@ enum L03Text {
     static let joined = CheinCopy(zh: "已申请加入，等队长同意", en: "Requested to join; waiting for the captain")
     static let viewTeam = CheinCopy(zh: "查看队伍", en: "View team")
     static let reportTeam = CheinCopy(zh: "举报队伍", en: "Report team")
-    static let copyPlace = CheinCopy(zh: "复制地点名去搜笔记", en: "Copy place name to search notes")
+    static let copyPlace = CheinCopy(zh: "复制地点名去搜笔记", en: "Copy the place name to search notes")
     static let copied = CheinCopy(zh: "已复制", en: "Copied")
-    static let open = CheinCopy(zh: "营业中 · 10:00–22:00", en: "Open now · 10:00–22:00")
+    static let open = CheinCopy(zh: "营业中 · 10:00–22:00", en: "Open · 10:00–22:00")
     static let baseNo = CheinCopy(zh: "城市据点 · 第 12 号", en: "City spot · No. 12")
     static let pet = CheinCopy(zh: "可带宠物", en: "Pets allowed")
     static let quiet = CheinCopy(zh: "安静", en: "Quiet")
@@ -597,25 +600,25 @@ enum L03Text {
     static let fee = CheinCopy(zh: "收费方式", en: "Pricing")
     static let inStore = CheinCopy(zh: "到店消费", en: "Pay in store")
     static let status = CheinCopy(zh: "营业状态", en: "Business status")
-    static let openNow = CheinCopy(zh: "营业中", en: "Open now")
+    static let openNow = CheinCopy(zh: "营业中", en: "Open")
     static let address = CheinCopy(zh: "门店地址", en: "Store address")
     static let addressValue = CheinCopy(zh: "静安区南苏州路 1295 号", en: "1295 South Suzhou Road, Jing'an District")
-    static let coffeeFood = CheinCopy(zh: "咖啡 · 轻食", en: "Coffee · light bites")
-    static let sourceMore = CheinCopy(zh: "资料来源 展开", en: "Source (expand)")
-    static let sourceLess = CheinCopy(zh: "资料来源 收起", en: "Source (collapse)")
+    static let coffeeFood = CheinCopy(zh: "咖啡 · 轻食", en: "Coffee · Light bites")
+    static let sourceMore = CheinCopy(zh: "资料来源 展开", en: "Sources · Show")
+    static let sourceLess = CheinCopy(zh: "资料来源 收起", en: "Sources · Hide")
     static let writeReview = CheinCopy(zh: "写评价", en: "Write a review")
     static let deleteReview = CheinCopy(zh: "删除我的评价？", en: "Delete my review?")
     static let delete = CheinCopy(zh: "删除", en: "Delete")
     static let deleted = CheinCopy(zh: "评价已删除", en: "Review deleted")
     static let undo = CheinCopy(zh: "撤销", en: "Undo")
-    static let submitted = CheinCopy(zh: "评价已发布", en: "Review posted")
+    static let submitted = CheinCopy(zh: "评价已发布", en: "Review published")
     static let reviewFail = CheinCopy(zh: "评价没有发出去，请重试", en: "Couldn't post your review. Try again")
-    static let cantOpen = CheinCopy(zh: "节点无法打开", en: "Can’t open stop")
-    static let cantOpenDetail = CheinCopy(zh: "这个节点暂时打不开", en: "This stop can’t open right now")
-    static let nodeDetail = CheinCopy(zh: "节点详情", en: "Stop details")
-    static let offlineStop = CheinCopy(zh: "节点未开放或已下线", en: "Stop isn’t open or has been taken offline")
+    static let cantOpen = CheinCopy(zh: "节点无法打开", en: "Can’t open spot")
+    static let cantOpenDetail = CheinCopy(zh: "这个节点暂时打不开", en: "This spot can’t open right now")
+    static let nodeDetail = CheinCopy(zh: "节点详情", en: "Spot details")
+    static let offlineStop = CheinCopy(zh: "节点未开放或已下线", en: "Spot isn’t open or has been taken offline")
     static let backMap = CheinCopy(zh: "返回地图", en: "Back to map")
-    static let missingNode = CheinCopy(zh: "找不到这个节点", en: "Can't find this stop")
+    static let missingNode = CheinCopy(zh: "找不到这个节点", en: "Can't find this spot")
     static let merchantFail = CheinCopy(zh: "商家信息无法打开", en: "Merchant info can't be opened")
     static let checkStatus = CheinCopy(zh: "查询当前状态", en: "Check current status")
     static let stillChecking = CheinCopy(zh: "仍在确认中", en: "Still being confirmed")
@@ -625,7 +628,7 @@ enum L03Text {
     static let coffeeBody = CheinCopy(zh: "拍一张窗边那盆龟背竹，再回答一道观察题。", en: "Photograph the monstera by the window, then answer an observation question.")
     static let photoNote = CheinCopy(zh: "照片仅作任务凭证，不会自动公开到评价。", en: "Photos serve only as task proof and won’t be published to reviews automatically.")
     static let finishBadge = CheinCopy(zh: "完成挑战，收藏本地点探索勋章", en: "Finish the challenge to collect this spot's exploration badge")
-    static let badgeIn = CheinCopy(zh: "地点挑战已完成，勋章已进入我的收藏", en: "Place challenge complete. The badge is in My collection.")
+    static let badgeIn = CheinCopy(zh: "地点挑战已完成，勋章已进入我的收藏", en: "Place challenge completed. The badge is in My collection.")
     static let pendingLine = CheinCopy(zh: "结果待确认：商家正在核对你的打卡照片", en: "Result pending: the merchant is checking your check-in photo")
     static let brandStory = CheinCopy(zh: "开在苏州河边的第三年。老板每天早上沿河走一圈，再开门。", en: "In its third year on the Suzhou Creek bank. The owner walks the creek every morning before opening.")
     static let placeBody = CheinCopy(zh: "河边的老仓库改的，二楼窗边能看见整段苏州河。", en: "Converted from an old riverside warehouse. From the window seat upstairs you can see a whole stretch of Suzhou Creek.")
@@ -747,7 +750,7 @@ enum L03Text {
     static let fullPhoto = CheinCopy(zh: "完整照片", en: "Full photo")
     static let cityLit = CheinCopy(zh: "点亮城市", en: "Light up the city")
     static let kmToday = CheinCopy(zh: "今天公里", en: "km today")
-    static let continueZero = CheinCopy(zh: "本次从零开始", en: "This round starts from zero")
+    static let continueZero = CheinCopy(zh: "本次从零开始", en: "This roam starts from zero")
     static let handoffLead = CheinCopy(zh: "这一页在别的流程里接着走。", en: "This continues on another screen.")
     static let deleteMine = CheinCopy(zh: "删除我的评价", en: "Delete my review")
     static let starLabel = CheinCopy(zh: "星", en: " stars")

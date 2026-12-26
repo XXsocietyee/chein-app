@@ -32,6 +32,8 @@ struct PostDetailView: View {
     /// The bookmark and the follow wait for the server: a second tap sends nothing.
     @State private var bookmarking = false
     @State private var followBusy = false
+    /// 改编 is on its way (one copy per tap).
+    @State private var remixing = false
     @State private var sortNewest = false
     @State private var draft = ""
     @State private var replies: [ThreadReply] = []
@@ -287,7 +289,7 @@ struct PostDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if typeSize.isAccessibilitySize, showsViewCount { viewLabel }
                     mainPost
-                    topicRow
+                    if let topic = shownTopic { topicRow(topic) }
                     sortRow
                     replyList
                     Color.clear.frame(height: replyBarClearance)
@@ -404,8 +406,10 @@ struct PostDetailView: View {
             if item.images > 0 {
                 mediaRow(paths: pictures(item), likes: true)
                     .padding(.top, CheinRadius.s)
-                L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: threadMetadata)
-                    .padding(.top, CheinRadius.s)
+                if let topic = shownTopic {
+                    L06Label(topic, style: .caption, color: threadMetadata)
+                        .padding(.top, CheinRadius.s)
+                }
             }
             if livePost != nil, let topicID = liveExtras?.topicID {
                 livePlayCard(topicID: topicID)
@@ -417,11 +421,18 @@ struct PostDetailView: View {
         .l06Hold { holdMenu(item) }
     }
 
-    private var topicRow: some View {
+    /// The club or theme the post names. A live post without one names none: the prototype's 城市漫游 is sample content
+    /// and never stands in for the server's (empty) answer.
+    private var shownTopic: CheinCopy? {
+        if !post.topic.zh.isEmpty { return post.topic }
+        return livePost == nil ? CheinCopy(zh: "城市漫游", en: "City Roam") : nil
+    }
+
+    private func topicRow(_ topic: CheinCopy) -> some View {
         Button { open("search") } label: {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
-                L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
+                L06Label(topic, style: .footnote, weight: .semibold)
                 if L06Live.data == nil {
                     L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
                 }
@@ -1395,7 +1406,8 @@ struct PostDetailView: View {
         session.bump(.selection)
         if let liveID {
             Task { @MainActor in
-                await loadLive(liveID)
+                // Only the replies failed: the post stays while they are read again.
+                await loadLive(liveID, keepShown: true)
                 retrying = false
             }
             return
@@ -1680,7 +1692,8 @@ struct PostDetailView: View {
             }
             draft = ""
             session.toast("已回复", "Replied")
-            await loadLive(id)
+            // The comment is in: a failed re-read keeps the post on screen (with 刷新失败), never the full-page error.
+            await loadLive(id, keepShown: true)
         }
     }
 
@@ -1778,11 +1791,82 @@ struct PostDetailView: View {
         }
     }
 
-    /// `T.playCard` header for the theme a live post names: the theme's cover, 主题 and its title; a tap opens the theme
-    /// (MP square/detail opens topic detail). The card's 看看模板 and 改编 have no live target for a theme id: not drawn.
+    /// `T.playCard` for the theme a live post names: the header (the theme's cover, 主题 and its title) opens the theme
+    /// (MP square/detail `goSportTopic`), and the action row below it. 试玩 (MP `goPlay`) opens the same theme page: the
+    /// app starts a play only there, where the sign-in, ticket and start rules of that theme are read. 看看模板 has no
+    /// live target for a theme id: not drawn.
     private func livePlayCard(topicID: Int) -> some View {
         let title: CheinCopy = liveExtras?.topicTitle.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "查看主题", en: "View theme")
-        return Button {
+        return VStack(spacing: 0) {
+            livePlayHeader(topicID: topicID, title: title)
+            Rectangle()
+                .fill(CheinPaper.line)
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                livePlayAction(CheinCopy(zh: "试玩", en: "Try it"), primary: false) {
+                    session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)
+                }
+                if offersRemix {
+                    Rectangle()
+                        .fill(CheinPaper.line)
+                        .frame(width: 0.5)
+                        .accessibilityHidden(true)
+                    livePlayAction(CheinCopy(zh: "改编", en: "Remix"), primary: true) { remixLive(topicID) }
+                        .disabled(remixing)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .background(CheinColor.textPrimary.opacity(0.05))
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinPaper.line, lineWidth: 0.5) }
+        .padding(.top, CheinRadius.s - 2)
+    }
+
+    private var remixer: (any L06PostTemplateRemix)? {
+        guard livePost != nil else { return nil }
+        return community as? any L06PostTemplateRemix
+    }
+
+    /// 改编 only on a template post, and only while the app can send the copy.
+    private var offersRemix: Bool {
+        guard liveExtras?.isTopicTemplate == true, let writer = remixer else { return false }
+        return writer.remixesTemplates
+    }
+
+    /// 改编: one copy per tap while none is on its way; the editor opens on the server's draft only.
+    private func remixLive(_ topicID: Int) {
+        if asksSignIn() { return }
+        guard !remixing, let id = liveID, let writer = remixer else { return }
+        remixing = true
+        Task { @MainActor in
+            let result: L06TemplateRemixResult = await writer.remixTemplate(topicID: topicID)
+            remixing = false
+            guard liveID == id else { return }
+            switch L06TemplateRemixStep.of(result) {
+            case .open(let params): session.go("publish-topic", context: params)
+            case .signIn: open("login")
+            case .say(let line): session.toast(line, haptic: .warning)
+            case .wait: break
+            }
+        }
+    }
+
+    /// One button of the play card's action row (`.th2-play-acts`); the primary one is bold, as 改编 in the approved page.
+    private func livePlayAction(_ title: CheinCopy, primary: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            L06Label(title, style: .footnote, weight: primary ? .bold : .semibold, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.xs / 2)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+    }
+
+    private func livePlayHeader(topicID: Int, title: CheinCopy) -> some View {
+        Button {
             session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s - 2) {
@@ -1802,10 +1886,6 @@ struct PostDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
-        .background(CheinColor.textPrimary.opacity(0.05))
-        .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .overlay { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinPaper.line, lineWidth: 0.5) }
-        .padding(.top, CheinRadius.s - 2)
         .accessibilityLabel(Text(CheinCopy(zh: "主题：\(title.zh)", en: "Theme: \(title.en)").text(lang)))
         .accessibilityAddTraits(.isLink)
     }
@@ -2409,13 +2489,65 @@ public struct L06LivePostExtras: Sendable, Equatable {
     public let topicID: Int?
     public let topicTitle: String?
     public let topicCover: String?
+    /// The theme is a play template (server `isTopicTemplate`: an old-square or club post on a TOPIC that is a
+    /// template); only then the card offers 改编.
+    public let isTopicTemplate: Bool
 
-    public init(bookmarked: Bool?, followsAuthor: Bool?, topicID: Int?, topicTitle: String? = nil, topicCover: String? = nil) {
+    public init(bookmarked: Bool?, followsAuthor: Bool?, topicID: Int?, topicTitle: String? = nil, topicCover: String? = nil,
+                isTopicTemplate: Bool = false) {
         self.bookmarked = bookmarked
         self.followsAuthor = followsAuthor
         self.topicID = topicID.flatMap { $0 > 0 ? $0 : nil }
         self.topicTitle = topicTitle
         self.topicCover = topicCover
+        self.isTopicTemplate = isTopicTemplate && self.topicID != nil
+    }
+}
+
+/// The answer to 改编 (`L06PostTemplateRemix.remixTemplate`), as the app's 用这个模板 client gives it.
+public enum L06TemplateRemixResult: Sendable, Equatable {
+    /// The server made the draft (or this is the draft an earlier tap made): the editor opens on it.
+    case copied(topicID: Int)
+    /// Signed out: nothing was sent.
+    case signIn
+    /// The server refused; nothing was made. Its own sentence when it sent one.
+    case refused(message: String?)
+    /// Sent without a known answer: a draft may exist; the next tap asks with the same request id.
+    case unconfirmed
+    /// The same copy is still on its way: nothing more was sent.
+    case busy
+}
+
+/// post-detail 改编 (MP square/detail `goRemixTemplate`): the template copied through the app's one 用这个模板 client
+/// (`POST api/template/topic-template/use`), offered by the community host.
+@MainActor
+public protocol L06PostTemplateRemix: AnyObject {
+    /// The app can send the copy; false: 改编 is not drawn.
+    var remixesTemplates: Bool { get }
+    func remixTemplate(topicID: Int) async -> L06TemplateRemixResult
+}
+
+/// What post-detail does with the answer to 改编: the editor on the draft, sign-in, or one line.
+enum L06TemplateRemixStep: Equatable {
+    case open([String: String])
+    case signIn
+    case say(CheinCopy)
+    case wait
+
+    static let refused = CheinCopy(zh: "没能使用这个模板，请稍后再试", en: "Couldn't use this template. Try again later")
+    static let unconfirmed = CheinCopy(zh: "结果未确认，再点一次查询", en: "Not confirmed. Tap again to check")
+
+    /// A refusal keeps the server's sentence on the Chinese page only (`CheinSafety.serverSentence`); English has our line.
+    static func of(_ result: L06TemplateRemixResult) -> L06TemplateRemixStep {
+        switch result {
+        case .copied(let topicID): return .open(["topicId": String(topicID)])
+        case .signIn: return .signIn
+        case .busy: return .wait
+        case .unconfirmed: return .say(unconfirmed)
+        case .refused(let message):
+            let sentence: String = CheinSafety.serverSentence(message) ?? refused.zh
+            return .say(CheinCopy(zh: sentence, en: refused.en))
+        }
     }
 }
 

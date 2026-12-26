@@ -16,8 +16,16 @@ struct ObjectCardsPage: View {
     /// Live cards for `liveFilter` (nil = prototype samples).
     @State private var liveObjects: [L05Object]?
     @State private var liveFilter = "all"
+    /// The category of the pile on screen: a category that cannot be read goes back to it.
+    @State private var shownFilter = "all"
 
     private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveObjects != nil) }
+
+    /// 聚成一团 wherever more than one object lies on the pile, also in one category.
+    private var gathers: Bool {
+        if liveObjects == nil { return shown == "normal" || shown == "gathered" }
+        return objects.count > 1 && ["normal", "gathered", "filtered"].contains(shown)
+    }
 
     private var filterKey: String {
         if liveObjects != nil || L05JourneyLive.data != nil { return liveFilter }
@@ -90,6 +98,8 @@ struct ObjectCardsPage: View {
     private func forget() {
         sheet = nil
         liveObjects = nil
+        liveFilter = "all"
+        shownFilter = "all"
         L05JourneyLiveCache.objects = []
     }
 
@@ -131,6 +141,7 @@ struct ObjectCardsPage: View {
             let cards = value.objects.enumerated().map { L05JourneyLive.object($0.element, index: $0.offset) }
             L05JourneyLiveCache.objects = cards
             liveObjects = cards
+            shownFilter = filter
             if cards.isEmpty {
                 state = filter == "all" ? "empty" : "filtered-empty"
             } else if !(refreshing && state == "gathered") {
@@ -139,11 +150,18 @@ struct ObjectCardsPage: View {
         case .empty:
             L05JourneyLiveCache.objects = []
             liveObjects = []
+            shownFilter = filter
             state = filter == "all" ? "empty" : "filtered-empty"
         case .failed(let message):
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, liveObjects != nil, failed == "error" {
                 toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+                return
+            }
+            if failed == "error", filter != shownFilter, liveObjects?.isEmpty == false {
+                // Another category failed: the pile and its category stay, with 这一类加载失败.
+                liveFilter = shownFilter
+                state = "cat-failed"
                 return
             }
             state = failed
@@ -175,9 +193,10 @@ struct ObjectCardsPage: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(CheinCopy(zh: "分类：\(filterName.zh)", en: "Category: \(filterName.en)").text(lang)))
-            if shown == "normal" || shown == "gathered" {
+            if gathers {
                 L05AlbTap(scale: 0.96) {
-                    state = state == "gathered" ? "normal" : "gathered"
+                    let spread = liveObjects != nil && liveFilter != "all" ? "filtered" : "normal"
+                    state = state == "gathered" ? spread : "gathered"
                 } label: {
                     Image(systemName: "sparkles")
                         .font(.chein(.footnote, weight: .semibold))
@@ -443,8 +462,10 @@ struct ObjectDetailSheet: View {
                     row(symbol: "pencil", tone: CheinPaper.leadWell, title: CheinCopy(zh: "名称", en: "Name"), value: object.title)
                 }
                 .accessibilityHint(Text(CheinCopy(zh: "改名", en: "Rename").text(lang)))
-                divider
-                row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
+                if !object.category.zh.isEmpty {
+                    divider
+                    row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
+                }
             }
             // A live card brings only the place's name, no place id: its 地点 row is plain text (no sample place
             // is ever opened), and the group is left out when the server sent no name.

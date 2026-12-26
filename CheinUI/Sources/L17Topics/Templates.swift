@@ -20,6 +20,8 @@ struct L17TemplateDetail: View {
     @State private var copying = false
     /// 下架 / 上架 / 删除 of my own template is on its way: no second one.
     @State private var ownWriting = false
+    /// 举报 of a live library template: the app's report sheet (`L17TemplateReport`).
+    @State private var reportPage: L17TemplateReportPage?
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -156,18 +158,30 @@ struct L17TemplateDetail: View {
         ownWriting = true
         Task {
             defer { ownWriting = false }
-            switch await provider.l17ProjectAction(action) {
-            case .done:
-                L17LiveCache.projects["template"] = nil
-                session.report(done)
-                then()
-            case .failed(let message):
-                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
-            case .unavailable:
-                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
+            L17LiveCache.projects["template"] = nil
+            // Not a server "done": my list read again decides done, refused (the server's sentence on a Chinese page
+            // only) or not confirmed, as on 我的项目 (`L17ProjWrite`).
+            var reread: L17ProjWrite.Reread = .arrived
+            if case .done = result {} else {
+                let rows: [L17LiveProject]? = L17ProjWrite.reread(await provider.l17MyProjects(kind: "template"))
+                reread = L17ProjWrite.check(rows, prefix: Self.rereadPrefix(action), laneID: "live-template-\(ownRef?.id ?? 0)")
             }
+            session.report(L17ProjWrite.verdict(result, reread: reread, done: done))
+            if reread == .arrived { then() }
         }
     }
+
+    /// The `L17ProjWrite` prefix whose re-read shows that `action` arrived.
+    nonisolated static func rereadPrefix(_ action: L17LiveProjectAction) -> String {
+        switch action {
+        case .setTemplateLibrary(_, let published): return published ? "live-on-" : "confirm-off-"
+        default: return "confirm-delete-template-"
+        }
+    }
+
+    /// Live 下架 / 重新上架 / 删除 of my own template only while the app's project writer is on (else nothing is sent).
+    private var ownWritesOffered: Bool { !L17Live.isLive || L17Live.projectWrites }
 
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
@@ -246,6 +260,7 @@ struct L17TemplateDetail: View {
             session.pageState = "normal"
             session.present(.report)
         }
+        .sheet(item: $reportPage) { $0.page }
         .cheinHaptic(.light, trigger: heartTick)
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, effectiveSize)
@@ -323,8 +338,14 @@ struct L17TemplateDetail: View {
     /// Release: 分享玩法 (dock and menu row) only with the template's own link; previews keep the approved share.
     private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }
 
-    /// Something stands in the bar: 管理 on my own template, the preview heart, or ⋯ while it has its share row.
-    private var hasNavRight: Bool { mine || !L17Live.isLive || showsShare }
+    /// Live 举报 (mini-program templatedetail.js): a library template, with the app's report sheet behind it.
+    private var reportOffered: Bool {
+        L17TemplateReport.offered(live: L17Live.isLive, libraryID: sourceParam, mine: mine || ownTemplateID != nil,
+                                  hasProvider: L17TemplateReport.provider != nil)
+    }
+
+    /// Something stands in the bar: 管理 on my own template, the preview heart, or ⋯ while it has a share or 举报 row.
+    private var hasNavRight: Bool { mine || !L17Live.isLive || showsShare || reportOffered }
 
     nonisolated static func sourceParam(live: Bool, serverID: Int?, gameID: String, own: Bool) -> String? {
         guard live else { return gameID.isEmpty ? nil : gameID }
@@ -491,7 +512,7 @@ struct L17TemplateDetail: View {
                                 Text(scene.text(lang))
                                     .font(.chein(.subhead, weight: .medium))
                                     .foregroundStyle(CheinPaper.ink)
-                                    .lineLimit(1)
+                                    .l17OneLine()
                             }
                             .padding(.horizontal, 14)
                             .frame(minHeight: 34)
@@ -511,7 +532,7 @@ struct L17TemplateDetail: View {
                         Text(item.text(lang))
                             .font(.chein(.footnote, weight: .medium))
                             .foregroundStyle(CheinPaper.ink)
-                            .lineLimit(1)
+                            .l17OneLine()
                             .padding(.horizontal, CheinRadius.s)
                             .frame(minHeight: 30)
                             .background(CheinPaper.card, in: Capsule())
@@ -642,9 +663,9 @@ struct L17TemplateDetail: View {
                 let rows: [L17MenuItem?] = [
                     L17MenuItem(id: "tpl-edit", title: L17Copy("继续编辑", "Continue editing")),
                     copyOffered ? L17MenuItem(id: "tpl-copy", title: L17Copy("复制为新模板", "Copy as new template")) : nil,
-                    L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
+                    !ownWritesOffered ? nil : L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
                     showsShare ? L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")) : nil,
-                    L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true)
+                    ownWritesOffered ? L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true) : nil
                 ]
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
@@ -666,20 +687,33 @@ struct L17TemplateDetail: View {
                 .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
                 .accessibilityAddTraits(saved ? .isSelected : [])
             }
-            // Release: 分享玩法 is this menu's only row, so without the template's own link there is no ⋯.
+            // Release: 分享玩法 with the template's own link and 举报 with the app's report sheet; neither, no ⋯.
             if showsShare {
-                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                    session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
-                        L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))
-                    ] : [
-                        L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
-                        L17MenuItem(id: "tpl-link", title: L17Copy("复制链接", "Copy link")),
-                        L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
-                    ])))
-                }
+                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) { presentMore() }
+                .cheinMenuSource()
+            } else if reportOffered {
+                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) { presentMore() }
                 .cheinMenuSource()
             }
         }
+    }
+
+    private func presentMore() {
+        let rows: [L17MenuItem] = L17Live.isLive || !CheinData.samplesAllowed ? liveMoreRows : [
+            L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
+            L17MenuItem(id: "tpl-link", title: L17Copy("复制链接", "Copy link")),
+            L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
+        ]
+        session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: rows)))
+    }
+
+    private var liveMoreRows: [L17MenuItem] {
+        var rows: [L17MenuItem] = []
+        if showsShare { rows.append(L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))) }
+        if reportOffered {
+            rows.append(L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut))
+        }
+        return rows
     }
 
     private func toggleSave() {
@@ -702,6 +736,17 @@ struct L17TemplateDetail: View {
     private func report() {
         if signedOut {
             session.go("login")
+            return
+        }
+        if L17Live.isLive {
+            // One sheet per tap; it reads the reasons and sends the report itself (`L17TemplateReport`).
+            guard reportPage == nil, reportOffered, let id = sourceParam.flatMap({ Int($0) }) else { return }
+            guard let page = L17TemplateReport.provider?.l17TemplateReportPage(id: id, title: game.title.text(lang)) else {
+                // The app has no account for the sheet: sign in first, as the mini-program does.
+                session.go("login")
+                return
+            }
+            reportPage = L17TemplateReportPage(id: id, page: page)
             return
         }
         session.ask(L17Dialog(
@@ -873,6 +918,12 @@ struct L17PreviewSheet: View {
         session.dismissSheet()
         session.report(L17Copy("预览完成", "Preview complete"))
     }
+}
+
+/// The app's report sheet for a live library template (`L17TemplateReportData`).
+struct L17TemplateReportPage: Identifiable {
+    let id: Int
+    let page: AnyView
 }
 
 struct L17ReportSheet: View {
@@ -1166,7 +1217,8 @@ struct L17TopicTemplateDetail: View {
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":
-                session.present(.share(shareLine))
+                // Release: only with the template's own link (`shareLink`); the row is not drawn without it.
+                if CheinData.samplesAllowed || shareLink != nil { session.present(.share(shareLine, link: shareLink)) }
             case "td-link":
                 // Previews only: the row is not in the Release / live menu (nothing is copied).
                 if CheinData.samplesAllowed { session.report(L17Copy("链接已复制", "Link copied")) }
@@ -1197,13 +1249,24 @@ struct L17TopicTemplateDetail: View {
         return "\(brand) · \(theme.title.text(lang))"
     }
 
+    /// The theme template's own link, in the form `PublicContentShareLink.topicTemplate(id:)` builds
+    /// (`pages/templatedetail/topic-detail/index?id=`, mini-program `onShareAppMessage`), on the app's share base. Live
+    /// server templates only, and only while a share base is set; nil leaves 分享主题模板 out.
+    private var shareLink: String? {
+        guard liveMode, let id = L17Live.themeServerID(themeKey) else { return nil }
+        return L17TplShareLink.topicTemplate(id: id)
+    }
+
+    /// Release: 分享主题模板 (dock and ⋯) only with the template's own link; previews keep the approved share.
+    private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }
+
     /// proto zzz-r2-1219f-a.js topic-template-detail: stamp hero, three stats, 详情 / 能力 strip, panes, share + 用这个模板.
     private var content: some View {
         // A live theme docks 用这个模板 only while the app can send the copy (`L17ThemeUse`).
-        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
-            // Release: a theme template has no page of its own in the app's link router, so no 分享主题模板 and no
-            // report target: no ⋯. Previews keep the approved menu.
-            if CheinData.samplesAllowed {
+        L17TplPage(title: theme.title, hasTrailing: showsShare, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
+            // Release: the ⋯ holds 分享主题模板 alone, and only while the template has its own link (`shareLink`); no
+            // report target. Previews keep the approved menu.
+            if showsShare {
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                     session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive ? [
                         L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
@@ -1247,10 +1310,11 @@ struct L17TopicTemplateDetail: View {
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
             L17TplDock(L17Copy("用这个模板", "Use this template"), action: useTemplate) {
-                // Release: no link of its own (see the ⋯ above), so the dock has its main button alone.
-                if CheinData.samplesAllowed {
-                    L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
-                        session.present(.share(shareLine))
+                // Release: only with the template's own link (see the ⋯ above), which opens the system share at once.
+                if showsShare {
+                    L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template"),
+                                    share: CheinData.samplesAllowed ? nil : L17Share(text: shareLine, link: shareLink)) {
+                        session.present(.share(shareLine, link: shareLink))
                     }
                 }
             }
@@ -1520,7 +1584,7 @@ struct L17Flow: Layout {
             var x = bounds.minX
             for _ in 0..<row.count {
                 let subview = subviews[cursor]
-                let size = subview.sizeThatFits(.unspecified)
+                let size = measure(subview, width: bounds.width)
                 subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
                 x += size.width + spacing
                 cursor += 1
@@ -1529,13 +1593,21 @@ struct L17Flow: Layout {
         }
     }
 
+    /// A chip at its own width, but never wider than the row: a longer one (English, largest text) wraps inside it
+    /// instead of running past the screen edge.
+    private func measure(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal: CGSize = subview.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
     private func rows(width: CGFloat, subviews: Subviews) -> [(count: Int, height: CGFloat)] {
         var rows: [(count: Int, height: CGFloat)] = []
         var count = 0
         var rowWidth: CGFloat = 0
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = measure(subview, width: width)
             let next = rowWidth == 0 ? size.width : rowWidth + spacing + size.width
             if count > 0, next > width {
                 rows.append((count, rowHeight))

@@ -115,6 +115,10 @@ struct RoamPassportPane: View {
         }
     }
 
+    /// From xxxLarge on "Exploration" (95 pt) is wider than a third of a 320 pt screen (89 pt) and "1234.5" than a
+    /// quarter, so the tiles scroll and the totals stand under each other, as at the accessibility sizes.
+    private var largeWords: Bool { typeSize >= .xxxLarge }
+
     private func percentHead(_ value: String, _ line: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -140,10 +144,10 @@ struct RoamPassportPane: View {
             .accessibilityHidden(true)
     }
 
-    /// `.st4`: four equal columns, 20 pt bold figures, 11 pt labels. At the accessibility sizes one total under the
+    /// `.st4`: four equal columns, 20 pt bold figures, 11 pt labels. With large words one total under the
     /// other: a quarter of the width breaks a figure.
     private func totalsRow(_ items: [Total]) -> some View {
-        let layout = typeSize.isAccessibilitySize
+        let layout = largeWords
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
         return layout {
@@ -165,9 +169,9 @@ struct RoamPassportPane: View {
     }
 
     /// `.u1-tl3`: 漫游记录 / 集邮册 / 探索目标, three picture tiles across the width with the name under each, so the
-    /// third is never cut at the edge. At the accessibility sizes a row that scrolls, for the names.
+    /// third is never cut at the edge. With large words a row that scrolls, for the names.
     @ViewBuilder private var tiles: some View {
-        if typeSize.isAccessibilitySize {
+        if largeWords {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(L01Fixtures.passportTiles) { tile in
@@ -216,10 +220,10 @@ struct RoamPassportPane: View {
         .accessibilityLabel(Text(tile.title.text(lang)))
     }
 
-    /// The name under a tile. At the accessibility sizes the tile's width breaks its words, so it stands on one line and
+    /// The name under a tile. With large words the tile's width breaks its words, so it stands on one line and
     /// the row scrolls further.
     @ViewBuilder private func tileName(_ title: CheinCopy) -> some View {
-        if typeSize.isAccessibilitySize {
+        if largeWords {
             L01Text(title)
                 .fixedSize()
                 .frame(minWidth: RoamTabTokens.tile, alignment: .leading)

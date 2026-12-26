@@ -300,7 +300,7 @@ struct L16IconButton: View {
 
     /// The badge wall's subject: how many badges are lit.
     static func lit(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "已点亮 \(count) 枚勋章", en: count == 1 ? "1 badge lit" : "\(count) badges lit")
+        CheinCopy(zh: "已点亮 \(count) 枚勋章", en: count == 1 ? "1 badge earned" : "\(count) badges earned")
     }
 }
 
