@@ -13,6 +13,31 @@ extension EnvironmentValues {
     }
 }
 
+/// A page the sign-up pushes from one of its own rows. Kept in the sheet's state (not a view-based link), so the push
+/// counts as covering the sheet: 返回 finds the typed name and phone, the ticket, the quote and its countdown as they
+/// were, and nothing is opened or sent anew.
+enum RegistrationOwnPage: Hashable {
+    /// 查看我的报名 (approved `checkout@already`: push `participation-list`).
+    case mySignups
+    /// 账号隐私 under the sign-up consent.
+    case accountPrivacy
+    /// 查看订单 of the result (QA-557: `order-detail`).
+    case order(Int)
+
+    /// The native page that owns the destination, and its parameters.
+    var pageID: String {
+        switch self {
+        case .mySignups: return "participation-list"
+        case .accountPrivacy: return "privacy"
+        case .order: return "order-detail"
+        }
+    }
+    var params: [String: String] {
+        if case .order(let id) = self { return ["id": String(id)] }
+        return [:]
+    }
+}
+
 @MainActor
 private final class RegistrationSheetModel: ObservableObject {
     let flow: RegistrationUIFlow
@@ -63,6 +88,8 @@ struct RegistrationSheetView: View {
     @State private var weChatReady = true
     /// The matching order of 核对我的订单 being shown.
     @State private var uncertainOrderID: Int?
+    /// 查看我的报名, 账号隐私 or 查看订单 being shown (pushed from page state).
+    @State private var ownPage: RegistrationOwnPage?
     /// The venue whose meeting-point sheet is open (shared map rows, #1030).
     @State private var placeSheet: String?
     @State private var toastMessage: String?
@@ -160,7 +187,7 @@ struct RegistrationSheetView: View {
                     // ui-3: a confirmed result is the `checkout-success` page — header first, no event row.
                     if !resultConfirmed { activitySection }
                     RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod,
-                                                  uncertainOrderID: $uncertainOrderID)
+                                                  uncertainOrderID: $uncertainOrderID, ownPage: $ownPage)
                     resultOrderSection
                 } else if case .pending(let registrationID) = flow.durableCreation {
                     activitySection
@@ -281,7 +308,9 @@ struct RegistrationSheetView: View {
                     .environment(\.cheinPushedPage, true)
             }
         }
-        .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }
+        // 查看我的报名, 账号隐私, 查看订单: native pages pushed over the form, which 返回 finds unchanged.
+        .navigationDestination(item: $ownPage) { page in ownPageView(page) }
+        .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil; ownPage = nil }
         .onChange(of: flow.hasRetainedIntent) { _, retained in if !retained { uncertainOrderID = nil } }
         .overlay { systemDialogs }
         .background {
@@ -313,13 +342,37 @@ struct RegistrationSheetView: View {
             showingConfirmation: $showingConfirmation,
             showingNonRefundable: $showingNonRefundable,
             nonRefundableConfirmed: $nonRefundableConfirmed,
-            coveredByOwnPage: coveredByOwnPage
+            coveredByOwnPage: coveredByOwnPage || ownPage != nil
         ))
         .accessibilityIdentifier("registration.form.sheet")
         .cyDomainScreen(.player)
     }
     /// A page this sheet pushes itself (参与人, 核对我的订单 › order) covers it: the form disappears without being left.
+    /// 查看我的报名, 账号隐私 and 查看订单 (`ownPage`) cover it in the same way.
     private var coveredByOwnPage: Bool { showingParticipantSheet || uncertainOrderID != nil }
+    /// The native page that owns `page` (system back, its own title); the old screen only where no lane owns the id
+    /// (previews, design fixtures, CheinHost).
+    @ViewBuilder private func ownPageView(_ page: RegistrationOwnPage) -> some View {
+        switch page {
+        case .mySignups:
+            CheinRoutedPage(id: page.pageID, params: page.params) {
+                if let mySignupsDestination { mySignupsDestination() }
+            }
+            .environment(\.cheinPushedPage, true)
+        case .accountPrivacy:
+            CheinRoutedPage(id: page.pageID, params: page.params) {
+                if let complianceSignupDestination { complianceSignupDestination() }
+            }
+            .environment(\.cheinPushedPage, true)
+        case .order(let id):
+            if let orderReader {
+                CheinRoutedPage(id: "order-detail", params: ["id": String(id)]) {
+                    ProfileOrderDetailView(id: id, reader: orderReader)
+                }
+                .environment(\.cheinPushedPage, true)
+            }
+        }
+    }
     /// 选择票种 in the kit's sheet frame (MP `cy-session-picker` + `baoming.wxml` `openTicketSheet`); commits on tap.
     private var ticketSheetContent: some View {
         L11LiveTicketSheet(
@@ -459,8 +512,8 @@ struct RegistrationSheetView: View {
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityIdentifier("registration.alreadyRegistered")
                 // Source goMySignups: an entry only, never an automatic redirect.
-                if let mySignupsDestination {
-                    NavigationLink { mySignupsDestination() } label: { Text("registration.w206.viewMySignups") }
+                if mySignupsDestination != nil {
+                    Button { ownPage = .mySignups } label: { Text("registration.w206.viewMySignups") }
                         .accessibilityIdentifier("registration.viewMySignups")
                 }
             }
@@ -1953,8 +2006,8 @@ struct RegistrationSheetView: View {
             if flow.creationPolicy.permitsCreation {
                 if case .approved(let grant) = flow.creationPolicy {
                     Link("registration.waitlist.legalNotice", destination: grant.noticeURL)
-                    if let complianceSignupDestination {
-                        NavigationLink { complianceSignupDestination() } label: { Text("compliance.title") }
+                    if complianceSignupDestination != nil {
+                        Button { ownPage = .accountPrivacy } label: { Text("compliance.title") }
                     }
                 }
                 if flow.creationPolicy.recordsServerConsent {
@@ -1967,8 +2020,8 @@ struct RegistrationSheetView: View {
             } else {
                 Label("registration.form.creationDisabled", systemImage: "lock")
                     .accessibilityIdentifier("registration.form.creationDisabled")
-                if let complianceSignupDestination {
-                    NavigationLink { complianceSignupDestination() } label: { Text("compliance.title") }
+                if complianceSignupDestination != nil {
+                    Button { ownPage = .accountPrivacy } label: { Text("compliance.title") }
                         .accessibilityIdentifier("compliance.signup.reviewSource")
                 }
             }
@@ -2289,6 +2342,8 @@ private struct RegistrationOperationSections: View {
     var payMethod: RegistrationPayMethod? = nil
     /// The matching order the page has pushed (owned by the page, so the push does not remove its own link).
     @Binding var uncertainOrderID: Int?
+    /// 查看订单 is pushed by the page (its state), so the push keeps the result open under it.
+    @Binding var ownPage: RegistrationOwnPage?
     var body: some View {
         if flow.retainedForAnotherActivity {
             Section { Text(verbatim: PlayCloseCopy.text("另一场活动的报名还没完成", "Another sign-up isn’t finished yet", locale)).foregroundStyle(CheinPaper.ink2) }
@@ -2357,14 +2412,9 @@ private struct RegistrationOperationSections: View {
                                           verbatimLabel: display == .paid ? PlayCloseCopy.text("实付", "Paid", locale) : nil)
                 }
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
-                if let orderReader, flow.resultOrderDestination == nil {
-                    NavigationLink {
-                        // QA-557: 查看订单 opens the native order-detail, as 我的订单 does.
-                        CheinRoutedPage(id: "order-detail", params: ["id": String(result.registrationID)]) {
-                            ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
-                        }
-                        .environment(\.cheinPushedPage, true)
-                    } label: {
+                if orderReader != nil, flow.resultOrderDestination == nil {
+                    // QA-557: 查看订单 opens the native order-detail, as 我的订单 does (`ownPageView`).
+                    Button { ownPage = .order(result.registrationID) } label: {
                         Text("registration.result.viewOrder")
                             .font(.chein(.body, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
