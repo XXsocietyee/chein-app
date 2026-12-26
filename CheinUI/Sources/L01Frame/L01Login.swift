@@ -401,6 +401,7 @@ public struct L01SignInForm: View {
             }
         }
         .task {
+            leaveCodeStepWithoutNumber() // runs again each time the page comes back on screen
             // `login@f-focused`: the phone capsule focused, system keyboard up.
             guard channel == nil, state == "f-focused" else { return }
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -411,6 +412,7 @@ public struct L01SignInForm: View {
         .onChange(of: previewCode) { _, _ in errorCleared = true }
         .onChange(of: previewPassword) { _, _ in errorCleared = true }
         .onChange(of: phone.wrappedValue) { _, value in
+            leaveCodeStepWithoutNumber()
             if let text = region?.typing(value), text != value { phone.wrappedValue = text }
         }
         .onChange(of: channel?.authenticated, initial: true) { _, verified in
@@ -613,6 +615,17 @@ public struct L01SignInForm: View {
     private func backToNumber() {
         code.wrappedValue = ""
         codeStep = false
+    }
+
+    /// The host drops the number when another page covers the sign-in page (a link or a notification). The code step then
+    /// has no number to sign in with or to resend to, so it goes back to the number. The link form closes with its number.
+    private func leaveCodeStepWithoutNumber() {
+        guard codeStep, link == nil, let channel else { return }
+        if Self.codeStepLostNumber(phone: channel.phone.wrappedValue, authenticated: channel.authenticated) { codeStep = false }
+    }
+
+    nonisolated static func codeStepLostNumber(phone: String, authenticated: Bool) -> Bool {
+        !authenticated && phone.isEmpty
     }
 
     /// 获取验证码 first confirms the number on the centred card (FORMS-REVOLUT §3 confirm-before-send).
