@@ -591,6 +591,63 @@ import XCTest
         XCTAssertEqual(recorder.paths.count, 2)
     }
 
+    /// ui-3 all-in 5 officialplayer (GATE A1): 官方活动 我的 and the publisher check are sent for a signed-in player,
+    /// exactly as `PlayerContentOfficialReader` drafts them. Before, both fell to the last `else` and the tab always failed.
+    func testShippedChinaSendsOfficialMyEventsAndCanPublishForASignedInPlayer() async throws {
+        let recorder = PlayerReadRecorder()
+        let composition = shipped(recorder)
+        let player = try playerContext(composition)
+        let transport = signedIn(composition, player)
+        let base = player.baseURL, token = player.session.token
+        let mine = try PlayerContentMPAppWire.rehome(PlayerContentMPContract.officialMyEvents(baseURL: base),
+                                                      onto: base, token: token, stripContentType: true)
+        let check = try PlayerContentMPAppWire.rehome(PlayerContentMPContract.officialCanPublish(baseURL: base),
+                                                       onto: base, token: token, stripContentType: true)
+        _ = try await transport.send(mine)
+        _ = try await transport.send(check)
+        XCTAssertEqual(recorder.paths, ["api/official/my-events", "api/official/can-publish"])
+
+        // Another token, a guest, a body or a query stays closed, and nothing more reaches the wire.
+        var foreign = mine
+        foreign.setValue("other.player.token", forHTTPHeaderField: "Authorization")
+        await assertClosed { try await transport.send(foreign) }
+        var posted = mine
+        posted.httpMethod = "POST"
+        posted.httpBody = Data("{}".utf8)
+        await assertClosed { try await transport.send(posted) }
+        var query = try XCTUnwrap(URLComponents(url: try XCTUnwrap(mine.url), resolvingAgainstBaseURL: false))
+        query.queryItems = [URLQueryItem(name: "memberId", value: "7")]
+        var queried = mine
+        queried.url = query.url
+        await assertClosed { try await transport.send(queried) }
+        let guest = composition.transport()
+        guest.current = { .init(epoch: 1, accountID: nil, role: nil, token: nil) }
+        await assertClosed { try await guest.send(mine) }
+        XCTAssertEqual(recorder.paths.count, 2)
+    }
+
+    func testOfficialPlayerReadRouteMatchesOnlyTheTwoOwnReads() throws {
+        let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
+        let token = "jwt.player.token"
+        func get(_ path: String) -> URLRequest {
+            var request = URLRequest(url: base.appendingPathComponent(path))
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(token, forHTTPHeaderField: "Authorization")
+            return request
+        }
+        XCTAssertTrue(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: token))
+        XCTAssertTrue(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/can-publish"), baseURL: base, token: token))
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: nil))
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get("api/official/my-events"), baseURL: base, token: "other.player.token"))
+        for other in ["api/official/my-published", "api/official/v2/party-inbox", "api/official/my-events/1", "api/official/invites"] {
+            XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(get(other), baseURL: base, token: token))
+        }
+        var typed = get("api/official/my-events")
+        typed.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        XCTAssertFalse(ReviewedOfficialPlayerReadRoute.accepts(typed, baseURL: base, token: token))
+    }
+
     func testSeatClaimPhoneRouteMatchesOnlyTheWalletClaim() throws {
         let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
         let token = "jwt.player.token"

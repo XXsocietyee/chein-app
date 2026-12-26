@@ -3685,6 +3685,10 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if AccountComplianceCompositionRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
             guard deployment.productionGatesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if ReviewedOfficialPlayerReadRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
+            // GATE A1: 官方活动 我的 tab and the publisher check read only the signed-in member's own facts.
+            guard deployment.regional.market == .china, deployment.reads.contains(.officialPublicEventCatalogAndDetail),
+                  captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if ReviewedSeatClaimPhoneRoute.accepts(request, baseURL: api.baseURL, token: captured.token) {
             // 票夹 · companion seats: the signed-in member claims the seats sent to their own verified phone. Not money.
             guard deployment.productionGatesEnabled, deployment.playerWritesEnabled, deployment.regional.market == .china,
