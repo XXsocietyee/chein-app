@@ -68,5 +68,12 @@ class DockButtonLines(unittest.TestCase):
         self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", part("CheinPaper.swift", "private struct CheinDockLines"))
 
 
+class SegmentThumb(unittest.TestCase):
+    def test_the_thumb_does_not_travel_with_reduce_motion(self):
+        kit = part("CheinPaper.swift", "public struct CheinPaperSegmented: View")
+        self.assertIn(".matchedGeometryEffect(id: thumbID(index), in: thumb)", kit)
+        self.assertIn("reduceMotion ? id + String(index) : id", kit)
+
+
 if __name__ == "__main__":
     unittest.main()
