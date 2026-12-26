@@ -94,6 +94,14 @@ class GamesLiveTools1226(unittest.TestCase):
         self.assertIn('guard let stop else { return stopClosed() }', closed)
         self.assertIn('model.openLiveStop(stop)', closed)
 
+    def test_leaving_says_saved_only_when_the_clock_was_saved(self):
+        save = func(read('App/CheinDataL19GamesLive.swift'), 'l19SaveAndExit')
+        running = save.index('guard runtime.clock.phase == .running else { return true }')
+        managed = save.index('guard runtime.canManageRun else { return false }')
+        self.assertLess(running, managed)
+        self.assertLess(managed, save.index('await runtime.pauseRun('))
+        self.assertIn('return runtime.clock.phase != .running && !runtime.remoteRunSaveFailed', save)
+
     def test_the_usage_wrapper_passes_the_tools_through(self):
         wrapper = read('App/CheinUsageLive.swift')
         self.assertIn('base.l19Tools(scope: scope)', wrapper)
