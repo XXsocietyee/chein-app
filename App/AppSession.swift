@@ -7071,6 +7071,9 @@ final class AppSession: ObservableObject {
     func receiveNativeURL(_ url: URL) {
         captureIncomingShare(url); if consumeDeepLinkSafetyAudit(url) || receiveCheinURL(url) || nativeWeChatPaymentDriver.handle(url, adapter: nativeWeChatPaymentAdapter) || handleAlipayReturn(url) { return }
         if weChatSDKDriver.handle(url, adapter: weChatSDKAdapter) { return }
+        // #1399: a WeChat pay or sign-in return (`wx<AppID>://pay/…`, `…://oauth`) that neither driver waits for is not a
+        // link (`route` reads only https): it stays silent and changes nothing, as a stale Alipay return already does.
+        if url.scheme?.lowercased().hasPrefix("wx") == true { return }
         guard let destination = appLinkRouter.route(url) else {
             receiveNativeIntent(.routeError(.unsupported)); return
         }

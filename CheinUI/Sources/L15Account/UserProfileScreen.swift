@@ -809,6 +809,8 @@ struct UserProfileScreen: View {
         }
         Task { @MainActor in
             let result = await work(safety, memberID)
+            // Signed out (also when the sign-in ended while the request ran): the sign-in page, as 举报 does.
+            if result == .signedOut { return hub.go("login") }
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
                 return hub.say(C(text.zh, text.en), haptic: .warning)
