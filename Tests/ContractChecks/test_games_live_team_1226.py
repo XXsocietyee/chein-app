@@ -51,7 +51,7 @@ class GamesLiveTeam1226(unittest.TestCase):
 
     def test_a_refused_command_shows_no_code(self):
         refused = func(self.team, 'refused')
-        self.assertIn('case .rejected(_, let message) = issue, let line = PlayerSafeMessage.display(message)', refused)
+        self.assertIn('case .rejected(_, let message) = issue, let line = PlayServerReason.sentence(message, locale: locale)', refused)
         self.assertNotIn('RequestReferenceRow', self.team)
 
     def test_no_row_and_no_sheet_owns_the_trail(self):

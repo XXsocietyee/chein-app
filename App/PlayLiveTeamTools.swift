@@ -173,6 +173,7 @@ private struct PlayLiveVisitMark: UIViewRepresentable {
 @MainActor struct PlayLiveLeadPage: View {
     let model: PlayExperienceCoordinator
     @Environment(\.cheinLang) private var lang
+    @Environment(\.locale) private var locale
 
     private var busy: Bool { model.phase == .submitting || model.leadToolBusy }
 
@@ -193,11 +194,11 @@ private struct PlayLiveVisitMark: UIViewRepresentable {
     }
 
     /// A refused command leaves the run to be read again before the next one. The server's sentence only when it is one
-    /// for players (`PlayerSafeMessage`), never a code.
+    /// for players in the page's language (`PlayServerReason`), never a code.
     private func refused(_ issue: PlayExperienceError) -> some View {
         Section {
             Group {
-                if case .rejected(_, let message) = issue, let line = PlayerSafeMessage.display(message) {
+                if case .rejected(_, let message) = issue, let line = PlayServerReason.sentence(message, locale: locale) {
                     Text(verbatim: line)
                 } else {
                     Text("playx.error")
