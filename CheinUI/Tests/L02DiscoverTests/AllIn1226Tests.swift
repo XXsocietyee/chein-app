@@ -344,3 +344,14 @@ struct AllIn13DiscoverScanTests {
         #expect(L02SCPlayerLink.domain(" Links.Example.com ") == "links.example.com")
     }
 }
+
+// MARK: u3-allin13 discover (12-26): English counts
+
+struct AllIn13DiscoverEnglishCountTests {
+    @Test func oneIsSingularOthersPlural() {
+        #expect(L02Format.en(1, "result") == "1 result")
+        #expect(L02Format.en(0, "result") == "0 results")
+        #expect(L02Format.en(12, "theme") == "12 themes")
+        #expect(L02Format.en(2, "reply", "replies") == "2 replies")
+    }
+}

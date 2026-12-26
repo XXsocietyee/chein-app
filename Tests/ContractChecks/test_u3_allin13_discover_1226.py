@@ -64,5 +64,27 @@ class ScannedAppLinkTicketAndRoam(unittest.TestCase):
         self.assertLess(invalid.index('L02SCPlayerLink(raw)'), invalid.index('mode = "invalid"'))
 
 
+class EnglishCounts(unittest.TestCase):
+    """Live discover pages: "1 result", never "1 results" (search-map, topic-list, my-likes)."""
+
+    def test_helper(self):
+        session = strip_comments(read(L02 / 'Session.swift'))
+        self.assertIn('static func en(_ value: Int, _ one: String, _ many: String? = nil) -> String', session)
+        self.assertIn('value == 1 ? one : (many ?? one + "s")', session)
+
+    def test_live_lines_use_singular(self):
+        live_map = strip_comments(read(L02 / 'L02SearchMapLive.swift'))
+        for old in ('"View all \\(places.count) results"', '"All \\(places.count) results"',
+                    '"This area has \\(count) results"'):
+            self.assertNotIn(old, live_map)
+        self.assertEqual(live_map.count('L02Format.en(places.count, "result")'), 2)
+        self.assertIn('L02Format.en(count, "result")', live_map)
+        saved = strip_comments(read(L02 / 'SavedNotify.swift'))
+        self.assertNotIn('likes, \\(post.comments) comments', saved)
+        self.assertIn('L02Format.en(post.comments, "comment")', saved)
+        topics = strip_comments(read(L02 / 'TopicActivity.swift'))
+        self.assertIn('rows.count == 1 ? "1 theme"', topics)
+
+
 if __name__ == '__main__':
     unittest.main()
