@@ -132,6 +132,15 @@ class ParityTests(unittest.TestCase):
         self.assertIn('finishMark(content)', page)
         self.assertIn('.task(id: Self.medalKey(live)) { await loadMedal() }', page)
 
+    def test_objects_keep_their_pile_and_their_own_category(self):
+        page = code(L05 + 'AlbumObjects.swift')
+        self.assertIn('liveFilter = shownFilter', page)
+        self.assertIn('state = "cat-failed"', page)
+        self.assertIn('if !object.category.zh.isEmpty {', page)
+        live = code('App/CheinDataL05JourneyLive.swift')
+        self.assertIn('case .other?: return "other"', live)
+        self.assertIn('RetainedImageOrigin.secured(', live)
+
 
 if __name__ == '__main__':
     unittest.main()
