@@ -153,7 +153,7 @@ enum L16LiveMap {
             tone: s.1,
             hint: s.2,
             created: live.created ?? "",
-            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \($0)") },
+            eta: live.decided ? nil : live.eta.map { CheinCopy(zh: "\($0) 前给出结论", en: "Decision due \(L16ReportDate.moment($0)?.en ?? $0)") },
             decided: live.decided,
             appealable: live.appealable,
             decision: live.decision.map(same),
@@ -173,15 +173,18 @@ enum L16LiveMap {
         } else {
             title = CheinCopy(zh: "计分申诉", en: "Score appeal")
         }
-        let day = live.created.map { String($0.prefix(10)) }
-        let parts = [live.topicName, day].compactMap { $0 }.filter { !$0.isEmpty }
+        // appeal-mine/view.js `dateText`: 外滩夜行 · 12月6日.
+        let day = live.created.flatMap(L16ReportDate.day)
+        let name = live.topicName.flatMap { $0.isEmpty ? nil : $0 }
+        let zh = [name, day?.zh].compactMap { $0 }.joined(separator: " · ")
+        let en = [name, day?.en].compactMap { $0 }.joined(separator: " · ")
         let result: CheinCopy?
         switch live.statusKey {
         case "accepted": result = CheinCopy(zh: "已采纳", en: "Upheld")
         case "rejected": result = CheinCopy(zh: "未采纳", en: "Not upheld")
         default: result = nil
         }
-        return L16AppealItem(id: live.id, title: title, sub: same(parts.joined(separator: " · ")),
+        return L16AppealItem(id: live.id, title: title, sub: CheinCopy(zh: zh, en: en),
                              decided: live.statusKey != "open", result: result, session: live.sessionID ?? "")
     }
 

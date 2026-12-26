@@ -184,5 +184,18 @@ class Growth(unittest.TestCase):
         self.assertIn("newBadges.joined", block(self.page, "private var newBadgeLine: CheinCopy"))
 
 
+class DatesInEnglish(unittest.TestCase):
+    """TRANSLATION.md: 「12月5日 19:30」 is Dec 5, 7:30 PM."""
+
+    def test_report_and_appeal_days(self) -> None:
+        page = read("ReportPages.swift")
+        nodes = block(page, "static func liveNodes(")
+        self.assertIn("time: L16ReportDate.full(created).text(lang)", nodes)
+        self.assertIn("event.time.map { L16ReportDate.full($0).text(lang) }", nodes)
+        live = read("L16LiveMap.swift")
+        self.assertIn("live.created.flatMap(L16ReportDate.day)", block(live, "static func appeal("))
+        self.assertIn("L16ReportDate.moment($0)?.en ?? $0", live)
+
+
 if __name__ == "__main__":
     unittest.main()

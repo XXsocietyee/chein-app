@@ -1430,12 +1430,46 @@ enum L16ReportDate {
     /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
     /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
     static func due(_ stamp: String) -> CheinCopy? {
-        let day = stamp.split(separator: " ").first.map(String.init) ?? ""
+        guard let day = day(stamp) else { return nil }
+        return CheinCopy(zh: "\(day.zh) 前出结论", en: "Due \(day.en)")
+    }
+
+    private static let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// 12月12日 / Dec 12 of a `yyyy-MM-dd …` stamp; nil when it cannot be read.
+    static func day(_ stamp: String) -> CheinCopy? {
+        let day = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).first.map(String.init) ?? ""
         let parts = day.split(separator: "-").map(String.init)
         guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
               let month = Int(parts[1]), let date = Int(parts[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
-        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        return CheinCopy(zh: "\(month)月\(date)日 前出结论", en: "Due \(names[month - 1]) \(date)")
+        return CheinCopy(zh: "\(month)月\(date)日", en: "\(names[month - 1]) \(date)")
+    }
+
+    /// The clock of a `yyyy-MM-dd HH:mm…` stamp: 20:14 / 8:14 PM (TRANSLATION.md); nil without one.
+    private static func clock(_ stamp: String) -> CheinCopy? {
+        let words = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).map(String.init)
+        guard words.count == 2 else { return nil }
+        let parts = words[1].split(separator: ":").map(String.init)
+        guard parts.count >= 2, let hour = Int(parts[0]), let minute = Int(parts[1].prefix(2)),
+              (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        let two = minute < 10 ? "0\(minute)" : "\(minute)"
+        let shown = hour < 10 ? "0\(hour)" : "\(hour)"
+        let half = hour % 12 == 0 ? 12 : hour % 12
+        return CheinCopy(zh: "\(shown):\(two)", en: "\(half):\(two) \(hour < 12 ? "AM" : "PM")")
+    }
+
+    /// 12月9日 20:14 / Dec 9, 8:14 PM; nil when the stamp cannot be read.
+    static func moment(_ stamp: String) -> CheinCopy? {
+        guard let day = day(stamp) else { return nil }
+        guard let clock = clock(stamp) else { return day }
+        return CheinCopy(zh: "\(day.zh) \(clock.zh)", en: "\(day.en), \(clock.en)")
+    }
+
+    /// The stamp as the report pages write it: unchanged in Chinese, Dec 2, 2026, 9:14 PM in English.
+    static func full(_ stamp: String) -> CheinCopy {
+        guard let day = day(stamp) else { return CheinCopy(zh: stamp, en: stamp) }
+        let date = "\(day.en), \(stamp.prefix(4))"
+        return CheinCopy(zh: stamp, en: clock(stamp).map { "\(date), \($0.en)" } ?? date)
     }
 }
 
@@ -2120,7 +2154,7 @@ struct ReportDetailPage: View {
             if let desc = report.desc, !desc.zh.isEmpty {
                 groupTitle(CheinCopy(zh: "你的说明", en: "Your note"))
                 L16Arrive(index: 2) {
-                    quote(desc.text(lang), by: report.created)
+                    quote(desc.text(lang), by: L16ReportDate.full(report.created).text(lang))
                 }
             }
             groupTitle(CheinCopy(zh: "处理进度", en: "Progress"))
@@ -2175,7 +2209,7 @@ struct ReportDetailPage: View {
     /// report-common/view.js `timelineNodes`: every event of the server with its note; one without a new stage is 进度更新.
     static func liveNodes(_ timeline: [L16LiveReportEvent], created: String, lang: CheinLang) -> [L16RepNode] {
         let first = timeline.first { $0.stageKey == "SUBMITTED" }
-        var nodes = [L16RepNode(title: CheinCopy(zh: "举报已提交", en: "Report submitted").text(lang), time: created, note: first?.note ?? "")]
+        var nodes = [L16RepNode(title: CheinCopy(zh: "举报已提交", en: "Report submitted").text(lang), time: L16ReportDate.full(created).text(lang), note: first?.note ?? "")]
         for event in timeline where event.stageKey != "SUBMITTED" {
             let title: CheinCopy
             switch event.stageKey {
@@ -2183,7 +2217,7 @@ struct ReportDetailPage: View {
             case "APPEALED": title = CheinCopy(zh: "已提交申诉", en: "Appeal submitted")
             case let key?: title = entered(L16LiveMap.stage(key).0)
             }
-            nodes.append(L16RepNode(title: title.text(lang), time: event.time ?? "", note: event.note ?? ""))
+            nodes.append(L16RepNode(title: title.text(lang), time: event.time.map { L16ReportDate.full($0).text(lang) } ?? "", note: event.note ?? ""))
         }
         return nodes
     }
@@ -2207,7 +2241,7 @@ struct ReportDetailPage: View {
         if appealing {
             list.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), CheinCopy(zh: "刚刚", en: "Just now").text(lang)))
         }
-        return list.map { L16RepNode(title: $0.0.text(lang), time: $0.1) }
+        return list.map { L16RepNode(title: $0.0.text(lang), time: L16ReportDate.full($0.1).text(lang)) }
     }
 
     private func acceptedStamp(_ created: String) -> String {
