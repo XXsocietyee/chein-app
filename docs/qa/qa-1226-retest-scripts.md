@@ -5,6 +5,20 @@ Branch `qa/1226-retest-scripts`, cut from `ui/batch-1222-b32` at `915faa21f`. Sc
 **No flow has run on a device or simulator.** They were written from the Swift source and checked only as described in
 "Checks" below. The first run will find selector problems that reading the source cannot.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+- These scripts are already in batch 34 (merge of #1365). This refresh changes one flow and this report.
+- **Repaired since:** QA-520 doubt 1. The countdown starts on the first tap (`29ec538941`, #1454). The flow used to
+  confirm a review sheet there, which would now hide the fault if it came back, so that step is removed: a sheet is a
+  FAIL.
+- **QA-523 is in the batch** (`8e1cf0602`, #1465); a build of batch 34 is enough, no build of PR #1310 is needed.
+- **QA-520 Part B cannot open its stops by itself.** `play-session` is the native live page. Its rows all carry the same
+  id `play.live.station` (`CheinUI/Sources/L19Games/L19LivePlay.swift:204`), and `playx.node.<id>` exists only on the old
+  play page. The first wait of each block will fail: open the stop by hand, as "For the tester" says. A per-stop id on
+  that row would let the flow run alone. Part A is not affected.
+- **Still open** (read again in the code): the other doubts below.
+- `check_flows.py`: 7 files, 0 problems.
+
 ## The flows
 
 All in `e2e/maestro/qa-1226/` (beside the signed-in journey flows; `run_all.sh` lists its flows by name, so it does not
@@ -32,8 +46,7 @@ Pages are opened with the DEBUG launch argument `--open-page <pageId>?<params>` 
 | QA-521 | `activity-detail?id=${EVENT_ID}` |
 | QA-523 | `channel-chat?conversation=…&kind=group` (room, club), `…&team=…` (team), `…&kind=team` (in-game) |
 
-QA-523 is not on `ui/batch-1222-b32`: build the app from the PR #1310 head (`refs/pull/1310/head`, `d90fe0e4a`) or
-from batch 33 once it is merged.
+QA-523 was not on `ui/batch-1222-b32`. It is in batch 34 (#1465).
 
 ## Checks that were run, and their real result
 
@@ -109,7 +122,7 @@ element, that a page opened by `--open-page` is the one the flow then expects, a
 
 ### QA-520 game start button
 
-1. **countdown needs two taps**: `START_CHALLENGE` of countdown is not a direct write (`directWriteKinds` and
+1. **Repaired by `29ec538941` (#1454).** Before that: **countdown needs two taps**: `START_CHALLENGE` of countdown is not a direct write (`directWriteKinds` and
    `directActions` in `NativeGameScreenHost.swift:25,32` do not name it), so 开始 opens the review sheet and 提交
    (`playkit.review.confirm`) starts the run. The other seven kinds start on one tap. If "one tap" is the rule, countdown
    still breaks it; the flow confirms the sheet and pictures it (`qa520-countdown-02a-review-sheet`).
@@ -158,7 +171,7 @@ on the screen. The shell's bottom button is `nativeBottomAction` → `nativeChil
 | Kind | Published where (after the repair) | Start control and condition | Covered by |
 |---|---|---|---|
 | reaction | `NativeGameTimedKit.body` on the container; `primaryAction` is nil until a result | the stage `playkit.reaction.target` (点一下开始), enabled while `enabled` and the phase isn't measured; one tap = START_CHALLENGE, direct | Part B block 1 (picture 02 judged) |
-| countdown | `NativeGameTimedKit.body` → bottom button | `playkit.challenge.start` 开始 in phase idle / interrupted, enabled `enabled && validConfiguration`; START_CHALLENGE via the review sheet | Part B block 2 (+ review sheet) |
+| countdown | `NativeGameTimedKit.body` → bottom button | `playkit.challenge.start` 开始 in phase idle / interrupted, enabled `enabled && validConfiguration`; START_CHALLENGE, direct since #1454 | Part B block 2 |
 | stopwatch | `NativeGameTimedKit.body` → bottom button | `playkit.challenge.start` 开始 (or `nativeGames.stopwatch.again` 再来一局 after a miss with chances left), same condition; direct | Part B block 3 |
 | typeIn | `NativeGameTimedKit.body` → bottom button | `playkit.challenge.start` 开始 in idle; none once passed (已完成, disabled); direct | Part B block 4 |
 | ballShake | `NativeGameSensorKit.body` → bottom button; one shake = 开始 too (`cyOnShake` on the container) | `playkit.sensor.calibrate` 开始 / 免费重试 (team challenge), enabled `enabled && active && stage.supported && !challengeClosed`; none when skipped | Part B block 5 (greyed on a simulator) |

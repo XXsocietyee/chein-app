@@ -55,15 +55,8 @@ appId: invalid.example.questify.ios
       # >>> WRITE: START_CHALLENGE of this kind (quietHold / shout also send their result by themselves) <<<
       - tapOn:
           id: "${START_ID}"
-      # countdown: START_CHALLENGE goes through the review sheet (not a direct write kind), so confirm it.
-      - runFlow:
-          when:
-            visible:
-              id: "playkit.review.confirm"
-          commands:
-            - takeScreenshot: qa520-${KIND}-02a-review-sheet
-            - tapOn:
-                id: "playkit.review.confirm"
+      # Every kind starts on this one tap, countdown too (#1454). A review sheet here is a FAIL: nothing confirms it,
+      # so the wait below runs out with the sheet in the picture.
       - extendedWaitUntil:
           visible:
             id: "${AFTER_ID}"

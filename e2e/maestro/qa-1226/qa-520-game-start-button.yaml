@@ -29,7 +29,7 @@ env:
 #
 # WRITES TO THE SERVER
 #   Part A: none.
-#   Part B: one tap per kind on its start control = START_CHALLENGE (countdown after the review sheet's 确认).
+#   Part B: one tap per kind on its start control = START_CHALLENGE (countdown too, since #1454).
 #   quietHold and shout then listen and send their result by themselves (SUBMIT) — they count as one attempt each.
 #   The LAST WRITE is the shout start in the last block (marked). Delete blocks to skip a kind.
 #
