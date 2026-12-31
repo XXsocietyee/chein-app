@@ -54,6 +54,16 @@ final class StoryRunHostTests: XCTestCase {
 
     // MARK: 骰子来得慢，不先露正文
 
+    func testConfirmedPlainStoryUsesTheStoryReaderWithoutDice() {
+        typealias Fork = L19StoryRunFork
+        XCTAssertTrue(Fork.plainStory(.off, mode: .story))
+        XCTAssertFalse(Fork.plainStory(.off, mode: .free))
+        XCTAssertFalse(Fork.plainStory(.off, mode: .unknown))
+        XCTAssertFalse(Fork.plainStory(.off, mode: nil))
+        XCTAssertFalse(Fork.plainStory(nil, mode: .story))
+        XCTAssertFalse(Fork.plainStory(.on(Samples.run("还没掷开局")), mode: .story))
+    }
+
     func testTheOldStoryWaitsForTheAnswer() {
         typealias Fork = L19StoryRunFork
         let table: [(String, L19StoryRunHost.Answer?, Bool?, Fork.Shows)] = [

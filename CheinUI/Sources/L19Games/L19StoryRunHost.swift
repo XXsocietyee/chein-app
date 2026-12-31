@@ -9,7 +9,7 @@ import SRStory
 import SwiftUI
 
 // 掷骰的一局在真的游玩里怎么摆：骰子问 `RunStore`，走站、到站、答题还是现有的那一套（`L19Session`、`L19QuestionDesk`）。
-// 没开掷骰，这里什么都不画，照旧是 `L19LivePlay`。还不知道开没开时也不先露正文。
+// 明确没开掷骰的故事也用站卡、回看和全屏题。还不知道开没开时不先露正文。
 
 /// 主机只引 `L19Games` 就能写那三个方法，不用再引 `SRCore`。
 public typealias L19RunRequest = RunRequest
@@ -420,7 +420,14 @@ private struct L19RunWire: RunTransport {
     }
 
     func look() {
-        let now = store.run.flatMap { spot($0.road.now)?.meters }
+        let now: Int?
+        if let run = store.run {
+            now = spot(run.road.now)?.meters
+        } else if let next = play?.stations.first(where: { !$0.done && !$0.locked }) {
+            now = finder?.read(next.id)?.meters
+        } else {
+            now = nil
+        }
         if now != steps { steps = now }
     }
 
@@ -469,7 +476,7 @@ private struct L19RunWire: RunTransport {
 
 // MARK: - 界面
 
-/// 游玩页上唯一的分叉：开了掷骰换成 `StoryRunView`，没开原样放行。
+/// 走站回复决定是否能进故事，掷骰回复决定故事里有没有骰子。
 /// 老页面一出来就是站点和正文，所以答复没到以前先不放它。
 struct L19StoryRunFork: ViewModifier {
     enum Shows: Equatable { case dice, plain, waiting, failed }
@@ -502,6 +509,11 @@ struct L19StoryRunFork: ViewModifier {
         }
     }
 
+    /// 历史缓存、无法解析的响应和没有读到一局，都不能代替服务器的关闭确认。
+    static func plainStory(_ snapshot: RunSnapshot?, mode: L19PlayMode?) -> Bool {
+        snapshot == .off && mode == .story
+    }
+
     func body(content: Content) -> some View {
         let ask = ask
         Group {
@@ -511,7 +523,11 @@ struct L19StoryRunFork: ViewModifier {
                 switch Self.shows(isMine ? said : nil, remembered: L19StoryRunHost.Memory.read(ask.key), liveRun: model.liveRun) {
                 case .dice:
                     if isMine, let host, host.shows(model) { L19StoryRunScreen(host: host).id(host.key) } else { content }
-                case .plain: content
+                case .plain:
+                    if isMine, let host, host.shows(model),
+                       Self.plainStory(host.store.snapshot, mode: model.livePlay?.mode) {
+                        L19StoryRunScreen(host: host).id(host.key)
+                    } else { content }
                 case .waiting: L19StoryRunWait(retry: nil)
                 case .failed: L19StoryRunWait { round += 1 }
                 }
