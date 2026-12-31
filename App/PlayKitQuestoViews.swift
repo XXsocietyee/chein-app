@@ -36,7 +36,6 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     @State private var popped: Int?
     @State private var sent = PlayKitSentAnswer()
     @State private var wrong = false
-    @State private var wrongShake = 0
     @State private var unavailable = false
     @State private var loaded = false
     /// UG-01 whole-word answer: one field for the full word, sent as `{input}`. The cells keep the server state.
@@ -76,7 +75,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                         .focused($focused)
                         .multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.done).onSubmit(send)
+                        .submitLabel(.done).onSubmit { focused = false }
                         .cyText(.body)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                         .background(Capsule().fill(CYDS.Tone.card))
@@ -93,7 +92,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                         .focused($focused)
                         .multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.done).onSubmit(send)
+                        .submitLabel(.done).onSubmit { focused = false }
                         .cyText(.body)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 48)
                         .background(Capsule().fill(CYDS.Tone.card))
@@ -104,6 +103,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                         .accessibilityIdentifier("playkit.hangman.field")
                     wrongLine
                 } else {
+                    NativeGameResultCard(outcome: .passed, open: false, verdictTitle: nil, feedback: nil) {
                     Text(verbatim: projection.display.isEmpty ? "—" : projection.display)
                         .cyText(.cardTitle).foregroundStyle(CYNight.verify)
                         .accessibilityIdentifier("playkit.hangman.display")
@@ -111,6 +111,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                         Text(verbatim: shownFeedback).cyText(.body).foregroundStyle(CYColor.textSecondary)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("playkit.hangman.feedback")
+                    }
                     }
                 }
                 Spacer(minLength: CYSpacing.lg)
@@ -156,7 +157,6 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             } else {
                 // MP F02: a wrong answer keeps the filled cells; only the red line shows.
                 wrong = true
-                if !reduceMotion { wrongShake += 1 }
                 startCooldown()
                 HapticsService.shared.play(.wrongAnswer)
             }
@@ -279,12 +279,15 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
         Group {
             if overLimit {
                 Text("playkit.hangman.overLimit \(projection.blankCount)").accessibilityIdentifier("playkit.hangman.overLimit")
-            } else if wrong, let reply = wrongReply { Text(verbatim: reply).accessibilityIdentifier("playkit.hangman.wrong") }
-            else if wrong { Text("playkit.hangman.wrong").accessibilityIdentifier("playkit.hangman.wrong") }
+            } else if wrong {
+                NativeGameResultCard(outcome: .notPassed, open: true, verdictTitle: nil,
+                                     feedback: wrongReply ?? appLocalized("playkit.hangman.wrong", locale: locale)) {}
+                    .accessibilityIdentifier("playkit.hangman.wrong")
+            }
             else { Text(verbatim: " ").accessibilityHidden(true) }
         }
         .cyText(.meta).foregroundStyle(CYColor.dangerText)
-        .modifier(NativeGameErrorShake(trigger: wrongShake))
+        .animation(reduceMotion ? nil : CYMotion.fade, value: wrong)
     }
 
     /// Cells or the whole word; switching keeps what was typed in each.
@@ -346,8 +349,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                     radius: 10,
                     y: 0
                 )
-                .offset(y: active && !reduceMotion ? -2 : 0)
-                .scaleEffect(popped == cell.slot.index && !reduceMotion ? 1.08 : 1)
+                .opacity(popped == cell.slot.index && !reduceMotion ? 0.78 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityShowsLargeContentViewer {
@@ -366,7 +368,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
         if cooldown.active { return "playkit.cooldown.retryShort \(cooldown.left)" }
         // G8: MP 提交中… while the answer is out (`enabled` is off while the write is in flight and comes back
         // on a failure, so the label never sticks). Submit exists only while unsolved (`wx:if="{{!solved}}"`).
-        return LocalizedStringKey(sent.isWaiting && !enabled ? "playkit.answer.submitting" : "playkit.hangman.submit")
+        return LocalizedStringKey(sent.isWaiting && !enabled ? "playkit.answer.submitting" : "确认")
     }
 
     private var cta: some View {
@@ -412,10 +414,10 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
         text = limited; typed = next; wrong = false; unavailable = false
         guard let changed else { return }
         if !reduceMotion {
-            withAnimation(QuestifyMotion.release) { popped = changed }
+            withAnimation(CYMotion.fade) { popped = changed }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(220))
-                if popped == changed { withAnimation(QuestifyMotion.content) { popped = nil } }
+                if popped == changed { withAnimation(CYMotion.fade) { popped = nil } }
             }
         }
     }
@@ -429,7 +431,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
     }
 
     private func send() {
-        guard enabled, !projection.solved, !overLimit, !cooldown.active, let payload = currentPayload else { return }
+        guard enabled, !answering, !projection.solved, !overLimit, !cooldown.active, let payload = currentPayload else { return }
         guard let submit else { unavailable = true; return }
         sent.send(version: version)
         submit(payload)
@@ -634,7 +636,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             CYHaptics.impactMedium.play()
             submit()
         } label: {
-            Text("playkit.letterPool.submit")
+            Text(LocalizedStringKey(identifierPrefix == "playkit.hangman" ? "确认" : "playkit.letterPool.submit"))
                 .cyText(.button)
                 .foregroundStyle(active ? CYDS.Tone.onAccent : CYDS.Tone.text2)
                 .frame(maxWidth: .infinity)

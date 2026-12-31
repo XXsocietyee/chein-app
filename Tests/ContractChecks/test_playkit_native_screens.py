@@ -19,6 +19,36 @@ class PlayKitNativeScreenChecks(unittest.TestCase):
         self.assertIn('.cySheet(item: $openKit', self.read('App/PlayAdvancedView.swift'))
         self.assertIn('presentation: .sheet', self.read('App/PlayAdvancedView.swift'))
         self.assertIn('PlayKitScreenKind.present(in: state)', self.read('App/PlayAdvancedView.swift'))
+    def test_current_kits_and_journey_have_one_full_screen_host_each(self):
+        pack = self.read('App/PlayAdvancedView.swift')
+        journey = self.read('App/NativeR2/Games/ChanceKits.swift')
+        self.assertIn('.cyFullScreenCover(item: $fullKit, onDismiss: endKit)', pack)
+        self.assertIn('.cyFullScreenCover(isPresented: $showingCheck', journey)
+        for view in (pack, journey):
+            self.assertEqual(view.count('PlayPetStill('), 1)
+        self.assertIn('guard currentKit == nil', pack)
+        self.assertIn('device?.cancel()', pack.split('private func endKit()', 1)[1].split('private func kitPage', 1)[0])
+        self.assertIn('JourneyCheckReviewPresenter(model: model)', journey)
+
+    def test_measurements_wait_in_place_and_scanning_does_not_autosubmit(self):
+        screen = self.read('App/PlayKitScreen.swift')
+        host = self.read('App/NativeR2/Games/NativeGameScreenHost.swift')
+        sensor = self.read('App/NativeR2/Games/NativeGameSensorKit.swift')
+        camera = self.read('App/NativeR2/Games/CameraKits.swift')
+        self.assertIn('if inlineReview, let item = review { reviewPanel(item) }', screen)
+        self.assertIn('guard review?.id == item.id, !kitSending, scenePhase == .active', screen)
+        self.assertIn('!PlayAdvancedPackRules.needsConfirmation', host)
+        self.assertIn('if inlineReview, review != nil { return nil }', host)
+        self.assertNotIn('.onChange(of: code)', camera)
+        self.assertIn('if mounted && enabled { onCode(code) }', camera)
+        self.assertIn('pictureRead?.cancel()', camera)
+        self.assertIn('.onDisappear { stage.interrupt(.interrupted) }', sensor)
+        self.assertIn('guard !stage.byHand, var payload = stage.payload', sensor)
+        self.assertIn('ball.finishNow(); phase = .measured; stopStream()', self.read('App/PlayKitSensorChallengeView.swift'))
+        steps = self.read('App/NativeMotionReminderViews.swift').split('struct NativeStepsControls', 1)[0]
+        self.assertIn('requestSkip()', steps)
+        self.assertNotIn('advanced.submit(', steps)
+
     def test_review_is_immutable_session_and_version_bound(self):
         runtime = self.read('Core/PlayAdvancedRuntime.swift')
         for check in ['state.sessionID == review.sessionID', 'state.version == review.version', 'currentSession() == review.owner', 'key: review.id.uuidString', 'payload: review.payload']:

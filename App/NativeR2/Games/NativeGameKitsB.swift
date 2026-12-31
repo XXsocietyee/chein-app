@@ -28,7 +28,7 @@ extension PlayKitScreen {
         case .coinFlip: ChanceCoinFlipKit(context: gamesBContext)
         case .diceRoll: ChanceDiceRollKit(context: gamesBContext)
         case .random: ChanceRandomKit(context: gamesBContext)
-        case .branch: ChoiceBranchKit(context: gamesBContext, cast: castContext)
+        case .branch: ChoiceBranchKit(context: gamesBContext, cast: castContext).id(runtimeIdentity)
         case .musicCorner: ChoiceMusicCornerKit(context: gamesBContext, mediaScope: mediaScope, makeAudio: makeAudio)
         case .dailySign: ChoiceDailySignKit(context: gamesBContext, stage: $profileStep)
         case .hiddenObject: nativeHiddenObjectB

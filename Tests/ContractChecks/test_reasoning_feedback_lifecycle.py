@@ -42,7 +42,7 @@ class ReasoningFeedbackLifecycleChecks(unittest.TestCase):
         self.assertIn('.id(lifetime)', form)
         self.assertNotIn('.id(childReset)', form)
         background = screen.split('.onChange(of: scenePhase)', 1)[1].split('.onDisappear', 1)[0]
-        self.assertIn('if phase == .background { childReset = UUID() }', background)
+        self.assertRegex(r'if phase == \.background \{\s*(?://[^\n]*\n\s*)*if kind != \.countdown \{ childReset = UUID\(\) \}', background)
         for token in ['lifetime =', 'reasoningFeedback =', 'clearTransient()']:
             self.assertNotIn(token, background)
         # The existing screen lifetime is reset only at actual scope cleanup.
