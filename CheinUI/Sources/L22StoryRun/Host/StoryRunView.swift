@@ -141,7 +141,7 @@ public struct StoryRunView: View {
         case .card:
             if let keepsake {
                 StorySouvenirView(trip: keepsake.trip, page: keepsake.page, ending: keepsake.ending,
-                                  wallet: actions.home ?? actions.leave, event: handle)
+                                  sessionID: keepsake.page.run, wallet: actions.home ?? actions.leave, event: handle)
             } else { lastPage }
         }
     }
