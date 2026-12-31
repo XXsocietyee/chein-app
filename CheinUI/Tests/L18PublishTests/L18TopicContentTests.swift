@@ -191,7 +191,21 @@ private func draft(_ stops: [L18TopicStop]) -> L18TopicDraft {
     let voiced = L18TopicWire.story(chapter(stops, blocks: [block("d1", "line", text: "Hi.", url: "https://img.example/hi.m4a", speaker: "Guide")]), index: 0)
     #expect(voiced.blocks[0].url == "https://img.example/hi.m4a")
     #expect(voiced.gaps.isEmpty)
-    #expect(L18TopicStoryBlock.Kind.allCases.count == 7)
+    #expect(L18TopicStoryBlock.Kind.allCases.count == 9)
+    var grid = block("grid", "gallery")
+    grid.layout = 9
+    grid.images = (1...9).map { L18StoryPhoto(url: "media-asset:\($0)") }
+    var album = block("album", "dream", text: "《最后一件失物》")
+    album.images = [L18StoryPhoto(url: "media-asset:1", line: "一")]
+    var dialogue = block("line", "line", text: "一", speaker: "player")
+    dialogue.replies = [" 一 ", "", "二"]
+    let groups = L18TopicWire.story(chapter([], blocks: [grid, album, dialogue]), index: 0)
+    #expect(groups.gaps.isEmpty)
+    #expect(groups.blocks.map(\.kind) == [.gallery, .dream, .line])
+    #expect(groups.blocks.first?.layout == 9)
+    #expect(groups.blocks.first?.images == grid.images)
+    #expect(groups.blocks[1].images == album.images)
+    #expect(groups.blocks.last?.replies == ["一", "二"])
 
     let sent = L18TopicWire.chapter(chapter(stops, blocks: blocks), index: 0, freeExplore: false)
     #expect(sent.blocks == wire.blocks)

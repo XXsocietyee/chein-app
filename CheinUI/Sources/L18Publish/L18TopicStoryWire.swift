@@ -9,7 +9,7 @@ import Foundation
 /// One 故事流 block in wire shape. `kind` names the `ProjectEditBlock.Kind` it becomes.
 public struct L18TopicStoryBlock: Sendable, Equatable {
     public enum Kind: String, Sendable, Equatable, CaseIterable {
-        case text, node, image, audio, branch, line, divider
+        case text, node, image, audio, branch, line, divider, gallery, dream
     }
 
     public struct Option: Sendable, Equatable {
@@ -23,6 +23,9 @@ public struct L18TopicStoryBlock: Sendable, Equatable {
         }
     }
 
+    public var layout: Int?
+    public var images: [L18StoryPhoto] = []
+    public var replies: [String] = []
     public var kind: Kind
     /// Paragraph text, branch question, or dialogue line.
     public var content: String
@@ -161,7 +164,7 @@ enum L18TopicWire {
     static func stops(_ chapter: TopicEditorScreen.Chapter) -> [L18TopicStop] {
         chapter.nodes.map { stop in
             // A 序章 stop is played where the player is: it never carries a place.
-            let picked = !chapter.opening && L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
+            let picked = !chapter.opening && stop.storyOnly != true && L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
             return L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
                                 minutes: minutes(stop), id: stop.id,
                                 latitude: picked ? stop.latitude : nil, longitude: picked ? stop.longitude : nil,
@@ -212,7 +215,7 @@ enum L18TopicWire {
                     gap(.repeatedStop(chapter: index))
                     continue
                 }
-                blocks.append(L18TopicStoryBlock(kind: .node, stopID: stop.id, locationRequired: chapter.opening ? false : nil))
+                blocks.append(L18TopicStoryBlock(kind: .node, stopID: stop.id, locationRequired: chapter.opening || stop.storyOnly == true ? false : nil))
             case "image":
                 let url = block.url.trimmingCharacters(in: .whitespacesAndNewlines)
                 if url.isEmpty { gap(.imageNotUploaded(chapter: index)) }
@@ -236,7 +239,18 @@ enum L18TopicWire {
             case "dialogue", "line":
                 if block.speaker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { gap(.dialogueSpeaker(chapter: index)) }
                 // `url` is the line's own `audioUrl` when the saved block had one.
-                blocks.append(L18TopicStoryBlock(kind: .line, content: block.text, url: block.url, speaker: block.speaker))
+                var line = L18TopicStoryBlock(kind: .line, content: block.text, url: block.url, speaker: block.speaker)
+                line.replies = L18StoryEditing.replies(block.replies ?? [])
+                blocks.append(line)
+            case "gallery", "dream":
+                let album = block.type == "dream"
+                var group = L18TopicStoryBlock(kind: album ? .dream : .gallery, content: block.text)
+                group.layout = album ? nil : L18StoryEditing.layout(block.layout ?? 1)
+                group.images = block.images ?? []
+                if group.images.isEmpty || group.images.count > (group.layout ?? 6) || group.images.contains(where: { $0.url.isEmpty }) {
+                    gap(.imageNotUploaded(chapter: index))
+                }
+                blocks.append(group)
             case "divider":
                 blocks.append(L18TopicStoryBlock(kind: .divider))
             default:
@@ -309,10 +323,15 @@ enum L18TopicWire {
         }
         let wire = story(chapter, index: index, chapterIDs: chapterIDs)
         let opening = wire.blocks.prefix(while: { $0.kind != .node }).filter { $0.kind == .text }.map(\.content)
-        return L18TopicChapter(title: chapter.title,
+        var row = L18TopicChapter(title: chapter.title,
                                story: opening.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines),
                                stops: stops(chapter), reward: reward, blocks: wire.blocks,
                                opening: chapter.opening && index == 0, ending: chapter.ending && !chapter.opening)
+        row.atmosphere = chapter.atmosphere
+        row.castOn = chapter.castOn
+        row.castIds = chapter.castIds
+        row.voices = chapter.voices ?? []
+        return row
     }
 
     /// Country codes of the page's picked places, first appearance first (序章 stops carry none).
@@ -343,7 +362,7 @@ enum L18TopicWire {
             if chapter.ending, !chapter.opening, !chapter.nodes.isEmpty { add(.endingStops(chapter: ci)) }
             for stop in chapter.nodes {
                 let hasPlace = L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
-                if chapter.opening {
+                if chapter.opening || stop.storyOnly == true {
                     if hasPlace { add(.openingPlace(chapter: ci, stop: stop.name)) }
                     if (stop.templateID ?? 0) <= 0 { add(.openingTemplate(chapter: ci, stop: stop.name)) }
                 } else if !hasPlace {
