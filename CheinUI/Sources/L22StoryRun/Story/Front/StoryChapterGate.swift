@@ -381,7 +381,7 @@ struct StoryGateArt {
             var block = Path()
             block.addLines(shape.edge.map { CGPoint(x: $0.x * side, y: $0.y * side) })
             block.closeSubpath()
-            layer.fill(block, with: .color(CheinColor.sealInk))
+            layer.fill(block, with: .color(CheinSealTone.seal))
             // 字、边框、缺口都是从印泥里挖掉的，露出后面的纸。
             layer.blendMode = .destinationOut
             let size = side * 0.76 / (seal.count > 2 ? 2 : Double(max(1, seal.count))) * 0.92

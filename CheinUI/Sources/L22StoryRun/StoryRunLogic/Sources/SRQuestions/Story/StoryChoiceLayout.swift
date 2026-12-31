@@ -1,4 +1,5 @@
 import Foundation
+import SRCore
 
 /// 一段字：若干行，沿着行走的长度叫 along。写到哪、停了多久、什么时候写的、退掉多少，都从这几个数画出来。照 kinds/story/kind.js 的 run。
 public struct QZStoryRun: Equatable, Sendable {
@@ -71,7 +72,10 @@ public struct QZStoryLayout: Equatable, Sendable {
     }
     /// 上下怎么放。提示插在正文和选项之间；放不下先收紧，再不行提示暂时盖住正文（返回的里面就没有正文）。
     public func arrange(previous: QZStoryRun?, title: QZStoryRun? = nil, body: QZStoryRun?, hint: QZStoryRun?, options: [QZStoryRun]) -> [QZStoryRun] {
-        let all = (previous?.height ?? 0) + (title.map { $0.height + 6 } ?? 0) + (body?.height ?? 0) + options.reduce(0) { $0 + $1.height } + (hint.map { $0.height + 12 } ?? 0), n = Double(options.count + (previous == nil ? 0 : 1))
+        let topHeight = (previous?.height ?? 0) + (title.map { $0.height + 6 } ?? 0)
+        let contentHeight = (body?.height ?? 0) + options.reduce(0.0) { $0 + $1.height }
+        let all = topHeight + contentHeight + (hint.map { $0.height + 12 } ?? 0)
+        let n = Double(options.count + (previous == nil ? 0 : 1))
         var room = bottom - top - all, swap = false, bare = false; if hint != nil, room < n * 12 { swap = true; room += body?.height ?? 0; if room < n * 12, let t = title { bare = true; room += t.height + 6 } }
         let g = max(11, min(40, room / max(1, n + 0.8))); var y = top, out: [QZStoryRun] = []
         if var p = previous { y = p.place(y) + min(26, g); out.append(p) }
@@ -108,7 +112,11 @@ public struct QZStoryLayout: Equatable, Sendable {
             while a < n { var b = a + 1; while b < n, sum[b + 1] - sum[a] <= inner { b += 1 }; if b < n { var z = b; while z > a + 1, !ok(z) { z -= 1 }; if z > a + 1 { b = z } }; out.append((a, b)); a = b }
             return out
         }
+        #if os(Linux)
+        var starts = LinuxWordBreaks.starts(c)
+        #else
         var starts = Set<Int>(); text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .localized]) { _, r, _, _ in starts.insert(text.distance(from: text.startIndex, to: r.lowerBound)) }
+        #endif
         // 网页的分词把标点也各算一段，系统的不算：标点自己和标点后面都补上
         func isWord(_ q: Character) -> Bool { q.isLetter || q.isNumber || q == "_" }
         if !starts.isEmpty { for i in 0..<n where !isWord(c[i]) || (i > 0 && !isWord(c[i - 1])) { starts.insert(i) } }

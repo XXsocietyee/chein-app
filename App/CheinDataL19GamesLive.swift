@@ -1163,7 +1163,7 @@ extension L19GamesLive {
         let heading = PlayHUDHeadingSource(), tracker = SessionBackgroundLocationTracker.shared, hold = "play:story:" + account
         // 重读时快照会先清空，留着上一份，距离才不闪。
         var last: PlaySnapshot?
-        return L19StopFinder(
+        let finder = L19StopFinder(
             start: { [weak self] in
                 heading.start()
                 guard SessionBackgroundLocationTracker.locationAlreadyAuthorized else { return }
@@ -1179,5 +1179,6 @@ extension L19GamesLive {
                 return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude,
                                    player: here.map { .init(latitude: $0.latitude, longitude: $0.longitude) }, heading: heading.heading)
             })
+        return finder
     }
 }

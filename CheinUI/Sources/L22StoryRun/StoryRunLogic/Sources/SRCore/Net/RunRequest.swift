@@ -37,8 +37,8 @@ extension RunRequest {
         case .accept(let at): make(.post, "accept", ["at": at.rawValue], scope)
         case .heal(let what, let seq): make(.post, "heal", ["what": what, "seq": "\(seq)"], scope)
         case .deed(let stop): make(.post, "deed", ["stop": "\(stop)"], scope)
-        case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.text], scope)
-        case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.text], scope)
+        case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.encodedPayload], scope)
+        case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.encodedPayload], scope)
         case .hint(let stop, let seq): make(.post, "hint", ["stop": "\(stop)", "seq": "\(seq)"], scope)
         case .item(let stop, let what, let asked): make(.post, "item", ["stop": "\(stop)", "do": what.rawValue].merging(asked ? ["from": "ask"] : [:]) { $1 }, scope)
         case .ask(let stop, let i): make(.post, "ask", ["stop": "\(stop)", "i": "\(i)"], scope)
@@ -48,7 +48,7 @@ extension RunRequest {
     /// 没有掷骰的局：用 `nodeId` 认题，不传站号。
     public static func state(node: String, _ scope: RunScope) -> RunRequest { make(.get, "state", ["nodeId": node], scope) }
     public static func check(node: String, seq: Int, payload: JSONValue, _ scope: RunScope) -> RunRequest {
-        make(.post, "check", ["nodeId": node, "seq": "\(seq)", "payload": payload.text], scope)
+        make(.post, "check", ["nodeId": node, "seq": "\(seq)", "payload": payload.encodedPayload], scope)
     }
 
     private static func make(_ method: Method, _ name: String, _ extra: [String: String], _ scope: RunScope) -> RunRequest {
@@ -59,7 +59,7 @@ extension RunRequest {
 }
 
 extension JSONValue {
-    var text: String {
+    var encodedPayload: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "null"

@@ -65,7 +65,10 @@ enum SRDuelGlyph {
             var best = first, far = -1
             for _ in 0..<40 {
                 let p = from[min(from.count - 1, Int(random() * Double(from.count)))]
-                let near = out.map { ($0.0 - p.0) * ($0.0 - p.0) + ($0.1 - p.1) * ($0.1 - p.1) }.min() ?? .max
+                let near = out.map { point -> Int in
+                    let dx = point.0 - p.0, dy = point.1 - p.1
+                    return dx * dx + dy * dy
+                }.min() ?? Int.max
                 if near > far { far = near; best = p }
             }
             out.append(best)
