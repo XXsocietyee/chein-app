@@ -613,14 +613,21 @@ private struct L19StoryRunScreen: View {
 
 /// 新题面做不了的站，用现有的画面。先后同 `L19LivePlay` 的弹层。
 private struct L19StoryRunOther: View {
+    @State private var showsStation = false
     let stationID: Int
     @EnvironmentObject private var model: L19Session
 
     var body: some View {
         let station = model.liveStation(stationID)
-        if station?.fork == true, station?.done == false {
-            L19StoryForkSheet(stationID: stationID)
-        } else if station?.kit == true || station?.task == .other, let page = model.liveStationPage(stationID) {
+        if station?.fork == true, station?.done == false, !showsStation {
+            L19StoryForkCard(stationID: stationID) { exit in
+                switch exit {
+                case .closed: model.liveStop = nil
+                case .stationPage: showsStation = true
+                }
+            }
+            .presentationDetents([.large])
+        } else if showsStation || station?.kit == true || station?.task == .other, let page = model.liveStationPage(stationID) {
             L19LiveKitSheet(page: page).presentationDetents([.large])
         } else {
             L19LiveStopSheet(stationID: stationID)

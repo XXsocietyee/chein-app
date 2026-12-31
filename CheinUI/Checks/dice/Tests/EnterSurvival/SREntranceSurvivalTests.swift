@@ -1,6 +1,3 @@
-// check.sh 现在不带 Enter/，不挡一下会让别的组也编不过。带上以后用 DICE_SWIFT_FLAGS="-Xswiftc -DENTER_CHECK" 打开。
-#if canImport(UIKit) || ENTER_CHECK
-import CoreGraphics
 import XCTest
 @testable import L22StoryRun
 
@@ -81,4 +78,3 @@ final class SREntranceSurvivalTests: XCTestCase {
         XCTAssertEqual(x, there.x, accuracy: 0.1); XCTAssertEqual(y, there.y, accuracy: 0.1)
     }
 }
-#endif

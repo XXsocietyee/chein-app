@@ -1,5 +1,3 @@
-// check.sh 还没把 Enter/ 编进来，那边加上以前先不编这一份，免得别的测试跟着编不过。
-#if SR_ENTER
 import XCTest
 @testable import L22StoryRun
 
@@ -85,4 +83,3 @@ final class SREntranceCyberTests: XCTestCase {
         XCTAssertEqual(street.signs.count, 10); XCTAssertEqual(street.puffs.count, 8)
     }
 }
-#endif

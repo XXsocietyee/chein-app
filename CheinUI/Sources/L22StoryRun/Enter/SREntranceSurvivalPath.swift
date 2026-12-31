@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// 末世进场的时间表、镜头和纸，数全部照网页定稿 in-survival.js。只看时间，倒着给也对；网页里走自己的钟的地方，这里也用这一个毫秒数。

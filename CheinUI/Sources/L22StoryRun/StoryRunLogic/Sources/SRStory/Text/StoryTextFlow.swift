@@ -1,5 +1,8 @@
 import Foundation
 import SRCore
+#if os(Linux)
+import _FoundationICU
+#endif
 
 /// 正文的排版数字，量自原型（390 宽，页面计算后的样式）。乘上系统字号的倍数再用。
 public struct StoryTextMetrics: Equatable, Sendable {
@@ -74,11 +77,25 @@ public enum StoryTextFlow {
     }
 
     private static func wordStarts(_ text: [Character]) -> Set<Int> {
-        let s = String(text) as CFString
-        guard let t = CFStringTokenizerCreate(nil, s, CFRange(location: 0, length: CFStringGetLength(s)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "zh-Hans") as CFLocale) else { return [] }
         var at = 0, index: [Int: Int] = [:], out: Set<Int> = []
         for (i, c) in text.enumerated() { index[at] = i; at += c.utf16.count }
+        #if os(Linux)
+        // ICU reports UTF-16 offsets like CFStringTokenizer. Keep its buffer alive until close.
+        Array(String(text).utf16).withUnsafeBufferPointer { buffer in
+            var status = U_ZERO_ERROR
+            guard let words = ubrk_open(UBRK_WORD, "zh-Hans", buffer.baseAddress, Int32(buffer.count), &status) else { return }
+            defer { ubrk_close(words) }
+            var offset = ubrk_first(words)
+            while offset != UBRK_DONE {
+                if let i = index[Int(offset)] { out.insert(i) }
+                offset = ubrk_next(words)
+            }
+        }
+        #else
+        let s = String(text) as CFString
+        guard let t = CFStringTokenizerCreate(nil, s, CFRange(location: 0, length: CFStringGetLength(s)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "zh-Hans") as CFLocale) else { return [] }
         while !CFStringTokenizerAdvanceToNextToken(t).isEmpty { if let i = index[CFStringTokenizerGetCurrentTokenRange(t).location] { out.insert(i) } }
+        #endif
         return out
     }
 
