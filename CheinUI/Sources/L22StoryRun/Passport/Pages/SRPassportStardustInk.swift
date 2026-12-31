@@ -235,7 +235,9 @@ enum SRPassportStardustInk {
                 c = mix(c, Tone(1, 1, 1), Kit.smooth(0.70, 0.95, b) * g)
             }
             let y = abs(ly) / W
-            c *= 1 - 0.62 * exp(-y / 0.008) - 0.30 * exp(-y / 0.040)
+            let crease: Double = 0.62 * exp(-y / 0.008)
+            let shadow: Double = 0.30 * exp(-y / 0.040)
+            c *= 1.0 - crease - shadow
             return SIMD4(c, corner(lx, abs(ly), W / 2, H, W * 0.03, scale))
         }
         return out

@@ -61,7 +61,12 @@ enum SRPassportPaperDesk {
     private static func soften(_ from: [Double], _ columns: Int, _ rows: Int, _ step: Int, _ length: Int) -> [Double] {
         from.indices.map { at in
             let place = step == 1 ? at % columns : at / columns
-            return (-2...2).reduce(0) { $0 + from[at + (min(length - 1, max(0, place + $1)) - place) * step] } / 5
+            var sum = 0.0
+            for delta in -2...2 {
+                let sample = min(length - 1, max(0, place + delta))
+                sum += from[at + (sample - place) * step]
+            }
+            return sum / 5
         }
     }
 }

@@ -12,6 +12,9 @@ final class SRPassportStore: @unchecked Sendable {
     private(set) var faces: [Int: Face] = [:], count = 0
     private(set) var cover: MTLTexture?, desk: MTLTexture?, seal: MTLTexture?, things: [Thing] = []
     let blank: MTLTexture?
+    var blankFace: Face? {
+        blank.map { Face(ink: $0, stamped: nil, glow: nil, shine: nil) }
+    }
 
     private let kit: SRPassportKit, queue = DispatchQueue(label: "passport.pages", qos: .userInitiated)
     private var art: (any SRPassportArt)?, wanted: Set<Int> = [], loading: Set<Int> = []
@@ -55,7 +58,7 @@ final class SRPassportStore: @unchecked Sendable {
                     loading.remove(id)
                     guard wanted.contains(id) else { return }
                     // 搬不上去就用一张空的，不让整段停在这里等。
-                    faces[id] = face ?? blank.map { Face(ink: $0) }
+                    faces[id] = face ?? blankFace
                     changed()
                 }
             }

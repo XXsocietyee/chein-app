@@ -294,7 +294,14 @@ private struct SRPetPlayDial: View {
         let shift = rule.offset[i] + (demo && i == 0 ? 0.35 : 0), base = Int(shift.rounded())
         return ZStack {
             ForEach(-2...2, id: \.self) { k in
-                Text("\((((rule.values[i] + base + k) % 10) + 10) % 10)").font(.system(size: 38, weight: .bold)).monospacedDigit().foregroundStyle(shade(m.ink)).offset(y: (Double(base + k) - shift) * 56)
+                let row: Int = base + k
+                let digit: Int = ((rule.values[i] + row) % 10 + 10) % 10
+                let distance: CGFloat = CGFloat(Double(row) - shift) * 56
+                Text(verbatim: String(digit))
+                    .font(.system(size: 38, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(shade(m.ink))
+                    .offset(y: distance)
             }
             // 上下两头暗下去，看得出是个滚轮。
             LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.22), .init(color: .clear, location: 0.78), .init(color: .black.opacity(0.35), location: 1)], startPoint: .top, endPoint: .bottom)
