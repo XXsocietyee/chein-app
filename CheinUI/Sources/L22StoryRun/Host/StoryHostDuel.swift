@@ -54,9 +54,29 @@ struct StoryHostDuel: View {
 }
 
 /// 场地问的五件事，都走 `RunStore`：手机不算点数。
-@MainActor private final class StoryHostDuelServer: SRDuelServer {
+@MainActor private final class StoryHostDuelServer: SRDuelServer, SRDuelDecisionServer {
     let store: RunStore, spot: RollSpot, pet: Pet
     init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
+
+    var ballJob: SRBallJob? { store.run.flatMap { SRBallJob($0, preferStamina: true) } }
+
+    func recoverStamina(_ job: SRBallJob) async throws -> DGReceipt {
+        guard await job.submit(to: store), let receipt else { throw RunFailure.offline }
+        return receipt
+    }
+
+    func decide(_ action: SRDuelChoice, on previous: DGReceipt) async throws -> DGReceipt {
+        guard let current = receipt else { throw RunFailure.unreadable }
+        // 切后台、另一部手机已改过这颗。旧选择不能套到新骰子上。
+        guard current == previous else { return current }
+        let act: RunAct
+        switch action {
+        case .reroll: act = .reroll(spot, seq: previous.rerolls)
+        case .nudge: act = .nudge(spot, seq: previous.nudges ?? 0, rerolls: previous.rerolls)
+        case .accept: act = .accept(spot, rerolls: previous.rerolls)
+        }
+        return try await ask(act)
+    }
 
     func roll() async throws -> DGReceipt {
         if let receipt { return receipt }
@@ -104,8 +124,12 @@ struct StoryHostDuel: View {
         guard let run = store.run, let d = run.die(spot), d.kind == spot, (1...20).contains(d.n),
               spot != .start || (6...20).contains(d.base ?? 0) else { return nil }
         let after = run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0)
-        return DGReceipt(natural: d.n, total: d.total, passed: d.ok, lucky: d.lucky, critical: d.crit, rerolled: d.rerolled ?? false, after: after, canReroll: d.canReroll, settled: d.final,
+        var result = DGReceipt(natural: d.n, total: d.total, passed: d.ok, lucky: d.lucky, critical: d.crit, rerolled: d.rerolled ?? false, after: after, canReroll: d.canReroll, settled: d.final,
                          base: d.base ?? 0, extra: d.extra ?? 0, previous: d.first.map { DGFirstRoll(natural: $0.n, total: $0.total, luck: $0.luck) }, clue: d.ok ? run.clue ?? "" : nil)
+        result.rerolls = d.rerolls
+        result.nudges = d.nudges
+        result.canNudge = d.canNudge
+        return result
     }
 }
 
@@ -121,6 +145,8 @@ private extension [RunBonus] {
             case .deed:
                 made.first { $0.stop == b.stop }.map { m in [(.deed, b.n, "\(StoryHostKeepsake.name(m) ?? "一起做成的事")，加 \(b.n)", StoryHostKeepsake.key(m))] } ?? [(.deed, b.n, "一起做成的事，加 \(b.n)", nil)]
             case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)", nil)]
+            case .luck: []
+            case .touch, .thought, .mod: [(.deed, b.n, "加成 \(b.n)", nil)]
             case .side: [(.side, b.n, "支线，加 \(b.n)", nil)]
             }
         }

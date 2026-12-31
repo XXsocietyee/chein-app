@@ -99,6 +99,7 @@ public struct StoryBlock: Identifiable, Equatable, Sendable {
     }
     public let id: String
     public var kind: Kind
+    public var events: [StoryBagBlock] = []
     public init(id: String, kind: Kind) { self.id = id; self.kind = kind }
 }
 

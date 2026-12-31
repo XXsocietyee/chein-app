@@ -144,6 +144,24 @@ final class ToolsBagParityTests: XCTestCase {
         XCTAssertNil(StoryToolsAct.drop(gift.source).run)
     }
 
+    func testExactItemSource() throws {
+        var run = Samples.run("背包里有东西")
+        run.items = ["ask", "mid", "part"].map { from in
+            var item = RunItem(stop: 1, id: from, in: .wait, name: "最后一件失物", stat: nil, d: 0)
+            item.from = from
+            return item
+        }
+        let read = StoryToolsRead(scope: "u", topic: "最后一件失物", stops: [], run: run)
+        for (item, raw) in zip(StoryBagView(read).waiting, run.items) {
+            let take = try XCTUnwrap(StoryToolsAct.take(item.source).run)
+            XCTAssertTrue(RunRules.allows(take, in: run))
+            XCTAssertEqual(RunRequest.send(take, .init(topicId: "1")).form["from"], raw.from)
+            if raw.from != "ask" { XCTAssertNil(StoryToolsAct.drop(item.source).run) }
+        }
+        run.items.removeFirst()
+        XCTAssertFalse(RunRules.allows(.item(stop: 1, .take, asked: true), in: run))
+    }
+
     func testWalkingVoice() throws {
         let url = try XCTUnwrap(URL(string: "https://example.test/v"))
         let clip = StoryWalkingVoice(occurrence: "1", text: "X", speaker: "X", castId: "a", approvedURL: url)

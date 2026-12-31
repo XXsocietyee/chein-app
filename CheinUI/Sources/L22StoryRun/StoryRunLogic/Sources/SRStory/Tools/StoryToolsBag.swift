@@ -79,7 +79,14 @@ public struct StoryBagView: Equatable, Sendable {
     public enum Block: Equatable, Sendable { case bagFull, statFull(StatKind) }
     public static func block(_ act: StoryToolsAct, in read: StoryToolsRead) -> Block? {
         switch act {
-        case .take(.run) where (read.run?.items.filter { $0.in == .bag && !$0.kept }.count ?? 0) >= RunRules.bag: .bagFull
+        case .take(.run), .take(.other):
+            (read.run?.items.filter { $0.in == .bag && !$0.kept }.count ?? 0) >= RunRules.bag ? .bagFull : nil
+        case .use(.other(let stop, let origin)):
+            read.run.flatMap { run in
+                guard let stat = run.items.first(where: { $0.stop == stop && $0.from == origin })?.stat,
+                      let now = run.stat, now[stat] >= run.caps[stat] else { return nil }
+                return .statFull(stat)
+            }
         case .take(.theme(let id)):
             read.bag.flatMap { bag in bag.used + (bag.pending.first { $0.source == .theme(id) }?.slots ?? 1) > bag.capacity ? .bagFull : nil }
         case .use(.run(let stop, let asked)):
@@ -129,7 +136,8 @@ extension StoryThing {
         self.init(source: source, name: item.name, effect: item.stat.map { .stat($0, item.d) } ?? .keepsake,
                   slots: item.kept ? 0 : 1, from: read.stops.first { $0.id == item.stop }?.name,
                   picture: item.img.flatMap(URL.init(string:)) ?? read.pictures[item.id],
-                  waiting: item.in == .wait, canUse: supported && item.stat != nil && item.in == .bag, canDrop: supported)
+                  waiting: item.in == .wait, canUse: origin != "part" && item.stat != nil && item.in == .bag,
+                  canDrop: origin != "part" && !item.kept)
     }
 }
 

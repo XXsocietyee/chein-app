@@ -52,6 +52,16 @@ enum L19ChapterFlow {
                 result += station(node)
                 continue
             }
+            let start = result.count
+            if case .album(let album)? = entry.event, let first = album.images.first {
+                var block = StoryBlock(id: StoryWeave.blockID(chapter: chapter, key: entry.key),
+                                       kind: .image(first.url, alt: album.altText, aspect: 4.0 / 3))
+                if used.insert(block.id).inserted {
+                    block.events = [.album(album)]
+                    result.append(block)
+                    continue
+                }
+            }
             var lines: [String] = []
             var serial = 0
             func append(_ kind: StoryBlock.Kind) {
@@ -76,6 +86,11 @@ enum L19ChapterFlow {
                 }
             }
             flush()
+            if case .line(let line)? = entry.event, result.count > start {
+                // The first line has no prior paragraph. Bind to its own visible row.
+                let index = start > 0 && !line.precedingLine.isEmpty ? start - 1 : start
+                result[index].events.append(.line(line))
+            }
         }
         return result
     }

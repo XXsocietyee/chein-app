@@ -183,6 +183,10 @@ public enum StoryToolsAct: Equatable, Sendable {
     /// 掷骰局的东西走 `POST item`；主题自己的走原来的背包接口。
     public var run: RunAct? {
         switch self {
+        case .take(.other(let stop, let from)): .item(stop: stop, .take, from: from)
+        case .use(.other(let stop, let from)) where from != "part": .item(stop: stop, .use, from: from)
+        case .drop(.other(let stop, let from)) where from != "part" && !from.contains("mid") && !from.contains("end"):
+            .item(stop: stop, .drop, from: from)
         case .use(.run(let stop, let asked)): .item(stop: stop, .use, asked: asked)
         case .drop(.run(let stop, let asked)): .item(stop: stop, .drop, asked: asked)
         case .take(.run(let stop, let asked)): .item(stop: stop, .take, asked: asked)

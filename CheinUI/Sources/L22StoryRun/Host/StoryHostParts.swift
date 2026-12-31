@@ -70,9 +70,31 @@ struct StoryHostPetVisit: View {
     }
 }
 
+extension SRBallJob {
+    init?(_ run: RunState, preferStamina: Bool) {
+        self.init(hp: run.zero.contains(.hp), sta: run.zero.contains(.sta), preferStamina: preferStamina,
+                  healsHP: run.heals.hp, healsSta: run.heals.sta, waitSeconds: run.healTo.ball.map { $0.wait ?? 12 }, session: run.sessionId)
+    }
+
+    @MainActor func submit(to store: RunStore) async -> Bool {
+        func healed() -> Bool {
+            guard let run = store.run, let stat = run.stat else { return false }
+            guard run.sessionId == session else { return false }
+            return self.healed(hp: !run.zero.contains(.hp) && stat.hp > 0, sta: !run.zero.contains(.sta) && stat.sta > 0,
+                               healsHP: run.heals.hp, healsSta: run.heals.sta)
+        }
+        guard store.run?.sessionId == session else { return false }
+        if healed() { return true }
+        await store.send(.heal(what: what, seq: seq, ball: fresh ? 1 : nil))
+        if !healed() { await store.reload() }
+        return healed()
+    }
+}
+
 /// 归零那一场。球和格子由 `SRHealView` 画，这里只把它接到服务器。
 struct StoryHostHeal: View {
     let run: RunState, store: RunStore, look: Look, skin: Skin, pet: Pet, feel: DGFeelSink?, misses: Int, onClose: () -> Void
+    @State private var ball: SRBallJob?
     @State private var game: SRHealGame?
     @State private var body3: SRPetController?
     @State private var server: Server?
@@ -81,7 +103,9 @@ struct StoryHostHeal: View {
         let store: RunStore
         init(_ store: RunStore) { self.store = store }
         func heal(what: String, seq: Int) async throws {
-            await store.send(.heal(what: what, seq: seq))
+            guard await store.send(.heal(what: what, seq: seq)), let run = store.run,
+                  (what == "sta" || !run.zero.contains(.hp)),
+                  (what == "hp" || !run.zero.contains(.sta)) else { throw RunFailure.offline }
             if let failure = store.failure { throw failure }
         }
         func stats() async throws -> DGStats {
@@ -98,7 +122,15 @@ struct StoryHostHeal: View {
         GeometryReader { box in
             ZStack {
                 Color.clear
-                if let game, let body3 { SRHealView(game: game, look: DGLook(look), ink: Color(skin.ink), misses: misses, clean: clean, palette: DGPalette(rawValue: skin.palette.rawValue)!) { SRPetView(controller: body3) } }
+                if let ball {
+                    SRBallView(job: ball, ink: Color(skin.ink), pet: DGPet(server: pet.rawValue), feel: feel) { job in
+                        guard await job.submit(to: store) else { return false }
+                        if let next = store.run.flatMap({ SRBallJob($0, preferStamina: false) }) {
+                            self.ball = next
+                        } else { onClose() }
+                        return true
+                    }.id(ball.resumeKey ?? ball.what).safeAreaPadding()
+                } else if let game, let body3 { SRHealView(game: game, look: DGLook(look), ink: Color(skin.ink), misses: misses, clean: clean, palette: DGPalette(rawValue: skin.palette.rawValue)!) { SRPetView(controller: body3) } }
             }
             .onAppear { make(box.size) }
         }
@@ -106,7 +138,8 @@ struct StoryHostHeal: View {
     }
 
     private func make(_ size: CGSize) {
-        guard game == nil, let now = run.stat else { return }
+        guard game == nil, ball == nil, let now = run.stat else { return }
+        if let job = SRBallJob(run, preferStamina: false) { ball = job; return }
         let stats = run.zero.map { $0 == .hp ? DGStat.hp : .stamina }, link = Server(store)
         let body = SRPetController(pet: DGPet(server: pet.rawValue), camera: DGCamera(width: size.width, height: size.height))
         let next = SRHealGame(stats: stats, before: DGStats(now), limit: (hp: run.caps.hp, stamina: run.caps.sta),

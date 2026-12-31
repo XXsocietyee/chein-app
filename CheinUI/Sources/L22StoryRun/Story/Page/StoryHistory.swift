@@ -59,27 +59,36 @@ struct StoryPastChapter: View {
             StoryChapterName(kicker: StoryPageCopy.kicker(number: chapter.number, theme: page.theme).text(lang), name: chapter.name)
                 .accessibilityAddTraits(.isHeader)
             ForEach(StoryPageFlow.rows(chapter.blocks)) { row in
-                switch row.kind {
-                case .text(let text):
-                    if !text.isEmpty { StoryTextView(text: text, revealed: true, tail: nil) }
-                    ForEach(row.tails) { tail in
-                        if case .rolled(let result) = tail.kind {
-                            StoryDie(roll: result, size: 34)
-                                .accessibilityLabel(Text(StoryPageCopy.rolled(result).text(lang)))
-                        }
-                    }
-                case .image(let url, let alt, let aspect):
-                    StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: row.id)
-                case .stop(let stop): StoryCompletedStop(stop: stop)
-                case .side(let side):
-                    if side.done { StoryEchoBody(name: side.name, answer: side.answer) }
-                case .roll, .rollEntry: EmptyView()
+                let events = chapter.blocks.first { $0.id == row.id }?.events ?? []
+                if let album = events.first(where: { if case .album = $0 { return true }; return false }) {
+                    StoryBagBlockView(album, visible: true, readOnly: true)
+                } else {
+                    history(row)
                 }
             }
         }
         .environment(\.storyStill, true)
         .foregroundStyle(skin.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func history(_ row: StoryPageRow) -> some View {
+        switch row.kind {
+        case .text(let text):
+            if !text.isEmpty { StoryTextView(text: text, revealed: true, tail: nil) }
+            ForEach(row.tails) { tail in
+                if case .rolled(let result) = tail.kind {
+                    StoryDie(roll: result, size: 34)
+                        .accessibilityLabel(Text(StoryPageCopy.rolled(result).text(lang)))
+                }
+            }
+        case .image(let url, let alt, let aspect):
+            StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: row.id)
+        case .stop(let stop): StoryCompletedStop(stop: stop)
+        case .side(let side):
+            if side.done { StoryEchoBody(name: side.name, answer: side.answer) }
+        case .roll, .rollEntry: EmptyView()
+        }
     }
 }
 

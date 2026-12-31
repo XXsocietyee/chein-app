@@ -1,4 +1,5 @@
 import AVFoundation
+import SRStory
 import CheinDesign
 import Combine
 import SwiftUI
@@ -87,6 +88,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     func toggle() { playing ? pause() : play() }
 
     func play() {
+        guard UserDefaults.standard.object(forKey: StoryWalkingVoice.preference) as? Bool != false else { return }
         if Self.current !== self { Self.current?.stop() }
         Self.current = self
         // A failed item never plays again: start over with a new one. `failed` also covers an item that failed while
@@ -295,6 +297,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
 /// Draw it only when the chapter has a narration; the caller passes nil otherwise and nothing is drawn.
 struct L19NarrationBar: View {
     let narration: L19ChapterNarration
+    @AppStorage(StoryWalkingVoice.preference) private var audioEnabled = true
     @StateObject private var player: L19NarrationPlayer
     @Environment(\.cheinLang) private var lang
     @State private var scrub: Double?
@@ -354,6 +357,7 @@ struct L19NarrationBar: View {
         .background(CheinColor.raised, in: twoRows ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
         .padding(.horizontal, 12)
         .task { await player.loadLength() }
+        .onChange(of: audioEnabled, initial: true) { _, on in if !on { player.pause() } }
         .onDisappear { player.stop() }
         .onChange(of: player.failed) { _, failed in
             if failed { AccessibilityNotification.Announcement(L19NarrationCopy.failed.text(lang)).post() }

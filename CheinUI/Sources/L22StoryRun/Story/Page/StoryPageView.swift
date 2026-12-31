@@ -656,6 +656,21 @@ public struct StoryPageView: View {
     }
 
     @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
+        let events = chapter.blocks.first { $0.id == row.id }?.events ?? []
+        let inView = placed && scene == .active && !covered && !raised && model.visible.contains(row.id)
+        if let album = events.first(where: { if case .album = $0 { return true }; return false }) {
+            StoryBagBlockView(album, visible: inView, readOnly: false).padding(.bottom, gap)
+        } else {
+            ordinaryRow(row, layout, target)
+        }
+        ForEach(events.indices, id: \.self) { index in
+            if case .line = events[index] {
+                StoryBagBlockView(events[index], visible: inView, readOnly: false)
+            }
+        }
+    }
+
+    @ViewBuilder private func ordinaryRow(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
         switch row.kind {
         case .text(let text):
             StoryTextView(text: Self.words(row) ?? text, revealed: false, tail: tail(row, layout, target))

@@ -413,8 +413,8 @@ struct StoryRunDuelCell {
 
     private static func pieces(_ list: [RunBonus]) -> [DGBonus] {
         list.enumerated().map { i, b in
-            let name = switch b.k { case .hp: "一颗心"; case .deed: "一起做成的事"; case .clue: "开局赢来的线索"; case .side: "支线" }
-            return DGBonus(id: i, kind: DGBonus.Kind(rawValue: b.k.rawValue)!, value: b.n, spoken: "\(name)，加 \(b.n)")
+            let name = switch b.k { case .hp: "一颗心"; case .deed: "一起做成的事"; case .clue: "开局赢来的线索"; case .side: "支线"; default: "加成" }
+            return DGBonus(id: i, kind: DGBonus.Kind(rawValue: b.k.rawValue) ?? .deed, value: b.n, spoken: "\(name)，加 \(b.n)")
         }
     }
 

@@ -141,7 +141,7 @@ public struct StoryHost: Equatable, Sendable {
     /// 掷了还没决定要不要重掷。
     private mutating func ask(_ run: RunState?) {
         guard cover == nil, run?.phase == .ask else { return }
-        for spot in [RollSpot.mid, .end] where run?.die(spot)?.canReroll == true { cover = .roll(spot); return }
+        for spot in [RollSpot.mid, .end] where run?.die(spot)?.pendingDecision == true { cover = .roll(spot); return }
     }
 
     /// 有的站作者说了路上不出球，等到下一站再出。

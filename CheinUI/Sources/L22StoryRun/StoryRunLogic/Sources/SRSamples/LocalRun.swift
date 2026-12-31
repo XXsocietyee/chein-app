@@ -56,20 +56,23 @@ public struct LocalRun: Sendable {
         case .start(let pet): try walk("start") { $0.start(pet, dice) }
         case .points(let s): try walk("points") { try $0.deal(s) }
         case .roll(let at): try walk("roll") { try $0.roll(at, dice) }
-        case .reroll(let at): try walk("reroll") { try $0.reroll(at, dice) }
-        case .accept(let at): try walk("accept") {
+        case .nudge: throw RunFailure.unreadable  // 旧版离线样例没有补点
+        case .reroll(let at, _): try walk("reroll") { try $0.reroll(at, dice) }
+        case .accept(let at, _): try walk("accept") {
             try $0.check(at)
             guard let d = $0.run.die(at) else { throw refuse("DR_ORDER") }
             if !d.final { $0.settle(at) }
         }
-        case .heal(let what, let seq): try walk("heal") { try $0.heal(what, seq) }
+        case .heal(let what, let seq, _): try walk("heal") { try $0.heal(what, seq) }
         case .deed(let stop): try deed(stop: stop, hint: hints.contains(stop))
         case .side(let seq, _): try side(seq: seq, right: true, kind: "story")
         case .check(let stop, let seq, let payload):
             guard let a = config.answers[stop] else { throw refuse("DR_BAD_REQUEST") }
             try check(stop: stop, seq: seq, kind: a.kind.rawValue, answer: a.answer, payload: payload, word: config.words[stop] ?? "")
         case .hint(let stop, let seq): try hint(stop: stop, seq: seq, left: true)
-        case .item(let stop, let what, let asked): try item(stop: stop, what, asked: asked)
+        case .item(let stop, let what, let asked, let from):
+            guard from == nil else { throw refuse("DR_BAD_REQUEST") }
+            try item(stop: stop, what, asked: asked)
         case .ask(let stop, let i): try ask(stop: stop, i: i)
         }
     }
@@ -290,7 +293,7 @@ public struct LocalRun: Sendable {
     private mutating func item(_ stop: Int, _ what: RunAct.ItemDo, _ asked: Bool) throws {
         guard points != nil else { throw refuse("DR_ORDER") }
         guard !(asked ? askGone : gone).contains(stop) else { return }
-        guard let i = run.items.firstIndex(where: { $0.stop == stop && ($0.from != nil) == asked }) else { throw refuse("DR_ORDER") }
+        guard let i = run.items.firstIndex(where: { $0.stop == stop && ($0.from ?? "") == (asked ? "ask" : "") }) else { throw refuse("DR_ORDER") }
         let it = run.items[i]
         if what == .take {
             guard it.in == .wait else { return }

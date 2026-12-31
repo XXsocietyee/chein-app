@@ -118,6 +118,10 @@ public struct StoryRunView: View {
             if host.stage == .card || host.stage == .ending { keepsake = nil; host.reset() }
         }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
+        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { value in
+            if host.stage == .story, host.cover == nil, !isWithPet,
+               abs(value.translation.height) > abs(value.translation.width) { buddy?.stage.corner.scrolled() }
+        })
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
         .onChange(of: run?.stateVersion) { _, _ in accompany() }
         .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
@@ -301,11 +305,25 @@ public struct StoryRunView: View {
         }
     }
 
+    private func lastLine(_ run: RunState) -> String {
+        let answers = run.answers.compactMap { answer -> SRDuelMemory.Answer? in
+            guard answer.stop > 0, answer.payload != .null, answer.kind != "story",
+                  let stop = chapters.flatMap(\.stops).first(where: { $0.id == answer.stop && $0.isDone }),
+                  let question = source.question(stop.id), question.node == answer.nodeId else { return nil }
+            let title = question.question.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .init(title: title.isEmpty ? stop.name : title,
+                         misses: answer.misses ?? run.misses[String(stop.id)] ?? 0, clean: answer.clean)
+        }
+        return SRDuelMemory.line(written: run.say.end, won: run.mid.flatMap { $0.final ? $0.ok : nil },
+                                 roadWin: run.authorLines?.roadWin, roadLose: run.authorLines?.roadLose,
+                                 memoWin: run.memo?.won, memoLose: run.memo?.lost, answers: answers)
+    }
+
     private func duel(_ spot: RollSpot) -> some View {
         StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
                       title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
                       split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } },
-                      onPet: { spot != .start && walkBack($0) })
+                      onPet: { spot != .start && walkBack($0) }, memory: lastLine)
     }
 
     private func gone() {
@@ -402,6 +420,7 @@ public struct StoryRunView: View {
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
+            .environment(\.showRunPet, run == nil ? nil : buddy != nil && !isReturning && !isUncovering && buddy?.stage.corner.isTucked == false && buddy?.stage.stop.isQuiet == false)
             .id("\(one.stop)|\(one.ask.question.id)")
     }
 

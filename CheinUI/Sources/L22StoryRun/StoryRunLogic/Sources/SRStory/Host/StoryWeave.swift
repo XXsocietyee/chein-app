@@ -27,9 +27,11 @@ public enum StoryWeave {
         let lines = text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
         guard para < lines.count else { return chapters }
         var out = chapters
+        var tail = StoryBlock(id: block.id + "#2", kind: .text(lines[para...].joined(separator: "\n")))
+        tail.events = block.events
         out[at.chapter].blocks.replaceSubrange(at.block...at.block, with: [
             StoryBlock(id: block.id, kind: .text(lines[..<para].joined(separator: "\n"))),
-            StoryBlock(id: block.id + "#2", kind: .text(lines[para...].joined(separator: "\n"))),
+            tail,
         ])
         return out
     }

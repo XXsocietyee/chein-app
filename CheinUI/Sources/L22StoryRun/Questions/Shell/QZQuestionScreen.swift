@@ -98,6 +98,12 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
     @Environment(\.dynamicTypeSize) private var size
 
+    #if canImport(UIKit)
+    @Environment(\.showRunPet) private var showRunPet
+    @State private var contentEdge = Double.infinity
+    @State private var controlsEdge = 0.0
+    #endif
+
     private var shell: QZShell { model.shell }
     private var q: QZQuestion { shell.question }
     private var skin: Skin { .of(look, palette) }
@@ -134,6 +140,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
+                    #if canImport(UIKit)
+                    .onGeometryChange(for: Double.self) { Double($0.frame(in: .named("qz.stage")).maxY) } action: { contentEdge = $0 }
+                    #endif
                 }
                 .onChange(of: shell.phase) { _, phase in
                     if phase.isOver || wrong || retry {
@@ -146,11 +155,23 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 }
             }
             bottom
+                #if canImport(UIKit)
+                .onGeometryChange(for: Double.self) { Double($0.frame(in: .named("qz.stage")).minY) } action: { controlsEdge = $0 }
+                #endif
         }
         .padding(.horizontal, 20)
         .padding(.top, layout.safeTop + 4)
         .padding(.bottom, layout.buttonBottom)
         .frame(width: layout.width, height: layout.height)
+        .coordinateSpace(name: "qz.stage")
+        #if canImport(UIKit)
+        .overlay {
+            if shown, !returning, showRunPet == true, !size.isAccessibilitySize,
+               let dock = SRPetDock(width: layout.width, screen: layout.height, textBottom: contentEdge, buttonTop: controlsEdge) {
+                SRPetQuestionDock(dock: dock, who: DGPet(server: pet.rawValue), visit: visit, speaks: false, onHint: {})
+            }
+        }
+        #endif
         .font(font(18, .regular))
         .foregroundStyle(Color(skin.ink))
         .tint(Color(skin.ink))
@@ -228,7 +249,12 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     }
                     if case let .order(_, word) = q.body, shell.phase.isOver, let word { Text(verbatim: word).font(.title.bold()) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                if let visit, !size.isAccessibilitySize {
+                #if canImport(UIKit)
+                let inline = showRunPet == nil
+                #else
+                let inline = true
+                #endif
+                if inline, let visit, !size.isAccessibilitySize {
                     petSlot(visit, false).scaleEffect(0.44).frame(width: 68, height: 72).clipped()
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
