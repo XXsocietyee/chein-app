@@ -53,20 +53,23 @@ link('A2 live question and receipt', (host, 'L19QuestionRoute.of(', 'L19Question
      (question, 'await data.l19SubmitQuestion('), (live, 'PlayQuestionKit.current(state)'))
 link('A3 station fallback', (reader, 'source.openOther(id)'), (host, 'model.liveStationPage(stationID)', 'L19LiveKitSheet(page: page)'),
      (lane / 'L19Model.swift', '.l19StationPage('), (live, 'AnyView(PlayLiveStationPage('),
-     (root / 'App/PlayAdvancedView.swift', 'Self.halfSheetKinds.contains(kind)'))
+     (root / 'App/PlayAdvancedView.swift', 'Self.halfSheetKinds.contains(kind)', 'else { fullKit = sheet }'))
 link('A4 server dice route', (host, 'RemoteRunService(', 'store: host.store'),
-     (reader, 'StoryHostDuel(spot:', 'StoryHostHeal('), (live, 'await runCall(scope, request)'))
+     (reader, 'StoryHostDuel(spot:', 'StoryHostHeal('), (live, 'await runCall(scope, request)'),
+     (story / 'Host/StoryHostDuel.swift', 'SRRunScene(', 'SRDuelMemory.line('))
 link('A5 settlement and wallet', (live, 'read.tripNodes[stop.id]', 'usedHints: extra?.hintRecord'),
      (host, 'L19FinishedPassport.bind(', 'home: openWallet', 'model.go("ticket-wallet")'),
      (reader, 'StoryTrip(tools,', 'StorySouvenirView(trip:', 'sessionID: keepsake.page.run', 'wallet: actions.home'),
      (story / 'Passport/StorySouvenirView.swift', 'if flow.finish() { wallet() }'),
      (lane / 'L19Root.swift', 'CheinRoutedPage(id: frame.pageID'), (ui / 'L13Orders/Screen.swift', 'CheinLink.to("ticket-wallet")'))
 link('A6 cast and walking audio', (live, 'L19StoryToolsPerson.roster(', 'CorridorVoiceEngine(beats:', 'engine?.update(fix)',
-     'read.completedChapters', 'L19WalkingVoice.preference'), (host, 'finder?.walkingVoice(', 'read.walkingVoice = voice',
+     'read.completedChapters', 'L19WalkingVoice.preference', 'sound.setVoice(enabled)'),
+     (host, 'finder?.walkingVoice(', 'read.walkingVoice = voice', 'host.finder?.setAudio(enabled)',
      'StoryToolsSheet(kind: .bag, data: host.page.tools'), (reader, '.storyItemNotices(page.tools'),
      (story / 'Story/Tools/StoryItemNotice.swift', 'StoryWalkingVoiceView('),
      (story / 'Story/Tools/StoryToolsSheet.swift', 'StoryAudioSwitch()'))
 link('A7 authoring and preview', (ui / 'L18Publish/TopicEditorScreen.swift', 'L18StoryPreviewButton(', 'L18ChapterPeople('),
+     (ui / 'L18Publish/L18StoryPreview.swift', 'provider.storyPreview(chapter, members: members'),
      (root / 'App/CheinDataL18TopicSendLive.swift', 'extension L18PublishLive: L18StoryPreviewProviding', 'func storyPreview('))
 
 # Compile production declarations with their real SR modules. No SwiftUI or dummy views.
@@ -119,7 +122,7 @@ with tempfile.TemporaryDirectory() as temp:
                   part(root / 'App/PlayLiveFinish.swift', '@MainActor enum PlayLiveChapters', '/// What is kept of a free exploration'),
                   source(here / 'Transport.swift')]
         (d / 'main.swift').write_text('\n'.join(bridge))
-        check('swiftc', '-I', out / 'Modules', '-I', core / 'Modules', '-I', 'Tests/LinuxShims/zlib', d / 'main.swift',
+        check('swiftc', '-use-ld=lld', '-I', out / 'Modules', '-I', core / 'Modules', '-I', 'Tests/LinuxShims/zlib', d / 'main.swift',
               *objects, *core_objects, '-lz', '-Xlinker', '-lstdc++', '-Xlinker', '-l_FoundationICU', '-o', d / 'bridge')
         oracle = """const {toTimestamp} = require(process.argv[1])
         const cases = [null, true, 0, 1700000000, 1700000000123, '1700000000', '1700000000123',

@@ -1240,6 +1240,18 @@ extension L19GamesLive {
             cached = details
             return details
         }
+        finder.audioPreference = { [weak self] in
+            guard let self, self.l19AccountKey == account,
+                  let member = self.session?.playExperience(for: Self.core(scope))?.soundMember else { return nil }
+            return UserDefaults.standard.object(forKey: PlaySoundPreferences.key(PlaySoundPreferences.voiceKey, member: member)) as? Bool
+        }
+        finder.setAudio = { [weak self] enabled in
+            guard let self, self.l19AccountKey == account,
+                  let member = self.session?.playExperience(for: Self.core(scope))?.soundMember else { return }
+            let sound = PlaySoundSettings.shared
+            sound.sync(member: member)
+            sound.setVoice(enabled)
+        }
         var engine: CorridorVoiceEngine?
         var owner: String?
         var holdUntil = 0.0

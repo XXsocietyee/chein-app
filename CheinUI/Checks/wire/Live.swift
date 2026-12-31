@@ -15,7 +15,35 @@ for kit in ["qa", "sort", "branch", "match", "classify", "hangman"] {
     precondition(L19QuestionRoute.of(station(1, kit), canSubmit: true) == .question(.kit))
     precondition(L19QuestionRoute.of(station(1, kit), canSubmit: false) == .old)
 }
-precondition(L19QuestionRoute.ready.count == 7)
+let options: JSONValue = .array(["a", "b"].map { .object(["id": .string($0), "label": .string(title)]) })
+let photos: JSONValue = .array(["a", "b"].map { .object(["id": .string($0), "img": .string("https://example.org/" + $0)]) })
+let forms: [(String, JSONValue, QZKind)] = [
+    ("qa", .object(["mode": .string("PICK"), "options": options, "multi": .bool(true)]), .choice),
+    ("qa", .object(["mode": .string("PICK"), "options": photos]), .image),
+    ("qa", .object(["mode": .string("TYPE"), "letterPool": .object(["chars": .array([.string("件")]), "answerLength": .number(1)])]), .spell),
+    ("sort", .object(["items": options]), .order),
+    ("match", .object(["left": options, "right": options]), .match),
+    ("classify", .object(["bins": options, "items": options]), .sorting),
+    ("branch", .object(["currentStep": .object(["id": .string("s"), "options": options])]), .story)
+]
+precondition(Set(forms.map { $0.2 }) == L19QuestionRoute.ready && forms.count == 7)
+for (name, payload, kind) in forms {
+    let step = station(11, name)
+    precondition(L19QuestionRoute.of(step, canSubmit: true) == .question(.kit))
+    precondition(QZKit(name, config: payload, id: "11", title: title)?.question.body.kind == kind)
+}
+let dicePage = StoryChapter(id: "1", number: 1, name: title, blocks: [])
+var liveDice = StoryHost(), local = LocalRun()
+liveDice.landed(.on(local.run), chapters: [dicePage], finished: false, hasOpened: false)
+precondition(liveDice.stage == .opening)
+try local.step(.start(pet: .peng)) { 14 }
+liveDice.opened(local.run)
+precondition(liveDice.stage == .opening)
+try local.step(.points(local.run.suggest!)) { 0 }
+liveDice.opened(local.run)
+precondition(liveDice.stage == .gate)
+liveDice.gateOpened()
+precondition(liveDice.stage == .story)
 precondition(L19QuestionRoute.of(station(1, nil), canSubmit: true) == .old)
 precondition(Live.numbers([a, b], run: nil) == [11: 1, 12: 2])
 let entries = [L19ChapterEntry(key: "a", pieces: [.text(title, speaker: nil)]),
@@ -66,6 +94,10 @@ for hints: [String]? in [nil, [], ["1"]] {
     let rolled = StoryTrip(data, finished: true, run: dice) { _ in nil }!
     precondition(rolled.recap.chips.contains(.noHint) == (hints == []))
     var passport = StoryPassportFlow(book: trip.book, hasMap: !trip.positions.isEmpty, sealed: false)
+    var mapped = StoryPassportFlow(book: trip.book, hasMap: true, sealed: false)
+    precondition(mapped.stage == .map)
+    mapped.advance()
+    precondition(mapped.stage == .card)
     precondition(passport.stage == .card)
     passport.advance()
     precondition(passport.stage == .book && !passport.finish())

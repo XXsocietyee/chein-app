@@ -35,6 +35,9 @@ public struct L19StopFinder {
     public let start: () -> Void, stop: () -> Void, read: (Int) -> L19StopSpot?
     public var facts: () -> L19StoryFacts = { L19StoryFacts() }
     public var rememberSession: (String?) -> Void = { _ in }
+    /// The story switch shares the live account's existing narration preference.
+    public var audioPreference: () -> Bool? = { nil }
+    public var setAudio: (Bool) -> Void = { _ in }
     public var walkingVoice: (Int?, Bool) -> L19WalkingVoice? = { _, _ in nil }
     public init(start: @escaping () -> Void, stop: @escaping () -> Void, read: @escaping (Int) -> L19StopSpot?) {
         self.start = start; self.stop = stop; self.read = read
@@ -648,8 +651,14 @@ private struct L19StoryRunScreen: View {
                 Color.clear.sheet(item: $model.liveStop, onDismiss: stopClosed) { L19StoryRunOther(stationID: $0.id).environmentObject(model) }
             }
             .onChange(of: host.store.run?.sessionId, initial: true) { _, id in host.finder?.rememberSession(id) }
-            .onChange(of: audioEnabled, initial: true) { _, enabled in
-                if !enabled { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
+            .onAppear {
+                if let saved = host.finder?.audioPreference() { audioEnabled = saved }
+                if !audioEnabled { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
+            }
+            .onChange(of: audioEnabled) { _, enabled in
+                host.finder?.setAudio(enabled)
+                if enabled { model.syncNarrator() }
+                else { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
             }
             .onChange(of: lang, initial: true) { _, now in host.lang = now }
             .onChange(of: phase, initial: true) { _, now in if now == .active { host.finder?.start() } else { host.finder?.stop() } }
