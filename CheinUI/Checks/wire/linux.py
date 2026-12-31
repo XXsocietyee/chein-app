@@ -120,7 +120,8 @@ with tempfile.TemporaryDirectory() as temp:
         bridge = ['@testable import QuestifyCore', *chunks[:5],
                   'enum L19GamesLive {' + part(live, '    nonisolated static func storyJSON(', '    private func readStoryTools') + '}',
                   part(root / 'App/PlayLiveFinish.swift', '@MainActor enum PlayLiveChapters', '/// What is kept of a free exploration'),
-                  source(here / 'Transport.swift')]
+                  part(root / 'App/CheinDataL18TopicSendLive.swift', 'struct L18Rehearsal {', '/// Owned template detail'),
+                  source(here / 'Transport.swift'), source(here / 'Finish.swift')]
         (d / 'main.swift').write_text('\n'.join(bridge))
         check('swiftc', '-use-ld=lld', '-I', out / 'Modules', '-I', core / 'Modules', '-I', 'Tests/LinuxShims/zlib', d / 'main.swift',
               *objects, *core_objects, '-lz', '-Xlinker', '-lstdc++', '-Xlinker', '-l_FoundationICU', '-o', d / 'bridge')
@@ -129,4 +130,6 @@ with tempfile.TemporaryDirectory() as temp:
           '2026-01-01 00:00:00', '2026/1/1 0:00', '2026-02-30', '2026-01-01T00:00:00.125Z',
           '2026-01-01T08:00:00+08:00', '']
         console.log(JSON.stringify(cases.map(x => [x, toTimestamp(x)])))"""
-        check(d / 'bridge', input=sp.check_output(['node', '-e', oracle, mp / 'utils/datetime.js']))
+        fixture = d / 'finish.json'
+        fixture.write_bytes(sp.check_output(['node', here / 'finish.cjs', mp]))
+        check(d / 'bridge', fixture, input=sp.check_output(['node', '-e', oracle, mp / 'utils/datetime.js']))

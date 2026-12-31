@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CoreLocation
+import PhotosUI
 import CheinRoute
 import L18Publish
 
@@ -1690,7 +1691,141 @@ extension L18PublishLive: L18StoryPreviewProviding {
     }
 }
 
-/// A value projection of author-myinfo. Only display fields leave the author provider.
+/// Only the owner's author-myinfo response reaches this value. No run/session, uploads or live writes.
+struct L18Rehearsal {
+    static let priority = [
+        "profile", "photoCheck", "note", "typeIn", "qa", "hangman", "branch", "estimate", "pricePair",
+        "sort", "match", "classify", "barter", "mixer", "casebook", "testimony", "streetSeq", "hiddenObject",
+        "predict", "reaction", "ballShake", "quietHold", "compass", "shout", "stopwatch", "countdown", "steps",
+        "coinFlip", "diceRoll", "random", "bingo", "blindTaste", "dailySign", "check", "scan", "album"
+    ]
+    let queue: [String]
+    private let config: [String: TemplateAuthoringJSON]
+
+    init(_ config: [String: TemplateAuthoringJSON]) {
+        self.config = config
+        let enabled = Self.priority.filter { key in
+            guard let row = config[key]?.object, row["enabled"]?.bool == true else { return false }
+            return key != "album" || row["images"]?.array?.isEmpty == false
+        }
+        let sequence = ["qa", "sort", "match", "classify"]
+        let accusation = enabled.first == "qa" && config["accusation"]?.object?["enabled"]?.bool == true
+            && config["qa"]?.object?["mode"]?.string == "PICK"
+        queue = !accusation && sequence.contains(enabled.first ?? "") ? enabled.filter(sequence.contains) : Array(enabled.prefix(1))
+    }
+
+    func fields(_ key: String) -> PlayWireValue {
+        guard queue.contains(key), let raw = config[key], let bytes = try? JSONEncoder().encode(raw) else { return .null }
+        return (try? JSONDecoder().decode(PlayWireValue.self, from: bytes)) ?? .null
+    }
+
+    var accusation: PlayKitAccusationProjection? {
+        let qa = fields("qa")
+        guard qa["mode"].text == "PICK", let acc = config["accusation"]?.object, acc["enabled"]?.bool == true else { return nil }
+        let suspects = (qa["options"].array ?? []).compactMap { option -> PlayWireValue? in
+            guard let id = option["id"].text else { return nil }
+            let source = acc["suspects"]?.array?.first { $0.object?["id"]?.string == id }?.object
+            let testimony = (source?["testimony"]?.array ?? []).compactMap { $0.object?["text"]?.string }
+            return .object(["id": .string(id), "name": option["label"], "identity": .string(source?["identity"]?.string ?? ""),
+                            "avatar": .string(source?["avatar"]?.string ?? ""),
+                            "testimony": .array(testimony.map { .object(["text": .string($0)]) })])
+        }
+        guard !suspects.isEmpty else { return nil }
+        let board = PlayWireValue.string(acc["corkboardImage"]?.string ?? "")
+        return PlayKitAccusationProjection(accusation: .object(["suspects": .array(suspects), "corkboardImage": board]),
+                                          qa: qa, clues: [])
+    }
+
+    static func target(_ tier: String?) -> Int { tier == "easy" ? 10 : tier == "hard" ? 16 : 13 }
+
+    static func typed(_ value: String, in row: PlayWireValue, elapsedMS: Int) -> Bool {
+        func normalize(_ s: String) -> String {
+            let text = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return row["caseSensitive"].bool == true ? text : text.lowercased()
+        }
+        guard let seconds = row["seconds"].double, let target = row["target"].text else { return false }
+        return elapsedMS >= 0 && Double(elapsedMS) <= seconds * 1000 && normalize(value) == normalize(target)
+    }
+
+    /// Project only public controls into player components. Never forward author answers or status.
+    func segment(_ key: String) -> PlayWireValue {
+        let row = fields(key)
+        func pick(_ value: PlayWireValue, _ keys: [String]) -> [String: PlayWireValue] {
+            (value.object ?? [:]).filter { keys.contains($0.key) }
+        }
+        func rows(_ name: String, _ keys: [String], rotate: Bool = false, owned: Bool = false) -> PlayWireValue {
+            var list = row[name].array ?? []
+            if name == "right" { list += row["extra"].array ?? [] }
+            if name == "statements" { list.removeAll { $0["hidden"].bool == true } }
+            let prefix = ["items": "i", "left": "l", "right": "r", "bins": "b"][name] ?? name
+            var values = list.enumerated().map { index, item -> PlayWireValue in
+                var value = pick(item, keys)
+                if value["id"]?.text?.isEmpty != false { value["id"] = .string(prefix + String(index)) }
+                if owned { value["owned"] = .bool(true) }
+                return .object(value)
+            }
+            if rotate && values.count > 1 { let first = values.removeFirst(); values.append(first) }
+            return .array(values)
+        }
+        var out = pick(row, ["title", "prompt", "kicker", "maxTries"])
+        out["attempts"] = .integer(0)
+        switch key {
+        case "sort", "match", "classify":
+            let names = key == "sort" ? ["items"] : key == "match" ? ["left", "right"] : ["items", "bins"]
+            for name in names { out[name] = rows(name, ["id", "label", "img"], rotate: key == "sort" || name == "right") }
+            out["maxAttempts"] = row["maxAttempts"]
+        case "hangman":
+            let answer = Array((row["answer"].text ?? "").unicodeScalars)
+            let format = row["format"].array ?? []
+            out["title"] = .string(row["prompt"].text ?? row["title"].text ?? row["question"].text ?? "")
+            out["slots"] = .array(answer.enumerated().map { i, ch in
+                let given = format.count == answer.count ? format[i].text ?? "" : ""
+                let letter = CharacterSet.letters.contains(ch) || CharacterSet.decimalDigits.contains(ch)
+                let kind = !letter ? "SEPARATOR" : given.isEmpty || given == "_" ? "BLANK" : "PREFILLED"
+                return .object(["i": .integer(Int64(i)), "kind": .string(kind), "ch": .string(kind == "BLANK" ? "" : String(ch))])
+            })
+            if row["inputMode"].text == "pool" {
+                let pool = (row["pool"].array ?? []).compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if !pool.isEmpty {
+                    func rank(_ i: Int) -> Int { (Int(pool[i].unicodeScalars.first?.value ?? 0) * 31 + i * 17) % 101 }
+                    out["inputMode"] = .string("pool")
+                    out["pool"] = .array(pool.indices.sorted { rank($0) < rank($1) }.map { .string(pool[$0]) })
+                }
+            }
+        case "barter":
+            out["items"] = rows("items", ["id", "name", "icon"])
+            out["offers"] = rows("offers", ["id", "key", "give", "get"])
+            out["goals"] = rows("goals", ["id", "label", "keep", "need"])
+            out["start"] = row["start"]
+        case "mixer":
+            out["tracks"] = rows("tracks", ["id", "label", "muted"])
+            for name in ["audioBefore", "audioAfter", "captionBefore", "captionAfter"] { out[name] = row[name] }
+        case "casebook":
+            out["chips"] = rows("chips", ["id", "label", "kind"], owned: true)
+            out["panels"] = rows("panels", ["id", "text", "blanks"])
+        case "testimony":
+            out["statements"] = rows("statements", ["id", "text"])
+            out["evidence"] = rows("evidence", ["id", "label"], owned: true)
+            out["speaker"] = row["speaker"]
+            out["credibility"] = row["credibility"]
+            out["credibilityMax"] = row["credibility"]
+        case "streetSeq":
+            let variant = row["variants"].array?.first ?? .null
+            out["length"] = .integer(Int64(variant["answer"].array?.count ?? 0))
+            out["pictogram"] = variant["pictogram"]
+            out["sensorFallback"] = .string("tap")
+            for name in ["mode", "icons", "directions"] { out[name] = row[name] }
+        case "reaction", "countdown", "stopwatch", "typeIn":
+            for name in ["rounds", "goalMs", "targetSeconds", "toleranceMs", "seconds", "tries", "caseSensitive", "target", "doneText"] {
+                out[name] = row[name]
+            }
+        default: break
+        }
+        return .object(out)
+    }
+}
+
+/// Owned template detail, kept only for the lifetime of this rehearsal.
 struct L18StoryPrompt {
     let title: String
     let method: TemplateAuthoringMethod
@@ -1699,6 +1834,7 @@ struct L18StoryPrompt {
     let audio: String
     let options: [String]
     let typeIn: Bool
+    let rehearsal: L18Rehearsal
     let chance: PlayKitScreenKind?
     private let display: [String: PlayWireValue]
 
@@ -1712,6 +1848,7 @@ struct L18StoryPrompt {
             guard let value = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: Data(raw.utf8)) else { return nil }
             config = value
         } else { config = advanced.object ?? [:] }
+        rehearsal = L18Rehearsal(config)
         self.method = method
         title = fields["title"]?.string ?? ""
         let qa = config["qa"]?.object ?? [:]
@@ -1785,8 +1922,22 @@ struct L18StoryPrompt {
     @State private var selected: Int?
     @State private var entry = ""
     @State private var confirmed = false
+    @State private var index = 0
 
     var body: some View {
+        Group {
+            if let prompt, prompt.rehearsal.queue.indices.contains(index),
+               !["coinFlip", "diceRoll"].contains(prompt.rehearsal.queue[index]) {
+                L18StoryRehearsal(prompt: prompt, key: prompt.rehearsal.queue[index], mediaScope: mediaScope,
+                                  makeAudio: makeAudio, close: close) {
+                    if index + 1 < prompt.rehearsal.queue.count { index += 1 }
+                    else { advance() }
+                }.id(index)
+            } else { ordinary }
+        }.task(id: template) { await fetch() }
+    }
+
+    private var ordinary: some View {
         NativeGameShell(title: Text(verbatim: prompt?.title ?? title), wrapsInNavigationStack: true, close: close,
                         submit: action, identifier: "story.preview.game", resultPresented: .constant(false)) {
             if let prompt {
@@ -1818,7 +1969,6 @@ struct L18StoryPrompt {
                 Button("重新加载") { Task { await fetch() } }
             } else { ProgressView() }
         } outcome: { EmptyView() }
-        .task(id: template) { await fetch() }
     }
 
     private func fetch() async {
@@ -1833,6 +1983,339 @@ struct L18StoryPrompt {
         let next = confirmed || (prompt.chance == nil && prompt.options.isEmpty && !prompt.typeIn)
         return NativeGameSubmit(title: next ? Text("继续") : Text("确认"), enabled: ready, identifier: "story.preview.confirm") {
             if next { advance() } else { confirmed = true }
+        }
+    }
+}
+
+@MainActor private struct L18StoryRehearsal: View {
+    let prompt: L18StoryPrompt
+    let key: String
+    let mediaScope: UUID
+    let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
+    let close: () -> Void
+    let advance: () -> Void
+
+    @State private var child: NativeGameSubmit?
+    @State private var confirmed = false
+    @State private var selected: Set<String> = []
+    @State private var input = ""
+    @State private var answers: [String: String] = [:]
+    @State private var photo: PhotosPickerItem?
+    @State private var image: Image?
+    @State private var roll: Int?
+    @State private var attempts = 0
+    @State private var nextStep: String?
+    @State private var feedback = ""
+    @State private var point: CGPoint?
+    @State private var targets: Set<String> = []
+    @State private var sample = 0.0
+    @State private var retry = 0
+    @Environment(\.scenePhase) private var scene
+
+    private var row: PlayWireValue { prompt.rehearsal.fields(key) }
+    private var segment: PlayWireValue { prompt.rehearsal.segment(key) }
+    private var kind: PlayKitScreenKind? { PlayKitScreenKind(rawValue: key) }
+    private var step: PlayWireValue {
+        let steps = row["steps"].array ?? []
+        return steps.first { $0["id"].text == (nextStep ?? row["startStepId"].text) } ?? steps.first ?? .null
+    }
+    private var timed: Bool { ["typeIn", "reaction", "stopwatch", "countdown"].contains(key) }
+    private var ownAction: Bool {
+        ["hangman", "sort", "match", "classify", "casebook", "testimony", "streetSeq"].contains(key)
+    }
+    var body: some View {
+        Group {
+            if timed, let kind {
+                NativeGameTimedKit(kind: kind, segment: segment, enabled: !confirmed, active: scene == .active,
+                    onDirty: {}, requestReview: review, publish: { child = $0 },
+                    container: { rows in AnyView(shell(rows)) }).id(retry)
+            } else { shell(controls) }
+        }
+        .privacySensitive()
+        .task(id: photo) {
+            image = nil
+            guard let photo, let result = try? await photo.loadTransferable(type: Image.self), !Task.isCancelled else { return }
+            image = result
+        }
+    }
+
+    private func shell<Content: View>(_ content: Content) -> some View {
+        NativeGameShell(title: Text(verbatim: prompt.title), wrapsInNavigationStack: true, close: close,
+                        submit: action, identifier: "story.preview." + key, resultPresented: .constant(false)) {
+            Section {
+                if let title = row["title"].text, !title.isEmpty, title != prompt.title { Text(verbatim: title).font(.headline) }
+                if let text = row["prompt"].text ?? row["lead"].text, !text.isEmpty { Text(verbatim: text) }
+                content.disabled(confirmed)
+                if !feedback.isEmpty { Text(verbatim: feedback).font(.body.weight(.medium)) }
+            }
+        } outcome: { EmptyView() }
+    }
+
+    private func review(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        guard !confirmed, scene == .active else { return }
+        completion()
+        if action == "START_CHALLENGE" { feedback = ""; return }
+        if action == "SUBMIT_TYPE_IN" {
+            attempts += 1
+            let passed = L18Rehearsal.typed(payload["text"]?.text ?? "", in: row, elapsedMS: payload["elapsedMs"]?.integer ?? -1)
+            feedback = passed ? "挑战完成" : "未通过"
+            let limit = row["tries"].integer ?? 0
+            if !passed && (limit <= 0 || attempts < limit) { child = nil; retry += 1; return }
+        }
+        confirmed = true
+    }
+
+    private var action: NativeGameSubmit? {
+        if confirmed {
+            return NativeGameSubmit(title: Text("继续"), enabled: true, identifier: "story.preview.next", action: advance)
+        }
+        if ownAction { return nil }
+        if timed || key == "barter" || key == "mixer" || (key == "qa" && prompt.rehearsal.accusation != nil) { return child }
+        let label = key == "check" && roll == nil ? "掷骰" : key == "random" ? "翻开一张" : "确认"
+        return NativeGameSubmit(title: Text(verbatim: label), enabled: ready, identifier: "story.preview.confirm", action: confirm)
+    }
+
+    private var ready: Bool {
+        switch key {
+        case "profile":
+            if row["avatar"]["enabled"].bool == true && row["avatar"]["required"].bool == true && image == nil { return false }
+            return (row["questions"].array ?? []).allSatisfy { q in
+                let value = (answers[q["key"].text ?? ""] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !value.isEmpty else { return false }
+                if q["kind"].text == "pick" { return (q["options"].array ?? []).contains { $0["key"].text == value } }
+                return value.utf16.count <= (q["maxLength"].integer ?? 12)
+            }
+        case "qa":
+            if row["mode"].text == "SHOT" { return image != nil }
+            return row["mode"].text == "PICK" ? !selected.isEmpty : !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case "branch": return (step["options"].array ?? []).isEmpty || !selected.isEmpty
+        case "estimate": return Double(input)?.isFinite == true
+        case "note": return !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && input.utf16.count <= (row["maxLength"].integer ?? 40)
+        case "dailySign": return input.utf16.count <= 40
+        case "predict", "blindTaste", "pricePair": return !selected.isEmpty
+        case "photoCheck": return image != nil
+        case "hiddenObject": return point != nil
+        default: return true
+        }
+    }
+
+    private func confirm() {
+        guard ready, !confirmed else { return }
+        switch key {
+        case "check":
+            guard let roll else { self.roll = Int.random(in: 1...20); return }
+            feedback = row[roll >= L18Rehearsal.target(row["tier"].text) ? "successText" : "failText"].text ?? ""
+        case "branch":
+            if let option = step["options"].array?.first(where: { selected.contains($0["id"].text ?? "") }) {
+                feedback = option["feedback"].text ?? ""
+                if let next = option["nextStepId"].text, row["steps"].array?.contains(where: { $0["id"].text == next }) == true {
+                    selected = []; nextStep = next
+                    if step["terminal"].bool != true { return }
+                }
+            }
+        case "profile":
+            for q in row["questions"].array ?? [] {
+                let change = q["override"].object == nil ? q["kaccha"] : q["override"]
+                guard q["override"].object != nil || change["enabled"].bool == true,
+                      let key = q["key"].text, let value = change["option"].text, answers[key] != value else { continue }
+                answers[key] = value
+                feedback = change["voice"].text ?? ""
+            }
+        case "hiddenObject":
+            guard let point else { return }
+            let spots = row["hotspots"].array ?? []
+            for hit in spots {
+                guard let x = hit["x"].double, let y = hit["y"].double, let radius = hit["r"].double,
+                      let id = hit["id"].text, hypot(Double(point.x) - x, Double(point.y) - y) <= radius else { continue }
+                targets.insert(id)
+                break
+            }
+            self.point = nil
+            feedback = "\(targets.count) / \(spots.count)"
+            if targets.count < spots.count { return }
+        case "random":
+            let cards = row["items"].array ?? []
+            if cards.indices.contains(attempts) { attempts += 1 }
+            if attempts < min(row["drawCount"].integer ?? 1, cards.count) { return }
+        default: break
+        }
+        confirmed = true
+    }
+
+    @ViewBuilder private var controls: some View {
+        if key == "qa", let accusation = prompt.rehearsal.accusation {
+            NativeGameAccusationKit(projection: accusation, approvedHosts: [], enabled: !confirmed, busy: false,
+                                    accuse: { _, _ in confirmed = true }, close: close, publish: { child = $0 })
+        } else if let deduction = DeductionKitKind(rawValue: key) {
+            DeductionKitView(kind: deduction, segment: segment, enabled: !confirmed,
+                submit: { _, _ in confirmed = true; return true }, close: close)
+        } else if let kind, ["sort", "match", "classify"].contains(key) {
+            PlayKitReasoningForm(kind: kind, segment: segment, enabled: !confirmed, onDirty: {}, requestReview: review)
+        } else {
+            switch key {
+            case "hangman":
+                PlayKitHangmanView(projection: .init(segment: segment), enabled: !confirmed,
+                                   submit: { _ in confirmed = true }, close: close, segment: segment)
+            case "barter":
+                NativeGameBarterKit(segment: segment, enabled: !confirmed, busy: false, onDirty: {},
+                                    requestReview: review, publish: { child = $0 })
+            case "mixer":
+                NativeGameMixerKit(segment: segment, enabled: !confirmed, busy: false, mediaScope: mediaScope,
+                                   makeAudio: makeAudio, onDirty: {}, requestReview: review, publish: { child = $0 })
+            case "profile": profile
+            case "branch":
+                if let title = step["title"].text { Text(verbatim: title) }
+                if let body = step["body"].text { Text(verbatim: body) }
+                options(step["options"].array ?? [])
+            case "qa":
+                artwork(row["imageUrl"].text)
+                audio(row["audioUrl"].text)
+                if row["mode"].text == "PICK" { options(row["options"].array ?? [], multiple: row["multi"].bool == true) }
+                else if row["mode"].text == "SHOT" { choosePhoto }
+                else { TextField("输入答案", text: $input) }
+            case "pricePair": options(row["items"].array ?? [])
+            case "blindTaste", "predict":
+                if let text = row["question"].text ?? row["steps"].text { Text(verbatim: text) }
+                options(row["options"].array ?? [])
+            case "estimate":
+                TextField(row["unit"].text ?? "", text: $input).keyboardType(.decimalPad)
+            case "check":
+                if let skill = row["skill"].text { Text(verbatim: skill) }
+                if let roll { Text(verbatim: "\(roll) / \(L18Rehearsal.target(row["tier"].text))").font(.title.monospacedDigit()) }
+            default: mediaAndActivities
+            }
+        }
+    }
+
+    @ViewBuilder private var mediaAndActivities: some View {
+        switch key {
+        case "photoCheck":
+            if let text = row["shotNote"].text { Text(verbatim: text) }
+            choosePhoto
+        case "scan":
+            if let text = row["reply"].text { Text(verbatim: text) }
+            artwork(row["imageUrl"].text)
+            audio(row["audioUrl"].text)
+        case "album":
+            let images = row["images"].array ?? []
+            TabView {
+                ForEach(images.indices, id: \.self) { i in
+                    VStack {
+                        artwork(images[i]["url"].text)
+                        if let caption = images[i]["line"].text { Text(verbatim: caption) }
+                    }
+                }
+            }.tabViewStyle(.page).frame(minHeight: 280)
+        case "dailySign":
+            if confirmed {
+                let poems = (row["poems"].array ?? []).map { p in
+                    (p.array ?? [p]).compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                }
+                Text(verbatim: poems.first { !$0.isEmpty }?.joined(separator: "\n") ?? "")
+                if let signer = row["signer"].text { Text(verbatim: signer) }
+            } else { choosePhoto }
+            TextField("留言", text: $input, axis: .vertical)
+        case "note":
+            TextField("留言", text: $input, axis: .vertical)
+            let presets = (row["presets"].array ?? []).compactMap(\.text)
+            ForEach(presets.indices, id: \.self) { i in Button(presets[i]) { input = presets[i] } }
+        case "random":
+            if let name = row["deckName"].text { Text(verbatim: name) }
+            let cards = row["items"].array ?? []
+            ForEach(0..<min(attempts, cards.count), id: \.self) { i in
+                Text(verbatim: cards[i]["label"].text ?? "").font(.headline)
+                Text(verbatim: cards[i]["content"].text ?? "")
+            }
+        case "steps":
+            let goal = max(1, row["goal"].double ?? 6000)
+            ProgressView(value: (goal * 0.71).rounded(), total: goal) {
+                Text(verbatim: "\((goal * 0.71).rounded().formatted()) / \(goal.formatted())")
+            }
+        case "bingo":
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                ForEach(0..<9, id: \.self) { i in
+                    let filled = [0, 1, 2, 4].contains(i)
+                    Image(systemName: filled ? "checkmark.square.fill" : "square").font(.largeTitle)
+                        .accessibilityLabel(Text(verbatim: String(i + 1))).accessibilityValue(filled ? "已完成" : "未完成")
+                }
+            }
+        case "hiddenObject":
+            if let url = row["imageUrl"].text {
+                CYAsyncImage(url: QuestifyCardArtwork.safeURL(url)) { phase in
+                    if let picture = phase.image {
+                        picture.resizable().scaledToFit().overlay {
+                            GeometryReader { geo in
+                                Color.clear.contentShape(Rectangle()).onTapGesture { p in
+                                    guard geo.size.width > 0, geo.size.height > 0 else { return }
+                                    point = CGPoint(x: p.x / geo.size.width, y: p.y / geo.size.height)
+                                }
+                                if let point {
+                                    Circle().stroke(.primary, lineWidth: 2).frame(width: 24, height: 24)
+                                        .position(x: point.x * geo.size.width, y: point.y * geo.size.height).allowsHitTesting(false)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        case "ballShake", "quietHold", "compass", "shout":
+            if let text = row["kicker"].text { Text(verbatim: text).font(.headline) }
+            let goal = key == "compass" ? 360 : max(1, row["goal"].double ?? row["seconds"].double ?? 1)
+            if key == "compass" { Text(verbatim: (row["bearing"].double ?? 0).formatted() + "°") }
+            Gauge(value: sample, in: 0...goal) {
+                Image(systemName: key == "compass" ? "location.north" : key == "ballShake" ? "circle.grid.3x3" : "waveform")
+            } currentValueLabel: { Text(verbatim: sample.formatted()) }
+                .gaugeStyle(.accessoryCircularCapacity)
+            Slider(value: $sample, in: 0...goal, step: 1)
+                .accessibilityLabel(Text("试玩"))
+        default: EmptyView()
+        }
+    }
+
+    @ViewBuilder private var profile: some View {
+        if row["avatar"]["enabled"].bool == true { choosePhoto }
+        let questions = row["questions"].array ?? []
+        ForEach(questions.indices, id: \.self) { i in
+            let q = questions[i], name = q["key"].text ?? ""
+            Text(verbatim: q["label"].text ?? "").font(.headline)
+            if q["kind"].text == "pick" {
+                let choices = q["options"].array ?? []
+                ForEach(choices.indices, id: \.self) { j in
+                    let option = choices[j], value = option["key"].text ?? ""
+                    CYChoiceRow(label: option["label"].text ?? "", selected: answers[name] == value, enabled: !confirmed) {
+                        answers[name] = value
+                    }
+                }
+            } else {
+                TextField(q["placeholder"].text ?? q["hint"].text ?? "", text: Binding(
+                    get: { answers[name] ?? "" }, set: { answers[name] = $0 }))
+            }
+        }
+    }
+
+    @ViewBuilder private var choosePhoto: some View {
+        if let image { image.resizable().scaledToFit() }
+        PhotosPicker(selection: $photo, matching: .images) { Label("选择照片", systemImage: "photo") }
+    }
+    @ViewBuilder private func artwork(_ raw: String?) -> some View {
+        if let raw, !raw.isEmpty {
+            CYAsyncImage(url: QuestifyCardArtwork.safeURL(raw)) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() }
+            }
+        }
+    }
+    @ViewBuilder private func audio(_ raw: String?) -> some View {
+        if let raw, !raw.isEmpty { PlatformAudioHost(rawURL: raw, scope: mediaScope, makeModel: makeAudio) }
+    }
+    @ViewBuilder private func options(_ list: [PlayWireValue], multiple: Bool = false) -> some View {
+        ForEach(list.indices, id: \.self) { i in
+            let item = list[i], id = item["id"].text ?? item["key"].text ?? String(i)
+            artwork(item["imageUrl"].text)
+            CYChoiceRow(label: item["label"].text ?? item["name"].text ?? "", selected: selected.contains(id), enabled: !confirmed) {
+                if multiple {
+                    if !selected.insert(id).inserted { selected.remove(id) }
+                } else { selected = [id] }
+            }
         }
     }
 }

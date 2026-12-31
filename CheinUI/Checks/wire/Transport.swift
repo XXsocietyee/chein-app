@@ -3,15 +3,16 @@ let raw = #"""
 {"topicId":1,"mode":1,"playable":true,"vars":{"title":"最后一件失物"},
  "castConfig":{"enabled":true,"cast":[{"id":"aa","name":"最后一件失物","clues":[{"chapterId":1,"text":"最后一件失物"}]}]},
  "nodes":[{"nodeId":11,"chapterId":1,"done":true,"doneAt":1700000000},
-          {"nodeId":12,"chapterId":1,"usedHints":[],"locationRequired":false},
+          {"nodeId":12,"chapterId":1,"usedHints":[],"locationRequired":false,"pickupItem":{"id":2,"name":"最后一件失物"}},
           {"nodeId":13,"chapterId":1,"usedHints":["a","a"," b "],"skipped":true},
           {"nodeId":14,"chapterId":1,"usedHints":null}],
  "chapters":[{"chapterId":1,"name":"最后一件失物",
  "corridorBeats":[{"id":"one","triggerType":"PROGRESS","nodeId":12,"phase":"approach","text":"最后一件失物"}],
  "blocks":[{"type":"node","nodeId":11},{"type":"text","content":"{title}","key":"intro"},
+ {"type":"storyPickup","item":{"id":"one"}},
  {"type":"line","key":"talk","speaker":"aa","content":"{title}","replies":["{title}"]},
  {"type":"gallery","key":"pictures","layout":9,"images":[{"url":"https://example.org/a"},{"url":"https://example.org/b"}]},
- {"type":"node","nodeId":12},{"type":"line","key":"later","speaker":"aa","content":"{title}"}]}]}
+ {"type":"node","nodeId":12},{"type":"storyPickup","id":"locked"},{"type":"line","key":"later","speaker":"aa","content":"{title}"}]}]}
 """#
 let doc = try JSONDecoder().decode(PlayExperienceDocument.self, from: Data(raw.utf8))
 let snapshot = try PlaySnapshot(scope: .topic(1), result: doc.base)
@@ -29,10 +30,15 @@ let story = doc.chapterStories[1]!
 let people = StoryToolsPerson.roster(from: L19GamesLive.storyJSON(doc.castPayload["castConfig"])) { _ in nil }
 precondition(people.count == 1 && people[0].clues.first?.chapterId == "1")
 let prefix = ChapterStoryProjection.segments(chapter: story, snapshot: snapshot,
-    variables: doc.storyVariables, includeCompletedStops: true)
+    variables: doc.storyVariables, includeCompletedStops: true, includePickupMarkers: true)
 let entries = PlayLiveChapters.entries(prefix, story: story, cast: CastRuntimeFacts(raw: doc.castPayload),
                                       variables: doc.storyVariables, hosts: ["example.org"], carol: false)
 precondition(entries.compactMap(\.station) == [11,12] && !entries.contains { $0.key == "later" })
+precondition(extras[12]?.roadPickup["id"].integer == 2)
+precondition(entries.flatMap(\.pickupIDs) == ["one"])
+let projected = L19ChapterFlow.blocks(chapter: "1", entries: entries, fallback: [], cover: nil, station: { _ in [] })
+precondition(projected.flatMap(\.pickupIDs) == ["one"])
+precondition(projected.first?.events.count == 1 && projected.last?.events.count == 1)
 let events = entries.compactMap(\.event)
 guard events.count == 2, case .line(let line) = events[0], case .album(let album) = events[1] else { fatalError() }
 precondition(line.precedingLine == "最后一件失物" && line.replies == [line.text])
