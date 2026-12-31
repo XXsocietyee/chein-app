@@ -52,7 +52,7 @@ link('A2 live question and receipt', (host, 'L19QuestionRoute.of(', 'L19Question
      (reader, 'QZQuestionScreen(question:', 'await source.submit(', 'await checkNode('),
      (question, 'await data.l19SubmitQuestion('), (live, 'PlayQuestionKit.current(state)'))
 link('A3 station fallback', (reader, 'source.openOther(id)'), (host, 'model.liveStationPage(stationID)', 'L19LiveKitSheet(page: page)'),
-     (lane / 'L19Model.swift', '.l19StationPage('), (live, 'AnyView(PlayLiveStationPage('),
+     (lane / 'L19Model.swift', '.l19StationPage('), (live, 'let page = PlayLiveStationPage(', 'AnyView(page.modifier(L19StationAudio()))', 'guard L19StoryTrail.active('),
      (root / 'App/PlayAdvancedView.swift', 'Self.halfSheetKinds.contains(kind)', 'else { fullKit = sheet }'))
 link('A4 server dice route', (host, 'RemoteRunService(', 'store: host.store'),
      (reader, 'StoryHostDuel(spot:', 'StoryHostHeal('), (live, 'await runCall(scope, request)'),
@@ -71,6 +71,16 @@ link('A6 cast and walking audio', (live, 'L19StoryToolsPerson.roster(', 'Corrido
 link('A7 authoring and preview', (ui / 'L18Publish/TopicEditorScreen.swift', 'L18StoryPreviewButton(', 'L18ChapterPeople('),
      (ui / 'L18Publish/L18StoryPreview.swift', 'provider.storyPreview(chapter, members: members'),
      (root / 'App/CheinDataL18TopicSendLive.swift', 'extension L18PublishLive: L18StoryPreviewProviding', 'func storyPreview('))
+
+link('A9 reader events, pickup and old audio',
+     (reader, 'roadStore: isCarrying', 'petFace: nil'),
+     (story / 'Story/Page/StoryPageView.swift', 'StoryItemGains.readPast(', 'StoryReachedLines.self', 'StoryReachedItems.self'),
+     (story / 'Story/Page/StoryHistory.swift', 'StoryBagBlockView(album, visible: true, readOnly: true)'),
+     (story / 'Story/Tools/StoryItemNotice.swift', 'journal.receive(', 'gains.takeConfirmed(', 'store.takePart(', 'inbox.road.dig('),
+     (lane / 'L19Narration.swift', 'StoryWalkingVoice.preference'),
+     (root / 'App/PlatformConsumerViews.swift', 'if hasSound && audioEnabled'))
+link('A9 author game route', (root / 'App/CheinDataL18TopicSendLive.swift',
+     'L18StoryRehearsal(prompt:', 'PlayKitQuestionLetterPoolView(', 'PlayKitReasoningForm(', 'NativeGameTimedKit('))
 
 # Compile production declarations with their real SR modules. No SwiftUI or dummy views.
 build = Path(os.environ.get('A8_BUILD', logic / '.build')).resolve()

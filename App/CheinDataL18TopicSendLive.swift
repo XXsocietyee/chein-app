@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CoreLocation
 import PhotosUI
+import UIKit
 import CheinRoute
 import L18Publish
 
@@ -1519,6 +1520,7 @@ extension L18PublishLive: L18StoryPreviewProviding {
                                      guard let self, let owner, owner == self.l18AccountKey else { return nil }
                                      return await self.storyPrompt(id)
                                  }, look: CYThemeLook(style: style, palette: palette),
+                                 approvedHosts: l18Session?.playKitArtworkHosts ?? [],
                                  mediaScope: l18Session?.platformConsumers.scope ?? UUID(),
                                  makeAudio: l18Session?.platformConsumers.audioFactory))
     }
@@ -1531,6 +1533,7 @@ extension L18PublishLive: L18StoryPreviewProviding {
     let total: Int
     let prompt: @MainActor (Int) async -> L18StoryPrompt?
     let look: CYThemeLook?
+    let approvedHosts: Set<String>
     let mediaScope: UUID
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     @Environment(\.dismiss) private var dismiss
@@ -1592,7 +1595,7 @@ extension L18PublishLive: L18StoryPreviewProviding {
         .cyThemeLook(look)
         .fullScreenCover(item: $game) { current in
             L18StoryGame(title: current.title, template: current.template, load: prompt,
-                         mediaScope: mediaScope, makeAudio: makeAudio, close: { game = nil }) {
+                         approvedHosts: approvedHosts, mediaScope: mediaScope, makeAudio: makeAudio, close: { game = nil }) {
                 through = current.id
                 game = nil
             }
@@ -1700,10 +1703,11 @@ struct L18Rehearsal {
         "coinFlip", "diceRoll", "random", "bingo", "blindTaste", "dailySign", "check", "scan", "album"
     ]
     let queue: [String]
-    private let config: [String: TemplateAuthoringJSON]
+    private let projected: [String: PlayWireValue]
+    private let suspects: [String: TemplateAuthoringJSON]?
 
     init(_ config: [String: TemplateAuthoringJSON]) {
-        self.config = config
+        suspects = config["accusation"]?.object
         let enabled = Self.priority.filter { key in
             guard let row = config[key]?.object, row["enabled"]?.bool == true else { return false }
             return key != "album" || row["images"]?.array?.isEmpty == false
@@ -1712,16 +1716,24 @@ struct L18Rehearsal {
         let accusation = enabled.first == "qa" && config["accusation"]?.object?["enabled"]?.bool == true
             && config["qa"]?.object?["mode"]?.string == "PICK"
         queue = !accusation && sequence.contains(enabled.first ?? "") ? enabled.filter(sequence.contains) : Array(enabled.prefix(1))
+        var rows: [String: PlayWireValue] = [:]
+        for key in queue {
+            guard let raw = config[key], let bytes = try? JSONEncoder().encode(raw) else { continue }
+            rows[key] = try? JSONDecoder().decode(PlayWireValue.self, from: bytes)
+        }
+        projected = rows
     }
 
-    func fields(_ key: String) -> PlayWireValue {
-        guard queue.contains(key), let raw = config[key], let bytes = try? JSONEncoder().encode(raw) else { return .null }
-        return (try? JSONDecoder().decode(PlayWireValue.self, from: bytes)) ?? .null
+    func fields(_ key: String) -> PlayWireValue { projected[key] ?? .null }
+
+    private static func mixed(_ pool: [String]) -> PlayWireValue {
+        func rank(_ i: Int) -> Int { (Int(pool[i].unicodeScalars.first?.value ?? 0) * 31 + i * 17) % 101 }
+        return .array(pool.indices.sorted { rank($0) < rank($1) }.map { .string(pool[$0]) })
     }
 
     var accusation: PlayKitAccusationProjection? {
         let qa = fields("qa")
-        guard qa["mode"].text == "PICK", let acc = config["accusation"]?.object, acc["enabled"]?.bool == true else { return nil }
+        guard qa["mode"].text == "PICK", let acc = suspects, acc["enabled"]?.bool == true else { return nil }
         let suspects = (qa["options"].array ?? []).compactMap { option -> PlayWireValue? in
             guard let id = option["id"].text else { return nil }
             let source = acc["suspects"]?.array?.first { $0.object?["id"]?.string == id }?.object
@@ -1743,7 +1755,8 @@ struct L18Rehearsal {
             let text = s.trimmingCharacters(in: .whitespacesAndNewlines)
             return row["caseSensitive"].bool == true ? text : text.lowercased()
         }
-        guard let seconds = row["seconds"].double, let target = row["target"].text else { return false }
+        let seconds = row["seconds"].double ?? 0
+        guard let target = row["target"].text else { return false }
         return elapsedMS >= 0 && Double(elapsedMS) <= seconds * 1000 && normalize(value) == normalize(target)
     }
 
@@ -1757,7 +1770,8 @@ struct L18Rehearsal {
             var list = row[name].array ?? []
             if name == "right" { list += row["extra"].array ?? [] }
             if name == "statements" { list.removeAll { $0["hidden"].bool == true } }
-            let prefix = ["items": "i", "left": "l", "right": "r", "bins": "b"][name] ?? name
+            let prefix = ["items": key == "barter" ? "it" : "i", "left": "l", "right": "r", "bins": "b",
+                          "hotspots": "t", "offers": "offer", "goals": "goal", "tracks": "track"][name] ?? name
             var values = list.enumerated().map { index, item -> PlayWireValue in
                 var value = pick(item, keys)
                 if value["id"]?.text?.isEmpty != false { value["id"] = .string(prefix + String(index)) }
@@ -1770,6 +1784,21 @@ struct L18Rehearsal {
         var out = pick(row, ["title", "prompt", "kicker", "maxTries"])
         out["attempts"] = .integer(0)
         switch key {
+        case "qa":
+            let pool = row["letterPool"]
+            guard !["SHOT", "PICK"].contains(row["mode"].text ?? ""), pool["enabled"].bool == true else { break }
+            let chars = (pool["chars"].array ?? []).compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let first = (row["answerText"].text ?? "").components(separatedBy: CharacterSet(charactersIn: "、,，;；"))
+                .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""
+            let count = first.unicodeScalars.filter { CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0) }.count
+            let supplied = pool["answerLength"].integer ?? 0
+            let length = supplied > 0 ? supplied : count
+            guard length > 0, length <= chars.count, chars.count <= PlayQuestionLetterPool.maximumCharacters else { break }
+            out["letterPool"] = .object(["chars": Self.mixed(chars), "answerLength": .integer(Int64(length))])
+        case "hiddenObject":
+            out["targets"] = rows("hotspots", ["id", "label"])
+            out["imageUrl"] = row["imageUrl"]
         case "sort", "match", "classify":
             let names = key == "sort" ? ["items"] : key == "match" ? ["left", "right"] : ["items", "bins"]
             for name in names { out[name] = rows(name, ["id", "label", "img"], rotate: key == "sort" || name == "right") }
@@ -1787,9 +1816,8 @@ struct L18Rehearsal {
             if row["inputMode"].text == "pool" {
                 let pool = (row["pool"].array ?? []).compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
                 if !pool.isEmpty {
-                    func rank(_ i: Int) -> Int { (Int(pool[i].unicodeScalars.first?.value ?? 0) * 31 + i * 17) % 101 }
                     out["inputMode"] = .string("pool")
-                    out["pool"] = .array(pool.indices.sorted { rank($0) < rank($1) }.map { .string(pool[$0]) })
+                    out["pool"] = Self.mixed(pool)
                 }
             }
         case "barter":
@@ -1807,18 +1835,27 @@ struct L18Rehearsal {
             out["statements"] = rows("statements", ["id", "text"])
             out["evidence"] = rows("evidence", ["id", "label"], owned: true)
             out["speaker"] = row["speaker"]
-            out["credibility"] = row["credibility"]
-            out["credibilityMax"] = row["credibility"]
+            out["credibility"] = .int(row["credibility"].integer ?? 3)
+            out["credibilityMax"] = out["credibility"]
         case "streetSeq":
             let variant = row["variants"].array?.first ?? .null
             out["length"] = .integer(Int64(variant["answer"].array?.count ?? 0))
             out["pictogram"] = variant["pictogram"]
             out["sensorFallback"] = .string("tap")
             for name in ["mode", "icons", "directions"] { out[name] = row[name] }
-        case "reaction", "countdown", "stopwatch", "typeIn":
-            for name in ["rounds", "goalMs", "targetSeconds", "toleranceMs", "seconds", "tries", "caseSensitive", "target", "doneText"] {
-                out[name] = row[name]
-            }
+        case "reaction":
+            out["rounds"] = .int(row["rounds"].integer ?? 3)
+            out["goalMs"] = .int(row["goalMs"].integer ?? 320)
+        case "countdown":
+            out["seconds"] = row["seconds"].double == nil ? .int(90) : row["seconds"]
+            out["doneText"] = row["doneText"]
+        case "stopwatch":
+            out["targetSeconds"] = row["targetSeconds"].double == nil ? .int(10) : row["targetSeconds"]
+            out["toleranceMs"] = .int(row["toleranceMs"].integer ?? 300)
+            out["tries"] = .int(row["tries"].integer ?? 0)
+        case "typeIn":
+            out["seconds"] = row["seconds"].double == nil ? .int(0) : row["seconds"]
+            for name in ["tries", "caseSensitive", "target", "terminalSkin"] { out[name] = row[name] }
         default: break
         }
         return .object(out)
@@ -1913,6 +1950,7 @@ struct L18StoryPrompt {
     let title: String
     let template: Int
     let load: @MainActor (Int) async -> L18StoryPrompt?
+    let approvedHosts: Set<String>
     let mediaScope: UUID
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     let close: () -> Void
@@ -1925,10 +1963,10 @@ struct L18StoryPrompt {
     @State private var index = 0
 
     var body: some View {
-        Group {
+        ZStack {
             if let prompt, prompt.rehearsal.queue.indices.contains(index),
                !["coinFlip", "diceRoll"].contains(prompt.rehearsal.queue[index]) {
-                L18StoryRehearsal(prompt: prompt, key: prompt.rehearsal.queue[index], mediaScope: mediaScope,
+                L18StoryRehearsal(prompt: prompt, key: prompt.rehearsal.queue[index], approvedHosts: approvedHosts, mediaScope: mediaScope,
                                   makeAudio: makeAudio, close: close) {
                     if index + 1 < prompt.rehearsal.queue.count { index += 1 }
                     else { advance() }
@@ -1944,7 +1982,7 @@ struct L18StoryPrompt {
                 if let kind = prompt.chance {
                     let segment = prompt.segment(confirmed: confirmed)
                     let context = GamesBKitContext(kind: kind, segment: segment, projection: .init(kind: kind, segment: segment),
-                                                  enabled: false, busy: false, approvedHosts: [], selection: .constant([]),
+                                                  enabled: false, busy: false, approvedHosts: approvedHosts, selection: .constant([]),
                                                   text: .constant(""), markDirty: {}, prepare: { _, _, _ in })
                     if kind == .coinFlip { ChanceCoinFlipKit(context: context) }
                     else { ChanceDiceRollKit(context: context) }
@@ -1990,6 +2028,7 @@ struct L18StoryPrompt {
 @MainActor private struct L18StoryRehearsal: View {
     let prompt: L18StoryPrompt
     let key: String
+    let approvedHosts: Set<String>
     let mediaScope: UUID
     let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
     let close: () -> Void
@@ -2007,7 +2046,6 @@ struct L18StoryPrompt {
     @State private var nextStep: String?
     @State private var feedback = ""
     @State private var point: CGPoint?
-    @State private var targets: Set<String> = []
     @State private var sample = 0.0
     @State private var retry = 0
     @Environment(\.scenePhase) private var scene
@@ -2020,8 +2058,9 @@ struct L18StoryPrompt {
         return steps.first { $0["id"].text == (nextStep ?? row["startStepId"].text) } ?? steps.first ?? .null
     }
     private var timed: Bool { ["typeIn", "reaction", "stopwatch", "countdown"].contains(key) }
+    private var letterPool: Bool { key == "qa" && (try? PlayQuestionLetterPool(question: segment)) != nil }
     private var ownAction: Bool {
-        ["hangman", "sort", "match", "classify", "casebook", "testimony", "streetSeq"].contains(key)
+        letterPool || ["hangman", "sort", "match", "classify", "casebook", "testimony", "streetSeq"].contains(key)
     }
     var body: some View {
         Group {
@@ -2034,8 +2073,10 @@ struct L18StoryPrompt {
         .privacySensitive()
         .task(id: photo) {
             image = nil
-            guard let photo, let result = try? await photo.loadTransferable(type: Image.self), !Task.isCancelled else { return }
-            image = result
+            guard let photo, let data = try? await photo.loadTransferable(type: Data.self), !Task.isCancelled,
+                  let source = UIImage(data: data), let thumbnail = await source.byPreparingThumbnail(ofSize: CGSize(width: 1280, height: 1280)),
+                  !Task.isCancelled else { return }
+            image = Image(uiImage: thumbnail)
         }
     }
 
@@ -2083,13 +2124,16 @@ struct L18StoryPrompt {
                 let value = (answers[q["key"].text ?? ""] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !value.isEmpty else { return false }
                 if q["kind"].text == "pick" { return (q["options"].array ?? []).contains { $0["key"].text == value } }
-                return value.utf16.count <= (q["maxLength"].integer ?? 12)
+                let limit = q["maxLength"].integer ?? 12
+                return value.utf16.count <= (limit == 0 ? 12 : limit)
             }
         case "qa":
             if row["mode"].text == "SHOT" { return image != nil }
             return row["mode"].text == "PICK" ? !selected.isEmpty : !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case "branch": return (step["options"].array ?? []).isEmpty || !selected.isEmpty
-        case "estimate": return Double(input)?.isFinite == true
+        case "estimate":
+            guard let number = Double(input), number.isFinite else { return false }
+            return number >= (row["min"].double ?? 0) && number <= (row["max"].double ?? 1000)
         case "note": return !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && input.utf16.count <= (row["maxLength"].integer ?? 40)
         case "dailySign": return input.utf16.count <= 40
         case "predict", "blindTaste", "pricePair": return !selected.isEmpty
@@ -2122,17 +2166,8 @@ struct L18StoryPrompt {
                 feedback = change["voice"].text ?? ""
             }
         case "hiddenObject":
-            guard let point else { return }
-            let spots = row["hotspots"].array ?? []
-            for hit in spots {
-                guard let x = hit["x"].double, let y = hit["y"].double, let radius = hit["r"].double,
-                      let id = hit["id"].text, hypot(Double(point.x) - x, Double(point.y) - y) <= radius else { continue }
-                targets.insert(id)
-                break
-            }
-            self.point = nil
-            feedback = "\(targets.count) / \(spots.count)"
-            if targets.count < spots.count { return }
+            // 试玩只演玩家点选。坐标和命中结果由正式游玩服务端掌握。
+            guard point != nil else { return }
         case "random":
             let cards = row["items"].array ?? []
             if cards.indices.contains(attempts) { attempts += 1 }
@@ -2144,18 +2179,27 @@ struct L18StoryPrompt {
 
     @ViewBuilder private var controls: some View {
         if key == "qa", let accusation = prompt.rehearsal.accusation {
-            NativeGameAccusationKit(projection: accusation, approvedHosts: [], enabled: !confirmed, busy: false,
+            NativeGameAccusationKit(projection: accusation, approvedHosts: approvedHosts, enabled: !confirmed, busy: false,
                                     accuse: { _, _ in confirmed = true }, close: close, publish: { child = $0 })
+        } else if letterPool {
+            artwork(row["imageUrl"].text)
+            audio(row["audioUrl"].text)
+            PlayKitQuestionLetterPoolView(segment: segment, revision: key, enabled: !confirmed,
+                                          onDirty: {}, requestReview: review)
         } else if let deduction = DeductionKitKind(rawValue: key) {
             DeductionKitView(kind: deduction, segment: segment, enabled: !confirmed,
-                submit: { _, _ in confirmed = true; return true }, close: close)
+                submit: { action, _ in
+                    if action == DeductionKitKind.pressAction { return false }
+                    confirmed = true
+                    return true
+                }, close: close)
         } else if let kind, ["sort", "match", "classify"].contains(key) {
             PlayKitReasoningForm(kind: kind, segment: segment, enabled: !confirmed, onDirty: {}, requestReview: review)
         } else {
             switch key {
             case "hangman":
                 PlayKitHangmanView(projection: .init(segment: segment), enabled: !confirmed,
-                                   submit: { _ in confirmed = true }, close: close, segment: segment)
+                                   submit: { _ in confirmed = true }, close: close, segment: segment, approvedHosts: approvedHosts)
             case "barter":
                 NativeGameBarterKit(segment: segment, enabled: !confirmed, busy: false, onDirty: {},
                                     requestReview: review, publish: { child = $0 })
@@ -2192,6 +2236,9 @@ struct L18StoryPrompt {
         case "photoCheck":
             if let text = row["shotNote"].text { Text(verbatim: text) }
             choosePhoto
+            if row["allowSkip"].bool == true && image == nil {
+                Button("不拍照，继续", action: advance)
+            }
         case "scan":
             if let text = row["reply"].text { Text(verbatim: text) }
             artwork(row["imageUrl"].text)
@@ -2240,7 +2287,9 @@ struct L18StoryPrompt {
                 }
             }
         case "hiddenObject":
-            if let url = row["imageUrl"].text {
+            let targets = (segment["targets"].array ?? []).compactMap { $0["label"].text }
+            if !targets.isEmpty { Text(verbatim: targets.joined(separator: " · ")) }
+            if let url = segment["imageUrl"].text {
                 CYAsyncImage(url: QuestifyCardArtwork.safeURL(url)) { phase in
                     if let picture = phase.image {
                         picture.resizable().scaledToFit().overlay {
@@ -2255,16 +2304,25 @@ struct L18StoryPrompt {
                                 }
                             }
                         }
+                        .accessibilityRepresentation {
+                            Slider(value: Binding(get: { Double(point?.x ?? 0.5) }, set: {
+                                point = CGPoint(x: CGFloat($0), y: point?.y ?? 0.5)
+                            }), in: 0...1, step: 0.05) { Text("水平位置") }
+                            Slider(value: Binding(get: { Double(point?.y ?? 0.5) }, set: {
+                                point = CGPoint(x: point?.x ?? 0.5, y: CGFloat($0))
+                            }), in: 0...1, step: 0.05) { Text("垂直位置") }
+                        }
                     }
                 }
             }
         case "ballShake", "quietHold", "compass", "shout":
             if let text = row["kicker"].text { Text(verbatim: text).font(.headline) }
-            let goal = key == "compass" ? 360 : max(1, row["goal"].double ?? row["seconds"].double ?? 1)
+            let goal = key == "compass" ? 360.0 : key == "ballShake" ? max(1, row["goal"].double ?? 30)
+                : max(1, row["seconds"].double ?? (key == "shout" ? 5 : 15))
             if key == "compass" { Text(verbatim: (row["bearing"].double ?? 0).formatted() + "°") }
             Gauge(value: sample, in: 0...goal) {
                 Image(systemName: key == "compass" ? "location.north" : key == "ballShake" ? "circle.grid.3x3" : "waveform")
-            } currentValueLabel: { Text(verbatim: sample.formatted()) }
+            } currentValueLabel: { Text(verbatim: sample.formatted()) } minimumValueLabel: { Text("0") } maximumValueLabel: { Text(verbatim: goal.formatted()) }
                 .gaugeStyle(.accessoryCircularCapacity)
             Slider(value: $sample, in: 0...goal, step: 1)
                 .accessibilityLabel(Text("试玩"))
@@ -2310,8 +2368,8 @@ struct L18StoryPrompt {
     @ViewBuilder private func options(_ list: [PlayWireValue], multiple: Bool = false) -> some View {
         ForEach(list.indices, id: \.self) { i in
             let item = list[i], id = item["id"].text ?? item["key"].text ?? String(i)
-            artwork(item["imageUrl"].text)
-            CYChoiceRow(label: item["label"].text ?? item["name"].text ?? "", selected: selected.contains(id), enabled: !confirmed) {
+            artwork(item["imageUrl"].text ?? item["img"].text)
+            CYChoiceRow(label: item["label"].text ?? item["name"].text ?? "", selected: selected.contains(id), multi: multiple, enabled: !confirmed) {
                 if multiple {
                     if !selected.insert(id).inserted { selected.remove(id) }
                 } else { selected = [id] }
