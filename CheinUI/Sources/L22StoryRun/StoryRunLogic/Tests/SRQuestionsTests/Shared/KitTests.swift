@@ -47,6 +47,15 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(done.passed?.outcome, .right); XCTAssertEqual(done.answer, .picks(["a", "c"]))
     }
 
+    /// 又多选又有表格：当多选，不当表格（小程序 contract.js 的 tableOf）；不判对错的也不当表格。
+    func testMultiWithTableIsMulti() throws {
+        let both = #""mode":"PICK","multi":true,"options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}],"table":{"columns":["人","哪天"],"rows":[{"id":"a","cells":["甲","周一"]},{"id":"b","cells":["乙","周二"]}]}"#
+        let k = try XCTUnwrap(kit("qa", "{\(both)}"))
+        XCTAssertNil(k.question.table); XCTAssertTrue(k.question.isMulti); XCTAssertEqual(k.question.body.kind, .choice)
+        let single = try XCTUnwrap(kit("qa", "{\(both),\"judge\":false}"))
+        XCTAssertNil(single.question.table); XCTAssertFalse(single.question.isMulti)
+    }
+
     func testSpellFromBothKits() throws {
         let h = try XCTUnwrap(kit("hangman", #"{"inputMode":"pool","pool":["军","将","奖"],"slots":[{"i":4,"kind":"PREFILLED","ch":"振"},{"i":5,"kind":"SEPARATOR","ch":"·"},{"i":6,"kind":"BLANK","ch":"漏"},{"i":7,"kind":"FILLED","ch":"军"}]}"#, title: "匾上缺了什么"))
         guard case let .spell(slots, pool) = h.question.body else { return XCTFail() }

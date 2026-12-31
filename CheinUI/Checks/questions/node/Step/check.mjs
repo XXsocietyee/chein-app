@@ -13,7 +13,7 @@ const { prints: was, ...cases } = JSON.parse(fs.readFileSync(file, 'utf8')), sta
 say(!stale.length, 'port.mjs 跟得上源文件', stale.join('、')); say(same(cases, fresh) && fs.readFileSync(swiftFile, 'utf8') === swift, 'cases.json 和 XCTest 里的是同一份');
 
 /** 只留有东西的字段，和考题的写法一样 */
-const slim = v => { if (!v) return v; const o = {}; for (const [k, x] of Object.entries(v)) if (!(x == null || x === '' || (k === 'cooldown' && !x) || k === 'rounds' || k === 'step')) o[k] = x; if (v.step) o.step = v.step.id; return o; };
+const slim = v => { if (!v) return v; const o = {}; for (const [k, x] of Object.entries(v)) if (!(x == null || x === '' || ((k === 'cooldown' || k === 'rule') && !x) || k === 'rounds' || k === 'step')) o[k] = x; if (v.step) o.step = v.step.id; return o; };
 const show = s => (s?.done?.verdict ? { done: { verdict: slim(s.done.verdict) } } : s), kitOf = name => A.kitOf(cases.kits[name][0], cases.kits[name][1], { id: N }), reply = r => (!r ? null : r.offline ? S.OFFLINE : S.read(r.status, r.body));
 for (const c of cases.scenarios) {
   const run = new S.Run(kitOf(c.kit), N, { isStarted: !!c.started }), wrong = [];
