@@ -1372,7 +1372,7 @@ extension PlayAdvancedCoordinator {
         if state == nil { await start() }
         if phase == "unknown" { await recover() }
         if phase == "rejected" { await rereadQuestion() }
-        guard pending == nil, phase == "ready", state != nil else { return nil }
+        guard pending == nil, phase == "ready", !wasRefused, state != nil else { return nil }
         return before
     }
 
@@ -1423,8 +1423,9 @@ extension PlayAdvancedCoordinator {
         return await questionResult()
     }
 
+    // 最新主机拿到未执行证明后会重读并恢复 ready，同时保留拒绝原因。能再答不代表上次成功。
     private func questionResult() async -> PlayQuestionWhole {
-        if pending == nil, phase == "ready", let state { return .settled(state) }
+        if pending == nil, phase == "ready", !wasRefused, let state { return .settled(state) }
         if refusal != nil {
             if case .rejected(_, let message)? = issue { return .over(message ?? "") }
             return .over("")
@@ -1438,7 +1439,7 @@ extension PlayAdvancedCoordinator {
             case .notExecuted: return await releaseQuestion(held) ? .refused(message ?? "") : .unknown
             case .found:
                 if phase == "unknown" { await recover() }
-                if pending == nil, phase == "ready", let state { return .settled(state) }
+                if pending == nil, phase == "ready", !wasRefused, let state { return .settled(state) }
                 return .unknown
             case .missing, .unknown: return .unknown
             }
