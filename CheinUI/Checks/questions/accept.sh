@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 验收一：状态机和数据，一条命令，十来秒。逐条打印「过 / 不过 / 未到」和规则出处；有「不过」返回 1。
 #   accept.sh                      目录旁边有 chengyin 就拿小程序的真代码现算，没有就用存下的期望值
-#   accept.sh --chengyin <目录>    指定 chengyin 在哪（要有 origin/dice/questions-integ）
+#   accept.sh --chengyin <目录>    指定 chengyin 在哪（要有 origin/feature/dice-gemini-1227-sync）
 # 云端没有 Swift，也不装：XCTest 由组长在本机跑（SRQuestionsTests/AcceptState/），这里只标「Swift 未跑」。
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; node="$here/node/AcceptState"; ui="$(cd "$here/../.." && pwd)"; out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT

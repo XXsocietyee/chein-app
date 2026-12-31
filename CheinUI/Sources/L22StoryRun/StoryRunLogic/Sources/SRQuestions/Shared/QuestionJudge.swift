@@ -95,6 +95,10 @@ public struct QZJudge: Codable, Equatable, Sendable {
     private func rounds(for body: QZBody) -> Int? {
         guard case let .sorting(bins, _) = body else { return nil }
         if let n = done["rounds"].whole { return max(0, min(bins.count, n)) }
+        if case let .object(cats) = done["cats"] {
+            let count = bins.prefix { cats[$0.id] != nil }.count
+            if count > 0 { return count }
+        }
         guard case let .placement(map)? = confirmed(for: body) else { return nil }
         return bins.lastIndex { map.values.contains($0.id) }.map { $0 + 1 }
     }

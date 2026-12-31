@@ -36,6 +36,7 @@ public struct QZKit: Equatable, Sendable {
         func first(_ keys: [String]) -> String {
             keys.compactMap { c[$0].text }.first { !$0.allSatisfy(\.isWhitespace) } ?? ""
         }
+        guard !c["referenceUrl"].isFilled else { return nil }
         var typed = false, asked = first(["prompt", "title"])
         let body: QZBody
         var table: QZTable?
@@ -50,16 +51,14 @@ public struct QZKit: Equatable, Sendable {
             } else {
                 guard mode == "PICK", !c["audioUrl"].isFilled, !c["imageUrl"].isFilled else { return nil }
                 let items = c["options"].list.map { o in
-                    QZItem(id: o["id"].text ?? "", text: o["label"].text ?? "", image: (o["img"].text ?? o["imageUrl"].text).flatMap { $0.isEmpty ? nil : image($0) })
+                    QZItem(id: o["id"].text ?? "", text: o["label"].text ?? o["t"].text ?? o["alt"].text ?? "", image: (o["img"].text ?? o["imageUrl"].text).flatMap { $0.isEmpty ? nil : image($0) })
                 }
                 guard Self.isSound(items, 2) else { return nil }
-                // 选图的多选还没搬，走现有画面
-                if Self.isMulti(c), items.contains(where: { $0.image != nil }) { return nil }
                 // 带「多选」的一律不当表格（contract.js 的 tableOf）
                 table = c["multi"].flag == true ? nil : Self.table(c, items, memo: id)
                 let pictures = items.filter { $0.image != nil }.count
                 if table != nil { body = .choice(items) }
-                else if pictures == items.count, items.count <= Self.most.image { body = .image(items) }
+                else if pictures == items.count, items.count <= 4 { body = .image(items) }
                 else if pictures == 0, items.count <= Self.most.choice, items.allSatisfy({ !$0.text.isEmpty }) { body = .choice(items) }
                 else { return nil }
             }
@@ -98,10 +97,16 @@ public struct QZKit: Equatable, Sendable {
         }
         question = QZQuestion(id: id, title: asked.trimmingCharacters(in: .whitespacesAndNewlines), body: body, canHint: canHint)
         question.table = table
+        question.revision = [c["sessionId"], c["version"], c["attempts"]].map { $0.text ?? "" }.joined(separator: "/")
+        question.lead = c["lead"].text ?? ""
+        if body.kind == .spell, let heading = c["title"].text, !heading.isEmpty, heading != asked {
+            question.title = heading
+            question.lead = [question.lead, asked].filter { !$0.isEmpty }.joined(separator: "\n")
+        }
         // 没有这个字段就是没填
         if body.kind == .order { question.hasWord = c["hasWord"].flag == true }
         if let limit = c["limitSeconds"].whole, limit > 0 { question.limit = Double(limit) }
-        question.isMulti = kit == "qa" && body.kind == .choice && Self.isMulti(c)
+        question.isMulti = kit == "qa" && (body.kind == .choice || body.kind == .image) && Self.isMulti(c)
         isTyped = typed
         missedBefore = kit != "branch" && (c["attempts"].whole ?? 0) > 0 && c["passed"].flag != true
         if case let .story(step) = body {
@@ -119,7 +124,7 @@ public struct QZKit: Equatable, Sendable {
         let reply = said(c["solved"].flag == true ? c["feedback"].text : c["lastFeedback"].text ?? c["feedback"].text)
         if isRight { return QZVerdict(.right, reply: reply) }
         var missed: QZVerdict
-        if c["finished"].flag == true { missed = QZVerdict(.ended, reply: reply) }
+        if c["finished"].flag == true || c["terminal"].flag == true { missed = QZVerdict(.ended, reply: reply) }
         else {
             guard (c["attempts"].whole ?? 0) > 0 else { return nil }
             missed = QZVerdict(.wrong, reply: reply.isEmpty && isMulti(c) ? multiReply : reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
@@ -153,7 +158,7 @@ public struct QZKit: Equatable, Sendable {
         guard QZSession.fits(payload, question) else { return nil }
         switch (payload, question.body) {
         // 多选只认 optionIds，单选只认 optionId：发错了服务器不报错，会当成另一种读
-        case let (.picks(ids), .choice(items)):
+        case let (.picks(ids), .choice(items)), let (.picks(ids), .image(items)):
             return Write(action: "SUBMIT_QA", payload: ["optionIds": .array(items.map(\.id).filter { ids.contains($0) }.map(JSONValue.string))])
         case let (.pick(_, id), _): return Write(action: "SUBMIT_QA", payload: ["optionId": .string(id)])
         case let (.branch(_, id), _): return Write(action: "CHOOSE", payload: ["optionId": .string(id)])
@@ -207,7 +212,7 @@ public struct QZKit: Equatable, Sendable {
     private static func last(_ c: JSONValue, _ question: QZQuestion) -> QZPayload? {
         let said: QZPayload?, body = question.body
         switch body {
-        case let .choice(items) where question.isMulti:
+        case let .choice(items) where question.isMulti, let .image(items) where question.isMulti:
             let ids = c["lastOptionIds"].list.compactMap(\.text)
             said = .picks(items.map(\.id).filter { ids.contains($0) })
         case let .choice(items), let .image(items):

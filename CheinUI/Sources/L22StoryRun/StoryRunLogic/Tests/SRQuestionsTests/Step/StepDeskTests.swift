@@ -89,7 +89,8 @@ final class StepDeskTests: XCTestCase {
             var t = shell(await second.open())
             XCTAssertEqual(t.stage, .reading); XCTAssertFalse(t.canContinue)
             let sent = await run(t.opened(), &t, second)
-            guard case let .send(final)? = sent.first else { XCTFail("\(plan.kit) 没补交"); continue }
+            guard case let .save(record)? = sent.first, case let .send(final)? = sent.dropFirst().first else { XCTFail("\(plan.kit) 没补交"); continue }
+            XCTAssertEqual(record.requestID, final.id); XCTAssertEqual(record.payload, plan.final)
             XCTAssertEqual(final.payload, plan.final); XCTAssertTrue(t.canContinue, plan.kit); XCTAssertTrue(t.session.firstTry)
             let starts = await wire.log.filter { $0 == "start" }.count
             XCTAssertEqual(starts, 1, "一局一题只开一次")

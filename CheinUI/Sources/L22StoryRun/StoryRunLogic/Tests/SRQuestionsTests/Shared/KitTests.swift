@@ -33,7 +33,7 @@ final class KitTests: XCTestCase {
         XCTAssertNil(kit("match", #"{"left":[{"id":"a"},{"id":"b"}],"right":[{"id":"1"}]}"#)); XCTAssertNil(kit("photo", "{}")); XCTAssertNil(kit("qa", "null"))
     }
 
-    /// 多选：交 optionIds，按选项的顺序；不判对错的照旧当单选；选项是图的还走现有画面。
+    /// 多选：交 optionIds，按选项的顺序；不判对错的照旧当单选；选图多选也按选项顺序交。
     func testMulti() throws {
         let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"},{"id":"c","label":"丙"}]"#
         let k = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\(two)}"))
@@ -42,7 +42,10 @@ final class KitTests: XCTestCase {
         XCTAssertNil(k.whole(.picks([]))); XCTAssertNil(k.whole(.picks(["a", "a"]))); XCTAssertNil(k.whole(.picks(["x"]))); XCTAssertNil(k.whole(.pick(index: 0, optionID: "a")), "多选不收单个")
         let single = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"judge\":false,\(two)}"))
         XCTAssertFalse(single.question.isMulti); XCTAssertNil(single.whole(.picks(["a"])), "单选不收几个")
-        XCTAssertNil(kit("qa", #"{"mode":"PICK","multi":true,"options":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","img":"https://x.test/b.jpg"}]}"#))
+        let images = try XCTUnwrap(kit("qa", #"{"mode":"PICK","multi":true,"options":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","img":"https://x.test/b.jpg"}]}"#))
+        XCTAssertEqual(images.question.body.kind, .image)
+        XCTAssertNil(images.whole(.pick(index: 0, optionID: "a")))
+        XCTAssertEqual(images.whole(.picks(["b", "a"])), .init(action: "SUBMIT_QA", payload: ["optionIds": str(["a", "b"])]))
         let done = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"attempts\":1,\"passed\":true,\"lastOptionIds\":[\"c\",\"a\"],\(two)}"))
         XCTAssertEqual(done.passed?.outcome, .right); XCTAssertEqual(done.answer, .picks(["a", "c"]))
     }

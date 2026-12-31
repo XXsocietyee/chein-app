@@ -1,6 +1,6 @@
 // 验收一：状态机和数据。
 //   node check.mjs                      用存下的期望值核对（两秒内）
-//   node check.mjs --chengyin <目录>    另外把小程序的真代码取出来现算一遍，期望值旧了会报（目录里要有 origin/dice/questions-integ）
+//   node check.mjs --chengyin <目录>    另外把小程序的真代码取出来现算一遍，期望值旧了会报（目录里要有 origin/feature/dice-gemini-1227-sync）
 //   加 --write                          重新生成 cases.json、XCTest 里的常量、源文件指纹
 // 走的是 port.mjs（照 Swift 抄的 JS），不是 Swift：过了只说明「照抄的这份规则对」，Swift 要另跑 XCTest。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ function say(ok, name, rule, why = '') {
 const head = t => console.log('\n## ' + t);
 
 // ---------- 小程序的真代码 ----------
-const REF = process.env.CHENGYIN_REF ?? 'origin/dice/questions-integ', home = arg('--chengyin') ?? process.env.CHENGYIN ?? path.resolve(ui, '../../chengyin'); let mini = null, room = null;
+const REF = process.env.CHENGYIN_REF ?? 'origin/feature/dice-gemini-1227-sync', home = arg('--chengyin') ?? process.env.CHENGYIN ?? path.resolve(ui, '../../chengyin'); let mini = null, room = null;
 try {
   execFileSync('git', ['-C', home, 'rev-parse', '--verify', '-q', REF], { stdio: 'pipe' }); room = fs.mkdtempSync(path.join(os.tmpdir(), 'accept-state-'));
   const tar = execFileSync('git', ['-C', home, 'archive', REF, 'chengyinhub-xcx/pages', 'chengyinhub-xcx/utils', 'chengyinhub-xcx/behaviors', 'chengyinhub-xcx/components', 'chengyinhub-xcx/tests/playrun/m5', 'chengyinhub-xcx/tests/playrun/m5-0', 'contract/dice-run'], { maxBuffer: 1 << 30 });
@@ -54,7 +54,7 @@ function miniJudge(c) {
 if (write || mini) {
   if (!mini) { console.error('--write 要有 --chengyin'); process.exit(2); }
   const S = await import('./cases.src.mjs'), fresh = JSON.parse(JSON.stringify({ made: 'node check.mjs --write', kits: S.kits.map(c => ({ ...c, want: miniKit(c) })), receipts: S.receipts.map(c => ({ ...c, want: miniReceipt(c) })), judges: S.judges.map(c => ({ ...c, want: miniJudge(c) })), payloads: S.payloads }));
-  const { prints, ...rest } = cases ?? {}; if (!write && !same(rest, fresh)) { say(false, 'cases.json 和小程序现在的代码不一样', '第七节：小程序现在的题以 dice/questions-integ 为准', '重跑 --write'); }
+  const { prints, ...rest } = cases ?? {}; if (!write && !same(rest, fresh)) { say(false, 'cases.json 和小程序现在的代码不一样', '第七节：小程序现在的题以 feature/dice-gemini-1227-sync 为准', '重跑 --write'); }
   if (write) {
     cases = { ...fresh, prints: Object.fromEntries(WATCH.map(f => [f, print(f)])) }; fs.writeFileSync(casesFile, JSON.stringify(cases) + '\n');
     const at = path.join(logic, 'Tests/SRQuestionsTests/AcceptState'); fs.mkdirSync(at, { recursive: true });
@@ -110,7 +110,7 @@ each('别的题的作答、编号对不上的，不发出去', G3 + '题型不�
 each('杀掉重进：没送到的摆回来，同一个编号', R6 + '杀掉重进', (k, p) => { const s = shell(k), [, [, r]] = s.submit(p.a, 0, 'a'), t = new A.Shell(q(k), { saved: JSON.parse(JSON.stringify(s.box)) }); eq([t.s.phase, t.s.pending.id, t.s.pending.payload, t.isRestored], ['unsent', 'a', p.a, true], '重进以后'); eq(t.resend()[0][1].id, r.id, '重交的编号'); ok(new A.Shell(q(k), { saved: { ...s.box, scope: '别的局' } }).s.phase === 'entering', '别的局的也摆出来了'); });
 each('杀掉重进：服务器其实判过了，不再重交', R6 + '杀掉重进；合同第 9 节 seq', (k, p) => { const s = shell(k); s.submit(p.a, 0, 'a'); const t = new A.Shell(q(k), { saved: s.box, judge: jd(k, 1, 'wrong', p.empty, p.bad) }); eq(t.s.phase, 'entering', '又摆成没送到'); t.entered(); eq(t.s.seq, 1, '接着第几次'); ok(!t.s.firstTry, '以前错过没记住'); }, STEP);
 each('杀掉重进：做到一半接着做，对了的还在', R6 + '杀掉重进；第三节 question.confirmed', (k, p) => { const t = new A.Shell(q(k), { judge: jd(k, 1, 'step', p.half) }); t.entered(); eq(t.s.question.confirmed, A.confirmedOf(jd(k, 1, 'step', p.half), Q[k]), '认下的'); ok(!t.s.submit(p.b, 0, 'x') && t.s.submit(p.c, 0, 'x')?.seq === 1, '接着做不对'); }, ['match', 'sorting']);
-each('杀掉重进：全对了、整份没交，打开就补交', '合同第 9 节 solved 以后', (k, p) => { const t = new A.Shell(q(k), { judge: jd(k, 1, 'solved', p.done) }); ok(!t.canContinue, '没补交就能继续'); const [[, f]] = t.opened(); eq(f.payload, p.final, '补交的'); t.receive({ offline: true }, f.id, 0); eq(t.finalState, 'unsent', '断网'); eq(t.resend()[0][1].id, f.id, '补交编号'); t.receive({ verdict: V('right', { reply: '话' }) }, f.id, 0); ok(t.canContinue, '补交成了不能继续'); }, STEP);
+each('杀掉重进：全对了、整份没交，打开就补交', '合同第 9 节 solved 以后', (k, p) => { const t = new A.Shell(q(k), { judge: jd(k, 1, 'solved', p.done) }); ok(!t.canContinue, '没补交就能继续'); const [[save, record], [send, f]] = t.opened(); eq([save, send, record.requestID], ['save', 'send', f.id], '先存再交'); eq(f.payload, p.final, '补交的'); t.receive({ offline: true }, f.id, 0); eq(t.finalState, 'unsent', '断网'); eq(t.resend()[1][1].id, f.id, '补交编号'); t.receive({ verdict: V('right', { reply: '话' }) }, f.id, 0); ok(t.canContinue, '补交成了不能继续'); }, STEP);
 each('重进时，错过又做对一步的，不能算一次答对', 'RULES 逐项判「答错次数 +1，这一站就不算一次答对」；小程序 machine.js slips()', (k, p) => { const half = p.half ? 'step' : 'solved', t = new A.Shell(q(k), { judge: jd(k, 2, half, p.half ?? p.done) }); ok(!t.s.firstTry, 'judge.seq=2 而认下的只有 1 步，firstTry 还是 true，会多给一颗星'); ok(new A.Shell(q(k), { judge: jd(k, 1, half, p.half ?? p.done) }).s.firstTry, '一路没错的也算成错过'); }, STEP);
 each('次数用完、没做对：不能给星、不能演成一次答对', '第三节「对错由服务器定」；小程序 machine.js read() over 不叫 good', (k, p) => { const s = shell(k); s.submit(p.a, 0, 'a'); s.receive({ verdict: V('ended', { reply: '用完了' }) }, 'a', 0); const fx = s.settle().map(x => x[0]); ok(s.isLost && s.stage === 'reading', '没停到回应上'); eq(fx, [], '星和宠物都不该来'); eq(s.closing, '用完了', '回应'); }, KINDS.filter(k => k !== 'story'));
 each('剧情多段：一段接一段，上一段的不能再交，走到头收尾', R6 + '剧情多段', () => { const s = shell('story'), n = i => ({ id: 's' + i, title: '', text: '第' + i, options: [{ id: 'x' + i, text: '走' }, { id: 'y' + i, text: '停' }], terminal: false }); s.submit(PLAN.story.a, 0, 'a'); s.receive({ verdict: V('next', { step: n(2) }) }, 'a', 0); eq([s.s.phase, s.s.body.step.id], ['playing', 's2'], '第二段'); ok(!s.s.submit(PLAN.story.a, 0, 'b'), '上一段的还收'); s.submit({ t: 'branch', index: 1, id: 'y2' }, 0, 'c'); s.receive({ verdict: V('next', { step: { ...n(3), options: [], terminal: true } }) }, 'c', 0); eq(s.s.phase, 'ended', '走到头'); eq(s.path, [{ stepID: 's1', option: 'o1' }, { stepID: 's2', option: 'y2' }], '选了什么'); s.settle(); ok(s.canContinue, '不能继续'); }, ['story']);

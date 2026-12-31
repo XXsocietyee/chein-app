@@ -11,7 +11,7 @@ const pair = (l, r) => ({ t: 'pairs', list: [[l, r]] }), order = s => ({ t: 'ord
 const J = (kind, seq, result, done, x = {}) => ({ nodeId: NODE, kind, seq, result, bad: [], done, left: null, ...x });
 const ok = data => ({ status: 200, body: { code: 200, msg: 'ok', data } }), judged = (j, x = {}) => ok({ v: 1, enabled: false, judges: { [NODE]: j }, ...x }), no = (errorCode, code = 409, data) => ({ status: 200, body: { code, msg: '不行', errorCode, ...(data ? { data } : {}) } });
 const ask = (id, payload, seq, want) => ({ ask: { id, payload, ...(seq == null ? {} : { seq }) }, want }), take = (id, reply, want, now = 100) => ({ take: { id, now, ...reply }, want });
-const START = { start: 1 }, check = (seq, payload) => ({ check: [NODE, seq, payload] }), whole = (action, payload) => ({ whole: [action, payload] }), done = r => ({ done: r }), verdict = (o, x = {}) => done({ verdict: { o, ...x } }), OFF = { offline: true }, off = done({ offline: 1 }), refused = t => done({ refused: t });
+const START = { start: 1 }, check = (seq, payload) => ({ check: [NODE, seq, payload] }), whole = (action, payload) => ({ whole: [action, payload] }), done = r => ({ done: r }), verdict = (o, x = {}) => done({ verdict: { o, rule: 0, ...x } }), OFF = { offline: true }, off = done({ offline: 1 }), refused = t => done({ refused: t });
 const started = ok({ sessionId: '1' }), open = (reply, want) => ({ open: reply, want }), fresh = { seq: null, passed: null, missed: false, old: false };
 const PAIRS = [['a', '1'], ['b', '2'], ['c', '3'], ['d', '4']], all = whole('SUBMIT_MATCH', { pairs: PAIRS }), PL = { a: 'x', b: 'y', c: 'z', d: 'x', e: 'y' };
 export const scenarios = [
@@ -45,7 +45,7 @@ export const scenarios = [
     ask('2', order('abcd'), 0, whole('SUBMIT_SORT', { order: ['a', 'b', 'c', 'd'] })), take('2', ok({ playKit: { sort: { attempts: 2, passed: true, lastFeedback: '好。' } }, words: [{ nodeId: NODE, text: '末班船' }] }), verdict('right', { reply: '好。', word: '末班船', confirmed: order('abcd') })), ask('2-all', order('abcd'), null, verdict('right', { reply: '好。', word: '末班船', confirmed: order('abcd') })),
   ], end: { isStepwise: false, isDone: true, old: false } })),
   { name: '老后端的连线：画面攒不出整份，换现有画面', kit: 'match', started: true, moves: [ask('1', pair('a', '1'), 0, check(0, { pair: ['a', '1'] })), take('1', { status: 404, body: '' }, refused(0))], end: { isStepwise: false, old: true } },
-  { name: '老后端：读状态就知道，连线不打开新画面', kit: 'match', moves: [open({ status: 404, body: '' }, { ...fresh, old: true })], end: { isStepwise: false } },
+  { name: '老后端：开题时知道没有逐项接口，连线仍可整份提交', kit: 'match', moves: [open({ status: 404, body: '' }, fresh)], end: { isStepwise: false, old: false } },
   { name: '老后端：分类只有两类，一次就是整份', kit: 'two', started: true, moves: [open({ status: 404, body: '' }, fresh), ask('1', round('x', 'ab', 'a'), 0, whole('SUBMIT_CLASSIFY', { placement: { a: 'x', b: 'y' } })), take('1', ok({ classify: { passed: true, attempts: 1 } }), verdict('right', { confirmed: { t: 'placement', map: { a: 'x', b: 'y' } } }))], end: { isDone: true, old: false } },
   { name: '全对以后整份交，两次都成了才算完；内容用服务器的', kit: 'match', started: true, moves: [
     ask('1', pair('d', '4'), 3, check(3, { pair: ['d', '4'] })), take('1', judged(J('match', 4, 'solved', { pairs: PAIRS })), verdict('right', { seq: 4, confirmed: { t: 'pairs', list: PAIRS } })),

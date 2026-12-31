@@ -67,7 +67,7 @@ public struct QZSession: Equatable, Sendable {
     /// 返回 nil 就是现在不能交：等回执、没送到、已经过了、冷却没完、题型不符。
     public mutating func submit(_ payload: QZPayload, now: Double, id: String = UUID().uuidString) -> Request? {
         guard phase.canTouch, now >= readyAt, Self.fits(payload, question), !overlaps(payload) else { return nil }
-        let request = Request(id: id, questionID: question.id, payload: payload, seq: question.body.kind.isStepwise ? seq : nil)
+        let request = Request(id: id, questionID: question.id, payload: payload, seq: question.checkSteps && question.body.kind.isStepwise ? seq : nil)
         pending = request; phase = .sending
         return request
     }
@@ -176,7 +176,7 @@ public struct QZSession: Equatable, Sendable {
 
     /// 连同是不是多选一起看：多选只收几项，单选只收一项。
     static func fits(_ payload: QZPayload, _ question: QZQuestion) -> Bool {
-        if case .choice = question.body {
+        if question.body.kind == .choice || question.body.kind == .image {
             if case .picks = payload { return question.isMulti && fits(payload, question.body) }
             return !question.isMulti && fits(payload, question.body)
         }
@@ -186,7 +186,7 @@ public struct QZSession: Equatable, Sendable {
         switch (payload, body) {
         case let (.pick(i, id), .choice(items)), let (.pick(i, id), .image(items)):
             return items.indices.contains(i) && items[i].id == id
-        case let (.picks(ids), .choice(items)):
+        case let (.picks(ids), .choice(items)), let (.picks(ids), .image(items)):
             return !ids.isEmpty && Set(ids).count == ids.count && Set(ids).isSubset(of: Set(items.map(\.id)))
         case let (.slots(map), .spell(slots, _)):
             let open = Set(slots.filter(\.isFillable).map(\.index))

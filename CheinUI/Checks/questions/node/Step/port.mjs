@@ -71,7 +71,7 @@ export class Run {
   open(r) {
     if (r?.t === 'ok') { if (this.adopt(r.data)) this.isStarted = true; } else if (r?.t === 'missing' || ['DR_OFF', 'DR_BAD_REQUEST'].includes(r?.code)) this.isStepwise = false;
     const question = clone(this.kit.question), b = question.body, j = this.judge;
-    if (!this.isDone && !this.isStepwise) { if (b.kind === 'match') this.needsOldScreen = true; if (b.kind === 'sorting') this.needsOldScreen = b.bins.length > 2; }
+    question.checkSteps = this.isStepwise;
     if (b.kind === 'order' && this.word && (this.isDone || this.solved)) b.word = this.word;
     let passed = this.kit.passed; if (!passed && j && j.kind === b.kind && j.left === 0 && j.result !== 'solved') passed = V('ended', { reply: said(j.text) });
     return { question, judge: j, passed, missedBefore: this.kit.missedBefore || (j ? slips(j, b) : 0) > 0, answer: passed && j ? confirmedOf(j, b) : null, needsOldScreen: this.needsOldScreen };

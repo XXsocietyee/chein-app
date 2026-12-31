@@ -47,7 +47,13 @@ final class StepRunTests: XCTestCase {
             var config = base
             config["title"] = nil
             config.merge(extra) { _, new in new }
-            XCTAssertEqual(QZKit("hangman", config: .object(config), id: "9004", fallbackTitle: "站点题干")?.question.title, one.list[1].text)
+            let question = try XCTUnwrap(QZKit("hangman", config: .object(config), id: "9004", fallbackTitle: "站点题干")).question
+            if let title = extra["title"]?.text, let prompt = extra["prompt"]?.text, !prompt.allSatisfy(\.isWhitespace), title != prompt {
+                XCTAssertEqual(question.title, title)
+                XCTAssertEqual(question.lead, one.list[1].text)
+            } else {
+                XCTAssertEqual(question.title, one.list[1].text)
+            }
         }
     }
 
@@ -108,6 +114,7 @@ enum StepText {
         switch p {
         case let .picks(ids): return .object(["t": .string("picks"), "ids": strings(ids)])
         case let .pick(index, id): return .object(["t": .string("pick"), "index": number(index), "id": .string(id)])
+        case let .picks(ids): return .object(["t": .string("picks"), "ids": strings(ids)])
         case let .branch(index, id): return .object(["t": .string("branch"), "index": number(index), "id": .string(id)])
         case let .order(ids): return .object(["t": .string("order"), "ids": strings(ids)])
         case let .pairs(list): return .object(["t": .string("pairs"), "list": .array(list.map { strings([$0.left, $0.right]) })])
@@ -122,7 +129,7 @@ enum StepText {
 
     /// 只写有东西的字段。
     static func verdict(_ v: QZVerdict) -> JSONValue {
-        var out: [String: JSONValue] = [:]
+        var out: [String: JSONValue] = ["rule": number(v.rule)]
         switch v.outcome {
         case .right: out["o"] = .string("right")
         case .wrong: out["o"] = .string("wrong")
