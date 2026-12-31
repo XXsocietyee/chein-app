@@ -42,6 +42,7 @@ export function stubOf(s) {
 /** 分类做完了几轮，空的也算：服务器给了 done.rounds 就用它；老服务器只给 placement，看认下的条目里排得最后的那一类 */
 function roundsOf(j, body) {
   if (body.kind !== 'sorting') return null; const given = whole(j.done?.rounds); if (given != null) return Math.max(0, Math.min(body.bins.length, given));
+  let prefix = 0; while (prefix < body.bins.length && j.done?.cats?.[body.bins[prefix].id] != null) prefix++; if (prefix) return prefix;
   const c = body.kind === 'sorting' ? confirmedOf(j, body) : null; if (!c) return null;
   const n = body.bins.map(b => Object.values(c.map).includes(b.id)).lastIndexOf(true); return n < 0 ? null : n + 1;
 }
@@ -58,18 +59,18 @@ function shown(j, body, tried) {
 export function judgeVerdict(j, body, { word = null, tried = null } = {}) {
   if (j.kind !== body.kind) return null;
   const ids = body.kind === 'spell' ? j.bad.filter(n => Number.isInteger(n) && body.slots[n]).map(n => String(body.slots[n].index)) : j.bad.filter(x => typeof x === 'string');
-  const base = { reply: '', cooldown: 0, seq: j.seq, confirmed: confirmedOf(j, body), rounds: roundsOf(j, body), peek: null, word: null };
+  const base = { rule: 0, reply: '', cooldown: 0, seq: j.seq, confirmed: confirmedOf(j, body), rounds: roundsOf(j, body), peek: null, word: null };
   return j.result === 'step' ? { o: 'step', ...base } : j.result === 'solved' ? { o: 'right', ...base, word } : j.result === 'wrong' ? { o: 'wrong', wrongIDs: ids, ...base, reply: saidOf(j.text), peek: shown(j, body, tried) } : null;
 }
 export const V = (o, x = {}) => ({ o, reply: '', wrongIDs: null, cooldown: 0, seq: null, confirmed: null, rounds: null, peek: null, word: null, rule: 0, ...x });
 
 // ---------- QuestionSession.swift ----------
 /** 连同是不是多选一起看 */
-export const fitsQ = (p, q) => (q.body.kind !== 'choice' || (p.t === 'picks') === (q.isMulti === true)) && fits(p, q.body);
+export const fitsQ = (p, q) => (!['choice', 'image'].includes(q.body.kind) || (p.t === 'picks') === (q.isMulti === true)) && fits(p, q.body);
 export function fits(p, b) {
   const ids = l => l.map(x => x.id);
   if (p.t === 'pick' && (b.kind === 'choice' || b.kind === 'image')) return b.items[p.index]?.id === p.id;
-  if (p.t === 'picks' && b.kind === 'choice') return p.ids.length > 0 && uniq(p.ids) && p.ids.every(x => ids(b.items).includes(x));
+  if (p.t === 'picks' && ['choice', 'image'].includes(b.kind)) return p.ids.length > 0 && uniq(p.ids) && p.ids.every(x => ids(b.items).includes(x));
   if (p.t === 'slots' && b.kind === 'spell') { const open = b.slots.filter(fillable).map(s => String(s.index)), k = Object.keys(p.map); return k.length > 0 && k.every(i => open.includes(i) && p.map[i] !== ''); }
   if (p.t === 'order' && b.kind === 'order') return p.ids.length === b.items.length && same([...new Set(p.ids)].sort(), [...new Set(ids(b.items))].sort());
   if (p.t === 'round' && b.kind === 'sorting') return ids(b.bins).includes(p.bin) && uniq(p.rows) && p.rows.every(x => ids(b.items).includes(x)) && uniq(p.inside) && p.inside.every(x => p.rows.includes(x));
@@ -106,7 +107,7 @@ export class Session {
   touched() { if (this.phase === 'wrong') this.go('playing'); }
   submit(p, now, id) {
     if (!this.canTouch || now < this.readyAt || !fitsQ(p, this.question) || this.overlaps(p)) return null;
-    this.pending = { id, questionID: this.question.id, payload: clone(p), seq: STEPWISE.includes(this.body.kind) ? this.seq : null }; this.go('sending'); return this.pending;
+    this.pending = { id, questionID: this.question.id, payload: clone(p), seq: this.question.checkSteps !== false && STEPWISE.includes(this.body.kind) ? this.seq : null }; this.go('sending'); return this.pending;
   }
   resend() { if (this.phase !== 'unsent' || !this.pending) return null; this.go('sending'); return this.pending; }
   /** 限时到了：没送到的不算，收题；还在等回执的先等 */
@@ -164,7 +165,10 @@ export function standing(saved, question, scope, passed = false, seq = 0) {
 }
 export class Shell {
   constructor(question, { scope = '局', missedBefore = false, passed = null, answer = null, judge = null, saved = null, endingWritten = false } = {}) {
-    this.scope = scope; const s = this.s = new Session(question, { missedBefore, passed }); if (judge) s.restore(judge);
+    this.scope = scope; const s = this.s = new Session(question, { missedBefore, passed }); if (judge) {
+      s.restore(judge);
+      if (s.final && saved && saved.scope === scope && saved.questionID === question.id && saved.seq == null && same(saved.payload, s.final.payload)) s.final.id = saved.requestID;
+    }
     this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.lastPicks = []; this.path = []; this.box = saved; this.deadline = null; this.heldUntil = null; this.isEndingWritten = endingWritten && s.isOver && s.body.kind === 'story';
     if (s.isOver || !saved || standing(saved, s.question, scope, false, s.seq) !== 'waiting') return;
     s.entered(); if (s.submit(saved.payload, 0, saved.requestID)) { s.offline(saved.requestID); this.answer = added(saved.payload, s.question.confirmed); this.isRestored = true; if (saved.payload.t === 'pick') this.lastPick = saved.payload.index; if (saved.payload.t === 'picks') this.lastPicks = saved.payload.ids; this.stage = 'live'; }
@@ -187,7 +191,9 @@ export class Shell {
   get feedback() { return this.s.body.kind === 'story' || (this.s.body.kind === 'choice' && !this.s.question.isMulti && !this.s.question.table && this.s.phase === 'wrong') ? '' : this.message ?? ''; }
   get storyHint() { return this.s.body.kind === 'story' ? this.message ?? '' : ''; }
   opened() { return this.sendFinal(); }
-  sendFinal() { if (!this.s.final || this.finalState === 'sending') return []; this.finalState = 'sending'; return [['send', this.s.final]]; }
+  sendFinal() { if (!this.s.final || this.finalState === 'sending') return []; this.finalState = 'sending'; const r = this.s.final;
+    this.box = { scope: this.scope, questionID: r.questionID, requestID: r.id, payload: clone(r.payload), seq: null, stepID: null };
+    return [['save', this.box], ['send', r]]; }
   entered() { if (this.stage === 'entering') { this.stage = 'live'; this.s.entered(); } }
   touched() { if (this.stage === 'live') { this.s.touched(); this.message = null; } }
   submit(p, now, id) {
@@ -203,7 +209,7 @@ export class Shell {
     const s = this.s;
     if (s.final?.id === id) {
       if (this.finalState !== 'sending') return [];
-      if (res.verdict && res.verdict.o !== 'wrong') { this.finalState = 'none'; s.finalAccepted(id, res.verdict.reply, res.verdict.word); if (this.answered.body.kind === 'order') this.answered = clone(s.question); return []; }
+      if (res.verdict && res.verdict.o !== 'wrong') { this.finalState = 'none'; this.box = null; s.finalAccepted(id, res.verdict.reply, res.verdict.word); if (this.answered.body.kind === 'order') this.answered = clone(s.question); return []; }
       this.finalState = 'unsent'; return [['announce', '没送到']];
     }
     if (s.pending?.id !== id) return [];
@@ -239,7 +245,7 @@ const stepOf = s => ({ id: txt(s?.id) ?? '', title: txt(s?.title) ?? '', text: t
 const saidOf = v => { const s = (txt(v) ?? '').trim(); return s.startsWith('[手写]') ? s.slice(4).trim() : s; };
 export function verdictOf(c) {
   const right = c.passed === true || c.solved === true, reply = saidOf(c.solved === true ? c.feedback : txt(c.lastFeedback) ?? c.feedback);
-  if (right) return V('right', { reply }); const rule = Math.max(0, whole(c.lastRule) ?? 0); if (c.finished === true) return V('ended', { reply, rule }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
+  if (right) return V('right', { reply }); const rule = Math.max(0, whole(c.lastRule) ?? 0); if (c.finished === true || c.terminal === true) return V('ended', { reply, rule }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
   return V('wrong', { reply: !reply && many(c) ? '还不对，可以再选一次。' : reply, rule, cooldown: Math.min(30, Math.max(0, whole(c.mistakeCooldownSec) ?? 0)) });
 }
 /** 不判对错的题服务器只收一项，照旧当单选 */
@@ -253,6 +259,7 @@ function tableOf(c, items) {
 }
 export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {}) {
   const first = keys => keys.map(k => txt(c[k])).find(t => t?.trim()) ?? '';
+  if (filled(c.referenceUrl)) return null;
   let typed = false, asked = first(['prompt', 'title']), body = null, table = null; const https = u => (u && u.startsWith('https://') ? u : null);
   if (kit === 'qa') {
     const mode = (txt(c.mode) ?? '').toUpperCase();
@@ -260,9 +267,8 @@ export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {})
     else {
       if (mode !== 'PICK' || filled(c.audioUrl) || filled(c.imageUrl)) return null;
       const items = list(c.options).map(o => ({ id: txt(o.id) ?? '', text: txt(o.label) ?? '', image: https(txt(o.img) ?? txt(o.imageUrl)) })); if (!sound(items, 2)) return null;
-      if (many(c) && items.some(x => x.image)) return null;
       const pics = items.filter(x => x.image).length; table = tableOf(c, items);
-      if (table) body = { kind: 'choice', items }; else if (pics === items.length && items.length <= 6) body = { kind: 'image', items }; else if (!pics && items.length <= 6 && items.every(x => x.text)) body = { kind: 'choice', items }; else return null;
+      if (table) body = { kind: 'choice', items }; else if (pics === items.length && items.length <= 4) body = { kind: 'image', items }; else if (!pics && items.length <= 6 && items.every(x => x.text)) body = { kind: 'choice', items }; else return null;
     }
   } else if (kit === 'hangman') {
     const pool = texts(c.pool), slots = list(c.slots).map((s, i) => { const k = ['BLANK', 'FILLED', 'PREFILLED', 'SEPARATOR'].includes(s.kind) ? s.kind : 'BLANK'; return { index: whole(s.i) ?? i, kind: k, char: k === 'BLANK' ? '' : txt(s.ch) ?? '', ...(k === 'BLANK' && stubOf(s.stub) ? { stub: stubOf(s.stub) } : {}) }; });
@@ -274,7 +280,12 @@ export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {})
   else return null;
   if (body.kind === 'spell') asked = first(['prompt', 'title', 'question']) || (fallbackTitle.trim() ? fallbackTitle : title);
   const out = { question: { id, title: asked.trim(), body, confirmed: null, rounds: 0 }, passed: null, typed, missedBefore: kit !== 'branch' && (whole(c.attempts) ?? 0) > 0 && c.passed !== true };
-  if (kit === 'qa' && body.kind === 'choice' && many(c)) out.question.isMulti = true;
+  if (kit === 'qa' && ['choice', 'image'].includes(body.kind) && many(c)) out.question.isMulti = true;
+  out.question.lead = txt(c.lead) ?? '';
+  if (body.kind === 'spell' && c.title && c.title !== asked) {
+    out.question.title = c.title;
+    out.question.lead = [out.question.lead, asked].filter(Boolean).join('\n');
+  }
   if (table) out.question.table = table;
   if (body.kind === 'order') out.question.hasWord = c.hasWord === true; if (whole(c.limitSeconds) > 0) out.question.limit = c.limitSeconds;
   if (body.kind === 'story') out.passed = body.step.terminal ? V('ended', { reply: ending(body.step) }) : null; else { const v = verdictOf(c); if (v && v.o !== 'wrong') out.passed = v; }

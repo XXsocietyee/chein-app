@@ -92,7 +92,7 @@ struct L19QuestionAnswer: Equatable {
 
 enum L19QuestionWords {
     /// 特殊玩法。`whole`：这一次交的是整份；`afterSteps`：逐项全对以后补交的那一份。
-    static func answer(_ reply: L19QuestionReply, kit: String, body: QZBody, afterSteps: Bool = false, now: Double) -> L19QuestionAnswer {
+    static func answer(_ reply: L19QuestionReply, kit: String, body: QZBody, afterSteps: Bool = false, tried: [String]? = nil, now: Double) -> L19QuestionAnswer {
         switch reply {
         case .config(let data):
             guard let config = json(data) else { return L19QuestionAnswer(.offline) }
@@ -101,7 +101,8 @@ enum L19QuestionWords {
             if afterSteps, verdict.outcome == .wrong { return L19QuestionAnswer(.refused(retryAt: 0), trouble: "逐项全对，整份没过") }
             return L19QuestionAnswer(.verdict(verdict))
         case .judge(let data):
-            guard let verdict = judge(data)?.verdict(for: body, word: word(data)) else { return L19QuestionAnswer(.offline) }
+            guard let receipt = judge(data), var verdict = receipt.verdict(for: body, word: word(data), tried: tried) else { return L19QuestionAnswer(.offline) }
+            if receipt.left == 0, verdict.outcome == .wrong { verdict.outcome = .ended }
             return L19QuestionAnswer(.verdict(verdict))
         case .wait(let seconds): return L19QuestionAnswer(.refused(retryAt: now + max(0, seconds)))
         case .refused: return L19QuestionAnswer(.refused(retryAt: 0))
@@ -142,7 +143,11 @@ enum L19QuestionWords {
               case .number(let seq)? = o["seq"], case .string(let result)? = o["result"] else { return nil }
         var bad: [JSONValue] = []
         if case .array(let list)? = o["bad"] { bad = list }
-        return QZJudge(stop: 0, kind: kind, seq: Int(seq), result: result, bad: bad, done: o["done"] ?? .null, peek: o["peek"])
+        guard let number = Int(exactly: seq), number >= 0 else { return nil }
+        var judge = QZJudge(stop: 0, kind: kind, seq: number, result: result, bad: bad, done: o["done"] ?? .null, peek: o["peek"])
+        if case let .string(text)? = o["text"] { judge.text = text }
+        if case let .number(left)? = o["left"] { judge.left = Int(exactly: left) }
+        return judge
     }
 }
 
@@ -224,14 +229,15 @@ final class L19QuestionDesk {
             }
             let closesAt = L19OpenQuestion.closing(read.secondsLeft)
             guard let config = L19QuestionWords.json(read.config),
-                  let kit = QZKit(read.kit, config: config, id: "\(read.run.isEmpty ? run : read.run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
+                  var kit = QZKit(read.kit, config: config, id: "\(read.run.isEmpty ? run : read.run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
                 log(read.kit, "不认得")
                 return .old
             }
             if kit.passed != nil { return .kitDone }
             let kind = kit.question.body.kind
-            guard L19QuestionRoute.ready.contains(kind), read.stepwise || (kind != .match && kind != .sorting) else {
-                log(read.kit, "不能逐项判")
+            kit.question.checkSteps = read.stepwise
+            guard L19QuestionRoute.ready.contains(kind) else {
+                log(read.kit, "题面不可用")
                 return .old
             }
             if read.unsettled, outbox.load(scope: scope, questionID: kit.question.id) == nil {
@@ -323,8 +329,13 @@ final class L19QuestionDesk {
             way = .whole(action: write.action, payload: L19QuestionWords.data(write.payload))
         }
         let reply = await data.l19SubmitQuestion(scope: scope, stationID: stationID, send: L19QuestionSend(requestID: request.id, kit: kitName, way: way))
+        if case let .step(seq, _) = way, case let .judge(data) = reply {
+            guard let receipt = L19QuestionWords.judge(data), receipt.seq > seq else { return L19QuestionAnswer(.offline) }
+        }
+        let tried: [String]?
+        if case let .order(ids) = request.payload { tried = ids } else { tried = nil }
         let answer = L19QuestionWords.answer(reply, kit: kitName, body: body, afterSteps: stepwise && request.seq == nil && body.kind.isStepwise,
-                                             now: Date().timeIntervalSince1970)
+                                             tried: tried, now: Date().timeIntervalSince1970)
         if !stepwise, request.seq != nil, case .verdict(let verdict) = answer.result, verdict.outcome == .right { wholeRight = verdict }
         return answer
     }

@@ -80,7 +80,8 @@ public struct QZRubField: Equatable, Sendable {
                     while i < end {
                         var a = wet[i]
                         if paper {
-                            let b = (wet[i - 1] + wet[i + 1] + wet[i - w] + wet[i + w]) * 0.25
+                            let neighbors: Float = wet[i - 1] + wet[i + 1] + wet[i - w]
+                            let b: Float = (neighbors + wet[i + w]) * 0.25
                             if a >= 0.003 || b >= 0.003 {
                                 a = (a + (b - a) * 0.34) * 0.9945; wet[i] = a; let z = min(1, a * 1.9); if a > most { most = a }
                                 if z > shown[i] { shown[i] += (z - shown[i]) * 0.14 }
@@ -162,7 +163,14 @@ public struct QZSpellBoard: Equatable, Sendable {
         if let old = spots[i] { return old }
         let gap = QZSpellGap(layout, i)
         var all: [Int] = []
-        for y in max(0, gap.y / 4 - 1)..<max(1, min(rub.rows, (gap.y + gap.height) / 4 + 1)) { for x in max(0, gap.x / 4 - 1)..<max(1, min(rub.columns, (gap.x + gap.width) / 4 + 1)) where gap.contains(x * 4 + 2, y * 4 + 2) { all.append(y * rub.columns + x) } }
+        let firstY = max(0, gap.y / 4 - 1), firstX = max(0, gap.x / 4 - 1)
+        let endY = max(firstY, min(rub.rows, (gap.y + gap.height) / 4 + 1))
+        let endX = max(firstX, min(rub.columns, (gap.x + gap.width) / 4 + 1))
+        for y in firstY..<endY {
+            for x in firstX..<endX where gap.contains(x * 4 + 2, y * 4 + 2) {
+                all.append(y * rub.columns + x)
+            }
+        }
         spots[i] = all
         return all
     }
@@ -212,7 +220,11 @@ public struct QZSpellBoard: Equatable, Sendable {
 
     /// 点一下或旁白：放进刚摸过的缺口，没有就放第一个空的。
     public mutating func put(_ tile: Int, in cell: Int? = nil) {
-        guard canAct, pool.indices.contains(tile), let c = cell ?? target.flatMap({ filled[$0] == nil ? $0 : nil }) ?? gaps.first(where: { filled[$0] == nil }) ?? target ?? gaps.first, layout.cells[c].isGap else { return }
+        guard canAct, pool.indices.contains(tile) else { return }
+        let preferred = target.flatMap { filled[$0] == nil ? $0 : nil }
+        let available = preferred ?? gaps.first(where: { filled[$0] == nil })
+        let fallback = target ?? gaps.first
+        guard let c = cell ?? available ?? fallback, layout.cells.indices.contains(c), layout.cells[c].isGap else { return }
         wake()
         if let old = filled.first(where: { $0.value == tile })?.key { filled[old] = nil; wipe(old) }
         filled[c] = tile; target = c; wipe(c); dirty = true; idle = 0; cues.append(.put(layout.cells[c].index))

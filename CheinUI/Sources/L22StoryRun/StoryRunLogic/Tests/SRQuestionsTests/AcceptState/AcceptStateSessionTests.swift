@@ -35,9 +35,13 @@ final class AcceptStateSessionTests: XCTestCase {
     func testTheWholeAnswerIsSentAgainOnOpening() {
         var s = shell(.order, judge: judge(.order, 1, "solved", ["order": .array(["s1", "s2", "s3", "s4"].map(JSONValue.string))]))
         XCTAssertEqual(s.stage, .reading); XCTAssertFalse(s.canContinue)
-        guard case let .send(f)? = s.opened().first else { return XCTFail("打开没补交") }
+        let effects = s.opened()
+        guard case let .save(record)? = effects.first, case let .send(f)? = effects.last else { return XCTFail("打开没补交") }
+        XCTAssertEqual(record.requestID, f.id); XCTAssertEqual(record.payload, f.payload)
         XCTAssertEqual(f.payload, .order(["s1", "s2", "s3", "s4"])); XCTAssertNil(f.seq)
-        _ = s.receive(.offline, for: f.id, now: 0); XCTAssertEqual(s.finalState, .unsent); guard case let .send(g)? = s.resend().first else { return XCTFail() }
+        _ = s.receive(.offline, for: f.id, now: 0); XCTAssertEqual(s.finalState, .unsent); let retry = s.resend()
+        XCTAssertEqual(retry.first, .save(record))
+        guard case let .send(g)? = retry.dropFirst().first else { return XCTFail() }
         XCTAssertEqual(g, f); _ = s.receive(.verdict(QZVerdict(.right, reply: "好。")), for: f.id, now: 0); XCTAssertTrue(s.canContinue); XCTAssertEqual(s.verdict?.reply, "好。")
     }
 }

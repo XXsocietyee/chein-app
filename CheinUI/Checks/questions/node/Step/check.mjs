@@ -1,5 +1,5 @@
 // 普通主题一步一判。
-//   node check.mjs [--chengyin <目录>]   考题逐条走一遍；目录里有 origin/dice/m2-contract-3 就起真的假服务器，四种题从头走到尾
+//   node check.mjs [--chengyin <目录>]   考题逐条走一遍；目录里有 origin/feature/dice-gemini-1227-sync 就起真的假服务器，四种题从头走到尾
 //   加 --write                           重新生成 cases.json 和 XCTest 里的常量
 // 走的是 port.mjs（照 Swift 抄的 JS），不是 Swift：Swift 要另跑 XCTest。
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import crypto from 'node:crypto'; import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -25,11 +25,11 @@ for (const c of cases.scenarios) {
   const end = { left: run.judge?.left ?? null, isDone: run.isDone, isStepwise: run.isStepwise, old: run.needsOldScreen }; for (const k in c.end ?? {}) if (end[k] !== c.end[k]) wrong.push(`最后 ${k}=${end[k]}，该是 ${c.end[k]}`);
   say(!wrong.length, c.name, wrong.join('；'));
 }
-for (const [x, want] of cases.titles) { const k = A.kitOf('hangman', { ...cases.kits.spell[1], title: undefined, ...x }, { fallbackTitle: '站点题干' }); say(k.question.title === want, `选字的题目 ${JSON.stringify(x)}`, k.question.title); }
+for (const [x, want] of cases.titles) { const k = A.kitOf('hangman', { ...cases.kits.spell[1], title: undefined, ...x }, { fallbackTitle: '站点题干' }); say(x.title && x.prompt?.trim() ? k.question.title === x.title && k.question.lead === want : k.question.title === want, `选字的题目 ${JSON.stringify(x)}`, k.question.title); }
 say(A.kitOf('branch', cases.lone)?.question.body.step.options.length === 1, '一段只有一个选项也接');
 
 // ---------- 真的假服务器 ----------
-const home = arg('--chengyin') ?? path.resolve(ui, '../../chengyin'), REF = 'origin/dice/m2-contract-3'; let room = null, server = null;
+const home = arg('--chengyin') ?? path.resolve(ui, '../../chengyin'), REF = 'origin/feature/dice-gemini-1227-sync'; let room = null, server = null;
 try {
   room = fs.mkdtempSync(path.join(os.tmpdir(), 'step-')); execFileSync('tar', ['x', '-C', room], { input: execFileSync('git', ['-C', home, 'archive', REF, 'contract/dice-run'], { stdio: 'pipe', maxBuffer: 1 << 28 }) });
   server = createRequire(path.join(room, 'x.js'))('./contract/dice-run/mock-server.js').server; await new Promise(r => server.listen(0, '127.0.0.1', r));

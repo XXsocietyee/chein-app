@@ -112,16 +112,26 @@ public struct QZShell: Equatable, Sendable {
     /// 到点以后等多久，和小程序一样。
     public static let lateHold = 7.0
     private let scope: String
+    private let writesEnding: Bool
 
     /// - endingWritten: 打开时就做完了的剧情选择，成品里已经带着最后一段的字。
     /// - passed: 进来之前服务器就说做完了（来晚的回执、换了手机），直接看回应。
     /// - judge: 逐项判的题，服务器已经判到哪了（`run.judge`）。
     /// - saved: 本机存着的那一份，没有就给 nil。
     public init(question: QZQuestion, scope: String, missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil,
-                judge: QZJudge? = nil, saved: QZSavedRequest? = nil, entrance: Bool = true, endingWritten: Bool = false) {
+                judge: QZJudge? = nil, saved: QZSavedRequest? = nil, entrance: Bool = true, endingWritten: Bool = false, writesEnding: Bool = true) {
         self.scope = scope
+        self.writesEnding = writesEnding
         session = QZSession(question: question, missedBefore: missedBefore, passed: passed)
-        if let judge { session.restore(judge) }
+        if let judge {
+            // A lost final receipt must not turn the same solved check into a new write.
+            if let saved, saved.scope == scope, saved.questionID == question.id, saved.seq == nil,
+               judge.result == "solved", saved.payload == judge.confirmed(for: question.body) {
+                session.restore(judge, id: saved.requestID)
+            } else {
+                session.restore(judge)
+            }
+        }
         let question = session.question
         answered = question
         self.answer = answer ?? question.confirmed
@@ -222,7 +232,7 @@ public struct QZShell: Equatable, Sendable {
     private mutating func sendFinal() -> [Effect] {
         guard let final = session.final, finalState != .sending else { return [] }
         finalState = .sending
-        return [.send(final)]
+        return [.save(QZSavedRequest(final, scope: scope, stepID: nil)), .send(final)]
     }
 
     /// 字变完了，可以动手。
@@ -312,7 +322,7 @@ public struct QZShell: Equatable, Sendable {
             finalState = .none; session.finalAccepted(id, reply: v.reply, word: v.word)
             // 普通主题的大词跟着这一份来，成品上也要有
             if answered.body.kind == .order { answered = session.question }
-            return v.reply.isEmpty ? [] : [.announce(v.reply)]
+            return [.erase(requestID: id)] + (v.reply.isEmpty ? [] : [.announce(v.reply)])
         }
         finalState = .unsent
         return [.announce("没送到。点一下再交一次")]
@@ -341,7 +351,7 @@ public struct QZShell: Equatable, Sendable {
                 message = nil
                 if answered.body.kind != .story { answered = session.question; answer = session.question.confirmed ?? answer }
                 // 画面还在（不是找回来的那一份），又没有回应：最后一段由它接着写，也由它念
-                if case let .next(step) = verdict.outcome, !restored, QZShellTime.replyLines(verdict.reply).isEmpty { isEndingWritten = !QZShell.words(step).isEmpty }
+                if case let .next(step) = verdict.outcome, writesEnding, !restored, QZShellTime.replyLines(verdict.reply).isEmpty { isEndingWritten = !QZShell.words(step).isEmpty }
                 let said = (verdict.outcome == .right ? "对了。" : "") + closing
                 if !said.isEmpty { effects.append(.announce(said)) }
                 // 找回来的那一份：题的画面里没有东西可演，直接看回应。选择题自己摆得回去，照样演完。
@@ -378,7 +388,7 @@ public struct QZShell: Equatable, Sendable {
     public mutating func hinted(_ text: String?, now: Double) -> [Effect] {
         guard askingHint else { return [] }
         askingHint = false
-        guard stage == .live, let text, !text.isEmpty else { return [] }
+        guard stage == .live, session.phase.canTouch, let text, !text.isEmpty else { return [] }
         hints += 1
         message = Message(text: text, tone: .hint, showAt: now)
         return [.announce(text)]

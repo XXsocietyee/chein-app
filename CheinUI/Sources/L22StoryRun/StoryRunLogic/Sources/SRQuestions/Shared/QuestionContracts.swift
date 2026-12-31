@@ -104,6 +104,9 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var hasWord = true
     /// 多选：选好几个再一起交。只有选择题用。
     public var isMulti = false
+    public var checkSteps = true
+    public var revision = ""
+    public var lead = ""
     /// 限时：拿到题那一刻还剩几秒，能动手了才开始走。不限就是 nil。
     public var limit: Double?
     /// 选择题带证据表。没有就是普通的选择题。
