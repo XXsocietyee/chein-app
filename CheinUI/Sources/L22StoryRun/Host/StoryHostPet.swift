@@ -12,7 +12,7 @@ import SwiftUI
     init(_ run: RunState, store: RunStore, pet: Pet, look: Look, palette: Palette, feel: DGFeelSink?, meters: Int?) {
         server = StoryHostPetServer(store)
         total = meters
-        stage = SRPetModeStage(stop: StoryHostPetLeg.stop(run, left: meters, total: meters), pet: DGPet(server: (run.pet ?? pet).rawValue), tone: .make(look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!), deeds: run.deeds)
+        stage = SRPetModeStage(stop: StoryHostPetLeg.stop(run, left: meters, total: meters), pet: DGPet(server: (run.pet ?? pet).rawValue), tone: .make(look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!), deeds: run.deeds, isStowed: UserDefaults.standard.bool(forKey: "dice.pet.tuck"))
         stage.server = server; stage.feel = feel
     }
 

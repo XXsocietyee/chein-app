@@ -1,7 +1,15 @@
 import Foundation
 
-/// 问服务器的五件事。实现的人把合同的一局状态翻成 DGReceipt；断网、超时、409 都直接抛，导演会先问 current() 再决定。
+/// 问服务器。实现的人把合同的一局状态翻成 DGReceipt；断网、超时、409 都直接抛，导演会先问 current() 再决定。
 /// 服务器自己认得重复：同一掷再问一遍，回来的是同一张。
+@MainActor protocol SRDuelDecisionServer: AnyObject {
+    func decide(_ action: SRDuelChoice, on receipt: DGReceipt) async throws -> DGReceipt
+    var ballJob: SRBallJob? { get }
+    func recoverStamina(_ job: SRBallJob) async throws -> DGReceipt
+}
+
+enum SRDuelChoice { case reroll, nudge, accept }
+
 @MainActor protocol SRDuelServer: AnyObject {
     func roll() async throws -> DGReceipt
     func reroll() async throws -> DGReceipt

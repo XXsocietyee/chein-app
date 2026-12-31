@@ -49,6 +49,15 @@ public struct DGFirstRoll: Equatable, Codable, Sendable {
 public struct DGReceipt: Equatable, Codable, Sendable {
     public var natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool
     public var canReroll: Bool, settled: Bool, base: Int, extra: Int, after: DGStats
+    /// nil 是只支持一次重掷的旧回执。0 是新规则的第一掷。
+    public var rerolls: Int?
+    public var nudges: Int?
+    public var canNudge: Bool?
+    public var awaitsDecision: Bool {
+        !settled && !passed && (rerolls != nil || canReroll && !rerolled)
+    }
+    public var offersPoint: Bool { awaitsDecision && canNudge == true && after.luck > 0 }
+    public var needsBall: Bool { awaitsDecision && rerolls != nil && !canReroll }
     public var previous: DGFirstRoll?
     /// 开局赢来的线索。掷完服务器才给，所以跟着回执来：空字是这个主题没有线索，nil 是没说（照进场时给的那句）。
     public var clue: String?

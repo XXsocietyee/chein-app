@@ -35,12 +35,12 @@ struct SRDuelDealView: View {
                 tag(stat, shown[stat])
                     .opacity(shown[stat] > 0 ? 1 : deal.isReady ? 0.45 : 0)
                     .animation(reduceMotion ? nil : .duelEase(0.2), value: shown[stat] > 0)
-                    .frame(width: 92)
-                    .offset(x: CGFloat(x[i]) - 46)
+                    .frame(width: min(92, deal.bar.width / 3))
+                    .offset(x: CGFloat(x[i]) - min(46, deal.bar.width / 6))
                     .animation(reduceMotion ? nil : Self.follow, value: deal.stats)
             }
         }
-        .frame(width: CGFloat(deal.bar.width), height: 86, alignment: .topLeading)
+        .frame(width: CGFloat(deal.bar.width), height: max(86, min(figure, 60) + label + 10), alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(SRDuelLines.spoken(deal.stats))
     }

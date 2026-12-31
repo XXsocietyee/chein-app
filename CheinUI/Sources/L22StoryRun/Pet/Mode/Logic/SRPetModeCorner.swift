@@ -25,7 +25,7 @@ public struct SRPetModeCorner: Equatable, Sendable {
     public static let width = 150.0, height = 159.0, scale = 0.9, right = -6.0, bottom = 10.0, sleepAfter = 22.0, walkFor = 0.42
     private var scrolledAt = -99.0, quietSince: Double, said: Set<String> = [], isAsleep = false, busyUntil = -1.0
     public init(now: Double) { quietSince = now }
-    public mutating func scrolled(now: Double) { scrolledAt = now; quietSince = now }
+    public mutating func scrolled(now: Double) { scrolledAt = now; quietSince = now; isAsleep = false }
     /// 碰了一下屏幕。睡着的会醒，返回该说的话题。
     public mutating func touched(now: Double) -> SRPetModeTopic? { quietSince = now; defer { isAsleep = false }; return isAsleep ? .wake : nil }
     /// 从宠物那一面回来：说过的还算说过，别的从头数。
@@ -41,7 +41,7 @@ public struct SRPetModeCorner: Equatable, Sendable {
             else if let total = metersTotal, Double(m) < Double(total) * 0.5, said.insert("\(stop)a").inserted { return act(.talk, 1.9, .walk, now) }
         }
         if now - scrolledAt < Self.walkFor { isAsleep = false; return Pose(clip: .walk, seconds: nil, topic: nil) }
-        if now - quietSince > Self.sleepAfter { isAsleep = true; return Pose(clip: .sleep, seconds: nil, topic: nil) }
+        if now - quietSince >= Self.sleepAfter { isAsleep = true; return Pose(clip: .sleep, seconds: nil, topic: nil) }
         return Pose(clip: metersLeft.map { $0 <= 90 && $0 > SRPetModeMachine.arriveMeters } ?? false ? .sniff : .idle, seconds: nil, topic: nil)
     }
     private mutating func act(_ clip: DGPetClip, _ seconds: Double, _ topic: SRPetModeTopic, _ now: Double) -> Pose { busyUntil = now + seconds; isAsleep = false; return Pose(clip: clip, seconds: seconds, topic: topic) }

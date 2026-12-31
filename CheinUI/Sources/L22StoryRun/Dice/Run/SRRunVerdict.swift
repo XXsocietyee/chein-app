@@ -3,7 +3,7 @@ import SwiftUI
 
 private extension SRDuelVerdictInput {
     /// 这一下演完还能不能重掷。
-    var asksAgain: Bool { receipt.canReroll && !receipt.rerolled }
+    var asksAgain: Bool { receipt.awaitsDecision }
 }
 
 /// 把输赢那一层（SRWinStage）接到较量要的口子（SRDuelVerdict）上，两边都不用改。

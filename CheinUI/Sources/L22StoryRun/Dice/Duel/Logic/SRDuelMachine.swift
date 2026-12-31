@@ -16,16 +16,15 @@ enum SRDuelEvent: Equatable, Sendable {
     /// 重新取回来的状态里，这一掷的结果；没有就是 nil。
     case stateFetched(DGReceipt?)
     case landed, bonusesDone, verdictDone
-    case accept, reroll, clueTaken
+    case accept, reroll, addPoint, clueTaken
     case dealt(DGStats), dealAccepted(DGStats)
     case tap, leave
 }
 
 enum SRDuelEffect: Equatable, Sendable {
-    // 问服务器的只有这五个
-    case requestRoll, requestReroll, submitDeal(DGStats), acceptResult, refetchState
+    case requestRoll, requestReroll, requestPoint, submitDeal(DGStats), acceptResult, refetchState
     // 其余是演给人看的
-    case prompt, hold, toss(vx: Double, vy: Double), settle(DGReceipt), returnToHand, hurry
+    case prepareReroll, prompt, hold, toss(vx: Double, vy: Double), settle(DGReceipt), returnToHand, hurry
     case addBonuses(DGReceipt), judge(DGReceipt), ask(luck: Int), burnLuck(Int)
     case showClue(String), tuckClue, consoleNoClue, shareLight(Int), openDeal(points: Int, DGStats)
     case finish(DGReceipt), abandon
@@ -42,6 +41,8 @@ struct SRDuelMachine: Sendable {
     /// 这一扔是重掷。
     private(set) var isReroll = false
     /// 骰子已经被收回手里，结果才到：留着，下一扔直接演它。
+    /// 重试一直用玩家选的那一掷，不能拿刚重读的新序号替他再掷。
+    private(set) var retryOf: DGReceipt?
     private var banked: DGReceipt?
     private var isRefetching = false
 
@@ -84,7 +85,7 @@ struct SRDuelMachine: Sendable {
         case .ready:
             // 上次走到一半：掷过了没决定，接着问；开局掷过了没分点，接着分。
             guard let receipt else { phase = .waiting; return [.prompt] }
-            if receipt.canReroll { return ask(receipt) }
+            if receipt.awaitsDecision { return ask(receipt) }
             if input.kind == .first { return openDeal(receipt) }
             phase = .done
             return [.finish(receipt)]
@@ -123,6 +124,11 @@ struct SRDuelMachine: Sendable {
         case .stateFetched(let found):
             guard isWaitingForServer else { return [] }
             if let found, answersThisThrow(found) { return take(found) }
+            if let found, found.rerolls != nil, found.awaitsDecision {
+                isWaitingForServer = false
+                isRefetching = false
+                return [.returnToHand] + ask(found)
+            }
             return backToHand()
         case .rollTimedOut, .networkFailed:
             guard isWaitingForServer else { return [] }
@@ -144,7 +150,12 @@ struct SRDuelMachine: Sendable {
             switch event {
             case .receipt(let new), .stateFetched(let new?):
                 isWaitingForServer = false; isRefetching = false
-                if new.canReroll { return [.ask(luck: new.after.luck)] }
+                if new.awaitsDecision { return ask(new) }
+                if new.passed {
+                    receipt = new
+                    phase = .judging
+                    return [.judge(new)]
+                }
                 receipt = new; phase = .done
                 return [.finish(new)]
             case .networkFailed, .stateFetched(nil):
@@ -156,7 +167,24 @@ struct SRDuelMachine: Sendable {
         }
         switch event {
         case .accept: isWaitingForServer = true; isRefetching = false; return [.acceptResult]
-        case .reroll, .grab: return burn(current.after.luck)
+        case .addPoint where current.offersPoint:
+            isWaitingForServer = true
+            isRefetching = false
+            return [.requestPoint]
+        case .reroll, .grab:
+            guard current.canReroll else { return [] }
+            retryOf = current
+            if current.rerolls != nil {
+                phase = .spent
+                isReroll = true
+                return [.prepareReroll]
+            }
+            return burn(current.after.luck)
+        case .stateFetched(let found?) where found.rerolls != nil:
+            if found.awaitsDecision { return ask(found) }
+            receipt = found
+            phase = .done
+            return [.finish(found)]
         case .stateFetched(let found?) where found.rerolled:   // 另一台手机已经重掷过了
             banked = found
             return burn(found.previous?.luck ?? current.after.luck)
@@ -171,6 +199,8 @@ struct SRDuelMachine: Sendable {
             guard !isWaitingForServer, SRDeal.isValid(stats, points: points(receipt)) else { return [] }
             isWaitingForServer = true; isRefetching = false
             return [.submitDeal(stats)]
+        case .stateFetched(let updated?) where isWaitingForServer && updated.after.hp > 0 && updated.after.stamina > 0:
+            return dealing(.dealAccepted(updated.after))
         case .dealAccepted(let stats):
             var dealt = receipt; dealt.after = stats
             isWaitingForServer = false; isRefetching = false
@@ -188,7 +218,14 @@ struct SRDuelMachine: Sendable {
     // MARK: 小步
 
     /// 重掷时，服务器可能先回了上一次的结果，那张不算。已经定了的算：在另一台手机上认了，再掷也掷不成。
-    private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled || candidate.settled && !candidate.canReroll }
+    private func answersThisThrow(_ candidate: DGReceipt) -> Bool {
+        guard isReroll else { return true }
+        if let seq = retryOf?.rerolls {
+            guard let count = candidate.rerolls else { return false }
+            return count > seq || (count == seq && candidate.settled)
+        }
+        return candidate.rerolled || candidate.settled && !candidate.canReroll
+    }
 
     private mutating func take(_ new: DGReceipt) -> [SRDuelEffect] {
         isWaitingForServer = false; isRefetching = false; receipt = new
@@ -201,7 +238,7 @@ struct SRDuelMachine: Sendable {
     }
 
     private mutating func judged(_ receipt: DGReceipt) -> [SRDuelEffect] {
-        if receipt.canReroll, !receipt.rerolled, !isReroll { return ask(receipt) }
+        if receipt.awaitsDecision { return ask(receipt) }
         guard input.kind == .first else { phase = .done; return [.finish(receipt)] }
         let clue = receipt.clue ?? input.clue
         if receipt.passed, !clue.isEmpty { phase = .clue; return [.showClue(clue)] }
@@ -212,6 +249,7 @@ struct SRDuelMachine: Sendable {
 
     private mutating func ask(_ receipt: DGReceipt) -> [SRDuelEffect] {
         phase = .asking
+        self.receipt = receipt
         return [.ask(luck: receipt.after.luck)]
     }
 
