@@ -107,7 +107,7 @@ final class SRPassportSurface: MTKView {
 
         /// 一页。facing：1 只画正面，-1 只画背面，0 都画。
         func page(_ spread: Int, isLow: Bool, wet: Double = 0, bright: Double = 1, facing: Double = 0) {
-            guard let face = store.faces[SRPassportScript.face(spread, low: isLow, count: store.count)] ?? store.blank.map({ .init(ink: $0) }) else { return }
+            guard let face = store.faces[SRPassportScript.face(spread, low: isLow, count: store.count)] ?? store.blankFace else { return }
             set(17, wet, bright, facing, facing < 0 ? 1 : 0)
             let isSeal = spread == 0 && isLow
             slots[20].z = Float(!isSeal ? 1e5 : o.isStamped ? o.ink * SRPassportCamera.seal.r * W : 0)
