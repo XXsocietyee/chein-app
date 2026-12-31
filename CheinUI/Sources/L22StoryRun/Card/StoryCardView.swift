@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// 纪念卡：这一局的背景上一张卡，不滚动。卡上只有传进来的东西，点数和结局都是服务器定的。
+/// 纪念卡：这一局的背景上一张卡。大字和矮屏可以滚动。卡上只有传进来的东西，点数和结局都是服务器定的。
 ///
 /// 约定的五个参数不变；`pet` 和后面几个都有默认值。`onAgain`、`onRecord` 不传就没有那颗按钮。
 public struct StoryCardView: View {
@@ -15,15 +15,15 @@ public struct StoryCardView: View {
     private let rolls: [DieResult]
     private let pet: Pet
     private let extras: StoryCardExtras
-    private let onAgain: (() -> Void)?, onRecord: (() -> Void)?
+    private let onAgain: (() -> Void)?, onRecord: (() -> Void)?, onPassport: (() -> Void)?
     private let titleSpace: Namespace.ID?
     private let onEvent: (StoryEvent) -> Void
 
     public init(title: String, ending: StoryEnding, said: StorySaid?, sideSaid: StorySaid?, rolls: [DieResult], pet: Pet = .peng,
-                extras: StoryCardExtras = StoryCardExtras(), onAgain: (() -> Void)? = nil, onRecord: (() -> Void)? = nil,
+                extras: StoryCardExtras = StoryCardExtras(), onAgain: (() -> Void)? = nil, onRecord: (() -> Void)? = nil, onPassport: (() -> Void)? = nil,
                 titleSpace: Namespace.ID? = nil, onEvent: @escaping (StoryEvent) -> Void = { _ in }) {
         self.title = title; self.ending = ending; self.said = said; self.sideSaid = sideSaid; self.rolls = rolls; self.pet = pet
-        self.extras = extras; self.onAgain = onAgain; self.onRecord = onRecord; self.titleSpace = titleSpace; self.onEvent = onEvent
+        self.extras = extras; self.onAgain = onAgain; self.onRecord = onRecord; self.onPassport = onPassport; self.titleSpace = titleSpace; self.onEvent = onEvent
     }
 
     /// 主机没给宠物的图，就用公用的那张静止图；没下来之前卡上写它的名字。
@@ -37,10 +37,8 @@ public struct StoryCardView: View {
     public var body: some View {
         StoryCardPage(title: title, endingName: StoryCardWords.endingName(ending.name), hero: StoryCardWords.hero(said: said, ending: ending),
                       side: sideSaid.flatMap { StoryCardWords.clean($0.text).isEmpty ? nil : $0 }, rolls: Array(rolls.prefix(3)),
-                      pet: pet, extras: dressed, onAgain: onAgain, onRecord: onRecord, titleSpace: titleSpace, onEvent: onEvent)
+                      pet: pet, extras: dressed, onAgain: onAgain, onRecord: onRecord, onPassport: onPassport, titleSpace: titleSpace, onEvent: onEvent)
             .task(id: pet) { if extras.petPicture == nil { await stills.load(PetSheet.still(pet, .stage)) } }
-            // 一屏放下又不滚动，页面上的字最大到辅助功能第一档；卡上的字由旁白念。
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // 验收放行 S10：一屏放下又不滚动，卡上的字由旁白念
     }
 }
 
@@ -60,7 +58,7 @@ private struct StoryCardPage: View {
     let rolls: [DieResult]
     let pet: Pet
     let extras: StoryCardExtras
-    let onAgain: (() -> Void)?, onRecord: (() -> Void)?
+    let onAgain: (() -> Void)?, onRecord: (() -> Void)?, onPassport: (() -> Void)?
     let titleSpace: Namespace.ID?
     let onEvent: (StoryEvent) -> Void
 
@@ -72,6 +70,7 @@ private struct StoryCardPage: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.storyStill) private var storyStill
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var still: Bool { reduceMotion || storyStill }
@@ -81,27 +80,28 @@ private struct StoryCardPage: View {
             let heading = extras.heading ?? StoryCardCopy.keep(title).text(lang)
             let more = secondary
             let ts = Double(hundred) / 100
+            let scroll = typeSize.isAccessibilitySize || geo.size.height < 480 || ts > 1.25
             let plan = StoryCardLayout(width: geo.size.width, height: geo.size.height, textScale: ts,
                                        headingUnits: StoryCardLayout.units(heading), secondaryUnits: more.map { StoryCardLayout.units($0.title) })
-            VStack(spacing: 0) {
+            let content = VStack(spacing: 0) {
                 VStack(spacing: 6) {
                     Text(StoryCardCopy.done.text(lang)).font(.system(.caption, weight: .semibold)).tracking(english ? 0 : 3.6)
                         .foregroundStyle(Color(skin.base.mute))
                     Text(verbatim: heading).font(.system(size: titleSize, weight: .bold)).foregroundStyle(skin.ink)
-                        .lineLimit(plan.headingLines).minimumScaleFactor(0.5).multilineTextAlignment(.center)
+                        .lineLimit(scroll ? nil : plan.headingLines).minimumScaleFactor(0.5).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                         .storyHeadingMove(StoryEndingCopy.moveID, in: still ? nil : titleSpace)
                 }
                 .opacity(titled || still ? 1 : 0).offset(y: titled || still ? 0 : 10)
                 .padding(.horizontal, 52)
                 .frame(maxWidth: .infinity)
-                .frame(height: plan.headingText)
-                .frame(height: plan.heading, alignment: .bottom)
+                .frame(height: scroll ? nil : CGFloat(plan.headingText))
+                .frame(height: scroll ? nil : CGFloat(plan.heading), alignment: .bottom)
                 .overlay(alignment: .topLeading) { CheinBackButton { onEvent(.leave) }.environment(\.cheinPalette, skin.isLight ? .merchant : .player).padding(.leading, 4) }
                 .padding(.top, plan.top)
                 .zIndex(1)
 
-                StoryCardTurner(scale: plan.scale,
+                StoryCardTurner(scale: scroll ? min(1.0, max(0.1, (Double(geo.size.width) - 48) / StoryCardLayout.cardWidth)) : plan.scale,
                                 spokenFront: StoryCardWords.spokenFront(title: title, hero: hero, ending: endingName, rolls: rolls, pet: pet, english: english),
                                 spokenBack: StoryCardWords.spokenBack(title: title, chapters: extras.chapters, side: side, english: english),
                                 onFeel: { onEvent(.feel($0)) }) {
@@ -114,7 +114,7 @@ private struct StoryCardPage: View {
 
                 VStack(spacing: StoryCardLayout.gap) {
                     shareButton.frame(height: plan.button)
-                    if plan.paired {
+                    if plan.paired && !scroll {
                         HStack(spacing: StoryCardLayout.gap) { rows(more, plan.button) }
                     } else {
                         rows(more, plan.button)
@@ -122,13 +122,17 @@ private struct StoryCardPage: View {
                 }
                 .padding(.horizontal, StoryCardLayout.side)
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            if scroll {
+                ScrollView { content.padding(.vertical, 12) }
+            } else {
+                content.frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            }
         }
         .background { SkinBackdrop(skin: skin.base, reducedMotion: still, place: BackdropPlace(chapter: 2, credited: false)) }
         .onAppear {
             guard !titled else { return }
             // 标题晚 0.4 秒浮上来；从结局那行字走过来的时候不再藏一次。
-            if titleSpace != nil { titled = true } else { withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.9).delay(0.4)) { titled = true } }
+            if still || titleSpace != nil { titled = true } else { withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.9).delay(0.4)) { titled = true } }
         }
         .task(id: key) {
             picture = .making
@@ -152,7 +156,8 @@ private struct StoryCardPage: View {
 
     private struct More: Identifiable { let id: Int, title: String, action: () -> Void }
     private var secondary: [More] {
-        [onAgain.map { More(id: 0, title: StoryCardCopy.again.text(lang), action: $0) },
+        [onPassport.map { More(id: 2, title: lang == .en ? "Passport" : "护照", action: $0) }
+            ?? onAgain.map { More(id: 0, title: StoryCardCopy.again.text(lang), action: $0) },
          onRecord.map { More(id: 1, title: StoryCardCopy.record.text(lang), action: $0) }].compactMap { $0 }
     }
 

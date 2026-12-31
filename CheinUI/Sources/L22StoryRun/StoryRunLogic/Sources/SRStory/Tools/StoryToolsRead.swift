@@ -117,6 +117,8 @@ public struct StoryToolsRead: Equatable, Sendable {
     /// 打开着哪一站的题。没有就是该去的那一站。
     public var openStop: Int?
     public var seconds: Int?, kilometres: String?
+    /// 结算时的原始站点事实。键同 StoryToolsStop.id。旧主机没保留 usedHints 是否缺失。
+    public var tripNodes: [Int: StoryTrip.Node] = [:]
     /// 结局的名字。没走完是 nil。
     public var ending: String?
     /// 评语落款的角色。

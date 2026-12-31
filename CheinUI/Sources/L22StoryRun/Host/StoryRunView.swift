@@ -13,12 +13,11 @@ public struct StoryRunView: View {
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
-    @Environment(\.cheinLang) private var lang
     @State private var host = StoryHost()
-    @State private var finishedMap = false
     @State private var reach = StoryPageReach()
-    /// 结局上「收下」那行字走到纪念卡上面去。
-    @Namespace private var titles
+    @State private var keepsake: (trip: StoryTrip, page: StoryRunPage, ending: StoryEnding)?
+    @State private var preparing = false
+    @State private var attempt = 0
     /// 陪着的那只。进了故事才有，一局一只，不能中途换。
     @State private var buddy: StoryHostPet?
     /// 做完的题的记号在屏幕哪里，成品往那里飞。
@@ -93,7 +92,6 @@ public struct StoryRunView: View {
     private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
     private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
     private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
-    private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
 
     public var body: some View {
         ZStack {
@@ -121,6 +119,9 @@ public struct StoryRunView: View {
         .task(id: run == nil) { if run != nil, !isWarm { warm = await StoryHostWarm.dice(look, palette); isWarm = true } }
         .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
+        .onChange(of: scope) { _, _ in
+            if host.stage == .card || host.stage == .ending { keepsake = nil; host.reset() }
+        }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
         .onChange(of: run?.stateVersion) { _, _ in accompany() }
@@ -141,22 +142,35 @@ public struct StoryRunView: View {
                 front
             }
         case .story: story
-        case .ending:
-            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: run?.card == nil ? page.card.heading : CheinCopy(zh: "收下护照", en: "Keep passport").text(lang), titleSpace: titles, onEvent: handle)
+        case .ending: lastPage
         case .card:
-            if let book = SRPassportContent.completed(run: run, page: page, ending: ending) {
-                let walked = page.routeStops.filter(\.isDone)
-                if !finishedMap, walked.contains(where: \.hasPosition) {
-                    SRRouteView(stops: walked, title: page.title, moment: .end, look: look, palette: palette) {
-                        withAnimation(.easeOut(duration: 0.25)) { finishedMap = true }
-                    }.transition(.opacity)
-                } else {
-                    SRPassportView(content: book, look: look, onDone: actions.leave).transition(.opacity)
-                }
-            } else {
-                StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
-            }
+            if let keepsake {
+                StorySouvenirView(trip: keepsake.trip, page: keepsake.page, ending: keepsake.ending,
+                                  wallet: actions.home ?? actions.leave, event: handle)
+            } else { lastPage }
         }
+    }
+
+    private var trip: StoryTrip? {
+        let current = page
+        guard store.snapshot != nil, let tools = current.tools, tools.topic == current.title else { return nil }
+        let done = current.chapters.flatMap(\.stops).filter(\.isDone).map(\.id)
+        return StoryTrip(tools, finished: current.isFinished, run: run, completedStops: Set(done)) { source.radar($0)?.stop }
+    }
+
+    private var lastPage: some View {
+        let ready = trip != nil
+        return StoryEndingView(ending: ending, said: page.said, roll: run?.end?.final == true ? run?.end : nil,
+                               title: page.title, take: page.card.heading, loading: !ready && preparing,
+                               retry: ready ? nil : { attempt += 1 }, onEvent: handle)
+            .environment(\.storyStill, true)
+            .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) { StoryHostBack(skin: skin, act: actions.leave) }
+            .task(id: attempt) {
+                guard !ready else { return }
+                preparing = true
+                defer { preparing = false }
+                await reload()
+            }
     }
 
     @ViewBuilder private var front: some View {
@@ -175,12 +189,6 @@ public struct StoryRunView: View {
     }
 
     private func backdrop(_ place: BackdropPlace) -> SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reduced, place: place) }
-    private var card: StoryCardExtras {
-        var c = page.card
-        c.serial = c.serial ?? run?.card?.serial
-        return c
-    }
-
     // MARK: 进来
 
     private func enter() async {
@@ -538,7 +546,10 @@ public struct StoryRunView: View {
         case .openSide: openSide()
         case .roll: host.openRoll(run)
         case .nextChapter: host.next(run, chapters: chapters, finished: page.isFinished)
-        case .openCard: withAnimation(reduced ? nil : StoryHeadingMove.animation) { host.openCard() }
+        case .openCard:
+            guard host.stage == .ending, let trip else { return }
+            keepsake = (trip, page, ending)
+            withAnimation(.easeInOut(duration: reduced ? 0.15 : 0.3)) { host.openCard() }
         case .feel(let name): feel.play(name)
         }
     }
