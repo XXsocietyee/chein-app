@@ -66,7 +66,8 @@ public enum StoryTextFlow {
         for i in stride(from: last - 1, to: floor, by: -1) {
             if counts(i) { seen += 1 }
             guard seen >= 3, mayBreak(before: i, in: text) else { continue }
-            if words.contains(i) { return i }
+            // 骰子还占一格。保留三个字，避免各系统分词差异又把末行挤出去。
+            if text.last == slot || words.contains(i) { return i }
             if plain == nil { plain = i }
             if seen >= 6 { break }
         }

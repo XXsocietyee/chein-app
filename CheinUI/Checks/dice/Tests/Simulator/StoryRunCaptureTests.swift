@@ -12,9 +12,10 @@ final class StoryRunCaptureTests: XCTestCase {
     @MainActor
     func testStoryRunScreens() async throws {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = try XCTUnwrap(scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first)
-        let previous = scene.windows.first(where: \.isKeyWindow)
-        let window = UIWindow(windowScene: scene)
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        let previous = scene?.windows.first(where: \.isKeyWindow)
+        // SwiftPM 在模拟器的 xctest 进程中可能没有宿主场景。
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
         defer {
             window.isHidden = true
             window.rootViewController = nil

@@ -151,7 +151,10 @@ enum SREntranceCyberPath {
         guard t < rest else { return Lens() }
         let camera = DGCamera(width: Double(size.width), height: Double(size.height))
         let a = air(at: t, walk: Walk(size: size, ticket: ticket(in: size)), camera: camera)
-        let home = camera.distance(atScreenY: camera.line(0.4)), away = home - units * a.y, scale = home / away
+        // 短屏的场地镜头有最小焦距。开门前按实际屏高取景，门开时已对齐场地。
+        let fit = min(1, (603 * camera.height / 844) / camera.focal)
+        let home = camera.distance(atScreenY: camera.line(0.4)) * mix(fit, 1, smooth(0, open, t))
+        let away = home - units * a.y, scale = home / away
         let half = camera.height / 2, horizon = half - a.rise
         return Lens(scale: scale, y: horizon + scale * (half - camera.horizon) - half + units * a.bob * camera.focal / away)
     }
