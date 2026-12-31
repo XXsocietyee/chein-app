@@ -1,4 +1,7 @@
 import Foundation
+#if os(Linux)
+import _FoundationICU
+#endif
 import SRCore
 
 /// 正文的排版数字，量自原型（390 宽，页面计算后的样式）。乘上系统字号的倍数再用。
@@ -74,12 +77,30 @@ public enum StoryTextFlow {
     }
 
     private static func wordStarts(_ text: [Character]) -> Set<Int> {
+        #if os(Linux)
+        // Linux Foundation provides ICU word boundaries instead of CFStringTokenizer.
+        let units = Array(String(text).utf16)
+        return units.withUnsafeBufferPointer { buffer in
+            var status = U_ZERO_ERROR
+            guard let t = ubrk_open(UBRK_WORD, "zh_Hans", buffer.baseAddress, Int32(buffer.count), &status) else { return [] }
+            defer { ubrk_close(t) }
+            var boundary = ubrk_first(t), offset = 0, starts: Set<Int> = []
+            for (i, c) in text.enumerated() {
+                while boundary != UBRK_DONE && boundary < offset { boundary = ubrk_next(t) }
+                // ICU can join an aspect particle to the preceding verb.
+                if boundary == offset || "了着过".contains(c) { starts.insert(i) }
+                offset += c.utf16.count
+            }
+            return starts
+        }
+        #else
         let s = String(text) as CFString
         guard let t = CFStringTokenizerCreate(nil, s, CFRange(location: 0, length: CFStringGetLength(s)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "zh-Hans") as CFLocale) else { return [] }
         var at = 0, index: [Int: Int] = [:], out: Set<Int> = []
         for (i, c) in text.enumerated() { index[at] = i; at += c.utf16.count }
         while !CFStringTokenizerAdvanceToNextToken(t).isEmpty { if let i = index[CFStringTokenizerGetCurrentTokenRange(t).location] { out.insert(i) } }
         return out
+        #endif
     }
 
     /// 带骰子的那一句：骰子接在字后面，句号让位给它；掷过以后也一样，字不会动。其他正文一字不改。

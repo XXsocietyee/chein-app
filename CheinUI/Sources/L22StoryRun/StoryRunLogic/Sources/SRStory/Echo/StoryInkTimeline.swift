@@ -29,7 +29,10 @@ public struct StoryInkTimeline: Equatable, Sendable {
             sum += (0.5 + 3.2 * d * d) * share
             marks.append(sum)
         }
-        let left = (used..<max(used, whole)).reduce(0.0) { $0 + 0.5 + 3.2 * pauses[min($1, all - 1)] * pauses[min($1, all - 1)] }
+        let left = (used..<max(used, whole)).reduce(0.0) { value, i in
+            let pause = pauses[min(i, all - 1)]
+            return value + 0.5 + 3.2 * pause * pause
+        }
         let total = max(sum + (cut == nil ? 0 : left), .ulpOfOne), span = Self.duration(count: count)
         self.marks = marks.map { $0 / total * span }
         duration = self.marks.last ?? span

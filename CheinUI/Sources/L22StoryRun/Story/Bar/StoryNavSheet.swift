@@ -287,7 +287,7 @@ struct StoryNavSheet: View {
 
     /// 两颗按钮在滚动外面，字再大也够得到。并排放不下就上下排。
     private var buttons: some View {
-        let go = CheinCopy(zh: "导航去这里", en: "Navigate here").text(lang), ok = CheinCopy(zh: "好的", en: "OK").text(lang)
+        let go = CheinCopy(zh: "查看位置", en: "View location").text(lang), ok = CheinCopy(zh: "好的", en: "OK").text(lang)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }
             VStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }

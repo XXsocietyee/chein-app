@@ -22,6 +22,7 @@ public struct StoryHud {
     }
     var nav: Nav?
     var progress: StoryHudProgress?
+    var showChapters: (() -> Void)?
     /// 背包里几件；nil 是没有背包。
     var bag: Int?
     var onBag: () -> Void = {}
@@ -69,7 +70,7 @@ struct StoryHudRow: View {
 
     @ViewBuilder private var pill: some View {
         if let progress = hud.progress {
-            Text(progress.text)
+            let badge = Text(progress.text)
                 .font(.system(size: layout.labelSize, weight: .heavy).monospacedDigit())
                 .foregroundStyle(skin.ground)
                 .fixedSize()
@@ -80,9 +81,16 @@ struct StoryHudRow: View {
                     skin.accent.frame(height: StoryHudLayout.pillLine).scaleEffect(x: progress.share, anchor: .leading)
                 }
                 .clipShape(Capsule())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(progress.spoken(english: lang == .en)))
+            if let show = hud.showChapters {
+                Button(action: show) {
+                    badge.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.cheinRow)
+                .accessibilityLabel(Text(lang == .en ? "Chapters, \(progress.done) of \(progress.total)" : "章节，第 \(progress.done) 章，共 \(progress.total) 章"))
                 .accessibilityIdentifier("story.bar.progress")
+            } else {
+                badge.accessibilityLabel(Text(progress.spoken(english: lang == .en)))
+            }
         }
     }
 

@@ -45,6 +45,8 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     @ObservationIgnored private var way = StoryPageWay(openedAt: 0, pending: nil)
     @ObservationIgnored private var frames: [String: [String: StoryRowFrame]] = [:]
     @ObservationIgnored private var content = 0.0
+    @ObservationIgnored var history: [String] = []
+    static let live = "story.live.heading"
     @ObservationIgnored private var seen: Set<String> = []
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -79,7 +81,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     }
 
     func frame(_ id: String) -> StoryRowFrame? { chapterID.flatMap { frames[$0]?[id] } }
-    func ordered(_ rows: [StoryPageRow]) -> [StoryRowFrame] { rows.compactMap { frame($0.id) } }
+    func ordered(_ rows: [StoryPageRow]) -> [StoryRowFrame] { history.compactMap { frame($0) } + rows.compactMap { frame($0.id) } }
 
     func scrolled(_ m: StoryPageMeasure, rows: [StoryPageRow], layout: StoryPageLayout, signature: String) {
         if m.offset != offset, begun { moved(down: m.offset > offset) }
@@ -100,7 +102,12 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
 
     func restoreTarget(rows: [StoryPageRow], layout: StoryPageLayout, signature: String) -> Double? {
         keeper.relayout(signature)
-        return keeper.settled(frames: ordered(rows), rows: rows.count, line: layout.line, maxOffset: content - layout.height)
+        let frames = ordered(rows)
+        guard content > 0, frames.count == history.count + rows.count else { return nil }
+        if keeper.place.blockID == nil, let live = frame(Self.live) {
+            return reachable(live.top, height: layout.height)
+        }
+        return keeper.settled(frames: frames, rows: history.count + rows.count, line: layout.line, maxOffset: content - layout.height)
     }
     func restored() { keeper.restored() }
     /// 滚得到的位置：不超过一章的头和尾。

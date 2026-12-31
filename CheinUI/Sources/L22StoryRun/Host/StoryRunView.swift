@@ -49,9 +49,6 @@ public struct StoryRunView: View {
     @State private var isGateLeaving = false
     /// 封面正盖上来，地图还在它底下；盖满了再撤。
     @State private var isRouteUnder = false
-    /// 封面上那行章名在哪；它正往第一章的标题走时，`walk` 里是从哪到哪。
-    @State private var gateTitle = CGRect.zero
-    @State private var walk: (from: CGRect, to: CGRect?)?
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var insets = EdgeInsets()
     @State private var sideTries: [String: Int] = [:]
@@ -61,7 +58,6 @@ public struct StoryRunView: View {
     @StateObject private var feel: StoryHostFeel
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private struct Opened {
         var stop: Int, ask: StoryRunQuestion
@@ -88,7 +84,7 @@ public struct StoryRunView: View {
     private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
     private var pet: Pet { .current(run: run, picked: picked) }
     private var skin: Skin { .of(look, palette) }
-    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
+    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none).map(StoryTrail.folded) }
     private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
     private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
     private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
@@ -98,14 +94,13 @@ public struct StoryRunView: View {
             stage
             if host.stage == .gate || isGateLeaving, let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
-                                 topicTitle: page.title, summary: page.summary, advances: true, isTitleAway: walk?.to != nil, isHeld: walk != nil && walk?.to == nil,
-                                 onEvent: handle, onTitle: { gateTitle = $0 }, onOpen: gateOpened)
+                                 topicTitle: page.title, summary: page.summary, advances: true, isTitleAway: false, isHeld: false,
+                                 onEvent: handle, onTitle: { _ in }, onOpen: gateOpened)
             }
             // 地图、封面上也能走开，和网页一样
             if host.stage == .route || host.stage == .gate {
                 StoryHostBack(skin: skin, act: actions.leave).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            if let walk, let to = walk.to, let first = chapters.first { StoryTitleWalk(name: first.name, from: walk.from, to: to) { self.walk = nil } }
             if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), tint: dotTint, hasStrip: isAsking).ignoresSafeArea() }
@@ -177,7 +172,8 @@ public struct StoryRunView: View {
     /// 开场点过「开始阅读」才会有读到哪的记录，有它就是看完过。
     private func land() {
         host.hasRoute = page.route != nil
-        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil)
+        let saved = placeScope.flatMap { StoryPlaceDefaults().load($0) }
+        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: saved != nil, savedChapter: saved?.chapterID)
     }
 
     private func routeSeen() {
@@ -193,23 +189,8 @@ public struct StoryRunView: View {
     private func gateOpened() {
         if let placeScope, let first = chapters.first { StoryPlaceDefaults().save(.top(first.id), placeScope) }
         isGateLeaving = true
-        let walks = !reduced && !voiceOver && gateTitle.width > 0
-        if walks { walk = (gateTitle, nil) }
         host.gateOpened(); host.changed(run)
-        guard walks else { gateGone(); return }
-        // 故事页一直没报标题在哪，就不走了，照常淡掉
-        Task {
-            try? await Task.sleep(for: .seconds(0.6))
-            if walk != nil, walk?.to == nil { walk = nil; gateGone() }
-        }
-    }
-
-    /// 故事页的标题排好了：封面这才开始淡，章名同时起步。后来位置又变，跟着改。
-    private func titlePlaced(_ spot: CGRect) {
-        guard let from = walk?.from, spot.width > 0 else { return }
-        let isFirst = walk?.to == nil
-        walk = (from, spot)
-        if isFirst { gateGone() }
+        gateGone()
     }
 
     /// 封面淡完再拿掉。
@@ -227,7 +208,7 @@ public struct StoryRunView: View {
         if at >= 0 {
             // 头顶那张纸带给这一章的下一站
             let next = nextStop(all), isCarrying = all[at].stops.contains { $0.id == next }
-            StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
+            StoryPageView(chapter: StoryTrail.visible(all[at], road: snapshot.road), snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
@@ -236,7 +217,7 @@ public struct StoryRunView: View {
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
                     bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }, guide: { source.guide($0) },
-                    arriving: walk == nil ? nil : titlePlaced))
+                    trail: StoryTrail(all, current: all[at].id)))
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
@@ -251,8 +232,8 @@ public struct StoryRunView: View {
     private var ahead: QZQuestion? { nextStop(source.page.chapters).flatMap { source.question($0) }?.question }
     /// 该去的那一站。服务器说了到第几站，就不往回找。
     private func nextStop(_ all: [StoryChapter]) -> Int? {
-        let from = run?.road.now ?? 0
-        return all.flatMap(\.stops).first { !$0.isDone && $0.id >= from }?.id
+        if let road = run?.road { return road.over ? nil : road.now }
+        return all.flatMap(\.stops).first { !$0.isDone }?.id
     }
     /// 行首那颗记号外面的圈和口。
     private func marks(_ all: [StoryChapter]) -> StoryEchoMarks {
@@ -368,6 +349,15 @@ public struct StoryRunView: View {
     /// 只有剧情选择写过的那句整宽留在故事里。
     private func extra(_ stop: StoryStop) -> StoryStopExtra {
         var extra = source.stopExtra(stop)
+        if stop.state == .arrived, let ask = source.question(stop.id), case .story = ask.question.body {
+            extra.choices = AnyView(StoryInlineChoice(ask: ask, scope: scope, outbox: outbox) { request in
+                guard source.question(stop.id)?.question.id == request.questionID else { return .offline }
+                return await source.submit(stop.id, request)
+            } finish: { result in
+                source.finished(stop.id, result)
+                Task { await reload(); host.changed(run) }
+            }.id("\(scope)|\(ask.question.id)"))
+        }
         guard extra.keepsake == nil, case .done = stop.state else { return extra }
         if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
         return extra
