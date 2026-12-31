@@ -2,6 +2,7 @@ import Foundation
 import SRCore
 import SRStory
 
+public typealias L19StoryTrail = StoryTrail
 public typealias L19TripNode = StoryTrip.Node
 public typealias L19WalkingVoice = StoryWalkingVoice
 public typealias L19StoryJSON = JSONValue
@@ -12,15 +13,16 @@ public typealias L19StoryEvent = StoryBagBlock
 enum L19FinishedPassport {
     static func bind(_ source: StoryToolsRead, stations: [Int], numbers: [Int: Int],
                      session: String?, run: RunState?) -> StoryToolsRead? {
-        guard source.stops.count == stations.count,
-              session == nil || source.sessionID == session else { return nil }
+        let expected = run?.sessionId ?? session
+        guard source.stops.count == stations.count, expected == nil || source.sessionID == expected,
+              Set(source.stops.map(\.id)).count == stations.count else { return nil }
         var result = source
         result.run = run
         result.tripNodes = [:]
         result.stops = []
         var seen = Set<Int>()
         for (old, node) in zip(source.stops, stations) {
-            guard let id = numbers[node], seen.insert(id).inserted else { return nil }
+            guard let id = numbers[node], id > 0, seen.insert(id).inserted else { return nil }
             result.tripNodes[id] = source.tripNodes[old.id]
             result.stops.append(StoryToolsStop(id: id, name: old.name, chapterID: old.chapterID,
                 done: old.done, answer: old.answer, pass: old.pass, photo: old.photo,

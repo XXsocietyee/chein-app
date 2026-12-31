@@ -44,6 +44,8 @@ import QuestifyCore
     private var toolsReads: [String: Task<CheinLoad<L19StoryToolsRead>, Never>] = [:]
     private var toolsBagless: Set<String> = []
     private let toolsAuxiliary = PlayThemeAuxiliaryStore()
+    /// The dice journal and the menu must use the same server session for this account and route.
+    private var storySessions: [L19PlayScope: (key: String, route: Int?, id: String)] = [:]
     /// 掷骰接口要 `topicId`，活动局的页面不知道。重读时快照会先清空，读到过的记在这里。
     private var runTopics: [L19PlayScope: Int] = [:]
 
@@ -55,6 +57,7 @@ import QuestifyCore
 
     /// A new run of the same play starts with no branch read yet.
     func forgetForks(scope: L19PlayScope) {
+        storySessions[scope] = nil
         endedForks[scope] = nil
         openForks[scope] = nil
     }
@@ -71,13 +74,13 @@ import QuestifyCore
     /// (`canRetryExactBranch`): the same journaled action id is sent again, never a new one.
     func l19RetryPending(scope: L19PlayScope) async -> L19CommandOutcome {
         guard let session, let runtime = session.playExperience(for: Self.core(scope)) else { return .unavailable(.notOpen) }
-        guard runtime.canRetryExactBranch else { return .pending(Self.read(runtime, scope: scope)) }
+        guard runtime.canRetryExactBranch else { return .pending(readBack(runtime, scope: scope)) }
         await runtime.retryExactBranchAfterReadback()
         if let failed = Self.failure(runtime, stationID: runtime.submitRecovery?.nodeID ?? 0) {
-            return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+            return .rejected(.server(failed), read: readBack(runtime, scope: scope))
         }
-        if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
-        return Self.read(runtime, scope: scope).map(L19CommandOutcome.confirmed) ?? .pending(nil)
+        if runtime.unresolved { return .pending(readBack(runtime, scope: scope)) }
+        return readBack(runtime, scope: scope).map(L19CommandOutcome.confirmed) ?? .pending(nil)
     }
 
     /// O5: pause a running city-orientation clock (durable pause record); the completion journal stays as it is.
@@ -153,7 +156,7 @@ import QuestifyCore
         guard arrival.offer(for: stationID) != nil else { return .unavailable(.scanRequired) }
         await arrival.arrive(nodeID: stationID, context: runtime.interactionContext)
         if let unsent = arrival.unsent { return Self.unsent(unsent) }
-        let read = Self.read(runtime, scope: scope)
+        let read = readBack(runtime, scope: scope)
         switch arrival.phase {
         case .succeeded:
             return read.map(L19CommandOutcome.confirmed) ?? .pending(nil)
@@ -459,20 +462,20 @@ import QuestifyCore
         if runtime.phase == .reviewing { runtime.cancelReview() }
         if let unsent = runtime.submitUnsent { return Self.unsent(unsent) }
         if let failed = Self.failure(runtime, stationID: stationID) {
-            return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+            return .rejected(.server(failed), read: readBack(runtime, scope: scope))
         }
         if runtime.unresolved || runtime.phase == .unknown {
             // U05-03: the reply was lost or not settled. The reload reads the original receipt by its action id.
             await runtime.load()
             if let failed = Self.failure(runtime, stationID: stationID) {
-                return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
+                return .rejected(.server(failed), read: readBack(runtime, scope: scope))
             }
-            if runtime.unresolved { return .pending(Self.read(runtime, scope: scope)) }
+            if runtime.unresolved { return .pending(readBack(runtime, scope: scope)) }
         }
         if case .rejected(_, let message)? = runtime.issue {
-            return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: Self.read(runtime, scope: scope))
+            return .rejected(.server(PlayerSafeMessage.display(message) ?? ""), read: readBack(runtime, scope: scope))
         }
-        guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
+        guard let snapshot = runtime.snapshot, let read = readBack(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
         // A refusal was settled above: the server took the command. A read that does not show it yet (an old read
         // offline, a kit still open) waits for confirmation (已提交，等待确认), never 未通过.
@@ -512,7 +515,7 @@ import QuestifyCore
 
     /// A journaled command whose outcome is still unknown blocks every new one.
     private func held(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19CommandOutcome? {
-        runtime.unresolved ? .pending(Self.read(runtime, scope: scope)) : nil
+        runtime.unresolved ? .pending(readBack(runtime, scope: scope)) : nil
     }
 
     private func arrivalService(for runtime: PlayExperienceCoordinator) -> PlayArrivalService {
@@ -551,8 +554,8 @@ import QuestifyCore
         }
     }
 
-    private static func read(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19PlayRead? {
-        runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
+    private func readBack(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19PlayRead? {
+        runtime.snapshot.map { Self.read($0, scope: scope, runtime: runtime, hosts: session?.playKitArtworkHosts ?? []) }
     }
 
     private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?, hosts: Set<String> = []) -> L19PlayRead {
@@ -858,8 +861,10 @@ extension L19GamesLive {
     func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<L19StoryToolsRead> {
         guard scope.id > 0, let key = toolsKey(scope) else { return .empty }
         // 做完一站以后不接着用做完以前开始的那次。
-        let done = session?.playExperience(for: Self.core(scope))?.snapshot?.displayedDoneCount
-        let ticket = key + "|" + (done.map(String.init) ?? "-")
+        let snapshot = session?.playExperience(for: Self.core(scope))?.snapshot
+        let route = snapshot?.route?.sessionID
+        let ticket = [key, route?.description ?? "-", storySessions[scope]?.id ?? "-",
+                      snapshot?.displayedDoneCount?.description ?? "-"].joined(separator: "|")
         if let running = toolsReads[ticket] { return await running.value }
         let task = Task { await self.readStoryTools(scope: scope, key: key) }
         toolsReads[ticket] = task
@@ -897,7 +902,7 @@ extension L19GamesLive {
         }
     }
 
-    static func storyJSON(_ raw: PlayWireValue) -> L19StoryJSON {
+    nonisolated static func storyJSON(_ raw: PlayWireValue) -> L19StoryJSON {
         guard let data = try? JSONEncoder().encode(raw),
               let value = try? JSONDecoder().decode(L19StoryJSON.self, from: data) else { return .null }
         return value
@@ -910,7 +915,7 @@ extension L19GamesLive {
         // 这两样和 `snapshot` 是同一次读到的，趁还没等别的先拿下来。
         let extras = runtime?.extras ?? [:]
         let hosts = session.playKitArtworkHosts
-        let carol = runtime?.isCarol == true || PlayXmasFinale.isCarol(snapshot.result.topicID)
+        let carol = !L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime?.isCarol == true)
         let cast = runtime?.castPayload["castConfig"] ?? .null
         let roster = carol ? [] : L19StoryToolsPerson.roster(from: Self.storyJSON(cast)) {
             PlayKitCameraAssets.approvedURL($0, hosts: hosts)
@@ -929,7 +934,7 @@ extension L19GamesLive {
         var covers: [String: URL] = [:]
         for chapter in play.chapters { if let url = chapter.pictureURL { covers[String(chapter.id)] = url } }
         let route = snapshot.route?.sessionID
-        guard runtime == nil || runtime?.snapshot?.route?.sessionID == route else { return .failed(message: "") }
+        guard runtime == nil || runtime?.snapshot == snapshot else { return .failed(message: "") }
         let current = play.stations.first { !$0.done && !$0.skipped }?.chapterID
         let opened = play.chapters.filter(\.open)
         var read = L19StoryToolsRead(
@@ -950,7 +955,11 @@ extension L19GamesLive {
             let enabled = UserDefaults.standard.object(forKey: L19WalkingVoice.preference) as? Bool ?? true
             read.settings = [.init(.voice, isOn: enabled)]
         }
-        read.sessionID = (route ?? theme.sessionID).map(String.init)
+        if let dice = storySessions[scope], dice.key == key, dice.route == route {
+            read.sessionID = dice.id
+        } else {
+            read.sessionID = (route ?? theme.sessionID).map(String.init)
+        }
         read.completedChapters = Set(opened.compactMap { chapter in
             let stops = play.stations.filter { $0.chapterID == chapter.id && !$0.skipped }
             return !stops.isEmpty && stops.allSatisfy(\.done) ? String(chapter.id) : nil
@@ -1081,6 +1090,7 @@ extension L19GamesLive {
             // 每站 0…100，同 `PlayPuzzleSummary`。
             if let score = node.puzzleScore { scores[node.id] = min(max(score, 0), 100) }
         }
+        let openChapters = Set(play.chapters.filter(\.open).map(\.id))
         return play.stations.enumerated().map { (pair: (offset: Int, element: L19PlayStation)) -> L19StoryToolsStop in
             let station = pair.element
             // 缺字段不能当作空数组，是否计分与服务端是否记录是两件事。
@@ -1089,7 +1099,7 @@ extension L19GamesLive {
             return L19StoryToolsStop(
                 id: pair.offset + 1,
                 name: station.name,
-                chapterID: station.chapterID.map(String.init) ?? "",
+                chapterID: station.chapterID.flatMap { openChapters.contains($0) ? String($0) : nil } ?? "",
                 done: station.done,
                 pass: station.done ? trimmed(station.passed) : nil,
                 photo: photos[station.id],
@@ -1212,12 +1222,20 @@ extension L19GamesLive {
                 return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude,
                                    player: here.map { .init(latitude: $0.latitude, longitude: $0.longitude) }, heading: heading.heading)
             })
+        finder.rememberSession = { [weak self] id in
+            guard let self, self.l19AccountKey == account, let key = self.toolsKey(scope) else { return }
+            let route = self.session?.playExperience(for: Self.core(scope))?.snapshot?.route?.sessionID
+            self.storySessions[scope] = id.map { (key, route, $0) }
+        }
         var cached: L19StoryFacts?
+        var previous: PlaySnapshot?
         finder.facts = { [weak self] in
             guard let self, self.l19AccountKey == account else { return L19StoryFacts() }
             guard let runtime = self.session?.playExperience(for: Self.core(scope)), let snapshot = runtime.snapshot else {
                 return cached ?? L19StoryFacts()
             }
+            if let cached, previous == snapshot { return cached }
+            previous = snapshot
             let details = Self.storyFacts(snapshot, runtime: runtime)
             cached = details
             return details
@@ -1227,8 +1245,9 @@ extension L19GamesLive {
         var holdUntil = 0.0
         finder.walkingVoice = { [weak self] target, busy in
             guard let self, self.l19AccountKey == account, let session = self.session,
-                  let runtime = session.playExperience(for: Self.core(scope)), !runtime.isCarol,
+                  let runtime = session.playExperience(for: Self.core(scope)),
                   let snapshot = runtime.snapshot, snapshot.availability == .active,
+                  L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime.isCarol),
                   snapshot.result.runStartMode != .desk, !runtime.walkingBeats.isEmpty,
                   let id = snapshot.route?.sessionID, id > 0, let key = self.toolsKey(scope),
                   let location = tracker.freshFix(maxAge: 10), let point = PlayHUDReading.gcj02(location) else { return nil }
@@ -1260,7 +1279,8 @@ extension L19GamesLive {
     }
 
     private static func storyFacts(_ snapshot: PlaySnapshot, runtime: PlayExperienceCoordinator) -> L19StoryFacts {
-        var result = L19StoryFacts(session: snapshot.route?.sessionID.map(String.init), carol: runtime.isCarol,
+        var result = L19StoryFacts(session: snapshot.route?.sessionID.map(String.init), carol: !L19StoryTrail.active(
+            topic: snapshot.result.topicID, carol: runtime.isCarol),
                                    mode: snapshot.result.runStartMode?.rawValue)
         for node in snapshot.visibleNodes {
             let block = node.chapterID.flatMap { runtime.chapterStories[$0] }?.blocks.first {

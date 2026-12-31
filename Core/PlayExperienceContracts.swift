@@ -168,25 +168,9 @@ public struct PlayNodeExtras: Equatable {
     public let locationRequired: Bool?
 
     static func completionTime(_ value: PlayWireValue) -> Int64? {
-        let text = value.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let time = value.double ?? ([10, 13].contains(text.count) && text.allSatisfy(\.isNumber) ? Double(text) : nil) {
-            let seconds = time.rounded() == time && (1_000_000_000..<10_000_000_000).contains(time)
-            let ms = seconds ? time * 1000 : time
-            return ms > 0 && ms <= 8_640_000_000_000_000 ? Int64(ms) : nil
-        }
-        guard !text.isEmpty else { return nil }
-        let iso = ISO8601DateFormatter()
-        let date = iso.date(from: text)
-        iso.formatOptions.insert(.withFractionalSeconds)
-        if let instant = date ?? iso.date(from: text), instant.timeIntervalSince1970 > 0 {
-            return Int64((instant.timeIntervalSince1970 * 1000).rounded())
-        }
-        let china = DateFormatter()
-        china.locale = Locale(identifier: "en_US_POSIX")
-        china.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
-        china.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        guard let instant = china.date(from: text), instant.timeIntervalSince1970 > 0 else { return nil }
-        return Int64(instant.timeIntervalSince1970 * 1000)
+        // Shared port of the mini program's utils/datetime.js, including bare China time.
+        if let number = value.double { return MoneyParityTime.timestamp(number: number) }
+        return MoneyParityTime.timestamp(value.text)
     }
     public let sensorConfig: PlayWireValue
     public let uploadedImage: String?

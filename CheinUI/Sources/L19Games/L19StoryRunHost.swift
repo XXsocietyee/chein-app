@@ -34,6 +34,7 @@ public struct L19StopSpot: Sendable, Equatable {
 public struct L19StopFinder {
     public let start: () -> Void, stop: () -> Void, read: (Int) -> L19StopSpot?
     public var facts: () -> L19StoryFacts = { L19StoryFacts() }
+    public var rememberSession: (String?) -> Void = { _ in }
     public var walkingVoice: (Int?, Bool) -> L19WalkingVoice? = { _, _ in nil }
     public init(start: @escaping () -> Void, stop: @escaping () -> Void, read: @escaping (Int) -> L19StopSpot?) {
         self.start = start; self.stop = stop; self.read = read
@@ -133,7 +134,9 @@ private struct L19RunWire: RunTransport {
 
     /// 走完最后一站以后还有结尾那一掷和结局，`completed` 也归这里；重读和断网时留在原地。没报名、换账号、打烊那几页照旧。
     func shows(_ model: L19Session) -> Bool {
-        guard !facts.carol else { return false }
+        let topic: Int?
+        if case .topic(let id) = model.livePlay?.scope { topic = id } else { topic = nil }
+        guard StoryTrail.active(topic: topic, carol: facts.carol) else { return false }
         if let read = model.livePlay { return L19Recovery.of(model.state) == nil && [.active, .completed].contains(read.availability) }
         return ["normal", "loading", "error"].contains(model.state)
     }
@@ -168,7 +171,7 @@ private struct L19RunWire: RunTransport {
         var ending: StoryEnding?
         if play.availability == .completed {
             // 最后一章没有站，就是走完才开的结局那一章。
-            let last = body.last.flatMap { chapter in play.stations.contains { $0.chapterID == chapter.id } ? nil : chapter }
+            let last = body.last.flatMap { chapter in !chapter.open || play.stations.contains { $0.chapterID == chapter.id } ? nil : chapter }
             if last != nil { body.removeLast() }
             ending = StoryEnding(id: run?.ending?.endingId ?? last.map { String($0.id) } ?? "", name: tools?.ending ?? last?.title ?? "",
                                  blocks: last.map { Self.text($0) } ?? [], perfect: nil)
@@ -455,10 +458,10 @@ private struct L19RunWire: RunTransport {
 
     func look(active: Bool, covered: Bool) {
         let target = store.run.flatMap { station($0.road.now) } ?? play?.stations.first { !$0.done && !$0.locked && !$0.skipped }
-        let now = target.flatMap { finder?.read($0.id)?.meters }
+        let now = active ? target.flatMap { finder?.read($0.id)?.meters } : nil
         if !active || covered || play?.availability != .active {
             voice = nil
-        } else if tools != nil, let hit = finder?.walkingVoice(target?.id, L19NarrationPlayer.anyPlaying || L19Narrator.shared.caption != nil) {
+        } else if toolsRead != nil, let hit = finder?.walkingVoice(target?.id, L19NarrationPlayer.anyPlaying || L19Narrator.shared.caption != nil) {
             voice = hit
         }
         if now != steps { steps = now }
@@ -478,9 +481,15 @@ private struct L19RunWire: RunTransport {
 
     private func loadTools() async {
         guard let play else { return }
+        finder?.rememberSession(store.run?.sessionId)
         let desk = L19StoryToolsDesk.shared
         await desk.load(play, from: CheinData.resolve(L19GamesData.self))
-        guard self.play == play, let read = desk.read(key) else { return }
+        guard self.play == play else { return }
+        guard desk.phase(key) == .ready, let read = desk.read(key) else {
+            tools = nil
+            toolStations = []
+            return
+        }
         toolStations = play.stations.map(\.id)
         tools = read
     }
@@ -638,6 +647,7 @@ private struct L19StoryRunScreen: View {
             .background {
                 Color.clear.sheet(item: $model.liveStop, onDismiss: stopClosed) { L19StoryRunOther(stationID: $0.id).environmentObject(model) }
             }
+            .onChange(of: host.store.run?.sessionId, initial: true) { _, id in host.finder?.rememberSession(id) }
             .onChange(of: audioEnabled, initial: true) { _, enabled in
                 if !enabled { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
             }
@@ -645,6 +655,7 @@ private struct L19StoryRunScreen: View {
             .onChange(of: phase, initial: true) { _, now in if now == .active { host.finder?.start() } else { host.finder?.stop() } }
             .onDisappear { host.finder?.stop() }
             .task(id: phase) {
+                guard phase == .active else { host.look(active: false, covered: true); return }
                 while !Task.isCancelled {
                     host.look(active: phase == .active, covered: isBagOpen || model.sheet != nil || model.liveStop != nil)
                     try? await Task.sleep(for: .seconds(2))
