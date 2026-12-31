@@ -9,6 +9,7 @@ public struct StoryItemNotice: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isIn = false
 
     /// `loaded`：装进背包了；不是就放在待领取。
@@ -27,7 +28,7 @@ public struct StoryItemNotice: View {
         .background(Color(skin.base.panel), in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 6, style: .continuous))
         .shadow(color: .black.opacity(0.4), radius: 20, y: 14)
         .opacity(isIn ? 1 : 0)
-        .animation(.easeInOut(duration: StoryNoticeMotion.fade), value: isIn)
+        .animation(reduceMotion ? nil : .easeInOut(duration: StoryNoticeMotion.fade), value: isIn)
         .frame(maxWidth: StoryNoticeMotion.width * max(1, min(unit, 1.35)), alignment: .trailing)
         .padding(.trailing, StoryNoticeMotion.trailing)
         .allowsHitTesting(false)
@@ -77,6 +78,6 @@ private struct StoryItemNotices: ViewModifier {
                         .id(read.journalScope)
                 }
             }
-            .onChange(of: read, initial: true) { if let read { gains.take(read) } else { gains = StoryItemGains() } }
+            .onChange(of: read, initial: true) { if let read { gains.takeConfirmed(read) } else { gains = StoryItemGains() } }
     }
 }

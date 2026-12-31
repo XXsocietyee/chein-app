@@ -49,31 +49,6 @@ extension StoryChapterName {
     }
 }
 
-/// 封面和第一章是同一行章名：从封面走到标题的位置，边走边变大小，不淡，也不会有两行。
-/// 画的就是标题那一行，走到头和它一模一样，所以换手看不出来。
-struct StoryTitleWalk: View {
-    let name: String, from: CGRect, to: CGRect
-    /// 走到了。按真走完算，不按钟点：页面搭得慢时，字不会半路跳过去。
-    let onArrived: () -> Void
-    @State private var hasArrived = false
-    @Environment(\.storySkin) private var skin
-
-    var body: some View {
-        let start = StoryTitleStep(from: (from.midX, from.midY, from.width), to: (to.minX, to.minY, to.width, to.height))
-        GeometryReader { geo in
-            let origin = geo.frame(in: .global).origin
-            StoryChapterName(kicker: "", name: name, isShaded: true, isAlone: true, ink: hasArrived || skin.look != .survival ? nil : StoryPaint.light)
-                .frame(width: to.width + 1, alignment: .leading)
-                .scaleEffect(hasArrived ? 1 : start.scale, anchor: .topLeading)
-                .offset(x: (hasArrived ? to.minX : start.x) - origin.x, y: (hasArrived ? to.minY : start.y) - origin.y)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear { withAnimation(.storyGateCarry, completionCriteria: .logicallyComplete) { hasArrived = true } completion: { onArrived() } }
-    }
-}
-
 /// 章名后面的影子，照网页 `.chh *`：末世三层，城市两层，别的没有。
 private struct StoryTitleShade: ViewModifier {
     let isOn: Bool
@@ -157,7 +132,7 @@ struct StoryNextRow: View {
     private var isDie: Bool { next == .ending && hasDice }
 
     var body: some View {
-        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
+        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: true)
         Button(action: action) {
             label
                 .frame(maxWidth: .infinity, minHeight: 64)

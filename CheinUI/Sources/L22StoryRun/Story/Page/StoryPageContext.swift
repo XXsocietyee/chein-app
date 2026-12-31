@@ -11,6 +11,7 @@ public struct StoryStopExtra {
     public var lines: [String]
     /// 做完的题留在故事里的那件（题目组的 `QZKeepsake`）。没有就写答案。
     public var keepsake: AnyView?
+    public var choices: AnyView?
     public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil) {
         self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake
     }
@@ -24,6 +25,7 @@ public struct StoryPageContext {
 
     /// 这一章后面是什么。
     public var next: Next
+    public var trail: StoryTrail?
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
     /// 这一章的全部站，按顺序，服务器给的；正文只讲到现在这一站，后面几站要靠它。没给就用正文里有的。
@@ -46,7 +48,7 @@ public struct StoryPageContext {
     /// 有一件事发出去还没回来：不催玩家做别的。
     public var busy: Bool
     public var stop: (StoryStop) -> StoryStopExtra
-    /// 点了站卡上的地图或「怎么走」。
+    /// 点了「查看位置」。
     public var onMap: (Int) -> Void
     /// 拎着骰子、拖着东西：这时不滚、不进下一章。
     public var dragging: Bool
@@ -80,7 +82,7 @@ public struct StoryPageContext {
     public var nextStop: Int?
     /// 离某一站几米；在手机正前方的哪边（度，顺时针）。不知道是 nil。
     public var meters: (Int) -> Int?, bearing: (Int) -> Double?
-    /// 小雷达要的坐标、路线、朝向。没有是 nil，点罗盘直接开地图。
+    /// 小雷达要的坐标、路线、朝向。没有是 nil，收起罗盘。
     public var radar: (Int) -> StoryRadarSpot?
     /// 导航卡要的下一个转弯、米数、分钟、站名。没有是 nil，卡上写得出多少写多少。
     public var guide: (Int) -> StoryNavGuide?
@@ -98,7 +100,8 @@ public struct StoryPageContext {
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
                 stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
                 bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
-                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil) {
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil, trail: StoryTrail? = nil) {
+        self.trail = trail
         self.radar = radar; self.guide = guide; self.arriving = arriving
         self.stopsTotal = stopsTotal; self.nextStop = nextStop; self.meters = meters; self.bearing = bearing; self.bag = bag; self.onBag = onBag; self.petFace = petFace; self.onPet = onPet
         self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap

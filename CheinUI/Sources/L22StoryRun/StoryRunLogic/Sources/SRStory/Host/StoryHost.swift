@@ -20,11 +20,17 @@ public struct StoryHost: Equatable, Sendable {
 
     /// 飞到了，状态也读到了。没读到就接着飞。
     /// - hasOpened: 第一章的开场这一局看完过，不再放。
-    public mutating func landed(_ snapshot: RunSnapshot?, chapters: [StoryChapter], finished: Bool, hasOpened: Bool) {
+    public mutating func landed(_ snapshot: RunSnapshot?, chapters: [StoryChapter], finished: Bool, hasOpened: Bool, savedChapter: String? = nil) {
         guard stage == .flight, let snapshot, !chapters.isEmpty else { return }
         stage = entry(snapshot.run, chapters, finished, hasOpened)
         guard stage == .story else { return }
-        chapter = place(snapshot.run, chapters); ask(snapshot.run); heal(snapshot.run)
+        chapter = place(snapshot.run, chapters)
+        // Keep an unfinished reading (including a chapter without stops) before the next live stop.
+        if let savedChapter, let saved = chapters.firstIndex(where: { $0.id == savedChapter && $0.readable }),
+           saved < chapter, chapters[saved..<chapter].allSatisfy({ $0.blocks.compactMap(\.stop).allSatisfy(\.isDone) }) {
+            chapter = saved
+        }
+        ask(snapshot.run); heal(snapshot.run)
     }
 
     /// 开局那一场收干净了。没掷、没分完点就留在这一步，下次进来从断的地方接着。
@@ -48,7 +54,11 @@ public struct StoryHost: Equatable, Sendable {
     @discardableResult
     public mutating func next(_ run: RunState?, chapters: [StoryChapter], finished: Bool) -> Bool {
         guard stage == .story, cover == nil else { return false }
-        if chapter + 1 < chapters.count { chapter += 1; return true }
+        if chapter + 1 < chapters.count {
+            guard chapters[chapter + 1].readable else { return false }
+            chapter += 1
+            return true
+        }
         isResting = false
         guard let run else { if finished { stage = .ending }; return finished }
         if run.end?.final == true { stage = .ending; return true }
@@ -80,7 +90,7 @@ public struct StoryHost: Equatable, Sendable {
     /// `fromPet`：从宠物那一面回来的。宠物那边没有米数也算到了，只够开小游戏，不能替玩家报到站；这一站本来就到了才接着开题。
     public static func step(_ id: Int, in chapters: [StoryChapter], fromPet: Bool = false) -> StopStep {
         let state = chapters.lazy.flatMap(\.blocks).compactMap { if case .stop(let s) = $0.kind, s.id == id { s.state } else { nil } }.first
-        guard let state else { return .none }
+        guard let state, state == .open || state == .arrived else { return .none }
         return state == .arrived ? .open : fromPet ? .none : .arrive
     }
 
