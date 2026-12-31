@@ -16,7 +16,16 @@ import SwiftUI
     }
 
     let scope: String, owner: String, beforeRoll: Bool
+    var road = StoryRoadPickup()
+    var finds: [StoryRoadPickup.Item] { road.finds }
     private let file: URL?
+    private var pickedFile: URL? { file?.appendingPathExtension("finds") }
+    var picked: Set<String> = [] {
+        didSet {
+            guard oldValue != picked, let pickedFile, let data = try? JSONEncoder().encode(picked) else { return }
+            try? data.write(to: pickedFile, options: [.atomic, .completeFileProtection])
+        }
+    }
     var journal: StoryBagJournal {
         didSet {
             guard let file, let bytes = try? JSONEncoder().encode(journal) else { return }
@@ -36,6 +45,8 @@ import SwiftUI
         } else { file = nil }
         journal = file.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(StoryBagJournal.self, from: $0) } ?? StoryBagJournal()
+        picked = pickedFile.flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
     }
 }
 

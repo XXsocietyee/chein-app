@@ -637,6 +637,7 @@ private struct L19StoryRunScreen: View {
         let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family)
         let palette = L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look)
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
+                     obscured: isBagOpen || model.sheet != nil || model.liveStop != nil,
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: openWallet, bag: { isBagOpen = true }))
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()
@@ -653,9 +654,12 @@ private struct L19StoryRunScreen: View {
             .onChange(of: host.store.run?.sessionId, initial: true) { _, id in host.finder?.rememberSession(id) }
             .onAppear {
                 if let saved = host.finder?.audioPreference() { audioEnabled = saved }
-                if !audioEnabled { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
+                model.narration = audioEnabled
+                model.narratorLang = lang
+                model.syncNarrator()
             }
             .onChange(of: audioEnabled) { _, enabled in
+                model.narration = enabled
                 host.finder?.setAudio(enabled)
                 if enabled { model.syncNarrator() }
                 else { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }

@@ -118,6 +118,20 @@ public struct StoryToolsRead: Equatable, Sendable {
     public var openStop: Int?
     public var seconds: Int?, kilometres: String?
     /// 结算时的原始站点事实。键同 StoryToolsStop.id。旧主机没保留 usedHints 是否缺失。
+    public var roadPickups: [Int: StoryRoadPickup.Item] = [:]
+    public var roadSource: StoryRoadPickup.Item? {
+        guard let run, !run.road.over, !isCarol, run.sessionId?.isEmpty == false,
+              !run.place.quiet.contains(run.road.now) else { return nil }
+        return roadPickups[run.road.now]
+    }
+    public var blockedPickups: Set<String> {
+        var ids = Set((run?.items ?? []).map(\.id))
+        if let id = run?.lostItem?.id { ids.insert(id) }
+        for item in (bag?.items ?? []) + (bag?.pending ?? []) {
+            if case .theme(let id) = item.source { ids.insert(id) }
+        }
+        return Set(ids.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+    }
     public var tripNodes: [Int: StoryTrip.Node] = [:]
     /// 结局的名字。没走完是 nil。
     public var ending: String?

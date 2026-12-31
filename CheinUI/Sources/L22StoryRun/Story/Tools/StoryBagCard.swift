@@ -49,7 +49,11 @@ struct StoryBagCard: View {
                 Group {
                     if let thing = thing(bag) { detail(thing) } else {
                         switch tab {
-                        case .items: items(bag)
+                        case .items:
+                            items(bag)
+                            ForEach(StoryBagInbox.open(data).finds.filter { !data.blockedPickups.contains($0.id) }, id: \.id) { item in
+                                Label(item.name, systemImage: "bag").font(.body)
+                            }
                         case .clues: scraps(bag)
                         case .tasks: tasks(bag)
                         case .cast: StoryBagRoster(read: data)

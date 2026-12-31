@@ -160,6 +160,7 @@ public struct PlayNodeExtras: Equatable {
     public let puzzleScoreCap: Int?
     /// r17 #9: what answering costs before the first try (server `answerCost`). Nil on older servers.
     public let answerCost: PlayAnswerCost?
+    public let roadPickup: PlayWireValue
     /// Only a received array can establish that a station used zero hints.
     public let hintRecord: [String]?
     public var usedHints: [String] { hintRecord ?? [] }
@@ -196,6 +197,7 @@ public struct PlayNodeExtras: Equatable {
         puzzleScoring = raw["puzzleScoring"].bool; puzzleHintLevel = raw["puzzleHintLevel"].tolerantInteger
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
         answerCost = PlayAnswerCost(raw["answerCost"])
+        roadPickup = raw["roadPickup"].object != nil ? raw["roadPickup"] : raw["pickupItem"]
         let hints = raw["usedHints"].array
         hintRecord = hints?.allSatisfy { $0.text != nil } == true ? hints?.compactMap(\.text) : nil
         doneAt = Self.completionTime(raw["doneAt"])

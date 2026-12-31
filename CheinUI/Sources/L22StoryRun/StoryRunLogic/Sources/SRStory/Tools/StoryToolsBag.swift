@@ -147,17 +147,29 @@ public struct StoryItemGains: Equatable, Sendable {
     private var scope: String?, seen: [StoryThing.Source: Int] = [:]
     public init() {}
 
-    private var picked: Set<String> = []
+    public static func readPast(offset: Double, height: Double, rowBottom: Double, atEnd: Bool) -> Bool {
+        atEnd || (offset > 4 && rowBottom - offset <= height * 360 / 844)
+    }
+    public private(set) var picked: Set<String> = []
+    private var baseline: Set<String> = []
+    private var reached: Set<String> = []
+    private var pendingIDs: [String] = []
 
-    /// A story notice is keyed by the item ID, independent of its bag slot.
-    /// The initial inventory is a baseline, including when a new session replaces the old one.
-    public mutating func takeConfirmed(_ read: StoryToolsRead) {
+    /// The story marker can arrive before or after inventory. Only the server supplies the item.
+    public mutating func takeConfirmed(_ read: StoryToolsRead, marked: Set<String> = [],
+                                       visible: Set<String> = [], restored: Set<String> = []) {
         let key = read.journalScope
         let initial = scope != key
-        if initial { scope = key; queue = []; picked = [] }
+        if initial {
+            self = Self()
+            scope = key
+        }
+        picked.formUnion(restored)
+        reached.formUnion(visible.intersection(marked))
         let items = read.run?.items ?? []
-        let reserved = Set(items.filter { $0.from == "mid" }.map { $0.id.trimmingCharacters(in: .whitespacesAndNewlines) })
         func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var reserved = Set(items.filter { $0.from == "mid" || $0.from == "end" }.map { clean($0.id) })
+        if let lost = read.run?.lostItem?.id { reserved.insert(clean(lost)) }
         var rows: [(String, StoryThing)] = []
         for item in items where item.in == .bag {
             rows.append((clean(item.id), StoryThing(item, read)))
@@ -165,13 +177,23 @@ public struct StoryItemGains: Equatable, Sendable {
         for item in read.bag?.items ?? [] where !item.waiting {
             if case .theme(let id) = item.source { rows.append((clean(id), item)) }
         }
-        for (id, item) in rows where !id.isEmpty && !reserved.contains(id) && !clean(item.name).isEmpty {
-            if picked.insert(id).inserted && !initial { queue.append(item) }
+        rows = rows.filter { !$0.0.isEmpty && !reserved.contains($0.0) && !clean($0.1.name).isEmpty }
+        let held = Set(rows.map { $0.0 })
+        if initial { baseline = held }
+        pendingIDs.removeAll { !held.contains($0) }
+        for (id, _) in rows where !picked.contains(id) {
+            guard marked.contains(id) ? reached.contains(id) : !baseline.contains(id) else { continue }
+            picked.insert(id)
+            pendingIDs.append(id)
         }
+        queue = pendingIDs.compactMap { id in rows.first { $0.0 == id }?.1 }
     }
 
     public var showing: StoryThing? { queue.first }
-    public mutating func next() { if !queue.isEmpty { queue.removeFirst() } }
+    public mutating func next() {
+        if !queue.isEmpty { queue.removeFirst() }
+        if !pendingIDs.isEmpty { pendingIDs.removeFirst() }
+    }
 
     /// 第一次读到、换了一局：只记住，不提示。断网重试读回同一份：没有多出来的，不提示。
     public mutating func take(_ read: StoryToolsRead) {
@@ -186,5 +208,39 @@ public struct StoryItemGains: Equatable, Sendable {
             queue.append(gained)
         }
         seen.merge(counts, uniquingKeysWith: max)
+    }
+}
+
+/// A road find is a local cue, never a server item or a reason to send an item operation.
+public struct StoryRoadPickup: Equatable, Sendable {
+    public struct Item: Equatable, Sendable {
+        public let id: String, name: String
+        public init?(id: String, name: String) {
+            self.id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !self.id.isEmpty, !self.name.isEmpty else { return nil }
+        }
+    }
+    public private(set) var carrying: Item?
+    public private(set) var finds: [Item] = []
+    public init() {}
+
+    public mutating func dig(_ source: Item?, excluding blocked: Set<String>) {
+        guard let source, !blocked.contains(source.id), !finds.contains(where: { $0.id == source.id }) else {
+            carrying = nil
+            return
+        }
+        carrying = source
+    }
+
+    @discardableResult public mutating func tap(_ id: String, source: Item?, excluding blocked: Set<String>) -> Item? {
+        guard let item = carrying, source == item, !blocked.contains(item.id) else {
+            carrying = nil
+            return nil
+        }
+        guard item.id == id else { return nil }
+        finds.append(item)
+        carrying = nil
+        return item
     }
 }

@@ -187,8 +187,10 @@ import QuestifyCore
     }
 
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
-        guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
-        return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
+        guard let session, stationID > 0, let runtime = session.playExperience(for: Self.core(scope)) else { return nil }
+        let page = PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID)
+        guard L19StoryTrail.active(topic: runtime.snapshot?.result.topicID, carol: runtime.isCarol) else { return AnyView(page) }
+        return AnyView(page.modifier(L19StationAudio()))
     }
 
     // MARK: Help on the stop sheet (games-1226 S)
@@ -967,6 +969,11 @@ extension L19GamesLive {
         let nodes = Dictionary(uniqueKeysWithValues: snapshot.visibleNodes.map { ($0.id, $0) })
         for (stop, station) in zip(read.stops, play.stations) {
             let extra = extras[station.id]
+            if !carol, let node = nodes[station.id], !snapshot.isLocked(node),
+               let source = extra?.roadPickup, source["from"].text != "mid",
+               let id = source["id"].text ?? source["id"].integer.map(String.init), let name = source["name"].text {
+                read.roadPickups[stop.id] = .init(id: id, name: name)
+            }
             read.tripNodes[stop.id] = L19TripNode(usedHints: extra?.hintRecord, skipped: station.skipped,
                                                 completionMode: nodes[station.id]?.completionMode, doneAt: extra?.doneAt)
         }
@@ -1243,7 +1250,7 @@ extension L19GamesLive {
         finder.audioPreference = { [weak self] in
             guard let self, self.l19AccountKey == account,
                   let member = self.session?.playExperience(for: Self.core(scope))?.soundMember else { return nil }
-            return UserDefaults.standard.object(forKey: PlaySoundPreferences.key(PlaySoundPreferences.voiceKey, member: member)) as? Bool
+            return PlaySoundPreferences.read(member: member).voiceOn
         }
         finder.setAudio = { [weak self] enabled in
             guard let self, self.l19AccountKey == account,
@@ -1302,5 +1309,12 @@ extension L19GamesLive {
             result.stops[node.id] = .init(hidden: node.addressHidden == true, method: node.validationMethod, required: required)
         }
         return result
+    }
+}
+
+private struct L19StationAudio: ViewModifier {
+    @AppStorage(L19WalkingVoice.preference) private var enabled = true
+    func body(content: Content) -> some View {
+        content.environment(\.stationAudioEnabled, enabled)
     }
 }

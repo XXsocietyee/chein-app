@@ -132,7 +132,7 @@ public struct StoryPageView: View {
                     .accessibilityHidden(page.overlay != nil || nav.isOpen)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
-                        if let pet = page.pet { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
+                        if let pet = page.pet, !covered, !page.isUncovering { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
                         if let listen = page.onListen {
                             StoryListenPill(model: model, away: page.petBubble > StoryPageLayout.tallBubble || covered, action: listen)
                         }
@@ -609,7 +609,7 @@ public struct StoryPageView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     let delay = fresh[row.id]
-                    view(row, layout, target)
+                    VStack(alignment: .leading, spacing: 0) { view(row, layout, target) }
                         .environment(\.storyTextPace, row.id == opening && raised && page.arriving == nil ? .opening : raised ? .hold : .reading)
                         .storyCue(active: target == .readOn && !model.begun && row.id == rows.first?.id, kind: .scroll)
                         .modifier(StoryArrive(y: 0, opacity: delay == nil ? 1 : 0, motion: .easeOut(duration: 0.52).delay(delay ?? 0)))
@@ -656,8 +656,14 @@ public struct StoryPageView: View {
     }
 
     @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
-        let events = chapter.blocks.first { $0.id == row.id }?.events ?? []
+        let block = chapter.blocks.first { $0.id == row.id }
+        let events = block?.events ?? []
         let inView = placed && scene == .active && !covered && !raised && model.visible.contains(row.id)
+        if let block, !block.pickupIDs.isEmpty, inView, let frame = model.frame(row.id),
+           StoryItemGains.readPast(offset: model.shownOffset, height: layout.height,
+                                   rowBottom: frame.top + frame.height, atEnd: model.atEnd) {
+            Color.clear.frame(height: 0).preference(key: StoryReachedItems.self, value: block.pickupIDs)
+        }
         if let album = events.first(where: { if case .album = $0 { return true }; return false }) {
             StoryBagBlockView(album, visible: inView, readOnly: false).padding(.bottom, gap)
         } else {

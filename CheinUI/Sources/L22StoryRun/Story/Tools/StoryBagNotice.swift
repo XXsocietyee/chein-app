@@ -41,13 +41,6 @@ struct StoryBagNotice: View {
         }
         .padding(12).background(skin.ground, in: RoundedRectangle(cornerRadius: 16))
         .padding(.horizontal)
-        .visualEffect { [go = flying && !reduceMotion, target] view, proxy in
-            let frame = proxy.frame(in: .global)
-            return view
-                .scaleEffect(go && target != nil ? 0.12 : 1)
-                .offset(x: go ? (target?.midX ?? frame.midX) - frame.midX : 0,
-                        y: go ? (target?.midY ?? frame.midY) - frame.midY : 0)
-        }
         .opacity(flying ? 0 : 1)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)

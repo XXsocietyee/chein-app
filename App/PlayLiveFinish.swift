@@ -277,7 +277,7 @@ import QuestifyCore
                                 runtime: PlayExperienceCoordinator, hosts: Set<String>) -> [L19ChapterEntry] {
         let flow = ChapterStoryProjection.segments(chapter: story, snapshot: snapshot,
             variables: runtime.storyVariables, thoughts: runtime.storyThoughts,
-            storyVoices: runtime.storyVoices, includeCompletedStops: true)
+            storyVoices: runtime.storyVoices, includeCompletedStops: true, includePickupMarkers: !runtime.isCarol)
         return entries(flow, story: story, cast: CastRuntimeFacts(raw: runtime.castPayload),
                        variables: runtime.storyVariables, hosts: hosts,
                        carol: !L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime.isCarol))
@@ -292,6 +292,15 @@ import QuestifyCore
             let parts = segment.id.split(separator: ".")
             let index = parts.first == "block" && parts.count > 1 ? Int(parts[1]) : nil
             let block = index.flatMap { story.blocks.indices.contains($0) ? story.blocks[$0] : nil }
+            if !carol, let block, block["type"].text == "storyPickup" || block["storyPickup"].bool == true
+                || block["pickupSurprise"].bool == true || block["source"].text == "story_pickup" {
+                let item = block["item"].object == nil ? block : block["item"]
+                if let id = item["id"].text ?? item["id"].integer.map(String.init), !result.isEmpty {
+                    let clean = id.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !clean.isEmpty { result[result.count - 1].pickupIDs.insert(clean) }
+                }
+                if block["type"].text == "storyPickup" { continue }
+            }
             // Completed station prose is already included in the collapsible stop.
             if block?["type"].text == "node", parts.dropFirst(2).first == "note" { continue }
             let key = block?["key"].text.flatMap { $0.isEmpty ? nil : $0 } ?? segment.id

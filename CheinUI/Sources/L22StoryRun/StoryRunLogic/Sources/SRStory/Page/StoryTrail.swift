@@ -44,6 +44,8 @@ public struct StoryTrail: Equatable, Sendable {
                case .text(let line) = block.kind, case .stop(var stop) = out.blocks[pair.index].kind {
                 stop.review.append(line)
                 out.blocks[pair.index].kind = .stop(stop)
+                out.blocks[pair.index].events += block.events
+                out.blocks[pair.index].pickupIDs.formUnion(block.pickupIDs)
                 continue
             }
             if block.stop != nil { owner = nil }

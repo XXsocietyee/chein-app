@@ -318,6 +318,7 @@ struct L19NarrationBar: View {
                     .background(CheinColor.primaryFill, in: Circle())
             }
             .buttonStyle(.plain)
+            .disabled(!audioEnabled)
             .accessibilityLabel(player.playing ? L19NarrationCopy.pause.text(lang) : L19NarrationCopy.play.text(lang))
             .accessibilityValue(player.waiting ? L19NarrationCopy.loading.text(lang) : "")
             .cheinHaptic(.selection, trigger: player.playing)

@@ -24,6 +24,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
 
     /// 背景跟着走的那个数，只有背景读。
     private(set) var shownOffset = 0.0
+    private(set) var atEnd = false
 
     /// 正在往下读：「边走边听」收成小圆，停 0.9 秒再展开。
     private(set) var isReadingDown = false
@@ -86,6 +87,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     func scrolled(_ m: StoryPageMeasure, rows: [StoryPageRow], layout: StoryPageLayout, signature: String) {
         if m.offset != offset, begun { moved(down: m.offset > offset) }
         offset = m.offset; content = m.content
+        atEnd = content > 0 && offset + layout.height >= content - 20
         if abs(shownOffset - offset) >= 0.5 { shownOffset = offset }
         if let next = frame(Self.nextID) {
             let end = content - layout.height

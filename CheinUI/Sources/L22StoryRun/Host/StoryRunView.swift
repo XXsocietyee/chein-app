@@ -10,6 +10,7 @@ import SwiftUI
 /// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
+    private let obscured: Bool
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
@@ -74,7 +75,8 @@ public struct StoryRunView: View {
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
     /// - haptics: 设置里的震动开关。
     public init(source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?, haptics: Bool = true,
-                outbox: any QZOutbox = QZFileOutbox.standard(), actions: StoryRunActions) {
+                outbox: any QZOutbox = QZFileOutbox.standard(), obscured: Bool = false, actions: StoryRunActions) {
+        self.obscured = obscured
         self.source = source; self.store = store; self.look = look; self.palette = palette; self.picked = picked
         self.haptics = haptics; self.outbox = outbox; self.actions = actions
         _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
@@ -237,20 +239,22 @@ public struct StoryRunView: View {
         let all = chapters, at = min(host.chapter, all.count - 1)
         if at >= 0 {
             // 头顶那张纸带给这一章的下一站
+            let paused = obscured || isWithPet || isGateLeaving
             let next = nextStop(all), isCarrying = all[at].stops.contains { $0.id == next }
             StoryPageView(chapter: StoryTrail.visible(all[at], road: snapshot.road), snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage, isCarrying: isCarrying)) }, scope: placeScope, reach: reach, busy: store.busy != nil || isWorking,
-                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, isUncovering: isUncovering, isCoverClear: isAsking && bar == nil, barSkin: barSkin,
+                    stop: extra, onMap: actions.map, dragging: isDragging, paused: paused, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, isUncovering: isUncovering, isCoverClear: isAsking && bar == nil, barSkin: barSkin,
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
-                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }, guide: { source.guide($0) },
+                    bag: bagCount, onBag: { actions.bag?() }, petFace: nil, radar: { source.radar($0) }, guide: { source.guide($0) },
                     trail: StoryTrail(all, current: all[at].id)))
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
-                .storyItemNotices(page.tools, paused: isCovered || isRolling)
+                .storyItemNotices(page.tools, paused: paused || isCovered || isRolling,
+                                  marked: Set(all.flatMap(\.blocks).flatMap(\.pickupIDs)))
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen), insets: insets)
             if let buddy { StoryHostPetHand(stage: buddy.stage, isCarrying: isCarrying) }
@@ -270,19 +274,11 @@ public struct StoryRunView: View {
         guard let tally = run?.tally else { return .none }
         return StoryEchoMarks(first: tally.first, wrong: tally.wrong, questions: all.flatMap(\.stops).filter { source.question($0.id)?.question.body.kind != .story }.count)
     }
-    private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
+    private var bagCount: Int? {
+        guard actions.bag != nil, let tools = page.tools, let count = StoryHudBag.count(tools) else { return nil }
+        return count + StoryBagInbox.open(tools).finds.filter { !tools.blockedPickups.contains($0.id) }.count
+    }
     /// 右下角那只不出来的站，头像也不画。
-    private var petFace: Pet? {
-        guard buddy != nil, let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
-        return pet
-    }
-    /// 收在边上的先叫出来，再进宠物那一面。
-    private func visitPet() {
-        guard let stage = buddy?.stage else { return }
-        if stage.corner.isTucked { stage.send(.unstow) }
-        stage.send(.open)
-    }
-
     /// 开局那只定下来以后才有它；没开掷骰的主题没有。
     private func accompany() {
         guard host.stage == .story, let run, run.pet != nil else { return }

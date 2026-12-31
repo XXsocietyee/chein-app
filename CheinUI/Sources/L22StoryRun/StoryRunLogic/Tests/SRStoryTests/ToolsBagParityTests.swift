@@ -162,6 +162,62 @@ final class ToolsBagParityTests: XCTestCase {
         XCTAssertFalse(RunRules.allows(.item(stop: 1, .take, asked: true), in: run))
     }
 
+    func testPickupAfterReadAndAfterReceipt() {
+        var run = Samples.run("背包里有东西")
+        run.sessionId = "a"
+        run.items = [RunItem(stop: 1, id: "1", in: .wait, name: "最后一件失物", stat: nil, d: 0)]
+        var read = StoryToolsRead(scope: "u", topic: "最后一件失物", stops: [], run: run)
+        var gains = StoryItemGains()
+        let marker: Set<String> = ["1"]
+        gains.takeConfirmed(read, marked: marker, visible: marker)
+        XCTAssertNil(gains.showing)
+        read.run?.items[0].in = .bag
+        gains.takeConfirmed(read, marked: marker)
+        XCTAssertEqual(gains.showing?.name, "最后一件失物")
+        gains.next()
+        gains.takeConfirmed(read, marked: marker, visible: marker)
+        XCTAssertNil(gains.showing)
+        var restored = StoryItemGains()
+        restored.takeConfirmed(read, marked: marker, visible: marker, restored: gains.picked)
+        XCTAssertNil(restored.showing)
+        read.run?.sessionId = "b"
+        gains.takeConfirmed(read, marked: marker)
+        XCTAssertNil(gains.showing)
+        gains.takeConfirmed(read, marked: marker, visible: marker)
+        XCTAssertNotNil(gains.showing)
+        read.run?.items = []
+        gains.takeConfirmed(read, marked: marker)
+        XCTAssertNil(gains.showing)
+        for key in ["mid", "end"] {
+            var reserved = StoryItemGains()
+            read.run = run
+            read.run?.items[0].in = .bag
+            read.run?.items[0].from = key
+            reserved.takeConfirmed(read, marked: marker, visible: marker)
+            XCTAssertNil(reserved.showing)
+        }
+    }
+
+    func testRoadPickupIsLocalAndSessionScoped() throws {
+        let item = try XCTUnwrap(StoryRoadPickup.Item(id: " 1 ", name: "最后一件失物"))
+        var road = StoryRoadPickup()
+        road.dig(item, excluding: ["1"])
+        XCTAssertNil(road.carrying)
+        road.dig(item, excluding: [])
+        XCTAssertNil(road.tap("2", source: item, excluding: []))
+        XCTAssertNil(road.tap("1", source: item, excluding: ["1"]))
+        XCTAssertTrue(road.finds.isEmpty)
+        road.dig(item, excluding: [])
+        XCTAssertEqual(road.tap("1", source: item, excluding: []), item)
+        road.dig(item, excluding: [])
+        XCTAssertNil(road.carrying)
+        XCTAssertEqual(road.finds, [item])
+        XCTAssertFalse(StoryItemGains.readPast(offset: 4, height: 844, rowBottom: 364, atEnd: false))
+        XCTAssertTrue(StoryItemGains.readPast(offset: 5, height: 844, rowBottom: 365, atEnd: false))
+        XCTAssertFalse(StoryItemGains.readPast(offset: 5, height: 844, rowBottom: 366, atEnd: false))
+        XCTAssertTrue(StoryItemGains.readPast(offset: 0, height: 844, rowBottom: 700, atEnd: true))
+    }
+
     func testWalkingVoice() throws {
         let url = try XCTUnwrap(URL(string: "https://example.test/v"))
         let clip = StoryWalkingVoice(occurrence: "1", text: "X", speaker: "X", castId: "a", approvedURL: url)

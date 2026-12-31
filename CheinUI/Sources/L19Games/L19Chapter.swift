@@ -29,6 +29,7 @@ public struct L19ChapterEntry: Equatable, Sendable {
     public var pieces: [L19ChapterPiece]
     public let station: Int?
     public let event: L19StoryEvent?
+    public var pickupIDs: Set<String> = []
 
     public init(key: String, pieces: [L19ChapterPiece] = [], station: Int? = nil, event: L19StoryEvent? = nil) {
         self.key = key
@@ -48,6 +49,9 @@ enum L19ChapterFlow {
             L19ChapterEntry(key: "p\($0.offset)", pieces: [$0.element])
         } : entries
         for entry in rows {
+            defer {
+                if !result.isEmpty { result[result.count - 1].pickupIDs.formUnion(entry.pickupIDs) }
+            }
             if let node = entry.station {
                 result += station(node)
                 continue

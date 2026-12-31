@@ -252,6 +252,15 @@ public struct RunState: Codable, Equatable, Sendable {
     /// 每件做成的事是哪一站的什么东西，和 `deeds` 一样长。老服务器没有这一项。
     public var made: [RunMade]?
     public var gifts: [RunGift]
+    public struct LostItem: Codable, Equatable, Sendable {
+        public let id: String?
+        private enum CodingKeys: CodingKey { case id }
+        public init(from decoder: Decoder) throws {
+            let data = try decoder.container(keyedBy: CodingKeys.self)
+            id = (try? data.decode(String.self, forKey: .id)) ?? (try? data.decode(Int.self, forKey: .id)).map(String.init)
+        }
+    }
+    public var lostItem: LostItem?
     public var items: [RunItem]
     public var leg: RunLegSlot
     public var road: Road

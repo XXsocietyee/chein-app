@@ -29,6 +29,7 @@ public enum StoryWeave {
         var out = chapters
         var tail = StoryBlock(id: block.id + "#2", kind: .text(lines[para...].joined(separator: "\n")))
         tail.events = block.events
+        tail.pickupIDs = block.pickupIDs
         out[at.chapter].blocks.replaceSubrange(at.block...at.block, with: [
             StoryBlock(id: block.id, kind: .text(lines[..<para].joined(separator: "\n"))),
             tail,

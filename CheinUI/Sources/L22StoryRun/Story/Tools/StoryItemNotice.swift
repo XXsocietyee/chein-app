@@ -16,12 +16,11 @@ public struct StoryItemNotice: View {
     public init(item: StoryThing, loaded: Bool, onDone: @escaping () -> Void) { self.item = item; self.loaded = loaded; self.onDone = onDone }
 
     public var body: some View {
-        let title = StoryToolsCopy.gained(item).text(lang), note = (loaded ? StoryToolsCopy.loaded(item) : StoryToolsCopy.waits).text(lang)
+        let title = StoryToolsCopy.gained(item).text(lang)
         HStack(spacing: 12) {
             StoryThingArt(thing: item, size: 44)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: title).font(StorySkin.ui(15 * unit, .bold)).foregroundStyle(skin.ink).frame(minHeight: 19.5 * unit)
-                Text(verbatim: note).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(Color(skin.base.mute)).frame(minHeight: 17.5 * unit)
             }
         }
         .padding(.leading, 9).padding(.trailing, 13).padding(.vertical, 9)
@@ -34,7 +33,7 @@ public struct StoryItemNotice: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            AccessibilityNotification.Announcement(title + "，" + note).post()
+            AccessibilityNotification.Announcement(title).post()
             isIn = true
             guard (try? await Task.sleep(for: .seconds(Self.stay))) != nil else { return }
             isIn = false
@@ -46,10 +45,21 @@ public struct StoryItemNotice: View {
 
 public extension View {
     /// 盖在故事页上。每读回一份就和上一份比，多出来的一件件提示；`paused` 时先攒着（正在做题、开着卡片）。
-    func storyItemNotices(_ read: StoryToolsRead?, paused: Bool = false) -> some View { modifier(StoryItemNotices(read: read, paused: paused)) }
+    func storyItemNotices(_ read: StoryToolsRead?, paused: Bool = false, marked: Set<String> = []) -> some View {
+        modifier(StoryItemNotices(marked: marked, read: read, paused: paused))
+    }
+}
+
+struct StoryReachedItems: PreferenceKey {
+    static let defaultValue = Set<String>()
+    static func reduce(value: inout Set<String>, nextValue: () -> Set<String>) { value.formUnion(nextValue()) }
 }
 
 private struct StoryItemNotices: ViewModifier {
+    let marked: Set<String>
+    @State private var reached = Set<String>()
+    @State private var toast: StoryRoadPickup.Item?
+    @Environment(\.cheinLang) private var lang
     let read: StoryToolsRead?, paused: Bool
     @Environment(\.scenePhase) private var phase
     @State private var spot: CGRect?
@@ -58,9 +68,16 @@ private struct StoryItemNotices: ViewModifier {
         content
             .environment(\.storyBagRead, read)
             .onPreferenceChange(StoryBagSpotKey.self) { spot = $0 }
+            .onPreferenceChange(StoryReachedItems.self) { reached = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !paused, phase == .active, let item = gains.showing {
                     StoryItemNotice(item: item, loaded: !item.waiting) { gains.next() }.id(item.source)
+                } else if !paused, phase == .active, let toast {
+                    Text(verbatim: (lang == .en ? "Found " : "获得 ") + toast.name)
+                        .font(.headline).transition(.opacity).task(id: toast.id) {
+                            try? await Task.sleep(for: .seconds(StoryItemNotice.stay))
+                            if !Task.isCancelled { self.toast = nil }
+                        }
                 } else if !paused, phase == .active, let read, !read.roster.isEmpty {
                     let inbox = StoryBagInbox.open(read)
                     if let line = inbox.journal.active, let person = read.roster.first(where: { $0.id == line.castId }) {
@@ -74,10 +91,37 @@ private struct StoryItemNotices: ViewModifier {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let read, !read.isCarol {
+                    if !paused, phase == .active, let item = StoryBagInbox.open(read).road.carrying, read.roadSource == item {
+                        Button {
+                            let inbox = StoryBagInbox.open(read)
+                            let blocked = read.blockedPickups.union(inbox.picked)
+                            if let found = inbox.road.tap(item.id, source: read.roadSource, excluding: blocked) {
+                                inbox.picked.insert(found.id)
+                                toast = found
+                                AccessibilityNotification.Announcement(found.name).post()
+                            }
+                        } label: {
+                            Label(item.name, systemImage: "bag.badge.plus").font(.body).frame(minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     StoryWalkingVoiceView(hit: paused ? nil : read.walkingVoice, people: read.roster)
                         .id(read.journalScope)
                 }
             }
-            .onChange(of: read, initial: true) { if let read { gains.takeConfirmed(read) } else { gains = StoryItemGains() } }
+            .onChange(of: read?.journalScope) { toast = nil }
+            .onChange(of: read, initial: true) { update() }
+            .onChange(of: marked) { update() }
+            .onChange(of: reached) { update() }
+            .onChange(of: paused) { update() }
+    }
+
+    private func update() {
+        guard let read, !read.isCarol else { gains = StoryItemGains(); return }
+        let inbox = StoryBagInbox.open(read)
+        gains.takeConfirmed(read, marked: marked, visible: paused ? [] : reached, restored: inbox.picked)
+        inbox.picked.formUnion(gains.picked)
+        let blocked = read.blockedPickups.union(inbox.picked)
+        inbox.road.dig(read.roadSource, excluding: blocked)
     }
 }
