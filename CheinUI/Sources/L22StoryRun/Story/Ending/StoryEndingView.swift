@@ -25,6 +25,8 @@ public struct StoryEndingView: View {
     @State private var isQuiet: Bool
     @State private var writtenAt: Date?
     @State private var bottomAt: Date?
+    private let retry: (() -> Void)?
+    private let loading: Bool
 
     public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, onEvent: @escaping (StoryEvent) -> Void) {
         self.init(ending: ending, said: said, roll: roll, title: nil, onEvent: onEvent)
@@ -32,7 +34,8 @@ public struct StoryEndingView: View {
     /// `title`：主题名，写进最后那行「收下《…》的纪念」。`take`：主题自己的那一行，给了就用它，和纪念卡顶上的大字是同一句。
     /// `titleSpace`：和纪念卡给同一个，那行字就自己走到卡的上面去。
     public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, take: String? = nil, titleSpace: Namespace.ID? = nil,
-                onEvent: @escaping (StoryEvent) -> Void) {
+                loading: Bool = false, retry: (() -> Void)? = nil, onEvent: @escaping (StoryEvent) -> Void) {
+        self.retry = retry; self.loading = loading
         self.ending = ending; self.said = said; self.roll = roll; self.title = title; self.take = take; self.titleSpace = titleSpace; self.onEvent = onEvent
         _carry = State(initialValue: StoryEndingCarry(hasSaid: said != nil, still: false))
         _isQuiet = State(initialValue: said != nil)
@@ -78,14 +81,13 @@ public struct StoryEndingView: View {
     // MARK: 滚动
 
     private func listen(_ height: CGFloat) {
-        scroller.onPress = { gate.press(at: now); change { $0.touch() } }
-        scroller.onMove = { offset, below, dragging in
+        scroller.onPress = { change { $0.touch() } }
+        scroller.onMove = { offset, below, _ in
             change { $0.scrolled(to: offset) }
             if abs(drift.offset - offset) >= 0.5 { drift.offset = offset }
             let quiet = said != nil && offset < StoryEndingLayout(height: height).quiet
             if quiet != isQuiet { isQuiet = quiet }
             if below < 40, bottomAt == nil { bottomAt = .now }
-            if gate.moved(below: below, dragging: dragging, at: now) { leave() }
         }
         scroller.onTick = { offset, limit, touching in
             if touching { change { $0.touch() } }
@@ -128,7 +130,7 @@ public struct StoryEndingView: View {
 
     /// 平时写完自己带着往下走，和网页一样什么都不放。玩家碰过、或者减弱动态不带的时候，底下给一个往下的小箭头：自己动一下，五秒没动再动一下。
     @ViewBuilder private var hint: some View {
-        if carry.phase == .over {
+        if carry.phase == .over && !still {
             StoryEndingNudge(since: writtenAt) { Image(systemName: "chevron.compact.down").font(.title.weight(.semibold)).foregroundStyle(skin.ink) }
                 .accessibilityHidden(true)
                 .transition(.opacity)
@@ -140,7 +142,14 @@ public struct StoryEndingView: View {
     private func story(_ layout: StoryEndingLayout) -> some View {
         let lastText = ending.blocks.lastIndex { if case .text = $0.kind { true } else { false } }
         return VStack(alignment: .leading, spacing: 0) {
-            StoryEndingHeading(name: StoryCardWords.endingName(ending.name), enters: said == nil, still: still)
+            StoryEndingHeading(name: StoryCardWords.endingName(ending.name.isEmpty && ending.blocks.isEmpty ? title ?? "" : ending.name),
+                               enters: said == nil, still: still)
+            if lastText == nil, let roll {
+                StoryDie(roll: roll, size: 40 * unit)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(StoryEndingCopy.rolled(roll).text(lang)))
+            }
             ForEach(Array(ending.blocks.enumerated()), id: \.element.id) { index, block in
                 switch block.kind {
                 case .text(let text):
@@ -181,22 +190,33 @@ public struct StoryEndingView: View {
 
     private func way(_ layout: StoryEndingLayout) -> some View {
         let calm = still
-        return Button { if gate.open() { leave() } } label: {  // 验收放行 S16：自己带示范：StoryEndingNudge，到底以后动一下，五秒没动再动一下
-            StoryEndingNudge(since: bottomAt, up: true) {
-                Text(verbatim: take ?? StoryEndingCopy.keep(title).text(lang)).font(.system(size: unit * 24, weight: .bold)).foregroundStyle(skin.ink)
-                    .multilineTextAlignment(.center).modifier(StoryEndingShade())
-                    .storyHeadingMove(StoryEndingCopy.moveID, in: calm ? nil : titleSpace)
+        return Button {
+            if let retry { retry() } else if gate.open() { leave() }
+        } label: {
+            if loading {
+                ProgressView().tint(skin.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else if retry != nil {
+                Text(lang == .en ? "Try again" : "再试一次").font(.headline).foregroundStyle(skin.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                StoryEndingNudge(since: calm ? nil : bottomAt, up: true) {
+                    Text(verbatim: take ?? StoryEndingCopy.keep(title).text(lang)).font(.system(size: unit * 24, weight: .bold)).foregroundStyle(skin.ink)
+                        .multilineTextAlignment(.center).modifier(StoryEndingShade())
+                        .storyHeadingMove(StoryEndingCopy.moveID, in: calm ? nil : titleSpace)
+                }
+                .frame(maxWidth: .infinity, minHeight: StoryEndingLayout.keepHeight)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, minHeight: StoryEndingLayout.keepHeight)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(loading)
         .frame(minHeight: 44)
         .padding(.horizontal, 30)
         .visualEffect { content, proxy in
             let p = layout.progress(top: Double(proxy.frame(in: .scrollView).minY))
             let below: Double = calm ? 0 : (1 - p) * StoryEndingLayout.rise
-            return content.opacity(StoryEndingLayout.opacity(p)).offset(y: below)
+            return content.opacity(calm ? 1 : StoryEndingLayout.opacity(p)).offset(y: below)
         }
         .padding(.bottom, layout.keepBelow)
     }
