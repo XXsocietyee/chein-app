@@ -33,6 +33,8 @@ public struct L19StopSpot: Sendable, Equatable {
 /// 页面出现叫 `start`，走时叫 `stop`。`read` 给服务器的站点编号；站没有坐标是 nil。
 public struct L19StopFinder {
     public let start: () -> Void, stop: () -> Void, read: (Int) -> L19StopSpot?
+    public var facts: () -> L19StoryFacts = { L19StoryFacts() }
+    public var walkingVoice: (Int?, Bool) -> L19WalkingVoice? = { _, _ in nil }
     public init(start: @escaping () -> Void, stop: @escaping () -> Void, read: @escaping (Int) -> L19StopSpot?) {
         self.start = start; self.stop = stop; self.read = read
     }
@@ -67,6 +69,9 @@ private struct L19RunWire: RunTransport {
 
     private var play: L19PlayRead?
     private var tools: StoryToolsRead?
+    private var toolStations: [Int] = []
+    private var voice: StoryWalkingVoice?
+    private var facts: L19StoryFacts { finder?.facts() ?? L19StoryFacts() }
     private var checking: Int?
     /// 取好的题，键是服务器的站点编号。做完也留着：没送到的那份还要从它重发。
     private var desks: [Int: L19OpenQuestion] = [:]
@@ -181,7 +186,7 @@ private struct L19RunWire: RunTransport {
                             firstStop: play.stations.first.map { StoryFirstStop(name: $0.name, address: $0.address) },
                             chapterImages: body.compactMap(\.pictureURL), summary: play.summary, chapters: chapters, ending: ending,
                             said: echoes.last { $0.stop != 0 }.map(said), sideSaid: echoes.last { $0.stop == 0 }.map(said),
-                            isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? key,
+                            isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? facts.session ?? tools?.sessionID,
                             card: StoryCardExtras(date: run?.card?.completedAt, chapters: chapters.map(\.name)), tools: toolsRead)
         page.routeStops = play.stations.filter { !$0.skipped }.map { station in
             SRRouteStop(id: station.id, name: RunPassport.place(station.name),
@@ -224,7 +229,15 @@ private struct L19RunWire: RunTransport {
 
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra {
         guard let station = station(stop.id) else { return StoryStopExtra() }
-        return StoryStopExtra(detail: StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address)), lines: L19PlayChapter.paragraphs(station.story))
+        let info = facts
+        let wire = info.stops[station.id]
+        var detail = StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address))
+        detail.addressHidden = wire?.hidden ?? true
+        detail.validationMethod = wire?.method
+        detail.locationRequired = wire?.required
+        detail.runStartMode = info.mode
+        detail.pin = station.place.map { StoryGeo(latitude: $0.latitude, longitude: $0.longitude) }
+        return StoryStopExtra(detail: detail, lines: L19PlayChapter.paragraphs(station.story))
     }
 
     // MARK: 读
@@ -245,7 +258,7 @@ private struct L19RunWire: RunTransport {
             unfinished = nil
             await finishBase(id)
         }
-        Task { await loadTools() }
+        await loadTools()
     }
 
     private func read() async {
@@ -413,14 +426,23 @@ private struct L19RunWire: RunTransport {
     /// 这一段路的线手上没有，不为它去请求。
     func radar(_ stop: Int) -> StoryRadarSpot? {
         _ = steps
+        if spot(stop) == nil, let point = station(stop)?.place {
+            return StoryRadarSpot(player: nil, stop: StoryGeo(latitude: point.latitude, longitude: point.longitude), heading: nil)
+        }
         return spot(stop).map { one in
             StoryRadarSpot(player: one.player.map { StoryGeo(latitude: $0.latitude, longitude: $0.longitude) },
                            stop: StoryGeo(latitude: one.latitude, longitude: one.longitude), heading: one.heading)
         }
     }
 
-    func look() {
-        let now = store.run.flatMap { spot($0.road.now)?.meters }
+    func look(active: Bool, covered: Bool) {
+        let target = store.run.flatMap { station($0.road.now) } ?? play?.stations.first { !$0.done }
+        let now = target.flatMap { finder?.read($0.id)?.meters }
+        if !active || covered || play?.availability != .active {
+            voice = nil
+        } else if tools != nil, let hit = finder?.walkingVoice(target?.id, L19NarrationPlayer.anyPlaying || L19Narrator.shared.caption != nil) {
+            voice = hit
+        }
         if now != steps { steps = now }
     }
 
@@ -428,14 +450,11 @@ private struct L19RunWire: RunTransport {
 
     /// 现成的那份没有掷骰局的东西，站序也没算看不见的站，这里补上。
     private var toolsRead: StoryToolsRead? {
-        guard var read = tools, let play else { return nil }
-        let numbers = numbers
-        read.run = store.run
+        guard let tools, let play, toolStations == play.stations.map(\.id),
+              var read = L19FinishedPassport.bind(tools, stations: toolStations, numbers: numbers,
+                                                  session: facts.session, run: store.run) else { return nil }
         read.pet = .current(run: store.run, picked: play.pet)
-        read.stops = zip(read.stops, play.stations).map { one, station in
-            StoryToolsStop(id: numbers[station.id] ?? one.id, name: one.name, chapterID: one.chapterID, done: one.done, answer: one.answer, pass: one.pass,
-                           photo: one.photo, hints: one.hints, score: one.score, claimed: one.claimed)
-        }
+        read.walkingVoice = voice
         return read
     }
 
@@ -443,7 +462,9 @@ private struct L19RunWire: RunTransport {
         guard let play else { return }
         let desk = L19StoryToolsDesk.shared
         await desk.load(play, from: CheinData.resolve(L19GamesData.self))
-        tools = desk.read(key) ?? tools
+        guard self.play == play, let read = desk.read(key) else { return }
+        toolStations = play.stations.map(\.id)
+        tools = read
     }
 
     func act(_ act: StoryToolsAct) async {
@@ -574,7 +595,7 @@ private struct L19StoryRunScreen: View {
         let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family)
         let palette = L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look)
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
-                     actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, bag: { isBagOpen = true }))
+                     actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: openWallet, bag: { isBagOpen = true }))
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()
             .sheet(isPresented: $isBagOpen) {
@@ -590,12 +611,18 @@ private struct L19StoryRunScreen: View {
             .onChange(of: lang, initial: true) { _, now in host.lang = now }
             .onChange(of: phase, initial: true) { _, now in if now == .active { host.finder?.start() } else { host.finder?.stop() } }
             .onDisappear { host.finder?.stop() }
-            .task {
+            .task(id: phase) {
                 while !Task.isCancelled {
-                    host.look()
+                    host.look(active: phase == .active, covered: isBagOpen || model.sheet != nil || model.liveStop != nil)
                     try? await Task.sleep(for: .seconds(2))
                 }
             }
+    }
+
+    private func openWallet() {
+        host.finder?.stop()
+        L19Narrator.shared.sync(run: nil, enabled: false, lang: lang)
+        model.go("ticket-wallet")
     }
 
     private func openMap(_ stop: Int) {

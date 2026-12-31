@@ -1164,7 +1164,13 @@ public enum PlayQuestionKit {
         switch name {
         case "qa":
             switch (c["mode"].text ?? "").uppercased() {
-            case "PICK": return c["multi"].bool != true && !["table", "audioUrl", "imageUrl"].contains { filled(c[$0]) }
+            case "PICK":
+                guard !["audioUrl", "imageUrl"].contains(where: { filled(c[$0]) }) else { return false }
+                if c["multi"].bool == true || filled(c["table"]) {
+                    let options = PlayKitOption.read(c["options"])
+                    return options.count >= 2 && options.count == c["options"].array?.count
+                }
+                return true
             case "TYPE": return filled(c["letterPool"]) && !["audioUrl", "imageUrl"].contains { filled(c[$0]) }
             default: return false // 拍照
             }

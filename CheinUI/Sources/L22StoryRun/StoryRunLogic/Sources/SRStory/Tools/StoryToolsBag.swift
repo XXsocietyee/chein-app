@@ -144,17 +144,15 @@ public struct StoryItemGains: Equatable, Sendable {
     /// A story notice is keyed by the item ID, independent of its bag slot.
     /// The initial inventory is a baseline, including when a new session replaces the old one.
     public mutating func takeConfirmed(_ read: StoryToolsRead) {
-        let key = read.scope + "/" + (read.run?.sessionId ?? "")
+        let key = read.journalScope
         let initial = scope != key
         if initial { scope = key; queue = []; picked = [] }
         let items = read.run?.items ?? []
         let reserved = Set(items.filter { $0.from == "mid" }.map { $0.id.trimmingCharacters(in: .whitespacesAndNewlines) })
         func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
         var rows: [(String, StoryThing)] = []
-        if let run = read.run {
-            for item in items where item.in == .bag {
-                rows.append((clean(item.id), StoryThing(item, in: run, read)))
-            }
+        for item in items where item.in == .bag {
+            rows.append((clean(item.id), StoryThing(item, read)))
         }
         for item in read.bag?.items ?? [] where !item.waiting {
             if case .theme(let id) = item.source { rows.append((clean(id), item)) }
