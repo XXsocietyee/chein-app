@@ -124,16 +124,25 @@ public struct StoryToolsSheet: View {
 
     @ViewBuilder private func card(_ data: StoryToolsRead) -> some View {
         switch showing {
-        case .bag: StoryBagCard(data: data, busy: busy, onPhoto: open, onStatus: { turned = .status }, onAct: onAct)
+        case .bag: StoryBagCard(data: data, busy: busy, onStatus: { turned = .status }, onAct: onAct).id(data.journalScope)
         case .clues: clues(StoryClueRow.rows(data))
-        case .evidence: evidence(photos(data))
+        case .evidence:
+            if !data.isCarol, let album = StoryAlbum(photos: photos(data).compactMap { stamp in
+                stamp.photo.map { ($0, stamp.name) }
+            }) {
+                StoryAlbumView(album)
+            } else { evidence(photos(data)) }
         case .hints: hints(StoryHintsView(data)?.seen ?? [])
         case .rewards: rewards(StoryRewardRow.rows(data))
         case .record: record(data)
         case .recap: StoryRecapCard(data: data)
         case .status: if let status = StoryStatusView(data) { StoryStatusCard(status: status) }
-        case .cast: people(data.people)
-        case .settings: StoryToolsRows(data.settings) { one in StoryToolsSwitch(setting: one) { onAct(.set(one.kind, !one.isOn)) } }
+        case .cast: StoryBagRoster(read: data).id(data.journalScope)
+        case .settings:
+            StoryToolsRows(data.settings.filter { $0.kind != .voice && $0.kind != .music }) { one in
+                StoryToolsSwitch(setting: one) { onAct(.set(one.kind, !one.isOn)) }
+            }
+            StoryAudioSwitch()
         }
     }
 
@@ -195,11 +204,6 @@ public struct StoryToolsSheet: View {
             StoryToolsRow(mark: "\(row.number)", symbol: got ? "checkmark" : nil, title: row.name,
                           tail: (row.state == .claimed ? StoryToolsCopy.claimed : got ? StoryToolsCopy.got : StoryToolsCopy.notYet).text(lang))
         }
-    }
-
-    /// 圆角格子里是名字的第一个字。
-    private func people(_ all: [StoryToolsPerson]) -> some View {
-        StoryToolsRows(all) { StoryToolsRow(mark: String($0.name.prefix(1)), title: $0.name, note: $0.role) }
     }
 
     @ViewBuilder private func record(_ data: StoryToolsRead) -> some View {

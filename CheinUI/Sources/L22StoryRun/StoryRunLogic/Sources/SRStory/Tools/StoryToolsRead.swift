@@ -46,6 +46,8 @@ public struct StoryThing: Identifiable, Equatable, Sendable {
         /// `asked`：问话送的那件。同一站可能两件都有，要分开认。
         case run(stop: Int, asked: Bool = false)
         case theme(String)
+        /// Never send a different source as an "ask" item on the legacy transport.
+        case other(stop: Int, from: String)
     }
     public enum Effect: Equatable, Sendable {
         case stat(StatKind, Int)
@@ -83,7 +85,15 @@ public struct StoryToolsPast: Identifiable, Equatable, Sendable {
 public struct StoryToolsPerson: Identifiable, Equatable, Sendable {
     public let id: String
     public var name: String, role: String?
-    public init(id: String, name: String, role: String? = nil) { self.id = id; self.name = name; self.role = role }
+    public var avatarURL: URL?
+    public var clues: [Clue]
+    public var redacted: Bool
+    public var gender: String?
+    public init(id: String, name: String, role: String? = nil, avatarURL: URL? = nil, gender: String? = nil,
+                clues: [Clue] = [], redacted: Bool = false) {
+        self.id = id; self.name = name; self.role = role; self.gender = gender
+        self.avatarURL = avatarURL; self.clues = clues; self.redacted = redacted
+    }
 }
 
 /// 设置里的一个开关。主机能管的才给，没给的不出现。
@@ -121,6 +131,10 @@ public struct StoryToolsRead: Equatable, Sendable {
     /// 玩家的名字，写在「我的状态」上。
     public var you: String?
     public var people: [StoryToolsPerson]
+    public var walkingVoice: StoryWalkingVoice?
+    public var sessionID: String?
+    public var completedChapters: Set<String> = []
+    public var isCarol = false
     public var settings: [StoryToolsSetting]
 
     public init(scope: String, topic: String, stops: [StoryToolsStop], chapterID: String? = nil, run: RunState? = nil, pet: Pet = .peng, bag: StoryThemeBag? = nil,
@@ -145,12 +159,12 @@ public struct StoryToolsRead: Equatable, Sendable {
     /// 菜单里这一行出不出现。证据、背包、线索没有东西也能打开；没有该去的站就没有提示；没走完就没有「这一趟」。
     public func offers(_ kind: StoryToolsKind) -> Bool {
         switch kind {
-        case .bag: run?.stat != nil || bag != nil
+        case .bag: run?.stat != nil || bag != nil || !roster.isEmpty
         case .clues, .evidence, .record, .rewards: !stops.isEmpty
         case .hints: hintStop != nil
         case .recap: ending != nil
         case .status: run?.stat != nil
-        case .cast: !people.isEmpty
+        case .cast: !roster.isEmpty
         case .settings: !settings.isEmpty
         }
     }
