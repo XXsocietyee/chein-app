@@ -1,5 +1,6 @@
 import CheinDesign
 import Foundation
+import SRStory
 
 // ui-1 play-chapter (design/ui1-1222 `ui1-play/index.html`, phone A2): the chapter page of a live run.
 // Everything comes from the server's `PlayChapter` (/api/play/nodes `chapters`): name, description, the first picture of
@@ -22,6 +23,64 @@ public enum L19ChapterPiece: Sendable, Equatable {
     }
 }
 
+/// One projected block. A station keeps its own place in the text even after completion.
+public struct L19ChapterEntry: Equatable, Sendable {
+    public let key: String
+    public var pieces: [L19ChapterPiece]
+    public let station: Int?
+    public let event: L19StoryEvent?
+
+    public init(key: String, pieces: [L19ChapterPiece] = [], station: Int? = nil, event: L19StoryEvent? = nil) {
+        self.key = key
+        self.pieces = pieces
+        self.station = station
+        self.event = event
+    }
+}
+
+/// Keep the author's key on the whole paragraph group for StoryWeave.afterPara.
+enum L19ChapterFlow {
+    static func blocks(chapter: String, entries: [L19ChapterEntry], fallback: [L19ChapterPiece],
+                       cover: StoryBlock?, station: (Int) -> [StoryBlock]) -> [StoryBlock] {
+        var result = cover.map { [$0] } ?? []
+        var used = Set(result.map(\.id))
+        let rows = entries.isEmpty ? fallback.enumerated().map {
+            L19ChapterEntry(key: "p\($0.offset)", pieces: [$0.element])
+        } : entries
+        for entry in rows {
+            if let node = entry.station {
+                result += station(node)
+                continue
+            }
+            var lines: [String] = []
+            var serial = 0
+            func append(_ kind: StoryBlock.Kind) {
+                let base = StoryWeave.blockID(chapter: chapter, key: entry.key)
+                var id = base
+                while !used.insert(id).inserted {
+                    serial += 1
+                    id = "\(base)/part\(serial)"
+                }
+                result.append(StoryBlock(id: id, kind: kind))
+            }
+            func flush() {
+                if !lines.isEmpty { append(.text(lines.joined(separator: "\n"))); lines = [] }
+            }
+            for piece in entry.pieces {
+                switch piece {
+                case .text(let line, _): lines.append(line)
+                case .picture(let url, let label):
+                    flush()
+                    append(.image(url, alt: label ?? "", aspect: 4.0 / 3))
+                case .divider: flush()
+                }
+            }
+            flush()
+        }
+        return result
+    }
+}
+
 /// One chapter of the live run as the chapter page and the 章节 list need it.
 public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     public let id: Int
@@ -33,6 +92,7 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     public let paragraphs: [String]
     /// The authored story with its pictures. Empty when the read has none, and always for a locked chapter.
     public let story: [L19ChapterPiece]
+    public let entries: [L19ChapterEntry]
     /// The chapter's first picture (https only). Always nil for a locked chapter.
     public let pictureURL: URL?
     /// The chapter's recording. Always nil for a locked chapter.
@@ -41,13 +101,14 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
 
     /// A locked chapter keeps only its number and the title the server sent: no text, picture or recording.
     public init(id: Int, number: Int, title: String?, text: String?, pictureURL rawPicture: String?,
-                narration: L19ChapterNarration?, open: Bool, story: [L19ChapterPiece] = []) {
+                narration: L19ChapterNarration?, open: Bool, story: [L19ChapterPiece] = [], entries: [L19ChapterEntry] = []) {
         self.id = id
         self.number = number
         self.title = Self.clean(title)
         self.open = open
         self.paragraphs = open ? Self.paragraphs(text) : []
         self.story = open ? story : []
+        self.entries = open ? entries : []
         self.pictureURL = open ? Self.https(rawPicture) : nil
         self.narration = open ? narration : nil
     }

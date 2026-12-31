@@ -98,7 +98,7 @@ import QuestifyCore
             await runtime.load()
             if let snapshot = runtime.snapshot {
                 keepForks(scope: scope, run: snapshot.route?.sessionID)
-                return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
+                return .loaded(Self.read(snapshot, scope: scope, runtime: runtime, hosts: session.playKitArtworkHosts)
                     .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
                     .markingLastGood(runtime.showsLastGoodRead || runtime.offlineCached))
             }
@@ -555,7 +555,7 @@ import QuestifyCore
         runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
     }
 
-    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?) -> L19PlayRead {
+    private static func read(_ snapshot: PlaySnapshot, scope: L19PlayScope, runtime: PlayExperienceCoordinator?, hosts: Set<String> = []) -> L19PlayRead {
         let result: PlayNodesResult = snapshot.result
         let stations: [L19PlayStation] = snapshot.visibleNodes.map { (node: PlayNode) -> L19PlayStation in
             // MP utils/game-shell.js lead: story, then hook, then description. Seed labels stay hidden.
@@ -622,7 +622,7 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: PlayLiveChapters.read(snapshot, runtime: runtime),
+            chapters: PlayLiveChapters.read(snapshot, runtime: runtime, hosts: hosts),
             // 已结束 only when the route says so; any other unplayable state shows the server's own line.
             over: PlayRunRouteNotice.of(snapshot.route) == .ended,
             unavailableNote: PlayRunRouteNotice.timeLine(result),
@@ -915,7 +915,7 @@ extension L19GamesLive {
         let roster = carol ? [] : L19StoryToolsPerson.roster(from: Self.storyJSON(cast)) {
             PlayKitCameraAssets.approvedURL($0, hosts: hosts)
         }
-        let play = Self.read(snapshot, scope: scope, runtime: runtime)
+        let play = Self.read(snapshot, scope: scope, runtime: runtime, hosts: hosts)
         let topicID = snapshot.result.topicID ?? 0
         let over = snapshot.availability == .completed
 
@@ -946,6 +946,10 @@ extension L19GamesLive {
             people: roster
         )
         read.isCarol = carol
+        if !carol {
+            let enabled = UserDefaults.standard.object(forKey: L19WalkingVoice.preference) as? Bool ?? true
+            read.settings = [.init(.voice, isOn: enabled)]
+        }
         read.sessionID = (route ?? theme.sessionID).map(String.init)
         read.completedChapters = Set(opened.compactMap { chapter in
             let stops = play.stations.filter { $0.chapterID == chapter.id && !$0.skipped }

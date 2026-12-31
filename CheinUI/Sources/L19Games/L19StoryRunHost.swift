@@ -171,20 +171,34 @@ private struct L19RunWire: RunTransport {
             let last = body.last.flatMap { chapter in play.stations.contains { $0.chapterID == chapter.id } ? nil : chapter }
             if last != nil { body.removeLast() }
             ending = StoryEnding(id: run?.ending?.endingId ?? last.map { String($0.id) } ?? "", name: tools?.ending ?? last?.title ?? "",
-                                 blocks: last.map(Self.text) ?? [], perfect: nil)
+                                 blocks: last.map { Self.text($0) } ?? [], perfect: nil)
         }
-        var chapters = body.map { StoryChapter(id: String($0.id), number: $0.number, name: $0.title ?? "", blocks: Self.text($0)) }
+        var placed = Set<Int>()
+        let stations = Dictionary(uniqueKeysWithValues: play.stations.map { ($0.id, $0) })
+        var chapters = body.map { chapter in
+            let id = String(chapter.id)
+            let content = Self.text(chapter) { node in
+                guard let station = stations[node], station.chapterID == chapter.id, placed.insert(node).inserted else { return [] }
+                return blocks(station, number: numbers[node] ?? 0, chapter: id, run: run)
+            }
+            var result = StoryChapter(id: id, number: chapter.number, name: chapter.open ? chapter.title ?? "" : "", blocks: content)
+            result.readable = chapter.open
+            return result
+        }
         if chapters.isEmpty { chapters = [StoryChapter(id: "0", number: 1, name: play.title, blocks: [])] }
         var at = 0
         for station in play.stations {
             // 没写章的站跟着上一站。
             at = chapters.firstIndex { $0.id == station.chapterID.map { String($0) } } ?? at
+            guard !placed.contains(station.id) else { continue }
             chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run)
         }
         let echoes = run?.echo ?? []
         let said = { (echo: RunState.Echo) in StorySaid(text: echo.text, after: echo.after.joined(separator: "\n")) }
         var page = StoryRunPage(title: play.title, facts: [StoryFact(.stops, Double(play.stations.count))],
-                            firstStop: play.stations.first.map { StoryFirstStop(name: $0.name, address: $0.address) },
+                            firstStop: play.stations.first.map {
+                                StoryFirstStop(name: $0.name, address: facts.stops[$0.id]?.hidden == false ? $0.address : "")
+                            },
                             chapterImages: body.compactMap(\.pictureURL), summary: play.summary, chapters: chapters, ending: ending,
                             said: echoes.last { $0.stop != 0 }.map(said), sideSaid: echoes.last { $0.stop == 0 }.map(said),
                             isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? facts.session ?? tools?.sessionID,
@@ -197,11 +211,14 @@ private struct L19RunWire: RunTransport {
         return page
     }
 
-    /// `L19PlayRead` 没带服务器的段落 key，这里按第几段起名；骰子的位置就照「第几站之后第几段」找。
-    private static func text(_ chapter: L19PlayChapter) -> [StoryBlock] {
-        let id = String(chapter.id)
-        let picture = chapter.pictureURL.map { [StoryBlock(id: StoryWeave.blockID(chapter: id, key: "picture"), kind: .image($0, alt: chapter.title ?? "", aspect: 4.0 / 3))] } ?? []
-        return picture + chapter.paragraphs.enumerated().map { StoryBlock(id: StoryWeave.blockID(chapter: id, key: "p\($0.offset)"), kind: .text($0.element)) }
+    private static func text(_ chapter: L19PlayChapter, station: (Int) -> [StoryBlock] = { _ in [] }) -> [StoryBlock] {
+        guard chapter.open else { return [] }
+        let cover = chapter.pictureURL.map {
+            StoryBlock(id: StoryWeave.blockID(chapter: String(chapter.id), key: "picture"),
+                       kind: .image($0, alt: chapter.title ?? "", aspect: 4.0 / 3))
+        }
+        return L19ChapterFlow.blocks(chapter: String(chapter.id), entries: chapter.entries,
+                                     fallback: chapter.pieces, cover: cover, station: station)
     }
 
     private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?) -> [StoryBlock] {
@@ -602,6 +619,7 @@ private struct L19StoryRunScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.scenePhase) private var phase
     @State private var isBagOpen = false
+    @AppStorage(StoryWalkingVoice.preference) private var audioEnabled = true
 
     var body: some View {
         let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family)
@@ -619,6 +637,9 @@ private struct L19StoryRunScreen: View {
             }
             .background {
                 Color.clear.sheet(item: $model.liveStop, onDismiss: stopClosed) { L19StoryRunOther(stationID: $0.id).environmentObject(model) }
+            }
+            .onChange(of: audioEnabled, initial: true) { _, enabled in
+                if !enabled { L19Narrator.shared.sync(run: nil, enabled: false, lang: lang) }
             }
             .onChange(of: lang, initial: true) { _, now in host.lang = now }
             .onChange(of: phase, initial: true) { _, now in if now == .active { host.finder?.start() } else { host.finder?.stop() } }
