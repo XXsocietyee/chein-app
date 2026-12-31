@@ -233,7 +233,8 @@ import QuestifyCore
                 title: title.isEmpty ? nil : title,
                 text: chapter.description.map { ChapterStoryProjection.substitute($0, variables: variables) },
                 pictureURL: chapter.images.first,
-                narration: L19ChapterNarration(id: chapter.id, title: title, rawURL: chapter.audioURL),
+                narration: L19ChapterNarration(id: chapter.id, title: title, rawURL: chapter.audioURL,
+                    followsStoryAudio: L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime?.isCarol == true)),
                 open: opens,
                 story: entries.flatMap(\.pieces),
                 entries: stories[chapter.id]?.blocks.isEmpty == false ? entries : []
@@ -275,12 +276,13 @@ import QuestifyCore
     /// a gallery or line beyond a missing, locked or unfinished station.
     private static func ordered(_ story: ChapterStoryDocument, snapshot: PlaySnapshot,
                                 runtime: PlayExperienceCoordinator, hosts: Set<String>) -> [L19ChapterEntry] {
+        let active = L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime.isCarol)
         let flow = ChapterStoryProjection.segments(chapter: story, snapshot: snapshot,
             variables: runtime.storyVariables, thoughts: runtime.storyThoughts,
-            storyVoices: runtime.storyVoices, includeCompletedStops: true, includePickupMarkers: !runtime.isCarol)
+            storyVoices: runtime.storyVoices, includeCompletedStops: true, includePickupMarkers: active)
         return entries(flow, story: story, cast: CastRuntimeFacts(raw: runtime.castPayload),
                        variables: runtime.storyVariables, hosts: hosts,
-                       carol: !L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime.isCarol))
+                       carol: !active)
     }
 
     nonisolated static func entries(_ flow: [ChapterStorySegment], story: ChapterStoryDocument, cast: CastRuntimeFacts,

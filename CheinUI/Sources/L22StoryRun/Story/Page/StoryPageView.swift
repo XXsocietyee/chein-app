@@ -93,7 +93,7 @@ public struct StoryPageView: View {
             let bar = StoryHudLayout(scale: barScale), hud = self.hud(bar, width: geo.size.width), label = hud.nav?.label?.text(english: lang == .en)
             let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
                                          safeTop: safe.top, safeBottom: safe.bottom, type: em / 17,
-                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0,
+                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: safe.bottom + (page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0),
                                          hud: bar.height(hasLabel: label != nil, stacked: hud.isStacked))
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
@@ -132,13 +132,12 @@ public struct StoryPageView: View {
                     .accessibilityHidden(page.overlay != nil || nav.isOpen)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
-                        if let pet = page.pet, !covered, !page.isUncovering { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
+                        if let pet = page.pet, !covered, !page.paused, !page.isUncovering { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
                         if let listen = page.onListen {
                             StoryListenPill(model: model, away: page.petBubble > StoryPageLayout.tallBubble || covered, action: listen)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
                     .modifier(StoryPageAround(raised: raised))
                     // 题开着时宠物和「边走边听」让开，也不接手指
                     .opacity(isPetAway ? 0 : 1)
@@ -155,6 +154,7 @@ public struct StoryPageView: View {
                 }
             }
         }
+        .preference(key: StoryNoticeCoverKey.self, value: covered || raised || !placed)
         .environment(\.storyEdgeGuard, edge)
         .environment(\.storyGlyphLocator, page.reach?.locator)
         .environment(\.storyRevealScope, revealScope)
@@ -658,21 +658,21 @@ public struct StoryPageView: View {
     @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
         let block = chapter.blocks.first { $0.id == row.id }
         let events = block?.events ?? []
-        let inView = placed && scene == .active && !covered && !raised && model.visible.contains(row.id)
-        if let block, !block.pickupIDs.isEmpty, inView, let frame = model.frame(row.id),
+        if let block, !block.pickupIDs.isEmpty || !events.isEmpty,
+           placed, scene == .active, !page.paused, !covered, !raised, let frame = model.frame(row.id),
            StoryItemGains.readPast(offset: model.shownOffset, height: layout.height,
                                    rowBottom: frame.top + frame.height, atEnd: model.atEnd) {
-            Color.clear.frame(height: 0).preference(key: StoryReachedItems.self, value: block.pickupIDs)
+            Color.clear.frame(height: 0)
+                .preference(key: StoryReachedItems.self, value: block.pickupIDs)
+                .preference(key: StoryReachedLines.self, value: events.compactMap {
+                    if case .line(let line) = $0 { return line }
+                    return nil
+                })
         }
         if let album = events.first(where: { if case .album = $0 { return true }; return false }) {
-            StoryBagBlockView(album, visible: inView, readOnly: false).padding(.bottom, gap)
+            StoryBagBlockView(album, visible: model.visible.contains(row.id), readOnly: false).padding(.bottom, gap)
         } else {
             ordinaryRow(row, layout, target)
-        }
-        ForEach(events.indices, id: \.self) { index in
-            if case .line = events[index] {
-                StoryBagBlockView(events[index], visible: inView, readOnly: false)
-            }
         }
     }
 

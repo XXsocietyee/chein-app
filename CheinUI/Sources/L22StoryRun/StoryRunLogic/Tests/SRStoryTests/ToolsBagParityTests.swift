@@ -218,6 +218,25 @@ final class ToolsBagParityTests: XCTestCase {
         XCTAssertTrue(StoryItemGains.readPast(offset: 0, height: 844, rowBottom: 700, atEnd: true))
     }
 
+    func testTakePartRequiresCurrentLegAndServerReceipt() throws {
+        var run = Samples.run("背包里有东西")
+        run.road = .init(now: 1, over: false, nodeId: "1")
+        run.phase = .play
+        run.deeds = []
+        run.leg = .at(try JSONDecoder().decode(RunLeg.self, from: Data(#"{"stop":1,"part":"key"}"#.utf8)))
+        let act = RunAct.takePart(stop: 1, part: "key")
+        XCTAssertTrue(RunRules.allows(act, in: run))
+        XCTAssertFalse(RunRules.allows(.takePart(stop: 2, part: "key"), in: run))
+        XCTAssertFalse(RunRules.allows(.takePart(stop: 1, part: "coin"), in: run))
+        run.deeds = [1]
+        XCTAssertFalse(RunRules.allows(act, in: run))
+        run.deeds = []
+        var item = RunItem(stop: 1, id: "key", in: .bag, name: "最后一件失物", stat: nil, d: 0)
+        item.from = "part"
+        run.items = [item]
+        XCTAssertFalse(RunRules.allows(act, in: run))
+    }
+
     func testWalkingVoice() throws {
         let url = try XCTUnwrap(URL(string: "https://example.test/v"))
         let clip = StoryWalkingVoice(occurrence: "1", text: "X", speaker: "X", castId: "a", approvedURL: url)

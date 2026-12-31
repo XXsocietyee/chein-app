@@ -19,10 +19,12 @@ enum L19FinishedPassport {
         var result = source
         result.run = run
         result.tripNodes = [:]
+        result.roadPickups = [:]
         result.stops = []
         var seen = Set<Int>()
         for (old, node) in zip(source.stops, stations) {
             guard let id = numbers[node], id > 0, seen.insert(id).inserted else { return nil }
+            result.roadPickups[id] = source.roadPickups[old.id]
             result.tripNodes[id] = source.tripNodes[old.id]
             result.stops.append(StoryToolsStop(id: id, name: old.name, chapterID: old.chapterID,
                 done: old.done, answer: old.answer, pass: old.pass, photo: old.photo,

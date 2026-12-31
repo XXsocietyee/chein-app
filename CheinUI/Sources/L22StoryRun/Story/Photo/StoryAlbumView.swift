@@ -31,6 +31,7 @@ public struct StoryAlbumView: View {
                 }
             }
         }
+        .preference(key: StoryNoticeCoverKey.self, value: selection != nil)
         .fullScreenCover(item: $selection, onDismiss: { focus = origin }) { start in
             StoryAlbumPages(album: album, title: title, start: start.id)
                 .environment(\.storySkin, skin)

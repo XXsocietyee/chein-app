@@ -68,6 +68,11 @@ public enum RunRules {
             case "all": !run.zero.isEmpty && run.healTo.ball == nil && run.heals.hp + run.heals.sta == seq
             default: false
             }
+        case .takePart(let stop, let part):
+            run.phase == .play && run.stat != nil && run.zero.isEmpty && !run.road.over &&
+            stop > 0 && stop == run.road.now && run.leg.leg?.stop == stop && !part.isEmpty &&
+            run.leg.leg?.part == part && !run.place.quiet.contains(stop) && !run.deeds.contains(stop) &&
+            !run.items.contains { $0.stop == stop && $0.from == "part" }
         case .deed(let stop): run.stat != nil && !run.deeds.contains(stop) && !(run.leg.leg?.stop == stop && run.leg.leg?.rewards == false)
         case .check(let stop, _, _): run.stat != nil && (stop == 0 ? run.side?.done == false : stop == run.road.now) && run.judges["\(stop)"]?.result != .solved
         case .hint(let stop, _): stop == 0 ? run.side.map { !$0.done && $0.hintLeft > 0 } ?? false : stop == run.road.now && (run.stat?.luck ?? 0) > 0 && run.passes["\(stop)"] == nil

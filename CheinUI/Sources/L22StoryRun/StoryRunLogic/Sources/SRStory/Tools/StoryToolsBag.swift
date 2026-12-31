@@ -221,6 +221,22 @@ public struct StoryRoadPickup: Equatable, Sendable {
             guard !self.id.isEmpty, !self.name.isEmpty else { return nil }
         }
     }
+    /// dice-lead.walk 以首个有效距离为全程，定位漂移不会让已到达的进度倒退。
+    public struct Walk: Equatable, Sendable {
+        private var stop: Int?, total: Int?, remaining: Int?
+        public private(set) var available = false
+        public init() {}
+        public mutating func advance(stop: Int?, meters: Int?) {
+            if self.stop != stop { self = Walk(); self.stop = stop }
+            guard stop != nil, let meters, meters >= 0 else { available = false; return }
+            let length = total ?? max(meters, 1)
+            let left = min(remaining ?? meters, meters <= 20 ? 0 : meters)
+            total = length
+            remaining = left
+            available = left <= length / 2
+        }
+    }
+    public var walk = Walk()
     public private(set) var carrying: Item?
     public private(set) var finds: [Item] = []
     public init() {}

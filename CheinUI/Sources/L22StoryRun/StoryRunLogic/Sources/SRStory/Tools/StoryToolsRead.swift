@@ -119,10 +119,15 @@ public struct StoryToolsRead: Equatable, Sendable {
     public var seconds: Int?, kilometres: String?
     /// 结算时的原始站点事实。键同 StoryToolsStop.id。旧主机没保留 usedHints 是否缺失。
     public var roadPickups: [Int: StoryRoadPickup.Item] = [:]
+    public var roadMeters: Int?
+    public var roadPart: String? {
+        guard let run, let leg = run.leg.leg, leg.stop == current?.id else { return nil }
+        return leg.part
+    }
     public var roadSource: StoryRoadPickup.Item? {
-        guard let run, !run.road.over, !isCarol, run.sessionId?.isEmpty == false,
-              !run.place.quiet.contains(run.road.now) else { return nil }
-        return roadPickups[run.road.now]
+        guard let run, let stop = current, !stop.done, !isCarol, roadPart == nil,
+              run.sessionId?.isEmpty == false, !run.place.quiet.contains(stop.id) else { return nil }
+        return roadPickups[stop.id]
     }
     public var blockedPickups: Set<String> {
         var ids = Set((run?.items ?? []).map(\.id))

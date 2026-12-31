@@ -1,5 +1,6 @@
 import CheinDesign
 import SRStory
+import SRCore
 import SwiftUI
 
 /// 获得一件东西：柔和渐显，2.6 秒以后自己走。不挡点按，旁白念一次。
@@ -45,8 +46,22 @@ public struct StoryItemNotice: View {
 
 public extension View {
     /// 盖在故事页上。每读回一份就和上一份比，多出来的一件件提示；`paused` 时先攒着（正在做题、开着卡片）。
-    func storyItemNotices(_ read: StoryToolsRead?, paused: Bool = false, marked: Set<String> = []) -> some View {
-        modifier(StoryItemNotices(marked: marked, read: read, paused: paused))
+    func storyItemNotices(_ read: StoryToolsRead?, paused: Bool = false, marked: Set<String> = [], roadStore: RunStore? = nil) -> some View {
+        modifier(StoryItemNotices(marked: marked, read: read, paused: paused, roadStore: roadStore))
+    }
+}
+
+/// Preference reduction follows the chapter order even when a single scroll passes several rows.
+struct StoryReachedLines: PreferenceKey {
+    static let defaultValue: [StoryBagLine] = []
+    static func reduce(value: inout [StoryBagLine], nextValue: () -> [StoryBagLine]) { value += nextValue() }
+}
+
+struct StoryNoticeCoverKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        let next = nextValue()
+        value = value || next
     }
 }
 
@@ -57,28 +72,35 @@ struct StoryReachedItems: PreferenceKey {
 
 private struct StoryItemNotices: ViewModifier {
     let marked: Set<String>
+    @State private var lines: [StoryBagLine] = []
     @State private var reached = Set<String>()
     @State private var toast: StoryRoadPickup.Item?
     @Environment(\.cheinLang) private var lang
     let read: StoryToolsRead?, paused: Bool
     @Environment(\.scenePhase) private var phase
+    let roadStore: RunStore?
+    @State private var covered = false
+    private var reading: Bool { !paused && !covered && phase == .active }
+    @State private var taking = false
     @State private var spot: CGRect?
     @State private var gains = StoryItemGains()
     func body(content: Content) -> some View {
         content
             .environment(\.storyBagRead, read)
             .onPreferenceChange(StoryBagSpotKey.self) { spot = $0 }
+            .onPreferenceChange(StoryNoticeCoverKey.self) { covered = $0 }
+            .onPreferenceChange(StoryReachedLines.self) { lines = $0 }
             .onPreferenceChange(StoryReachedItems.self) { reached = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if !paused, phase == .active, let item = gains.showing {
+                if reading, let item = gains.showing {
                     StoryItemNotice(item: item, loaded: !item.waiting) { gains.next() }.id(item.source)
-                } else if !paused, phase == .active, let toast {
+                } else if reading, let toast {
                     Text(verbatim: (lang == .en ? "Found " : "获得 ") + toast.name)
                         .font(.headline).transition(.opacity).task(id: toast.id) {
                             try? await Task.sleep(for: .seconds(StoryItemNotice.stay))
                             if !Task.isCancelled { self.toast = nil }
                         }
-                } else if !paused, phase == .active, let read, !read.roster.isEmpty {
+                } else if reading, let read, !read.roster.isEmpty {
                     let inbox = StoryBagInbox.open(read)
                     if let line = inbox.journal.active, let person = read.roster.first(where: { $0.id == line.castId }) {
                         StoryBagNotice(line: line, person: person, target: spot) {
@@ -91,37 +113,75 @@ private struct StoryItemNotices: ViewModifier {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let read, !read.isCarol {
-                    if !paused, phase == .active, let item = StoryBagInbox.open(read).road.carrying, read.roadSource == item {
-                        Button {
-                            let inbox = StoryBagInbox.open(read)
-                            let blocked = read.blockedPickups.union(inbox.picked)
-                            if let found = inbox.road.tap(item.id, source: read.roadSource, excluding: blocked) {
-                                inbox.picked.insert(found.id)
-                                toast = found
-                                AccessibilityNotification.Announcement(found.name).post()
-                            }
-                        } label: {
-                            Label(item.name, systemImage: "bag.badge.plus").font(.body).frame(minHeight: 44)
+                    VStack(spacing: 0) {
+                        if reading, let roadStore, read.roadMeters != nil {
+                            roadButton(read, StoryBagInbox.open(read), roadStore)
                         }
-                        .buttonStyle(.bordered)
+                        StoryWalkingVoiceView(hit: reading ? read.walkingVoice : nil, people: read.roster)
+                            .id(read.journalScope)
                     }
-                    StoryWalkingVoiceView(hit: paused ? nil : read.walkingVoice, people: read.roster)
-                        .id(read.journalScope)
                 }
             }
+            .onChange(of: roadStore != nil) { update() }
             .onChange(of: read?.journalScope) { toast = nil }
             .onChange(of: read, initial: true) { update() }
             .onChange(of: marked) { update() }
+            .onChange(of: reading) { update() }
+            .onChange(of: lines) { update() }
             .onChange(of: reached) { update() }
-            .onChange(of: paused) { update() }
+    }
+
+    @ViewBuilder private func roadButton(_ read: StoryToolsRead, _ inbox: StoryBagInbox, _ store: RunStore) -> some View {
+        if inbox.road.walk.available {
+            if let part = read.roadPart, let stop = read.current?.id, let run = read.run,
+               RunRules.allows(.takePart(stop: stop, part: part), in: run) {
+                Button {
+                    guard !taking, store.busy == nil else { return }
+                    taking = true
+                    Task { @MainActor in
+                        defer { taking = false }
+                        guard store.run == run else { return }
+                        await store.takePart(stop: stop, part: part, session: run.sessionId)
+                    }
+                } label: {
+                    Label(SRPetModePart(rawValue: part)?.name ?? part, systemImage: "bag.badge.plus")
+                        .font(.body).frame(minHeight: 44)
+                }
+                .disabled(taking || store.busy != nil).buttonStyle(.bordered)
+            } else if let item = inbox.road.carrying, read.roadSource == item {
+                localButton(item, inbox, read)
+            }
+        }
+    }
+
+    private func localButton(_ item: StoryRoadPickup.Item, _ inbox: StoryBagInbox, _ read: StoryToolsRead) -> some View {
+        Button {
+            let blocked = read.blockedPickups.union(inbox.picked)
+            if let found = inbox.road.tap(item.id, source: read.roadSource, excluding: blocked) {
+                inbox.picked.insert(found.id)
+                toast = found
+                AccessibilityNotification.Announcement(found.name).post()
+            }
+        } label: {
+            Label(item.name, systemImage: "bag.badge.plus").font(.body).frame(minHeight: 44)
+        }
+        .buttonStyle(.bordered)
     }
 
     private func update() {
         guard let read, !read.isCarol else { gains = StoryItemGains(); return }
         let inbox = StoryBagInbox.open(read)
-        gains.takeConfirmed(read, marked: marked, visible: paused ? [] : reached, restored: inbox.picked)
+        if reading {
+            for line in lines where read.roster.contains(where: { $0.id == line.castId }) && !inbox.journal.conversations.contains(where: { $0.id == line.id }) {
+                inbox.journal.receive(line, readOnly: false, carol: read.isCarol)
+            }
+        }
+        gains.takeConfirmed(read, marked: marked, visible: reading ? reached : [], restored: inbox.picked)
         inbox.picked.formUnion(gains.picked)
         let blocked = read.blockedPickups.union(inbox.picked)
-        inbox.road.dig(read.roadSource, excluding: blocked)
+        guard roadStore != nil, reading else { return }
+        inbox.road.walk.advance(stop: read.current?.id, meters: read.roadMeters)
+        let source = inbox.road.walk.available ? read.roadSource : nil
+        inbox.road.dig(source, excluding: blocked)
     }
 }

@@ -60,7 +60,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
         frames = frames.filter { $0.key == chapter.id }
         keeper = StoryPlaceKeeper(chapterID: chapter.id, saved: place, layout: layout)
         way.open(at: now, pending: hold)
-        offset = 0; shownOffset = 0; progress = 0; waiting = false; revealed = []; seen = []; visible = []; begun = false
+        offset = 0; shownOffset = 0; atEnd = false; progress = 0; waiting = false; revealed = []; seen = []; visible = []; begun = false
     }
 
     private func moved(down: Bool) {

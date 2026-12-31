@@ -479,6 +479,12 @@ private struct L19RunWire: RunTransport {
                                                   session: facts.session, run: store.run) else { return nil }
         read.pet = .current(run: store.run, picked: play.pet)
         read.walkingVoice = voice
+        _ = steps
+        if let current = read.current, let node = station(current.id),
+           read.run?.road.nodeId.map({ $0 == String(node.id) }) ?? true,
+           let fix = spot(current.id), fix.player != nil {
+            read.roadMeters = fix.meters
+        }
         return read
     }
 

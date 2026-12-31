@@ -60,12 +60,14 @@ var tools = StoryToolsRead(scope: "user", topic: title, stops: (1...3).map {
     StoryToolsStop(id: $0, name: title, done: true)
 })
 tools.sessionID = "7"
+tools.roadPickups[2] = .init(id: "1", name: title)
 let map = [11: 2, 12: 4, 13: 8]
 func bound() -> StoryToolsRead? {
     L19FinishedPassport.bind(tools, stations: [11, 12, 13], numbers: map, session: "7", run: nil)
 }
 precondition(L19FinishedPassport.bind(tools, stations: [11], numbers: map, session: "7", run: nil) == nil)
 precondition(L19FinishedPassport.bind(tools, stations: [11,12,13], numbers: map, session: "8", run: nil) == nil)
+precondition(bound()?.roadPickups[4]?.id == "1" && bound()?.roadPickups[2] == nil)
 var otherRun = Samples.run("圆满")
 otherRun.sessionId = "dice"
 precondition(L19FinishedPassport.bind(tools, stations: [11,12,13], numbers: map, session: "7", run: otherRun) == nil)

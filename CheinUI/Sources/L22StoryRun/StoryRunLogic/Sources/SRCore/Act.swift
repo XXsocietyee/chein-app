@@ -11,6 +11,7 @@ public enum RunAct: Equatable, Sendable {
     /// what: "hp" | "sta" | "all"；seq 见合同第 1 节。
     case heal(what: String, seq: Int, ball: Int? = nil)
     case deed(stop: Int)
+    case takePart(stop: Int, part: String)
     case side(seq: Int, payload: JSONValue)
     /// 逐项判题：连线一对、分类一轮、排序和选字整份。payload 见合同第 9 节；支线的题 stop=0。
     case check(stop: Int, seq: Int, payload: JSONValue)

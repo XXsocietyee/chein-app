@@ -623,7 +623,10 @@ import QuestifyCore
             submission: runtime.flatMap(Self.submission),
             retryAllowed: runtime?.canRetryExactBranch ?? false,
             contentVersion: runtime?.contentVersion,
-            narrations: result.chapters.compactMap { L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL) },
+            narrations: result.chapters.compactMap {
+                L19ChapterNarration(id: $0.id, title: Self.trimmed($0.name) ?? "", rawURL: $0.audioURL,
+                    followsStoryAudio: L19StoryTrail.active(topic: result.topicID, carol: runtime?.isCarol == true))
+            },
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },

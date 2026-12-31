@@ -56,6 +56,7 @@ public struct LocalRun: Sendable {
         case .start(let pet): try walk("start") { $0.start(pet, dice) }
         case .points(let s): try walk("points") { try $0.deal(s) }
         case .roll(let at): try walk("roll") { try $0.roll(at, dice) }
+        case .takePart: throw RunFailure.unreadable
         case .nudge: throw RunFailure.unreadable  // 旧版离线样例没有补点
         case .reroll(let at, _): try walk("reroll") { try $0.reroll(at, dice) }
         case .accept(let at, _): try walk("accept") {

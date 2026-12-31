@@ -254,10 +254,10 @@ public struct StoryRunView: View {
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: paused || isCovered || isRolling,
-                                  marked: Set(all.flatMap(\.blocks).flatMap(\.pickupIDs)))
+                                  marked: Set(all.flatMap(\.blocks).flatMap(\.pickupIDs)),
+                                  roadStore: isCarrying && !isWorking ? store : nil)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen), insets: insets)
-            if let buddy { StoryHostPetHand(stage: buddy.stage, isCarrying: isCarrying) }
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -319,7 +319,7 @@ public struct StoryRunView: View {
         StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
                       title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
                       split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } },
-                      onPet: { spot != .start && walkBack($0) }, memory: lastLine)
+                      memory: lastLine)
     }
 
     private func gone() {
@@ -337,13 +337,6 @@ public struct StoryRunView: View {
     private func retreat() {
         isRetreating = true; isDragging = false
         if host.stage == .opening { actions.leave() } else { isStanding = true }
-    }
-
-    /// 台上那只走回右下角。这一站安静、还没有它，就让台上的自己淡掉。
-    private func walkBack(_ at: CGRect) -> Bool {
-        guard !reduced, let stage = buddy?.stage, !stage.stop.isQuiet else { return false }
-        stage.corner.take(SRPetModeHand(from: .init(x: at.minX, y: at.minY, width: at.width, height: at.height), width: screen.width, height: screen.height))
-        return true
     }
 
     private var coverLayer: AnyView? {

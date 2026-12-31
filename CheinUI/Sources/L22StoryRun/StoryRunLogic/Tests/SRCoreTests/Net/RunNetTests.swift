@@ -9,7 +9,8 @@ final class RunRequestTests: XCTestCase {
         let want: [(RunAct, String, [String: String])] = [
             (.start(pet: .gudu), "start", ["pet": "gudu"]), (.points(.init(hp: 4, sta: 6, luck: 1)), "points", ["hp": "4", "sta": "6", "luck": "1"]),
             (.roll(.mid), "roll", ["at": "mid"]), (.reroll(.end), "reroll", ["at": "end"]), (.accept(.mid), "accept", ["at": "mid"]),
-            (.heal(what: "all", seq: 2), "heal", ["what": "all", "seq": "2"]), (.deed(stop: 5), "deed", ["stop": "5"]),
+            (.heal(what: "all", seq: 2), "heal", ["what": "all", "seq": "2"]), (.takePart(stop: 5, part: "key"), "take", ["stop": "5"]),
+            (.deed(stop: 5), "deed", ["stop": "5"]),
             (.side(seq: 1, payload: .object(["path": .array([.string("a/b"), .number(2)])])), "side", ["seq": "1", "payload": #"{"path":["a/b",2]}"#]),
             (.check(stop: 5, seq: 1, payload: .object(["pair": .array([.string("a"), .string("1")])])), "check", ["stop": "5", "seq": "1", "payload": #"{"pair":["a","1"]}"#]),
             (.hint(stop: 2, seq: 0), "hint", ["stop": "2", "seq": "0"]), (.item(stop: 3, .take), "item", ["stop": "3", "do": "take"]),
@@ -76,6 +77,43 @@ private extension JSONValue {
         let server = LocalRunServer(dice: dice), store = RunStore(service: server)
         await store.reload()
         return (store, server)
+    }
+
+    private actor PartService: RunService {
+        var run: RunState
+        var sends = 0
+        init(_ run: RunState) { self.run = run }
+        func state() -> RunSnapshot { .on(run) }
+        func send(_ act: RunAct) throws -> RunSnapshot {
+            guard act == .takePart(stop: 1, part: "key") else { throw RunFailure.unreadable }
+            sends += 1
+            var part = RunItem(stop: 1, id: "key", in: .bag, name: "最后一件失物", stat: nil, d: 0)
+            part.from = "part"
+            run.items.append(part)
+            run.stateVersion += 1
+            throw RunFailure.offline
+        }
+    }
+
+    func testLostPartReceiptReloadsWithoutAwardingTwice() async throws {
+        var run = Samples.run("背包里有东西")
+        run.phase = .play
+        run.sessionId = "7"
+        run.road = .init(now: 1, over: false, nodeId: "1")
+        run.leg = .at(try JSONDecoder().decode(RunLeg.self, from: Data(#"{"stop":1,"part":"key"}"#.utf8)))
+        run.deeds = []
+        run.items = []
+        let server = PartService(run), store = RunStore(service: server)
+        await store.reload()
+        let other = await store.takePart(stop: 1, part: "key", session: "8")
+        XCTAssertFalse(other)
+        for _ in 1...2 {
+            let confirmed = await store.takePart(stop: 1, part: "key", session: "7")
+            XCTAssertTrue(confirmed)
+        }
+        let count = await server.sends
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(store.run?.items.count, 1)
     }
 
     func testWholeRunFromStartToCard() async throws {

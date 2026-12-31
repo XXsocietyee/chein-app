@@ -41,6 +41,7 @@ extension RunRequest {
             make(.post, "accept", ["at": at.rawValue, "rerolls": rerolls.map(String.init)].compactMapValues { $0 }, scope)
         case .heal(let what, let seq, let ball):
             make(.post, "heal", ["what": what, "seq": String(seq), "ball": ball.map(String.init)].compactMapValues { $0 }, scope)
+        case .takePart(let stop, _): make(.post, "take", ["stop": String(stop)], scope)
         case .deed(let stop): make(.post, "deed", ["stop": "\(stop)"], scope)
         case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.encodedPayload], scope)
         case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.encodedPayload], scope)
