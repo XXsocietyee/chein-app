@@ -5,8 +5,20 @@ struct L19SheetHost: View {
     let sheet: L19Sheet
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// 这张弹层是在真的一局里打开的。局没了（换账号、退出）就收起来，不能翻成样例。
+    @State private var openedLive = false
 
     var body: some View {
+        if let place = L19StoryToolsPlan.place(of: sheet), model.livePlay != nil || openedLive {
+            // 真的在玩：卡和菜单自己带外形、标题和关闭，这里什么都不套。
+            L19StoryToolsHost(place: place)
+                .onAppear { openedLive = true }
+        } else {
+            sample
+        }
+    }
+
+    private var sample: some View {
         ZStack {
             ScrollView {
                 // proto play-session sheets on the 朱印 skin: Close circle leading, the title large under it, then rows.

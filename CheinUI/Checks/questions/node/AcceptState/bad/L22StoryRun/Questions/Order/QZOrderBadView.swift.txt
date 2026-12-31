@@ -1,0 +1,26 @@
+// 故意犯错的样本，只给 scan.sh --self-test 用，不参加编译。每行末尾写着该被哪条规则抓到。
+import SwiftUI
+import CheinDesign
+import L19Games // 抓：界面引了别的
+import CoreHaptics // 抓：直接震动、出声
+struct Bad: View {
+    let answerId: String // 抓：本地判对错
+    @Environment(\.dismiss) private var dismiss // 抓：自己管返回
+    var isDone: Bool { picked.ok } // 抓：本地判对错
+    func check() { if order == question.answer { onEvent(.settled) } } // 抓：本地判对错
+    func fake() { board.receive(QZVerdict(.right)) } // 抓：本地判对错
+    func load() async { _ = try? await URLSession.shared.data(from: url) } // 抓：网络请求
+    var picture: some View { AsyncImage(url: url) } // 抓：网络请求
+    func buzz() { UIImpactFeedbackGenerator(style: .light).impactOccurred() } // 抓：直接震动、出声
+    var other: some View { body.sensoryFeedback(.success, trigger: isDone) } // 抓：直接震动、出声
+    let line = "阿蓬说：再看看" // 抓：写死宠物、示例文字
+    let sample = "示例文字" // 抓：写死宠物、示例文字
+    let ink = Color(red: 0.2, green: 0.4, blue: 0.1) // 抓：写死颜色
+    let edge = Color.orange // 抓：写死颜色
+    let odd = Color(RGBA(0x13579b)) // 抓：写死颜色
+    func tell() { print("选了 \(picked)") } // 抓：日志
+    // 下面这些都没犯错：阿蓬写在注释里、answerId 写在注释里、URLSession 写在注释里
+    /* print("注释") /* 套着的 Color.red */ UIImpactFeedbackGenerator */
+    let fine = Color(context.skin.ink), white = Color.white.opacity(0.3), known = Color(RGBA(0x5d7f96))
+    let text = "URLSession 和 print( 写在字符串里不算", name = "{pet}在这儿"
+}
