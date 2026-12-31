@@ -1,13 +1,17 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor struct NativeStepsHostView: View {
     @Bindable var advanced: PlayAdvancedCoordinator
     let segment: PlayWireValue
+    let requestSkip: () -> Void
     @Environment(\.nativePlatformRuntime) private var runtime
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: NativeStepCoordinator?
-    /// MP `onSkip` 1.5 s debounce: one ask per tap burst, no confirmation dialog.
+    /// Keep the 1.5 s debounce while the shell presents its confirmation.
     @State private var skipping = false
     /// MP `buildSteps`: today's server steps (never typed in), the merchant goal (locked), and the derived figures.
     private var todaySteps: Int { max(0, segment["todaySteps"].integer ?? 0) }
@@ -100,13 +104,13 @@ extension NativeStepsHostView {
         PlayKitSensorStation.offersSkip(segment) && advanced.canInteract
             && !["reading", "signing", "submitting", "review"].contains(stage.phase)
     }
-    /// MP `wk__skip`: 跳过这一站 only when the server says `canSkip`, never while syncing; it asks at once.
+    /// MP `wk__skip`: 跳过这一站 only when the server says `canSkip`, never while syncing.
     var skipButton: some View {
         Button("playkit.sensor.skip") {
             guard !skipping else { return }
             skipping = true
+            requestSkip()
             Task {
-                await skipStation()
                 try? await Task.sleep(for: .milliseconds(1500))
                 skipping = false
             }
@@ -114,10 +118,6 @@ extension NativeStepsHostView {
         .buttonStyle(.cy(.secondary))
         .disabled(skipping)
         .accessibilityIdentifier("playkit.sensor.skip")
-    }
-    func skipStation() async {
-        guard let review = try? advanced.review(kind: PlayKitScreenKind.steps.rawValue, action: PlayKitSensorStation.skipAction) else { return }
-        await advanced.submit(review)
     }
     /// MP `wk__stats`: 目标 · 已走 · 少排 N kg (the last only above zero).
     @ViewBuilder var walkStats: some View {
@@ -151,6 +151,7 @@ extension NativeStepsHostView {
     @Bindable var advanced: PlayAdvancedCoordinator
     let privacyURL: URL?
     @State private var purpose = false
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -164,6 +165,13 @@ extension NativeStepsHostView {
                     .accessibilityIdentifier("nativePlatform.steps.phase")
             }
             if let issue = stage.issue { issueText("nativePlatform.issue." + issue.rawValue, identifier: "nativePlatform.steps.issue") }
+            #if canImport(UIKit)
+            if stage.issue == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Button("playkit.media.openSettings") { openURL(settings) }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("nativePlatform.steps.openSettings")
+            }
+            #endif
             if stage.phase == "review", let sample = stage.reading, let challenge = stage.challenge {
                 Text(verbatim: String(sample.steps))
                     .cyText(.dataXL)
@@ -174,7 +182,7 @@ extension NativeStepsHostView {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                stepsPrimary("nativePlatform.steps.send", systemImage: "paperplane.fill",
+                stepsPrimary("确认", systemImage: "paperplane.fill",
                              enabled: advanced.isCurrent, identifier: "nativePlatform.steps.send") {
                     Task { await stage.submitReviewed(); await refresh() }
                 }

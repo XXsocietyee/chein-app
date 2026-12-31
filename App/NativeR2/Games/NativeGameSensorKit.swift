@@ -86,6 +86,8 @@ import SwiftUI
             }
             .onDisappear { stage.interrupt(.interrupted) }
             .onChange(of: stage.phase) { _, next in autoAdvance(next) }
+            .cyHapticEvent(.success, trigger: kind == .compass && segment["done"].bool == true,
+                           where: CYHapticTransition.turnedOn)
             // MP compass `driftHint`: after 20 s the run reports a failed read once (`readfail {drift: true}`).
             .modifier(NativeCompassDriftReport(kind: kind, stage: stage, report: reportFailure))
             // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
@@ -449,6 +451,13 @@ import SwiftUI
             }
         }
         if kind == .compass, segment["done"].bool == true { return nil }
+        if kind == .compass, stage.byHand {
+            return NativeGameSubmit(title: Text("nativeGames.tryAgain"), enabled: enabled && active,
+                                    identifier: "playkit.compass.retrySensor", action: {
+                stage.interrupt(.interrupted)
+                stage.begin(active: active)
+            })
+        }
         // MP: a finished or used-up team challenge greys 开始 / 免费重试.
         let challengeClosed = kind == .ballShake && (challenge["success"].bool == true || !(challenge["disabledReason"].text ?? "").isEmpty)
         let a11y = Text(LocalizedStringKey(kind == .compass ? "playkit.compass.beginA11y" : "playkit.ball.beginA11y"))
@@ -461,7 +470,7 @@ import SwiftUI
             // Normally already sent by itself; this stays as the resend if that write did not go out.
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
                                     identifier: "playkit.sensor.review", action: {
-                guard let payload = stage.payload else { return }
+                guard let payload = measuredSensorPayload else { return }
                 requestReview(stage.submitAction, payload, {})
             })
         case .running where kind == .ballShake && sharedChallenge && challenge.object != nil:
@@ -485,8 +494,16 @@ import SwiftUI
     /// Quiet-hold and shout: the MP audio kits (one-tap flow, no purpose paragraph or stop button).
     private var audioKit: Bool { kind == .quietHold || kind == .shout }
 
+    // Use the same attempt on review and after cancelling a review.
+    private var measuredSensorPayload: [String: PlayWireValue]? {
+        guard !stage.byHand, var payload = stage.payload else { return nil }
+        let current = Self.attempt(segment["attemptId"])
+        if current > 0, current != sensorAttemptAtRun { payload["attemptId"] = .integer(Int64(current)) }
+        return payload
+    }
+
     private func submitRun() {
-        guard enabled, active, var payload = stage.payload else { return }
+        guard enabled, active, !stage.byHand, var payload = stage.payload else { return }
         // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
         if PlayKitChallengeAttempt.kinds.contains(kind),
            let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
@@ -536,9 +553,9 @@ import SwiftUI
     }
 
     /// MP flow for ballshake / compass: after calibration the run starts by itself (START_CHALLENGE), and a
-    /// finished run is sent by itself (`_finish` / goal / timeout). The host sends these without a review sheet.
+    /// finished measurement opens the review. Manual compass exploration never sends a bearing.
     private func autoAdvance(_ phase: PlayKitSensorStageModel.Phase) {
-        guard [.ballShake, .compass].contains(kind), enabled, active else { return }
+        guard [.ballShake, .compass].contains(kind), enabled, active, !stage.byHand else { return }
         switch phase {
         case .calibrating where kind == .ballShake:
             sensorAttemptAtRun = Self.attempt(segment["attemptId"])
@@ -571,10 +588,8 @@ import SwiftUI
                 start()
             }
         case .measured:
-            guard autoSent != stage.attempt, var payload = stage.payload else { return }
+            guard autoSent != stage.attempt, let payload = measuredSensorPayload else { return }
             autoSent = stage.attempt
-            let current = Self.attempt(segment["attemptId"])
-            if current > 0, current != sensorAttemptAtRun { payload["attemptId"] = .integer(Int64(current)) }
             requestReview(stage.submitAction, payload, {})
         default:
             break
@@ -606,7 +621,7 @@ extension NativeGameVerdictLine {
             .cyHapticEvent(.impactMedium, trigger: kind == .ballShake ? stage.ball.kicks : 0, where: CYHapticTransition.increased)
             .cyHapticEvent(.sensorQuietWarn, trigger: kind == .quietHold && stage.quiet.exceeded, where: CYHapticTransition.turnedOn)
             .cyHapticEvent(.sensorCompassAlign, trigger: kind == .compass && stage.compass.aligned, where: CYHapticTransition.turnedOn)
-            .cyHapticEvent(.success, trigger: stage.phase == .measured, where: CYHapticTransition.turnedOn)
+            .cyHapticEvent(.impactLight, trigger: stage.phase == .measured, where: CYHapticTransition.turnedOn)
     }
 }
 

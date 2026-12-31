@@ -485,19 +485,30 @@ extension PlayExperienceService {
         isCurrent && phase == "ready" && pending == nil && !modInstallationRecoveryRequired && state?.status == "RUNNING" &&
         (!modProofRequired || (modJournal != nil && state.flatMap { try? ModInstallationNativeRuntimeProof(state: $0) } != nil))
     }
+    /// R5 may open a follow-up choice after the main task. Every other write still needs RUNNING.
+    public func canPlayKitAction(kind: String, action: String) -> Bool {
+        guard let state, kind == "branch", action == "CHOOSE", state.config["outcomeRulesVersion"].integer == 1
+        else { return canInteract }
+        guard PlayAdvancedPackRules.canChooseFeedback(state) else { return false }
+        return canInteract || (state.status == "COMPLETED" && isCurrent && phase == "ready" && pending == nil &&
+            !modInstallationRecoveryRequired && (!modProofRequired ||
+                (modJournal != nil && (try? ModInstallationNativeRuntimeProof(state: state)) != nil)))
+    }
+
     /// A fresh same-mode host may read the original journal; this never rebinds the retired host.
     public func canRestoreModAfterRetiredRead(gameplayMode: PlayGameplayMode) -> Bool {
         !hasCurrentReadLifetime && modJournal != nil && modInstallationRecoveryRequired && modGameplayMode == gameplayMode
     }
     public func review(kind: String, action: String, detail: [String: PlayWireValue] = [:]) throws -> PlayKitActionReview {
-        guard canInteract, let state, let owner else { throw PlayExperienceError.staleSession }
+        guard canPlayKitAction(kind: kind, action: action), let state, let owner else { throw PlayExperienceError.staleSession }
         guard state.playKit[kind].object != nil || state.config[kind]["enabled"].bool == true else { throw PlayExperienceError.unsupported }
         let started = acknowledgedChallengeStarts.contains("\(state.sessionID)|\(kind)") || state.playKit[kind]["started"].bool == true
         guard PlayKitChallengeStartGate.allowsSubmit(kind: kind, action: action, started: started) else { throw PlayExperienceError.invalidAction }
         let payload = try PlayKitActionCatalog.payload(kind: kind, action: action, detail: detail)
         // Existing mechanical branch/random projections live outside playKit.
         let segment: PlayWireValue
-        if state.playKit[kind].object != nil { segment = state.playKit[kind] }
+        if kind == "branch", PlayAdvancedPackRules.feedbackOpen(state) { segment = state.branch }
+        else if state.playKit[kind].object != nil { segment = state.playKit[kind] }
         else if kind == "branch" { segment = state.branch }
         else if kind == "random" { segment = .object(["drawn": .array(state.draws), "drawCount": state.config["random"]["drawCount"]]) }
         else { segment = state.config[kind] }
@@ -510,7 +521,7 @@ extension PlayExperienceService {
             advancedEnabled: service.enabled.contains(.advanced), configuration: configuration)
     }
     @discardableResult public func submit(_ review: PlayKitActionReview) async -> Bool {
-        guard canInteract, let state, owner == review.owner, currentSession() == review.owner,
+        guard canPlayKitAction(kind: review.kind, action: review.action), let state, owner == review.owner, currentSession() == review.owner,
               state.sessionID == review.sessionID, state.version == review.version else {
             issue = .staleSession; return false
         }

@@ -179,13 +179,18 @@ struct PlayItemArt: View {
 struct PlayPetStill: View {
     let topicID: Int?
     var happy = false
+    var compact = false
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 72
     var body: some View {
         CYAsyncImage(url: PlayXferArt.pet(topicID: topicID, happy: happy)) { phase in
             if case .success(let image) = phase {
-                image.resizable().scaledToFit().frame(width: side, height: side)
+                image.resizable().scaledToFit()
+            } else if compact {
+                Image(systemName: "pawprint.fill").foregroundStyle(.secondary)
             }
         }
+        .frame(width: compact ? 32 : side, height: compact ? 32 : side)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }

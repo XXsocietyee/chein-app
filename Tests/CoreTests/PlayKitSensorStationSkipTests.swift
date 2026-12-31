@@ -44,7 +44,13 @@ final class PlayKitSensorStationSkipTests: XCTestCase {
             XCTAssertTrue(PlayKitScreenProjection(kind: kind, segment: try wire(#"{"skipped":true}"#)).complete, kind.rawValue)
             XCTAssertFalse(PlayKitSensorStation.offersSkip(try wire(#"{"canSkip":true,"skipped":true}"#)))
         }
-        XCTAssertFalse(PlayKitScreenProjection(kind: .reaction, segment: try wire(#"{"skipped":true}"#)).complete)
+        // The dispatcher accepts a server-side skip for clocks. This does not grant a client skip action.
+        for kind in [PlayKitScreenKind.reaction, .countdown, .stopwatch] {
+            XCTAssertTrue(PlayKitScreenProjection(kind: kind, segment: try wire(#"{"skipped":true}"#)).complete)
+            XCTAssertFalse(PlayKitScreenProjection(kind: kind, segment: try wire(#"{"skipped":false}"#)).complete)
+            XCTAssertThrowsError(try PlayKitInputContract.validate(kind: kind.rawValue, action: "SKIP_SENSOR_STATION",
+                payload: ["game": .string(kind.rawValue)], segment: try wire(#"{"canSkip":true}"#)))
+        }
     }
 
     /// MP `playkit-view.js` `walk:readfail` / `walk:skip` → `{game: steps}` (`SENSOR_GAME_OF.walk = 'steps'`);

@@ -52,10 +52,14 @@ class StopwatchAndTyping(unittest.TestCase):
         self.assertEqual(TIMED.count('hideAfterMs'), 5)  # definition, stage value, figure, line, small clock
         self.assertEqual(words('playkit.stopwatch.capOn'), ('3 秒后数字会藏起来', 'The numbers hide after 3 seconds'))
 
-    def test_exact_text_hands_itself_in_on_both_skins(self):
-        self.assertEqual(TIMED.count('submitExactText(value)'), 2)
-        send = between(TIMED, 'private func submitExactText(', '\n    }\n')
-        self.assertIn('enabled, timing.phase == .running, Self.typedExactly', send)
+    def test_both_skins_keep_typing_neutral_until_confirmed(self):
+        self.assertEqual(TIMED.count('.onChange(of: input)'), 2)
+        self.assertNotIn('submitExactText(', TIMED)
+        self.assertNotIn('Self.typedExactly(', TIMED)
+        self.assertNotIn('typeInPrompt.hasPrefix(input)', TIMED)
+        self.assertIn('if kind == .typeIn, timing.phase == .measured { reviewMeasurement() }', TIMED)
+        self.assertIn('requestReview("SUBMIT_TYPE_IN", ["text": .string(input)', TIMED)
+        self.assertIn('Button("确认")', read('App/PlayKitScreen.swift'))
 
 
 class BallPushes(unittest.TestCase):
