@@ -64,7 +64,7 @@ enum SRRunLedger {
         let tier = SRWinTier.of(receipt: receipt, need: need)
         // 最后那颗加成刚刚越过门槛，输赢那一层会走快一点，算法和它一样。
         let leaped = receipt.passed && tier != .lucky && tier != .crit && receipt.natural < need && receipt.total > receipt.natural
-        let plan = SRWinPlan.make(tier: tier, kind: kind, total: receipt.total, need: need, elapsed: line.handoffAt, canReroll: receipt.canReroll && !receipt.rerolled, reduced: reduced, leaped: leaped)
+        let plan = SRWinPlan.make(tier: tier, kind: kind, total: receipt.total, need: need, elapsed: line.handoffAt, canReroll: receipt.awaitsDecision, reduced: reduced, leaped: leaped)
         return line.handoffAt + plan.duration
     }
     /// 从结果交出去到这一场全收干净。故事那页同时立起来，要 SRGroundFold.riseDuration。

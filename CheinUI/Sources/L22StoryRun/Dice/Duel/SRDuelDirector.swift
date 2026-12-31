@@ -109,7 +109,7 @@ import SwiftUI
     /// 把手现在能不能拨、「出发」能不能按：交出去以后都收起来，没交成再还回来。
     var canDeal: Bool { phase == .dealing && !isBusy && deal?.isReady == true }
     /// 骰子这一层现在能不能摸。
-    var canTouchDie: Bool { !isRetreating && (phase == .waiting || phase == .spent || phase == .asking && !isBusy) }
+    var canTouchDie: Bool { !isRetreating && (phase == .waiting || phase == .spent || phase == .asking && !isBusy && machine.receipt?.canReroll == true) }
     /// 整块画面点一下就赶路。
     var canHurry: Bool { [.rolling, .summing, .judging, .clue, .dealing].contains(phase) }
 
@@ -309,6 +309,23 @@ import SwiftUI
         if phase == .clue || phase == .dealing { if clock.isBusy || grains.value?.isPouring == true { clock.hurry() } } else { send(.tap) }
     }
     func acceptTapped() { buzz(.tap); send(.accept) }
+    @Published private(set) var ball: SRBallJob?
+    var recovering: Bool { ball != nil }
+    func recoverTapped() {
+        guard !recovering, !isBusy, machine.receipt?.needsBall == true,
+              let decisions = server as? SRDuelDecisionServer else { return }
+        ball = decisions.ballJob
+    }
+
+    func recovered(_ job: SRBallJob) async -> Bool {
+        guard let decisions = server as? SRDuelDecisionServer, job == ball,
+              let receipt = try? await decisions.recoverStamina(job) else { return false }
+        ball = nil
+        send(.stateFetched(receipt))
+        return true
+    }
+
+    func addPointTapped() { guard !isBusy else { return }; buzz(.tap); send(.addPoint) }
     func rerollTapped() { guard !isBusy else { return }; send(.reroll) }
 
     // MARK: 往下走
@@ -327,8 +344,22 @@ import SwiftUI
             let tail = rest
             switch effect {
             case .requestRoll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.roll()) }
-            case .requestReroll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.reroll()) }
-            case .acceptResult: ask(limit: 8, late: .networkFailed) { .receipt(try await $0.accept()) }
+            case .requestReroll: decide(.reroll, on: machine.retryOf)
+            case .acceptResult: decide(.accept, on: machine.receipt)
+            case .requestPoint: decide(.nudge, on: machine.receipt)
+            case .prepareReroll:
+                askRun += 1
+                askLuck = nil
+                verdict?.leave()
+                clock.calm()
+                homeward(9)
+                returnPieces()
+                die.setFace(nil)
+                die.reset()
+                die.setLuck(machine.receipt?.after.luck ?? 0, duration: 0, burn: false)
+                isFreshlyBurnt = true
+                speak(input.lines.again, 1.1)
+                send(.ready)
             case .submitDeal(let stats): ask(limit: 8, late: .networkFailed) { .dealAccepted(try await $0.submit(stats)) }
             case .refetchState: ask(limit: 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
 
@@ -348,7 +379,13 @@ import SwiftUI
                 if phase == .judging { verdict?.hurry() }
                 clock.hurry()
             case .addBonuses(let receipt): addBonuses(receipt)
-            case .judge(let receipt): judge(receipt)
+            case .judge(let receipt):
+                if askLuck != nil {
+                    askLuck = nil
+                    verdict?.leave()
+                    die.setFace(String(receipt.total))
+                }
+                judge(receipt)
             case .ask(let luck): askAgain(luck)
             case .burnLuck(let luck): burn(luck)
 
@@ -366,6 +403,20 @@ import SwiftUI
                 if paper == nil, let receipt = shownReceipt, receipt.passed, receipt.extra == 0 { later(0.12) { $0.openDeal(points: points, stats: stats) } } else { openDeal(points: points, stats: stats) }
             case .finish(let receipt): finish(receipt)
             case .abandon: teardown()
+            }
+        }
+    }
+
+    private func decide(_ action: SRDuelChoice, on receipt: DGReceipt?) {
+        let rolling = action == .reroll
+        ask(limit: rolling ? SRDieLoop.patience : 8, late: rolling ? .rollTimedOut : .networkFailed) { server in
+            if let receipt, let decisions = server as? SRDuelDecisionServer {
+                return .receipt(try await decisions.decide(action, on: receipt))
+            }
+            switch action {
+            case .reroll: return .receipt(try await server.reroll())
+            case .accept: return .receipt(try await server.accept())
+            case .nudge: return .networkFailed
             }
         }
     }
@@ -449,7 +500,7 @@ import SwiftUI
     private func settle(_ receipt: DGReceipt) {
         let tense = SRDuelTimeline.tense(receipt: receipt, need: input.need)
         // 另一台手机已经重掷过：这里先看见幸运烧光，再落到新的数上。
-        let burnt = machine.isReroll ? nil : receipt.previous?.luck
+        let burnt = machine.isReroll || receipt.rerolls != nil ? nil : receipt.previous?.luck
         act { me in
             if let burnt, burnt > 0 {
                 me.buzz(.luckBurn)
@@ -478,7 +529,7 @@ import SwiftUI
             guard phase == .rolling, !clock.rushing, let receipt = machine.receipt else { return }
             push = 0.2 + 0.35 * SRDuelTimeline.tense(receipt: receipt, need: input.need)
             // 还在争的几个数里有的够、有的不够，它就慌了。
-            let luck = input.kind == .first || machine.isReroll ? 0 : input.stats.luck
+            let luck = input.kind == .first ? 0 : receipt.after.luck
             let enough = near.map { $0 + plus >= input.need || $0 <= luck }
             if enough.contains(true), enough.contains(false) {
                 stretch = 0.2
@@ -656,7 +707,11 @@ import SwiftUI
     // MARK: 认了、再掷
 
     private func askAgain(_ luck: Int) {
-        guard askLuck == nil else { return }   // 「认了」没送到：按钮本来就还在
+        if let receipt = machine.receipt, receipt.rerolls != nil {
+            die.setFace(String(receipt.total))
+            UIAccessibility.post(notification: .announcement, argument: SRDuelLines.spoken(receipt))
+        }
+        guard askLuck == nil else { askLuck = luck; return }
         isHandedOver = false   // 骰子里还留着的那点光不收
         push = 0
         starFrames = [:]

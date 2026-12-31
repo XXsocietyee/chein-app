@@ -83,8 +83,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         case .enter: feel?.feel(.tap, strength: 1); scene = SRPetModeScene(stage: self); scene?.feel = feel
         case .exit: scene?.close(); scene = nil; corner.rest()
         case .restoreReading(let anchor): onReturn(anchor)
-        case .tuck: corner.isTucked = true; feel?.feel(.tap, strength: 1)
-        case .untuck: corner.isTucked = false; corner.hello()
+        case .tuck: UserDefaults.standard.set(true, forKey: "dice.pet.tuck"); corner.isTucked = true; feel?.feel(.tap, strength: 1)
+        case .untuck: UserDefaults.standard.set(false, forKey: "dice.pet.tuck"); corner.isTucked = false; corner.hello()
         case .say(let topic): if let scene { scene.say(topic) } else { corner.say(line(topic)) }
         case .sayNear(let object): if let line = SRPetModeLines.near(object: object, pet: pet) { scene?.say(line: line) }
         case .sniff: scene?.act(.sniff, 2.2)
