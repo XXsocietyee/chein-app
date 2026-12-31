@@ -246,11 +246,12 @@ struct JourneyCheckDCTrack: View {
 @MainActor struct JourneyCheckReviewPresentation: ViewModifier {
     let model: JourneyCheckCoordinator?
     @ViewBuilder func body(content: Content) -> some View {
-        if let model { content.modifier(JourneyCheckReviewPresenter(model: model)) }
+        // Native games own the same review on their full-screen check, never twice on the story.
+        if let model, !NativeR2Flags.games { content.modifier(JourneyCheckReviewPresenter(model: model)) }
         else { content }
     }
 }
-@MainActor private struct JourneyCheckReviewPresenter: ViewModifier {
+@MainActor struct JourneyCheckReviewPresenter: ViewModifier {
     @Bindable var model: JourneyCheckCoordinator
     func body(content: Content) -> some View {
         content.cySheet(item: Binding(get: { model.review }, set: { if $0 == nil { model.cancelReview() } })) { review in Group {
@@ -262,7 +263,6 @@ struct JourneyCheckDCTrack: View {
                             Text(LocalizedStringKey("journey." + review.action.rawValue))
                             if review.action == .reroll { Text("journey.reroll.cost") }
                             if review.action == .settle { Text("journey.settle.impact") }
-                            Text(verbatim: "\(review.topicID) / \(review.nodeID) / \(review.checkID)")
                         }
                     }
                     .padding(.horizontal, CYDS.Space.pageX)
