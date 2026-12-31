@@ -24,7 +24,7 @@ final class SREntranceSurvivalTests: XCTestCase {
 
     /// 毫秒数照 in-survival.js 抄的；后面几行是把网页的算式用 node 跑出来的数。
     func testMatchesTheWeb() {
-        XCTAssertEqual([Path.near, Path.join, Path.open, Path.land, Path.gone, Path.length], [2400, 2640, 4070, 4420, 4070 + 700, 4070 + 840])
+        XCTAssertEqual([Path.near, Path.join, Path.open, Path.land, Path.gone, Path.length], [2400, 2640, 4070, 4420, 4070.0 + 700, 4070.0 + 840])
         XCTAssertEqual([Path.swap.from, Path.swap.to], [2060, 2160])
         XCTAssertEqual(Path.rips, [1330, 1250, 1450, 1390, 1480, 1420])
         XCTAssertTrue(Path.sheets(at: Path.join, in: size).isEmpty)

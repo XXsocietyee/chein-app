@@ -11,7 +11,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "StoryRunLogic", targets: ["SRCore", "SRSamples", "SRSkins"] + groups)],
     targets: [
-        .target(name: "SRCore", swiftSettings: v5),
+        .target(name: "SRCore", swiftSettings: v5, linkerSettings: [.linkedLibrary("_FoundationICU", .when(platforms: [.linux]))]),
         .target(name: "SRSamples", dependencies: ["SRCore"], resources: [.copy("Resources/samples.json")], swiftSettings: v5),
         .target(name: "SRSkins", dependencies: ["SRCore"], swiftSettings: v5),
         .testTarget(name: "SRCoreTests", dependencies: ["SRCore", "SRSamples"], resources: [.copy("Resources/dice-run-cases.json")], swiftSettings: v5),

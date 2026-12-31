@@ -11,7 +11,7 @@ public struct QZTableBoard: Equatable, Sendable {
         /// 选中铺开多少、从哪铺开；划掉的那道划到哪、往哪边；错的那两道。
         public var on = 0.0, startX: Double, cut = 0.0, direction = 1.0, wrong = 0.0
     }
-    public struct RuleMark: Equatable, Sendable { public var hot = 0.0, open = 0.0 }
+    public struct TableRuleMark: Equatable, Sendable { public var hot = 0.0, open = 0.0 }
     public enum Verdict: Equatable, Sendable {
         case win
         /// `rule` 从 1 数，0 是没说。`isOver`：没有下一次了。
@@ -28,7 +28,7 @@ public struct QZTableBoard: Equatable, Sendable {
 
     public private(set) var layout: QZTableLayout
     public private(set) var stage = Stage.play
-    public private(set) var rows: [Row], rules: [RuleMark]
+    public private(set) var rows: [Row], rules: [TableRuleMark]
     public private(set) var selected: Int?
     /// 上次没送到，还能再交同一份。
     public private(set) var isLost = false
@@ -51,7 +51,7 @@ public struct QZTableBoard: Equatable, Sendable {
             let isStruck = struck.contains(r.id)
             return Row(id: r.id, isStruck: isStruck, startX: layout.x + layout.width / 2, cut: isStruck ? 1 : 0)
         }
-        rules = layout.rules.map { _ in RuleMark() }
+        rules = layout.rules.map { _ in TableRuleMark() }
     }
 
     public var isBusy: Bool { stage != .play }

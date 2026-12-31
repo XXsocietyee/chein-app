@@ -25,7 +25,7 @@ cat > "$work/Package.swift" <<P
 // swift-tools-version: 6.0
 import PackageDescription
 let package = Package(name: "DiceCheck", platforms: [.macOS(.v14)], targets: [
-    .target(name: "SRCore", swiftSettings: [.swiftLanguageMode(.v5)]),
+    .target(name: "SRCore", swiftSettings: [.swiftLanguageMode(.v5)], linkerSettings: [.linkedLibrary("_FoundationICU", .when(platforms: [.linux]))]),
     .target(name: "SRSamples", dependencies: ["SRCore"], resources: [.copy("Resources/samples.json")], swiftSettings: [.swiftLanguageMode(.v5)]),
     .target(name: "L22StoryRun", dependencies: ["SRCore"], swiftSettings: [.swiftLanguageMode(.v5)]),$suites
 ])

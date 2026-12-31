@@ -13,7 +13,9 @@ public struct StoryRunView: View {
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
+    @Environment(\.cheinLang) private var lang
     @State private var host = StoryHost()
+    @State private var finishedMap = false
     @State private var reach = StoryPageReach()
     /// 结局上「收下」那行字走到纪念卡上面去。
     @Namespace private var titles
@@ -140,9 +142,20 @@ public struct StoryRunView: View {
             }
         case .story: story
         case .ending:
-            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: page.card.heading, titleSpace: titles, onEvent: handle)
+            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: run?.card == nil ? page.card.heading : CheinCopy(zh: "收下护照", en: "Keep passport").text(lang), titleSpace: titles, onEvent: handle)
         case .card:
-            StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
+            if let book = SRPassportContent.completed(run: run, page: page, ending: ending) {
+                let walked = page.routeStops.filter(\.isDone)
+                if !finishedMap, walked.contains(where: \.hasPosition) {
+                    SRRouteView(stops: walked, title: page.title, moment: .end, look: look, palette: palette) {
+                        withAnimation(.easeOut(duration: 0.25)) { finishedMap = true }
+                    }.transition(.opacity)
+                } else {
+                    SRPassportView(content: book, look: look, onDone: actions.leave).transition(.opacity)
+                }
+            } else {
+                StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
+            }
         }
     }
 
@@ -151,8 +164,13 @@ public struct StoryRunView: View {
             StoryHostFlight(isReady: isReady, failed: !isReading && (store.snapshot == nil || page.chapters.isEmpty), pets: pets, pet: pet, skin: skin, reduced: reduced,
                             retry: { Task { await enter() } }, onLanded: land)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        } else if host.stage == .route || isRouteUnder, let route = page.route {
-            route(routeSeen)
+        } else if host.stage == .route || isRouteUnder {
+            if let route = page.route {
+                route(routeSeen)
+            } else {
+                SRRouteView(stops: page.routeStops, title: page.title, moment: .start,
+                            look: look, palette: palette, onDone: routeSeen)
+            }
         }
     }
 
@@ -176,7 +194,7 @@ public struct StoryRunView: View {
 
     /// 开场点过「开始阅读」才会有读到哪的记录，有它就是看完过。
     private func land() {
-        host.hasRoute = page.route != nil
+        host.hasRoute = page.route != nil || page.routeStops.contains(where: \.hasPosition)
         host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil)
     }
 

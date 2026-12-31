@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SRCore
 
@@ -72,3 +73,4 @@ public extension StorySample {
         return all
     }()
 }
+#endif

@@ -53,7 +53,7 @@ extension Skin {
         }
     }
 
-    private static func material(_ look: Look) -> Material {
+    private static func material(_ look: Look) -> SkinMaterial {
         switch look {
         case .stardust: .dust(count: 240, radius: 0.7...2.3, speed: 30...210, seconds: 1.15)
         case .paper: .paper(fall: 560, back: RGBA(0xa8322a), seconds: 1.5)

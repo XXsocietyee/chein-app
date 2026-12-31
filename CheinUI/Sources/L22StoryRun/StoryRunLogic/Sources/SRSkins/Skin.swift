@@ -35,7 +35,7 @@ public struct Skin: Equatable, Sendable {
     public var dieWon: Die, dieLost: Die
     public var glow: Glow
     public var floor: Floor
-    public var material: Material
+    public var material: SkinMaterial
     /// 背景从上到下的颜色
     public var sky: [RGBA]
     /// 只有纸本有
@@ -63,7 +63,7 @@ extension Skin {
     }
 
     /// 心和星碎掉、得到时用的材料。长度按心形 24 格宽算，`seconds` 是碎完要多久。
-    public enum Material: Equatable, Sendable {
+    public enum SkinMaterial: Equatable, Sendable {
         /// 一把尘：几粒、多大、飞多快
         case dust(count: Int, radius: ClosedRange<Double>, speed: ClosedRange<Double>, seconds: Double)
         /// 剪成两半的纸：往下掉多远、背面颜色

@@ -177,12 +177,18 @@ private struct L19RunWire: RunTransport {
         }
         let echoes = run?.echo ?? []
         let said = { (echo: RunState.Echo) in StorySaid(text: echo.text, after: echo.after.joined(separator: "\n")) }
-        return StoryRunPage(title: play.title, facts: [StoryFact(.stops, Double(play.stations.count))],
+        var page = StoryRunPage(title: play.title, facts: [StoryFact(.stops, Double(play.stations.count))],
                             firstStop: play.stations.first.map { StoryFirstStop(name: $0.name, address: $0.address) },
                             chapterImages: body.compactMap(\.pictureURL), summary: play.summary, chapters: chapters, ending: ending,
                             said: echoes.last { $0.stop != 0 }.map(said), sideSaid: echoes.last { $0.stop == 0 }.map(said),
                             isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? key,
                             card: StoryCardExtras(date: run?.card?.completedAt, chapters: chapters.map(\.name)), tools: toolsRead)
+        page.routeStops = play.stations.filter { !$0.skipped }.map { station in
+            SRRouteStop(id: station.id, name: RunPassport.place(station.name),
+                        latitude: station.place?.latitude, longitude: station.place?.longitude,
+                        isDone: station.done, hasRoll: numbers[station.id] == run?.place.afterStop && run != nil)
+        }
+        return page
     }
 
     /// `L19PlayRead` 没带服务器的段落 key，这里按第几段起名；骰子的位置就照「第几站之后第几段」找。
@@ -539,7 +545,7 @@ private struct L19StoryRunWait: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let retry {
-                L19Empty(title: L19Copy.gameFailed.text(lang), detail: L19Copy.gameFailedDetail.text(lang), actionTitle: L19Copy.reload.text(lang), action: retry)
+                L19Empty(title: L19Copy.gameFailed.text(lang), detail: "", actionTitle: L19Copy.reload.text(lang), action: retry)
                     .padding(.top, CheinSpace.rowHeight)
             } else {
                 VStack(spacing: CheinSpace.cardGap) {

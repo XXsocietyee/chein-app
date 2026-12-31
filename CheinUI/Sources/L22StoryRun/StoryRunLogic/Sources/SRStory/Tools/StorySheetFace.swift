@@ -9,7 +9,7 @@ public struct StorySheetFace: Equatable, Sendable {
     public static let grabTop = 8.0, top = 16.0, side = 22.0, bottom = 30.0
     public static let grabAlpha = 0.18
 
-    public enum Material: Equatable, Sendable {
+    public enum SheetMaterial: Equatable, Sendable {
         /// 透得出后面的玻璃，一圈彩边。`dew` 是玻璃上的水珠。
         case glass(rim: Double, dew: Dew)
         /// 撕边的纸，用这一套自己的纸；`lift` 是比页面亮多少。
@@ -26,7 +26,7 @@ public struct StorySheetFace: Equatable, Sendable {
     public var shine: RGBA?
     /// 「减弱透明」时的实底。
     public var solid: RGBA
-    public var material: Material
+    public var material: SheetMaterial
     public var shadow: Shadow
     public var grab: Grab
     /// 右上角的关闭：看得见的是 30，点得到的是 44。

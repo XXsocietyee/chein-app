@@ -83,6 +83,7 @@ enum StepText {
 
     static func payload(_ p: JSONValue) -> QZPayload? {
         switch p["t"].text ?? "" {
+        case "picks": return .picks(p["ids"].texts)
         case "pick": return .pick(index: p["index"].whole ?? -1, optionID: p["id"].text ?? "")
         case "branch": return .branch(index: p["index"].whole ?? -1, optionID: p["id"].text ?? "")
         case "order": return .order(p["ids"].texts)
@@ -105,6 +106,7 @@ enum StepText {
 
     static func payload(_ p: QZPayload) -> JSONValue {
         switch p {
+        case let .picks(ids): return .object(["t": .string("picks"), "ids": strings(ids)])
         case let .pick(index, id): return .object(["t": .string("pick"), "index": number(index), "id": .string(id)])
         case let .branch(index, id): return .object(["t": .string("branch"), "index": number(index), "id": .string(id)])
         case let .order(ids): return .object(["t": .string("order"), "ids": strings(ids)])

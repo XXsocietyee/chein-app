@@ -1,3 +1,4 @@
+import L22StoryRun
 import Foundation
 import CheinRoute
 import SRStory
@@ -117,11 +118,13 @@ public struct L19PlayStation: Sendable, Equatable {
     /// 这一站的特殊玩法里有七种题之一时，那一段配置的名字（`qa`、`hangman`、`sort`、`match`、`classify`、`branch`）。
     /// 只看站点配置，不开局。nil：没有，或主机还没给，照旧走站点页。
     public let questionKit: String?
+    /// A skipped station can be marked done, but never earns a stamp.
+    public let skipped: Bool
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
                 closed: Bool = false, closedReason: String = "", skippable: Bool = false,
-                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false, questionKit: String? = nil) {
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false, questionKit: String? = nil, skipped: Bool = false) {
         self.id = id
         self.name = name
         self.address = address
@@ -143,6 +146,7 @@ public struct L19PlayStation: Sendable, Equatable {
         self.chapterID = chapterID
         self.forkOpen = forkOpen
         self.questionKit = questionKit
+        self.skipped = skipped
     }
 
     /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base

@@ -186,3 +186,12 @@ struct SRRouteMap: Equatable, Sendable {
         return out
     }
 }
+
+extension SRRouteStop {
+    /// Same condition as play-order.js. Missing points may be interpolated only
+    /// after at least one real station can anchor the map.
+    var hasPosition: Bool {
+        guard let latitude, let longitude else { return false }
+        return latitude.isFinite && longitude.isFinite && latitude != 0 && longitude != 0
+    }
+}

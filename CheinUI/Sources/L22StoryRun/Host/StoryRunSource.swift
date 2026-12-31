@@ -79,6 +79,7 @@ public struct StoryRunPage {
     public var tools: StoryToolsRead?
     /// 整条路线的真地图，掷完骰子、章节封面以前放。点亮最多 4 秒，点一下跳过；玩家点「进入第一章」时叫给它的那个闭包。
     /// 没有真路线就是 nil，直接到封面。换地图只换这一处。
+    public var routeStops: [SRRouteStop] = []
     public var route: (@MainActor (@escaping () -> Void) -> AnyView)?
 
     public init(title: String, subtitle: String = "", kicker: String = "", facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil, greeting: CheinCopy? = nil,

@@ -5,7 +5,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { scenes, texts } from './scenes.mjs'; import { Bamboo, Dots } from './port.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), ui = path.resolve(here, '../../../..'), run = path.join(ui, 'Sources/L22StoryRun'), logic = path.join(run, 'StoryRunLogic'), arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const home = arg('--chengyin') ?? path.resolve(ui, '../../chengyin'), room = fs.mkdtempSync(path.join(os.tmpdir(), 'choice-multi-')); process.on('exit', () => fs.rmSync(room, { recursive: true, force: true }));
-execFileSync('tar', ['x', '-C', room], { input: execFileSync('git', ['-C', home, 'archive', 'origin/dice/q-next', 'chengyinhub-xcx/pages/playrun', 'chengyinhub-xcx/utils'], { maxBuffer: 1 << 30 }) });
+execFileSync('tar', ['x', '-C', room], { input: execFileSync('git', ['-C', home, 'archive', process.env.CHENGYIN_REF ?? 'origin/dice/q-next', 'chengyinhub-xcx/pages/playrun', 'chengyinhub-xcx/utils'], { maxBuffer: 1 << 30 }) });
 const need = createRequire(path.join(room, 'x.js')), P = './chengyinhub-xcx/pages/playrun/components/', { createMulti } = need(P + 'q-choice/engine/multi.js'), { Dot } = need(P + 'q-dot/engine/model.js'), { pack } = need(P + 'q-kit/pack.js'), { colors } = need(P + 'q-kit/colors.js'), L = need(P + 'q-shell/layout.js');
 let n = 0, bad = 0; const ok = (name, yes, more = '') => { n++; if (!yes) bad++; console.log((yes ? '过  ' : '错  ') + name + (more ? ' · ' + more : '')); };
 const DT = 1 / 64 /* 二进制里除得尽，两边累加不差一帧 */, r5 = v => Math.round(v * 1e5) / 1e5 + 0, wide = (s, z) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 128 ? 0.55 : 1) * z, 0);

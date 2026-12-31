@@ -17,7 +17,7 @@ function say(ok, name, rule, why = '') {
 const head = t => console.log('\n## ' + t);
 
 // ---------- 小程序的真代码 ----------
-const REF = 'origin/dice/questions-integ', home = arg('--chengyin') ?? process.env.CHENGYIN ?? path.resolve(ui, '../../chengyin'); let mini = null, room = null;
+const REF = process.env.CHENGYIN_REF ?? 'origin/dice/questions-integ', home = arg('--chengyin') ?? process.env.CHENGYIN ?? path.resolve(ui, '../../chengyin'); let mini = null, room = null;
 try {
   execFileSync('git', ['-C', home, 'rev-parse', '--verify', '-q', REF], { stdio: 'pipe' }); room = fs.mkdtempSync(path.join(os.tmpdir(), 'accept-state-'));
   const tar = execFileSync('git', ['-C', home, 'archive', REF, 'chengyinhub-xcx/pages', 'chengyinhub-xcx/utils', 'chengyinhub-xcx/behaviors', 'chengyinhub-xcx/components', 'chengyinhub-xcx/tests/playrun/m5', 'chengyinhub-xcx/tests/playrun/m5-0', 'contract/dice-run'], { maxBuffer: 1 << 30 });

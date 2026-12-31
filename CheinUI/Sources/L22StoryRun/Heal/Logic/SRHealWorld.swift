@@ -73,7 +73,13 @@ struct SRHealWorld: Sendable {
         case 3: [(94, 290), (292, 350), (128, 505)]
         case 4: [(90, 280), (292, 292), (104, 480), (282, 500)]
         case 5: [(82, 270), (306, 280), (194, 385), (84, 515), (300, 520)]
-        default: (0..<count).map { i in (i % 3 == 0 ? 78 : i % 3 == 1 ? 195 : 312, 262 + Double(i / 3) * 104 + (i % 3 == 1 ? 40 : 0)) }
+        default:
+            (0..<count).map { i -> (Double, Double) in
+                let column = i % 3
+                let x = 78.0 + Double(column) * 117
+                let y = 262.0 + Double(i / 3) * 104
+                return (x, y + (column == 1 ? 40 : 0))
+            }
         }
     }
 

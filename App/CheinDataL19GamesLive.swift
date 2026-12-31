@@ -583,7 +583,8 @@ import QuestifyCore
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
                 chapterID: node.chapterID,
-                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil
+                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil,
+                skipped: node.completionMode?.uppercased() == "SKIPPED"
             )
         }
         let mode: L19PlayMode

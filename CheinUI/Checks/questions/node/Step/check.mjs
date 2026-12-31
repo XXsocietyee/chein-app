@@ -29,7 +29,7 @@ for (const [x, want] of cases.titles) { const k = A.kitOf('hangman', { ...cases.
 say(A.kitOf('branch', cases.lone)?.question.body.step.options.length === 1, '一段只有一个选项也接');
 
 // ---------- 真的假服务器 ----------
-const home = arg('--chengyin') ?? path.resolve(ui, '../../chengyin'), REF = 'origin/dice/m2-contract-3'; let room = null, server = null;
+const home = arg('--chengyin') ?? path.resolve(ui, '../../chengyin'), REF = process.env.CHENGYIN_REF ?? 'origin/dice/m2-contract-3'; let room = null, server = null;
 try {
   room = fs.mkdtempSync(path.join(os.tmpdir(), 'step-')); execFileSync('tar', ['x', '-C', room], { input: execFileSync('git', ['-C', home, 'archive', REF, 'contract/dice-run'], { stdio: 'pipe', maxBuffer: 1 << 28 }) });
   server = createRequire(path.join(room, 'x.js'))('./contract/dice-run/mock-server.js').server; await new Promise(r => server.listen(0, '127.0.0.1', r));

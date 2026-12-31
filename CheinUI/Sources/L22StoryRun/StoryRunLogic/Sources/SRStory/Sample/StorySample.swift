@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SRCore
 
@@ -219,3 +220,4 @@ public enum StorySample {
         [perfect(pet), regret(pet), perfectWait(pet), regretWait(pet), plainEnding(pet)]
     }
 }
+#endif
