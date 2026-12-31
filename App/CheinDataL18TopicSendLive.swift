@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import CoreLocation
 import CheinRoute
 import L18Publish
@@ -135,6 +136,7 @@ extension L18PublishLive {
                 if case .ready(let envelope) = target.restore {
                     l18RecallRows(envelope.draft, topicID: topicID, session: session)
                     saved.page = Self.l18Page(envelope.draft)
+                    if saved.page != nil && !Self.l18PageSaved(envelope.draft) { saved.place = .device }
                     when = envelope.savedAt
                 }
                 found.append((when, saved))
@@ -160,6 +162,7 @@ extension L18PublishLive {
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+            wire.preserved[Self.l18PageSavedKey] = nil
             l18KeepRows(&wire, topicID: topicID, session: session)
             guard l18SaveLocal(wire, on: target) else { return .failed }
             // A pass route needs its owned club (the server refuses it at the first save); registration is not needed
@@ -189,6 +192,7 @@ extension L18PublishLive {
         Self.l18UseV2(&wire)
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        wire.preserved[Self.l18PageSavedKey] = nil
         guard l18SaveLocal(wire, on: editor) else { return .failed }
         // A pass route needs its owned club (the server refuses it at the first save), so without one the draft stays
         // on this device. Registration is not needed for a cloud draft.
@@ -966,6 +970,12 @@ extension L18PublishLive {
 
     static func l18Merge(page: L18TopicDraft, loaded: L18TopicDraft, baseline: ProjectEditDraft, fresh: ProjectEditDraft) -> ProjectEditDraft {
         var out = baseline
+        if page.storyMembers != loaded.storyMembers || page.storyCastEnabled != loaded.storyCastEnabled {
+            out.preserved["castConfig"] = fresh.preserved["castConfig"]
+        }
+        if page.chapters.flatMap(\.voices) != loaded.chapters.flatMap(\.voices) {
+            out.preserved["journeyStory"] = fresh.preserved["journeyStory"]
+        }
         if page.name != loaded.name { out.name = fresh.name }
         if page.about != loaded.about { out.description = fresh.description }
         if page.coverURL != loaded.coverURL { out.imgUrl = fresh.imgUrl }
@@ -1016,6 +1026,9 @@ extension L18PublishLive {
                 continue
             }
             let was: L18TopicChapter? = before[row.id]
+            if row.atmosphere != was?.atmosphere { chapter.preserved["atmospherePreset"] = made?.preserved["atmospherePreset"] }
+            if row.castOn != was?.castOn { chapter.preserved["castOn"] = made?.preserved["castOn"] }
+            if row.castIds != was?.castIds { chapter.preserved["castIds"] = made?.preserved["castIds"] }
             if was == nil || row.title != was?.title { chapter.name = made?.name ?? row.title }
             if was == nil || row.story != was?.story {
                 chapter.description = made?.description ?? row.story
@@ -1063,7 +1076,10 @@ extension L18PublishLive {
                     nodes.append(built)
                 }
             }
-            if was == nil || row.blocks != was?.blocks, let flow = made?.blocks {
+            if row.blocks.isEmpty, was?.blocks.isEmpty == false {
+                // Clearing the final block is an edit. The builder represents an empty flow with nil.
+                chapter.blocks = nil
+            } else if was == nil || row.blocks != was?.blocks, let flow = made?.blocks {
                 // The page's story flow, its node blocks pointing at the kept stored nodes.
                 chapter.blocks = flow.map { block in
                     var copy = block
@@ -1168,6 +1184,10 @@ extension L18PublishLive {
             if let key = map[l18ChapterRow(out.chapters[index].id)] {
                 out.chapters[index].id = String(key.dropFirst(l18ChapterRow("").count))
             }
+            for voice in out.chapters[index].voices.indices {
+                if let old = out.chapters[index].voices[voice].nodeId, let key = map["s\(old)"],
+                   let id = L18StoryEditing.station(key) { out.chapters[index].voices[voice].nodeId = id }
+            }
             for stop in out.chapters[index].stops.indices {
                 if let key = map[out.chapters[index].stops[stop].id] { out.chapters[index].stops[stop].id = key }
             }
@@ -1184,7 +1204,7 @@ extension L18PublishLive {
     }
 
     /// The page can show and send back everything in this stored route. View only when it holds:
-    /// - a story block kind the page has no block for (dream, mood, thought, voice, odd, reveal, gallery), a narrative
+    /// - a story block kind the page has no block for (mood, thought, voice, odd, reveal), a narrative
     ///   text tied to a stop, or a block naming a stop the chapter doesn't have;
     /// - a name over 30, a description over 200, a chapter title over 30 or a story over 500 characters;
     /// - a price with cents or a stock that isn't a whole number.
@@ -1227,6 +1247,12 @@ extension L18PublishLive {
             chapters.append(L18TopicChapter(title: chapter.name, story: chapter.story, stops: stops,
                                             reward: ProjectEditChapterAuthoring.rewardText(in: chapter), blocks: blocks,
                                             opening: opening, ending: ending, id: l18Key(chapter)))
+            let index = chapters.count - 1
+            if chapter.preserved["atmospherePreset"]?.text != nil {
+                chapters[index].atmosphere = ProjectChapterAtmosphere.selected(in: chapter)?.rawValue
+            }
+            if case .bool(let on)? = chapter.preserved["castOn"] { chapters[index].castOn = on }
+            chapters[index].castIds = chapter.preserved["castIds"]?.array?.compactMap(\.text)
         }
         var tickets: [L18TopicTicket] = []
         for ticket in wire.tickets {
@@ -1241,6 +1267,10 @@ extension L18PublishLive {
                                   chapters: chapters, tickets: tickets, galleryURLs: gallery)
         draft.pass = wire.tickets.isEmpty && (wire.preserved["selfPlay"] == .number(1) || wire.preserved["selfPlay"] == .bool(true))
         draft.clubID = wire.clubID
+        let look = ProjectEditCastClues.root(wire.preserved["look"])
+        draft.storyStyle = look?["style"]?.text
+        draft.storyPalette = look?["palette"]?.text
+        l18ReadStorySettings(wire, into: &draft)
         return draft
     }
 
@@ -1265,11 +1295,21 @@ extension L18PublishLive {
             }
             return L18TopicStoryBlock(kind: .branch, content: block.content, options: options)
         case .line:
-            return L18TopicStoryBlock(kind: .line, content: block.content, url: block.sourceFields?["audioUrl"]?.text ?? "",
-                                      speaker: block.sourceFields?["speaker"]?.text ?? "")
+            var line = L18TopicStoryBlock(kind: .line, content: block.content, url: block.sourceFields?["audioUrl"]?.text ?? "",
+                                          speaker: block.sourceFields?["speaker"]?.text ?? "")
+            line.replies = block.sourceFields?["replies"]?.array?.compactMap(\.text) ?? []
+            return line
+        case .gallery, .dream:
+            let album = block.kind == .dream
+            var group = L18TopicStoryBlock(kind: album ? .dream : .gallery,
+                                           content: block.sourceFields?[album ? "title" : "altText"]?.text ?? "")
+            group.layout = block.sourceFields?["layout"]?.integer
+            group.images = block.dreamImages.map { L18StoryPhoto(url: $0["url"]?.text ?? "", line: $0["line"]?.text ?? "") }
+            guard !group.images.isEmpty, group.images.count <= (album ? 6 : group.layout ?? 0) else { return nil }
+            return group
         case .divider:
             return L18TopicStoryBlock(kind: .divider)
-        case .dream, .mood, .thought, .voice, .odd, .reveal, .gallery:
+        case .mood, .thought, .voice, .odd, .reveal:
             return nil
         }
     }
@@ -1341,5 +1381,458 @@ extension L18PublishLive {
         guard let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) else { return nil }
         let text: String = bundle.localizedString(forKey: key, value: nil, table: "PublisherIdentityRegistration")
         return text == key || text.isEmpty ? nil : text
+    }
+}
+
+// Only project the fields changed by the chapter sheet. Keep unrelated cast, clue and journey data.
+extension L18PublishLive {
+    static func l18ReadStorySettings(_ wire: ProjectEditDraft, into draft: inout L18TopicDraft) {
+        if let root = ProjectEditCastClues.root(wire.preserved["castConfig"]) {
+            draft.storyCastEnabled = root["enabled"] == .bool(true)
+            draft.storyMembers = root["cast"]?.array?.compactMap { item in
+                guard let row = item.object, let id = row["id"]?.text else { return nil }
+                return L18StoryMember(id: id, name: row["name"]?.text ?? "", identity: row["identity"]?.text ?? "",
+                                      color: row["color"]?.text ?? L18StoryEditing.colors[0])
+            }
+        }
+        let story = ProjectEditCastClues.root(wire.preserved["journeyStory"])
+        let stations = draft.chapters.map { $0.stops.compactMap { L18StoryEditing.station($0.id) } }
+        let chapters = draft.chapters.map { L18StoryEditing.station($0.id) }
+        for item in story?["corridorBeats"]?.array ?? [] {
+            guard let row = item.object, let id = row["id"]?.text else { continue }
+            let index = L18StoryEditing.owner(node: row["nodeId"]?.integer, chapter: row["chapterId"]?.integer,
+                                              stations: stations, chapters: chapters)
+            guard draft.chapters.indices.contains(index) else { continue }
+            func number(_ key: String) -> Double? {
+                guard case .number(let n)? = row[key] else { return nil }
+                return NSDecimalNumber(decimal: n).doubleValue
+            }
+            var beat = L18StoryBeat(id: id)
+            beat.nodeId = row["nodeId"]?.integer
+            beat.triggerType = row["triggerType"]?.text ?? "LANDMARK"
+            beat.phase = row["phase"]?.text
+            beat.lat = number("lat")
+            beat.lng = number("lng")
+            beat.radiusM = number("radiusM") ?? (beat.triggerType == "PROGRESS" ? nil : 35)
+            beat.dwellSec = number("dwellSec")
+            beat.text = row["text"]?.text ?? ""
+            beat.castId = row["castId"]?.text ?? ""
+            beat.speaker = row["speaker"]?.text ?? ""
+            beat.audioUrl = row["audioUrl"]?.text ?? ""
+            if case .bool(let ai)? = row["aiVoice"] { beat.aiVoice = ai }
+            draft.chapters[index].voices.append(beat)
+        }
+    }
+
+    static func l18WriteStorySettings(_ draft: L18TopicDraft, into wire: inout ProjectEditDraft) -> Bool {
+        typealias JSON = ProjectEditJSON
+        func root(_ key: String) -> [String: JSON]? {
+            let value = wire.preserved[key]
+            if value == nil || value == .null || value == .string("") { return [:] }
+            return ProjectEditCastClues.root(value)
+        }
+        if let members = draft.storyMembers {
+            guard var config = root("castConfig"), members.count <= L18StoryEditing.maxCast else { return false }
+            let old = config["cast"]?.array?.compactMap(\.object) ?? []
+            config["enabled"] = .bool(draft.storyCastEnabled == true)
+            if config["playerName"] == nil { config["playerName"] = .bool(true) }
+            if config["playerIdentity"] == nil { config["playerIdentity"] = .bool(false) }
+            if config["identities"] == nil { config["identities"] = .array([]) }
+            config["cast"] = .array(members.map { member in
+                var row = old.first { $0["id"]?.text == member.id } ?? [
+                    "id": .string(member.id), "voice": .object(["mode": .string("none")]), "clues": .array([]),
+                    "avatarUrl": .string(""), "gender": .string(""), "endingLines": .object([:])
+                ]
+                row["name"] = .string(member.name)
+                row["identity"] = .string(member.identity)
+                row["color"] = .string(member.color)
+                return .object(row)
+            })
+            wire.preserved["castConfig"] = .object(config)
+        }
+        guard wire.product == .city else { return true }
+        let beats = draft.chapters.flatMap(\.voices)
+        guard var journey = root("journeyStory") else { return beats.isEmpty }
+        let previous = journey["corridorBeats"]?.array ?? []
+        if beats.isEmpty && previous.isEmpty { return true }
+        guard beats.count <= L18StoryEditing.maxVoices, beats.allSatisfy({ $0.issues.isEmpty }),
+              previous.allSatisfy({ $0.object?["id"]?.text != nil }), Set(beats.map(\.id)).count == beats.count else { return false }
+        var rows = [JSON]()
+        for beat in beats {
+            var row = previous.first { $0.object?["id"]?.text == beat.id }?.object ?? [:]
+            for key in ["nodeId", "phase", "lat", "lng", "radiusM", "dwellSec", "castId", "speaker", "audioUrl", "aiVoice"] {
+                row[key] = nil
+            }
+            row["id"] = .string(beat.id)
+            row["text"] = .string(beat.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            row["triggerType"] = .string(beat.triggerType)
+            if let node = beat.nodeId { row["nodeId"] = .number(Decimal(node)) }
+            if let phase = beat.phase { row["phase"] = .string(phase) }
+            if let lat = beat.lat, let lng = beat.lng { row["lat"] = .number(Decimal(lat)); row["lng"] = .number(Decimal(lng)) }
+            if let radius = beat.radiusM { row["radiusM"] = .number(Decimal(radius)) }
+            if let dwell = beat.dwellSec, dwell > 0 { row["dwellSec"] = .number(Decimal(dwell)) }
+            if !beat.castId.isEmpty { row["castId"] = .string(beat.castId) }
+            if !beat.speaker.isEmpty, !beat.castId.hasPrefix("c_") { row["speaker"] = .string(beat.speaker) }
+            if !beat.audioUrl.isEmpty {
+                row["audioUrl"] = .string(beat.audioUrl)
+                if let ai = beat.aiVoice { row["aiVoice"] = .bool(ai) }
+            }
+            rows.append(.object(row))
+        }
+        journey["corridorBeats"] = rows.isEmpty ? nil : .array(rows)
+        journey["schemaVersion"] = .number(1)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(journey), data.count <= 32 * 1024 else { return false }
+        wire.preserved["journeyStory"] = .string(journey.count == 1 ? "" : String(decoding: data, as: UTF8.self))
+        return true
+    }
+}
+
+// Render the current draft with the same chapter surfaces as ChapterStoryView.
+// This host has no play service, answer state, navigation or completion writer.
+extension L18PublishLive: L18StoryPreviewProviding {
+    private func storyPrompt(_ id: Int) async -> L18StoryPrompt? {
+        guard let account = l18AccountKey, let session = l18Session, session.isSignedIn, id > 0, let client = session.playerCapabilityClient(),
+              let detail = try? await TemplateAdoptionService(client: client).authorDetail(templateID: id, myScope: "my"),
+              let bytes = try? JSONEncoder().encode(detail),
+              let fields = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: bytes),
+              account == l18AccountKey, !Task.isCancelled else { return nil }
+        return L18StoryPrompt(id: id, fields: fields)
+    }
+
+    func storyTemplateRequiresPlace(_ id: Int) async -> Bool? {
+        await storyPrompt(id)?.requiresPlace
+    }
+
+    func storyStation(_ key: String, topicID: Int?) -> Int? {
+        guard let session = l18Session, let topicID else { return L18StoryEditing.station(key) }
+        return L18StoryEditing.station(l18Rows(topicID: topicID, session: session)[key] ?? key)
+    }
+
+    func storyPreview(_ chapter: L18TopicChapter, members: [L18StoryMember], number: Int,
+                      total: Int, style: String, palette: String) -> AnyView {
+        let owner = l18AccountKey
+        return AnyView(L18ChapterReader(chapter: chapter, members: members, number: number, total: total,
+                                 prompt: { [weak self] id in
+                                     guard let self, let owner, owner == self.l18AccountKey else { return nil }
+                                     return await self.storyPrompt(id)
+                                 }, look: CYThemeLook(style: style, palette: palette),
+                                 mediaScope: l18Session?.platformConsumers.scope ?? UUID(),
+                                 makeAudio: l18Session?.platformConsumers.audioFactory))
+    }
+}
+
+@MainActor private struct L18ChapterReader: View {
+    let chapter: L18TopicChapter
+    let members: [L18StoryMember]
+    let number: Int
+    let total: Int
+    let prompt: @MainActor (Int) async -> L18StoryPrompt?
+    let look: CYThemeLook?
+    let mediaScope: UUID
+    let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var selected: String?
+    @State private var request = 0
+    @State private var through = -1
+    @State private var finishedAt: Int?
+    @State private var game: Game?
+    private struct Game: Identifiable {
+        let id: Int
+        let template: Int
+        let title: String
+    }
+
+    private func voices(_ block: L18TopicStoryBlock, index: Int) -> [L18StoryBeat] {
+        guard block.kind == .node, let station = L18StoryEditing.station(block.stopID) else { return [] }
+        return chapter.voices.filter { $0.nodeId == station && ($0.phase != "after" || through >= index) }
+    }
+
+    private var visible: [L18TopicStoryBlock] {
+        let count = L18StoryEditing.visibleCount(chapter.blocks.map(\.kind.rawValue), through: through)
+        return Array(chapter.blocks.prefix(finishedAt.map { $0 + 1 } ?? count))
+    }
+
+    var body: some View {
+        let blocks = visible
+        let loose = chapter.voices.filter { $0.nodeId == nil }
+        let narration = loose + blocks.enumerated().flatMap { voices($0.element, index: $0.offset) }
+        let paths = blocks.filter { $0.kind == .audio || $0.kind == .line }.map(\.url) + narration.map(\.audioUrl)
+        let clips = paths.filter { !$0.isEmpty }
+        return ZStack {
+            CYGameplayLookGround(look: look)
+            CYStoryAtmosphereBackground(look: look, scene: .city, reduceMotion: reduceMotion).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                    NR2ChapterOpener(number: number, total: total, title: chapter.title, opening: nil)
+                    ForEach(loose) { voice($0) }
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                        row(block, index: index)
+                    }
+                    if finishedAt != nil || blocks.count == chapter.blocks.count && !chapter.blocks.indices.contains(where: {
+                        $0 > through && [.node, .branch].contains(chapter.blocks[$0].kind)
+                    }) {
+                        NR2ChapterFooter(closing: nil, done: blocks.filter { $0.kind == .node }.count, total: chapter.stops.count, nextTitle: nil,
+                                         number: number, title: chapter.title, reward: chapter.reward.isEmpty ? nil : chapter.reward,
+                                         onContinue: { dismiss() })
+                    }
+                }
+                .padding(CYSpacing.lg)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if !clips.isEmpty {
+                    NR2MiniAudioPlayer(title: chapter.title, urls: clips, selected: selected, scope: mediaScope,
+                                       makeAudio: makeAudio, select: { selected = $0 }, playRequest: request)
+                }
+            }
+        }
+        .cyThemeLook(look)
+        .fullScreenCover(item: $game) { current in
+            L18StoryGame(title: current.title, template: current.template, load: prompt,
+                         mediaScope: mediaScope, makeAudio: makeAudio, close: { game = nil }) {
+                through = current.id
+                game = nil
+            }
+            .cyThemeLook(look)
+        }
+    }
+
+    @ViewBuilder private func voice(_ beat: L18StoryBeat) -> some View {
+        let speaker = members.first { $0.id == beat.castId }?.name ?? beat.speaker
+        NR2VoiceText(speaker: speaker, text: beat.text, color: NR2VoiceText.color(for: speaker))
+        if !beat.audioUrl.isEmpty { audio(beat.audioUrl) }
+    }
+
+    @ViewBuilder private func row(_ block: L18TopicStoryBlock, index: Int) -> some View {
+        switch block.kind {
+        case .text:
+            NR2NarrationText(text: block.content, storyFont: look?.storyFont)
+        case .line:
+            let name = members.first { $0.id == block.speaker }?.name
+            NR2RoleLineRow(name: name ?? (block.speaker == "player" ? String(localized: "玩家") : nil),
+                           text: block.content, member: nil, storyFont: look?.storyFont)
+            if !block.url.isEmpty { audio(block.url) }
+            ForEach(block.replies.indices, id: \.self) { i in Text(block.replies[i]).cyStoryCard() }
+        case .divider:
+            CYStoryGlowDivider()
+        case .node:
+            if let stop = chapter.stops.first(where: { $0.id == block.stopID }) {
+                let beats = voices(block, index: index)
+                ForEach(beats.filter { $0.phase == "enroute" || $0.phase == "approach" }) { voice($0) }
+                if block.locationRequired != false {
+                    PlayHUDNextStopCard(stop: PlayHUDNextStop(name: stop.name, distanceText: nil, arrowDegrees: nil,
+                                                             elapsedText: nil, clues: nil))
+                }
+                if !stop.about.isEmpty { NR2NarrationText(text: stop.about, storyFont: look?.storyFont) }
+                ForEach(beats.filter { $0.phase != "enroute" && $0.phase != "approach" && $0.phase != "after" }) { voice($0) }
+                if index > through {
+                    if let template = stop.templateID, template > 0 {
+                        Button { game = Game(id: index, template: template, title: stop.name) } label: {
+                            Label(stop.name, systemImage: "play.circle")
+                        }.frame(minHeight: 44)
+                    } else { Button("继续") { through = index }.frame(minHeight: 44) }
+                }
+                ForEach(beats.filter { $0.phase == "after" }) { voice($0) }
+            }
+        case .branch:
+            NR2NarrationText(text: block.content, storyFont: look?.storyFont)
+            ForEach(block.options.indices, id: \.self) { i in
+                Button {
+                    through = index
+                    // Only the current chapter is in this preview. Never reveal its skipped tail.
+                    if block.options[i].to != "continue" { finishedAt = index }
+                } label: { ChoiceBranchRow(label: block.options[i].text) }
+                .disabled(index <= through)
+            }
+        case .audio:
+            audio(block.url)
+        case .image:
+            photo(block.url)
+        case .dream:
+            if !block.content.isEmpty { Text(block.content).font(.headline) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CYSpacing.md) {
+                    ForEach(block.images.indices, id: \.self) { i in
+                        VStack(alignment: .leading) {
+                            photo(block.images[i].url).frame(width: 200, height: 150)
+                            if !block.images[i].line.isEmpty { Text(block.images[i].line).font(.footnote).cyStoryMute() }
+                        }.frame(width: 200, alignment: .leading)
+                    }
+                }
+            }
+        case .gallery:
+            if !block.content.isEmpty { NR2NarrationText(text: block.content, storyFont: look?.storyFont) }
+            let columns = block.layout == 4 ? 2 : min(3, max(1, block.layout ?? 1))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns)) {
+                ForEach(block.images.indices, id: \.self) { i in
+                    VStack {
+                        photo(block.images[i].url)
+                        if !block.images[i].line.isEmpty { Text(block.images[i].line).cyStoryMute() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func photo(_ path: String) -> some View {
+        CYAsyncImage(url: QuestifyCardArtwork.safeURL(path)) { phase in
+            if let image = phase.image { image.resizable().scaledToFit() }
+            else { Image(systemName: "photo") }
+        }
+    }
+
+    private func audio(_ url: String) -> some View {
+        Button { selected = url; request += 1 } label: {
+            Label("chapterStory.playAudio", systemImage: "play.circle")
+        }.disabled(url.isEmpty)
+    }
+}
+
+/// A value projection of author-myinfo. Only display fields leave the author provider.
+struct L18StoryPrompt {
+    let title: String
+    let method: TemplateAuthoringMethod
+    let question: String
+    let image: String
+    let audio: String
+    let options: [String]
+    let typeIn: Bool
+    let chance: PlayKitScreenKind?
+    private let display: [String: PlayWireValue]
+
+    var requiresPlace: Bool { method == .scan || method == .gps }
+
+    init?(id: Int, fields: [String: TemplateAuthoringJSON]) {
+        guard id > 0, fields["id"]?.integer == id, let advanced = fields["advancedConfigJson"],
+              let code = fields["validationMethod"]?.integer, let method = TemplateAuthoringMethod(rawValue: code) else { return nil }
+        let config: [String: TemplateAuthoringJSON]
+        if let raw = advanced.string, !raw.isEmpty {
+            guard let value = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: Data(raw.utf8)) else { return nil }
+            config = value
+        } else { config = advanced.object ?? [:] }
+        self.method = method
+        title = fields["title"]?.string ?? ""
+        let qa = config["qa"]?.object ?? [:]
+        if qa["enabled"]?.bool == true {
+            question = [qa["title"]?.string, qa["lead"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+            image = qa["imageUrl"]?.string ?? ""
+            audio = qa["audioUrl"]?.string ?? ""
+            options = qa["mode"]?.string == "PICK" ? (qa["options"]?.array ?? []).compactMap { $0.object?["label"]?.string } : []
+            typeIn = !["PICK", "SHOT"].contains(qa["mode"]?.string ?? "TYPE")
+        } else {
+            question = fields["questionName"]?.string ?? fields["question"]?.string ?? ""
+            image = fields["questionImg"]?.string ?? ""
+            audio = fields["questionAudio"]?.string ?? ""
+            options = ["A", "B", "C", "D"].compactMap {
+                fields["options"]?.object?[$0]?.string ?? fields["question" + $0]?.string
+            }.filter { !$0.isEmpty }
+            typeIn = method == .text
+        }
+        if let coin = config["coinFlip"]?.object, coin["enabled"]?.bool == true {
+            chance = .coinFlip
+            var row: [String: PlayWireValue] = ["kicker": .string(coin["kicker"]?.string ?? "")]
+            for face in ["heads", "tails"] {
+                row[face] = .object(["label": .string(coin[face]?.object?["label"]?.string ?? ""),
+                                     "action": .string(coin[face]?.object?["action"]?.string ?? "")])
+            }
+            display = row
+        } else if let dice = config["diceRoll"]?.object, dice["enabled"]?.bool == true {
+            chance = .diceRoll
+            display = [
+                "kicker": .string(dice["kicker"]?.string ?? ""), "mode": .string(dice["mode"]?.string ?? "d6"),
+                "dc": .integer(Int64(dice["dc"]?.integer ?? 10)), "modifier": .integer(Int64(dice["modifier"]?.integer ?? 0)),
+                "rollMode": .string(dice["rollMode"]?.string ?? "normal"), "diceCount": .integer(dice["diceCount"]?.integer == 2 ? 2 : 1),
+                "faces": .array((dice["faces"]?.array ?? []).prefix(6).map { .string($0.string ?? "") })
+            ]
+        } else { chance = nil; display = [:] }
+    }
+
+    func segment(confirmed: Bool) -> PlayWireValue {
+        var row = display
+        if confirmed && chance == .coinFlip { row["side"] = .string("HEADS") }
+        if confirmed && chance == .diceRoll {
+            if row["mode"]?.text == "d20" {
+                guard let roll = L18StoryEditing.previewRoll(mode: row["rollMode"]?.text ?? "normal",
+                                                            modifier: row["modifier"]?.integer ?? 0, dc: row["dc"]?.integer ?? 10,
+                                                            confirmed: confirmed) else { return .object(row) }
+                row["pips"] = .array(roll.values.map { .integer(Int64($0)) })
+                row["kept"] = .integer(Int64(roll.kept))
+                row["total"] = .integer(Int64(roll.total))
+                row["success"] = .bool(roll.success)
+            } else {
+                let two = row["diceCount"]?.integer == 2
+                row["pips"] = .array(two ? [.integer(5), .integer(4)] : [.integer(5)])
+                row["sum"] = .integer(two ? 9 : 5)
+            }
+            row["rolled"] = .bool(true)
+        }
+        return .object(row)
+    }
+}
+
+@MainActor private struct L18StoryGame: View {
+    let title: String
+    let template: Int
+    let load: @MainActor (Int) async -> L18StoryPrompt?
+    let mediaScope: UUID
+    let makeAudio: (@MainActor () -> PlatformAudioPlayback)?
+    let close: () -> Void
+    let advance: () -> Void
+    @State private var prompt: L18StoryPrompt?
+    @State private var failed = false
+    @State private var selected: Int?
+    @State private var entry = ""
+    @State private var confirmed = false
+
+    var body: some View {
+        NativeGameShell(title: Text(verbatim: prompt?.title ?? title), wrapsInNavigationStack: true, close: close,
+                        submit: action, identifier: "story.preview.game", resultPresented: .constant(false)) {
+            if let prompt {
+                if let kind = prompt.chance {
+                    let segment = prompt.segment(confirmed: confirmed)
+                    let context = GamesBKitContext(kind: kind, segment: segment, projection: .init(kind: kind, segment: segment),
+                                                  enabled: false, busy: false, approvedHosts: [], selection: .constant([]),
+                                                  text: .constant(""), markDirty: {}, prepare: { _, _, _ in })
+                    if kind == .coinFlip { ChanceCoinFlipKit(context: context) }
+                    else { ChanceDiceRollKit(context: context) }
+                } else {
+                    Section {
+                        if !prompt.image.isEmpty {
+                            CYAsyncImage(url: QuestifyCardArtwork.safeURL(prompt.image)) { phase in
+                                if let image = phase.image { image.resizable().scaledToFit() }
+                            }
+                        }
+                        if !prompt.audio.isEmpty { PlatformAudioHost(rawURL: prompt.audio, scope: mediaScope, makeModel: makeAudio) }
+                        if !prompt.question.isEmpty { Text(verbatim: prompt.question) }
+                        ForEach(prompt.options.indices, id: \.self) { i in
+                            CYChoiceRow(label: prompt.options[i], selected: selected == i, enabled: !confirmed) { selected = i }
+                        }
+                        if prompt.typeIn && prompt.options.isEmpty {
+                            TextField("输入答案", text: $entry).disabled(confirmed)
+                        }
+                    }
+                }
+            } else if failed {
+                Button("重新加载") { Task { await fetch() } }
+            } else { ProgressView() }
+        } outcome: { EmptyView() }
+        .task(id: template) { await fetch() }
+    }
+
+    private func fetch() async {
+        failed = false
+        prompt = await load(template)
+        failed = prompt == nil
+    }
+
+    private var action: NativeGameSubmit? {
+        guard let prompt else { return failed ? NativeGameSubmit(title: Text("继续"), enabled: true, identifier: "story.preview.next", action: advance) : nil }
+        let ready = prompt.chance != nil || (prompt.options.isEmpty ? !prompt.typeIn || !entry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : selected != nil)
+        let next = confirmed || (prompt.chance == nil && prompt.options.isEmpty && !prompt.typeIn)
+        return NativeGameSubmit(title: next ? Text("继续") : Text("确认"), enabled: ready, identifier: "story.preview.confirm") {
+            if next { advance() } else { confirmed = true }
+        }
     }
 }
