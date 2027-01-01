@@ -29,7 +29,10 @@ struct QZEditor: View {
             switch q.body {
             case let .choice(items):
                 if let table = q.table { evidence(table) }
-                else {
+                else if skin.look.choiceStyle == .dot, size <= .large,
+                        items.allSatisfy({ $0.text.count <= 8 && !$0.text.contains("\n") }) {
+                    discRows(items)
+                } else {
                     VStack(spacing: skin.look.choiceStyle == .dot ? 14 : 3) {
                         ForEach(items) { item in option(item) }
                     }
@@ -87,6 +90,51 @@ struct QZEditor: View {
         if errorID == id {
             Image(systemName: "xmark.circle.fill").foregroundStyle(Color(skin.textWrong)).accessibilityLabel("答错了")
         }
+    }
+
+    // The discs edit exactly the same A2 draft as the expanded text layout.
+    private func discRows(_ items: [QZItem]) -> some View {
+        VStack(spacing: 12) {
+            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { first in
+                HStack(spacing: 14) {
+                    ForEach(items[first..<min(first + 2, items.count)]) { item in
+                        disc(item)
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func disc(_ item: QZItem) -> some View {
+        let selected = board.selection.contains(item.id)
+        let lamp = QZChoiceDotPage.lamp(skin.look)
+        let steel = skin.look == .survival
+        let fill = Color(selected ? lamp.ground : steel ? paint.surface : paint.ink)
+        let ink = Color(selected ? lamp.ink : steel ? paint.ink : paint.surface)
+        return Button { model.edit { $0.select(item.id, multi: q.isMulti) } } label: {
+            Circle().fill(fill)
+                .overlay {
+                    if steel {
+                        VStack(spacing: 0) {
+                            ForEach(0..<9, id: \.self) { _ in
+                                LinearGradient(colors: [.white.opacity(0.16), .clear, .black.opacity(0.1)],
+                                               startPoint: .top, endPoint: .bottom)
+                            }
+                        }.clipShape(Circle())
+                    }
+                    VStack(spacing: 3) {
+                        Text(verbatim: item.text).font(optionFont).multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.74)
+                        if selected { Image(systemName: "checkmark").font(.headline).accessibilityHidden(true) }
+                    }.foregroundStyle(ink).padding(17)
+                }
+                .overlay(alignment: .topTrailing) { marker(item.id) }
+                .shadow(color: fill.opacity(steel ? 0 : 0.23), radius: 8)
+                .aspectRatio(1, contentMode: .fit).frame(maxWidth: 148)
+                .contentShape(Circle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .id("qz.item." + item.id)
     }
 
     private func option(_ item: QZItem) -> some View {

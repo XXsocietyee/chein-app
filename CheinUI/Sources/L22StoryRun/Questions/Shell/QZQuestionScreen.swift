@@ -125,7 +125,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if !q.title.isEmpty {
-                            Text(verbatim: q.title).font(font(23, .semibold)).accessibilityAddTraits(.isHeader)
+                            Text(verbatim: q.title).font(q.body.kind == .choice && look.choiceStyle == .dot ? .largeTitle.bold() : font(23, .semibold)).accessibilityAddTraits(.isHeader)
                         }
                         if !q.lead.isEmpty { Text(verbatim: q.lead) }
                         if case let .story(step) = q.body, !shell.phase.isOver {
