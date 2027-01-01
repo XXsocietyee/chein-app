@@ -30,18 +30,56 @@ final class StoryRunCaptureTests: XCTestCase {
                 window.makeKeyAndVisible()
                 controller.view.layoutIfNeeded()
                 try await Task.sleep(for: .seconds(id == "passport" ? 12 : 4))
-                let bounds = window.bounds
-                XCTAssertGreaterThan(bounds.width, 0)
-                let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
-                    XCTAssertTrue(window.drawHierarchy(in: bounds, afterScreenUpdates: true))
-                }
-                let attachment = XCTAttachment(image: image)
-                attachment.name = "A0-\(look.rawValue)-\(id)"
+                let name = "A0-\(look.rawValue)-\(id)"
+                let image = try capture(controller.view, name: name)
+                XCTAssertTrue(hasContent(image), "Empty capture: \(name)")
+                let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
+                attachment.name = name
                 attachment.lifetime = .keepAlways
                 add(attachment)
                 window.rootViewController = nil
             }
         }
+    }
+
+    @MainActor
+    private func capture(_ view: UIView, name: String) throws -> UIImage {
+        view.layoutIfNeeded()
+        let bounds = view.bounds
+        XCTAssertGreaterThan(bounds.width, 0, name)
+        XCTAssertGreaterThan(bounds.height, 0, name)
+        guard !bounds.isEmpty else { throw CaptureError.emptyBounds }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = max(1, min(2, view.traitCollection.displayScale))
+        format.preferredRange = .standard
+        let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
+        // A standalone SwiftPM test can have a window without a render server scene.
+        // Use the settled hierarchy when available, otherwise draw the same live layers locally.
+        if view.window?.windowScene?.activationState == .foregroundActive {
+            var complete = false
+            let image = renderer.image { _ in
+                complete = view.drawHierarchy(in: bounds, afterScreenUpdates: false)
+            }
+            if complete && hasContent(image) { return image }
+        }
+        return renderer.image { context in view.layer.render(in: context.cgContext) }
+    }
+
+    private enum CaptureError: Error { case emptyBounds }
+
+    // Check the interior so a border around an empty window cannot pass the assertion.
+    private func hasContent(_ image: UIImage) -> Bool {
+        guard let cg = image.cgImage,
+              let sample = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+                .insetBy(dx: CGFloat(cg.width) * 0.05, dy: CGFloat(cg.height) * 0.05)),
+              let context = CGContext(data: nil, width: 96, height: 192, bitsPerComponent: 8,
+                                      bytesPerRow: 96, space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let data = context.data else { return false }
+        context.draw(sample, in: CGRect(x: 0, y: 0, width: 96, height: 192))
+        let pixels = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 96 * 192)
+        return CaptureContrast.hasDetail(pixels)
     }
 
     @MainActor
