@@ -14,7 +14,7 @@ struct QZEditor: View {
 
     private var q: QZQuestion { model.shell.question }
     private var board: QZArrangement { model.board }
-    private var dot: Bool { skin.look.choiceStyle == .dot }
+    private var paint: QZBoardPaint { QZBoardPaint(skin) }
     private var radius: CGFloat {
         switch skin.look {
         case .paper: 8
@@ -29,7 +29,11 @@ struct QZEditor: View {
             switch q.body {
             case let .choice(items):
                 if let table = q.table { evidence(table) }
-                else { ForEach(items) { item in option(item) } }
+                else {
+                    VStack(spacing: skin.look.choiceStyle == .dot ? 14 : 3) {
+                        ForEach(items) { item in option(item) }
+                    }
+                }
             case let .image(items):
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: size.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in picture(item, i) }
@@ -47,11 +51,36 @@ struct QZEditor: View {
         }.buttonStyle(.plain)
     }
 
-    private func surface(_ id: String, selected: Bool = false) -> some View {
+    @ViewBuilder private func surface(_ id: String, selected: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let border = errorID == id ? skin.textWrong : selected ? skin.ink : skin.line
-        return shape.fill(Color(selected ? skin.control : skin.card))
-            .overlay(shape.strokeBorder(Color(border), lineWidth: errorID == id || selected ? 2 : 1))
+        let light = Color(errorID == id ? skin.textWrong : paint.mark)
+        let fill = Color(selected ? skin.control : skin.card)
+        ZStack {
+            switch skin.look {
+            case .paper:
+                Color(selected ? skin.control : paint.surface)
+                HStack {
+                    Rectangle().frame(width: 2)
+                    Spacer()
+                    Rectangle().frame(width: 2)
+                }.padding(.horizontal, 6).foregroundStyle(light.opacity(selected ? 1 : 0.36))
+            case .cyber:
+                Color(paint.surface)
+                Rectangle().fill(selected ? light : Color(paint.wire).opacity(0.48))
+                    .frame(height: 2).shadow(color: light, radius: selected ? 6 : 2)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            case .stardust:
+                fill.opacity(0.84)
+                LinearGradient(colors: [Color(skin.ink).opacity(0.10), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)
+            case .survival:
+                LinearGradient(colors: [Color(skin.ink).opacity(0.13), .clear, Color(skin.ground).opacity(0.22)],
+                               startPoint: .top, endPoint: .bottom).background(fill)
+                Rectangle().fill(light).frame(width: 4).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if selected || errorID == id { light.opacity(0.13) }
+        }
+        .clipShape(shape)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private func marker(_ id: String) -> some View {
@@ -62,25 +91,71 @@ struct QZEditor: View {
 
     private func option(_ item: QZItem) -> some View {
         let selected = board.selection.contains(item.id)
-        let shape = q.isMulti ? "square" : "circle"
+        let dot = skin.look.choiceStyle == .dot
+        let neon = skin.look == .cyber
+        let glow = Color(paint.mark)
         return Button { model.edit { $0.select(item.id, multi: q.isMulti) } } label: {
             HStack(spacing: 12) {
-                if dot || q.isMulti {
-                    Image(systemName: selected ? "checkmark." + shape + ".fill" : shape).accessibilityHidden(true)
-                } else {
-                    Capsule().fill(Color(selected ? skin.accent : skin.line)).frame(width: 5, height: 30)
-                    if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                }
-                Text(verbatim: item.text).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: item.text)
+                    .font(optionFont)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color(paint.ink))
+                    .shadow(color: neon ? glow : .clear, radius: 2)
+                    .shadow(color: neon ? glow.opacity(0.76) : .clear, radius: 8)
                 Spacer(minLength: 0)
                 marker(item.id)
+                if dot {
+                    stop(selected)
+                } else if selected {
+                    Image(systemName: "checkmark").font(.headline).foregroundStyle(Color(paint.ink))
+                }
             }
-            .padding(14).frame(minHeight: 52)
-            .background(surface(item.id, selected: selected))
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .frame(minHeight: 62)
+            .background {
+                if dot {
+                    let shape = RoundedRectangle(cornerRadius: radius)
+                    if skin.look == .survival {
+                        LinearGradient(colors: [Color(paint.surface), Color(paint.surface.mixed(paint.ink, 0.09)), Color(paint.surface)],
+                                       startPoint: .top, endPoint: .bottom).clipShape(shape)
+                    } else if selected {
+                        shape.fill(Color(paint.ink).opacity(0.12))
+                    }
+                } else {
+                    surface(item.id, selected: selected)
+                }
+            }
             .contentShape(Rectangle())
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .id("qz.item." + item.id)
+    }
+
+    private var optionFont: Font {
+        switch skin.look {
+        case .paper: SkinFont.title(24, relativeTo: .title2)
+        case .survival: .title3.bold().width(.condensed)
+        case .cyber, .stardust: .title3.weight(.semibold)
+        }
+    }
+
+    private func stop(_ selected: Bool) -> some View {
+        let lamp = QZChoiceDotPage.lamp(skin.look)
+        return ZStack {
+            if skin.look == .survival {
+                VStack(spacing: 1) {
+                    ForEach(0..<9, id: \.self) { _ in Rectangle() }
+                }.clipShape(Circle())
+            } else {
+                Circle().shadow(color: Color(paint.mark).opacity(0.42), radius: 7)
+            }
+            if selected {
+                Image(systemName: "checkmark").font(.headline).foregroundStyle(Color(lamp.ink))
+            }
+        }
+        .foregroundStyle(Color(selected ? lamp.ground : paint.mark))
+        .frame(width: 32, height: 32)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private func evidence(_ table: QZTable) -> some View {

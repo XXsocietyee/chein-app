@@ -266,13 +266,14 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var bottom: some View {
         let label = retry ? "重试" : shell.phase.isOver ? "继续" : "确认"
         let enabled = retry || (shell.phase.isOver ? shell.canContinue : model.canConfirm)
+        let colors = QZBoardPaint.confirm(skin, active: enabled || sending)
         return Button {
             if retry { model.resend() }
             else if shell.phase.isOver { model.proceed() }
             else { model.confirm() }
         } label: {
             HStack {
-                if sending { ProgressView().tint(Color(skin.proceed.ink)) }
+                if sending { ProgressView().tint(Color(colors.ink)) }
                 Text(label).font(.headline)
                 if shell.cooling(model.now) > 0 {
                     Text("\(Int(shell.cooling(model.now).rounded(.up)))").monospacedDigit()
@@ -280,12 +281,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             }
             .frame(maxWidth: .infinity, minHeight: 52)
             .padding(.vertical, 4)
-            .foregroundStyle(Color(skin.proceed.ink))
-            .background(Color(skin.proceed.fill), in: Capsule())
+            .foregroundStyle(Color(colors.ink))
+            .background(Color(colors.fill), in: Capsule())
         }
-        .buttonStyle(.plain).disabled(!enabled || sending || returning)
-        .opacity(enabled || sending ? 1 : 0.55)
+        .buttonStyle(QZConfirmStyle())
+        .disabled(!enabled || sending || returning)
         .accessibilityIdentifier("play.question.confirm")
         .animation(reduced ? nil : .easeOut(duration: 0.16), value: enabled)
+    }
+}
+
+private struct QZConfirmStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.86 : 1)
     }
 }
