@@ -1,0 +1,8 @@
+import Foundation
+import SRCore
+import SwiftUI // 抓：纯逻辑引了别的
+@testable import SRSamples // 抓：纯逻辑引了别的
+public struct Bad {
+    var correctIndex = 0 // 抓：本地判对错
+    static let mark = RGBA(0x24680c) // 抓：写死颜色
+}

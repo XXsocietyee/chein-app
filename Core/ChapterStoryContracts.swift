@@ -376,7 +376,7 @@ public enum ChapterStoryProjection {
     public static func segments(chapter: ChapterStoryDocument, snapshot: PlaySnapshot,
                                 variables: [String: PlayWireValue], thoughts: [PlayWireValue] = [],
                                 storyVoices: [String: PlayWireValue] = [:], activeInlineNodeID: Int? = nil,
-                                cast: CastStoryContext? = nil) -> [ChapterStorySegment] {
+                                cast: CastStoryContext? = nil, includeCompletedStops: Bool = false, includePickupMarkers: Bool = false) -> [ChapterStorySegment] {
         var result: [ChapterStorySegment] = []
         var mood: String?
         var odd = 0
@@ -444,7 +444,7 @@ public enum ChapterStoryProjection {
                     voices(nodeID, prefix: id)
                     truncated = true; break flow
                 }
-                if activeInlineNodeID == nodeID { append(.game(nodeID: nodeID), id: id + ".game") }
+                if includeCompletedStops || activeInlineNodeID == nodeID { append(.game(nodeID: nodeID), id: id + ".game") }
                 voices(nodeID, prefix: id)
                 paragraphs(node.storyText, prefix: id + ".note")
             case "text":
@@ -497,6 +497,9 @@ public enum ChapterStoryProjection {
                     guard let url = ParticipationRecord.text(image["url"]) else { continue }
                     append(.image(url), id: "\(id).\(offset)", alt: altText(image) ?? (offset == 0 ? altText(block) : nil))
                 }
+            case "storyPickup" where includePickupMarkers:
+                // An invisible anchor in the authorized prefix, consumed by PlayLiveChapters.
+                append(.divider, id: id)
             case "divider": append(.divider, id: id)
             case "cap": break
             case "voice":

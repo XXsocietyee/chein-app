@@ -1,0 +1,355 @@
+{
+ "image": "choice/stardust-open.jpg",
+ "size": [
+  780,
+  1688
+ ],
+ "jpegQuality": 95,
+ "fonts": {
+  "PingFang SC": "Noto Sans CJK SC",
+  "Songti SC": "Noto Serif CJK SC",
+  "STSong": "Noto Serif CJK SC",
+  "Helvetica Neue": "Liberation Sans",
+  "Helvetica": "Liberation Sans",
+  "Georgia": "Liberation Serif",
+  "Times New Roman": "Liberation Serif",
+  "sans-serif": "Noto Sans CJK SC",
+  "serif": "Noto Serif CJK SC"
+ },
+ "kind": "choice-dot",
+ "theme": "stardust",
+ "palette": "default",
+ "moment": "open",
+ "question": {
+  "id": "99000017",
+  "title": "哪一样，只有她认得？",
+  "data": {
+   "k": "choice-dot",
+   "q": "哪一样，只有她认得？",
+   "o": [
+    [
+     "带子里的那句话",
+     1,
+     ""
+    ],
+    [
+     "阿蓬的尾巴",
+     0,
+     ""
+    ],
+    [
+     "窗边的灯",
+     0,
+     ""
+    ],
+    [
+     "登记簿",
+     0,
+     ""
+    ]
+   ],
+   "ok": "「喂，听得见吗？」\n十一年前她自己的声音，从窗口飘了出去。",
+   "no": "这个谁都认得。",
+   "h": [
+    "她只录过一遍。",
+    "是听的，不是看的。"
+   ],
+   "n": "隔着一条河"
+  }
+ },
+ "clock": {
+  "t": 0.545,
+  "step": 0.017,
+  "zero": "t=0 是这道题能动的那一帧，进场动画不算"
+ },
+ "pointers": [],
+ "verdict": null,
+ "now": {
+  "held": false,
+  "finger": null,
+  "shell": {
+   "phase": "play",
+   "colors": {
+    "mat": "stardust",
+    "bg": "#0a0a0a",
+    "ink": "#f2f2f0",
+    "acc": "#e9e2d0",
+    "lt": false,
+    "k": "#f5f5f4",
+    "gold": "#EDBB5C",
+    "face": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "veil": "transparent"
+   },
+   "y0": 155,
+   "question": {
+    "x": 28,
+    "y": 122,
+    "w": 334,
+    "h": 32.188,
+    "text": "哪一样，只有她认得？",
+    "fontSize": 23,
+    "lineHeight": 32.2,
+    "fontWeight": "700",
+    "fontFamily": "\"Helvetica Neue\", \"PingFang SC\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(10, 10, 10)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "哪一样，只有她认得？",
+      "x": 28,
+      "y": 121,
+      "w": 227.703,
+      "h": 34
+     }
+    ]
+   },
+   "message": {
+    "x": 28,
+    "y": 165,
+    "w": 334,
+    "h": 0,
+    "text": "",
+    "fontSize": 14.5,
+    "lineHeight": 21.75,
+    "fontWeight": "500",
+    "fontFamily": "\"Helvetica Neue\", \"PingFang SC\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(10, 10, 10)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0,
+    "visible": false,
+    "lines": []
+   },
+   "hint": {
+    "x": 62,
+    "y": 50,
+    "w": 48,
+    "h": 44,
+    "text": "提示",
+    "fontSize": 14,
+    "lineHeight": 14,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(10, 10, 10)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "提示",
+      "x": 72,
+      "y": 63,
+      "w": 28,
+      "h": 17
+     }
+    ]
+   },
+   "keepsake": null,
+   "reply": [],
+   "goOn": {
+    "x": 28,
+    "y": 748,
+    "w": 334,
+    "h": 52,
+    "text": "继续",
+    "fontSize": 16,
+    "lineHeight": 16,
+    "fontWeight": "600",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(10, 10, 10)",
+    "background": "rgb(245, 245, 244)",
+    "radius": "26px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "继续",
+      "x": 178.984,
+      "y": 764,
+      "w": 32.016,
+      "h": 20
+     }
+    ]
+   }
+  },
+  "stage": {
+   "note": "圆的顺序是原型按题目字数洗过的，source 是题面里的第几项",
+   "phase": "play",
+   "phaseTime": 0.544,
+   "ring": {
+    "x": 195,
+    "y": 614,
+    "radius": 132,
+    "dot": 88,
+    "turn": 0
+   },
+   "dots": [
+    {
+     "text": "带子里的那句话",
+     "source": 0,
+     "angle": 2.356,
+     "home": 2.356,
+     "now": [
+      101.662,
+      707.338,
+      88
+     ],
+     "font": 32,
+     "lineHeight": 40.32,
+     "lines": [
+      [
+       "带子里的",
+       128
+      ],
+      [
+       "那句话",
+       96
+      ]
+     ],
+     "scale": 1,
+     "swell": 0,
+     "dead": false
+    },
+    {
+     "text": "阿蓬的尾巴",
+     "source": 1,
+     "angle": 3.927,
+     "home": 3.927,
+     "now": [
+      101.662,
+      520.662,
+      88
+     ],
+     "font": 40,
+     "lineHeight": 50.4,
+     "lines": [
+      [
+       "阿蓬的",
+       120
+      ],
+      [
+       "尾巴",
+       80
+      ]
+     ],
+     "scale": 1,
+     "swell": 0,
+     "dead": false
+    },
+    {
+     "text": "窗边的灯",
+     "source": 2,
+     "angle": 5.498,
+     "home": 5.498,
+     "now": [
+      288.338,
+      520.662,
+      88
+     ],
+     "font": 39,
+     "lineHeight": 49.14,
+     "lines": [
+      [
+       "窗边",
+       78
+      ],
+      [
+       "的灯",
+       78
+      ]
+     ],
+     "scale": 1,
+     "swell": 0,
+     "dead": false
+    },
+    {
+     "text": "登记簿",
+     "source": 3,
+     "angle": 7.069,
+     "home": 7.069,
+     "now": [
+      288.338,
+      707.338,
+      88
+     ],
+     "font": 40,
+     "lineHeight": 50.4,
+     "lines": [
+      [
+       "登记簿",
+       120
+      ]
+     ],
+     "scale": 1,
+     "swell": 0,
+     "dead": false
+    }
+   ],
+   "title": {
+    "y": 112,
+    "x": 24,
+    "w": 340,
+    "L": [
+     [
+      "哪一样，只",
+      340
+     ],
+     [
+      "有她认得？",
+      340
+     ]
+    ],
+    "z": 68,
+    "lh": 85.68,
+    "h": 171.36
+   },
+   "reply": null,
+   "stage": {
+    "titleScaleY": 1,
+    "titleTilt": 0
+   },
+   "stop": {
+    "x": 195,
+    "y": 852,
+    "r": 30
+   },
+   "held": null,
+   "atEnd": false,
+   "picked": null,
+   "poster": null,
+   "outro": null,
+   "ground": [
+    {
+     "b": "#f5f5f4",
+     "f": "#0a0a0a"
+    },
+    {
+     "b": "#0a0a0a",
+     "f": "#f5f5f4"
+    },
+    {
+     "b": "#f5f5f4",
+     "f": "#0a0a0a"
+    }
+   ],
+   "fontFamily": "\"Helvetica Neue\",Helvetica,\"PingFang SC\",sans-serif",
+   "fontWeight": 600
+  },
+  "pet": {
+   "classes": [],
+   "rect": {
+    "x": 259.2,
+    "y": 690.9,
+    "w": 135,
+    "h": 143.1
+   },
+   "scale": "0.9",
+   "bubble": null,
+   "kind": "choice-dot"
+  }
+ }
+}

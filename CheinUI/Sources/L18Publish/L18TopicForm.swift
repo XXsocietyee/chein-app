@@ -70,7 +70,8 @@ enum L18TopicForm {
                                                     desc: stop.about, visit: 0, radius: 300, photos: 0,
                                                     latitude: stop.latitude, longitude: stop.longitude, countryCode: stop.countryCode,
                                                     templateID: stop.templateID, templateMinutes: stop.templateID == nil ? nil : stop.minutes,
-                                                    photoURL: stop.photoURL, timeZone: stop.timeZone))
+                                                    photoURL: stop.photoURL, timeZone: stop.timeZone,
+                                                    storyOnly: row.blocks.first(where: { $0.kind == .node && $0.stopID == stop.id })?.locationRequired == false ? true : nil))
             }
             let flow: [TopicEditorScreen.Block] = Self.blocks(row, chapterID: id, stops: stops, chapterIDs: chapterIDs)
             // A stored story flow comes back whole as blocks (its 开场白 is the first paragraph); a plain story is one paragraph.
@@ -82,8 +83,13 @@ enum L18TopicForm {
                 : flow
             chapters.append(TopicEditorScreen.Chapter(id: id, title: row.title, story: story, outro: "", reward: row.reward,
                                                       hostUnlock: false, ending: row.ending, need: "all", minStops: max(1, stops.count),
-                                                      opening: row.opening, audio: false, cover: nil, nodes: stops, blocks: blocks))
+                                                      opening: row.opening, audio: false, cover: nil, nodes: stops, blocks: blocks,
+                                                      atmosphere: row.atmosphere, castOn: row.castOn, castIds: row.castIds, voices: row.voices))
         }
+        if let style = draft.storyStyle, let index = L18StoryEditing.styles.firstIndex(of: style) { form.lookStyle = index }
+        if let palette = draft.storyPalette, let index = L18StoryEditing.palettes.firstIndex(of: palette) { form.lookPalette = index }
+        form.storyMembers = draft.storyMembers
+        form.storyCastEnabled = draft.storyCastEnabled
         form.chapters = chapters
         var tickets: [TopicEditorScreen.Ticket] = []
         for (index, row) in draft.tickets.enumerated() {
@@ -131,8 +137,14 @@ enum L18TopicForm {
             case .line:
                 block.type = "line"
                 block.text = item.content
+                block.replies = item.replies
                 block.speaker = item.speaker
                 block.url = item.url
+            case .gallery, .dream:
+                block.type = item.kind.rawValue
+                block.layout = item.layout
+                block.text = item.content
+                block.images = item.images
             case .divider:
                 block.type = "divider"
             }
@@ -182,6 +194,14 @@ enum L18TopicForm {
                 let page = form.chapters[index].nodes[stop]
                 if !row.id.isEmpty, !takenStops.contains(row.id), row.name == page.name, row.address == page.addr {
                     form.chapters[index].nodes[stop].id = row.id
+                    for bi in form.chapters[index].blocks.indices where form.chapters[index].blocks[bi].stopID == page.id {
+                        form.chapters[index].blocks[bi].stopID = row.id
+                    }
+                    if let old = L18StoryEditing.station(page.id), let new = L18StoryEditing.station(row.id),
+                       var voices = form.chapters[index].voices {
+                        for i in voices.indices where voices[i].nodeId == old { voices[i].nodeId = new }
+                        form.chapters[index].voices = voices
+                    }
                     takenStops.insert(row.id)
                 }
             }

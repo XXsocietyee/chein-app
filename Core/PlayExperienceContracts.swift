@@ -109,6 +109,8 @@ public struct PlayExperienceDocument: Decodable, Equatable {
     public let castPayload: PlayWireValue
     /// G3: MP `utils/walking-sync.js` corridor beats; root first, else `chapters[0].corridorBeats`. Empty when absent.
     public let corridorBeats: [PlayCorridorBeat]
+    public let walkingBeats: [CorridorBeat]
+    public let carol: Bool
     public init(from decoder: Decoder) throws {
         base = try PlayNodesResult(from: decoder)
         let raw = try PlayWireValue(from: decoder)
@@ -133,6 +135,15 @@ public struct PlayExperienceDocument: Decodable, Equatable {
         else if let published = raw["publishedConfigVersion"].tolerantInteger, published > 0 { contentVersion = "p\(published)" }
         else { contentVersion = nil }
         castPayload = CastRuntimeFacts.payload(from: raw)
+        carol = raw["carol"].bool == true || PlayXmasFinale.isCarol(base.topicID)
+        func beats(_ raw: PlayWireValue) -> [CorridorBeat] {
+            if let json = raw.text, let decoded = try? JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)) {
+                return CorridorBeat.parse(decoded)
+            }
+            return CorridorBeat.parse(raw)
+        }
+        let walking = beats(raw["corridorBeats"])
+        walkingBeats = walking.isEmpty ? beats(raw["chapters"].array?.first?["corridorBeats"] ?? .null) : walking
         let rootBeats = PlayCorridorBeat.parse(raw["corridorBeats"])
         corridorBeats = rootBeats.isEmpty ? PlayCorridorBeat.parse(raw["chapters"].array?.first?["corridorBeats"] ?? .null) : rootBeats
     }
@@ -149,7 +160,19 @@ public struct PlayNodeExtras: Equatable {
     public let puzzleScoreCap: Int?
     /// r17 #9: what answering costs before the first try (server `answerCost`). Nil on older servers.
     public let answerCost: PlayAnswerCost?
-    public let usedHints: [String]
+    public let roadPickup: PlayWireValue
+    /// Only a received array can establish that a station used zero hints.
+    public let hintRecord: [String]?
+    public var usedHints: [String] { hintRecord ?? [] }
+    public let skipped: Bool
+    public let doneAt: Int64?
+    public let locationRequired: Bool?
+
+    static func completionTime(_ value: PlayWireValue) -> Int64? {
+        // Shared port of the mini program's utils/datetime.js, including bare China time.
+        if let number = value.double { return MoneyParityTime.timestamp(number: number) }
+        return MoneyParityTime.timestamp(value.text)
+    }
     public let sensorConfig: PlayWireValue
     public let uploadedImage: String?
     public let storyImage: String?
@@ -174,7 +197,12 @@ public struct PlayNodeExtras: Equatable {
         puzzleScoring = raw["puzzleScoring"].bool; puzzleHintLevel = raw["puzzleHintLevel"].tolerantInteger
         puzzleScoreCap = raw["puzzleScoreCap"].tolerantInteger
         answerCost = PlayAnswerCost(raw["answerCost"])
-        usedHints = raw["usedHints"].array?.compactMap(\.text) ?? []
+        roadPickup = raw["roadPickup"].object != nil ? raw["roadPickup"] : raw["pickupItem"]
+        let hints = raw["usedHints"].array
+        hintRecord = hints?.allSatisfy { $0.text != nil } == true ? hints?.compactMap(\.text) : nil
+        doneAt = Self.completionTime(raw["doneAt"])
+        skipped = raw["skipped"].bool == true
+        locationRequired = raw["locationRequired"].bool
         sensorConfig = raw["sensorConfig"]; uploadedImage = raw["imgUrl"].text; storyImage = raw["storyImg"].text; audioURL = raw["audioUrl"].text
         medalName = raw["medalName"].text; medalImage = raw["medalImg"].text
         medalStyle = raw["medalStyle"].text.flatMap { $0.isEmpty ? nil : $0 } ?? "glow"; couponID = raw["couponId"].tolerantInteger

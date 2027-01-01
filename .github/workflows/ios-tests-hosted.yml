@@ -4,7 +4,7 @@ name: iOS tests (GitHub-hosted)
 # default branch (GitHub runs `schedule` on the default branch only). Jobs:
 #   cheinui  - CheinUI package tests (iOS Simulator)
 #   core     - QuestifyCoreTests via `swift test` (pure domain, macOS host)
-#   appunit  - QuestifyAppUnitTests in 4 shard schemes (iOS Simulator)
+#   appunit  - QuestifyAppUnitTests in 4 schemes on iOS Simulator (04 runs in two jobs)
 #   core-linux - QuestifyCoreTests on Linux (early signal; only when named in `suites`,
 #                never part of the default). Shims: Tests/LinuxShims/README.md.
 # Every job runs Debug with CODE_SIGNING_ALLOWED=NO and uploads its log and
@@ -25,6 +25,10 @@ on:
         description: 'AppUnit shards to run, comma separated (e.g. "01,03"); empty = all four'
         required: false
         default: ''
+      compare_appunit:
+        description: 'Compare selected AppUnit shards with ui/games-w6-join-1226'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 18 * * *'  # 02:17 Asia/Shanghai
 permissions:
@@ -32,7 +36,7 @@ permissions:
 concurrency:
   # A run that asks for core-linux alone has its own group, so it never cancels a Mac run that waits.
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}${{ inputs.suites == 'core-linux' && '-linux' || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   MIN_XCODE_MAJOR: '26'
 
@@ -51,6 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      baseline: ${{ steps.base.outputs.sha }}
       cheinui: ${{ steps.pick.outputs.cheinui }}
       core: ${{ steps.pick.outputs.core }}
       appunit: ${{ steps.pick.outputs.appunit }}
@@ -58,6 +63,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Resolve one baseline for all comparisons
+        id: base
+        if: inputs.compare_appunit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/ui/games-w6-join-1226" --jq .sha)
+          [[ $sha =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "AppUnit baseline $sha" >> "$GITHUB_STEP_SUMMARY"
       - name: Every QuestifyAppUnitTests class is in a shard
         run: python3 tools/check_test_shards.py
       - name: Provenance (SHA, xcconfig hash, build number)
@@ -95,6 +110,20 @@ jobs:
       - name: Select Xcode and simulator
         id: env
         run: bash tools/ci/select_xcode_and_sim.sh
+      - &metal-toolchain
+        name: Check Metal compiler before building
+        if: steps.env.outputs.ok == 'true'
+        run: |
+          git rev-parse HEAD
+          # A missing component can still leave a metal launcher on PATH.
+          check_metal() {
+            xcrun --sdk iphonesimulator metal -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"
+          }
+          echo 'kernel void probe() {}' > "$RUNNER_TEMP/probe.metal"
+          if ! check_metal; then
+            xcodebuild -downloadComponent MetalToolchain
+            check_metal
+          fi
       - name: Restore DerivedData
         if: steps.env.outputs.ok == 'true'
         uses: actions/cache@v4
@@ -121,6 +150,19 @@ jobs:
           status=${PIPESTATUS[0]}
           tail -n 40 "../logs/$SCHEME.log"
           exit "$status"
+      - name: Export StoryRun captures
+        if: always() && steps.env.outputs.ok == 'true'
+        run: |
+          xcrun xcresulttool export attachments --path "results/$SCHEME.xcresult" --output-path "$RUNNER_TEMP/attachments"
+          python3 tools/ci/export_story_captures.py "$RUNNER_TEMP/attachments" results/story-captures
+      - name: Upload StoryRun captures
+        if: always() && steps.env.outputs.ok == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: story-captures
+          path: results/story-captures/*.png
+          retention-days: 14
+          if-no-files-found: error
       - name: Summary
         if: always() && steps.env.outputs.ok == 'true'
         run: python3 tools/ci/xcresult_summary.py "$SCHEME" "results/$SCHEME.xcresult" "logs/$SCHEME.log" >> "$GITHUB_STEP_SUMMARY"
@@ -289,16 +331,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['01', '02', '03', '04']
+        shard: ['01', '02', '03', '04a', '04b']
+        revision: ${{ fromJSON(inputs.compare_appunit && '["head","base"]' || '["head"]') }}
     env:
-      SCHEME: QuestifyAppUnitTests-Shard${{ matrix.shard }}
+      SHARD: ${{ matrix.shard }}
+      RESULT: ${{ matrix.revision }}-${{ matrix.shard }}
+      SCHEME: QuestifyAppUnitTests-Shard${{ startsWith(matrix.shard, '04') && '04' || matrix.shard }}
+      HELPER: ${{ matrix.revision == 'base' && '.comparison/' || '' }}tools/ci/appunit.py
     steps:
       - name: Shard selected?
         id: pick
         env:
           SHARDS: ${{ inputs.shards }}
         run: |
-          if [ -z "$SHARDS" ] || printf ',%s,' "$SHARDS" | tr -d ' ' | grep -q ",${{ matrix.shard }},"; then
+          if [ -z "$SHARDS" ] || printf ',%s,' "$SHARDS" | tr -d ' ' | grep -q ",${SHARD:0:2},"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Shard ${{ matrix.shard }} not selected; skipping."
@@ -307,14 +353,29 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: steps.pick.outputs.run == 'true'
         with:
+          ref: ${{ matrix.revision == 'base' && needs.plan.outputs.baseline || github.sha }}
           persist-credentials: false
       - name: Select Xcode and simulator
         id: env
         if: steps.pick.outputs.run == 'true'
         run: bash tools/ci/select_xcode_and_sim.sh
+      - *metal-toolchain
       - name: Generate project
         if: steps.env.outputs.ok == 'true'
-        run: python3 tools/generate_project.py
+        run: |
+          python3 tools/generate_project.py
+          python3 tools/check_test_shards.py
+      - name: Use the same comparison helper on the baseline
+        if: steps.env.outputs.ok == 'true' && matrix.revision == 'base'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: .comparison
+          sparse-checkout: tools/ci
+      - name: Partition the generated 04 plan
+        if: steps.env.outputs.ok == 'true' && startsWith(matrix.shard, '04')
+        run: python3 "$HELPER" split "$SHARD"
       - name: Restore DerivedData
         if: steps.env.outputs.ok == 'true'
         uses: actions/cache@v4
@@ -357,9 +418,43 @@ jobs:
         if: always() && steps.env.outputs.ok == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: results-${{ env.SCHEME }}
+          name: results-QuestifyAppUnitTests-Shard${{ matrix.shard }}${{ matrix.revision == 'base' && '-baseline' || '' }}
           path: |
             results/${{ env.SCHEME }}.xcresult
             logs/${{ env.SCHEME }}.log
           retention-days: 14
           if-no-files-found: ignore
+      - name: Record individual XCTest outcomes
+        if: always() && inputs.compare_appunit && steps.env.outputs.ok == 'true'
+        run: python3 "$HELPER" record "logs/$SCHEME.log" "$RESULT.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && inputs.compare_appunit && steps.env.outputs.ok == 'true'
+        with:
+          name: appunit-cases-${{ env.RESULT }}
+          path: ${{ env.RESULT }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  compare:
+    needs: [plan, appunit]
+    if: always() && inputs.compare_appunit && needs.plan.outputs.appunit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: appunit-cases-*
+          merge-multiple: true
+          path: cases
+      - name: Compare each test with the same shard on the baseline
+        env:
+          SHARDS: ${{ inputs.shards }}
+          BASE: ${{ needs.plan.outputs.baseline }}
+        run: |
+          echo "AppUnit $BASE → $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/appunit.py compare cases "$SHARDS" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

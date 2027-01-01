@@ -10,7 +10,6 @@ import UIKit
 @MainActor struct ChoiceBranchKit: View {
     let context: GamesBKitContext
     var cast: CastStoryContext? = nil
-    /// The option whose row was tapped; the system confirmation is open for it.
     @State private var confirming: PlayKitOption?
     private var raw: PlayWireValue { context.segment }
     /// MP R5 feedback branch: `writable` false (another member decides, or the step is closed) greys every option.
@@ -19,9 +18,7 @@ import UIKit
         Binding(get: { context.selection.wrappedValue.first ?? "" },
                 set: { context.selection.wrappedValue = $0.isEmpty ? [] : [$0]; context.markDirty() })
     }
-    /// kits.js K.branch: step title → story body → option rows (chevron in a circle, text). A tap opens the system
-    /// confirmation, then sends CHOOSE (games lead 12-24: no picker, no separate 确认选择); a single option (a
-    /// feedback step's 继续) still sends on tap; the end step shows 结局.
+    /// Even a single option waits for the same explicit confirmation.
     var body: some View {
         Section {
             if let echo = CastBranchEcho(branch: raw) {
@@ -44,19 +41,7 @@ import UIKit
         let options = context.projection.options
         let ended = context.projection.complete || raw["currentStep"]["terminal"].bool == true
         // MP: no options yet and no end → only the title and story stay on screen (no extra waiting state).
-        if !ended, options.count == 1, let only = options.first {
-            Section {
-                Button {
-                    pick.wrappedValue = only.id
-                    context.submit("CHOOSE", ["optionId": .string(only.id)])
-                } label: {
-                    Label { Text(verbatim: only.label) } icon: { Text(verbatim: "1").monospacedDigit() }
-                }
-                .disabled(!context.enabled || !Self.writable(raw))
-                .accessibilityLabel(Text(verbatim: only.label))
-                .accessibilityIdentifier("playkit.branch.option." + only.id)
-            }
-        } else if !ended, options.count > 1 {
+        if !ended, !options.isEmpty {
             Section {
                 ForEach(options) { option in
                     Button {
@@ -70,12 +55,12 @@ import UIKit
                     .accessibilityLabel(Text(verbatim: option.label))
                     .accessibilityAddTraits(pick.wrappedValue == option.id ? .isSelected : [])
                     .accessibilityIdentifier("playkit.branch.option." + option.id)
-                    // On the tapped row, not on the Section: a dialog on a multi-row Section is asked for once per row.
                     .confirmationDialog(Text(verbatim: option.label),
                                         isPresented: Binding(get: { confirming?.id == option.id },
                                                              set: { if !$0, confirming?.id == option.id { confirming = nil } }),
                                         titleVisibility: .visible) {
-                        Button("playkit.branch.confirmPick") {
+                        Button("确认") {
+                            guard context.enabled, Self.writable(raw) else { return }
                             confirming = nil
                             context.submit("CHOOSE", ["optionId": .string(option.id)])
                         }
