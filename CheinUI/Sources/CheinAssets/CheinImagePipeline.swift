@@ -190,6 +190,12 @@ public final class CheinImagePipeline: @unchecked Sendable {
                 ?? Bundle.module.url(forResource: "assets/" + path, withExtension: nil) else { return nil }
             return try? Data(contentsOf: url, options: .mappedIfSafe)
         case .remote(let url):
+            #if DEBUG && targetEnvironment(simulator)
+            // Hosted reader tests pass the actual bundle URL through the same URL-based views.
+            if url.isFileURL, url == CheinVendorFile.url(url.lastPathComponent) {
+                return try? Data(contentsOf: url, options: .mappedIfSafe)
+            }
+            #endif
             guard let result = try? await URLSession.shared.data(from: url) else { return nil }
             let (data, response) = result
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }

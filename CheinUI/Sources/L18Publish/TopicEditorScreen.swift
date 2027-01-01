@@ -36,7 +36,21 @@ struct TopicEditorScreen: View {
     @State private var liveSourceNotes = 0
     @State private var soldLocked: Bool
     @State private var seq = 40
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var storyIndex = 0
+    @State private var storyNode = false
+    @State private var templateRequest: UUID?
+    @State private var storyAnchor: String?
+    @State private var storyScrollID: String?
+    @State private var groupPick: GroupPick?
+    @State private var photoUpload: UUID?
+    @State private var chapterMembers = [L18StoryMember]()
+    @State private var chapterVoiceOn = false
+    @State private var voiceUpload: String?
+    @State private var storySaveTask: Task<Void, Never>?
+    @State private var storyNeedsSync = false
+    @State private var storyReconnected = false
+    @State private var savingStory = false
     @State private var toast: CheinCopy?
     @State private var opened: String?
     @State private var pushed: L18Route?
@@ -194,9 +208,21 @@ struct TopicEditorScreen: View {
             }
             .onChange(of: sheet) { old, new in
                 if old == .fork, new != .fork { dropUnfinishedFork() }
+                if new == nil || new == .story { storyNode = false }
+                if new != .games { templateRequest = nil }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { liveRefreshClubs() }
+                if storyNeedsSync { queueStorySave(immediate: true) }
+            }
+            .onChange(of: form.chapters) { _, _ in
+                if sheet == .story || sheetBehind == .story || live == "step2" { queueStorySave() }
+            }
+            .task {
+                for await _ in L18StoryConnection.reconnections() {
+                    if savingStory { storyReconnected = true }
+                    else if storyNeedsSync { queueStorySave(immediate: true) }
+                }
             }
             .onChange(of: pushed == nil) { _, back in
                 if back { liveRefreshClubs() }
@@ -407,7 +433,7 @@ struct TopicEditorScreen: View {
                     if new == nil { sheetBehind = nil }
                     return
                 }
-                if sheetBehind == new {
+                if new == .story || sheetBehind == new {
                     sheetBehind = nil
                 } else {
                     sheetBehind = old
@@ -445,7 +471,12 @@ struct TopicEditorScreen: View {
             .onChange(of: storyPickItem) { _, item in
                 guard let item else { return }
                 storyPickItem = nil
-                Task { @MainActor in await addStoryPicture(item) }
+                let pick = groupPick
+                groupPick = nil
+                Task { @MainActor in
+                    if let pick { await uploadGroup(item, pick: pick) }
+                    else { await addStoryPicture(item) }
+                }
             }
             .task(id: live) { await sendWhenSubmitting() }
     }
@@ -1492,152 +1523,215 @@ struct TopicEditorScreen: View {
 
     private func storyBody(inline: Bool) -> some View {
         let index = min(storyIndex, max(0, form.chapters.count - 1))
-        return VStack(spacing: 0) {
+        return VStack(spacing: CheinRadius.s) {
             HStack {
-                L18TopicEdGlass(confirm: false, label: L18Copy.close) {
-                    if inline { go("normal") } else { closeSheet() }
+                L18IconButton(system: "chevron.backward", label: c("返回主题", "Back to theme")) { finishStory(inline) }
+                Spacer()
+                Button { queueStorySave(immediate: true) } label: {
+                    L18Label(copy: storySaveStatus, style: .subhead, weight: .semibold, align: .center)
+                        .frame(minHeight: CheinHit.minimum)
                 }
-                Spacer(minLength: CheinSpace.side)
-                L18Label(copy: form.chapters.indices.contains(index) ? chTitle(form.chapters[index], index) : c("章节", "Chapters"), style: .body, weight: .semibold, align: .center)
-                    .lineLimit(1)
-                Spacer(minLength: CheinSpace.side)
-                L18TopicEdGlass(confirm: true, label: L18Copy.done) {
+                .buttonStyle(.plain)
+                .disabled(!storyNeedsSync || savingStory)
+                Spacer()
+                L18IconButton(system: "gearshape", label: c("章节设置", "Chapter settings")) {
                     focusBlock = nil
-                    if inline {
-                        // step2's ✓ is `data-state="normal"`: back to the editor, no toast
-                        go("normal")
-                    } else {
-                        closeSheet()
-                        // Live: the story is saved with the route (保存草稿, 发布), not by closing the sheet.
-                        if !livePublish { report(c("故事流已保存", "Story flow saved")) }
-                    }
+                    beginChapterEdit(index)
                 }
             }
-            .padding(.horizontal, CheinRadius.m - 2)
-            .padding(.bottom, CheinRadius.m - 2)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    if form.chapters.indices.contains(index) {
+            .padding(.horizontal, CheinSpace.side)
+            if form.chapters.indices.contains(index) {
+                storyTools(index)
+                ScrollViewReader { proxy in
+                    ScrollView {
                         storyFields(index)
                     }
+                    .scrollDisabled(drag != nil)
+                    .scrollClipDisabled(drag != nil)
+                    .scrollDismissesKeyboard(.interactively)
+                    .onChange(of: storyEndTick) { _, _ in
+                        if let target = storyScrollID { proxy.scrollTo(target, anchor: .center) }
+                        else { proxy.scrollTo("story-end", anchor: .bottom) }
+                    }
                 }
-                .scrollDisabled(drag != nil)
-                .scrollClipDisabled(drag != nil)
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: storyEndTick) { _, _ in
-                    withAnimation(CheinMotion.push) { proxy.scrollTo("story-end", anchor: .bottom) }
-                }
+                storyFooter(form.chapters[index], index: index, members: form.storyMembers ?? []) { finishStory(inline) }
             }
         }
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
+    }
+
+    private var storySaveStatus: CheinCopy {
+        if savingStory { return c("草稿 · 保存中", "Draft · Saving") }
+        let state = saveState.0
+        return c("草稿 · " + state.zh, "Draft · " + state.en)
+    }
+
+    /// Debounce typing only. Once a write starts let the existing coordinator settle it,
+    /// including any uncertain create, before submitting another version.
+    private func queueStorySave(immediate: Bool = false) {
+        guard let sender = liveSend, sender.writable, !liveLimited, !liveReadOnly,
+              editTopicID == nil || liveCloudDraft, sender.unconfirmed == nil,
+              let account = sender.data.l18AccountKey, !liveCheckAccount(),
+              L18TopicSend.routeLoaded(liveRouteKey, account: account, topicID: editTopicID),
+              form != baseline || storyNeedsSync else { return }
+        storyNeedsSync = true
+        storySaveTask?.cancel()
+        storySaveTask = Task { @MainActor in
+            if !immediate { try? await Task.sleep(nanoseconds: 850_000_000) }
+            guard !Task.isCancelled, !savingStory, busy == nil, live != "submitting",
+                  sender.data.l18AccountKey == account, storyNeedsSync, sender.unconfirmed == nil else { return }
+            storySaveTask = nil
+            let snapshot = form
+            let wire = liveDraftWithIDs()
+            savingStory = true
+            storyReconnected = false
+            let result = await sender.save(wire, form: snapshot)
+            savingStory = false
+            guard sender.data.l18AccountKey == account, liveSend === sender, snapshot.routeID == form.routeID else { return }
+            let saved: L18TopicDraftPlace?
+            if case .saved(let place, _) = result {
+                saved = place
+                livePlace = place
+                liveCopySaved = place == .cloud
+                liveCloudDraft = sender.cloudDraft
+                baseline = snapshot
+            } else {
+                saved = nil
+                report(c("草稿未保存，请重试", "Draft not saved. Try again"))
+            }
+            let state = L18StoryEditing.afterSave(saved: saved != nil, cloud: saved == .cloud, edited: snapshot != form)
+            storyNeedsSync = state != .synced
+            if state == .changed || (storyReconnected && storyNeedsSync) { queueStorySave() }
+        }
+    }
+
+    private func finishStory(_ inline: Bool) {
+        focusBlock = nil
+        queueStorySave(immediate: true)
+        if inline { go("normal") } else { closeSheet() }
+    }
+
+    private func storySnapshot(_ chapter: Chapter, index: Int) -> L18TopicChapter {
+        var value = L18TopicWire.chapter(chapter, index: index, freeExplore: false, chapterIDs: form.chapters.map(\.id))
+        for i in value.stops.indices {
+            let key = value.stops[i].id
+            guard let station = savedStation(key) else { continue }
+            let mapped = "s" + String(station)
+            value.stops[i].id = mapped
+            for j in value.blocks.indices where value.blocks[j].stopID == key { value.blocks[j].stopID = mapped }
+        }
+        for i in value.voices.indices {
+            if let id = value.voices[i].nodeId { value.voices[i].nodeId = savedStation("s" + String(id)) }
+        }
+        return value
+    }
+
+    private func storyFooter(_ chapter: Chapter, index: Int, members: [L18StoryMember], done: @escaping () -> Void) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            L18StoryPreviewButton(chapter: storySnapshot(chapter, index: index),
+                                  members: chapter.castOn == false ? [] : members, index: index, count: form.chapters.count, style: form.lookStyle, palette: form.lookPalette)
+            L18TopicEdPill(title: L18Copy.done, kind: .primary, grow: true, action: done)
+                .disabled(voiceUpload != nil || photoUpload != nil)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .background(.regularMaterial)
+    }
+
+    private func storyTools(_ index: Int) -> some View {
+        let chapter = form.chapters[index]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CheinRadius.s) {
+                storyAdd(c("段落", "Paragraph"), "text.alignleft") { addBlock(index, "text") }
+                Menu {
+                    if chapter.castOn ?? form.storyCastEnabled ?? false {
+                        ForEach(form.storyMembers ?? []) { member in
+                            if chapter.castIds?.contains(member.id) != false {
+                                Button(member.name) { addBlock(index, "line", speaker: member.id) }
+                            }
+                        }
+                    }
+                    Button(c("旁白", "Narrator").text(lang)) { addBlock(index, "text") }
+                    Button(c("玩家", "Player").text(lang)) { addBlock(index, "line", speaker: "player") }
+                } label: { storyTab(c("对白", "Dialogue"), "bubble.left") }
+                Menu {
+                    ForEach(1...4, id: \.self) { layout in
+                        Button(c(["单图", "双图", "三图", "四图"][layout - 1], "\(layout) photos").text(lang)) {
+                            pickGroup(index, layout: layout)
+                        }
+                    }
+                } label: { storyTab(c("图片", "Image"), "photo") }
+                storyAdd(c("音频", "Audio"), "play.circle") {
+                    storyReplaceID = nil
+                    storyAnchor = focusBlock
+                    audioPickChapter = index
+                    audioPicking = true
+                }
+                storyAdd(c("玩法", "Games"), "sparkles") {
+                    guard livePublish, !chapter.ending else { return }
+                    storyAnchor = focusBlock
+                    storyNode = true
+                    beginNode(index, skipStoryCheck: true)
+                    openSheet(.games)
+                }
+                .disabled(!livePublish || chapter.ending)
+                storyAdd(c("分支", "Branch"), "arrow.triangle.branch") { addBlock(index, "branch") }
+                Menu {
+                    Button(c("九宫格", "Nine-photo grid").text(lang)) { pickGroup(index, layout: 9) }
+                    Button(c("相册", "Album").text(lang)) { pickGroup(index, layout: nil) }
+                    Button(c("分割线", "Divider").text(lang)) { addBlock(index, "divider") }
+                } label: { storyTab(c("更多", "More"), "ellipsis.circle") }
+                if photoUpload != nil { ProgressView() }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func storyTab(_ title: CheinCopy, _ icon: String) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            Image(systemName: icon).font(.chein(.title3))
+            L18Label(copy: title, style: .caption, align: .center)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum + CheinRadius.s)
+        .contentShape(Rectangle())
     }
 
     private func storyFields(_ index: Int) -> some View {
         let chapter = form.chapters[index]
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                HStack(spacing: 0) {
-                    Text(c("草稿", "Draft").text(lang))
-                        .foregroundStyle(CheinColor.warning)
-                    Text(" · " + (form.saved == "saved" ? c("已存云端", "Saved to cloud") : c("已存本机", "Saved on this device")).text(lang))
-                        .foregroundStyle(CheinColor.textTertiary)
-                }
-                .font(.chein(.footnote))
-                Spacer(minLength: CheinSpace.side)
-                L18TopicEdPill(title: c("预览", "Preview"), icon: "eye", kind: .secondary, small: true) { openSheet(.preview) }
-            }
-            .padding(.horizontal, CheinSpace.side + 4)
-            .padding(.bottom, CheinRadius.xs + 2)
-            HStack(spacing: 0) {
-                storyAdd(c("段落", "Paragraph"), "text.alignleft") { addBlock(index, "text") }
-                storyAdd(c("图片", "Image"), "photo") {
-                    if livePublish {
-                        // Live: the system photo picker; no sample photos.
-                        storyReplaceID = nil
-                        storyPickChapter = index
-                        storyPicking = true
-                        return
-                    }
-                    pickChapter = index
-                    pickSel = nil
-                    pickSrc = 0
-                    openSheet(.image)
-                }
-                storyAdd(c("音频", "Audio"), "music.note") {
-                    if livePublish {
-                        // Live: a real file (MP3 / M4A / AAC); no sample clip.
-                        storyReplaceID = nil
-                        audioPickChapter = index
-                        audioPicking = true
-                        return
-                    }
-                    addBlock(index, "audio")
-                }
-                storyAdd(c("玩法", "Games"), "sparkles") { addBlock(index, "game") }
-                storyAdd(c("分支", "Branch"), "arrow.triangle.branch") { addBlock(index, "branch") }
-                storyAdd(c("分割线", "Divider"), "minus") { addBlock(index, "divider") }
-            }
-            .padding(.horizontal, CheinRadius.xs * 2)
-            .padding(.bottom, CheinSpace.side + 2)
-            Button { cycleCover(index) } label: {
-                ZStack(alignment: .topLeading) {
-                    Group {
-                        if let cover = chapter.cover {
-                            CheinPicture(Self.coverAt(cover))
-                                .id(cover)
-                                .transition(.opacity)
-                        } else {
-                            CheinColor.secondaryFill
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180)
-                    if chapter.cover == nil {
-                        HStack(spacing: CheinRadius.xs) {
-                            Image(systemName: "photo")
-                            L18Label(copy: c("添加封面", "Add cover"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
-                        }
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 180)
-                    }
-                    L18Label(copy: c("章节开始", "Chapter start"), style: .caption, weight: .semibold)
-                        .padding(.horizontal, CheinRadius.xs + 1)
-                        .padding(.vertical, 4)
-                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.xs))
-                        .padding(CheinRadius.s)
-                }
-                .clipShape(CheinRadius.continuous(CheinRadius.card))
-                .contentShape(CheinRadius.continuous(CheinRadius.card))
-                .animation(CheinMotion.pop, value: chapter.cover)
-            }
-            .buttonStyle(L18TopicEdPress())
-            .padding(.horizontal, CheinSpace.side + 4)
-            .padding(.bottom, CheinSpace.titleToContent - 2)
-            .accessibilityLabel(c(chapter.cover == nil ? "添加封面" : "更换封面", chapter.cover == nil ? "Add cover" : "Change cover").text(lang))
+            L18Label(copy: c("章节开始", "Chapter start"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
             TextField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index), prompt: Text.cheinPrompt(c("章节名称", "Chapter name").text(lang)))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, CheinRadius.xs + 2)
                 .accessibilityLabel(c("章节名称", "Chapter name").text(lang))
-            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), prompt: Text.cheinPrompt(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang)), axis: .vertical)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1...)
-                .padding(.horizontal, CheinSpace.side + 4)
-                .padding(.bottom, CheinSpace.titleToContent + 2)
-                .accessibilityLabel(c("开场白", "Opening line").text(lang))
+            if !chapter.story.isEmpty && (chapter.blocks.first?.type != "text" || chapter.blocks.first?.text != chapter.story) {
+                TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), prompt: Text.cheinPrompt(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang)), axis: .vertical)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(1...)
+                    .padding(.horizontal, CheinSpace.side + 4)
+                    .padding(.bottom, CheinSpace.titleToContent + 2)
+                    .accessibilityLabel(c("开场白", "Opening line").text(lang))
+            }
             VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
                 ForEach(Array(chapter.blocks.enumerated()), id: \.element.id) { bi, block in
                     blockView(index, bi, block)
-                        .l18TopicSlot("blk:\(index)", index: bi, count: chapter.blocks.count, id: block.id, grab: block.type != "text", drag: $drag, frames: frames) { from, to, del in
+                        .l18TopicSlot("blk:\(index)", index: bi, count: chapter.blocks.count, id: block.id, grab: true, drag: $drag, frames: frames) { from, to, del in
                             dropBlock(chapter: index, from: from, to: to, delete: del)
                         }
-                        .transition(.l18TopicInsert)
+                        .id(block.id)
+                        .transition(.opacity)
                 }
             }
-            .animation(CheinMotion.pop, value: chapter.blocks.map(\.id))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: chapter.blocks.map(\.id))
             .padding(.horizontal, CheinSpace.side + 4)
             Button {
-                addBlock(index, "text")
+                addBlock(index, "text", atEnd: true)
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "plus").font(.chein(.subhead, weight: .semibold))
@@ -1667,13 +1761,10 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.top, CheinSpace.titleToContent + 2)
             }
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "info.circle").font(.chein(.caption))
-                L18Label(copy: c("长按图片、音频、玩法、分支或分割线可拖动排序，拖到底部删除", "Long-press images, audio, games, branches or dividers to reorder; drag to bottom to delete"), style: .caption, color: CheinColor.textTertiary)
+            if livePublish {
+                L18Label(copy: c("章节结束", "Chapter end"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
+                    .padding(CheinSpace.side)
             }
-            .foregroundStyle(CheinColor.textTertiary)
-            .padding(.horizontal, CheinSpace.side + 4)
-            .padding(.top, CheinSpace.sectionTop - 2)
             Color.clear.frame(height: CheinSpace.cta * 2).id("story-end")
         }
     }
@@ -1818,10 +1909,9 @@ struct TopicEditorScreen: View {
             }
             L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .caption, color: CheinColor.textTertiary)
         case "dialogue", "line":
-            // Only a saved route brings one (the mini-program offers 对白 with a cast; this page has none): shown as
-            // it is and sent back unchanged.
-            L18Label(copy: c(block.speaker, block.speaker), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
-            L18Label(copy: c(block.text, block.text), style: .subhead)
+            dialogue(block)
+        case "gallery", "dream":
+            photoGroup(ci, block)
         case "branch":
             // Tap the card to edit the question and options; the rows show the author's own text.
             Button {
@@ -1845,10 +1935,13 @@ struct TopicEditorScreen: View {
             .buttonStyle(L18TopicEdPress())
             .accessibilityLabel(c("编辑分支任务", "Edit branch quest").text(lang))
         default:
-            let node = form.chapters[ci].nodes.first { $0.name == block.node } ?? form.chapters[ci].nodes.first
+            let node = form.chapters[ci].nodes.first { stop in
+                block.stopID.map { $0 == stop.id } ?? (stop.name == block.node)
+            }
             Button {
                 guard !holdAte else { return }
                 if let node, let ni = form.chapters[ci].nodes.firstIndex(where: { $0.id == node.id }) {
+                    storyNode = true
                     beginNodeEdit(ci, ni)
                 } else {
                     beginNode(ci)
@@ -1861,7 +1954,7 @@ struct TopicEditorScreen: View {
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: 2) {
                         L18Label(copy: show(node?.name ?? "未命名"), style: .subhead, weight: .semibold)
-                        let game = show(node?.game ?? "细节观察")
+                        let game = show(node?.game ?? "")
                         L18Label(copy: c(game.zh + " · 计入完成", game.en + " · Count as completed"), style: .footnote, color: CheinColor.textTertiary)
                     }
                     Spacer(minLength: CheinRadius.xs)
@@ -2813,20 +2906,33 @@ struct TopicEditorScreen: View {
     private var chapterSheet: some View {
         let chapter = chapterEdit ?? Chapter.fresh(id: "ch-new", title: "")
         return VStack(spacing: 0) {
-            sheetHead(
-                chapterEditIndex < 0 ? (chapter.opening ? c("添加序章", "Add prologue") : c("添加章节", "Add chapter")) : c("编辑章节", "Edit chapter"),
-                onLeading: { closeSheet() }
-            ) {
-                confirmGlass { saveChapter() }
-            }
+            sheetHead(chapterEditIndex < 0 ? (chapter.opening ? c("添加序章", "Add prologue") : c("添加章节", "Add chapter")) : c("章节设置", "Chapter settings"),
+                      back: true, onLeading: leaveSettings) { EmptyView() }
             sheetScroll {
                 labeled(c("章节名称", "Chapter name")) { formField(c("章节名称", "Chapter name"), text: editTitle) }
                 labeled(c("章节奖励", "Chapter rewards"), trailing: c("选填", "Optional")) {
                     areaField(c("选填", "Optional"), text: editReward, lines: 1)
                         .accessibilityLabel(c("章节奖励", "Chapter rewards").text(lang))
                 }
+                if form.playMode == 2 && !chapter.opening {
                 labeled(c("章节剧情", "Chapter story"), trailing: c("选填", "Optional")) {
                     areaField(c("这一章讲什么？（选填）", "What is this chapter about? (optional)"), text: editStory)
+                }
+                }
+                if form.playMode != 2 || chapter.opening {
+                    Picker(c("章节配色", "Chapter palette").text(lang), selection: Binding(
+                        get: { chapter.atmosphere ?? "DEFAULT" }, set: { chapterEdit?.atmosphere = $0 }
+                    )) {
+                        ForEach(L18StoryEditing.palettes.indices, id: \.self) { i in
+                            Text(c(Self.paletteNames[i].0, Self.paletteNames[i].1).text(lang)).tag(L18StoryEditing.palettes[i])
+                        }
+                    }
+                    L18ChapterPeople(chapter: Binding(get: { chapterEdit ?? chapter }, set: { value in
+                        guard chapterEdit?.id == value.id else { return }
+                        chapterEdit = value
+                    }), members: $chapterMembers, voiceOn: $chapterVoiceOn, uploading: $voiceUpload,
+                    otherCount: otherVoices, stationID: savedStation, report: report)
+                    .id(chapter.id)
                 }
                 // 完成要求 and 由工作人员开幕 have no chapter field the page sends: not offered in a live build.
                 if !livePublish {
@@ -2870,6 +2976,8 @@ struct TopicEditorScreen: View {
                     dangerButton(c("删除章节", "Delete chapter")) { askDeleteChapter() }
                 }
             }
+            storyFooter(chapterForPreview(chapter), index: chapterEditIndex < 0 ? form.chapters.count : chapterEditIndex,
+                        members: chapterMembers, done: saveChapter)
         }
     }
 
@@ -2879,7 +2987,7 @@ struct TopicEditorScreen: View {
         let node = nodeEdit ?? Stop(id: "n-new", name: "", addr: "", game: "", desc: "", visit: 0, radius: 300, photos: 0)
         let named = !node.name.trimmingCharacters(in: .whitespaces).isEmpty
         return VStack(spacing: 0) {
-            sheetHead(nodeIndex < 0 ? c("新建节点", "New node") : c("编辑节点", "Edit stop"), onLeading: { closeSheet() }) {
+            sheetHead(nodeIndex < 0 ? c("新建节点", "New node") : c("编辑节点", "Edit stop"), onLeading: { finishStoryNode() }) {
                 confirmGlass(ready: named, missing: c("请填写节点名称", "Enter a node name")) { saveNode() }
             }
             sheetScroll {
@@ -2888,12 +2996,14 @@ struct TopicEditorScreen: View {
                         .accessibilityLabel(c("名称", "Name").text(lang))
                 }
                 group {
+                    if node.storyOnly != true && form.chapters.indices.contains(nodeChapter) && !form.chapters[nodeChapter].opening {
                     navRow(icon: "mappin", title: c("地点", "Place"), value: show(node.addr.isEmpty ? "选择地点" : node.addr), valueSet: !node.addr.isEmpty) {
                         nodeDirect = false
                         locQuery = ""
                         openSheet(.loc)
                     }
                     L18TopicEdSeparator()
+                    }
                     navRow(icon: "sparkles", title: c("玩法", "Games"), value: node.templateID.flatMap { templateChecks[$0] } == .missing ? c("模板不可用", "Template unavailable") : show(node.game.isEmpty ? "选择玩法模板" : node.game), valueSet: !node.game.isEmpty) {
                         gameQuery = ""
                         openSheet(.games)
@@ -3041,14 +3151,19 @@ struct TopicEditorScreen: View {
             (gameTab == 0 || game.uses < 600) && (query.isEmpty || game.title.contains(query) || game.cat.contains(query) || (Self.english[game.title] ?? "").localizedCaseInsensitiveContains(query))
         }
         return VStack(spacing: 0) {
-            sheetHead(c("玩法模板", "Gameplay templates"), back: true, onLeading: { openSheet(.node) }) {
+            sheetHead(c("玩法模板", "Gameplay templates"), back: true, onLeading: {
+                if storyNode && nodeEdit?.templateID == nil { finishStoryNode() } else { openSheet(.node) }
+            }) {
+                if !storyNode {
                 L18TopicEdPill(title: c("创建玩法", "Create gameplay"), kind: .secondary, small: true) {
                     // The editor's last step returns here with the new template selected (`adoptCreatedTemplate`).
                     openPage("template-editor", params: ["from": "story"])
                 }
+                }
             }
             if livePublish {
                 // Live: the author's own templates only (no public list, no saved list on the server).
+                if templateRequest != nil { ProgressView() }
                 searchField(c("搜索我的模板", "Search my templates"), text: $gameQuery)
                 sheetScroll { liveTemplateRows(query: query) }
                     .task { await loadTemplates() }
@@ -3092,7 +3207,7 @@ struct TopicEditorScreen: View {
             let shown = L18TopicTemplates.filter(rows, query: query)
             if shown.isEmpty {
                 L18TopicEdStateBox(icon: "square.grid.2x2", title: rows.isEmpty ? c("暂无玩法模板", "No gameplay templates") : c("无匹配模板", "No matching templates"), detail: nil,
-                                   button: rows.isEmpty ? c("创建玩法", "Create gameplay") : nil) {
+                                   button: rows.isEmpty && !storyNode ? c("创建玩法", "Create gameplay") : nil) {
                     openPage("template-editor", params: ["from": "story"])
                 }
             } else {
@@ -3155,6 +3270,33 @@ struct TopicEditorScreen: View {
     }
 
     private func pickTemplate(_ row: Studio2GameRef) {
+        guard row.templateID > 0, liveTemplates?.contains(where: { $0.templateID == row.templateID }) == true else { return }
+        guard storyNode else { applyTemplate(row); return }
+        guard let data = liveSend?.data, let provider = data as? any L18StoryPreviewProviding,
+              let account = data.l18AccountKey, let key = nodeEdit?.id else { return }
+        let request = UUID()
+        templateRequest = request
+        Task { @MainActor in
+            let requiresPlace = await provider.storyTemplateRequiresPlace(row.templateID)
+            guard templateRequest == request, data.l18AccountKey == account, sheet == .games,
+                  nodeEdit?.id == key, form.chapters.indices.contains(nodeChapter), storyNode else { return }
+            templateRequest = nil
+            guard let requiresPlace else {
+                report(c("玩法详情未加载，请重新选择", "Could not load the template. Choose it again"))
+                return
+            }
+            if requiresPlace && form.chapters[nodeChapter].opening {
+                report(c("扫码到达和 GPS 到达请添加为地点", "Scan and GPS games require a place"))
+                return
+            }
+            let wasStoryGame = nodeIndex < 0 || nodeEdit?.storyOnly == true
+            nodeEdit?.storyOnly = !requiresPlace && wasStoryGame
+            applyTemplate(row)
+        }
+    }
+
+    private func applyTemplate(_ row: Studio2GameRef) {
+        if storyNode && nodeEdit?.name.isEmpty == true { nodeEdit?.name = L18TopicWire.clipped(row.title, utf16: 30) }
         nodeEdit?.templateID = row.templateID
         nodeEdit?.templateMinutes = row.minutes
         nodeEdit?.game = row.title
@@ -3508,11 +3650,10 @@ struct TopicEditorScreen: View {
             await uploadStoryAudio(replace)
             return
         }
-        let block = Block(id: nid("b"), type: "audio", text: name, node: "", playing: false, img: 0, upload: "uploading")
+        let block = Block(id: UUID().uuidString, type: "audio", text: name, node: "", playing: false, img: 0, upload: "uploading")
+        guard insertStoryBlock(block, in: audioPickChapter, after: storyAnchor) else { return }
         storyFiles[block.id] = raw
-        withAnimation(CheinMotion.pop) { form.chapters[audioPickChapter].blocks.append(block) }
         markDirty()
-        storyEndTick += 1
         await uploadStoryAudio(block.id)
     }
 
@@ -4292,11 +4433,7 @@ struct TopicEditorScreen: View {
         case .deleteNode(let id, let chapter):
             rememberUndo(c("已删除节点", "Node deleted"))
             if form.chapters.indices.contains(chapter) {
-                let name = form.chapters[chapter].nodes.first { $0.id == id }?.name ?? ""
-                withAnimation(CheinMotion.pop) {
-                    form.chapters[chapter].nodes.removeAll { $0.id == id }
-                    form.chapters[chapter].blocks.removeAll { $0.type == "game" && $0.node == name }
-                }
+                removeStoryStop(id, chapter: chapter)
             }
             markDirty()
             buzz.play(.light)
@@ -4449,7 +4586,7 @@ struct TopicEditorScreen: View {
     private func chapterTitleBinding(_ index: Int) -> Binding<String> {
         Binding(get: { form.chapters.indices.contains(index) ? form.chapters[index].title : "" }, set: { new in
             guard form.chapters.indices.contains(index) else { return }
-            form.chapters[index].title = String(new.prefix(30))
+            form.chapters[index].title = L18TopicWire.clipped(new, utf16: 30)
             markDirty()
         })
     }
@@ -4477,7 +4614,6 @@ struct TopicEditorScreen: View {
         }, set: { new in
             guard form.chapters.indices.contains(ci), form.chapters[ci].blocks.indices.contains(bi) else { return }
             form.chapters[ci].blocks[bi].text = new
-            if bi == 0, form.chapters[ci].story.isEmpty { form.chapters[ci].story = new }
             markDirty()
         })
     }
@@ -4503,7 +4639,7 @@ struct TopicEditorScreen: View {
     private func roleLine(_ key: WritableKeyPath<Role, String>) -> Binding<String> {
         Binding(get: { roleEdit?[keyPath: key] ?? "" }, set: { roleEdit?[keyPath: key] = $0 })
     }
-    private var editTitle: Binding<String> { Binding(get: { chapterEdit?.title ?? "" }, set: { chapterEdit?.title = String($0.prefix(30)) }) }
+    private var editTitle: Binding<String> { Binding(get: { chapterEdit?.title ?? "" }, set: { chapterEdit?.title = L18TopicWire.clipped($0, utf16: 30) }) }
     private var editReward: Binding<String> { Binding(get: { chapterEdit?.reward ?? "" }, set: { chapterEdit?.reward = $0 }) }
     private var editStory: Binding<String> { Binding(get: { chapterEdit?.story ?? "" }, set: { chapterEdit?.story = $0 }) }
     private func editFlag(_ key: WritableKeyPath<Chapter, Bool>) -> Binding<Bool> {
@@ -4563,6 +4699,8 @@ struct TopicEditorScreen: View {
 
     private func blockKind(_ type: String) -> CheinCopy {
         switch type {
+        case "gallery": c("图片", "Images")
+        case "dream": c("相册", "Album")
         case "divider": c("分割线", "Divider")
         case "image": c("图片", "Image")
         case "audio": c("音频", "Audio")
@@ -4678,7 +4816,8 @@ struct TopicEditorScreen: View {
     }
 
     private func saveDraft(thenLeave: Bool = false) {
-        guard busy == nil else { return }
+        guard busy == nil, !savingStory else { return }
+        storySaveTask?.cancel()
         if sheet != nil || menu != nil {
             closeSheet()
         }
@@ -4725,7 +4864,12 @@ struct TopicEditorScreen: View {
 
     private func go(_ next: String) {
         guard next != live else { return }
-        if next == "submitting" { liveProblem = nil }
+        if next == "submitting" {
+            guard !savingStory else { report(c("草稿保存中", "Saving draft")); return }
+            storySaveTask?.cancel()
+            storyNeedsSync = false
+            liveProblem = nil
+        }
         withAnimation(CheinMotion.push) { live = next }
     }
 
@@ -4811,8 +4955,8 @@ struct TopicEditorScreen: View {
 
     private func beginChapter(opening: Bool) {
         chapterEditIndex = -1
-        chapterEdit = Chapter.fresh(id: nid("ch"), title: opening ? "序章" : "", opening: opening)
-        openSheet(.chapter)
+        chapterEdit = Chapter.fresh(id: UUID().uuidString, title: opening ? "序章" : "", opening: opening)
+        prepareSettings()
     }
 
     private func beginChapterEdit(_ index: Int) {
@@ -4820,20 +4964,86 @@ struct TopicEditorScreen: View {
         guard form.chapters.indices.contains(index) else { return }
         chapterEditIndex = index
         chapterEdit = form.chapters[index]
+        prepareSettings()
+    }
+
+    private var otherVoices: Int {
+        form.chapters.filter { $0.id != chapterEdit?.id }.reduce(0) { $0 + ($1.voices?.count ?? 0) }
+    }
+
+    private func savedStation(_ key: String) -> Int? {
+        let provider = liveSend?.data as? any L18StoryPreviewProviding
+        return provider?.storyStation(key, topicID: liveSend?.topicID) ?? L18StoryEditing.station(key)
+    }
+
+    private func prepareSettings() {
+        voiceUpload = nil
+        chapterMembers = form.storyMembers ?? []
+        chapterVoiceOn = !(chapterEdit?.voices ?? []).isEmpty
+        if chapterEdit?.castOn == nil { chapterEdit?.castOn = form.storyCastEnabled ?? false }
+        let selected = chapterEdit?.castIds ?? chapterMembers.map { $0.id }
+        chapterEdit?.castIds = selected.filter { id in chapterMembers.contains { $0.id == id } }
+        if let beats = chapterEdit?.voices {
+            chapterEdit?.voices = beats.map { beat in
+                var updated = beat
+                if let id = beat.nodeId { updated.nodeId = savedStation("s" + String(id)) }
+                return updated
+            }
+        }
         openSheet(.chapter)
     }
 
+    private func leaveSettings() {
+        voiceUpload = nil
+        if sheetBehind == .story { openSheet(.story) } else { closeSheet() }
+    }
+
+    private func chapterForPreview(_ working: Chapter) -> Chapter {
+        var result = working
+        if let current = form.chapters.first(where: { $0.id == working.id }) {
+            result.nodes = current.nodes
+            result.blocks = current.blocks
+        }
+        if !chapterVoiceOn { result.voices = [] }
+        return result
+    }
+
     private func saveChapter() {
-        guard var chapter = chapterEdit else { return }
-        if chapter.title.trimmingCharacters(in: .whitespaces).isEmpty {
-            chapter.title = chapter.opening ? "序章" : ""
+        guard let working = chapterEdit, voiceUpload == nil else { return }
+        var chapter = chapterForPreview(working)
+        guard !chapter.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            report(c("请填写章节名称", "Enter a chapter name"))
+            return
+        }
+        guard chapter.title.utf16.count <= 30 else { report(c("章节名称最多 30 字", "Chapter names are limited to 30 characters")); return }
+        if chapter.castOn == true {
+            let selected = chapter.castIds ?? chapterMembers.map { $0.id }
+            guard selected.count <= L18StoryEditing.maxPeople else { report(c("每章最多 6 人", "Up to six characters per chapter")); return }
+            chapter.castIds = selected
+        }
+        if chapterVoiceOn {
+            let voices = chapter.voices ?? []
+            guard !voices.isEmpty else { report(c("请添加沿途语音或关闭开关", "Add a route voice or turn it off")); return }
+            guard voices.count + otherVoices <= L18StoryEditing.maxVoices else { report(c("沿途语音最多 32 条", "Up to 32 route voices")); return }
+            if let issue = voices.flatMap({ $0.issues }).first {
+                switch issue {
+                case .text: report(c("写一句台词", "Add a line"))
+                case .radius: report(c("半径 5–1000 米", "Radius must be 5–1000 m"))
+                case .point: report(c("先给本章加一个地点", "Choose a stop first"))
+                }
+                return
+            }
+        }
+        if chapter.castOn == true || !chapterMembers.isEmpty {
+            form.storyMembers = chapterMembers
+            if chapter.castOn == true { form.storyCastEnabled = true }
         }
         if chapter.blocks.isEmpty {
-            chapter.blocks = [Block(id: nid("b"), type: "text", text: chapter.story, node: "", playing: false, img: 0)]
+            chapter.blocks = [Block(id: UUID().uuidString, type: "text", text: chapter.story, node: "", playing: false, img: 0)]
         } else if chapter.blocks[0].type == "text", chapter.blocks[0].text.isEmpty {
             chapter.blocks[0].text = chapter.story
         }
-        closeSheet()
+        leaveSettings()
         if chapterEditIndex < 0 {
             withAnimation(CheinMotion.pop) {
                 if chapter.opening { form.chapters.insert(chapter, at: 0) } else { form.chapters.append(chapter) }
@@ -4845,10 +5055,11 @@ struct TopicEditorScreen: View {
                 scrollTarget = target
             }
         } else if form.chapters.indices.contains(chapterEditIndex) {
-            withAnimation(CheinMotion.pop) { form.chapters[chapterEditIndex] = chapter }
-            report(c("章节已保存", "Chapter saved"))
+            guard form.chapters[chapterEditIndex].id == chapter.id else { return }
+            form.chapters[chapterEditIndex] = chapter
         }
         markDirty()
+        queueStorySave(immediate: true)
     }
 
     private func askDeleteChapter() {
@@ -4884,7 +5095,7 @@ struct TopicEditorScreen: View {
         nodeChapter = index
         nodeIndex = -1
         nodeDirect = false
-        nodeEdit = Stop(id: nid("n"), name: "", addr: "", game: "", desc: "", visit: 0, radius: 300, photos: 0)
+        nodeEdit = Stop(id: UUID().uuidString, name: "", addr: "", game: "", desc: "", visit: 0, radius: 300, photos: 0)
         gameQuery = ""
         locQuery = ""
         openSheet(.node)
@@ -4914,25 +5125,42 @@ struct TopicEditorScreen: View {
         openSheet(.loc)
     }
 
+    private func finishStoryNode() {
+        templateRequest = nil
+        if storyNode && live != "step2" { openSheet(.story) } else { closeSheet() }
+        storyNode = false
+    }
+
     private func saveNode() {
         guard var node = nodeEdit else { return }
+        if storyNode {
+            if node.storyOnly != true && !L18TopicPlaces.usable(latitude: node.latitude, longitude: node.longitude) {
+                report(c("请选择地点", "Choose a place"))
+                return
+            }
+            guard let id = node.templateID, id > 0, templateChecks[id] == .ready else {
+                report(c("请选择已保存的玩法模板", "Choose a saved gameplay template"))
+                return
+            }
+        }
         if node.name.trimmingCharacters(in: .whitespaces).isEmpty {
             report(c("请填写节点名称", "Enter a node name"))
             return
         }
         if node.game.isEmpty, !livePublish { node.game = Self.games[0].title }
         guard form.chapters.indices.contains(nodeChapter) else { return }
-        closeSheet()
+        let anchor = storyNode ? storyAnchor : nil
         if nodeIndex < 0 {
-            withAnimation(CheinMotion.pop) {
-                form.chapters[nodeChapter].nodes.append(node)
-                form.chapters[nodeChapter].blocks.append(Block(id: nid("b"), type: "game", text: "", node: node.name, playing: false, img: 0))
-            }
+            let block = Block(id: UUID().uuidString, type: "game", text: "", node: node.name, playing: false, img: 0, stopID: node.id)
+            guard insertStoryBlock(block, in: nodeChapter, after: anchor) else { return }
+            form.chapters[nodeChapter].nodes.append(node)
+            finishStoryNode()
             report(c("已添加节点", "Node added"))
         } else if form.chapters[nodeChapter].nodes.indices.contains(nodeIndex) {
+            finishStoryNode()
             let old = form.chapters[nodeChapter].nodes[nodeIndex].name
             form.chapters[nodeChapter].nodes[nodeIndex] = node
-            for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && form.chapters[nodeChapter].blocks[bi].node == old {
+            for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && (form.chapters[nodeChapter].blocks[bi].stopID.map { $0 == node.id } ?? (form.chapters[nodeChapter].blocks[bi].node == old)) {
                 form.chapters[nodeChapter].blocks[bi].node = node.name
             }
             report(c("节点已保存", "Stop saved"))
@@ -4964,6 +5192,7 @@ struct TopicEditorScreen: View {
             let old = form.chapters[nodeChapter].nodes[nodeIndex].name
             form.chapters[nodeChapter].nodes[nodeIndex].name = place.name
             form.chapters[nodeChapter].nodes[nodeIndex].addr = place.addr
+            form.chapters[nodeChapter].nodes[nodeIndex].storyOnly = false
             form.chapters[nodeChapter].nodes[nodeIndex].latitude = place.latitude
             form.chapters[nodeChapter].nodes[nodeIndex].longitude = place.longitude
             form.chapters[nodeChapter].nodes[nodeIndex].countryCode = place.countryCode
@@ -4978,6 +5207,7 @@ struct TopicEditorScreen: View {
             return
         }
         if nodeEdit?.name.isEmpty != false { nodeEdit?.name = place.name }
+        nodeEdit?.storyOnly = false
         nodeEdit?.addr = place.addr
         // Only a picked place carries a position (the samples have none).
         nodeEdit?.latitude = place.latitude
@@ -5091,27 +5321,28 @@ struct TopicEditorScreen: View {
         }
     }
 
-    private func addBlock(_ index: Int, _ type: String) {
-        guard form.chapters.indices.contains(index) else { return }
-        if type == "game", form.chapters[index].nodes.isEmpty {
-            beginNode(index, skipStoryCheck: true)
-            return
+    private func insertStoryBlock(_ block: Block, in index: Int, after anchor: String?) -> Bool {
+        guard form.chapters.indices.contains(index) else { return false }
+        let blocks = form.chapters[index].blocks
+        guard blocks.count < 200 else {
+            report(c("每章最多 200 个内容块", "Up to 200 blocks per chapter"))
+            return false
         }
-        var block = Block(id: nid("b"), type: type, text: "", node: "", playing: false, img: 0)
-        if type == "branch" {
-            if livePublish {
-                block.options = [Fork(text: ""), Fork(text: "")]
-            } else {
-                block.text = "往哪边走？"
-            }
-        }
-        if type == "audio" { block.text = "钟声采样.m4a" }
-        if type == "game" { block.node = form.chapters[index].nodes[0].name }
-        if type == "image" { block.img = form.chapters[index].blocks.count }
-        withAnimation(CheinMotion.pop) { form.chapters[index].blocks.append(block) }
+        let position = anchor.flatMap { id in blocks.firstIndex { $0.id == id } }.map { $0 + 1 } ?? blocks.count
+        form.chapters[index].blocks.insert(block, at: position)
+        storyScrollID = position == blocks.count ? nil : block.id
+        storyEndTick += 1
+        return true
+    }
+
+    private func addBlock(_ index: Int, _ type: String, speaker: String = "", atEnd: Bool = false) {
+        guard ["text", "line", "divider", "branch"].contains(type) else { return }
+        var block = Block(id: UUID().uuidString, type: type, text: "", node: "", playing: false, img: 0)
+        if type == "branch" { block.options = [Fork(text: ""), Fork(text: "")] }
+        if type == "line" { block.speaker = speaker }
+        guard insertStoryBlock(block, in: index, after: atEnd ? nil : focusBlock) else { return }
         buzz.play(.light)
         markDirty()
-        storyEndTick += 1
         if type == "branch", livePublish {
             beginFork(index, block.id)
             forkIsNew = true
@@ -5126,13 +5357,131 @@ struct TopicEditorScreen: View {
         }
     }
 
-    private func cycleCover(_ index: Int) {
-        guard form.chapters.indices.contains(index) else { return }
-        let current = form.chapters[index].cover ?? -1
-        form.chapters[index].cover = current + 1
-        buzz.play(.selection)
+    private struct GroupPick {
+        let chapter: String
+        let anchor: String?
+        let block: String?
+        let layout: Int?
+        let account: String
+    }
+
+    private func pickGroup(_ index: Int, layout: Int?, block: String? = nil) {
+        guard photoUpload == nil, form.chapters.indices.contains(index),
+              let account = liveSend?.data.l18AccountKey else { return }
+        storyReplaceID = nil
+        groupPick = GroupPick(chapter: form.chapters[index].id, anchor: focusBlock, block: block, layout: layout, account: account)
+        storyPicking = true
+    }
+
+    private func uploadGroup(_ item: PhotosPickerItem, pick: GroupPick) async {
+        guard let data = liveSend?.data, photoUpload == nil else { return }
+        let job = UUID()
+        photoUpload = job
+        defer { if photoUpload == job { photoUpload = nil } }
+        guard let bytes = try? await item.loadTransferable(type: Data.self), !bytes.isEmpty,
+              data.l18AccountKey == pick.account,
+              case .uploaded(let url) = await data.l18UploadImage(bytes, use: .storyPicture),
+              data.l18AccountKey == pick.account, photoUpload == job,
+              let index = form.chapters.firstIndex(where: { $0.id == pick.chapter }) else {
+            report(c("图片上传失败，请重试", "Picture upload failed. Try again"))
+            return
+        }
+        let photo = L18StoryPhoto(url: url)
+        if let key = pick.block {
+            guard let bi = form.chapters[index].blocks.firstIndex(where: { $0.id == key }),
+                  let photos = form.chapters[index].blocks[bi].images, photos.count < (pick.layout ?? 6) else { return }
+            form.chapters[index].blocks[bi].images = photos + [photo]
+        } else {
+            var block = Block(id: UUID().uuidString, type: pick.layout == nil ? "dream" : "gallery", text: "", node: "", playing: false, img: 0)
+            block.layout = pick.layout
+            block.images = [photo]
+            guard insertStoryBlock(block, in: index, after: pick.anchor) else { return }
+        }
         markDirty()
-        report(current < 0 ? c("已添加封面", "Cover added") : c("已更换封面", "Cover changed"))
+        buzz.play(.light)
+    }
+
+    private func photoGroup(_ ci: Int, _ block: Block) -> some View {
+        let images = block.images ?? []
+        let count = block.layout ?? 6
+        let columns = count == 4 ? 2 : min(3, max(1, count))
+        let album = block.type == "dream"
+        return VStack(alignment: .leading) {
+            TextField((album ? c("相册名称", "Album title") : c("图片说明", "Image description")).text(lang),
+                      text: Binding(get: { block.text }, set: { value in
+                          setStoryBlock(block.id) { $0.text = L18TopicWire.clipped(value, utf16: album ? 20 : 80) }
+                          markDirty()
+                      }), axis: .vertical)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns)) {
+                ForEach(images.indices, id: \.self) { index in
+                    VStack {
+                        L18LivePicture(path: images[index].url)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
+                            .overlay(alignment: .topTrailing) {
+                                L18IconButton(system: "minus.circle", label: c("删除图片", "Delete photo")) {
+                                    if images.count == 1 {
+                                        if let bi = form.chapters[ci].blocks.firstIndex(where: { $0.id == block.id }) {
+                                            dropBlock(chapter: ci, from: bi, to: bi, delete: true)
+                                        }
+                                    } else {
+                                        setStoryBlock(block.id) { $0.images?.remove(at: index) }
+                                        markDirty()
+                                    }
+                                }
+                            }
+                        if album {
+                            TextField(c("配文", "Caption").text(lang), text: Binding(get: { images[index].line }, set: { value in
+                                setStoryBlock(block.id) {
+                                    guard $0.images?.indices.contains(index) == true else { return }
+                                    $0.images?[index].line = L18TopicWire.clipped(value, utf16: 80)
+                                }
+                                markDirty()
+                            }), axis: .vertical)
+                        }
+                    }
+                }
+                if images.count < count {
+                    L18IconButton(system: "plus", label: c("添加图片", "Add photo")) {
+                        pickGroup(ci, layout: block.layout, block: block.id)
+                    }.disabled(photoUpload != nil)
+                }
+            }
+        }
+    }
+
+    private func dialogue(_ block: Block) -> some View {
+        let replies = block.replies ?? []
+        let name = form.storyMembers?.first(where: { $0.id == block.speaker })?.name
+        return VStack(alignment: .leading) {
+            Text(block.speaker == "player" ? c("玩家", "Player").text(lang) : name ?? block.speaker)
+                .font(.chein(.subhead, weight: .semibold))
+            TextField(c("台词", "Line").text(lang), text: Binding(get: { block.text }, set: { value in
+                setStoryBlock(block.id) { $0.text = L18TopicWire.clipped(value, utf16: 300) }
+                markDirty()
+            }), axis: .vertical)
+            ForEach(replies.indices, id: \.self) { i in
+                HStack {
+                    TextField(c("玩家回答", "Player reply").text(lang), text: Binding(get: { replies[i] }, set: { value in
+                        setStoryBlock(block.id) {
+                            guard $0.replies?.indices.contains(i) == true else { return }
+                            $0.replies?[i] = L18TopicWire.clipped(value, utf16: 20)
+                        }
+                        markDirty()
+                    }), axis: .vertical)
+                    L18IconButton(system: "minus.circle", label: c("删除回答", "Remove reply")) {
+                        setStoryBlock(block.id) { $0.replies?.remove(at: i) }
+                        markDirty()
+                    }
+                }
+            }
+            if replies.count < 3 && block.speaker != "player" {
+                Button(c("添加玩家回答", "Add player reply").text(lang)) {
+                    setStoryBlock(block.id) { $0.replies = replies + [""] }
+                    markDirty()
+                }.frame(minHeight: CheinHit.minimum)
+            }
+        }
     }
 
     private func insertImage() {
@@ -5351,11 +5700,23 @@ struct TopicEditorScreen: View {
         markDirty()
     }
 
+    private func removeStoryStop(_ key: String, chapter: Int) {
+        var value = form.chapters[chapter]
+        guard let stop = value.nodes.first(where: { $0.id == key }) else { return }
+        value.nodes.removeAll { $0.id == key }
+        let unique = !value.nodes.contains { $0.name == stop.name }
+        value.blocks.removeAll { $0.type == "game" && ($0.stopID == key || ($0.stopID == nil && unique && $0.node == stop.name)) }
+        if let station = savedStation(key) {
+            value.voices?.removeAll { $0.nodeId == station || $0.nodeId == L18StoryEditing.station(key) && $0.nodeId != nil }
+        }
+        form.chapters[chapter] = value
+    }
+
     private func dropNode(chapter: Int, from: Int, to: Int, delete: Bool) {
         guard form.chapters.indices.contains(chapter), form.chapters[chapter].nodes.indices.contains(from) else { return }
         if delete {
             rememberUndo(c("已删除", "Deleted"), floating: true)
-            form.chapters[chapter].nodes.remove(at: from)
+            removeStoryStop(form.chapters[chapter].nodes[from].id, chapter: chapter)
             buzz.play(.light)
         } else {
             guard form.chapters[chapter].nodes.indices.contains(to) else { return }
@@ -5370,7 +5731,13 @@ struct TopicEditorScreen: View {
         guard form.chapters.indices.contains(chapter), form.chapters[chapter].blocks.indices.contains(from) else { return }
         if delete {
             rememberUndo(c("已删除", "Deleted"), floating: true)
-            form.chapters[chapter].blocks.remove(at: from)
+            let removed = form.chapters[chapter].blocks.remove(at: from)
+            if removed.type == "game" {
+                let matches = form.chapters[chapter].nodes.filter { $0.name == removed.node }
+                if let key = removed.stopID ?? (matches.count == 1 ? matches.first?.id : nil) {
+                    removeStoryStop(key, chapter: chapter)
+                }
+            }
             buzz.play(.light)
         } else {
             guard form.chapters[chapter].blocks.indices.contains(to) else { return }
@@ -5480,6 +5847,13 @@ struct TopicEditorScreen: View {
     }
 
     private func dismissCover() {
+        templateRequest = nil
+        if sheet == .story { queueStorySave(immediate: true) }
+        if sheet == .chapter { voiceUpload = nil }
+        if storyNode && (sheet == .node || (sheet == .games && sheetBehind != .node)) {
+            finishStoryNode()
+            return
+        }
         buzz.play(.light)
         focusBlock = nil
         if share != nil {
@@ -5610,15 +5984,7 @@ struct TopicEditorScreen: View {
     }
 
     private func storyAdd(_ title: CheinCopy, _ icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.chein(.title3)).frame(height: CheinSpace.titleToContent)
-                L18Label(copy: title, style: .caption, align: .center)
-            }
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + CheinRadius.s)
-            .contentShape(Rectangle())
-        }
+        Button(action: action) { storyTab(title, icon) }
         .buttonStyle(L18TopicEdRowPress())
         .clipShape(CheinRadius.continuous(CheinRadius.s))
         .accessibilityLabel(c("添加\(title.zh)", "Add \(title.en.lowercased())").text(lang))
@@ -5660,6 +6026,8 @@ extension TopicEditorScreen {
         var coversH: [String] = []
         var audio = ""
         var playMode = 1
+        var storyMembers: [L18StoryMember]?
+        var storyCastEnabled: Bool?
         var castOn = false
         var castNamed = true
         var idents: [Ident] = [Ident(id: "i1", name: "记者", note: "来调查钟楼停摆的真相")]
@@ -5750,6 +6118,11 @@ extension TopicEditorScreen {
             }
         }
 
+        var atmosphere: String?
+        var castOn: Bool?
+        var castIds: [String]?
+        var voices: [L18StoryBeat]?
+
         private static func firstParagraph(_ blocks: [Block]) -> String {
             guard let first = blocks.first, first.type == "text" else { return "" }
             return first.text
@@ -5809,6 +6182,7 @@ extension TopicEditorScreen {
         var photoURL: String? = nil
         /// The picked place's IANA zone (live search); nil when unknown.
         var timeZone: String? = nil
+        var storyOnly: Bool?
     }
 
     struct Block: Identifiable, Equatable, Codable {
@@ -5827,6 +6201,9 @@ extension TopicEditorScreen {
         var upload: String = ""
         /// A stop block loaded from a stored route: the stop's id (the page names stops by name; two stops can share one).
         var stopID: String? = nil
+        var layout: Int?
+        var images: [L18StoryPhoto]?
+        var replies: [String]?
     }
 
     /// One 分支任务 option. `target` is `continue` (继续本章), `end` (结束本章) or another chapter's id.
@@ -6625,6 +7002,8 @@ extension TopicEditorScreen {
     /// route), so the provider matches rows by id and never by position. `liveTopicDraft` builds the rows in form order.
     private func liveDraftWithIDs() -> L18TopicDraft {
         var draft: L18TopicDraft = liveTopicDraft()
+        draft.storyMembers = form.storyMembers
+        draft.storyCastEnabled = form.storyCastEnabled
         draft.clubID = Int(form.club)
         for (index, chapter) in form.chapters.enumerated() where index < draft.chapters.count {
             draft.chapters[index].id = chapter.id
@@ -6695,9 +7074,13 @@ extension TopicEditorScreen {
                 if seed.limited { soldLocked = true }
                 liveCloudDraft = seed.isCloudDraft
                 // The loaded route is the server's own: 已存云端 until the author changes it.
-                livePlace = sender.place ?? .cloud
+                livePlace = liveRestoredCopy ? .device : sender.place ?? .cloud
+                storyNeedsSync = liveRestoredCopy && seed.isCloudDraft
                 live = "normal"
-                if !Task.isCancelled { liveRouteKey = routeKey }
+                if !Task.isCancelled {
+                    liveRouteKey = routeKey
+                    if storyNeedsSync { queueStorySave(immediate: true) }
+                }
             case .failed, .empty, .loading:
                 live = "error"
                 return
@@ -6872,8 +7255,10 @@ extension TopicEditorScreen {
         baseline = restored
         sender.adopt(saved)
         livePlace = saved.place
-        liveCloudDraft = saved.place == .cloud
+        liveCloudDraft = saved.topicID != nil
+        storyNeedsSync = saved.place == .device
         liveApplyClubRule()
+        if storyNeedsSync { queueStorySave(immediate: true) }
         report(c("已恢复草稿", "Draft restored"))
     }
 
@@ -6891,6 +7276,7 @@ extension TopicEditorScreen {
         switch result {
         case .saved(let place, _):
             livePlace = place
+            storyNeedsSync = place == .device && (editTopicID == nil || sender.cloudDraft)
             liveCloudDraft = sender.cloudDraft
             liveRestoredCopy = false
             liveCopySaved = place == .cloud
@@ -7106,6 +7492,10 @@ extension TopicEditorScreen {
     /// True when the signed-in account changed since this visit began: its identity input and status are dropped.
     @discardableResult private func liveCheckAccount() -> Bool {
         guard let sender = liveSend, sender.accountChanged() else { return false }
+        storySaveTask?.cancel()
+        storyNeedsSync = false
+        photoUpload = nil
+        voiceUpload = nil
         liveForgetIdentity()
         liveIdentity = nil
         livePlace = nil

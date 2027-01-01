@@ -1,4 +1,5 @@
 import AVFoundation
+import SRStory
 import CheinDesign
 import Combine
 import SwiftUI
@@ -21,13 +22,15 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     public let url: URL
     /// The recording's length when the server sends it (seconds); nil until the file itself tells it.
     public let seconds: Double?
+    public let followsStoryAudio: Bool
 
-    public init?(id: Int, title: String, rawURL: String?, seconds: Double? = nil) {
+    public init?(id: Int, title: String, rawURL: String?, seconds: Double? = nil, followsStoryAudio: Bool = true) {
         guard let raw = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
               let url = URL(string: raw), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
         self.id = id
         self.title = title
         self.url = url
+        self.followsStoryAudio = followsStoryAudio
         self.seconds = seconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 }
@@ -87,6 +90,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
     func toggle() { playing ? pause() : play() }
 
     func play() {
+        guard !narration.followsStoryAudio || UserDefaults.standard.object(forKey: StoryWalkingVoice.preference) as? Bool != false else { return }
         if Self.current !== self { Self.current?.stop() }
         Self.current = self
         // A failed item never plays again: start over with a new one. `failed` also covers an item that failed while
@@ -295,6 +299,7 @@ public struct L19ChapterNarration: Sendable, Equatable, Identifiable {
 /// Draw it only when the chapter has a narration; the caller passes nil otherwise and nothing is drawn.
 struct L19NarrationBar: View {
     let narration: L19ChapterNarration
+    @AppStorage(StoryWalkingVoice.preference) private var audioEnabled = true
     @StateObject private var player: L19NarrationPlayer
     @Environment(\.cheinLang) private var lang
     @State private var scrub: Double?
@@ -315,6 +320,7 @@ struct L19NarrationBar: View {
                     .background(CheinColor.primaryFill, in: Circle())
             }
             .buttonStyle(.plain)
+            .disabled(narration.followsStoryAudio && !audioEnabled)
             .accessibilityLabel(player.playing ? L19NarrationCopy.pause.text(lang) : L19NarrationCopy.play.text(lang))
             .accessibilityValue(player.waiting ? L19NarrationCopy.loading.text(lang) : "")
             .cheinHaptic(.selection, trigger: player.playing)
@@ -354,6 +360,7 @@ struct L19NarrationBar: View {
         .background(CheinColor.raised, in: twoRows ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
         .padding(.horizontal, 12)
         .task { await player.loadLength() }
+        .onChange(of: audioEnabled, initial: true) { _, on in if narration.followsStoryAudio, !on { player.pause() } }
         .onDisappear { player.stop() }
         .onChange(of: player.failed) { _, failed in
             if failed { AccessibilityNotification.Announcement(L19NarrationCopy.failed.text(lang)).post() }

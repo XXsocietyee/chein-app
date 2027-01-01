@@ -2,6 +2,15 @@ import AVFoundation
 import Combine
 import SwiftUI
 
+// Scoped to the live story station and its presented games. Other media consumers keep their own policy.
+private struct StationAudioKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var stationAudioEnabled: Bool {
+        get { self[StationAudioKey.self] }
+        set { self[StationAudioKey.self] = newValue }
+    }
+}
+
 /// Mount only for source-backed, unlocked topic/chapter audio. Owner creates a fresh model per view identity.
 @MainActor struct PlatformAudioConsumerView: View {
     @Bindable var model: PlatformAudioPlayback
@@ -98,6 +107,7 @@ extension PlatformMapApp {
 
 /// Additive host seam: a nil factory keeps application defaults dormant. Re-entry creates a fresh player.
 @MainActor struct PlatformAudioHost: View {
+    @Environment(\.stationAudioEnabled) private var audioEnabled
     let rawURL: String?
     let scope: UUID
     var makeModel: (@MainActor () -> PlatformAudioPlayback)? = nil
@@ -111,7 +121,7 @@ extension PlatformMapApp {
     var body: some View {
         // The lifecycle sits on one VStack that stays while the label is swapped for the player: on a Group the
         // label's onDisappear disposed the player just made. Each player gets its own view, so a fresh one selects.
-        if hasSound {
+        if hasSound && audioEnabled {
             VStack(alignment: .leading, spacing: 0) {
                 if let model { PlatformAudioConsumerView(model: model, source: source).id(ObjectIdentifier(model)) }
                 // Without a playback driver nothing is drawn: never the dead 音频播放暂不可用 line.
@@ -142,6 +152,7 @@ extension PlatformMapApp {
 
 /// Decision #20: node narration / voice. The player taps play; nothing starts on appear.
 @MainActor struct NodeNarrationAVPlayer: View {
+    @Environment(\.stationAudioEnabled) private var audioEnabled
     let rawURL: String
     @State private var player: AVPlayer?
     @State private var playing = false
@@ -155,7 +166,7 @@ extension PlatformMapApp {
     }
 
     var body: some View {
-        if Self.playable(rawURL) {
+        if audioEnabled && Self.playable(rawURL) {
             VStack(alignment: .leading, spacing: 4) {
                 Button(action: toggle) {
                     Label(playing ? "platform.audio.pause" : "platform.audio.play",

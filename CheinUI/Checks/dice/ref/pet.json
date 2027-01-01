@@ -1,0 +1,74 @@
+{
+ "cell": [
+  480,
+  508
+ ],
+ "columns": 8,
+ "clips": {
+  "idle": {
+   "frames": 32,
+   "fps": 12,
+   "pingpong": true
+  },
+  "walk": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  },
+  "sniff": {
+   "frames": 24,
+   "fps": 15,
+   "pingpong": false
+  },
+  "cheer": {
+   "frames": 14,
+   "fps": 15,
+   "pingpong": false
+  },
+  "sad": {
+   "frames": 16,
+   "fps": 10,
+   "pingpong": true
+  },
+  "sleep": {
+   "frames": 16,
+   "fps": 8,
+   "pingpong": true
+  },
+  "talk": {
+   "frames": 24,
+   "fps": 15,
+   "pingpong": false
+  },
+  "poke": {
+   "frames": 20,
+   "fps": 18,
+   "pingpong": false
+  },
+  "walkf": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  },
+  "walkr": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  },
+  "walks": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  },
+  "walkb": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  },
+  "walkq": {
+   "frames": 16,
+   "fps": 20,
+   "pingpong": false
+  }
+ }
+}

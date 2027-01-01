@@ -437,6 +437,9 @@ public struct PlayKitAlbumProjection: Equatable {
     /// Empty when the segment has no title; the screen shows the localized word for album.
     public let title: String
     public let photos: [Photo]
+    /// Keep the author's preview separate from the completion receipt.
+    public let authorPhotos: [Photo]
+    public var displayPhotos: [Photo] { authorPhotos.isEmpty ? photos : authorPhotos }
     public let done: Bool
     /// R5 outcome rules let the player finish the album with a photo. Earlier rules only show it.
     public let completionEnabled: Bool
@@ -454,12 +457,14 @@ public struct PlayKitAlbumProjection: Equatable {
         // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
         title = r5 ? "" : (segment["title"].text ?? "")
         // Before completion, R5 images are author art; only the completion receipt is player evidence.
-        let rows = r5 && !done ? [] : (segment["images"].array ?? [])
-        photos = rows.enumerated().compactMap { offset, row in
+        let rows = segment["images"].array ?? []
+        let images: [Photo] = rows.enumerated().compactMap { offset, row in
             let url = row.text ?? row["url"].text ?? ""
             guard !url.isEmpty else { return nil }
-            return Photo(id: offset, url: url, line: row["line"].text ?? "")
+            return Photo(id: offset, url: url, line: row["line"].text ?? row["caption"].text ?? "")
         }
+        authorPhotos = r5 && !done ? images : []
+        photos = r5 && !done ? [] : images
     }
 }
 

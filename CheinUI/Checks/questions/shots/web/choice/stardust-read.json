@@ -1,0 +1,538 @@
+{
+ "image": "choice/stardust-read.jpg",
+ "size": [
+  780,
+  1688
+ ],
+ "jpegQuality": 95,
+ "fonts": {
+  "PingFang SC": "Noto Sans CJK SC",
+  "Songti SC": "Noto Serif CJK SC",
+  "STSong": "Noto Serif CJK SC",
+  "Helvetica Neue": "Liberation Sans",
+  "Helvetica": "Liberation Sans",
+  "Georgia": "Liberation Serif",
+  "Times New Roman": "Liberation Serif",
+  "sans-serif": "Noto Sans CJK SC",
+  "serif": "Noto Serif CJK SC"
+ },
+ "kind": "choice-dot",
+ "theme": "stardust",
+ "palette": "default",
+ "moment": "read",
+ "question": {
+  "id": "99000017",
+  "title": "哪一样，只有她认得？",
+  "data": {
+   "k": "choice-dot",
+   "q": "哪一样，只有她认得？",
+   "o": [
+    [
+     "带子里的那句话",
+     1,
+     ""
+    ],
+    [
+     "阿蓬的尾巴",
+     0,
+     ""
+    ],
+    [
+     "窗边的灯",
+     0,
+     ""
+    ],
+    [
+     "登记簿",
+     0,
+     ""
+    ]
+   ],
+   "ok": "「喂，听得见吗？」\n十一年前她自己的声音，从窗口飘了出去。",
+   "no": "这个谁都认得。",
+   "h": [
+    "她只录过一遍。",
+    "是听的，不是看的。"
+   ],
+   "n": "隔着一条河"
+  }
+ },
+ "clock": {
+  "t": 7.969,
+  "step": 0.017,
+  "zero": "t=0 是这道题能动的那一帧，进场动画不算",
+  "sinceContinueScreen": 2.409
+ },
+ "pointers": [
+  {
+   "t": 0.545,
+   "phase": "down",
+   "x": 101.662,
+   "y": 707.338
+  },
+  {
+   "t": 0.561,
+   "phase": "move",
+   "x": 101.763,
+   "y": 707.434
+  },
+  {
+   "t": 0.578,
+   "phase": "move",
+   "x": 102.065,
+   "y": 707.721
+  },
+  {
+   "t": 0.594,
+   "phase": "move",
+   "x": 102.569,
+   "y": 708.2
+  },
+  {
+   "t": 0.611,
+   "phase": "move",
+   "x": 103.274,
+   "y": 708.871
+  },
+  {
+   "t": 0.627,
+   "phase": "move",
+   "x": 104.18,
+   "y": 709.734
+  },
+  {
+   "t": 0.644,
+   "phase": "move",
+   "x": 105.289,
+   "y": 710.788
+  },
+  {
+   "t": 0.66,
+   "phase": "move",
+   "x": 106.605,
+   "y": 712.026
+  },
+  {
+   "t": 0.676,
+   "phase": "move",
+   "x": 108.186,
+   "y": 713.386
+  },
+  {
+   "t": 0.693,
+   "phase": "move",
+   "x": 109.978,
+   "y": 714.927
+  },
+  {
+   "t": 0.709,
+   "phase": "move",
+   "x": 112.003,
+   "y": 716.623
+  },
+  {
+   "t": 0.726,
+   "phase": "move",
+   "x": 114.309,
+   "y": 718.413
+  },
+  {
+   "t": 0.742,
+   "phase": "move",
+   "x": 116.841,
+   "y": 720.367
+  },
+  {
+   "t": 0.759,
+   "phase": "move",
+   "x": 119.689,
+   "y": 722.358
+  },
+  {
+   "t": 0.775,
+   "phase": "move",
+   "x": 122.788,
+   "y": 724.475
+  },
+  {
+   "t": 0.792,
+   "phase": "move",
+   "x": 126.204,
+   "y": 726.617
+  },
+  {
+   "t": 0.808,
+   "phase": "move",
+   "x": 129.921,
+   "y": 728.797
+  },
+  {
+   "t": 0.825,
+   "phase": "move",
+   "x": 133.937,
+   "y": 731.013
+  },
+  {
+   "t": 0.841,
+   "phase": "move",
+   "x": 138.298,
+   "y": 733.174
+  },
+  {
+   "t": 0.858,
+   "phase": "move",
+   "x": 142.99,
+   "y": 735.279
+  },
+  {
+   "t": 0.874,
+   "phase": "move",
+   "x": 147.95,
+   "y": 737.287
+  },
+  {
+   "t": 0.907,
+   "phase": "move",
+   "x": 152.785,
+   "y": 739.041
+  },
+  {
+   "t": 0.924,
+   "phase": "move",
+   "x": 157.42,
+   "y": 740.525
+  },
+  {
+   "t": 0.94,
+   "phase": "move",
+   "x": 161.846,
+   "y": 741.728
+  },
+  {
+   "t": 0.957,
+   "phase": "move",
+   "x": 166.032,
+   "y": 742.749
+  },
+  {
+   "t": 0.973,
+   "phase": "move",
+   "x": 169.976,
+   "y": 743.588
+  },
+  {
+   "t": 0.99,
+   "phase": "move",
+   "x": 173.675,
+   "y": 744.225
+  },
+  {
+   "t": 1.006,
+   "phase": "move",
+   "x": 177.107,
+   "y": 744.777
+  },
+  {
+   "t": 1.023,
+   "phase": "move",
+   "x": 180.284,
+   "y": 745.136
+  },
+  {
+   "t": 1.039,
+   "phase": "move",
+   "x": 183.186,
+   "y": 745.455
+  },
+  {
+   "t": 1.056,
+   "phase": "move",
+   "x": 185.82,
+   "y": 745.646
+  },
+  {
+   "t": 1.072,
+   "phase": "move",
+   "x": 188.18,
+   "y": 745.786
+  },
+  {
+   "t": 1.089,
+   "phase": "move",
+   "x": 190.261,
+   "y": 745.91
+  },
+  {
+   "t": 1.105,
+   "phase": "move",
+   "x": 192.068,
+   "y": 745.937
+  },
+  {
+   "t": 1.122,
+   "phase": "move",
+   "x": 193.598,
+   "y": 745.951
+  },
+  {
+   "t": 1.138,
+   "phase": "move",
+   "x": 194.849,
+   "y": 745.963
+  },
+  {
+   "t": 1.155,
+   "phase": "move",
+   "x": 195.822,
+   "y": 745.972
+  },
+  {
+   "t": 1.171,
+   "phase": "move",
+   "x": 196.517,
+   "y": 745.979
+  },
+  {
+   "t": 1.188,
+   "phase": "move",
+   "x": 196.934,
+   "y": 745.982
+  },
+  {
+   "t": 1.204,
+   "phase": "move",
+   "x": 197.073,
+   "y": 745.984
+  },
+  {
+   "t": 1.27,
+   "phase": "up",
+   "x": 197.073,
+   "y": 745.984
+  }
+ ],
+ "verdict": {
+  "t": 2.393,
+  "ok": true
+ },
+ "now": {
+  "held": false,
+  "finger": [
+   197.073,
+   745.984
+  ],
+  "shell": {
+   "phase": "read",
+   "colors": {
+    "mat": "stardust",
+    "bg": "#0a0a0a",
+    "ink": "#f2f2f0",
+    "acc": "#e9e2d0",
+    "lt": false,
+    "k": "#f5f5f4",
+    "gold": "#EDBB5C",
+    "face": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "veil": "transparent"
+   },
+   "y0": 155,
+   "question": {
+    "x": 28,
+    "y": 122,
+    "w": 334,
+    "h": 32.188,
+    "text": "哪一样，只有她认得？",
+    "fontSize": 23,
+    "lineHeight": 32.2,
+    "fontWeight": "700",
+    "fontFamily": "\"Helvetica Neue\", \"PingFang SC\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(242, 242, 240)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "哪一样，只有她认得？",
+      "x": 28,
+      "y": 121,
+      "w": 227.703,
+      "h": 34
+     }
+    ]
+   },
+   "message": {
+    "x": 28,
+    "y": 165,
+    "w": 334,
+    "h": 0,
+    "text": "",
+    "fontSize": 14.5,
+    "lineHeight": 21.75,
+    "fontWeight": "500",
+    "fontFamily": "\"Helvetica Neue\", \"PingFang SC\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(242, 242, 240)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0,
+    "visible": false,
+    "lines": []
+   },
+   "hint": {
+    "x": 62,
+    "y": 50,
+    "w": 48,
+    "h": 44,
+    "text": "提示",
+    "fontSize": 14,
+    "lineHeight": 14,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(242, 242, 240)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "提示",
+      "x": 72,
+      "y": 63,
+      "w": 28,
+      "h": 17
+     }
+    ]
+   },
+   "keepsake": {
+    "from": {
+     "y": 286.04,
+     "h": 127.92,
+     "x": 0,
+     "w": 390
+    },
+    "now": {
+     "x": 12,
+     "y": 111.991,
+     "w": 366,
+     "h": 120.035
+    }
+   },
+   "reply": [
+    {
+     "x": 28,
+     "y": 256.047,
+     "w": 334,
+     "h": 28.375,
+     "text": "「喂，听得见吗？」",
+     "fontSize": 16.5,
+     "lineHeight": 28.38,
+     "fontWeight": "400",
+     "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+     "color": "rgb(242, 242, 240)",
+     "background": "rgba(0, 0, 0, 0)",
+     "radius": "0px",
+     "opacity": 1,
+     "visible": true,
+     "lines": [
+      {
+       "text": "「喂，听得见吗？」",
+       "x": 28,
+       "y": 260.047,
+       "w": 148.5,
+       "h": 20
+      }
+     ]
+    },
+    {
+     "x": 28,
+     "y": 293.484,
+     "w": 334,
+     "h": 28.375,
+     "text": "十一年前她自己的声音，从窗口飘了出去。",
+     "fontSize": 16.5,
+     "lineHeight": 28.38,
+     "fontWeight": "400",
+     "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+     "color": "rgb(242, 242, 240)",
+     "background": "rgba(0, 0, 0, 0)",
+     "radius": "0px",
+     "opacity": 1,
+     "visible": true,
+     "lines": [
+      {
+       "text": "十一年前她自己的声音，从窗口飘了出去。",
+       "x": 28,
+       "y": 297.484,
+       "w": 313.5,
+       "h": 20
+      }
+     ]
+    }
+   ],
+   "goOn": {
+    "x": 28,
+    "y": 748,
+    "w": 334,
+    "h": 52,
+    "text": "继续",
+    "fontSize": 16,
+    "lineHeight": 16,
+    "fontWeight": "600",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(10, 10, 10)",
+    "background": "rgb(245, 245, 244)",
+    "radius": "26px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "继续",
+      "x": 178.984,
+      "y": 764,
+      "w": 32.016,
+      "h": 20
+     }
+    ]
+   }
+  },
+  "stage": null,
+  "pet": {
+   "classes": [
+    "by-ok",
+    "by-in"
+   ],
+   "rect": {
+    "x": 246.56,
+    "y": 610.001,
+    "w": 138,
+    "h": 146.28
+   },
+   "scale": "0.92",
+   "bubble": {
+    "x": 165.586,
+    "y": 656.001,
+    "w": 110.414,
+    "h": 39.56,
+    "text": "我也想选它！",
+    "fontSize": 15,
+    "lineHeight": 21,
+    "fontWeight": "600",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(17, 17, 17)",
+    "background": "rgb(255, 255, 255)",
+    "radius": "18px 18px 5px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "我也想选它！",
+      "x": 179.386,
+      "y": 667.041,
+      "w": 82.814,
+      "h": 17.48
+     }
+    ]
+   },
+   "kind": "choice-dot"
+  }
+ }
+}
