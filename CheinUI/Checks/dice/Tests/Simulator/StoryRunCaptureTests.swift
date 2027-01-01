@@ -14,39 +14,66 @@ final class StoryRunCaptureTests: XCTestCase {
     func testStoryRunScreens() async throws {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        let previous = scene?.windows.first(where: \.isKeyWindow)
-        // SwiftPM 在模拟器的 xctest 进程中可能没有宿主场景。
+        for look in Look.allCases {
+            let choice = look.choiceStyle == .dot ? "q-choice-dot" : "q-choice"
+            // Lay out the real passport in a hidden window while the other pages run.
+            // Its textures load asynchronously from SRPassportSurface.layoutSubviews.
+            let book = try prepare("passport", look: look, scene: scene)
+            defer { book.window.rootViewController = nil }
+            for id in ["story-open", choice, "dice-ready", "story-whole-end", "passport"] {
+                let page = try (id == "passport" ? book : prepare(id, look: look, scene: scene))
+                try await capturePage(page, isPassport: id == "passport")
+            }
+        }
+    }
+
+    private struct Page {
+        let name: String
+        let window: UIWindow
+        let controller: UIViewController
+    }
+
+    @MainActor
+    private func prepare(_ id: String, look: Look, scene: UIWindowScene?) throws -> Page {
+        let name = "A0-\(look.rawValue)-\(id)"
+        let view = try screen(id, look: look)
         let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
+        let controller = UIHostingController(rootView: view.id(name).environment(\.scenePhase, .active))
+        window.rootViewController = controller
+        controller.loadViewIfNeeded()
+        controller.view.frame = window.bounds
+        window.layoutIfNeeded()
+        controller.view.layoutIfNeeded()
+        if let surface = passport(in: controller.view) { surface.framebufferOnly = false }
+        return Page(name: name, window: window, controller: controller)
+    }
+
+    @MainActor
+    private func capturePage(_ page: Page, isPassport: Bool) async throws {
+        let window = page.window, controller = page.controller, name = page.name
+        let scene = window.windowScene
+        let previous = scene?.windows.first(where: \.isKeyWindow)
+        // A scene-less SwiftPM window needs explicit, balanced appearance events.
+        // QZQuestionScreen creates its model when it first appears.
+        if scene == nil { controller.beginAppearanceTransition(true, animated: false) }
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        controller.view.layoutIfNeeded()
+        if scene == nil { controller.endAppearanceTransition() }
         defer {
+            if scene == nil { controller.beginAppearanceTransition(false, animated: false) }
             window.isHidden = true
+            if scene == nil { controller.endAppearanceTransition() }
             window.rootViewController = nil
             previous?.makeKey()
         }
-        for look in Look.allCases {
-            let choice = look.choiceStyle == .dot ? "q-choice-dot" : "q-choice"
-            for id in ["story-open", choice, "dice-ready", "story-whole-end", "passport"] {
-                let view = try screen(id, look: look)
-                let name = "A0-\(look.rawValue)-\(id)"
-                let controller = UIHostingController(rootView: view.id(name))
-                window.rootViewController = controller
-                window.makeKeyAndVisible()
-                // A scene-less test window does not reliably deliver appearance events.
-                // QZQuestionScreen builds its model in onAppear.
-                if scene == nil { controller.beginAppearanceTransition(true, animated: false) }
-                window.layoutIfNeeded()
-                controller.view.layoutIfNeeded()
-                if scene == nil { controller.endAppearanceTransition() }
-                if let surface = passport(in: controller.view) { surface.framebufferOnly = false }
-                try await Task.sleep(for: .seconds(id == "passport" ? 12 : 4))
-                let image = try await settledCapture(controller.view, name: name)
-                XCTAssertTrue(hasContent(image), "Empty capture: \(name)")
-                let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
-                attachment.name = name
-                attachment.lifetime = .keepAlways
-                add(attachment)
-                window.rootViewController = nil
-            }
-        }
+        try await Task.sleep(for: .seconds(isPassport ? 12 : 4))
+        let image = try await settledCapture(controller.view, name: name, isPassport: isPassport)
+        XCTAssertTrue(hasContent(image), "Empty capture: \(name)")
+        let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData(), name), uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor
@@ -59,7 +86,7 @@ final class StoryRunCaptureTests: XCTestCase {
     }
 
     @MainActor
-    private func settledCapture(_ view: UIView, name: String) async throws -> UIImage {
+    private func settledCapture(_ view: UIView, name: String, isPassport: Bool) async throws -> UIImage {
         let deadline = ContinuousClock.now + .seconds(12)
         while true {
             view.layoutIfNeeded()
@@ -68,13 +95,19 @@ final class StoryRunCaptureTests: XCTestCase {
             let frame = surface.flatMap { metalFrame($0) }
             // CALayer.render omits CAMetalLayer. Insert only its own pixels at the
             // same depth so the real heading and return button remain above it.
-            if let surface, let frame {
-                frame.frame = surface.frame
-                surface.superview?.insertSubview(frame, aboveSubview: surface)
+            if let surface, let frame, let parent = surface.superview {
+                frame.bounds = surface.bounds
+                frame.center = surface.center
+                frame.transform = surface.transform
+                frame.alpha = surface.alpha
+                parent.insertSubview(frame, aboveSubview: surface)
             }
-            let image = try capture(view, name: name, local: surface != nil)
-            frame?.removeFromSuperview()
-            let ready = surface == nil || frame != nil
+            let ready = frame?.superview != nil || (!isPassport && surface == nil)
+            let image: UIImage
+            do {
+                defer { frame?.removeFromSuperview() }
+                image = try capture(view, name: name, local: surface != nil)
+            }
             if ready && hasContent(image) { return image }
             if ContinuousClock.now >= deadline {
                 if !ready { XCTFail("Missing Metal frame: \(name)") }
