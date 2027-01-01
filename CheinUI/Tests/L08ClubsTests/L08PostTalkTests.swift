@@ -21,7 +21,13 @@ private final class TalkFake: L08PostTalkData {
     var postAnswer: L08TalkWrite = .done
     var reads = 0
     /// Held until the test lets the send answer.
-    var gate: CheckedContinuation<Void, Never>?
+    private var gate: CheckedContinuation<Void, Never>?
+
+    func finishSend() throws {
+        let pending = try #require(gate)
+        gate = nil
+        pending.resume()
+    }
 
     func composeOpen(clubID: String) -> Bool { composeAllowed }
     func picturesOpen(clubID: String) -> Bool { false }
@@ -87,131 +93,135 @@ private func settle() async {
     #expect(!L08TalkGate.current(ticket, scope: "1:1", clubID: "10"))
 }
 
-@Test @MainActor func controlsStayHiddenWithoutTheLiveRoutes() {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    #expect(L08PostTalkRules.replyShown(live: false, data: nil))
-    #expect(!L08PostTalkRules.replyShown(live: true, data: nil))
-    #expect(!L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: nil))
-    let fake = TalkFake()
-    fake.commentsOpen = false
-    fake.composeAllowed = false
-    #expect(!L08PostTalkRules.replyShown(live: true, data: fake))
-    #expect(!L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: fake))
-    fake.composeAllowed = true
-    #expect(L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: fake))
-    #expect(!L08PostTalkRules.composerShown(canPost: false, live: true, clubID: "9", data: fake))
-}
+// These tests register and reset the same process-wide CheinData provider across awaits.
+@Suite(.serialized)
+struct PostTalkProviderTests {
+    @Test @MainActor func controlsStayHiddenWithoutTheLiveRoutes() {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        #expect(L08PostTalkRules.replyShown(live: false, data: nil))
+        #expect(!L08PostTalkRules.replyShown(live: true, data: nil))
+        #expect(!L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: nil))
+        let fake = TalkFake()
+        fake.commentsOpen = false
+        fake.composeAllowed = false
+        #expect(!L08PostTalkRules.replyShown(live: true, data: fake))
+        #expect(!L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: fake))
+        fake.composeAllowed = true
+        #expect(L08PostTalkRules.composerShown(canPost: true, live: true, clubID: "9", data: fake))
+        #expect(!L08PostTalkRules.composerShown(canPost: false, live: true, clubID: "9", data: fake))
+    }
 
-@Test @MainActor func secondTapWaitsAndRefusalKeepsTheText() async {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    let fake = TalkFake()
-    fake.sendAnswer = .refused
-    CheinData.register(L08PostTalkData.self, fake)
-    let model = L08PostTalkModel()
-    model.bind(clubID: "9")
-    model.drafts["5"] = "hello"
-    var said: [CheinCopy] = []
-    model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
-    model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
-    await settle()
-    #expect(fake.sends == 1)
-    #expect(model.sending("5"))
-    fake.gate?.resume()
-    await settle()
-    #expect(!model.sending("5"))
-    #expect(model.drafts["5"] == "hello")
-    #expect(said == [L08PostTalkRules.commentFailure(.refused)])
-}
+    @Test @MainActor func secondTapWaitsAndRefusalKeepsTheText() async throws {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        let fake = TalkFake()
+        fake.sendAnswer = .refused
+        CheinData.register(L08PostTalkData.self, fake)
+        let model = L08PostTalkModel()
+        model.bind(clubID: "9")
+        model.drafts["5"] = "hello"
+        var said: [CheinCopy] = []
+        model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
+        model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
+        await settle()
+        #expect(fake.sends == 1)
+        #expect(model.sending("5"))
+        try fake.finishSend()
+        await settle()
+        #expect(!model.sending("5"))
+        #expect(model.drafts["5"] == "hello")
+        #expect(said == [L08PostTalkRules.commentFailure(.refused)])
+    }
 
-@Test @MainActor func lostAnswerIsUnconfirmedAndReadsAgain() async {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    let fake = TalkFake()
-    fake.sendAnswer = .unconfirmed
-    CheinData.register(L08PostTalkData.self, fake)
-    let model = L08PostTalkModel()
-    model.bind(clubID: "9")
-    model.drafts["5"] = "hello"
-    var said: [CheinCopy] = []
-    model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
-    await settle()
-    fake.gate?.resume()
-    await settle()
-    #expect(said == [L08PostTalkRules.commentFailure(.unconfirmed)])
-    #expect(fake.reads == 1)
-    #expect(model.drafts["5"] == "hello")
-    // The next send asks first; only the person's yes sends once more.
-    model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
-    await settle()
-    #expect(fake.sends == 1)
-    #expect(model.asksAgain == "5")
-    fake.sendAnswer = .done
-    model.send(clubID: "9", postID: "5", again: true, say: { said.append($0) }, signIn: {})
-    await settle()
-    fake.gate?.resume()
-    await settle()
-    #expect(fake.agains == [false, true])
-    #expect(model.unconfirmed.isEmpty)
-    #expect(model.drafts["5"] == "")
-}
+    @Test @MainActor func lostAnswerIsUnconfirmedAndReadsAgain() async throws {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        let fake = TalkFake()
+        fake.sendAnswer = .unconfirmed
+        CheinData.register(L08PostTalkData.self, fake)
+        let model = L08PostTalkModel()
+        model.bind(clubID: "9")
+        model.drafts["5"] = "hello"
+        var said: [CheinCopy] = []
+        model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
+        await settle()
+        try fake.finishSend()
+        await settle()
+        #expect(said == [L08PostTalkRules.commentFailure(.unconfirmed)])
+        #expect(fake.reads == 1)
+        #expect(model.drafts["5"] == "hello")
+        // The next send asks first; only the person's yes sends once more.
+        model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
+        await settle()
+        #expect(fake.sends == 1)
+        #expect(model.asksAgain == "5")
+        fake.sendAnswer = .done
+        model.send(clubID: "9", postID: "5", again: true, say: { said.append($0) }, signIn: {})
+        await settle()
+        try fake.finishSend()
+        await settle()
+        #expect(fake.agains == [false, true])
+        #expect(model.unconfirmed.isEmpty)
+        #expect(model.drafts["5"] == "")
+    }
 
-@Test @MainActor func anUnconfirmedPostAsksBeforePostingAgain() async {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    let fake = TalkFake()
-    fake.postAnswer = .unconfirmed
-    CheinData.register(L08PostTalkData.self, fake)
-    let model = L08PostComposeModel(clubID: "9")
-    model.open()
-    model.text = "hello"
-    var closed = 0
-    var reloads = 0
-    model.publish(done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
-    await settle()
-    #expect(reloads == 1)
-    model.publish(done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
-    await settle()
-    #expect(model.asksAgain)
-    #expect(fake.agains == [false])
-    fake.postAnswer = .done
-    model.publish(again: true, done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
-    await settle()
-    #expect(fake.agains == [false, true])
-    #expect(closed == 1)
-}
+    @Test @MainActor func anUnconfirmedPostAsksBeforePostingAgain() async {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        let fake = TalkFake()
+        fake.postAnswer = .unconfirmed
+        CheinData.register(L08PostTalkData.self, fake)
+        let model = L08PostComposeModel(clubID: "9")
+        model.open()
+        model.text = "hello"
+        var closed = 0
+        var reloads = 0
+        model.publish(done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
+        await settle()
+        #expect(reloads == 1)
+        model.publish(done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
+        await settle()
+        #expect(model.asksAgain)
+        #expect(fake.agains == [false])
+        fake.postAnswer = .done
+        model.publish(again: true, done: { closed += 1 }, reload: { reloads += 1 }, signIn: {})
+        await settle()
+        #expect(fake.agains == [false, true])
+        #expect(closed == 1)
+    }
 
-@Test @MainActor func lateAnswerFromEarlierAccountIsDropped() async {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    let fake = TalkFake()
-    CheinData.register(L08PostTalkData.self, fake)
-    let model = L08PostTalkModel()
-    model.bind(clubID: "9")
-    model.drafts["5"] = "hello"
-    var said: [CheinCopy] = []
-    model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
-    await settle()
-    fake.talkScope = "2:7"
-    model.bind(clubID: "9")
-    fake.gate?.resume()
-    await settle()
-    #expect(said.isEmpty)
-    #expect(fake.reads == 0)
-}
+    @Test @MainActor func lateAnswerFromEarlierAccountIsDropped() async throws {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        let fake = TalkFake()
+        CheinData.register(L08PostTalkData.self, fake)
+        let model = L08PostTalkModel()
+        model.bind(clubID: "9")
+        model.drafts["5"] = "hello"
+        var said: [CheinCopy] = []
+        model.send(clubID: "9", postID: "5", say: { said.append($0) }, signIn: {})
+        await settle()
+        fake.talkScope = "2:7"
+        model.bind(clubID: "9")
+        try fake.finishSend()
+        await settle()
+        #expect(said.isEmpty)
+        #expect(fake.reads == 0)
+    }
 
-@Test @MainActor func guestIsOfferedSignInAndNothingIsSent() {
-    CheinData.reset()
-    defer { CheinData.reset() }
-    let fake = TalkFake()
-    fake.talkSignedIn = false
-    CheinData.register(L08PostTalkData.self, fake)
-    let model = L08PostTalkModel()
-    model.bind(clubID: "9")
-    model.drafts["5"] = "hello"
-    var signIns = 0
-    model.send(clubID: "9", postID: "5", say: { _ in }, signIn: { signIns += 1 })
-    #expect(signIns == 1)
-    #expect(fake.sends == 0)
+    @Test @MainActor func guestIsOfferedSignInAndNothingIsSent() {
+        CheinData.reset()
+        defer { CheinData.reset() }
+        let fake = TalkFake()
+        fake.talkSignedIn = false
+        CheinData.register(L08PostTalkData.self, fake)
+        let model = L08PostTalkModel()
+        model.bind(clubID: "9")
+        model.drafts["5"] = "hello"
+        var signIns = 0
+        model.send(clubID: "9", postID: "5", say: { _ in }, signIn: { signIns += 1 })
+        #expect(signIns == 1)
+        #expect(fake.sends == 0)
+    }
 }
