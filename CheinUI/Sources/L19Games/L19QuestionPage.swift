@@ -34,6 +34,12 @@ enum L19QuestionRoute: Equatable {
     /// 新画面已经能做的题。
     static let ready = Set(QZKind.allCases)
 
+    // 排序、选字一次就交齐，保留外壳的整份收尾。没有逐项接口时由 wholeRight 回放回执。
+    // 连线、分类则必须等整盘填完才能走整份接口。
+    static func usesStepSession(_ kind: QZKind, stepwise: Bool) -> Bool {
+        stepwise || kind == .order || kind == .spell
+    }
+
     /// 特殊玩法在前、基础题在后，和站点页、小程序的先后一样：特殊玩法不等到站，基础题要先到站。
     /// `kitPlayed`：这一次打开里特殊玩法那道题已经走完。
     static func of(_ station: L19PlayStation, canSubmit: Bool, kitPlayed: Bool = false, ready: Set<QZKind> = L19QuestionRoute.ready) -> L19QuestionRoute {
@@ -235,7 +241,7 @@ final class L19QuestionDesk {
             }
             if kit.passed != nil { return .kitDone }
             let kind = kit.question.body.kind
-            kit.question.checkSteps = read.stepwise
+            kit.question.checkSteps = L19QuestionRoute.usesStepSession(kind, stepwise: read.stepwise)
             guard L19QuestionRoute.ready.contains(kind) else {
                 log(read.kit, "题面不可用")
                 return .old

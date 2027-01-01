@@ -32,6 +32,27 @@ for (name, payload, kind) in forms {
     precondition(L19QuestionRoute.of(step, canSubmit: true) == .question(.kit))
     precondition(QZKit(name, config: payload, id: "11", title: title)?.question.body.kind == kind)
 }
+for (name, payload, kind) in forms where kind.isStepwise {
+    for stepwise in [false, true] {
+        var kit = QZKit(name, config: payload, id: "11", title: title)!
+        kit.question.checkSteps = L19QuestionRoute.usesStepSession(kind, stepwise: stepwise)
+        if kind == .match || kind == .sorting {
+            precondition(kit.question.checkSteps == stepwise)
+            continue
+        }
+        let answer: QZPayload = kind == .order ? .order(["a", "b"]) : .slots([0: "件"])
+        var shell = QZSession(question: kit.question)
+        shell.entered()
+        let first = shell.submit(answer, now: 0, id: "same")!
+        shell.offline(first.id)
+        precondition(shell.resend() == first && first.seq == 0)
+        precondition(shell.receive(.init(.right), for: first.id, now: 1))
+        precondition(shell.final?.payload == answer && shell.final?.seq == nil)
+        precondition(kit.whole(answer) != nil)
+        shell.finalAccepted(shell.final!.id)
+        precondition(shell.canContinue && shell.resend() == nil)
+    }
+}
 let dicePage = StoryChapter(id: "1", number: 1, name: title, blocks: [])
 var liveDice = StoryHost(), local = LocalRun()
 liveDice.landed(.on(local.run), chapters: [dicePage], finished: false, hasOpened: false)
