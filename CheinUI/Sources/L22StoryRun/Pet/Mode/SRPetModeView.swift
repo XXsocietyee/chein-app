@@ -215,10 +215,13 @@ private struct SRPetModeLayer: View {
     }
 }
 private struct SRPetModeFloor: View {
-    let tone: SRGroundTone, scene: SRPetModeScene
+    let tone: SRGroundTone, palette: DGPalette, scene: SRPetModeScene
     @ObservedObject var world: SRPetModeWorld
     /// 倒影由宠物那一层自己画，这里不再放一份。
-    var body: some View { SRGroundView(tone: tone, camera: scene.camera, scroll: world.scroll, light: world.light) { EmptyView() }.petHeight(scene.pet.tall) }
+    var body: some View {
+        let floor = SRGroundView(tone: tone, camera: scene.camera, scroll: world.scroll, light: world.light) { EmptyView() }.petHeight(scene.pet.tall)
+        return tone.look == .stardust ? floor : floor.picture(palette)
+    }
 }
 
 /// 它说的话。气泡要让开头顶那张纸，所以不用 SRPetView 自带的那一个。
@@ -348,7 +351,7 @@ struct SRPetModeScreen: View {
     @ObservedObject var scene: SRPetModeScene
     var body: some View {
         if let game = scene.game { SRPetModeGameView(stage: stage, scene: scene, game: game).id(ObjectIdentifier(game)) } else {
-            SRPetModeView(stage: stage, scene: scene) { SRPetModeFloor(tone: stage.tone, scene: scene, world: scene.world) } pet: { SRPetView(controller: scene.pet) }
+            SRPetModeView(stage: stage, scene: scene) { SRPetModeFloor(tone: stage.tone, palette: stage.palette, scene: scene, world: scene.world) } pet: { SRPetView(controller: scene.pet) }
         }
     }
 }

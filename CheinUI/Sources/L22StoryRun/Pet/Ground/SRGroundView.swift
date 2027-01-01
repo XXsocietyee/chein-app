@@ -1,9 +1,13 @@
+import CheinAssets
 import SwiftUI
 
 /// 第 1 层：地。故事那张底图留在它后面，它只往上加纹理、光和影。
 /// 湿地上宠物的倒影是一个插槽：把宠物那一层（铺满全屏、按同一个镜头摆好的）原样传进来，这里负责翻过来、压淡、往下化掉。
 public struct SRGroundView<Reflection: View>: View {
     private let tone: SRGroundTone, camera: DGCamera, scroll: SRGroundScroll, light: SRGroundLight, reflection: Reflection
+    private var scene: SRGroundPicture?
+    @State private var loaded: SRGroundPicture?
+    @State private var photos: [CGImage] = []
     private var seed: UInt64 = 20, petHeight = 11.0
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
@@ -26,16 +30,57 @@ public struct SRGroundView<Reflection: View>: View {
     /// 换一地的纹理。
     public func groundSeed(_ value: UInt64) -> Self { var copy = self; copy.seed = value; return copy }
 
+    /// The dice scene uses all four sets. Pet mode keeps its own lunar ground.
+    func picture(_ palette: DGPalette) -> Self {
+        var copy = self
+        copy.scene = SRGroundPicture(look: tone.look, palette: palette)
+        return copy
+    }
+
+    private var ready: Bool { scene != nil && loaded == scene && photos.count == 3 }
+
     public var body: some View {
         ZStack(alignment: .topLeading) {
-            ground
+            if let scene, ready {
+                let layers = scene.boxes(camera)
+                ForEach(0..<3, id: \.self) { index in
+                    let box = layers[index]
+                    Image(decorative: photos[index], scale: 1).resizable()
+                        .frame(width: box.width, height: box.height)
+                        .offset(x: box.x, y: box.y)
+                        .frame(width: camera.width, height: camera.height, alignment: .topLeading)
+                        .clipped()
+                        .transition(.opacity)
+                }
+                Color.black.opacity(light.townDim).frame(width: camera.width, height: camera.height)
+            }
+            // Retain the animated light, texture and footprint layer. If any image
+            // is missing the original renderer remains fully visible.
+            ground.opacity(ready ? 0.16 : 1)
             if tone.wet > 0.3 { mirrored }
             if !light.air { SRGroundTopShade(tone: tone) }
         }
         .frame(width: camera.width, height: camera.height)
+        .animation(reduced ? nil : .easeInOut(duration: 0.4), value: ready)
+        .task(id: scene) { await loadScene() }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task { await prepare() }
+    }
+
+    private func loadScene() async {
+        guard let scene, scene != loaded else { return }
+        let urls = scene.urls
+        guard urls.count == 3 else { return }
+        // Wait for the complete set before replacing the fallback. The shared
+        // loader caches the same URLs for the next roll and the pet screen.
+        let loader = CheinImagePipeline.shared
+        async let far = loader.image(.remote(urls[0]), points: .zero, scale: 0)
+        async let middle = loader.image(.remote(urls[1]), points: .zero, scale: 0)
+        async let near = loader.image(.remote(urls[2]), points: .zero, scale: 0)
+        guard let a = await far, let b = await middle, let c = await near, !Task.isCancelled else { return }
+        photos = [a, b, c]
+        loaded = scene
     }
 
     private func prepare() async {

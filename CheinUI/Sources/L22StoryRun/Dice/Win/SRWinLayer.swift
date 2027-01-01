@@ -118,7 +118,7 @@ struct SRWinGround: View {
     var body: some View {
         var light = scene.light
         light.townDim = stage.outside.townDim
-        return SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: light).winLens(stage)
+        return SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: light).picture(palette).winLens(stage)
     }
 }
 private struct SRWinPetModifier: ViewModifier {

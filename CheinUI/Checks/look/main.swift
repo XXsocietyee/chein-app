@@ -7,6 +7,11 @@ struct Fixtures: Decodable {
     struct Pose: Decodable { let width, height, x, scale: Double, clip: DGPetClip }
     struct Board: Decodable { let look: Look, palette: Palette, dot: Bool, mark: String, fill: String, background: String?, foreground: String? }
     struct City: Decodable { let palette: Palette, index: Int, still: URL, loop: URL }
+    struct Scene: Decodable {
+        let look: DGLook, palette: DGPalette, width: Double, height: Double, dz: Double, dx: Double
+        let boxes: [[Double]], urls: [URL]
+    }
+    let scenes: [Scene]
     let pet: [Pose], boards: [Board], streets: [City]
 }
 let cases = try JSONDecoder().decode(Fixtures.self, from: FileHandle.standardInput.readDataToEndOfFile())
@@ -31,4 +36,16 @@ for c in cases.streets {
     precondition(SkinScene.Street.still(c.palette, chapter: c.index) == c.still)
     precondition(SkinScene.Street.loop(c.palette) == c.loop)
 }
-print("Matched \(cases.pet.count) poses, \(cases.boards.count) boards and \(cases.streets.count) city frames")
+for scene in cases.scenes {
+    let picture = SRGroundPicture(look: scene.look, palette: scene.palette)
+    precondition(picture.urls == scene.urls)
+    var camera = DGCamera(width: scene.width, height: scene.height)
+    camera.push = scene.dz
+    camera.pan = scene.dx
+    let boxes = picture.boxes(camera)
+    precondition(boxes.count == 3 && scene.boxes.count == 3)
+    for (a, b) in zip(boxes, scene.boxes) {
+        precondition(zip([a.x, a.y, a.width, a.height], b).allSatisfy { abs($0 - $1) < 0.00001 })
+    }
+}
+print("Matched \(cases.scenes.count) scenes, \(cases.pet.count) poses, \(cases.boards.count) boards and \(cases.streets.count) city frames")

@@ -8,7 +8,8 @@ const { reach, inside } = at('playrun/components/run-duel/engine/reach.js')
 const { choiceSkin } = at('playrun/skins/choice.js')
 const city = at('play/utils/city-bg.js')
 const { LOOKS, PALS } = at('playrun/core/look.js')
-const pet = [], boards = [], streets = []
+const scene = at('playrun/components/scene-pic/scene.js')
+const pet = [], boards = [], streets = [], scenes = []
 for (const width of [320, 390, 430]) for (const height of [140, 186, 230]) {
   for (const clip of 'idle walk walkr walkf walkb walkq sniff cheer sad talk poke'.split(' ')) {
     const p = inside({x: -0.2, near: 1}, height, reach('peng', clip), width, null, 1.02, 0)
@@ -17,6 +18,14 @@ for (const width of [320, 390, 430]) for (const height of [140, 186, 230]) {
 }
 for (const palette of PALS) {
   for (const look of LOOKS) {
+    for (const [width, height, dz, dx] of [[320, 568, 0, 0], [390, 844, 0.6, -2], [430, 932, 2, 6]]) {
+      const f = scene.fit(width, height), set = scene.setOf(look, palette)
+      const boxes = scene.boxes(set, f).map((b, i) => {
+        const d = scene.drift(set, i, f, {dz, dx})
+        return [f.cx + (b.x - f.cx) * d.k + d.x, f.hor + (b.y - f.hor) * d.k, b.w * d.k, b.h * d.k]
+      })
+      scenes.push({look, palette, width, height, dz, dx, boxes, urls: scene.NAMES.map(n => scene.url(look, palette, n))})
+    }
     const s = choiceSkin(look, palette, true)
     boards.push({look, palette, dot: s.style === 'choice-dot', mark: s.mark || s.stop, fill: s.sheet || s.grounds[1].b,
       background: s.grounds?.[0].b, foreground: s.grounds?.[0].f})
@@ -36,5 +45,5 @@ const objects = ['SRCore','SRSkins','SRQuestions'].flatMap(name => {
 const out = path.join(bin, 'LookParity')
 execFileSync('swiftc', ['-use-ld=lld', '-I', path.join(bin,'Modules'), '-Xlinker','-l_FoundationICU',
   'Checks/look/main.swift', sr+'/Dice/Shared/Logic/DiceShared.swift', sr+'/Pet/Body/Logic/SRPetReach.swift',
-  ...objects, '-o', out], {stdio:'inherit'})
-execFileSync(out, [], {input: JSON.stringify({pet, boards, streets}), stdio:['pipe','inherit','inherit']})
+  sr+'/Pet/Ground/Logic/SRGroundPicture.swift', ...objects, '-o', out], {stdio:'inherit'})
+execFileSync(out, [], {input: JSON.stringify({pet, boards, streets, scenes}), stdio:['pipe','inherit','inherit']})
