@@ -12,6 +12,24 @@ import XCTest
 final class StoryRunCaptureTests: XCTestCase {
     @MainActor
     func testStoryRunScreens() async throws {
+        try await capturePages(prefix: "A0") { look in
+            let choice = look.choiceStyle == .dot ? "q-choice-dot" : "q-choice"
+            return ["story-open", choice, "dice-ready", "story-whole-end", "passport"]
+        }
+    }
+
+    @MainActor
+    func testReaderDetails() async throws {
+        try await capturePages(prefix: "A10") { _ in
+            ["station", "q-image", "q-spell", "q-order", "q-match", "q-sorting", "q-story",
+             "pet", "bag", "chapters", "plain-story", "ending-tail"]
+        }
+    }
+
+    @MainActor
+    private func capturePages(prefix: String, pages: (Look) -> [String]) async throws {
+        let pictures = try await StoryCaptureSource.pictures()
+        defer { for url in pictures { URLCache.shared.removeCachedResponse(for: URLRequest(url: url)) } }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         let previous = scene?.windows.first(where: \.isKeyWindow)
@@ -23,10 +41,9 @@ final class StoryRunCaptureTests: XCTestCase {
             previous?.makeKey()
         }
         for look in Look.allCases {
-            let choice = look.choiceStyle == .dot ? "q-choice-dot" : "q-choice"
-            for id in ["story-open", choice, "dice-ready", "story-whole-end", "passport"] {
-                let view = try screen(id, look: look)
-                let name = "A0-\(look.rawValue)-\(id)"
+            for id in pages(look) {
+                let view = try await screen(id, look: look, pictures: pictures)
+                let name = "\(prefix)-\(look.rawValue)-\(id)"
                 let controller = UIHostingController(rootView: view.id(name))
                 window.rootViewController = controller
                 window.makeKeyAndVisible()
@@ -36,8 +53,14 @@ final class StoryRunCaptureTests: XCTestCase {
                 window.layoutIfNeeded()
                 controller.view.layoutIfNeeded()
                 if scene == nil { controller.endAppearanceTransition() }
-                if let surface = passport(in: controller.view) { surface.framebufferOnly = false }
-                try await Task.sleep(for: .seconds(id == "passport" ? 12 : 4))
+                let delay = id == "passport" ? 12 : ["dice-ready", "station"].contains(id) ? 7 : 4
+                try await Task.sleep(for: .seconds(delay))
+                if id == "ending-tail" {
+                    let scroll = try XCTUnwrap(endingScroll(in: controller.view))
+                    let last = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                    scroll.setContentOffset(CGPoint(x: 0, y: last), animated: false)
+                    try await Task.sleep(for: .seconds(1))
+                }
                 let image = try await settledCapture(controller.view, name: name)
                 XCTAssertTrue(hasContent(image), "Empty capture: \(name)")
                 let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
@@ -50,12 +73,19 @@ final class StoryRunCaptureTests: XCTestCase {
     }
 
     @MainActor
-    private func passport(in view: UIView) -> SRPassportSurface? {
-        if let surface = view as? SRPassportSurface { return surface }
+    private func endingScroll(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
         for child in view.subviews {
-            if let surface = passport(in: child) { return surface }
+            if let scroll = endingScroll(in: child) { return scroll }
         }
         return nil
+    }
+
+    @MainActor
+    private func surfaces(in view: UIView) -> [MTKView] {
+        guard !view.isHidden, view.alpha > 0 else { return [] }
+        if let surface = view as? MTKView { return [surface] }
+        return view.subviews.flatMap { surfaces(in: $0) }
     }
 
     @MainActor
@@ -64,29 +94,43 @@ final class StoryRunCaptureTests: XCTestCase {
         while true {
             view.layoutIfNeeded()
             CATransaction.flush()
-            let surface = passport(in: view)
-            let frame = surface.flatMap { metalFrame($0) }
-            // CALayer.render omits CAMetalLayer. Insert only its own pixels at the
-            // same depth so the real heading and return button remain above it.
-            if let surface, let frame {
-                frame.frame = surface.frame
-                surface.superview?.insertSubview(frame, aboveSubview: surface)
+            var frames: [UIImageView] = []
+            var passport = false, ground = false, die = false
+            // CALayer.render omits CAMetalLayer. Read only the live drawables, at their
+            // original depth and transform, including the translucent dice over the ground.
+            for surface in surfaces(in: view) {
+                guard let frame = metalFrame(surface), let parent = surface.superview else { continue }
+                frame.bounds = surface.bounds
+                frame.center = surface.center
+                frame.transform = surface.transform
+                frame.alpha = surface.alpha
+                parent.insertSubview(frame, aboveSubview: surface)
+                frames.append(frame)
+                if surface is SRPassportSurface { passport = true }
+                if surface is SRGroundSurface { ground = true }
+                if surface.delegate is SRDieRenderer { die = true }
             }
-            let image = try capture(view, name: name, local: surface != nil)
-            frame?.removeFromSuperview()
-            let ready = surface == nil || frame != nil
+            let image = try capture(view, name: name, local: !frames.isEmpty)
+            frames.forEach { $0.removeFromSuperview() }
+            let ready = (!name.hasSuffix("-passport") || passport)
+                && (!name.hasSuffix("-dice-ready") || (die && ground))
+                && (!name.hasSuffix("-pet") || ground)
             if ready && hasContent(image) { return image }
             if ContinuousClock.now >= deadline {
-                if !ready { XCTFail("Missing Metal frame: \(name)") }
-                return image  // attach the failure for diagnosis too
+                if !ready { XCTFail("Missing Metal frame: \(name), passport \(passport), ground \(ground), die \(die)") }
+                return image
             }
             try await Task.sleep(for: .milliseconds(350))
         }
     }
 
     @MainActor
-    private func metalFrame(_ surface: SRPassportSurface) -> UIImageView? {
-        guard let kit = SRPassportKit.shared, !surface.bounds.isEmpty else { return nil }
+    private func metalFrame(_ surface: MTKView) -> UIImageView? {
+        let commandQueue: MTLCommandQueue?
+        if surface is SRPassportSurface { commandQueue = SRPassportKit.shared?.queue }
+        else if surface is SRGroundSurface { commandQueue = SRGroundKit.shared?.queue }
+        else { commandQueue = (surface.delegate as? SRDieRenderer)?.captureQueue }
+        guard let queue = commandQueue, !surface.bounds.isEmpty else { return nil }
         if surface.framebufferOnly { surface.framebufferOnly = false; surface.releaseDrawables() }
         // Keep the drawable for this draw call. MTKView.draw() releases it on return.
         guard let drawable = surface.currentDrawable else { return nil }
@@ -95,11 +139,12 @@ final class StoryRunCaptureTests: XCTestCase {
         let width = texture.width, height = texture.height
         let stride = (width * 4 + 255) & ~255
         guard !texture.isFramebufferOnly, texture.pixelFormat == .bgra8Unorm,
-              let bytes = kit.device.makeBuffer(length: stride * height, options: .storageModeShared)
+              let bytes = queue.device.makeBuffer(length: stride * height, options: .storageModeShared)
         else { return nil }
-        surface.draw(surface.bounds)
+        if let die = surface.delegate as? SRDieRenderer { die.draw(in: surface) }
+        else { surface.draw(surface.bounds) }
         // Queue the read behind the renderer on the same Metal command queue.
-        guard let copy = kit.queue.makeCommandBuffer(), let blit = copy.makeBlitCommandEncoder() else { return nil }
+        guard let copy = queue.makeCommandBuffer(), let blit = copy.makeBlitCommandEncoder() else { return nil }
         blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
                   sourceSize: MTLSize(width: width, height: height, depth: 1), to: bytes,
                   destinationOffset: 0, destinationBytesPerRow: stride, destinationBytesPerImage: stride * height)
@@ -158,7 +203,7 @@ final class StoryRunCaptureTests: XCTestCase {
     }
 
     @MainActor
-    private func screen(_ id: String, look: Look) throws -> AnyView {
+    private func screen(_ id: String, look: Look, pictures: [URL]) async throws -> AnyView {
         if id == "passport" {
             let run = Samples.run("圆满")
             let ending = StorySample.perfect(.peng)
@@ -170,10 +215,10 @@ final class StoryRunCaptureTests: XCTestCase {
             let book = try XCTUnwrap(SRPassportContent.completed(run: run, page: page, ending: ending))
             return AnyView(SRPassportView(content: book, look: look, onDone: {}))
         }
-        let shot = try XCTUnwrap(StoryRunShot.all.first { $0.id == id && $0.looks.contains(look) })
-        let run = Samples.run(shot.sample)
-        let context = PartContext(look: look, palette: .standard, pet: .peng, run: run, reducedMotion: false, send: { _ in })
-        return try XCTUnwrap(StoryRunGallery.part(shot, context))
+        let sample = id == "ending-tail" ? "story-whole-end" : id
+        let run = Samples.run(sample == "dice-ready" ? "还没掷开局" : sample == "story-whole-end" ? "圆满" : "走故事")
+        let source = StoryCaptureSource(sample, run: run, pictures: pictures)
+        return await source.screen(id, look: look, run: run)
     }
 }
 #endif

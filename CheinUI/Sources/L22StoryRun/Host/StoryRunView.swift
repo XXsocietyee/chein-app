@@ -82,6 +82,22 @@ public struct StoryRunView: View {
         _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    // Let hosted tests resume after the flight without writing an account's reading history.
+    private var captureStop: Int?
+    private var capturePet = false
+
+    func resumingForCapture(stop: Int?, pet: Bool) -> Self {
+        var copy = self
+        var landing = StoryHost()
+        landing.landed(store.snapshot, chapters: page.chapters, finished: page.isFinished, hasOpened: true)
+        copy._host = State(initialValue: landing)
+        copy.captureStop = stop
+        copy.capturePet = pet
+        return copy
+    }
+    #endif
+
     private var run: RunState? { store.run }
     private var page: StoryRunPage { source.page }
     private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
@@ -112,7 +128,13 @@ public struct StoryRunView: View {
         .environment(\.storySkin, StorySkin(look, palette))
         .preferredColorScheme(isPale ? .light : .dark)
         // 主机读过一次才进来的，不再读第二次
-        .task { await enter() }
+        .task {
+            await enter()
+            #if DEBUG && targetEnvironment(simulator)
+            if let captureStop { openStop(captureStop) }
+            if capturePet { accompany(); buddy?.stage.send(.open) }
+            #endif
+        }
         .task(id: run == nil) { if run != nil, !isWarm { warm = await StoryHostWarm.dice(look, palette); isWarm = true } }
         .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }

@@ -64,6 +64,12 @@ import UIKit
     private let gate = DispatchSemaphore(value: SRDieRenderer.frames)
     private static let frames = 3, slotSize = 512
 
+    #if DEBUG && targetEnvironment(simulator)
+    var captureQueue: MTLCommandQueue? {
+        running && stage.player.motion.visible ? gpu?.queue : nil
+    }
+    #endif
+
     init(stage: SRDieStage) { self.stage = stage }
 
     func start(_ view: MTKView) {
