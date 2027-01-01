@@ -45,8 +45,16 @@ public struct StoryStopCard: View {
                         .foregroundStyle(Color(paint.quiet))
                     Text(verbatim: detail.place ?? stop.name).font(.title3.bold())
                         .fixedSize(horizontal: false, vertical: true)
-                    if let walk = detail.walk ?? distance, !walk.isEmpty, showMap {
-                        Text(verbatim: walk).font(.body)
+                    if showMap, StoryStartMode(detail.runStartMode) != .desk {
+                        // 定位可能晚于首帧。为步行时间保留同一行，章首地图也不把正文往下推。
+                        let walk = detail.walk ?? distance ?? ""
+                        Text(verbatim: lang == .en ? "60 min walk" : "走过去 60 分钟")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden().accessibilityHidden(true)
+                            .overlay(alignment: .leading) {
+                                if !walk.isEmpty { Text(verbatim: walk).fixedSize(horizontal: false, vertical: true) }
+                            }
+                            .font(.body)
                     }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) { actions(face, map: showMap, compact: true) }

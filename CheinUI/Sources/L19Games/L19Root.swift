@@ -132,7 +132,8 @@ struct L19Stage: View {
             L19SealCard().environmentObject(model)
         }
         .onChange(of: model.state) { _, _ in
-            guard !reduceMotion else { settled = true; return }
+            // 切回前台的 loading → normal 仍是同一页，不再缩放整屏。
+            guard !reduceMotion, model.visibleStory == nil else { settled = true; return }
             settled = false
             withAnimation(CheinMotion.push) { settled = true }
         }
@@ -164,6 +165,7 @@ struct L19Stage: View {
                 }
                 .modifier(L19StoryRunFork())
                 .task(id: model.routeParams) {
+                    if let story = model.ticketStory, story.consumeTicketRead() { return }
                     // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
                     if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
                         await model.resumeLive(.relaunch)

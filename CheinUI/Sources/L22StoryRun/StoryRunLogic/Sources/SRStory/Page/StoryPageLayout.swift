@@ -46,6 +46,22 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 还有一站没做完时，这一章就到那张卡为止：最后一样东西露在底下控件上面 44。`after` 是它自己后面已经空了多少。
     public func endSpace(after: Double) -> Double { max(0, max(dock + 44, fadeBottom) - after) }
 
+    /// 站卡用正文完全不透明的区间。和小程序一样，离控件和渐隐区再留 8 点。
+    public var stationInset: Double { max(dock + 52, fadeBottom + 8) }
+
+    /// 横屏也给正文留出至少一行可点的空间。角落里的阿蓬和预留高度一起缩放。
+    public var petHeight: Double {
+        min(Self.petDock, max(44, height - safeBottom - line - 52 - Self.tapMin))
+    }
+
+    /// pages/play/utils/kit-aim.js liftPlan。按整章坐标算绝对位置，不叠加上一次的偏移。
+    /// 上面还有到站对白，下面还有空白，都不算进卡高。
+    public func stationOffset(top: Double, cardHeight: Double, contentHeight: Double) -> Double {
+        let alignTop = top - line
+        let alignBottom = top + cardHeight - (height - stationInset)
+        return max(0, min(alignTop, alignBottom, contentHeight - height))
+    }
+
     /// 顶栏占到哪里；上下的字在这几条线之间淡掉。
     public var barBottom: Double { hudTop + max(hud, sealed ? StoryHudLayout.sealBottom : 0) }
     /// 第二排的上沿：返回钮离安全区 6，再往下 47。

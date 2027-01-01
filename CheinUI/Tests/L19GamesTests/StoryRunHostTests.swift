@@ -26,6 +26,30 @@ final class StoryRunHostTests: XCTestCase {
         CheinData.reset()
     }
 
+    #if os(iOS)
+    func testWalletReadsOnceBeforeHandoffAndInvalidatesOnAccountChange() async throws {
+        let game = Game(read([station(9001, done: true), station(9002)]))
+        _ = session(game)
+        game.state = { Data(#"{"code":200,"msg":"ok","data":{"v":1,"enabled":false}}"#.utf8) }
+        let result = try await L19GamesRoot.ticketStory(["topicId": "7"])
+        let entry = try XCTUnwrap(result)
+        XCTAssertTrue(entry.valid())
+        XCTAssertEqual(game.plays, 1)
+        XCTAssertEqual(game.states, 1)
+        XCTAssertTrue(game.sent.isEmpty)
+        game.account = "b"
+        XCTAssertFalse(entry.valid())
+    }
+
+    func testUnscopedTicketDoesNotReadOrOpenStory() async throws {
+        let game = Game(read([station(9001)]))
+        _ = session(game)
+        let result = try await L19GamesRoot.ticketStory([:])
+        XCTAssertNil(result)
+        XCTAssertEqual(game.plays + game.states, 0)
+    }
+    #endif
+
     // MARK: 没开掷骰，一处都不变
 
     func testOffMissingAndUnreadableStayOnTheOldPage() async {

@@ -27,6 +27,29 @@ public struct StoryRowFrame: Equatable, Sendable {
     }
 }
 
+/// 只在一次明确的返回或应声时消费一次。图片加载、定位更新、滚动回报都不产生请求。
+public struct StoryStationPlacement: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        case resume, pet, bag, history, foreground, resize, reply
+    }
+
+    public private(set) var reason: Reason?
+    public private(set) var sequence = 0
+
+    public init() {}
+
+    public mutating func request(_ reason: Reason) {
+        sequence += 1
+        self.reason = reason
+    }
+
+    public mutating func take(_ sequence: Int, reduced: Bool) -> Bool? {
+        guard sequence == self.sequence, let reason else { return nil }
+        self.reason = nil
+        return reason == .reply && !reduced
+    }
+}
+
 public enum StoryPlaceMath {
     static let trail = 12
 

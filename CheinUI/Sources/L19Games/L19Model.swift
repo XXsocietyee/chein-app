@@ -292,6 +292,9 @@ final class L19Session: ObservableObject {
     /// play-session live gate (wave 2): the last real play read for `routeParams`' `activityId` / `topicId`.
     /// nil while nothing is registered, no scope was passed, or the read has not finished.
     @Published private(set) var livePlay: L19PlayRead?
+    /// 票夹已读取的这一局。只随本次展示存活，不跨账号、页面或报名复用。
+    var ticketStory: L19StoryRunHost?
+    weak var visibleStory: L19StoryRunHost?
     /// True while play-session shows a state decided by the live read (signed out, sign-up, empty, ended, error,
     /// loading) instead of the live run.
     @Published private(set) var livePlayGated = false

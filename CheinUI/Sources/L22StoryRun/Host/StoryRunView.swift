@@ -10,7 +10,7 @@ import SwiftUI
 /// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
-    private let obscured: Bool
+    private let obscured: Bool, bagOpen: Bool
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
@@ -47,6 +47,7 @@ public struct StoryRunView: View {
     /// 骰子备过了（没有显卡也算）。开局前先等它，落地就能掷。
     @State private var isWarm = false
     @State private var isReading = false
+    @State private var resumedChapter: Int?
     /// 第一章的封面正在淡出；故事已经在它底下。
     @State private var isGateLeaving = false
     /// 封面正盖上来，地图还在它底下；盖满了再撤。
@@ -75,8 +76,9 @@ public struct StoryRunView: View {
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
     /// - haptics: 设置里的震动开关。
     public init(source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?, haptics: Bool = true,
-                outbox: any QZOutbox = QZFileOutbox.standard(), obscured: Bool = false, actions: StoryRunActions) {
+                outbox: any QZOutbox = QZFileOutbox.standard(), obscured: Bool = false, bagOpen: Bool = false, actions: StoryRunActions) {
         self.obscured = obscured
+        self.bagOpen = bagOpen
         self.source = source; self.store = store; self.look = look; self.palette = palette; self.picked = picked
         self.haptics = haptics; self.outbox = outbox; self.actions = actions
         _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
@@ -200,6 +202,7 @@ public struct StoryRunView: View {
         if host.stage == .flight {
             StoryHostFlight(isReady: isReady, failed: !isReading && (store.snapshot == nil || page.chapters.isEmpty), pets: pets, pet: pet, skin: skin, reduced: reduced,
                             retry: { Task { await enter() } }, onLanded: land)
+                .opacity(isReady ? 0 : 1)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
         } else if host.stage == .route || isRouteUnder {
             if let route = page.route {
@@ -216,7 +219,8 @@ public struct StoryRunView: View {
 
     private func enter() async {
         isReading = true
-        if store.snapshot == nil { await reload() } else { await source.refresh() }
+        if store.snapshot == nil { await reload() }
+        else if page.chapters.isEmpty { await source.refresh() }
         isReading = false
     }
     private var placeScope: StoryPlaceScope? { StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run) }
@@ -227,7 +231,13 @@ public struct StoryRunView: View {
     private func land() {
         host.hasRoute = page.route != nil || page.routeStops.contains(where: \.hasPosition)
         let saved = placeScope.flatMap { StoryPlaceDefaults().load($0) }
-        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: saved != nil, savedChapter: saved?.chapterID)
+        let all = chapters
+        // 阅读记录可以指向过往。服务器仍有当前站时，回到当前站所在的章。
+        let current = nextStop(all)
+        let hasStation = all.contains { $0.readable && $0.stops.contains { $0.id == current && !$0.isDone } }
+        host.landed(store.snapshot, chapters: all, finished: page.isFinished, hasOpened: saved != nil,
+                    savedChapter: hasStation ? nil : saved?.chapterID)
+        resumedChapter = host.stage == .story ? host.chapter : nil
     }
 
     private func routeSeen() {
@@ -273,7 +283,8 @@ public struct StoryRunView: View {
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
                     bag: bagCount, onBag: { actions.bag?() }, petFace: nil, radar: { source.radar($0) }, guide: { source.guide($0) },
                     trail: StoryTrail(all, current: all[at].id),
-                    chapterArt: all[at].readable ? page.tools?.covers[all[at].id] : nil))
+                    chapterArt: all[at].readable ? page.tools?.covers[all[at].id] : nil,
+                    resuming: resumedChapter == at, interruption: isWithPet ? .pet : bagOpen ? .bag : nil))
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: paused || isCovered || isRolling,

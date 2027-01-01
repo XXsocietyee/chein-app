@@ -55,6 +55,8 @@ public struct StoryPageContext {
     public var dragging: Bool
     /// 题目或弹层盖在上面：不会自己进下一章。
     public var paused: Bool
+    var resuming = false
+    var interruption: StoryStationPlacement.Reason?
     /// 盖满整个屏幕（到最顶上）的一层：掷骰的场地。
     public var overlay: AnyView?
     /// 盖在正文上、顶栏下面的一层：题、恢复球。返回和三样数值还看得见、点得到。
@@ -101,7 +103,10 @@ public struct StoryPageContext {
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
                 stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
                 bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
-                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil, trail: StoryTrail? = nil, chapterArt: URL? = nil) {
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil, trail: StoryTrail? = nil, chapterArt: URL? = nil,
+                resuming: Bool = false, interruption: StoryStationPlacement.Reason? = nil) {
+        self.resuming = resuming
+        self.interruption = interruption
         self.chapterArt = chapterArt
         self.trail = trail
         self.radar = radar; self.guide = guide; self.arriving = arriving

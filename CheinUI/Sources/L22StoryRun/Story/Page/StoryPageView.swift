@@ -12,6 +12,7 @@ public struct StoryPageView: View {
     @State private var model = StoryPageModel()
     @State private var known: Set<String>
     @State private var placed = false
+    @State private var station = StoryStationPlacement()
     @State private var marker = 0.0
     @StateObject private var edge = StoryEdgeGuard()
     @StateObject private var pacer = StoryArrivalPacer()
@@ -38,6 +39,7 @@ public struct StoryPageView: View {
     /// 点小雷达打开的导航卡。
     @State private var nav = StoryNavDoor()
     @State private var chaptersOpen = false
+    @State private var backgrounded = false
     @State private var reviewID: String?
     private var past: [StoryChapter] { page.trail?.prior ?? [] }
     private func historyID(_ id: String) -> String { "story.history." + id }
@@ -85,16 +87,17 @@ public struct StoryPageView: View {
     private var openKey: String { "\(chapter.id)|\(page.scope?.key ?? "")" }
     private var still: Bool { reduced || storyStill }
     /// 只有章名和第一句，别的都没出来。
-    private var raised: Bool { past.isEmpty && chapter.number == 1 && released != openKey && !still && !voiceOver && !switchControl }
+    private var raised: Bool { !page.resuming && past.isEmpty && chapter.number == 1 && released != openKey && !still && !voiceOver && !switchControl }
 
     public var body: some View {
         GeometryReader { geo in
             let safe = geo.safeAreaInsets
             let bar = StoryHudLayout(scale: barScale), hud = self.hud(bar, width: geo.size.width), label = hud.nav?.label?.text(english: lang == .en)
-            let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
+            let basis = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
                                          safeTop: safe.top, safeBottom: safe.bottom, type: em / 17,
-                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: safe.bottom + (page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0),
-                                         hud: bar.height(hasLabel: label != nil, stacked: hud.isStacked))
+                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0,
+                                         hud: bar.height(hasLabel: hud.nav != nil, stacked: hud.isStacked))
+            let layout = docked(basis)
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
                 StoryPageBackdrop(model: model, chapter: page.trail?.index ?? chapter.number, still: reduced,
@@ -102,7 +105,7 @@ public struct StoryPageView: View {
                     .opacity(raised ? StoryPageOpening.dim(skin.look) : 1)
                     .animation(raised ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: StoryPageOpening.backdropSeconds), value: raised)
                 StoryPageShadeView(isOn: page.overlay != nil)
-                scroll(layout)
+                scroll(layout, viewport: geo)
                     .ignoresSafeArea(edges: .vertical)
                     .storyTapFinishesText()
                     .storyArrivalSkips(pacer)
@@ -133,7 +136,10 @@ public struct StoryPageView: View {
                     .accessibilityHidden(page.overlay != nil || nav.isOpen)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
-                        if let pet = page.pet, !covered, !page.paused, !page.isUncovering { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
+                        if let pet = page.pet, !covered, !page.paused, !page.isUncovering {
+                            pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                                .scaleEffect(layout.petHeight / StoryPageLayout.petDock, anchor: .bottomTrailing)
+                        }
                         if let listen = page.onListen {
                             StoryListenPill(model: model, away: page.petBubble > StoryPageLayout.tallBubble || covered, action: listen)
                         }
@@ -171,7 +177,24 @@ public struct StoryPageView: View {
             isEntering = false
         }
         .onChange(of: page.paused) { _, now in if !now { pacer.reset() } }
-        .onChange(of: scene) { _, now in if now != .active { save() } }
+        .onChange(of: page.interruption) { old, now in
+            if let old, now == nil { placeStation(old) }
+        }
+        .onChange(of: scene) { _, now in
+            if now != .active { save() }
+            if now == .background { backgrounded = true }
+            if now == .active, backgrounded {
+                backgrounded = false
+                if !covered { placeStation(.foreground) }
+            }
+        }
+    }
+
+    private func docked(_ basis: StoryPageLayout) -> StoryPageLayout {
+        var layout = basis
+        let pet = page.pet != nil || (snapshot.phase != nil && page.resuming)
+        layout.dock = basis.safeBottom + (pet ? basis.petHeight : page.onListen != nil ? StoryPageLayout.listenDock : 0)
+        return layout
     }
 
     // MARK: 顶栏
@@ -249,7 +272,7 @@ public struct StoryPageView: View {
         "\(l.width)x\(l.height)/\(l.type)/\(skin.look.rawValue)/\(skin.bodyFont ?? "")/\(lang.rawValue)"
     }
 
-    private func scroll(_ layout: StoryPageLayout) -> some View {
+    private func scroll(_ layout: StoryPageLayout, viewport: GeometryProxy) -> some View {
         let rows = StoryPageFlow.rows(chapter.blocks), sign = signature(layout), chapterID = chapter.id
         let scope = page.scope, opened = openKey, space = Self.space, done = StoryPageFlow.doneStops(chapter.blocks), intro = self.intro(rows, layout)
         return ScrollViewReader { proxy in
@@ -258,6 +281,17 @@ public struct StoryPageView: View {
                 content(rows, layout: layout, proxy: proxy)
                     .environment(\.storyStill, true)
                     .background(alignment: .top) { landing }
+                    .transformAnchorPreference(key: StoryStationAnchor.self, value: .bounds) { target, bounds in
+                        target?.content = bounds
+                    }
+                    .backgroundPreferenceValue(StoryStationAnchor.self) { target in
+                        if let target, let content = target.content {
+                            let body = viewport[content], card = viewport[target.bounds]
+                            let y = layout.stationOffset(top: card.minY - body.minY, cardHeight: card.height,
+                                                         contentHeight: body.height)
+                            stationMarker(y, reply: target.reply, proxy: proxy)
+                        }
+                    }
                     #if os(iOS)
                     .background { StoryHandProbe(hand: model.hand) }
                     #endif
@@ -296,11 +330,15 @@ public struct StoryPageView: View {
                         }
                     }
                 }
+                .onChange(of: chaptersOpen) { _, open in
+                    if !open, reviewID == nil { placeStation(.history) }
+                }
                 .onAppear { connect(proxy, layout) }
                 .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(proxy, layout) }
                 .onChange(of: opened, initial: true) { old, now in
                     if old != now { save() } // 先把老位置存给原来那个人、那一局
                     placed = false
+                    if page.resuming { placeStation(.resume) }
                     model.history = past.map { historyID($0.id) } + [StoryPageModel.live]
                     model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
                     save()
@@ -334,8 +372,45 @@ public struct StoryPageView: View {
                     guard now == nil, let was, was == doing, away == was else { return }
                     steady(was, proxy, layout)
                 }
-                .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
+                .onChange(of: sign) { _, _ in
+                    if placed || page.resuming { placeStation(.resize) }
+                }
+                .task(id: "\(opened)|\(sign)") {
+                    // 章首和纯阅读仍用原书签。当前站由同一轮布局里的目标线直接停好。
+                    if case .stop = hold, page.resuming || (placed && model.chapterID == chapter.id) { return }
+                    await restore(proxy, rows: rows, layout: layout, sign: sign)
+                }
         }
+    }
+
+    @discardableResult private func placeStation(_ reason: StoryStationPlacement.Reason) -> Bool {
+        guard case .stop(let stop) = hold, away != stop.id else { return false }
+        returning?.cancel()
+        station.request(reason)
+        return true
+    }
+
+    /// 卡、正文和目标线属于同一轮布局。异步地图和滚动回报不会重新发出请求。
+    private func stationMarker(_ y: Double, reply: Bool, proxy: ScrollViewProxy) -> some View {
+        let sequence = station.sequence
+        return VStack(spacing: 0) {
+            Color.clear.frame(height: y)
+            Color.clear.frame(height: 1).id(StoryStationAnchor.marker)
+            Spacer(minLength: 0)
+        }
+        .onChange(of: reply) { _, reply in
+            if reply { placeStation(.reply) }
+        }
+        .task(id: sequence) {
+            guard !Task.isCancelled, let animate = station.take(sequence, reduced: reduced) else { return }
+            var transaction = Transaction(animation: animate ? .easeInOut(duration: 0.36) : nil)
+            transaction.disablesAnimations = !animate
+            withTransaction(transaction) { proxy.scrollTo(StoryStationAnchor.marker, anchor: .top) }
+            model.restored()
+            placed = true
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 
     /// 滚动的落点：一条看不见的线，摆到哪就能滚到哪。
@@ -349,13 +424,16 @@ public struct StoryPageView: View {
     }
 
     private func restore(_ proxy: ScrollViewProxy, rows: [StoryPageRow], layout: StoryPageLayout, sign: String) async {
-        defer { if !Task.isCancelled { placed = true } }
+        let sequence = station.sequence
+        defer { if !Task.isCancelled, sequence == station.sequence { placed = true } }
         for _ in 0..<20 {
             guard (try? await Task.sleep(for: .milliseconds(30))) != nil else { return }
             guard let y = model.restoreTarget(rows: rows, layout: layout, signature: sign) else { continue }
+            guard sequence == station.sequence else { return }
             if abs(y - model.offset) > 1 {
                 marker = y
                 guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return }
+                guard sequence == station.sequence else { return }
                 proxy.scrollTo(Self.markerID, anchor: .top)
                 guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return }
             }
@@ -422,9 +500,11 @@ public struct StoryPageView: View {
     }
 
     private func slide(to y: Double, _ proxy: ScrollViewProxy, _ motion: Animation?) {
+        let sequence = station.sequence
         marker = max(0, y)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(20))
+            guard station.sequence == sequence else { return }
             withAnimation(motion) { proxy.scrollTo(Self.markerID, anchor: .top) }
         }
     }
@@ -529,7 +609,12 @@ public struct StoryPageView: View {
     private func tell(_ id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         asked = nil
         guard let block = chapter.blocks.first(where: { if case .stop(let s) = $0.kind { s.id == id } else { false } }), case .stop(let stop) = block.kind else { return }
-        if page.stop(stop).choices != nil { told.insert(id); return }
+        if page.stop(stop).choices != nil {
+            // 内联选择自己在回执出现时滚一次，不再启动答题页回飞的跟随任务。
+            doing = nil
+            told.insert(id)
+            return
+        }
         let lines = page.stop(stop).lines, model = model, again = told.contains(id)
         // 卡当场收走，话在它原来的地方直接出来，都不淡。
         if !StoryArrival.spoken(lines).isEmpty { told.insert(id); away = id }
@@ -633,7 +718,7 @@ public struct StoryPageView: View {
     /// 一章的尾巴：下一章的名字。还有一站没做完时，这一章就到那张卡为止，下面什么都没有。
     @ViewBuilder private func tail(_ layout: StoryPageLayout, _ target: StoryCue.Target?, _ proxy: ScrollViewProxy, chapterID: String) -> some View {
         if case .stop = hold {
-            Color.clear.frame(height: layout.endSpace(after: away == nil ? Self.cardAfter : gap))
+            Color.clear.frame(height: away == nil ? layout.stationInset - Self.cardAfter : layout.endSpace(after: gap))
         } else {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -743,20 +828,20 @@ public struct StoryPageView: View {
                     choices
                 }
                 .disabled(page.busy || covered || (page.nextStop != nil && page.nextStop != stop.id))
-                .padding(.bottom, 30)
+                .padding(.bottom, Self.cardAfter)
             } else if away != stop.id {
                 StoryStopCard(stop: stop, distance: extra.distance, map: extra.map, cued: target == .goToStop(stop.id) || target == .answerStop(stop.id),
                               onOpen: { openStop(stop) }, onMap: { page.onMap(stop.id) })
                     .storyStopDetail(extra.detail)
+                    .anchorPreference(key: StoryStationAnchor.self, value: .bounds) { .init(bounds: $0, reply: false) }
                     .disabled(page.busy || covered || (page.nextStop != nil && page.nextStop != stop.id))
                     .padding(.top, 8)
-                    .padding(.bottom, 30)
+                    .padding(.bottom, Self.cardAfter)
             }
         }
     }
 
-    /// 站卡后面一共空多少（卡自己的 10 加页面的 30）。
-    private static let cardAfter = 40.0
+    private static let cardAfter = 30.0
     private var gap: Double { StoryTextMetrics(look: skin.look, pal: skin.pal).gap }
 
     private func tail(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> StoryTextTail? {
@@ -777,6 +862,19 @@ public struct StoryPageView: View {
                     .accessibilityLabel(Text(StoryPageCopy.rolled(roll).text(lang))))
             }
         }
+    }
+}
+
+struct StoryStationAnchor: PreferenceKey {
+    struct Target {
+        let bounds: Anchor<CGRect>
+        let reply: Bool
+        var content: Anchor<CGRect>?
+    }
+    static let marker = "story.station.marker"
+    static var defaultValue: Target? { nil }
+    static func reduce(value: inout Target?, nextValue: () -> Target?) {
+        if let next = nextValue() { value = next }
     }
 }
 

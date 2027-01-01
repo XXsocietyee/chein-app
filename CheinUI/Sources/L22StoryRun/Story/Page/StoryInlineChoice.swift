@@ -12,6 +12,7 @@ struct StoryInlineChoice: View {
     @State private var shell: QZShell
     @State private var record: QZStoryRecord
     @State private var taps = 0
+    @State private var optionsHeight = 0.0
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.scenePhase) private var phase
@@ -49,15 +50,20 @@ struct StoryInlineChoice: View {
                 if shell.session.phase == .unsent {
                     option(StoryStopCopy.retry.text(lang)) { pick(nil, in: step) }
                 } else if shell.stage == .reading {
-                    if !shell.closing.isEmpty { Text(verbatim: shell.closing) }
-                    else if step.terminal {
-                        if !step.title.isEmpty { Text(verbatim: step.title).font(.headline) }
-                        if !step.text.isEmpty { Text(verbatim: step.text) }
+                    VStack(alignment: .leading, spacing: 16) {
+                        if !shell.closing.isEmpty { Text(verbatim: shell.closing) }
+                        else if step.terminal {
+                            if !step.title.isEmpty { Text(verbatim: step.title).font(.headline) }
+                            if !step.text.isEmpty { Text(verbatim: step.text) }
+                        }
+                        option(StoryStopCopy.goOn.text(lang)) {
+                            apply(shell.proceed())
+                        }
+                        .disabled(!shell.canContinue)
                     }
-                    option(StoryStopCopy.goOn.text(lang)) {
-                        apply(shell.proceed())
+                    .anchorPreference(key: StoryStationAnchor.self, value: .bounds) {
+                        .init(bounds: $0, reply: true)
                     }
-                    .disabled(!shell.canContinue)
                 } else {
                     ForEach(Array(step.options.enumerated()), id: \.offset) { _, row in
                         option(row.text) { pick(row.id, in: step) }
@@ -67,7 +73,15 @@ struct StoryInlineChoice: View {
             }
         }
         .foregroundStyle(skin.ink)
-        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: shell.path)
+        .transformAnchorPreference(key: StoryStationAnchor.self, value: .bounds) { target, bounds in
+            if target == nil { target = .init(bounds: bounds, reply: false) }
+        }
+        // 撤选项时保留原高度，避免系统先把正文夹回底部，再滚到应声。
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { height in
+            if shell.stage == .live { optionsHeight = height }
+        }
+        .frame(minHeight: shell.stage == .reading ? optionsHeight : 0, alignment: .top)
+        .animation(shell.stage == .reading || reduced ? nil : .easeInOut(duration: 0.2), value: shell.path)
         .sensoryFeedback(.selection, trigger: taps)
         .task {
             shell.startClock(now)

@@ -103,6 +103,19 @@ private struct L19RunWire: RunTransport {
         finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
     }
 
+    @ObservationIgnored fileprivate var prepared = false
+    func consumeTicketRead() -> Bool {
+        defer { prepared = false }
+        return prepared && isCurrent
+    }
+
+    fileprivate var isCurrent: Bool {
+        guard let data = CheinData.resolve(L19GamesData.self), data.l19SignedIn,
+              let model, let scope = L19PlayScope.from(params: model.routeParams) else { return false }
+        return data.l19AccountKey == account && model.liveAccount == account
+            && key == L19StoryToolsPlan.key(account: account, scope: scope)
+    }
+
     enum Answer: Equatable { case dice, plain, unknown }
 
     /// 这一局开没开掷骰。接口不在（404）、说没开，都是没开；没送到、服务器出错是不知道，不能当没开。
@@ -529,6 +542,44 @@ private struct L19RunWire: RunTransport {
     }
 }
 
+/// 取数期间保留票夹。交给正式入口的就是通过 relaunch 校验的 session 和它的故事宿主。
+extension L19GamesRoot {
+    @MainActor public static func ticketStory(_ params: [String: String]) async throws
+        -> (ground: AnyView, page: AnyView, valid: @MainActor () -> Bool)? {
+        #if os(iOS)
+        guard let data = CheinData.resolve(L19GamesData.self), data.l19SignedIn,
+              let scope = L19PlayScope.from(params: params) else { return nil }
+        if case .topic(let id) = scope, !StoryTrail.active(topic: id, carol: false) { return nil }
+        let account = data.l19AccountKey
+        let model = L19Session(pageID: "play-session", state: "normal", params: params)
+        await model.resumeLive(.relaunch)
+        try Task.checkCancellation()
+        guard data.l19SignedIn, account == data.l19AccountKey else { throw CancellationError() }
+        if model.state == "error" || model.state == "loading" { throw URLError(.cannotLoadFromNetwork) }
+        guard model.liveRun, let play = model.livePlay, play.mode == .story else { return nil }
+        let host = L19StoryRunHost(scope: scope, account: account, model: model)
+        guard host.shows(model) else { return nil }
+        _ = await host.ask()
+        try Task.checkCancellation()
+        guard host.isCurrent else { throw CancellationError() }
+        guard host.store.snapshot != nil else { throw URLError(.badServerResponse) }
+        await host.refresh()
+        try Task.checkCancellation()
+        guard host.isCurrent, host.shows(model), !host.page.chapters.isEmpty else { throw CancellationError() }
+        model.ticketStory = host
+        host.prepared = true
+        let look = L19QuestionLook.look(play.lookFamily ?? model.look.family)
+        let palette = L19QuestionLook.palette(play.lookPalette ?? model.look.palette, look: look)
+        let ground = StoryScreenBackdrop(look: look, palette: palette)
+            .background(StorySkin(look, palette).ground).ignoresSafeArea()
+        let page = L19GamesRoot(session: model).cheinPageMarker("play-session")
+        return (AnyView(ground), AnyView(page), { host.isCurrent })
+        #else
+        return nil
+        #endif
+    }
+}
+
 // MARK: - 界面
 
 /// 走站回复决定是否能进故事，掷骰回复决定故事里有没有骰子。
@@ -571,18 +622,21 @@ struct L19StoryRunFork: ViewModifier {
 
     func body(content: Content) -> some View {
         let ask = ask
+        let ready = model.ticketStory.flatMap { $0.isCurrent ? $0 : nil }
+        let current = ready ?? host
         Group {
             #if canImport(UIKit)
             if let ask {
-                let isMine = host?.key == ask.key
-                switch Self.shows(isMine ? said : nil, remembered: L19StoryRunHost.Memory.read(ask.key), liveRun: model.liveRun) {
+                let isMine = current?.key == ask.key
+                switch Self.shows(isMine ? ready?.answer ?? said : nil, remembered: L19StoryRunHost.Memory.read(ask.key), liveRun: model.liveRun) {
                 case .dice:
-                    if isMine, let host, host.shows(model) { L19StoryRunScreen(host: host).id(host.key) } else { content }
+                    if isMine, let host = current, host.shows(model) { L19StoryRunScreen(host: host).id(host.key) } else { content }
                 case .plain:
-                    if isMine, let host, host.shows(model),
+                    if isMine, let host = current, host.shows(model),
                        Self.plainStory(host.store.snapshot, mode: model.livePlay?.mode),
                        L19FinishedPassport.usesReader(story: model.livePlay?.mode == .story, carol: host.finder?.facts().carol == true,
-                           playable: model.liveRun, completed: model.livePlay?.availability == .completed) {
+                           playable: model.liveRun || (model.visibleStory === host && model.state == "loading" && host.isCurrent),
+                           completed: model.livePlay?.availability == .completed) {
                         L19StoryRunScreen(host: host).id(host.key)
                     } else { content }
                 case .waiting: L19StoryRunWait(retry: nil)
@@ -596,7 +650,7 @@ struct L19StoryRunFork: ViewModifier {
             #endif
         }
         .task(id: ask) {
-            guard let ask, ask.isReady, host?.key != ask.key || said == .unknown else { return }
+            guard ready == nil, let ask, ask.isReady, host?.key != ask.key || said == .unknown else { return }
             let new = L19StoryRunHost(scope: ask.scope, account: ask.account, model: model)
             let known = L19StoryRunHost.Memory.read(ask.key)
             said = nil; host = new
@@ -649,7 +703,9 @@ private struct L19StoryRunScreen: View {
         let palette = L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look)
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
                      obscured: isBagOpen || model.sheet != nil || model.liveStop != nil,
+                     bagOpen: isBagOpen || model.sheet == .bag,
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: openWallet, bag: { isBagOpen = true }))
+            .disabled(model.state == "loading")
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()
             .sheet(isPresented: $isBagOpen) {
@@ -664,6 +720,7 @@ private struct L19StoryRunScreen: View {
             }
             .onChange(of: host.store.run?.sessionId, initial: true) { _, id in host.finder?.rememberSession(id) }
             .onAppear {
+                model.visibleStory = host
                 if let saved = host.finder?.audioPreference() { audioEnabled = saved }
                 model.narration = audioEnabled
                 model.narratorLang = lang
@@ -677,7 +734,10 @@ private struct L19StoryRunScreen: View {
             }
             .onChange(of: lang, initial: true) { _, now in host.lang = now }
             .onChange(of: phase, initial: true) { _, now in if now == .active { host.finder?.start() } else { host.finder?.stop() } }
-            .onDisappear { host.finder?.stop() }
+            .onDisappear {
+                if model.visibleStory === host { model.visibleStory = nil }
+                host.finder?.stop()
+            }
             .task(id: phase) {
                 guard phase == .active else { host.look(active: false, covered: true); return }
                 while !Task.isCancelled {
