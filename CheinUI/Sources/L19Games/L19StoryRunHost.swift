@@ -187,9 +187,7 @@ private struct L19RunWire: RunTransport {
                 guard let station = stations[node], station.chapterID == chapter.id, placed.insert(node).inserted else { return [] }
                 return blocks(station, number: numbers[node] ?? 0, chapter: id, run: run)
             }
-            var result = StoryChapter(id: id, number: chapter.number, name: chapter.open ? chapter.title ?? "" : "", blocks: content)
-            result.readable = chapter.open
-            return result
+            return Self.storyChapter(chapter, blocks: content)
         }
         if chapters.isEmpty { chapters = [StoryChapter(id: "0", number: 1, name: play.title, blocks: [])] }
         var at = 0
@@ -208,7 +206,7 @@ private struct L19RunWire: RunTransport {
                             chapterImages: body.compactMap(\.pictureURL), summary: play.summary, chapters: chapters, ending: ending,
                             said: echoes.last { $0.stop != 0 }.map(said), sideSaid: echoes.last { $0.stop == 0 }.map(said),
                             isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? facts.session ?? tools?.sessionID,
-                            card: StoryCardExtras(date: run?.card?.completedAt, chapters: chapters.map(\.name)), tools: toolsRead)
+                            card: StoryCardExtras(date: run?.card?.completedAt, chapters: chapters.map { $0.readable ? $0.name : "" }), tools: toolsRead)
         page.routeStops = play.stations.filter { !$0.skipped }.map { station in
             SRRouteStop(id: station.id, name: RunPassport.place(station.name),
                         latitude: station.place?.latitude, longitude: station.place?.longitude,
@@ -225,6 +223,13 @@ private struct L19RunWire: RunTransport {
         }
         return L19ChapterFlow.blocks(chapter: String(chapter.id), entries: chapter.entries,
                                      fallback: chapter.pieces, cover: cover, station: station)
+    }
+
+    // 与 buildChapterCards 一致，章名来自游玩数据。正文和回看各自检查是否已开。
+    private static func storyChapter(_ chapter: L19PlayChapter, blocks: [StoryBlock]) -> StoryChapter {
+        var result = StoryChapter(id: String(chapter.id), number: chapter.number, name: chapter.title ?? "", blocks: blocks)
+        result.readable = chapter.open
+        return result
     }
 
     private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?) -> [StoryBlock] {

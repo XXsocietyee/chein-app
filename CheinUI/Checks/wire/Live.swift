@@ -53,6 +53,10 @@ for open in [true, false] {
                                  narration: nil, open: open, entries: entries)
     let rows = Live.text(chapter) { [StoryBlock(id: String($0), kind: .stop(.init(id: 1, name: title, state: .open)))] }
     precondition(rows.map(\.id) == (open ? ["1/a", "11", "1/b"] : []))
+    let projected = Live.storyChapter(chapter, blocks: rows)
+    precondition(projected.name == title && projected.readable == open)
+    let trail = StoryTrail([.init(id: "0", number: 0, name: title, blocks: []), projected], current: "0")
+    precondition(trail.entries.last?.name == "" && trail.entries.last?.selection == .locked)
     let visible = StoryTrail.visible(.init(id: "1", number: 1, name: title, blocks: rows))
     precondition(visible.blocks.count == (open ? 2 : 0))
 }
