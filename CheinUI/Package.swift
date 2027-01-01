@@ -84,7 +84,10 @@ let package = Package(
         .testTarget(name: "L20PlayTests", dependencies: ["L20Play"], path: "Tests/L20PlayTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L21Collect", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L21Collect", exclude: ["pages.txt"], resources: [.copy("Stickers")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L21CollectTests", dependencies: ["L21Collect"], path: "Tests/L21CollectTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "L22StoryRunTests", dependencies: ["L22StoryRun", "CheinDesign", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Checks/dice/Tests", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "L22StoryRunTests", dependencies: ["L22StoryRun", "CheinDesign", "CheinAssets", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Checks/dice/Tests", resources: [
+            // SwiftPM tests have no App UIAppFonts. Use the same subsets in the test bundle only.
+            .copy("CaptureFonts"),
+        ], swiftSettings: [.swiftLanguageMode(.v5)]),
         // 掷骰一局和七种题的画面。它不许反过来依赖 L19、L20、CheinApp。着色器一个个列：整个目录列进来会把 .swift 也当成资源。
         .target(name: "L22StoryRun", dependencies: ["CheinDesign", "CheinAssets", .product(name: "StoryRunLogic", package: "StoryRunLogic")], path: "Sources/L22StoryRun", exclude: ["README.md", "checks", "StoryRunLogic"], resources: [
             .process("Questions/Choice/Bamboo/QZChoiceBamboo.metal"),

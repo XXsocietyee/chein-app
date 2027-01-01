@@ -44,6 +44,45 @@ final class SRPassportSurface: MTKView {
         buffer.commit()
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// Resolve the same four-sample pass into a texture owned by the test. A displayed
+    /// drawable can already have been recycled, or draw(_:) may have skipped a busy frame.
+    func captureTexture() -> MTLTexture? {
+        guard let show, show.isReady, show.isStill || show.clock >= SRPassportTimes.Pass.land,
+              let script = show.script, let store = show.store, store.isReady else { return nil }
+        if camera != script.camera {
+            camera = script.camera
+            meshes = SRPassportMeshes(device: kit.device, camera: script.camera, look: script.look)
+        }
+        let width = Int(drawableSize.width), height = Int(drawableSize.height)
+        guard let meshes, width > 0, height > 0 else { return nil }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: colorPixelFormat,
+            width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = .renderTarget
+        guard let output = kit.device.makeTexture(descriptor: descriptor) else { return nil }
+        descriptor.textureType = .type2DMultisample
+        descriptor.sampleCount = sampleCount
+        guard let samples = kit.device.makeTexture(descriptor: descriptor) else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        guard let color = pass.colorAttachments[0] else { return nil }
+        color.texture = samples
+        color.resolveTexture = output
+        color.loadAction = .clear
+        color.clearColor = clearColor
+        color.storeAction = .multisampleResolve
+        guard let buffer = kit.queue.makeCommandBuffer(),
+              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        encoder.setFrontFacing(.counterClockwise)
+        paint(encoder, script: script, store: store, meshes: meshes, pose: show.pose,
+              clock: show.clock, still: show.isStill, hidden: show.lifted)
+        encoder.endEncoding()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        return buffer.status == .completed ? output : nil
+    }
+    #endif
+
     // MARK: 一帧
 
     private func paint(_ e: MTLRenderCommandEncoder, script: SRPassportScript, store: SRPassportStore, meshes M: SRPassportMeshes, pose o: SRPassportPose, clock: Double, still: Bool, hidden: Int?) {

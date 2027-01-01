@@ -1,5 +1,8 @@
 #if DEBUG && targetEnvironment(simulator) && canImport(UIKit)
 import CheinAssets
+import CheinDesign
+import CoreText
+import Metal
 import Observation
 import SRCore
 import SRQuestions
@@ -63,7 +66,7 @@ private struct CaptureService: RunService {
                             said: StorySample.said, isFinished: finished, run: run.sessionId, tools: tools)
     }
 
-    func screen(_ id: String, look: Look, run: RunState) async -> AnyView {
+    func screen(_ id: String, look: Look, run: RunState, questionShown: @escaping () -> Void) async -> AnyView {
         if id == "bag" {
             return AnyView(StoryToolsSheet(kind: .bag, data: page.tools).environment(\.storySkin, StorySkin(look)))
         }
@@ -76,7 +79,7 @@ private struct CaptureService: RunService {
         let stop = ask != nil && ask?.body.kind != .story ? 2 : nil
         return AnyView(StoryRunView(source: self, store: store, look: look, palette: .standard, picked: nil,
                                     haptics: false, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}, bag: {}))
-            .resumingForCapture(stop: stop, pet: id == "pet")
+            .resumingForCapture(stop: stop, pet: id == "pet", questionShown: questionShown)
             .task {
                 guard id == "pickup", (try? await Task.sleep(for: .milliseconds(2600))) != nil else { return }
                 // One confirmed inventory change. The host owns notice timing and visibility.
@@ -94,21 +97,42 @@ private struct CaptureService: RunService {
     func finished(_ stop: Int, _ result: QZFinished) {}
     func radar(_ stop: Int) -> StoryRadarSpot? { station && stop == 2 ? .sample() : nil }
 
-    // Give the real URL loader bundled, non-route images without depending on an image server.
-    static func pictures() async throws -> [URL] {
+    // Validate the actual SwiftPM bundles, including the shader entry points used by SwiftUI.
+    private static let library = try? MTLCreateSystemDefaultDevice()?.makeDefaultLibrary(bundle: StoryRunView.captureBundle)
+
+    static func pictures(for plan: StoryCapturePlan, name: String) async -> [URL]? {
         var urls: [URL] = []
-        for name in ["fe-night.jpg", "midlife-day.jpg", "city-camera.jpg"] {
-            let url = try XCTUnwrap(URL(string: "https://example.invalid/a10/\(name)"))
-            let data = try Data(contentsOf: XCTUnwrap(CheinVendorFile.url(name)))
-            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                headerFields: ["Cache-Control": "public, max-age=3600", "Content-Type": "image/jpeg"]))
-            let cached = CachedURLResponse(response: response, data: data, storagePolicy: .allowedInMemoryOnly)
-            URLCache.shared.storeCachedResponse(cached, for: URLRequest(url: url))
-            let decoded = await CheinImagePipeline.shared.image(.remote(url), points: .zero, scale: 0)
-            _ = try XCTUnwrap(decoded, "Missing fixture \(name)")
+        var missing = plan.shaders.filter { library?.makeFunction(name: $0) == nil }
+        for file in plan.pictures {
+            guard let url = CheinVendorFile.url(file),
+                  await CheinImagePipeline.shared.image(.remote(url), points: .zero, scale: 0) != nil else {
+                missing.append(file)
+                continue
+            }
             urls.append(url)
         }
+        guard missing.isEmpty else {
+            XCTFail("\(name) missing or undecodable: \(missing.joined(separator: ", "))")
+            return nil
+        }
         return urls
+    }
+
+    static func checkCommonAssets() async {
+        for file in ["CYWenKai-Regular.ttf", "NotoSerifSC-Regular.otf", "NotoSerifSC-Bold.otf"] {
+            guard let url = StoryCapturePlan.testBundle.url(forResource: file, withExtension: nil, subdirectory: "CaptureFonts") else {
+                XCTFail("Missing capture font: \(file)")
+                continue
+            }
+            _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        SkinFont.prepare()
+        _ = Font.cheinSerif(18, relativeTo: .body)
+        for font in ["CYWenKai-Regular", "NotoSerifSC-Regular", "NotoSerifSC-Bold", "NotoSerifSC-Black", "MaShanZheng-Regular"] {
+            XCTAssertEqual(CTFontCopyPostScriptName(CTFontCreateWithName(font as CFString, 12, nil)) as String, font)
+        }
+        let still = await CheinImagePipeline.shared.image(.bundle("story-run/peng-still.webp"), points: .zero, scale: 0)
+        XCTAssertNotNil(still, "Missing or undecodable peng-still.webp")
     }
 }
 #endif

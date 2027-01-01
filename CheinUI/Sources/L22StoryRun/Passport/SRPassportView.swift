@@ -19,6 +19,14 @@ struct SRPassportView: View {
         _show = StateObject(wrappedValue: SRPassportShow(content: content, look: look))
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    init(capturing show: SRPassportShow) {
+        look = show.look
+        onDone = {}
+        _show = StateObject(wrappedValue: show)
+    }
+    #endif
+
     var body: some View {
         if let kit = SRPassportKit.shared {
             GeometryReader { box in

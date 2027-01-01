@@ -84,16 +84,20 @@ public struct StoryRunView: View {
 
     #if DEBUG && targetEnvironment(simulator)
     // Let hosted tests resume after the flight without writing an account's reading history.
+    static var captureBundle: Bundle { .module }
+
     private var captureStop: Int?
     private var capturePet = false
+    private var captureQuestionShown: (() -> Void)?
 
-    func resumingForCapture(stop: Int?, pet: Bool) -> Self {
+    func resumingForCapture(stop: Int?, pet: Bool, questionShown: @escaping () -> Void) -> Self {
         var copy = self
         var landing = StoryHost()
         landing.landed(store.snapshot, chapters: page.chapters, finished: page.isFinished, hasOpened: true)
         copy._host = State(initialValue: landing)
         copy.captureStop = stop
         copy.capturePet = pet
+        copy.captureQuestionShown = questionShown
         return copy
     }
     #endif
@@ -428,7 +432,12 @@ public struct StoryRunView: View {
                          host: QZQuestionHost(submit: { await answered(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
                                               lockBack: { isDragging = $0 }, hideStory: { veil = $0 }, kept: { keep(one, $0) },
                                               slot: { await reach.markFrame(stop: one.stop) }, returned: { returned() }, finished: { done(one, $0) },
-                                              barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
+                                              barColors: {
+                                                  bar = $0
+                                                  #if DEBUG && targetEnvironment(simulator)
+                                                  captureQuestionShown?()
+                                                  #endif
+                                              }, failed: { giveUp(one.stop) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
