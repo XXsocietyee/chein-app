@@ -1,5 +1,6 @@
 #if DEBUG && targetEnvironment(simulator) && canImport(UIKit)
 import CheinAssets
+import Observation
 import SRCore
 import SRQuestions
 import SRSamples
@@ -15,13 +16,14 @@ private struct CaptureService: RunService {
 }
 
 /// Only the input is synthetic. No gallery, local judge, real account or persisted answers.
-@MainActor final class StoryCaptureSource: StoryRunSource {
-    let page: StoryRunPage
+@MainActor @Observable final class StoryCaptureSource: StoryRunSource {
+    private(set) var page: StoryRunPage
     private let ask: QZQuestion?
     private let station: Bool
 
     init(_ id: String, run: RunState, pictures: [URL]) {
-        let kind = QZKind.allCases.first { id == "q-\($0.rawValue)" || (id == "q-choice-dot" && $0 == .choice) }
+        let plain = id.hasPrefix("plain-")
+        let kind = QZKind.allCases.first { id == "q-\($0.rawValue)" || (["q-choice-dot", "plain-choice"].contains(id) && $0 == .choice) }
         var question = kind.map { QZSamples.short($0) }
         if kind == .image {
             let items = pictures.enumerated().map { QZItem(id: "o\($0.offset)", text: "", image: $0.element) }
@@ -38,7 +40,7 @@ private struct CaptureService: RunService {
             let state: StoryStop.State = finished || number == 1 ? .done(.none)
                 : number == 2 ? (kind == nil ? .open : .arrived) : .locked("")
             var blocks = [StoryBlock]()
-            if number == 2 && (id == "story-open" || id == "plain-story") {
+            if number == 2 && ["story-open", "plain-story", "pickup"].contains(id) {
                 blocks.append(StoryBlock(id: "picture", kind: .image(pictures.first, alt: name, aspect: 1.5)))
                 blocks.append(StoryBlock(id: "line", kind: .text(StorySample.subtitle)))
             }
@@ -54,8 +56,9 @@ private struct CaptureService: RunService {
                 return StoryToolsStop(id: stop.id, name: stop.name, chapterID: chapter.id, done: finished || stop.id == 1)
             }
         }
-        let tools = StoryToolsRead(scope: "capture-\(id)", topic: StorySample.title, stops: stops, chapterID: chapterID,
-                                   run: id == "plain-story" ? nil : run, pet: .peng)
+        let tools = StoryToolsRead(scope: "capture-\(id)-\(UUID().uuidString)", topic: StorySample.title, stops: stops, chapterID: chapterID,
+                                   run: plain ? nil : run, pet: .peng,
+                                   bag: plain || id == "pickup" ? StoryThemeBag() : nil)
         page = StoryRunPage(title: StorySample.title, chapters: chapters, ending: StorySample.perfect(.peng),
                             said: StorySample.said, isFinished: finished, run: run.sessionId, tools: tools)
     }
@@ -68,12 +71,18 @@ private struct CaptureService: RunService {
             let trail = StoryTrail(page.chapters, current: page.chapters[1].id)
             return AnyView(StoryChaptersSheet(trail: trail, select: { _ in }).environment(\.storySkin, StorySkin(look)))
         }
-        let store = RunStore(service: CaptureService(snapshot: id == "plain-story" ? .off : .on(run)))
+        let store = RunStore(service: CaptureService(snapshot: id.hasPrefix("plain-") ? .off : .on(run)))
         await store.reload()
         let stop = ask != nil && ask?.body.kind != .story ? 2 : nil
         return AnyView(StoryRunView(source: self, store: store, look: look, palette: .standard, picked: nil,
                                     haptics: false, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}, bag: {}))
-            .resumingForCapture(stop: stop, pet: id == "pet"))
+            .resumingForCapture(stop: stop, pet: id == "pet")
+            .task {
+                guard id == "pickup", (try? await Task.sleep(for: .milliseconds(2600))) != nil else { return }
+                // One confirmed inventory change. The host owns notice timing and visibility.
+                let item = StoryThing(source: .theme("tape"), name: "录音带", effect: .keepsake)
+                self.page.tools?.bag = StoryThemeBag(items: [item], used: 1)
+            })
     }
 
     func refresh() async {}

@@ -22,7 +22,7 @@ final class StoryRunCaptureTests: XCTestCase {
     func testReaderDetails() async throws {
         try await capturePages(prefix: "A10") { _ in
             ["station", "q-image", "q-spell", "q-order", "q-match", "q-sorting", "q-story",
-             "pet", "bag", "chapters", "plain-story", "ending-tail"]
+             "pet", "pickup", "bag", "chapters", "plain-story", "plain-choice", "ending-tail"]
         }
     }
 
