@@ -97,7 +97,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 pageID: id,
                 state: state,
                 params: L13RootParams.filter(id, params)
-            ))
+            ).l13TicketStory { params in
+                try await L19GamesRoot.ticketStory(L19RootParams.filter("play-session", params))
+            })
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang, params: L14RootParams.filter(id, params)))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
         case .growth:

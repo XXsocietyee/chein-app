@@ -17,11 +17,13 @@ class PlayKitRetiredComponentChecks(unittest.TestCase):
         if not raw:self.skipTest('External mini-program retirement comparison NOT_RUN: no configured source checkout')
         source=pathlib.Path(raw)
         self.assertTrue(source.is_dir(),'An explicitly configured source must exist')
-        for path in ['pages/play/components/playkit/index.js','pages/play/components/playkit/index.json','pages/play/components/playkit/index.wxml']:
+        for path in ['pages/playkit/components/playkit/index.js','pages/playkit/components/playkit/index.json','pages/playkit/components/playkit/index.wxml']:
             text=(source/path).read_text()
             self.assertNotIn('gametimer',text);self.assertNotIn('stickerbook',text)
         self.assertFalse((source/'pages/play/components/game-timer').exists())
         self.assertFalse((source/'pages/play/components/playkit-stickerbook').exists())
+        self.assertFalse((source/'pages/playkit/components/game-timer').exists())
+        self.assertFalse((source/'pages/playkit/components/playkit-stickerbook').exists())
         proof=(source/'tests/unit/playkit-view-contract.test.js').read_text()
         self.assertIn('2026-09-20',proof);self.assertIn('stickerbook / gametimer / woodfish',proof)
     def test_current_docs_do_not_retain_the_old_implementation_gap(self):

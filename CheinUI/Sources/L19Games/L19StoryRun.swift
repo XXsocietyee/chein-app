@@ -1,5 +1,6 @@
 import CheinDesign
 import Foundation
+import SRStory
 #if canImport(AVFoundation)
 import AVFoundation
 #endif
@@ -183,7 +184,8 @@ final class L19Narrator: NSObject, ObservableObject {
     }
 
     private func update() {
-        let output = run?.progress.narration.output(enabled: enabled) ?? .off
+        let audio = UserDefaults.standard.object(forKey: StoryWalkingVoice.preference) as? Bool ?? true
+        let output = run?.progress.narration.output(enabled: enabled && audio) ?? .off
         switch output {
         case .off, .idle:
             caption = nil

@@ -132,7 +132,8 @@ struct L19Stage: View {
             L19SealCard().environmentObject(model)
         }
         .onChange(of: model.state) { _, _ in
-            guard !reduceMotion else { settled = true; return }
+            // 切回前台的 loading → normal 仍是同一页，不再缩放整屏。
+            guard !reduceMotion, model.visibleStory == nil else { settled = true; return }
             settled = false
             withAnimation(CheinMotion.push) { settled = true }
         }
@@ -162,7 +163,9 @@ struct L19Stage: View {
                         L19GameShell()
                     }
                 }
+                .modifier(L19StoryRunFork())
                 .task(id: model.routeParams) {
+                    if let story = model.ticketStory, story.consumeTicketRead() { return }
                     // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
                     if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
                         await model.resumeLive(.relaunch)
@@ -266,7 +269,9 @@ private struct L19SheetLevel: View {
     var body: some View {
         if depth < layers.count {
             let sheet = layers[depth]
-            CheinSheetHost(kind: sheet.prefersLarge ? .tall : .medium, onClose: { if depth == layers.count - 1 { model.sheet = nil } }) {
+            // 真的一局里的菜单和工具卡自己带高度、外形和底。
+            let own = model.livePlay != nil && L19StoryToolsPlan.place(of: sheet) != nil
+            CheinSheetHost(kind: own ? .cover : sheet.prefersLarge ? .tall : .medium, onClose: { if depth == layers.count - 1 { model.sheet = nil } }) {
                 Group {
                     if sheet == .stop, model.arrived, let stop = model.currentStop {
                         L19NodeKit(stop: stop).id(stop.id)
@@ -277,7 +282,7 @@ private struct L19SheetLevel: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(CheinColor.ground)
+                .background(own ? Color.clear : CheinColor.ground)
                 .environmentObject(model)
                 .overlay { L19SheetLevel(layers: layers, depth: depth + 1) }
             }

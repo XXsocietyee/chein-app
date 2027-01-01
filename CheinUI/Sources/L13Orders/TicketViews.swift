@@ -372,6 +372,31 @@ private struct L13TicketGesture: UIGestureRecognizerRepresentable {
 }
 #endif
 
+public typealias L13PrepareStory = @MainActor ([String: String]) async throws
+    -> (ground: AnyView, page: AnyView, valid: @MainActor () -> Bool)?
+
+private struct L13PrepareStoryKey: EnvironmentKey {
+    static let defaultValue: L13PrepareStory? = nil
+}
+
+private extension EnvironmentValues {
+    var l13PrepareStory: L13PrepareStory? {
+        get { self[L13PrepareStoryKey.self] }
+        set { self[L13PrepareStoryKey.self] = newValue }
+    }
+}
+
+public extension View {
+    func l13TicketStory(_ prepare: @escaping L13PrepareStory) -> some View {
+        environment(\.l13PrepareStory, prepare)
+    }
+}
+
+private struct L13PreparedStory: Identifiable {
+    let id = UUID()
+    let page: AnyView
+}
+
 struct L13TicketWalletView: View {
     /// Set while the app's own offline bar is up (QA-598).
     @Environment(\.cheinTopBanner) private var appOfflineBar
@@ -390,6 +415,10 @@ struct L13TicketWalletView: View {
     @State private var deckZone = false
     @State private var deckFelt = false
     @State private var accessibleDrag: CGFloat = 0
+    @Environment(\.l13PrepareStory) private var prepareStory
+    @State private var preparing: String?
+    @State private var ground: AnyView?
+    @State private var prepared: L13PreparedStory?
     @State private var launching = false
     @State private var lit = false
     @State private var launchHaptic = 0
@@ -480,6 +509,13 @@ struct L13TicketWalletView: View {
         }
         .background(CheinPaper.ground.ignoresSafeArea())
         .overlay { burst }
+        #if os(iOS)
+        .overlay { ground?.transition(.opacity).accessibilityHidden(true) }
+        .fullScreenCover(item: $prepared) { story in
+            story.page.cheinOwnsNavigation()
+                .onAppear { ground = nil }
+        }
+        #endif
         .modifier(L13Chrome(title: L13Copy.tickets, clear: true, trailing: nil))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -499,6 +535,8 @@ struct L13TicketWalletView: View {
             if locked { flipped = false; qr = "idle" }
         }
         .task(id: qr) { await resolveCode() }
+        .task(id: preparing) { if let preparing { await prepare(preparing) } }
+        .onChange(of: current?.id) { _, _ in preparing = nil }
         .task(id: launching) { await finishLaunch() }
         .task { await reloadLive() }
         // Seats join after the own tickets are shown, here only (`joinSeats`).
@@ -1062,8 +1100,11 @@ struct L13TicketWalletView: View {
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 8) {
-                    Image(systemName: "play.fill")
-                        .font(.chein(.footnote, weight: .bold))
+                    if preparing != nil {
+                        ProgressView().tint(CheinPaper.ground)
+                    } else {
+                        Image(systemName: "play.fill").font(.chein(.footnote, weight: .bold))
+                    }
                     Text(title.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .multilineTextAlignment(.center)
@@ -1080,6 +1121,7 @@ struct L13TicketWalletView: View {
         .buttonStyle(L13PressStyle())
         .opacity(showStart ? 1 : 0)
         .offset(y: showStart ? 0 : 20)
+        .disabled(preparing != nil || launching)
         .allowsHitTesting(showStart && !launching)
         .accessibilityHidden(!showStart)
         .accessibilityLabel(Text(CheinCopy(
@@ -1192,8 +1234,46 @@ struct L13TicketWalletView: View {
             session.openPlay(current)
             return
         }
-        guard !launching else { return }
+        guard !launching, preparing == nil else { return }
+        #if os(iOS)
+        if session.data != nil, prepareStory != nil {
+            preparing = current.id
+            return
+        }
+        #endif
         launching = true
+    }
+
+    @MainActor private func prepare(_ id: String) async {
+        defer {
+            if preparing == id { preparing = nil }
+            if prepared == nil { ground = nil }
+        }
+        guard let ticket = current, ticket.id == id, let prepareStory else { return }
+        let params = L13Session.playParams(ticket), side = flipped
+        func stillHere() -> Bool {
+            guard !Task.isCancelled, preparing == id, let current, current.id == id,
+                  flipped == side, covers.isEmpty, !current.completed, showStart else { return false }
+            return L13Session.playParams(current) == params
+        }
+        do {
+            guard let story = try await prepareStory(params) else {
+                if stillHere() { launching = true }
+                return
+            }
+            guard stillHere(), story.valid() else { return }
+            // 只在取数完成后淡出票。系统展示不再叠加推入或上滑动画。
+            let fade = reduceMotion ? 0.0 : 0.18
+            withAnimation(.easeOut(duration: fade)) { ground = story.ground }
+            try await Task.sleep(for: .seconds(fade))
+            guard stillHere(), story.valid() else { return }
+            session.ticketID = id
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { prepared = L13PreparedStory(page: story.page) }
+        } catch {
+            if stillHere() { session.toast(L13Copy.refreshFailedRetry, haptic: .warning) }
+        }
     }
 
     private func resolveCode() async {
