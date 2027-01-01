@@ -97,7 +97,8 @@ public struct StoryPageView: View {
                                          hud: bar.height(hasLabel: label != nil, stacked: hud.isStacked))
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
-                StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: isSkyHidden || scene != .active)
+                StoryPageBackdrop(model: model, chapter: page.trail?.index ?? chapter.number, still: reduced,
+                                  paused: isSkyHidden || scene != .active, dice: snapshot.phase != nil, artwork: page.chapterArt)
                     .opacity(raised ? StoryPageOpening.dim(skin.look) : 1)
                     .animation(raised ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: StoryPageOpening.backdropSeconds), value: raised)
                 StoryPageShadeView(isOn: page.overlay != nil)

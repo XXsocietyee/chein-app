@@ -13,6 +13,7 @@ struct BackdropPlace: Equatable {
     var tilt = CGSize.zero
     /// 街景的署名。阅读页不挂，免得压住底下的「边走边听」，出发页必须挂。
     var credited = true
+    var city = SkinScene.Street.Reading.street
 }
 
 /// 整屏背景：星尘的星空、纸本的五种纸、末世的五种天、城市的街。减弱动态时停住，减弱透明时只剩底色。
@@ -42,7 +43,12 @@ struct SkinBackdrop: View {
                 Color(skin.ground)
                 if !solid {
                     switch skin.look {
-                    case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion, isPaused: isPaused)
+                    case .cyber:
+                        switch place.city {
+                        case .flat: EmptyView()
+                        case .street: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion, isPaused: isPaused)
+                        case .own(let url): SkinStreet(palette: skin.palette, chapter: place.chapter, moves: false, artwork: url)
+                        }
                     case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: tilt, isLight: skin.isLight)
                     case .stardust, .survival: sky(plates)
                     }
@@ -70,7 +76,7 @@ struct SkinBackdrop: View {
             if paused { stoppedAt = now } else if let at = stoppedAt { away += now - at; stoppedAt = nil }
         }
         .overlay(alignment: .bottomTrailing) {
-            if skin.look == .cyber, place.credited, !solid {
+            if skin.look == .cyber, place.credited, place.city == .street, !solid {
                 Text(verbatim: SkinScene.Street.credit)
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.5))
@@ -127,12 +133,12 @@ private struct PaperSheet: View {
 
 /// 街：先是这一章的那张图，能动就换成循环片。上面压暗，正中读字的一栏更暗，两边留着街。
 private struct SkinStreet: View {
-    var palette: Palette, chapter: Int, moves: Bool, isPaused = false
+    var palette: Palette, chapter: Int, moves: Bool, isPaused = false, artwork: URL? = nil
 
     var body: some View {
         let veil = SkinScene.Street.veil(palette), night = Color(RGBA(0x04060C))
         ZStack {
-            CheinRemotePicture(url: SkinScene.Street.still(palette, chapter: chapter), exactPixels: false) { _ in Color.clear }
+            CheinRemotePicture(url: artwork ?? SkinScene.Street.still(palette, chapter: chapter), exactPixels: false) { _ in Color.clear }
             if moves { StreetLoop(url: SkinScene.Street.loop(palette), isPaused: isPaused) }
             night.opacity(veil.all)
             LinearGradient(stops: [.init(color: night.opacity(0), location: 0), .init(color: night.opacity(veil.column), location: 0.14),

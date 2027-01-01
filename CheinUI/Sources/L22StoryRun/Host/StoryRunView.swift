@@ -250,7 +250,8 @@ public struct StoryRunView: View {
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
                     bag: bagCount, onBag: { actions.bag?() }, petFace: nil, radar: { source.radar($0) }, guide: { source.guide($0) },
-                    trail: StoryTrail(all, current: all[at].id)))
+                    trail: StoryTrail(all, current: all[at].id),
+                    chapterArt: all[at].readable ? page.tools?.covers[all[at].id] : nil))
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: paused || isCovered || isRolling,

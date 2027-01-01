@@ -7,12 +7,13 @@ import SwiftUI
 struct StoryPageBackdrop: View {
     let model: StoryPageModel
     let chapter: Int
-    let still: Bool, paused: Bool
+    let still: Bool, paused: Bool, dice: Bool, artwork: URL?
     @Environment(\.storySkin) private var skin
 
     var body: some View {
         SkinBackdrop(skin: skin.base, reducedMotion: still,
-                     place: BackdropPlace(chapter: max(0, chapter - 1), scrolled: still ? 0 : model.shownOffset, credited: false), isPaused: paused)
+                     place: BackdropPlace(chapter: max(0, chapter - 1), scrolled: still ? 0 : model.shownOffset, credited: false,
+                                          city: SkinScene.Street.reading(dice: dice, chapter: artwork, topic: nil)), isPaused: paused)
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

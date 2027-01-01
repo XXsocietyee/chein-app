@@ -26,6 +26,7 @@ public struct StoryPageContext {
     /// 这一章后面是什么。
     public var next: Next
     public var trail: StoryTrail?
+    var chapterArt: URL?
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
     /// 这一章的全部站，按顺序，服务器给的；正文只讲到现在这一站，后面几站要靠它。没给就用正文里有的。
@@ -100,7 +101,8 @@ public struct StoryPageContext {
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
                 stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
                 bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
-                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil, trail: StoryTrail? = nil) {
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil, trail: StoryTrail? = nil, chapterArt: URL? = nil) {
+        self.chapterArt = chapterArt
         self.trail = trail
         self.radar = radar; self.guide = guide; self.arriving = arriving
         self.stopsTotal = stopsTotal; self.nextStop = nextStop; self.meters = meters; self.bearing = bearing; self.bag = bag; self.onBag = onBag; self.petFace = petFace; self.onPet = onPet

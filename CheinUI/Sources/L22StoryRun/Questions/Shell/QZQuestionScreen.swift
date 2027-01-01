@@ -176,7 +176,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .foregroundStyle(Color(skin.ink))
         .tint(Color(skin.ink))
         .background {
-            SkinBackdrop(skin: skin, reducedMotion: true, isPaused: true)
+            SkinBackdrop(skin: skin, reducedMotion: true, place: BackdropPlace(credited: false, city: .flat), isPaused: true)
                 .overlay(Color(skin.veil))
                 .allowsHitTesting(false).accessibilityHidden(true)
         }

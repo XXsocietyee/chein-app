@@ -3,6 +3,16 @@ import XCTest
 @testable import SRSkins
 
 final class SkinSceneTests: XCTestCase {
+    func testCityReading() throws {
+        let chapter = try XCTUnwrap(URL(string: "https://example.invalid/chapter"))
+        let topic = try XCTUnwrap(URL(string: "https://example.invalid/cover"))
+        let read = SkinScene.Street.reading
+        XCTAssertEqual(read(true, chapter, topic), .flat)
+        XCTAssertEqual(read(false, chapter, topic), .own(chapter))
+        XCTAssertEqual(read(false, nil, topic), .own(topic))
+        XCTAssertEqual(read(false, nil, nil), .street)
+    }
+
     func testOnlySurvivalHasWeatherAndEachPaletteIsDifferent() {
         for look in Look.allCases { for p in Palette.allCases { XCTAssertEqual(SkinScene.weather(.of(look, p)) != nil, look == .survival) } }
         let all = Palette.allCases.compactMap { SkinScene.weather(.of(.survival, $0)) }

@@ -94,6 +94,18 @@ public enum SkinScene {
 
     /// 城市的街是预先渲染好的图和循环片，在服务器上。作者的名字必须跟着出现。
     public enum Street {
+        public enum Reading: Equatable, Sendable {
+            case flat, own(URL), street
+        }
+
+        /// play-look._syncCityFrame and playrun/story/backdrop. Never borrow
+        /// another chapter's artwork when this one has no picture.
+        public static func reading(dice: Bool, chapter: URL?, topic: URL?) -> Reading {
+            if dice { return .flat }
+            if let own = chapter ?? topic { return .own(own) }
+            return .street
+        }
+
         public static let credit = "Littlest Tokyo · Glen Fox · CC BY 4.0"
         static let base = URL(string: "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261207/city/")!
         /// 每个时段三张，按章换。
