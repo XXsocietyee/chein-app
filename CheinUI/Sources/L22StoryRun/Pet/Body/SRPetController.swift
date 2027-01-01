@@ -53,8 +53,17 @@ import UIKit
         player.onImage = { [weak self] in self?.changed() }
     }
 
-    var spot: DGGround { walk.spot }
-    var place: SRPetPlace { .make(camera: camera, spot: walk.spot, tall: tall, body: body, shape: shape, hover: hover) }
+    var fitsDuel = false
+    var spot: DGGround {
+        let target = walk.spot
+        guard fitsDuel, pet == .peng else { return target }
+        let at = camera.project(target)
+        let fitted = SRPetReach.fit(width: camera.width, x: at.x, height: tall * at.scale,
+                                    clip: player.clip, stretch: body.scaleX, tilt: body.tilt)
+        let k = at.scale * fitted.scale
+        return DGGround(distance: camera.focal / k + camera.push, x: (fitted.x - camera.width / 2) / k + camera.pan)
+    }
+    var place: SRPetPlace { .make(camera: camera, spot: spot, tall: tall, body: body, shape: shape, hover: hover) }
     var headOnScreen: (x: Double, y: Double) { place.head }
 
     func play(_ clip: DGPetClip, duration: Double?) { self.clip = clip; frame = nil; clipLeft = duration; apply() }
@@ -75,13 +84,13 @@ import UIKit
 
     /// 屏幕上这一点在它身上哪里：u 离中间多远，v 离脚多高，都按身高算；isOn 是有没有碰着它。
     func locate(x: Double, y: Double) -> (u: Double, v: Double, isOn: Bool) {
-        let at = camera.project(walk.spot), h = max(1, tall * at.scale), u = (x - at.x) / h, v = (at.y - (body.height + hover) * at.scale - y) / h
+        let at = camera.project(spot), h = max(1, tall * at.scale), u = (x - at.x) / h, v = (at.y - (body.height + hover) * at.scale - y) / h
         return (u, v, v * h > -8 && v * h < shape.tall * h + 6 && abs(u) * h < max(26, h * min(0.56, shape.half * 1.1)))
     }
     func press(x: Double, y: Double) { let p = locate(x: x, y: y); if !reduced { body.press(u: p.u, v: p.v); nudged() } }
     /// 看着手指在的那一边；nil 是不看了。
     func look(at x: Double?) {
-        let u = x.map { ($0 - camera.project(walk.spot).x) / max(1, tall * camera.scale(at: walk.spot.distance)) }
+        let u = x.map { ($0 - camera.project(spot).x) / max(1, tall * camera.scale(at: spot.distance)) }
         body.look(toward: reduced ? nil : u); nudged()
     }
     /// 站住，不往前走了。
@@ -91,7 +100,7 @@ import UIKit
     /// 手指挪到这儿，刚才挪了 dx、dy 点。
     func stroke(x: Double, y: Double, dx: Double, dy: Double) {
         guard !reduced else { return }
-        let p = locate(x: x, y: y), h = max(1, tall * camera.scale(at: walk.spot.distance))
+        let p = locate(x: x, y: y), h = max(1, tall * camera.scale(at: spot.distance))
         body.stroke(u: p.u, v: p.v, du: dx / h, dv: -dy / h); nudged()
     }
     func release() { body.release(); nudged() }
@@ -115,7 +124,7 @@ import UIKit
     func lift() { body.lift(gently: reduced); hold(.cheer, frame: 5); feel?.feel(.petHop, strength: 1); changed() }
     /// 拎着的时候手指在哪，它就该在哪；头顶被捏着，身子垂在下面。
     func held(x: Double, y: Double) -> (spot: DGGround, height: Double) {
-        let k = camera.scale(at: walk.spot.distance)
+        let k = camera.scale(at: spot.distance)
         return (DGGround(distance: walk.spot.distance, x: (x - camera.width / 2) / k + camera.pan), max(0, DGCamera.eye - (y - camera.horizon) / k - tall * 0.82 * shape.tall / 0.98))
     }
     func carry(to spot: DGGround, height: Double, dt: Double) {
@@ -155,7 +164,7 @@ import UIKit
     private func nudged() { if canvas?.isTicking == true { return }; changed() }
     private func stand() {
         guard !walk.isWalking else { return }
-        let now = SRPetPlace.make(camera: camera, spot: walk.spot, tall: tall, body: SRPetBody(), shape: shape, hover: isLight ? 0.7 : 0).touch
+        let now = SRPetPlace.make(camera: camera, spot: spot, tall: tall, body: SRPetBody(), shape: shape, hover: isLight ? 0.7 : 0).touch
         if now != touch { touch = now }
     }
     private func follow() {

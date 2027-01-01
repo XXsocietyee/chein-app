@@ -1,3 +1,4 @@
+import CheinAssets
 import ImageIO
 import SwiftUI
 
@@ -63,10 +64,13 @@ enum SRPetLoader {
             MainActor.assumeIsolated { self?.trim() }
         }
         #endif
+        #if canImport(UIKit)
+        if pet == .peng { still = CheinAssets.uiImage("story-run/peng-still.webp")?.cgImage }
+        #endif
         load(.idle)
         Task { [weak self] in
             let image = await SRPetLoader.image(SRPetSource.still(pet, size))
-            guard let self else { return }
+            guard let self, let image else { return }
             self.still = image; if self.images.isEmpty { self.onImage() }
         }
     }
