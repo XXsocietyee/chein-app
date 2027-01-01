@@ -66,7 +66,7 @@ public enum ProjectEditRichStoryContract {
     public static let moods = ["DEFAULT", "BLUE", "RED", "YELLOW", "WHITE"]
     public static let comparisonOps = ["EQ", "NE", "GT", "GTE", "LT", "LTE"]
     public static let conditionOps = ["HAS_TAG", "NODE_COMPLETED"] + comparisonOps
-    static let extraFields: Set<String> = ["images", "title", "mood", "thoughtKey", "beat", "field", "qid", "npcId", "claimLater", "layout", "altText", "options", "speaker", "audioUrl", "text", "to", "trust"]
+    static let extraFields: Set<String> = ["images", "title", "mood", "thoughtKey", "beat", "field", "qid", "npcId", "claimLater", "layout", "altText", "options", "speaker", "audioUrl", "replies", "text", "to", "trust"]
     public static func defaultBlock(_ kind: ProjectEditBlock.Kind) -> ProjectEditBlock {
         var block = ProjectEditBlock(kind: kind)
         switch kind {
@@ -110,7 +110,7 @@ public enum ProjectEditRichStoryContract {
         case .reveal: allowed = ["type", "key", "who", "content"]
         case .gallery: allowed = ["type", "key", "layout", "images", "altText"]
         case .branch: allowed = ["type", "key", "content", "options"]
-        case .line: allowed = ["type", "key", "speaker", "content", "audioUrl"]
+        case .line: allowed = ["type", "key", "speaker", "content", "audioUrl", "replies"]
         case .divider: allowed = ["type", "key"]
         }
         guard Set(block.keys).isSubset(of: allowed) else { throw ProjectEditError.invalidDraft }
@@ -134,7 +134,7 @@ public enum ProjectEditRichStoryContract {
             guard block["content"]?.text != nil, !trim(block["content"]).isEmpty, trim(block["content"]).utf16.count <= 500 else { throw ProjectEditError.invalidDraft }
             if let who = nonnull(block["who"]) { guard who.text != nil, trim(who).utf16.count <= 20 else { throw ProjectEditError.invalidDraft } }
         case .gallery:
-            guard let layout = block["layout"]?.integer, (1...4).contains(layout),
+            guard let layout = block["layout"]?.integer, [1, 2, 3, 4, 9].contains(layout),
                   let images = block["images"]?.array, (1...9).contains(images.count) else { throw ProjectEditError.invalidDraft }
             if let alt = nonnull(block["altText"]) { guard alt.text != nil, trim(alt).utf16.count <= 80 else { throw ProjectEditError.invalidDraft } }
             for raw in images {
@@ -153,6 +153,11 @@ public enum ProjectEditRichStoryContract {
         case .line:
             guard let speaker = block["speaker"]?.text, !trim(.string(speaker)).isEmpty, trim(.string(speaker)).utf16.count <= 20,
                   block["content"]?.text != nil, !trim(block["content"]).isEmpty, trim(block["content"]).utf16.count <= 500 else { throw ProjectEditError.invalidDraft }
+            if let replies = nonnull(block["replies"]) {
+                guard let rows = replies.array, rows.count <= 3, rows.allSatisfy({
+                    $0.text != nil && (1...20).contains(trim($0).utf16.count)
+                }) else { throw ProjectEditError.invalidDraft }
+            }
             if let audio = nonnull(block["audioUrl"]) { guard let url = audio.text, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, url.utf16.count <= 500 else { throw ProjectEditError.invalidDraft } }
         case .divider: break
         default: break

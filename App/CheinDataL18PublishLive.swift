@@ -543,6 +543,7 @@ extension L18PublishLive {
             chapters.append(chapter)
         }
         wire.chapters = chapters
+        guard Self.l18WriteStorySettings(draft, into: &wire) else { return nil }
         wire.tickets = draft.tickets.map { L18TopicEditWire.ticket($0, product: product) }
         // 归属俱乐部: a club the author owns (a pass route needs one; `openClubPool` then goes out as 0).
         if let club = draft.clubID, club > 0 { wire.clubID = club }
@@ -1152,6 +1153,9 @@ enum L18TopicEditWire {
         var chapter = ProjectEditChapter()
         chapter.name = row.title
         chapter.description = row.story
+        if let atmosphere = row.atmosphere { chapter.preserved["atmospherePreset"] = .string(atmosphere) }
+        if let on = row.castOn { chapter.preserved["castOn"] = .bool(on) }
+        if let ids = row.castIds { chapter.preserved["castIds"] = .array(ids.map(ProjectEditJSON.string)) }
         var nodeIDs: [String: String] = [:]
         var nodes: [ProjectEditNode] = []
         for stop in row.stops {
@@ -1213,7 +1217,19 @@ enum L18TopicEditWire {
         case .line:
             var block = ProjectEditBlock(kind: .line, content: item.content)
             block.setField("speaker", .string(item.speaker))
+            if !item.replies.isEmpty { block.setField("replies", .array(item.replies.map(ProjectEditJSON.string))) }
             if !item.url.isEmpty { block.setField("audioUrl", .string(item.url)) }
+            return block
+        case .gallery, .dream:
+            let album = item.kind == .dream
+            var block = ProjectEditBlock(kind: album ? .dream : .gallery)
+            if !album { block.setField("layout", .number(Decimal(item.layout ?? 1))) }
+            if !item.content.isEmpty { block.setField(album ? "title" : "altText", .string(item.content)) }
+            block.setField("images", .array(item.images.map { photo in
+                var row = ["url": ProjectEditJSON.string(photo.url)]
+                if album && !photo.line.isEmpty { row["line"] = .string(photo.line) }
+                return .object(row)
+            }))
             return block
         case .divider:
             return ProjectEditBlock(kind: .divider)

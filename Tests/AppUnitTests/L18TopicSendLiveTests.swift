@@ -1536,3 +1536,49 @@ private let reloadedStop = L18TopicStop(name: "Griffith", address: "", about: ""
     #expect(other.lookUps.isEmpty)
     #expect(L18PublishLive.l18PassStopCodes.contains("NODE_TIMEZONE_REQUIRED"))
 }
+
+
+@MainActor @Test func chapterSettingsKeepOtherJourneyFieldsAndFollowTheSavedStop() throws {
+    var stored = topicSendStoredRoute()
+    stored.preserved["journeyStory"] = .string(#"{"schemaVersion":1,"lines":[],"corridorBeats":[{"id":"b_test","nodeId":1000,"once":true,"text":"一"}]}"#)
+    let loaded = L18PublishLive.l18Draft(from: stored)
+    var page = loaded
+    let character = L18StoryMember(id: "c_123456", name: "一", identity: "", color: L18StoryEditing.colors[0])
+    page.storyMembers = [character]
+    page.storyCastEnabled = true
+    page.chapters[0].castOn = true
+    page.chapters[0].castIds = [character.id]
+    page.chapters[0].atmosphere = "BLUE"
+    var beat = try #require(page.chapters.first?.voices.first)
+    beat.edit(text: "《最后一件失物》", speakerID: character.id)
+    page.chapters[0].voices = [beat]
+    var fresh = topicSendBuilt(page, on: stored)
+    let written = L18PublishLive.l18WriteStorySettings(page, into: &fresh)
+    #expect(written)
+    let result = L18PublishLive.l18Merge(page: page, loaded: loaded, baseline: stored, fresh: fresh)
+    let journey = try #require(ProjectEditCastClues.root(result.preserved["journeyStory"]))
+    #expect(journey["lines"] == .array([]))
+    #expect(journey["corridorBeats"]?.array?.first?.object?["once"] == .bool(true))
+    let restored = L18PublishLive.l18Draft(from: result)
+    #expect(restored.storyMembers == [character])
+    #expect(restored.chapters[0].castIds == [character.id])
+    #expect(restored.chapters[0].atmosphere == "BLUE")
+    #expect(restored.chapters[0].voices == [beat])
+    let rekeyed = L18PublishLive.l18Rekeyed(restored, ["s1000": "s2000"])
+    #expect(rekeyed.chapters[0].voices.first?.nodeId == 2000)
+}
+
+@MainActor @Test func storyGameNeedsOwnedDetailAndOnlyRehearsesAfterConfirmation() throws {
+    var fields: [String: TemplateAuthoringJSON] = ["id": .number(1), "validationMethod": .number(3)]
+    #expect(L18StoryPrompt(id: 1, fields: fields) == nil)
+    fields["advancedConfigJson"] = .string(#"{"diceRoll":{"enabled":true,"mode":"d6","diceCount":2}}"#)
+    #expect(L18StoryPrompt(id: 2, fields: fields) == nil)
+    let game = try #require(L18StoryPrompt(id: 1, fields: fields))
+    #expect(!game.requiresPlace)
+    #expect(game.segment(confirmed: false)["pips"].array == nil)
+    #expect(game.segment(confirmed: true)["sum"].integer == 9)
+    for method in [4, 5] {
+        fields["validationMethod"] = .number(Double(method))
+        #expect(L18StoryPrompt(id: 1, fields: fields)?.requiresPlace == true)
+    }
+}

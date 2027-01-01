@@ -112,6 +112,27 @@ extension AppSession {
         return await base.l19RetryFork(scope: scope, stationID: stationID)
     }
 
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> {
+        await base.l19Question(scope: scope, stationID: stationID)
+    }
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply {
+        await base.l19SubmitQuestion(scope: scope, stationID: stationID, send: send)
+    }
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? {
+        await base.l19QuestionHint(scope: scope, stationID: stationID)
+    }
+
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await base.l19RunState(scope: scope, request: request) }
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await base.l19RunSend(scope: scope, request: request) }
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { base.l19StopFinder(scope: scope) }
+
+    // 游玩菜单里的工具卡。
+    func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<L19StoryToolsRead> { await base.l19StoryTools(scope: scope) }
+
+    func l19StoryToolsAct(scope: L19PlayScope, act: L19StoryToolsAct) async -> L19StoryToolsReply {
+        await base.l19StoryToolsAct(scope: scope, act: act)
+    }
+
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let page = base.l19StationPage(scope: scope, stationID: stationID) else { return nil }
         // The station page submits on the same run; the read after it closes shows whether the stop landed.

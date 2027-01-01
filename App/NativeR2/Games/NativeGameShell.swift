@@ -94,7 +94,6 @@ extension EnvironmentValues {
     let outcome: Outcome
     @State private var hintShown = false
     /// Bumped when a fresh pass arrives; drives the verdict symbol bounce.
-    @State private var celebration = 0
     /// What the result sheet shows; rolls from 0 to `score` when the sheet appears.
     @State private var shownScore = 0
     /// design-r2-play P16: when this result was read, for the record's date line.
@@ -104,7 +103,6 @@ extension EnvironmentValues {
     /// Spoken override the kit may set. Nil keeps 退出这个玩法.
     @StateObject private var closeSpeech = NativeGameCloseSpeech()
     /// Motion spec §6.3 答错: bumped on each new wrong reply; the red line shakes 8 / 6 / 4 once (not under Reduce Motion).
-    @State private var wrongShake = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.cyThemeLook) private var look
@@ -166,6 +164,11 @@ extension EnvironmentValues {
             controls.environment(\.nativeGameCloseSpeech, closeSpeech)
             wrongReplySection
             outcome
+            if verdict != nil {
+                Button("nativeGames.result.title") { resultPresented = true }
+                    .buttonStyle(.cy(.text))
+                    .accessibilityIdentifier("nativeGames.result.details")
+            }
             Section {
                 PlayKitIssueReportMenu(nodeID: analyticsNodeID, kit: analyticsKit, subtle: true)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -207,7 +210,7 @@ extension EnvironmentValues {
             }
         }
         .safeAreaInset(edge: .bottom) { submitBar }
-        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate, timedOut: timedOut))
         .onChange(of: wrongReply) { _, next in flashWrong(wrongReplyKeepGoing ? nil : next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
@@ -229,7 +232,7 @@ extension EnvironmentValues {
                 .frame(maxWidth: .infinity, alignment: .center)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate, timedOut: timedOut))
         .onChange(of: wrongReply) { _, next in flashWrong(wrongReplyKeepGoing ? nil : next) }
         .accessibilityIdentifier(identifier)
@@ -284,9 +287,8 @@ extension EnvironmentValues {
 
     private func flashWrong(_ next: String?) {
         guard let next, !next.isEmpty, !reduceMotion else { return }
-        wrongShake += 1
         wrongFlash = true
-        withAnimation(CYMotion.exit.delay(CYMotion.Delay.beat)) { wrongFlash = false }
+        withAnimation(CYMotion.fade.delay(CYMotion.Delay.beat)) { wrongFlash = false }
     }
 
     /// The host's server values plus the question progress and the hint ladder's revealed / total layers.
@@ -329,9 +331,7 @@ extension EnvironmentValues {
                     Image(systemName: "xmark.circle")
                 }
                 .foregroundStyle(CYColor.dangerText)
-                .symbolEffect(.bounce, value: reduceMotion ? nil : wrongReply)
-                .modifier(NativeGameErrorShake(trigger: wrongShake))
-                .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .top).combined(with: .opacity))
+                .transition(.opacity)
                 .accessibilityIdentifier("playkit.qa.wrongReply")
             }
         }
@@ -426,8 +426,7 @@ extension EnvironmentValues {
         let surface = CYDSSurface(look: look)
         let failed = verdict == .notPassed
         return VStack(spacing: CYDS.Space.x2) {
-            // Components r1: badge springs in with one ripple on a pass (MP result-sheet); still under Reduce Motion.
-            NativeGameRewardBadge(systemImage: Self.symbol(for: verdict), passed: verdict == .passed, trigger: celebration)
+            Image(systemName: Self.symbol(for: verdict)).font(.largeTitle).accessibilityHidden(true)
             if let eyebrow = Self.verdictKey(verdict, timedOut: timedOut) {
                 // MP play-verdict: 「失败 / 时间到」 are always red (owner 2026-11-24); 通过 stays quiet.
                 Text(eyebrow)
@@ -474,7 +473,6 @@ extension EnvironmentValues {
     private func resultScore(_ score: Int) -> some View {
         Text(verbatim: shownScore.formatted(.number.locale(locale)))
             .cyStat(.hero)
-            .contentTransition(.numericText(value: Double(shownScore)))
             .accessibilityLabel(Text("nativeGames.result.score \(score)"))
             .accessibilityIdentifier("nativeGames.result.score")
     }
@@ -508,22 +506,9 @@ extension EnvironmentValues {
         return appLocalized("designR2Play.games.share.passed", locale: locale)
     }
 
-    /// Runs once the sheet is on screen so the bounce and the numeric roll are visible (Reduce Motion: set instantly).
-    private func rollScore() {
-        recordedAt = Date()
-        if reduceMotion { shownScore = score ?? 0; return }
-        shownScore = 0
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            if verdict == .passed { celebration += 1 }
-            if let score { withAnimation(CYMotion.revealOver(CYMotion.Duration.countUp)) { shownScore = score } }
-        }
-    }
+    private func rollScore() { recordedAt = Date(); shownScore = score ?? 0 }
 
-    /// A fresh pass: bounce, success haptic (in `NativeGameFeedback`), island and a VoiceOver announcement.
     private func celebrate() {
-        celebration += 1
-        IslandCenter.shared.status(.key("nativeGames.passed.island"), tone: .success)
         AccessibilityNotification.Announcement(appLocalized("nativeGames.passed.island", locale: locale)).post()
     }
 

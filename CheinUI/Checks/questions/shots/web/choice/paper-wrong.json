@@ -1,0 +1,744 @@
+{
+ "image": "choice/paper-wrong.jpg",
+ "size": [
+  780,
+  1688
+ ],
+ "jpegQuality": 95,
+ "fonts": {
+  "PingFang SC": "Noto Sans CJK SC",
+  "Songti SC": "Noto Serif CJK SC",
+  "STSong": "Noto Serif CJK SC",
+  "Helvetica Neue": "Liberation Sans",
+  "Helvetica": "Liberation Sans",
+  "Georgia": "Liberation Serif",
+  "Times New Roman": "Liberation Serif",
+  "sans-serif": "Noto Sans CJK SC",
+  "serif": "Noto Serif CJK SC"
+ },
+ "kind": "choice",
+ "theme": "paper",
+ "palette": "default",
+ "moment": "wrong",
+ "question": {
+  "id": "99000016",
+  "title": "她就住在对岸，为什么一直没来拿？",
+  "data": {
+   "k": "choice",
+   "q": "她就住在对岸，为什么一直没来拿？",
+   "o": [
+    [
+     "她早就忘了这件事",
+     0,
+     ""
+    ],
+    [
+     "她找不到这间屋子",
+     0,
+     ""
+    ],
+    [
+     "她以为带子没送到",
+     1,
+     ""
+    ],
+    [
+     "她已经不住那儿了",
+     0,
+     ""
+    ]
+   ],
+   "ok": "那天她早来了一个钟头。后来再也没有人告诉她，带子到了。",
+   "no": "对岸的灯还亮着。",
+   "h": [
+    "她来问过一次，那天带子还没到。",
+    "没有人告诉过她后来的事。"
+   ],
+   "n": "十一年"
+  }
+ },
+ "clock": {
+  "t": 3.333,
+  "step": 0.017,
+  "zero": "t=0 是这道题能动的那一帧，进场动画不算"
+ },
+ "pointers": [
+  {
+   "t": 0.957,
+   "phase": "down",
+   "x": 160,
+   "y": 721.399
+  },
+  {
+   "t": 0.973,
+   "phase": "move",
+   "x": 160,
+   "y": 721.252
+  },
+  {
+   "t": 0.99,
+   "phase": "move",
+   "x": 160,
+   "y": 720.811
+  },
+  {
+   "t": 1.006,
+   "phase": "move",
+   "x": 160,
+   "y": 720.076
+  },
+  {
+   "t": 1.023,
+   "phase": "move",
+   "x": 160,
+   "y": 719.048
+  },
+  {
+   "t": 1.039,
+   "phase": "move",
+   "x": 160,
+   "y": 717.725
+  },
+  {
+   "t": 1.056,
+   "phase": "move",
+   "x": 160,
+   "y": 716.109
+  },
+  {
+   "t": 1.072,
+   "phase": "move",
+   "x": 160,
+   "y": 714.198
+  },
+  {
+   "t": 1.089,
+   "phase": "move",
+   "x": 160,
+   "y": 711.994
+  },
+  {
+   "t": 1.105,
+   "phase": "move",
+   "x": 160,
+   "y": 709.496
+  },
+  {
+   "t": 1.122,
+   "phase": "move",
+   "x": 160,
+   "y": 706.704
+  },
+  {
+   "t": 1.138,
+   "phase": "move",
+   "x": 160,
+   "y": 703.619
+  },
+  {
+   "t": 1.155,
+   "phase": "move",
+   "x": 160,
+   "y": 700.239
+  },
+  {
+   "t": 1.171,
+   "phase": "move",
+   "x": 160,
+   "y": 696.565
+  },
+  {
+   "t": 1.188,
+   "phase": "move",
+   "x": 160,
+   "y": 692.598
+  },
+  {
+   "t": 1.204,
+   "phase": "move",
+   "x": 160,
+   "y": 688.337
+  },
+  {
+   "t": 1.221,
+   "phase": "move",
+   "x": 160,
+   "y": 683.782
+  },
+  {
+   "t": 1.237,
+   "phase": "move",
+   "x": 160,
+   "y": 678.932
+  },
+  {
+   "t": 1.254,
+   "phase": "move",
+   "x": 160,
+   "y": 673.79
+  },
+  {
+   "t": 1.27,
+   "phase": "move",
+   "x": 160,
+   "y": 668.353
+  },
+  {
+   "t": 1.287,
+   "phase": "move",
+   "x": 160,
+   "y": 662.622
+  },
+  {
+   "t": 1.303,
+   "phase": "move",
+   "x": 160,
+   "y": 656.597
+  },
+  {
+   "t": 1.32,
+   "phase": "move",
+   "x": 160,
+   "y": 650.279
+  },
+  {
+   "t": 1.336,
+   "phase": "move",
+   "x": 160,
+   "y": 643.666
+  },
+  {
+   "t": 1.353,
+   "phase": "move",
+   "x": 160,
+   "y": 636.76
+  },
+  {
+   "t": 1.369,
+   "phase": "move",
+   "x": 160,
+   "y": 629.56
+  },
+  {
+   "t": 1.386,
+   "phase": "move",
+   "x": 160,
+   "y": 622.066
+  },
+  {
+   "t": 1.402,
+   "phase": "move",
+   "x": 160,
+   "y": 614.278
+  },
+  {
+   "t": 1.419,
+   "phase": "move",
+   "x": 160,
+   "y": 606.196
+  },
+  {
+   "t": 1.435,
+   "phase": "move",
+   "x": 160,
+   "y": 597.821
+  },
+  {
+   "t": 1.452,
+   "phase": "move",
+   "x": 160,
+   "y": 589.151
+  },
+  {
+   "t": 1.468,
+   "phase": "move",
+   "x": 160,
+   "y": 580.188
+  },
+  {
+   "t": 1.485,
+   "phase": "move",
+   "x": 160,
+   "y": 570.93
+  },
+  {
+   "t": 1.501,
+   "phase": "move",
+   "x": 160,
+   "y": 561.453
+  },
+  {
+   "t": 1.518,
+   "phase": "move",
+   "x": 160,
+   "y": 552.195
+  },
+  {
+   "t": 1.534,
+   "phase": "move",
+   "x": 160,
+   "y": 543.232
+  },
+  {
+   "t": 1.551,
+   "phase": "move",
+   "x": 160,
+   "y": 534.562
+  },
+  {
+   "t": 1.567,
+   "phase": "move",
+   "x": 160,
+   "y": 526.187
+  },
+  {
+   "t": 1.584,
+   "phase": "move",
+   "x": 160,
+   "y": 518.105
+  },
+  {
+   "t": 1.6,
+   "phase": "move",
+   "x": 160,
+   "y": 510.317
+  },
+  {
+   "t": 1.617,
+   "phase": "move",
+   "x": 160,
+   "y": 502.823
+  },
+  {
+   "t": 1.633,
+   "phase": "move",
+   "x": 160,
+   "y": 495.623
+  },
+  {
+   "t": 1.65,
+   "phase": "move",
+   "x": 160,
+   "y": 488.716
+  },
+  {
+   "t": 1.666,
+   "phase": "move",
+   "x": 160,
+   "y": 482.104
+  },
+  {
+   "t": 1.683,
+   "phase": "move",
+   "x": 160,
+   "y": 475.786
+  },
+  {
+   "t": 1.699,
+   "phase": "move",
+   "x": 160,
+   "y": 469.761
+  },
+  {
+   "t": 1.716,
+   "phase": "move",
+   "x": 160,
+   "y": 464.03
+  },
+  {
+   "t": 1.732,
+   "phase": "move",
+   "x": 160,
+   "y": 458.593
+  },
+  {
+   "t": 1.749,
+   "phase": "move",
+   "x": 160,
+   "y": 453.45
+  },
+  {
+   "t": 1.765,
+   "phase": "move",
+   "x": 160,
+   "y": 448.601
+  },
+  {
+   "t": 1.782,
+   "phase": "move",
+   "x": 160,
+   "y": 444.046
+  },
+  {
+   "t": 1.798,
+   "phase": "move",
+   "x": 160,
+   "y": 439.785
+  },
+  {
+   "t": 1.815,
+   "phase": "move",
+   "x": 160,
+   "y": 435.817
+  },
+  {
+   "t": 1.831,
+   "phase": "move",
+   "x": 160,
+   "y": 432.144
+  },
+  {
+   "t": 1.848,
+   "phase": "move",
+   "x": 160,
+   "y": 428.764
+  },
+  {
+   "t": 1.864,
+   "phase": "move",
+   "x": 160,
+   "y": 425.678
+  },
+  {
+   "t": 1.881,
+   "phase": "move",
+   "x": 160,
+   "y": 422.887
+  },
+  {
+   "t": 1.897,
+   "phase": "move",
+   "x": 160,
+   "y": 420.389
+  },
+  {
+   "t": 1.914,
+   "phase": "move",
+   "x": 160,
+   "y": 418.184
+  },
+  {
+   "t": 1.93,
+   "phase": "move",
+   "x": 160,
+   "y": 416.274
+  },
+  {
+   "t": 1.947,
+   "phase": "move",
+   "x": 160,
+   "y": 414.658
+  },
+  {
+   "t": 1.963,
+   "phase": "move",
+   "x": 160,
+   "y": 413.335
+  },
+  {
+   "t": 1.98,
+   "phase": "move",
+   "x": 160,
+   "y": 412.307
+  },
+  {
+   "t": 1.996,
+   "phase": "move",
+   "x": 160,
+   "y": 411.572
+  },
+  {
+   "t": 2.013,
+   "phase": "move",
+   "x": 160,
+   "y": 411.131
+  },
+  {
+   "t": 2.029,
+   "phase": "move",
+   "x": 160,
+   "y": 410.984
+  },
+  {
+   "t": 2.095,
+   "phase": "up",
+   "x": 160,
+   "y": 410.984
+  }
+ ],
+ "verdict": {
+  "t": 2.772,
+  "ok": false
+ },
+ "now": {
+  "held": false,
+  "finger": [
+   160,
+   410.984
+  ],
+  "shell": {
+   "phase": "play",
+   "colors": {
+    "mat": "paper",
+    "bg": "#1c1a18",
+    "ink": "#eee6d2",
+    "acc": "#d9a93f",
+    "lt": false,
+    "k": "#f2ecdd",
+    "gold": "#EDBB5C",
+    "face": "\"CY WenKai\", \"Kaiti SC\", STKaiti, \"Songti SC\", \"Noto Serif SC\", serif",
+    "veil": "transparent"
+   },
+   "y0": 155,
+   "question": {
+    "x": 28,
+    "y": 122,
+    "w": 334,
+    "h": 32.391,
+    "text": "她就住在对岸，为什么一直没来拿？",
+    "fontSize": 20,
+    "lineHeight": 32.4,
+    "fontWeight": "500",
+    "fontFamily": "\"CY WenKai\", \"Kaiti SC\", STKaiti, \"Songti SC\", \"Noto Serif SC\", serif",
+    "color": "rgb(238, 230, 210)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "她就住在对岸，为什么一直没来拿？",
+      "x": 28,
+      "y": 126,
+      "w": 320,
+      "h": 24
+     }
+    ]
+   },
+   "message": {
+    "x": 28,
+    "y": 165,
+    "w": 334,
+    "h": 0,
+    "text": "",
+    "fontSize": 14.5,
+    "lineHeight": 21.75,
+    "fontWeight": "400",
+    "fontFamily": "\"CY WenKai\", \"Kaiti SC\", STKaiti, \"Songti SC\", \"Noto Serif SC\", serif",
+    "color": "rgb(238, 230, 210)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0.86,
+    "visible": true,
+    "lines": []
+   },
+   "hint": {
+    "x": 62,
+    "y": 50,
+    "w": 48,
+    "h": 44,
+    "text": "提示",
+    "fontSize": 14,
+    "lineHeight": 14,
+    "fontWeight": "500",
+    "fontFamily": "\"CY WenKai\", \"Kaiti SC\", STKaiti, \"Songti SC\", \"Noto Serif SC\", serif",
+    "color": "rgb(238, 230, 210)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "提示",
+      "x": 72,
+      "y": 63,
+      "w": 28,
+      "h": 17
+     }
+    ]
+   },
+   "keepsake": null,
+   "reply": [],
+   "goOn": {
+    "x": 28,
+    "y": 748,
+    "w": 334,
+    "h": 52,
+    "text": "继续",
+    "fontSize": 16,
+    "lineHeight": 16,
+    "fontWeight": "600",
+    "fontFamily": "\"CY WenKai\", \"Kaiti SC\", STKaiti, \"Songti SC\", \"Noto Serif SC\", serif",
+    "color": "rgb(28, 26, 24)",
+    "background": "rgb(242, 236, 221)",
+    "radius": "26px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "继续",
+      "x": 178.984,
+      "y": 764,
+      "w": 32.016,
+      "h": 19
+     }
+    ]
+   }
+  },
+  "stage": {
+   "note": "slips 的 top height 是现在画在哪；y0 H 是没压时的位置；squash 0 摊开 1 压扁",
+   "phase": "crush",
+   "intro": false,
+   "canvas": {
+    "y": 242,
+    "h": 602
+   },
+   "stack": {
+    "top": 320.182,
+    "bottom": 393.982,
+    "x": 12,
+    "w": 366
+   },
+   "slips": [
+    {
+     "text": "她早就忘了这件事",
+     "y0": 284.179,
+     "H": 112.805,
+     "top": 336.182,
+     "height": 8.8,
+     "squash": 0,
+     "press": 0.078,
+     "failed": 0.5,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她早就忘了这件事",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她找不到这间屋子",
+     "y0": 396.984,
+     "H": 112.805,
+     "top": 344.982,
+     "height": 11,
+     "squash": 1,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她找不到这间屋子",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她以为带子没送到",
+     "y0": 509.789,
+     "H": 112.805,
+     "top": 355.982,
+     "height": 11,
+     "squash": 1,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她以为带子没送到",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她已经不住那儿了",
+     "y0": 622.594,
+     "H": 112.805,
+     "top": 366.982,
+     "height": 11,
+     "squash": 1,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她已经不住那儿了",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    }
+   ],
+   "centered": false,
+   "textX": 44,
+   "top": {
+    "t": 0,
+    "d": 0,
+    "v": 0,
+    "x": 0,
+    "n": 0
+   },
+   "bottomSide": {
+    "t": 3,
+    "d": 0,
+    "v": 0,
+    "x": 3,
+    "n": 0,
+    "own": null,
+    "c": 3
+   },
+   "jaws": [
+    336.182,
+    344.982
+   ],
+   "pressure": 1,
+   "one": 0,
+   "textScale": 1,
+   "sweep": 0,
+   "appear": 1,
+   "shock": 0.238,
+   "crush": 1,
+   "colors": {
+    "cp": "#33312f",
+    "ca": "#EDBB5C",
+    "cz": "#EDBB5C"
+   }
+  },
+  "pet": {
+   "classes": [],
+   "rect": {
+    "x": 259.2,
+    "y": 690.9,
+    "w": 135,
+    "h": 143.1
+   },
+   "scale": "0.9",
+   "bubble": null,
+   "kind": "choice"
+  }
+ }
+}
