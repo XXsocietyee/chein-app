@@ -25,6 +25,10 @@ on:
         description: 'AppUnit shards to run, comma separated (e.g. "01,03"); empty = all four'
         required: false
         default: ''
+      compare_shard02:
+        description: 'Also run AppUnit 02 on ui/games-w6-join-1226 for comparison'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 18 * * *'  # 02:17 Asia/Shanghai
 permissions:
@@ -95,6 +99,20 @@ jobs:
       - name: Select Xcode and simulator
         id: env
         run: bash tools/ci/select_xcode_and_sim.sh
+      - &metal-toolchain
+        name: Check Metal compiler before building
+        if: steps.env.outputs.ok == 'true'
+        run: |
+          git rev-parse HEAD
+          # A missing component can still leave a metal launcher on PATH.
+          check_metal() {
+            xcrun --sdk iphonesimulator metal -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"
+          }
+          echo 'kernel void probe() {}' > "$RUNNER_TEMP/probe.metal"
+          if ! check_metal; then
+            xcodebuild -downloadComponent MetalToolchain
+            check_metal
+          fi
       - name: Restore DerivedData
         if: steps.env.outputs.ok == 'true'
         uses: actions/cache@v4
@@ -121,6 +139,19 @@ jobs:
           status=${PIPESTATUS[0]}
           tail -n 40 "../logs/$SCHEME.log"
           exit "$status"
+      - name: Export StoryRun captures
+        if: always() && steps.env.outputs.ok == 'true'
+        run: |
+          xcrun xcresulttool export attachments --path "results/$SCHEME.xcresult" --output-path "$RUNNER_TEMP/attachments"
+          python3 tools/ci/export_story_captures.py "$RUNNER_TEMP/attachments" results/story-captures
+      - name: Upload StoryRun captures
+        if: always() && steps.env.outputs.ok == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: story-captures
+          path: results/story-captures/*.png
+          retention-days: 14
+          if-no-files-found: error
       - name: Summary
         if: always() && steps.env.outputs.ok == 'true'
         run: python3 tools/ci/xcresult_summary.py "$SCHEME" "results/$SCHEME.xcresult" "logs/$SCHEME.log" >> "$GITHUB_STEP_SUMMARY"
@@ -289,16 +320,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['01', '02', '03', '04']
+        shard: ${{ fromJSON(inputs.compare_shard02 && '["01","02","03","04","base-02"]' || '["01","02","03","04"]') }}
     env:
-      SCHEME: QuestifyAppUnitTests-Shard${{ matrix.shard }}
+      SCHEME: QuestifyAppUnitTests-Shard${{ matrix.shard == 'base-02' && '02' || matrix.shard }}
     steps:
       - name: Shard selected?
         id: pick
         env:
           SHARDS: ${{ inputs.shards }}
         run: |
-          if [ -z "$SHARDS" ] || printf ',%s,' "$SHARDS" | tr -d ' ' | grep -q ",${{ matrix.shard }},"; then
+          if [ "${{ matrix.shard }}" = base-02 ] || [ -z "$SHARDS" ] || printf ',%s,' "$SHARDS" | tr -d ' ' | grep -q ",${{ matrix.shard }},"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Shard ${{ matrix.shard }} not selected; skipping."
@@ -307,11 +338,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: steps.pick.outputs.run == 'true'
         with:
+          ref: ${{ matrix.shard == 'base-02' && 'ui/games-w6-join-1226' || github.sha }}
           persist-credentials: false
       - name: Select Xcode and simulator
         id: env
         if: steps.pick.outputs.run == 'true'
         run: bash tools/ci/select_xcode_and_sim.sh
+      - *metal-toolchain
       - name: Generate project
         if: steps.env.outputs.ok == 'true'
         run: python3 tools/generate_project.py
@@ -357,7 +390,7 @@ jobs:
         if: always() && steps.env.outputs.ok == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: results-${{ env.SCHEME }}
+          name: results-${{ env.SCHEME }}${{ matrix.shard == 'base-02' && '-baseline' || '' }}
           path: |
             results/${{ env.SCHEME }}.xcresult
             logs/${{ env.SCHEME }}.log

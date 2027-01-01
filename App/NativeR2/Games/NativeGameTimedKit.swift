@@ -222,7 +222,7 @@ import SwiftUI
                     .disabled(timing.phase != .running || !enabled)
                     .onChange(of: input) { _, value in
                         if value.count > 4096 { input = String(value.prefix(4096)) }
-                        onDirty(); submitExactText(value)
+                        onDirty()
                     }
                     // G8: MP `ti__input` aria 照着上面那行打一遍; MP typein has no 怎么填 entry and no case line.
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
@@ -295,7 +295,7 @@ import SwiftUI
                 CYEmptyState(systemImage: "exclamationmark.triangle", "mp.common.loadFailed")
             }
         }
-        if kind == .stopwatch, stopwatchReadoutMs != nil { stopwatchResultSection }
+        if kind == .stopwatch, stopwatchOutcome != nil { stopwatchResultSection }
     }
 
     /// MP `playkit-reaction`: the whole stage is the tap target (no aiming at a button). One big figure, an optional
@@ -499,7 +499,6 @@ import SwiftUI
     /// then one status message. The system keyboard stands in for the MP's drawn keys; the first letter starts the run.
     @ViewBuilder private var terminalSection: some View {
         let passed = segment["passed"].bool == true
-        let mistyped = !input.isEmpty && !typeInPrompt.hasPrefix(input)
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: terminalLog(passed: passed))
@@ -512,18 +511,17 @@ import SwiftUI
                     .submitLabel(.done)
                     .focused($typingFocused)
                     .onSubmit { typingFocused = false }
-                    .foregroundStyle(mistyped ? CYColor.dangerText : CYColor.successText)
+                    .foregroundStyle(CYColor.successText)
                     .disabled(!enabled || passed || (timing.phase != .running && timing.phase != .idle && timing.phase != .interrupted))
                     .onChange(of: input) { _, value in
                         if value.count > 4096 { input = String(value.prefix(4096)) }
                         onDirty()
                         // MP: 按下第一个字母开始计时 — the first key starts the run.
                         if !value.isEmpty, timing.phase == .idle || timing.phase == .interrupted { start() }
-                        submitExactText(value)
                     }
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
-                terminalMessageKey(passed: passed, mistyped: mistyped)
+                terminalMessageKey(passed: passed)
                     .foregroundStyle(CYColor.successText.opacity(0.7))
                     .accessibilityIdentifier("playkit.type.terminal.message")
             }
@@ -544,10 +542,9 @@ import SwiftUI
     }
 
     /// MP `terminal__message` (`playkit-typein/index.wxml`): passed, then the rest.
-    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> Text {
+    private func terminalMessageKey(passed: Bool) -> Text {
         if passed { return Text("playkit.type.terminal.booting") }
         if timing.phase == .measured { return Text("playkit.type.terminal.confirming") }
-        if mistyped { return Text("playkit.type.terminal.mistyped") }
         if (segment["attempts"].integer ?? 0) > 0 { return Text("playkit.type.terminal.retype") }
         return Text("playkit.type.terminal.firstKey")
     }
@@ -604,12 +601,6 @@ import SwiftUI
                 if kind == .typeIn, timing.phase == .measured { reviewMeasurement() }
             })
         case .measured:
-            if kind == .countdown {
-                // MP 再来一次: the finish was already reported at zero; another run starts with a new START_CHALLENGE.
-                return NativeGameSubmit(title: Text("playkit.countdown.again"), enabled: enabled && validConfiguration,
-                                        identifier: "playkit.countdown.again", action: { start() },
-                                        accessibilityLabel: Text("playkit.countdown.startA11y"))
-            }
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && !(kind == .typeIn && input.isEmpty),
                                     identifier: "playkit.challenge.submit", action: { reviewMeasurement() })
         }
@@ -627,8 +618,8 @@ import SwiftUI
         return timing.phase == .idle ? lastStopMs : nil
     }
     private var stopwatchOutcome: Bool? {
-        guard let stopped = stopwatchReadoutMs, let tolerance = segment["toleranceMs"].integer else { return nil }
-        return abs(stopped - Int(seconds * 1000)) <= tolerance
+        guard timing.phase == .idle, lastStopMs != nil else { return nil }
+        return PlayKitScreenProjection(kind: .stopwatch, segment: segment).reportedPass
     }
     /// MP `phase === 'over'`: a missed stop that still has chances. The stage and the footer are 再来一局.
     private var stopwatchAgain: Bool {
@@ -683,7 +674,7 @@ import SwiftUI
         return text.isEmpty ? appLocalized("playkit.stopwatch.eyebrow", locale: locale) : text
     }
     private var countdownDoneText: String? {
-        guard kind == .countdown, timing.phase == .measured else { return nil }
+        guard kind == .countdown, segment["submitted"].bool == true else { return nil }
         let text = segment["doneText"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? nil : text
     }
@@ -742,7 +733,7 @@ import SwiftUI
         if timing.phase == .running {
             guard !timing.isPaused else { return }
             timing.measure(now: ProcessInfo.processInfo.systemUptime); clock.show(timing.elapsedMilliseconds)
-            if timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
+            if timing.phase == .measured { reviewMeasurement() }
             return
         }
         // The in-flight submit still owns the measured phase; 再来一局 starts the next round once that has settled.
@@ -777,22 +768,19 @@ import SwiftUI
             ticker = UUID()
         }
     }
-    /// MP type-in `onInput`: the text typed without a slip hands itself in. The server still judges it.
+    /// Comparison utility for parity fixtures. Editing a draft never runs this check.
     static func typedExactly(_ typed: String, segment: PlayWireValue) -> Bool {
         let target = segment["target"].text ?? ""
         guard !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         return segment["caseSensitive"].bool == true ? typed == target : typed.lowercased() == target.lowercased()
     }
-    private func submitExactText(_ typed: String) {
-        guard kind == .typeIn, enabled, timing.phase == .running, Self.typedExactly(typed, segment: segment) else { return }
-        timing.measure(now: ProcessInfo.processInfo.systemUptime); clock.show(timing.elapsedMilliseconds); typingFocused = false
-        reviewMeasurement()
-    }
     private func reviewMeasurement() {
-        guard timing.phase == .measured else { return }
+        guard timing.phase == .measured, mounted else { return }
         switch kind {
         case .countdown: requestReview("SUBMIT_COUNTDOWN", [:], {})
-        case .stopwatch: requestReview("SUBMIT_STOPWATCH", withAttempt(["stoppedMs": .int(timing.elapsedMilliseconds)]), {})
+        case .stopwatch:
+            let reading = timing.elapsedMilliseconds
+            requestReview("SUBMIT_STOPWATCH", withAttempt(["stoppedMs": .int(reading)])) { lastStopMs = reading }
         case .typeIn: requestReview("SUBMIT_TYPE_IN", ["text": .string(input), "elapsedMs": .int(timing.elapsedMilliseconds)], {})
         default: break
         }
@@ -804,11 +792,9 @@ import SwiftUI
 }
 
 private extension NativeGameTimedKit {
-    /// Typed haptic: a measured stopwatch plays warning when it missed the window, success otherwise.
-    /// Played through `HapticsService` (`CYHaptics.play`), so the in-app haptics setting applies.
+    /// A tap only acknowledges that the reading was captured. Success comes from the server.
     func measuredHaptic(_ old: Bool, _ now: Bool) -> CYHaptics? {
-        guard now else { return nil }
-        return stopwatchOutcome == false ? .warning : .success
+        !old && now ? .selection : nil
     }
 }
 

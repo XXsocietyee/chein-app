@@ -3,8 +3,7 @@ import SwiftUI
 /// A frozen action review is the only write outlet for all specialized native kits.
 typealias PlayKitReviewRequest = (String, [String: PlayWireValue], @escaping () -> Void) -> Void
 
-/// `.sheet` is the mini-program sheet over the pack: the kit is the one sheet on screen, so its
-/// review shows as a panel inside it rather than a second sheet stacked on top.
+/// A pack presents its game modally. Timers and sensors keep confirmation in the game.
 enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
 
 @MainActor struct PlayKitScreen: View {
@@ -44,7 +43,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var lifetime = UUID()
     // Native r2 games (App/NativeR2/Games): result sheet, sort/match drafts and the child kit's bottom-bar action.
     @State var nativeResultShown = false
-    @State var nativeExpectResult = false
+    @State var kitSending = false
     @State var nativeOrder: [String] = []
     @State var nativePlacement: [String: String] = [:]
     @State var nativeIndex: Int?
@@ -69,6 +68,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @QuestifyReduceMotion private var reduceMotion
     private var segment: PlayWireValue {
         guard let state = model.state else { return .null }
+        if kind == .branch, PlayAdvancedPackRules.feedbackOpen(state) { return state.branch }
         return ChapterInlineKitSelection.segment(kind, in: state)
     }
     var projection: PlayKitScreenProjection { .init(kind: kind, segment: segment) }
@@ -76,7 +76,13 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     /// r17-L19 现场观察 / 知识题 / 线索推理, when the author set it.
     var answerSource: PlayKitAnswerSource? { PlayKitAnswerSource.resolve(segment: segment, playKit: model.state?.playKit ?? .null) }
     var runtimeIdentity: String { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" }
-    var enabled: Bool { model.canInteract && !projection.complete && review == nil }
+    var enabled: Bool {
+        guard !kitSending else { return false }
+        if kind == .branch {
+            return model.canPlayKitAction(kind: "branch", action: "CHOOSE") && !projection.complete && review == nil
+        }
+        return model.canInteract && !projection.complete && review == nil
+    }
     var body: some View {
         screenContainer
         .scrollDismissesKeyboard(.interactively)
@@ -87,7 +93,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         // G11: the submit confirm is the one `CYSheet` (look surface in theme play) with 确认 / 取消 pinned at the bottom.
         .cySheet(item: stackedReview) { item in reviewSheet(item) }
         .safeAreaInset(edge: .bottom) {
-            if presentation == .sheet, !usesNativeGame, let item = review { reviewPanel(item) }
+            if inlineReview, let item = review { reviewPanel(item) }
         }
         // G11: discarding an unsaved answer is confirmed in a `CYSheet` with 放弃 / 继续编辑 pinned at the bottom.
         // The exit runs after the sheet is gone, so a pushed kit never pops under a closing sheet.
@@ -115,7 +121,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 saveKitDraft()
-                review = nil; reviewedCompletion = nil
+                cancelReview()
                 if phase == .background || device?.isAuthorizing != true { device?.cancel() }
                 // Specialized children own interruption semantics. Destroying a sensor
                 // child on OS-permission inactivity would cancel its first-use grant.
@@ -138,10 +144,14 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             }
         }
     }
-    /// A nested review sheet only when the kit itself is not already the sheet.
+    /// A sensor or clock can finish while walking. Keep the result on this screen until an explicit tap.
+    var inlineReview: Bool {
+        if !usesNativeGame { return presentation == .sheet }
+        return [.ballShake, .quietHold, .compass, .shout, .reaction, .countdown, .stopwatch, .typeIn].contains(kind)
+    }
+
     private var stackedReview: Binding<PlayKitActionReview?> {
-        // Native r2 games: the review is always its own sheet over the game (the shell owns the bottom bar).
-        Binding(get: { presentation == .sheet && !usesNativeGame ? nil : review }, set: { review = $0 })
+        Binding(get: { inlineReview ? nil : review }, set: { if $0 == nil, review != nil { cancelReview() } else { review = $0 } })
     }
     private var discardSheet: some View {
         CYSheet("playkit.discardQuestion") {
@@ -170,6 +180,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         dismiss()
     }
     private func cancelReview() {
+        if review != nil { nativeSendFailures += 1 }
         review = nil
         reviewedCompletion = nil
     }
@@ -188,11 +199,24 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         .privacySensitive()
     }
     @ViewBuilder private func reviewReadback(_ item: PlayKitActionReview) -> some View {
-        if let question = item.compareQuestion { PlayCompareReview(question: question, marked: (item.payload["marked"]?.array ?? []).compactMap(\.text)) }
-        else { PlayKitPayloadReadback(payload: item.payload) }
+        if item.action == PlayKitSensorStation.skipAction { Text("playkit.sensor.skip") }
+        else if let question = item.compareQuestion { PlayCompareReview(question: question, marked: (item.payload["marked"]?.array ?? []).compactMap(\.text)) }
+        else if usesNativeGame {
+            // No raw URLs, sensor evidence, answer identifiers or scan contents in the review.
+            if let value = item.payload["input"]?.text ?? item.payload["text"]?.text {
+                Text(verbatim: value).fixedSize(horizontal: false, vertical: true)
+            } else if let id = item.payload["optionId"]?.text,
+                      let option = projection.options.first(where: { $0.id == id }), option.label != id {
+                Text(verbatim: option.label).fixedSize(horizontal: false, vertical: true)
+            } else {
+                nativeGameTitle
+            }
+        } else { PlayKitPayloadReadback(payload: item.payload) }
     }
     private func reviewConfirm(_ item: PlayKitActionReview) -> some View {
-        Button("playkit.confirm") {
+        Button("确认") {
+            guard review?.id == item.id, !kitSending, scenePhase == .active else { return }
+            kitSending = true
             let completion = reviewedCompletion
             let expectedLifetime = lifetime
             review = nil; reviewedCompletion = nil
@@ -204,24 +228,27 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 ) {
                     await model.submit(item)
                 }
-                if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion?() }
+                guard lifetime == expectedLifetime else { return }
+                kitSending = false
+                if submitted { issue = nil; dirty = false; completion?() }
+                else { nativeSendFailures += 1 }
             }
         }
             .buttonStyle(.cy())
-            .disabled(!model.canInteract || model.state?.version != item.version || model.state?.sessionID != item.sessionID)
+            .disabled(kitSending || !model.canPlayKitAction(kind: item.kind, action: item.action) || model.state?.version != item.version || model.state?.sessionID != item.sessionID)
             .accessibilityIdentifier("playkit.review.confirm")
     }
     /// Review inside the kit sheet: same readback and confirm, docked at the bottom.
     private func reviewPanel(_ item: PlayKitActionReview) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             HStack {
-                Text("playkit.submitQuestion").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+                Text(LocalizedStringKey(item.action == PlayKitSensorStation.skipAction ? "playkit.sensor.skip" : "playkit.submitQuestion")).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("playkit.cancel") { cancelReview() }
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("playkit.review.cancel")
             }
-            reviewReadback(item)
+            if !usesNativeGame { reviewReadback(item) }
             reviewConfirm(item)
         }
         .padding(CYSpacing.lg)
@@ -304,7 +331,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .bingo: interactiveBingoForm
         case .walk: walkProgress
         case .steps:
-            NativeStepsHostView(advanced: model, segment: raw)
+            NativeStepsHostView(advanced: model, segment: raw) { prepare(PlayKitSensorStation.skipAction) }
         case .coinFlip: tactileCoinFlipForm
         case .diceRoll: tactileDiceRollForm
         case .dailySign: dailySignForm
@@ -386,7 +413,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         // MP: submit is blocked while the wrong-answer cooldown runs.
-        guard !cooldownBlocksSubmit else { return }
+        guard review == nil, !kitSending, !cooldownBlocksSubmit, scenePhase == .active else { return }
         // QA-412: a checked stop photo asks for the photo agreement first (never a record-only stop).
         if kind == .photoCheck, PhotoCheckPolicy.sendsPhotoToModel(action: action, mode: raw["mode"].text) {
             preparePhotoCheck(action, payload, completion); return
@@ -395,7 +422,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     }
     func makeReview(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
         do { review = try model.review(kind: kind.rawValue, action: action, detail: payload); reviewedCompletion = completion; issue = nil; model.openPlayKitSheet() }
-        catch { issue = error as? PlayExperienceError ?? .invalidAction }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; nativeSendFailures += 1 }
     }
     func submitButton(_ action: String, payload: [String: PlayWireValue], valid: Bool = true) -> some View {
         Button { prepare(action, payload) } label: { cooldownTitle ?? Text("playkit.review") }
@@ -464,7 +491,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         cooldown.clear(); cooldownSeenAttempts = nil; qaMultiDismissedAttempts = nil
         lifetime = UUID(); review = nil; reviewedCompletion = nil; text = ""; selected = []; answers = [:]; avatarURL = ""; profileStep = 0
         dirty = false; reasoningFeedback = .init(); childReset = UUID(); device?.cancel()
-        nativeResultShown = false; nativeExpectResult = false; nativeOrder = []; nativePlacement = [:]; nativeIndex = nil; nativeChildSubmit = nil
+        nativeResultShown = false; kitSending = false; nativeOrder = []; nativePlacement = [:]; nativeIndex = nil; nativeChildSubmit = nil
     }
 }
 

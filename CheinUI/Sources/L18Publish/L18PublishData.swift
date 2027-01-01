@@ -650,6 +650,10 @@ public struct L18TopicStop: Sendable, Equatable {
 }
 
 public struct L18TopicChapter: Sendable, Equatable {
+    public var atmosphere: String?
+    public var castOn: Bool?
+    public var castIds: [String]?
+    public var voices: [L18StoryBeat] = []
     public var title: String
     public var story: String
     public var stops: [L18TopicStop]
@@ -703,6 +707,10 @@ public struct L18TopicTicket: Sendable, Equatable {
 
 /// The 发布主题 form in wire shape. Dates are `yyyy-MM-dd HH:mm` (deadline `yyyy-MM-dd`), empty when unset.
 public struct L18TopicDraft: Sendable, Equatable {
+    public var storyStyle: String?
+    public var storyPalette: String?
+    public var storyMembers: [L18StoryMember]?
+    public var storyCastEnabled: Bool?
     public var name: String
     public var about: String
     public var categoryIDs: [Int]

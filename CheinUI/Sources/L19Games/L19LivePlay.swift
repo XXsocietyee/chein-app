@@ -74,7 +74,8 @@ struct L19LivePlay: View {
                     L19LiveKitSheet(page: page)
                         .environmentObject(model)
                         .presentationDetents([.large])
-                } else if let page = model.liveStationPage(ref.id),
+                } else if model.liveRoute(ref.id) != .arrive, model.liveNext?.id != ref.id,
+                          let page = model.liveStationPage(ref.id),
                           model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
                         .environmentObject(model)
@@ -89,8 +90,14 @@ struct L19LivePlay: View {
             }
             // The tools of this run; closing the sheet reads the play again, as closing a stop does.
             .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: toolsClosed))
-            .modifier(L19WalkNotices(covered: toolsOpen))
+            .modifier(L19WalkNotices(covered: toolsOpen || model.liveQuestion != nil))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
+            // 七种题铺满全屏，不再出弹框；起不来的走上面原来那条。
+            .cheinCover(item: $model.liveQuestion, showsClose: false, onDismiss: questionClosed) { open in
+                L19QuestionPage(open: open)
+                    .environmentObject(model)
+                    .id(open.id)
+            }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
             // QA-097: a started, unfinished run hides the host's back and asks 离开这一局？ from the bar's Close.
@@ -139,6 +146,8 @@ struct L19LivePlay: View {
 
     /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
     private func stopClosed() {
+        // 刚到站、接着要进题：不刷新页面，不然题会被收走。
+        if model.stopSheetClosed() { return }
         model.openWaitingChapter()
         refresh()
     }
@@ -152,6 +161,10 @@ struct L19LivePlay: View {
             return stopClosed()
         }
         model.openLiveStop(stop)
+    }
+
+    private func questionClosed() {
+        Task { await model.questionClosed() }
     }
 
     private func checkAgain() {
@@ -190,6 +203,8 @@ struct L19LivePlay: View {
         } label: {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 Image(systemName: station.done ? "checkmark.circle.fill" : (station.locked ? "lock.fill" : "mappin.circle"))
+                    .opacity(model.liveOpening == station.id ? 0 : 1)
+                    .overlay { if model.liveOpening == station.id { ProgressView() } }
                     .font(.chein(.title3, weight: .semibold))
                     .foregroundStyle(station.done ? CheinColor.success : CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -446,6 +461,9 @@ struct L19LiveStopSheet: View {
             CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.closedExit") {
                 Task { await model.saveAndExit() }
             }
+        } else if model.liveNext?.id == station.id {
+            // 到站了，弹层正在收，收完就进题：别闪一下原来的选项。
+            EmptyView()
         } else if !canSubmit {
             L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
         } else if awaitsArrival(station) {

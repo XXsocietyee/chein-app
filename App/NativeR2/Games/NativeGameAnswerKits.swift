@@ -86,7 +86,7 @@ extension PlayKitScreen {
             }
             }
             // G8: MP F04 — after a judged wrong single pick nothing stays picked (the wrong one stays red) and
-            // 确认选择 waits for a new pick; the player may still pick the same one again on purpose.
+            // 确认选择 waits for a new pick; the server-rejected option is no longer selectable.
             // The pick haptic is `nativeChoiceRow`'s own (one per tap, none when a wrong pick is cleared).
             .onChange(of: raw["attempts"].integer ?? 0) { old, next in
                 if !multi, next > old, raw["passed"].bool != true { selected = [] }
@@ -208,7 +208,7 @@ extension PlayKitScreen {
             wrong: wrong && !on,
             isAnswer: isAnswer,
             isChosen: isChosen,
-            enabled: enabled
+            enabled: enabled && (multi || !wrong)
         ) {
             CYHaptics.selection.play()
             nativeToggle(id, multi: multi)
@@ -241,7 +241,7 @@ extension PlayKitScreen {
             }
             .frame(maxWidth: .infinity)
         }
-        .disabled(!enabled)
+        .disabled(!enabled || (wrong && !multi))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.qa.pictureOption \(option.key) \(option.spokenDescription)"))
         .accessibilityValue(wrong && tags.isEmpty ? Text("playkit.qa.tag.chosen") : nativeTagsSpoken(tags))
@@ -525,6 +525,9 @@ extension PlayKitScreen {
                 ForEach(projection.options) { option in nativePriceOption(option, result: result) }
             }
         }
+        .onChange(of: result?.lastPickID) { _, _ in
+            if result?.passed == false { selected = [] }
+        }
         .cyHaptic(.selection, trigger: selected)
     }
 
@@ -589,7 +592,7 @@ extension PlayKitScreen {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .disabled(!enabled || revealed)
+        .disabled(!enabled || revealed || mark?.right == false)
         .accessibilityLabel(nativePriceName(option))
         .accessibilityValue(mark.map { Text($0.key) } ?? Text(on ? "playkit.pricePair.currentChoice" : "playkit.select"))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -1001,7 +1004,7 @@ extension PlayKitScreen {
             }
             // The row's radio dot: a plain control in the stage ink, not a button shape.
             .buttonStyle(.plain)
-            .disabled(!enabled || finished)
+            .disabled(!enabled || finished || wrong)
             .accessibilityLabel(Text("playkit.qa.pickRow \(row.label)"))
             .accessibilityAddTraits(on ? [.isSelected] : [])
         }

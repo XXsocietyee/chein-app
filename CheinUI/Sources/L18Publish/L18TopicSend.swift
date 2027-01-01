@@ -512,7 +512,7 @@ enum L18TopicSend {
     func adopt(_ saved: L18TopicSavedDraft) {
         topicID = saved.topicID
         place = saved.place
-        cloudDraft = saved.place == .cloud
+        cloudDraft = saved.place == .cloud || saved.topicID != nil
     }
 
     /// An existing route opened with its id; `echo` is the page's own wire shape of it right after loading.
