@@ -107,6 +107,10 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var shell: QZShell { model.shell }
     private var q: QZQuestion { shell.question }
     private var skin: Skin { .of(look, palette) }
+    private var dotPage: QZChoiceDotPage? {
+        QZShell.isCovered(q, look) ? .of(skin, 0) : nil
+    }
+    private var pageInk: RGBA { dotPage?.ink ?? skin.ink }
     private var retry: Bool { shell.phase == .unsent || shell.finalState == .unsent }
     private var sending: Bool { shell.phase == .sending || shell.finalState == .sending }
     private var wrong: Bool { shell.verdict?.outcome == .wrong || shell.isLost }
@@ -173,18 +177,25 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         }
         #endif
         .font(font(18, .regular))
-        .foregroundStyle(Color(skin.ink))
-        .tint(Color(skin.ink))
+        .foregroundStyle(Color(pageInk))
+        .tint(Color(pageInk))
         .background {
-            SkinBackdrop(skin: skin, reducedMotion: true, place: BackdropPlace(credited: false, city: .flat), isPaused: true)
-                .overlay(Color(skin.veil))
-                .allowsHitTesting(false).accessibilityHidden(true)
+            if let dotPage {
+                Color(dotPage.ground).ignoresSafeArea()
+            } else {
+                SkinBackdrop(skin: skin, reducedMotion: true, place: BackdropPlace(credited: false, city: .flat), isPaused: true)
+                    .overlay(Color(skin.veil))
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         .overlay {
             if let feel = model.feelNow { feelSlot(feel).allowsHitTesting(false).accessibilityHidden(true) }
         }
         .onChange(of: shown, initial: true) { _, on in
-            if on { model.show(host, look: look) } else { model.leave() }
+            if on {
+                host.barColors(dotPage.map { QZBarColors($0) })
+                model.show(host, look: look)
+            } else { model.leave() }
         }
         .onChange(of: returning) { _, back in
             guard back, shown else { return }
@@ -239,13 +250,13 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if wrong {
                         Label(shell.isLost ? "本题结束" : "答错了", systemImage: "xmark.circle.fill")
-                            .foregroundStyle(Color(skin.textWrong)).font(.headline)
+                            .foregroundStyle(Color(dotPage?.ink ?? skin.textWrong)).font(.headline)
                     } else if shell.phase.isOver && q.body.kind != .story {
                         Label("答对了", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(Color(skin.textRight)).font(.headline)
+                            .foregroundStyle(Color(dotPage?.ink ?? skin.textRight)).font(.headline)
                     }
                     if !feedback.isEmpty {
-                        Text(verbatim: feedback).foregroundStyle(Color(shell.message?.tone == .hint ? skin.textHint : skin.ink))
+                        Text(verbatim: feedback).foregroundStyle(Color(dotPage?.ink ?? (shell.message?.tone == .hint ? skin.textHint : skin.ink)))
                     }
                     if case let .order(_, word) = q.body, shell.phase.isOver, let word { Text(verbatim: word).font(.title.bold()) }
                 }.frame(maxWidth: .infinity, alignment: .leading)

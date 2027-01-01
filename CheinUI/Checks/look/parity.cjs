@@ -18,7 +18,8 @@ for (const width of [320, 390, 430]) for (const height of [140, 186, 230]) {
 for (const palette of PALS) {
   for (const look of LOOKS) {
     const s = choiceSkin(look, palette, true)
-    boards.push({look, palette, dot: s.style === 'choice-dot', mark: s.mark || s.stop, fill: s.sheet || s.grounds[1].b})
+    boards.push({look, palette, dot: s.style === 'choice-dot', mark: s.mark || s.stop, fill: s.sheet || s.grounds[1].b,
+      background: s.grounds?.[0].b, foreground: s.grounds?.[0].f})
   }
   for (const index of [-1, 0, 1, 2, 3, 7]) {
     const look = {style: 'CYBER', palette}

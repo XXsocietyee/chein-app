@@ -5,7 +5,7 @@ import SRSkins
 
 struct Fixtures: Decodable {
     struct Pose: Decodable { let width, height, x, scale: Double, clip: DGPetClip }
-    struct Board: Decodable { let look: Look, palette: Palette, dot: Bool, mark: String, fill: String }
+    struct Board: Decodable { let look: Look, palette: Palette, dot: Bool, mark: String, fill: String, background: String?, foreground: String? }
     struct City: Decodable { let palette: Palette, index: Int, still: URL, loop: URL }
     let pet: [Pose], boards: [Board], streets: [City]
 }
@@ -19,6 +19,10 @@ func rgb(_ c: RGBA) -> String {
 }
 for b in cases.boards {
     let paint = QZBoardPaint(Skin.of(b.look, b.palette))
+    if b.dot {
+        let page = QZChoiceDotPage.of(Skin.of(b.look, b.palette), 0)
+        precondition(rgb(page.ground) == b.background?.lowercased() && rgb(page.ink) == b.foreground?.lowercased())
+    }
     precondition(b.dot == (b.look.choiceStyle == .dot))
     precondition(rgb(paint.mark) == b.mark.lowercased(), "\(b.look) \(b.palette) mark \(rgb(paint.mark)) vs \(b.mark)")
     precondition(rgb(paint.surface) == b.fill.lowercased(), "\(b.look) \(b.palette) fill \(rgb(paint.surface)) vs \(b.fill)")

@@ -109,8 +109,8 @@ struct QZEditor: View {
         let selected = board.selection.contains(item.id)
         let lamp = QZChoiceDotPage.lamp(skin.look)
         let steel = skin.look == .survival
-        let fill = Color(selected ? lamp.ground : steel ? paint.surface : paint.ink)
-        let ink = Color(selected ? lamp.ink : steel ? paint.ink : paint.surface)
+        let fill = Color(selected ? lamp.ground : paint.surface)
+        let ink = Color(selected ? lamp.ink : paint.ink)
         return Button { model.edit { $0.select(item.id, multi: q.isMulti) } } label: {
             Circle().fill(fill)
                 .overlay {
@@ -166,8 +166,8 @@ struct QZEditor: View {
                     if skin.look == .survival {
                         LinearGradient(colors: [Color(paint.surface), Color(paint.surface.mixed(paint.ink, 0.09)), Color(paint.surface)],
                                        startPoint: .top, endPoint: .bottom).clipShape(shape)
-                    } else if selected {
-                        shape.fill(Color(paint.ink).opacity(0.12))
+                    } else {
+                        shape.fill(Color(paint.surface))
                     }
                 } else {
                     surface(item.id, selected: selected)
