@@ -74,6 +74,7 @@ public struct StoryStop: Identifiable, Equatable, Sendable {
     public enum State: Equatable, Sendable { case locked(String), open, arrived, checking, done(StoryAnswer) }
     public let id: Int
     public var name: String, state: State
+    public var review: [String] = []
     public init(id: Int, name: String, state: State) { self.id = id; self.name = name; self.state = state }
 }
 
@@ -98,12 +99,16 @@ public struct StoryBlock: Identifiable, Equatable, Sendable {
     }
     public let id: String
     public var kind: Kind
+    public var events: [StoryBagBlock] = []
+    public var pickupIDs: Set<String> = []
     public init(id: String, kind: Kind) { self.id = id; self.kind = kind }
 }
 
 public struct StoryChapter: Identifiable, Equatable, Sendable {
     public let id: String
     public var number: Int, name: String, blocks: [StoryBlock]
+    /// Server permission for the read-only history, independent of a stop being reachable.
+    public var readable = true
     public init(id: String, number: Int, name: String, blocks: [StoryBlock]) { self.id = id; self.number = number; self.name = name; self.blocks = blocks }
 }
 

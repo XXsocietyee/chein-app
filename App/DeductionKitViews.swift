@@ -5,7 +5,8 @@ import QuestifyCore
 
 /// r17 #18 deduction kits, native. Same server contract as the mini program (`DeductionKits.java`):
 /// the server judges and keeps the answers; these views read `playKit.<kind>` and send one action at a time.
-typealias DeductionKitWrite = (_ action: String, _ payload: [String: PlayWireValue]) -> Void
+/// True only when the host accepted this draft for review or dispatch.
+typealias DeductionKitWrite = (_ action: String, _ payload: [String: PlayWireValue]) -> Bool
 
 struct DeductionKitView: View {
     let kind: DeductionKitKind
@@ -34,23 +35,19 @@ private struct DeductionVerdictFooter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            if verdict.attempts > 0 {
-                if verdict.lastCorrect || verdict.passed {
-                    Label(okText, systemImage: "checkmark.seal.fill").foregroundStyle(CYColor.successText)
-                } else {
-                    Label {
-                        HStack(spacing: 0) {
-                            if let prefix { Text(prefix) }
-                            if let feedback = verdict.lastFeedback { Text(verbatim: feedback) } else { Text(verdict.finished ? "deduce.ended" : "deduce.retry") }
-                        }
-                    } icon: { Image(systemName: "xmark.circle.fill") }
-                    .foregroundStyle(CYColor.dangerText)
+            if verdict.attempts > 0 || verdict.done(kind) {
+                let success = verdict.lastCorrect || verdict.passed
+                let withdrawn = kind == .testimony && verdict.finished && !verdict.passed
+                NativeGameResultCard(outcome: withdrawn ? .recorded : (success ? .passed : .notPassed),
+                                     open: !verdict.done(kind), verdictTitle: success ? okText : nil, feedback: nil) {
+                    if !success, let prefix { Text(prefix) }
+                    if let feedback = verdict.lastFeedback { Text(verbatim: feedback) }
                 }
             }
             if cooldownLeft > 0 && !verdict.passed { Text("deduce.cooldown \(cooldownLeft)").cyText(.meta) }
             if verdict.done(kind) { CYPillButton("deduce.continue", action: close).accessibilityIdentifier("deduce.continue") }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -183,8 +180,7 @@ struct DeductionCasebookView: View {
 
     private func send() {
         guard canSubmit, let p = current else { return }
-        busy = true
-        submit(DeductionKitKind.casebook.submitAction, book.payload(current: p, fills: fills))
+        busy = submit(DeductionKitKind.casebook.submitAction, book.payload(current: p, fills: fills))
     }
 }
 
@@ -324,14 +320,12 @@ struct DeductionTestimonyView: View {
     }
     private func press() {
         guard ready, let s = current, !s.pressed else { return }
-        busy = true
-        submit(DeductionKitKind.pressAction, ["statementId": .string(s.id)])
+        busy = submit(DeductionKitKind.pressAction, ["statementId": .string(s.id)])
     }
     private func present(_ card: DeductionCard) {
         guard card.owned else { note = card.rumor; unownedNote = card.rumor == nil; return }
         guard ready, cooldown.left == 0, let s = current else { return }
-        busy = true
-        submit(DeductionKitKind.testimony.submitAction, ["statementId": .string(s.id), "evidenceId": .string(card.id)])
+        busy = submit(DeductionKitKind.testimony.submitAction, ["statementId": .string(s.id), "evidenceId": .string(card.id)])
     }
 }
 
@@ -343,6 +337,7 @@ struct DeductionStreetView: View {
     let submit: DeductionKitWrite
     let close: () -> Void
     @State private var heading = PlayHUDHeadingSource()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var steps: [String] = []
     @State private var bearings: [Double] = []
     @State private var useTap = false
@@ -393,6 +388,9 @@ struct DeductionStreetView: View {
                         }
                     }
                 }
+                if count == street.length {
+                    CYPillButton("playkit.review") { reviewSequence() }.disabled(!ready)
+                }
                 HStack {
                     Button("deduce.reset") { steps = []; bearings = [] }.disabled(busy)
                     Spacer()
@@ -403,7 +401,9 @@ struct DeductionStreetView: View {
         .cyHaptic(.selection, trigger: count)
         .cyHaptic(.success, trigger: street.verdict.attempts, where: { (_: Int, _: Int) -> Bool in street.verdict.passed })
         .cyHaptic(.error, trigger: street.verdict.attempts, where: { (_: Int, _: Int) -> Bool in !street.verdict.passed })
-        .onAppear { if sensor && !street.verdict.finished { heading.start() } }
+        .onChange(of: scenePhase == .active && sensor && ready && count < street.length, initial: true) { _, live in
+            if live { heading.start() } else { heading.stop() }
+        }
         .onDisappear { heading.stop() }
         // The host turns `enabled` off while the write is out and back on when it fails or is refused (the same signal
         // the Questo kits read, PlayKitQuestoViews `ctaTitle`), so `busy` only covers the tap until the host takes it.
@@ -427,11 +427,14 @@ struct DeductionStreetView: View {
     private func capture(_ degrees: Double) {
         guard ready, bearings.count < street.length else { return }
         bearings.append(degrees)
-        if bearings.count == street.length { busy = true; submit(DeductionKitKind.streetSeq.submitAction, DeductionStreet.payload(bearings: bearings)) }
     }
     private func tap(_ id: String) {
         guard ready, steps.count < street.length else { return }
         steps.append(id)
-        if steps.count == street.length { busy = true; submit(DeductionKitKind.streetSeq.submitAction, DeductionStreet.payload(sequence: steps)) }
+    }
+    private func reviewSequence() {
+        guard ready, count == street.length else { return }
+        let detail = sensor ? DeductionStreet.payload(bearings: bearings) : DeductionStreet.payload(sequence: steps)
+        busy = submit(DeductionKitKind.streetSeq.submitAction, detail)
     }
 }

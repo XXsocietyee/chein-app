@@ -7,7 +7,7 @@ import UIKit
     let pet: DGPet, player: SRPetPlayer
     @Published private(set) var line: String?
     @Published var isTucked = false { didSet { if isTucked { line = nil } } }
-    @Published private(set) var isAway = false
+    @Published private(set) var sleeping = false
     /// 正从掷骰的台上走过来。
     @Published private(set) var hand: SRPetModeHand?
     /// 走进来打招呼只有一次；掷完骰子回来不再来一遍。
@@ -20,18 +20,18 @@ import UIKit
     static func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
     /// 故事页每次滚动叫一次；手碰到屏幕叫一次。
-    func scrolled() { rule.scrolled(now: Self.now()) }
-    func touched() { if let topic = rule.touched(now: Self.now()) { player.set(.idle); say(topic) } }
+    func scrolled() { sleeping = false; rule.scrolled(now: Self.now()) }
+    func touched() { sleeping = false; if let topic = rule.touched(now: Self.now()) { player.set(.idle); say(topic) } }
     /// 从宠物那一面回来：安静地站着，不接着滚动那一下走路。
-    func rest() { rule = rule.rested(now: Self.now()); player.set(.idle) }
-    func hello() { play(.poke, 1.1) }
+    func rest() { sleeping = false; rule = rule.rested(now: Self.now()); player.set(.idle) }
+    func hello() { rest(); play(.poke, 1.1) }
     /// 一站做完回到故事：举手跳一会儿，说一句。
-    func cheer() { guard !isTucked else { return }; play(.cheer, 2.8); say(.ok) }
+    func cheer() { guard !isTucked else { return }; rest(); play(.cheer, 2.8); say(.ok) }
     func stop() { hiding?.cancel(); hiding = nil; line = nil }
 
     /// 掷骰收场：接过台上那只，从它站的地方走回右下角。
     func take(_ next: SRPetModeHand) {
-        hasEntered = true; line = nil; isAway = false
+        hasEntered = true; line = nil; rest()
         hand = next
         player.set(.walkr); rule.busy(until: Self.now() + SRPetModeHand.step)
         arriving?.cancel()
@@ -53,13 +53,13 @@ import UIKit
     }
     private func play(_ clip: DGPetClip, _ seconds: Double) { player.set(clip); rule.busy(until: Self.now() + seconds) }
 
-    /// 第一次出来：从右边走进来，站定了说一句。
+    /// 第一次出现只渐显。
     func walkIn(reduced: Bool) async {
         guard !hasEntered else { return }
         hasEntered = true
         guard !isTucked else { return }
         rule.busy(until: Self.now() + 2.8)
-        if !reduced { isAway = true; player.set(.walk); try? await Task.sleep(for: .milliseconds(34)); isAway = false; try? await Task.sleep(for: .seconds(1.45)) }
+        if !reduced { try? await Task.sleep(for: .milliseconds(180)) }
         guard !Task.isCancelled else { return }
         play(.poke, 1.2); say(.on)
     }
@@ -67,7 +67,10 @@ import UIKit
     func follow(stop: SRPetModeStop) async {
         while !Task.isCancelled {
             if let pose = rule.tick(now: Self.now(), stop: stop.number, metersLeft: stop.leg.metersLeft, metersTotal: stop.leg.metersTotal, isTucked: isTucked, isQuiet: stop.isQuiet) {
-                if player.clip != pose.clip { player.set(pose.clip) }
+                if player.clip != pose.clip {
+                    sleeping = pose.clip == .sleep
+                    player.set(pose.clip)
+                }
                 if let topic = pose.topic { say(topic) }
             }
             try? await Task.sleep(for: .milliseconds(120))
@@ -91,15 +94,33 @@ struct SRPetModeCornerView: View {
     var body: some View {
         // 服务器说这一站安静，它就不冒出来。
         if !stage.stop.isQuiet {
-            ZStack(alignment: .bottomTrailing) {
-                pet
-                if let line = corner.line, !corner.isTucked {
-                    SRPetBubble(text: line, tail: 40).frame(maxWidth: 200, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
-                        .padding(.trailing, 20).padding(.bottom, 128)
-                        .transition(reduced ? .opacity : .scale(scale: 0.94, anchor: .bottomTrailing).combined(with: .opacity))
+            // 正文留出的 150 点内并排放，气泡不会向上压住最后一行字。
+            HStack(alignment: .center, spacing: 0) {
+                if let line = corner.line, !corner.isTucked, corner.hand == nil {
+                    ViewThatFits(in: .vertical) {
+                        SRPetDockBubble(line: line).fixedSize(horizontal: false, vertical: true)
+                        Color.clear.frame(width: 1, height: 1)
+                    }
+                        .transition(.opacity)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
+                if corner.isTucked {
+                    Button { stage.send(.unstow) } label: {
+                        Image(systemName: "pawprint.fill").frame(width: 48, height: 48)
+                            .background(.regularMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain).padding(.trailing, 8)
+                    .accessibilityLabel("叫出\(stage.pet.name)")
+                    .accessibilityIdentifier("petmode.unstow")
+                    .simultaneousGesture(DragGesture().onEnded { drag in
+                        if SRPetModeCorner.swiped(drag.translation.width) == false { stage.send(.unstow) }
+                    })
+                } else {
+                    pet.frame(width: 132, height: 150, alignment: .bottomTrailing)
+                }
             }
+            .frame(height: 150)
+            .animation(reduced ? nil : .easeOut(duration: 0.2), value: corner.isTucked)
             .animation(reduced ? nil : .easeOut(duration: 0.24), value: corner.line)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .task(id: stage.stop.leg) { if walksIn { await corner.walkIn(reduced: reduced) }; await corner.follow(stop: stage.stop) }
@@ -111,11 +132,17 @@ struct SRPetModeCornerView: View {
         let w = SRPetModeCorner.width, h = SRPetModeCorner.height
         return ZStack(alignment: .topLeading) {
             // 还在走过来的路上：由 SRPetModeHandView 画，这里不画第二只。
-            if corner.hand == nil { SRPetModeFigure(stage: stage, reduced: reduced, isCarrying: isCarrying) }
-            Button { if !isSwiping { stage.send(corner.isTucked ? .unstow : .open) } } label: { Color.clear.contentShape(Rectangle()) }
+            if corner.hand == nil {
+                SRPetModeFigure(stage: stage, reduced: reduced, isCarrying: isCarrying)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            Button {
+                guard !isSwiping else { return }
+                if corner.sleeping { corner.touched() } else { stage.send(.open) }
+            } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .frame(width: w - 46, height: h - 38).offset(x: 26, y: 38)
-                .accessibilityLabel(corner.isTucked ? "叫出\(stage.pet.name)" : "和\(stage.pet.name)玩")
+                .accessibilityLabel(corner.sleeping ? "叫醒\(stage.pet.name)" : "和\(stage.pet.name)玩")
                 .accessibilityIdentifier("petmode.corner")
             ZStack { if !corner.isTucked, corner.hand == nil {
                 Button { stage.send(.stow) } label: {
@@ -135,11 +162,21 @@ struct SRPetModeCornerView: View {
             if let tuck = SRPetModeCorner.swiped(g.translation.width) { if tuck != corner.isTucked { stage.send(tuck ? .stow : .unstow) } }
         })
         .scaleEffect(SRPetModeCorner.scale, anchor: .bottomTrailing)
-        .rotationEffect(.degrees(corner.isTucked ? -16 : 0), anchor: UnitPoint(x: 0.88, y: 1))
-        .offset(x: corner.isAway ? 150 : corner.isTucked ? 92 : 0)
         .padding(.trailing, SRPetModeCorner.right).padding(.bottom, SRPetModeCorner.bottom)
-        .animation(reduced ? nil : .timingCurve(0.3, 1.2, 0.4, 1, duration: 0.45), value: corner.isTucked)
-        .animation(reduced || corner.isAway ? nil : .linear(duration: 1.4), value: corner.isAway)
+    }
+}
+
+struct SRPetDockBubble: View {
+    let line: String
+    var body: some View {
+        Text(line).font(.callout.weight(.medium)).foregroundStyle(.black)
+            .multilineTextAlignment(.leading).padding(12)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(.white).frame(width: 12, height: 12)
+                    .rotationEffect(.degrees(45)).offset(x: 3)
+            }
+            .padding(.leading, 12).padding(.trailing, 8)
     }
 }
 

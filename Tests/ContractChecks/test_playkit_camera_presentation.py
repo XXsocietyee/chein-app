@@ -28,7 +28,7 @@ class PlayKitCameraPresentationChecks(unittest.TestCase):
             self.assertNotIn(value,text)
     def test_permission_inactivity_does_not_destroy_sensor_child(self):
         screen=self.read('App/PlayKitScreen.swift')
-        self.assertIn('if phase == .background { childReset = UUID() }',screen)
+        self.assertRegex(screen, r'if phase == \.background \{\s*(?://[^\n]*\n\s*)*if kind != \.countdown \{ childReset = UUID\(\) \}')
         self.assertIn('device?.isAuthorizing != true',screen)
         session=self.read('App/SessionPlayRuntimeView.swift')
         self.assertIn('!session.playNativeDeviceProvider.authorizationInFlight',session)

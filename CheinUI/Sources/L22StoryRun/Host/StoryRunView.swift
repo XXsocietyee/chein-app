@@ -10,15 +10,15 @@ import SwiftUI
 /// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
+    private let obscured: Bool
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
-    @Environment(\.cheinLang) private var lang
     @State private var host = StoryHost()
-    @State private var finishedMap = false
     @State private var reach = StoryPageReach()
-    /// 结局上「收下」那行字走到纪念卡上面去。
-    @Namespace private var titles
+    @State private var keepsake: (trip: StoryTrip, page: StoryRunPage, ending: StoryEnding)?
+    @State private var preparing = false
+    @State private var attempt = 0
     /// 陪着的那只。进了故事才有，一局一只，不能中途换。
     @State private var buddy: StoryHostPet?
     /// 做完的题的记号在屏幕哪里，成品往那里飞。
@@ -51,9 +51,6 @@ public struct StoryRunView: View {
     @State private var isGateLeaving = false
     /// 封面正盖上来，地图还在它底下；盖满了再撤。
     @State private var isRouteUnder = false
-    /// 封面上那行章名在哪；它正往第一章的标题走时，`walk` 里是从哪到哪。
-    @State private var gateTitle = CGRect.zero
-    @State private var walk: (from: CGRect, to: CGRect?)?
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var insets = EdgeInsets()
     @State private var sideTries: [String: Int] = [:]
@@ -63,7 +60,6 @@ public struct StoryRunView: View {
     @StateObject private var feel: StoryHostFeel
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private struct Opened {
         var stop: Int, ask: StoryRunQuestion
@@ -79,7 +75,8 @@ public struct StoryRunView: View {
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
     /// - haptics: 设置里的震动开关。
     public init(source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?, haptics: Bool = true,
-                outbox: any QZOutbox = QZFileOutbox.standard(), actions: StoryRunActions) {
+                outbox: any QZOutbox = QZFileOutbox.standard(), obscured: Bool = false, actions: StoryRunActions) {
+        self.obscured = obscured
         self.source = source; self.store = store; self.look = look; self.palette = palette; self.picked = picked
         self.haptics = haptics; self.outbox = outbox; self.actions = actions
         _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
@@ -90,24 +87,22 @@ public struct StoryRunView: View {
     private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
     private var pet: Pet { .current(run: run, picked: picked) }
     private var skin: Skin { .of(look, palette) }
-    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
+    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none).map(StoryTrail.folded) }
     private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
     private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
-    private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
 
     public var body: some View {
         ZStack {
             stage
             if host.stage == .gate || isGateLeaving, let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
-                                 topicTitle: page.title, summary: page.summary, advances: true, isTitleAway: walk?.to != nil, isHeld: walk != nil && walk?.to == nil,
-                                 onEvent: handle, onTitle: { gateTitle = $0 }, onOpen: gateOpened)
+                                 topicTitle: page.title, summary: page.summary, advances: true, isTitleAway: false, isHeld: false,
+                                 onEvent: handle, onTitle: { _ in }, onOpen: gateOpened)
             }
             // 地图、封面上也能走开，和网页一样
             if host.stage == .route || host.stage == .gate {
                 StoryHostBack(skin: skin, act: actions.leave).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            if let walk, let to = walk.to, let first = chapters.first { StoryTitleWalk(name: first.name, from: walk.from, to: to) { self.walk = nil } }
             if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), tint: dotTint, hasStrip: isAsking).ignoresSafeArea() }
@@ -121,7 +116,14 @@ public struct StoryRunView: View {
         .task(id: run == nil) { if run != nil, !isWarm { warm = await StoryHostWarm.dice(look, palette); isWarm = true } }
         .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
+        .onChange(of: scope) { _, _ in
+            if host.stage == .card || host.stage == .ending { keepsake = nil; host.reset() }
+        }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
+        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { value in
+            if host.stage == .story, host.cover == nil, !isWithPet,
+               abs(value.translation.height) > abs(value.translation.width) { buddy?.stage.corner.scrolled() }
+        })
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
         .onChange(of: run?.stateVersion) { _, _ in accompany() }
         .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
@@ -141,22 +143,35 @@ public struct StoryRunView: View {
                 front
             }
         case .story: story
-        case .ending:
-            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: run?.card == nil ? page.card.heading : CheinCopy(zh: "收下护照", en: "Keep passport").text(lang), titleSpace: titles, onEvent: handle)
+        case .ending: lastPage
         case .card:
-            if let book = SRPassportContent.completed(run: run, page: page, ending: ending) {
-                let walked = page.routeStops.filter(\.isDone)
-                if !finishedMap, walked.contains(where: \.hasPosition) {
-                    SRRouteView(stops: walked, title: page.title, moment: .end, look: look, palette: palette) {
-                        withAnimation(.easeOut(duration: 0.25)) { finishedMap = true }
-                    }.transition(.opacity)
-                } else {
-                    SRPassportView(content: book, look: look, onDone: actions.leave).transition(.opacity)
-                }
-            } else {
-                StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
-            }
+            if let keepsake {
+                StorySouvenirView(trip: keepsake.trip, page: keepsake.page, ending: keepsake.ending,
+                                  sessionID: keepsake.page.run, wallet: actions.home ?? actions.leave, event: handle)
+            } else { lastPage }
         }
+    }
+
+    private var trip: StoryTrip? {
+        let current = page
+        guard store.snapshot != nil, let tools = current.tools, tools.topic == current.title else { return nil }
+        let done = current.chapters.flatMap(\.stops).filter(\.isDone).map(\.id)
+        return StoryTrip(tools, finished: current.isFinished, run: run, completedStops: Set(done)) { source.radar($0)?.stop }
+    }
+
+    private var lastPage: some View {
+        let ready = trip != nil
+        return StoryEndingView(ending: ending, said: page.said, roll: run?.end?.final == true ? run?.end : nil,
+                               title: page.title, take: page.card.heading, loading: !ready && preparing,
+                               retry: ready ? nil : { attempt += 1 }, onEvent: handle)
+            .environment(\.storyStill, true)
+            .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) { StoryHostBack(skin: skin, act: actions.leave) }
+            .task(id: attempt) {
+                guard !ready else { return }
+                preparing = true
+                defer { preparing = false }
+                await reload()
+            }
     }
 
     @ViewBuilder private var front: some View {
@@ -175,12 +190,6 @@ public struct StoryRunView: View {
     }
 
     private func backdrop(_ place: BackdropPlace) -> SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reduced, place: place) }
-    private var card: StoryCardExtras {
-        var c = page.card
-        c.serial = c.serial ?? run?.card?.serial
-        return c
-    }
-
     // MARK: 进来
 
     private func enter() async {
@@ -195,7 +204,8 @@ public struct StoryRunView: View {
     /// 开场点过「开始阅读」才会有读到哪的记录，有它就是看完过。
     private func land() {
         host.hasRoute = page.route != nil || page.routeStops.contains(where: \.hasPosition)
-        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil)
+        let saved = placeScope.flatMap { StoryPlaceDefaults().load($0) }
+        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: saved != nil, savedChapter: saved?.chapterID)
     }
 
     private func routeSeen() {
@@ -211,23 +221,8 @@ public struct StoryRunView: View {
     private func gateOpened() {
         if let placeScope, let first = chapters.first { StoryPlaceDefaults().save(.top(first.id), placeScope) }
         isGateLeaving = true
-        let walks = !reduced && !voiceOver && gateTitle.width > 0
-        if walks { walk = (gateTitle, nil) }
         host.gateOpened(); host.changed(run)
-        guard walks else { gateGone(); return }
-        // 故事页一直没报标题在哪，就不走了，照常淡掉
-        Task {
-            try? await Task.sleep(for: .seconds(0.6))
-            if walk != nil, walk?.to == nil { walk = nil; gateGone() }
-        }
-    }
-
-    /// 故事页的标题排好了：封面这才开始淡，章名同时起步。后来位置又变，跟着改。
-    private func titlePlaced(_ spot: CGRect) {
-        guard let from = walk?.from, spot.width > 0 else { return }
-        let isFirst = walk?.to == nil
-        walk = (from, spot)
-        if isFirst { gateGone() }
+        gateGone()
     }
 
     /// 封面淡完再拿掉。
@@ -244,23 +239,25 @@ public struct StoryRunView: View {
         let all = chapters, at = min(host.chapter, all.count - 1)
         if at >= 0 {
             // 头顶那张纸带给这一章的下一站
+            let paused = obscured || isWithPet || isGateLeaving
             let next = nextStop(all), isCarrying = all[at].stops.contains { $0.id == next }
-            StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
+            StoryPageView(chapter: StoryTrail.visible(all[at], road: snapshot.road), snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage, isCarrying: isCarrying)) }, scope: placeScope, reach: reach, busy: store.busy != nil || isWorking,
-                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, isUncovering: isUncovering, isCoverClear: isAsking && bar == nil, barSkin: barSkin,
+                    stop: extra, onMap: actions.map, dragging: isDragging, paused: paused, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, isUncovering: isUncovering, isCoverClear: isAsking && bar == nil, barSkin: barSkin,
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
-                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }, guide: { source.guide($0) },
-                    arriving: walk == nil ? nil : titlePlaced))
+                    bag: bagCount, onBag: { actions.bag?() }, petFace: nil, radar: { source.radar($0) }, guide: { source.guide($0) },
+                    trail: StoryTrail(all, current: all[at].id)))
                 .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
-                .storyItemNotices(page.tools, paused: isCovered || isRolling)
+                .storyItemNotices(page.tools, paused: paused || isCovered || isRolling,
+                                  marked: Set(all.flatMap(\.blocks).flatMap(\.pickupIDs)),
+                                  roadStore: isCarrying && !isWorking ? store : nil)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen), insets: insets)
-            if let buddy { StoryHostPetHand(stage: buddy.stage, isCarrying: isCarrying) }
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -269,27 +266,19 @@ public struct StoryRunView: View {
     private var ahead: QZQuestion? { nextStop(source.page.chapters).flatMap { source.question($0) }?.question }
     /// 该去的那一站。服务器说了到第几站，就不往回找。
     private func nextStop(_ all: [StoryChapter]) -> Int? {
-        let from = run?.road.now ?? 0
-        return all.flatMap(\.stops).first { !$0.isDone && $0.id >= from }?.id
+        if let road = run?.road { return road.over ? nil : road.now }
+        return all.flatMap(\.stops).first { !$0.isDone }?.id
     }
     /// 行首那颗记号外面的圈和口。
     private func marks(_ all: [StoryChapter]) -> StoryEchoMarks {
         guard let tally = run?.tally else { return .none }
         return StoryEchoMarks(first: tally.first, wrong: tally.wrong, questions: all.flatMap(\.stops).filter { source.question($0.id)?.question.body.kind != .story }.count)
     }
-    private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
+    private var bagCount: Int? {
+        guard actions.bag != nil, let tools = page.tools, let count = StoryHudBag.count(tools) else { return nil }
+        return count + StoryBagInbox.open(tools).finds.filter { !tools.blockedPickups.contains($0.id) }.count
+    }
     /// 右下角那只不出来的站，头像也不画。
-    private var petFace: Pet? {
-        guard buddy != nil, let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
-        return pet
-    }
-    /// 收在边上的先叫出来，再进宠物那一面。
-    private func visitPet() {
-        guard let stage = buddy?.stage else { return }
-        if stage.corner.isTucked { stage.send(.unstow) }
-        stage.send(.open)
-    }
-
     /// 开局那只定下来以后才有它；没开掷骰的主题没有。
     private func accompany() {
         guard host.stage == .story, let run, run.pet != nil else { return }
@@ -312,11 +301,25 @@ public struct StoryRunView: View {
         }
     }
 
+    private func lastLine(_ run: RunState) -> String {
+        let answers = run.answers.compactMap { answer -> SRDuelMemory.Answer? in
+            guard answer.stop > 0, answer.payload != .null, answer.kind != "story",
+                  let stop = chapters.flatMap(\.stops).first(where: { $0.id == answer.stop && $0.isDone }),
+                  let question = source.question(stop.id), question.node == answer.nodeId else { return nil }
+            let title = question.question.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .init(title: title.isEmpty ? stop.name : title,
+                         misses: answer.misses ?? run.misses[String(stop.id)] ?? 0, clean: answer.clean)
+        }
+        return SRDuelMemory.line(written: run.say.end, won: run.mid.flatMap { $0.final ? $0.ok : nil },
+                                 roadWin: run.authorLines?.roadWin, roadLose: run.authorLines?.roadLose,
+                                 memoWin: run.memo?.won, memoLose: run.memo?.lost, answers: answers)
+    }
+
     private func duel(_ spot: RollSpot) -> some View {
         StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
                       title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
                       split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } },
-                      onPet: { spot != .start && walkBack($0) })
+                      memory: lastLine)
     }
 
     private func gone() {
@@ -334,13 +337,6 @@ public struct StoryRunView: View {
     private func retreat() {
         isRetreating = true; isDragging = false
         if host.stage == .opening { actions.leave() } else { isStanding = true }
-    }
-
-    /// 台上那只走回右下角。这一站安静、还没有它，就让台上的自己淡掉。
-    private func walkBack(_ at: CGRect) -> Bool {
-        guard !reduced, let stage = buddy?.stage, !stage.stop.isQuiet else { return false }
-        stage.corner.take(SRPetModeHand(from: .init(x: at.minX, y: at.minY, width: at.width, height: at.height), width: screen.width, height: screen.height))
-        return true
     }
 
     private var coverLayer: AnyView? {
@@ -386,6 +382,15 @@ public struct StoryRunView: View {
     /// 只有剧情选择写过的那句整宽留在故事里。
     private func extra(_ stop: StoryStop) -> StoryStopExtra {
         var extra = source.stopExtra(stop)
+        if stop.state == .arrived, let ask = source.question(stop.id), case .story = ask.question.body {
+            extra.choices = AnyView(StoryInlineChoice(ask: ask, scope: scope, outbox: outbox) { request in
+                guard source.question(stop.id)?.question.id == request.questionID else { return .offline }
+                return await source.submit(stop.id, request)
+            } finish: { result in
+                source.finished(stop.id, result)
+                Task { await reload(); host.changed(run) }
+            }.id("\(scope)|\(ask.question.id)"))
+        }
         guard extra.keepsake == nil, case .done = stop.state else { return extra }
         if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
         return extra
@@ -404,6 +409,7 @@ public struct StoryRunView: View {
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
+            .environment(\.showRunPet, run == nil ? nil : buddy != nil && !isReturning && !isUncovering && buddy?.stage.corner.isTucked == false && buddy?.stage.stop.isQuiet == false)
             .id("\(one.stop)|\(one.ask.question.id)")
     }
 
@@ -538,7 +544,10 @@ public struct StoryRunView: View {
         case .openSide: openSide()
         case .roll: host.openRoll(run)
         case .nextChapter: host.next(run, chapters: chapters, finished: page.isFinished)
-        case .openCard: withAnimation(reduced ? nil : StoryHeadingMove.animation) { host.openCard() }
+        case .openCard:
+            guard host.stage == .ending, let trip else { return }
+            keepsake = (trip, page, ending)
+            withAnimation(.easeInOut(duration: reduced ? 0.15 : 0.3)) { host.openCard() }
         case .feel(let name): feel.play(name)
         }
     }

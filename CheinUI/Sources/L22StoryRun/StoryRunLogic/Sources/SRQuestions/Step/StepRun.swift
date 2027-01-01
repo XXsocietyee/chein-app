@@ -166,13 +166,8 @@ public struct QZStepRun: Equatable, Sendable {
         }
         var question = kit.question
         let body = question.body
-        if !isDone, !isStepwise {
-            switch body {
-            case .match: needsOldScreen = true
-            case let .sorting(bins, _): needsOldScreen = bins.count > 2
-            default: break
-            }
-        }
+        // The editor can collect a complete matching or classification board before sending.
+        question.checkSteps = isStepwise
         if case let .order(items, _) = body, let word, isDone || solved != nil { question.body = .order(items, word: word) }
         var passed = kit.passed
         if passed == nil, let judge, judge.kind == body.kind, judge.left == 0, judge.result != "solved" { passed = QZVerdict(.ended, reply: QZKit.said(judge.text)) }

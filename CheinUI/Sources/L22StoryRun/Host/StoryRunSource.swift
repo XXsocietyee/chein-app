@@ -96,10 +96,12 @@ public struct StoryRunActions {
     public var leave: () -> Void, menu: () -> Void, map: (Int) -> Void, notice: (CheinCopy) -> Void
     /// 结局后「再走一次」、纪念卡存下来。不给就没有那个按钮。
     public var again: (() -> Void)?, record: (() -> Void)?
+    /// 护照合上时由宿主打开票夹。
+    public var home: (() -> Void)?
     /// 打开背包那张卡（和游玩菜单里的背包同一张）。不给，顶栏上就没有背包按钮。
     public var bag: (() -> Void)?
     public init(leave: @escaping () -> Void, menu: @escaping () -> Void = {}, map: @escaping (Int) -> Void = { _ in }, notice: @escaping (CheinCopy) -> Void = { _ in },
-                again: (() -> Void)? = nil, record: (() -> Void)? = nil, bag: (() -> Void)? = nil) {
-        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record; self.bag = bag
+                again: (() -> Void)? = nil, record: (() -> Void)? = nil, home: (() -> Void)? = nil, bag: (() -> Void)? = nil) {
+        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record; self.home = home; self.bag = bag
     }
 }

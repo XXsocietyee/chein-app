@@ -5,18 +5,20 @@ public enum RunAct: Equatable, Sendable {
     case start(pet: Pet)
     case points(RunStats)
     case roll(RollSpot)
-    case reroll(RollSpot)
-    case accept(RollSpot)
+    case reroll(RollSpot, seq: Int? = nil)
+    case nudge(RollSpot, seq: Int, rerolls: Int?)
+    case accept(RollSpot, rerolls: Int? = nil)
     /// what: "hp" | "sta" | "all"；seq 见合同第 1 节。
-    case heal(what: String, seq: Int)
+    case heal(what: String, seq: Int, ball: Int? = nil)
     case deed(stop: Int)
+    case takePart(stop: Int, part: String)
     case side(seq: Int, payload: JSONValue)
     /// 逐项判题：连线一对、分类一轮、排序和选字整份。payload 见合同第 9 节；支线的题 stop=0。
     case check(stop: Int, seq: Int, payload: JSONValue)
     /// 用 1 点幸运换这一站下一条提示，seq 传 `swaps`。支线 stop=0：点了就给，不扣东西，seq 传 `side.hints.count`。
     case hint(stop: Int, seq: Int)
     /// asked：问话送的那件；不写就是答对送的那件。
-    case item(stop: Int, ItemDo, asked: Bool = false)
+    case item(stop: Int, ItemDo, asked: Bool = false, from: String? = nil)
     /// 宠物模式里问了第几句，从 0 数。带着东西就给，一站只给一次。
     case ask(stop: Int, i: Int)
 

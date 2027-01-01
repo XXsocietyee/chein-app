@@ -53,19 +53,44 @@ public enum RunRules {
         case .start: run.phase == .start
         case .points(let s): run.phase == .points && pointsOk(s, total: run.start?.base ?? 0)
         case .roll(let spot): run.rollable == spot
-        case .reroll(let spot), .accept(let spot): run.die(spot)?.canReroll == true
-        case .heal: !run.zero.isEmpty
+        case .reroll(let spot, let seq):
+            run.die(spot).map { $0.pendingDecision && $0.canReroll && $0.rerolls == seq } ?? false
+        case .accept(let spot, let count):
+            run.die(spot).map { $0.pendingDecision && $0.rerolls == count } ?? false
+        case .nudge(let spot, let seq, let count):
+            spot != .start && (run.die(spot).map {
+                $0.pendingDecision && $0.canNudge == true && $0.rerolls == count && ($0.nudges ?? 0) == seq
+            } ?? false)
+        case .heal(let what, let seq, _):
+            switch what {
+            case "hp": run.zero.contains(.hp) && run.heals.hp == seq
+            case "sta": run.zero.contains(.sta) && run.heals.sta == seq
+            case "all": !run.zero.isEmpty && run.healTo.ball == nil && run.heals.hp + run.heals.sta == seq
+            default: false
+            }
+        case .takePart(let stop, let part):
+            run.phase == .play && run.stat != nil && run.zero.isEmpty && !run.road.over &&
+            stop > 0 && stop == run.road.now && run.leg.leg?.stop == stop && !part.isEmpty &&
+            run.leg.leg?.part == part && !run.place.quiet.contains(stop) && !run.deeds.contains(stop) &&
+            !run.items.contains { $0.stop == stop && $0.from == "part" }
         case .deed(let stop): run.stat != nil && !run.deeds.contains(stop) && !(run.leg.leg?.stop == stop && run.leg.leg?.rewards == false)
         case .check(let stop, _, _): run.stat != nil && (stop == 0 ? run.side?.done == false : stop == run.road.now) && run.judges["\(stop)"]?.result != .solved
         case .hint(let stop, _): stop == 0 ? run.side.map { !$0.done && $0.hintLeft > 0 } ?? false : stop == run.road.now && (run.stat?.luck ?? 0) > 0 && run.passes["\(stop)"] == nil
         case .ask(let stop, let i): run.stat != nil && i >= 0 && (run.leg.leg?.stop != stop || run.leg.leg?.ask?.items.indices.contains(i) == true)
-        case .item(let stop, let what, let asked): run.items.first { $0.stop == stop && ($0.from != nil) == asked }.map { item in
-            switch what {
-            case .use: item.in == .bag && item.stat.map { run.stat![$0] < caps[$0] } ?? false
-            case .drop: true
-            case .take: item.in == .wait && run.items.filter { $0.in == .bag }.count < bag
-            }
-        } ?? false
+        case .item(let stop, let what, let asked, let from):
+            run.items.first { $0.stop == stop && ($0.from ?? "") == (asked ? "ask" : from ?? "") }.map { item in
+                let source = item.from ?? ""
+                switch what {
+                case .use:
+                    guard source != "part", item.in == .bag, let stat = item.stat, let now = run.stat else { return false }
+                    return now[stat] < min(run.caps[stat], caps[stat])
+                case .drop: return source != "part" && !source.contains("mid") && !source.contains("end")
+                case .take:
+                    return item.in == .wait && run.items.filter {
+                        $0.in == .bag && !($0.from ?? "").contains("mid") && !($0.from ?? "").contains("end")
+                    }.count < bag
+                }
+            } ?? false
         case .side: run.side.map { !$0.done && $0.question != nil } ?? false
         }
     }

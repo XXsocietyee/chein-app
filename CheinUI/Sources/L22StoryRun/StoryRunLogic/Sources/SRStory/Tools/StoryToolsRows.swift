@@ -58,7 +58,7 @@ public enum StoryRecordRow: Equatable, Sendable {
         [read.seconds.map { .time(minutes: minutes($0)) }, .stops(done: read.done.count, all: read.stops.count),
          read.run.map { .answers(first: $0.tally.first, wrong: $0.tally.wrong) }, .photos(read.photos.count)].compactMap { $0 }
     }
-    static func minutes(_ seconds: Int) -> Int { max(1, Int((Double(seconds) / 60).rounded())) }
+    public static func minutes(_ seconds: Int) -> Int { max(1, Int((Double(seconds) / 60).rounded())) }
 }
 
 /// 每走完一站收一枚。四套主题叫法和样子不同，数的是同一样东西。
@@ -120,14 +120,18 @@ public struct StoryRecapView: Equatable, Sendable {
     public init(_ read: StoryToolsRead) {
         let scores = read.stops.compactMap(\.score), run = read.run, done = read.done
         score = scores.isEmpty ? nil : Score(total: scores.reduce(0, +), full: read.stops.count * 100)
-        facts = [.stops(done: done.count, all: read.stops.count), StoryClueRow.clean(read.kilometres).map(Fact.kilometres),
+        facts = [.stops(done: done.count, all: read.stops.count), StoryTrip.kilometres(read.kilometres).map(Fact.kilometres),
                  read.seconds.map { .minutes(StoryRecordRow.minutes($0)) }, run.map { .first($0.tally.first) }].compactMap { $0 }
-        dice = run.map { [$0.start, $0.mid, $0.end].compactMap { $0 } } ?? []
+        dice = StoryTrip.dice(run)
         ending = StoryClueRow.clean(read.ending).map { $0.replacingOccurrences(of: #"^结局\s*·\s*"#, with: "", options: .regularExpression) }
         verdict = score.map { Verdict($0.part) }
-        // 有一站没读到提示记录，就不说「没用一条提示」。
-        let hints: Int? = done.isEmpty || done.contains { $0.hints == nil } ? nil : done.reduce(0) { $0 + $1.hints!.count }
-        chips = [run.flatMap { $0.tally.first > 0 && $0.tally.wrong == 0 && (hints ?? 1) == 0 ? .allFirst : nil }, hints.map { $0 == 0 ? .noHint : .hints($0) },
+        // panel-run/recap 只认每站完整的 usedHints、换提示次数和支线记录。
+        let hints = done.compactMap(\.hints)
+        let count = hints.reduce(0) { $0 + $1.count }
+        let confirmed = !done.isEmpty && hints.count == done.count && count == 0
+            && run?.swaps == 0 && run?.side?.hints.isEmpty != false
+        let hintChip: Chip? = confirmed ? .noHint : (count > 0 && hints.count == done.count ? .hints(count) : nil)
+        chips = [run.flatMap { $0.tally.first > 0 && $0.tally.wrong == 0 && confirmed ? .allFirst : nil }, hintChip,
                  run?.stat.flatMap { $0.hp >= run!.caps.hp ? .fullHeart : nil }, read.photos.isEmpty ? nil : .photos(read.photos.count)].compactMap { $0 }
         for medal in read.medals.compactMap(StoryClueRow.clean) where !chips.contains(.medal(medal)) { chips.append(.medal(medal)) }
     }

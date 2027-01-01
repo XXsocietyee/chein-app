@@ -21,6 +21,9 @@ struct StoryHostDuel: View {
     var split: RunStats?, onSplit: (RunStats) -> Void = { _ in }
     /// 收场时台上那只在屏幕哪里；右下角那只接过去就答 true。
     var onPet: (CGRect) -> Bool = { _ in false }
+    var memory: (RunState) -> String = { run in
+        SRDuelMemory.line(written: run.say.end, won: run.mid.flatMap { $0.final ? $0.ok : nil }, answers: [])
+    }
     @State private var start: Start?
 
     /// 开场那一刻的样子。掷的过程里 `run` 会变，场地不能跟着变。
@@ -40,7 +43,7 @@ struct StoryHostDuel: View {
 
     private func scene(_ at: Start) -> some View {
         let run = at.run, who = DGPet(server: (run.pet ?? pet).rawValue), kind = DGRollKind(spot), known = run.die(spot), need = known?.need ?? run.need[spot]
-        let say = switch spot { case .start: run.say.start; case .mid: run.say.mid; case .end: run.say.end }
+        let say = switch spot { case .start: run.say.start; case .mid: run.say.mid; case .end: memory(run) }
         // 有没有线索掷完才知道；没过时照有线索演（它把纸条收起来）
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
                           bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces(run.made ?? []), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
@@ -51,11 +54,34 @@ struct StoryHostDuel: View {
 }
 
 /// 场地问的五件事，都走 `RunStore`：手机不算点数。
-@MainActor private final class StoryHostDuelServer: SRDuelServer {
+@MainActor private final class StoryHostDuelServer: SRDuelServer, SRDuelDecisionServer {
     let store: RunStore, spot: RollSpot, pet: Pet
     init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
 
-    func roll() async throws -> DGReceipt { try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
+    var ballJob: SRBallJob? { store.run.flatMap { SRBallJob($0, preferStamina: true) } }
+
+    func recoverStamina(_ job: SRBallJob) async throws -> DGReceipt {
+        guard await job.submit(to: store), let receipt else { throw RunFailure.offline }
+        return receipt
+    }
+
+    func decide(_ action: SRDuelChoice, on previous: DGReceipt) async throws -> DGReceipt {
+        guard let current = receipt else { throw RunFailure.unreadable }
+        // 切后台、另一部手机已改过这颗。旧选择不能套到新骰子上。
+        guard current == previous else { return current }
+        let act: RunAct
+        switch action {
+        case .reroll: act = .reroll(spot, seq: previous.rerolls)
+        case .nudge: act = .nudge(spot, seq: previous.nudges ?? 0, rerolls: previous.rerolls)
+        case .accept: act = .accept(spot, rerolls: previous.rerolls)
+        }
+        return try await ask(act)
+    }
+
+    func roll() async throws -> DGReceipt {
+        if let receipt { return receipt }
+        return try await ask(spot == .start ? .start(pet: pet) : .roll(spot))
+    }
     /// 两边同时改过时，拿回来的还是上一次那张。当成没掷成，骰子才会回到手里，不会一直滚。
     func reroll() async throws -> DGReceipt {
         let now = try await ask(.reroll(spot))
@@ -64,6 +90,7 @@ struct StoryHostDuel: View {
     }
     func accept() async throws -> DGReceipt { try await ask(.accept(spot)) }
     func submit(_ s: DGStats) async throws -> DGStats {
+        if let now = store.run?.stat { return DGStats(now) }
         try await send(.points(RunStats(hp: s.hp, sta: s.stamina, luck: s.luck)))
         guard let now = store.run?.stat else { throw RunFailure.unreadable }
         return DGStats(now)
@@ -80,16 +107,29 @@ struct StoryHostDuel: View {
         return receipt
     }
     private func send(_ act: RunAct) async throws {
-        // 没发出去（上一件没回来、这会儿不能做）也是没做成
-        guard await store.send(act) else { throw RunFailure.offline }
+        // 掷完退出又进来，沿用同一个请求。等待期间换局不能拿新局的回执。
+        let session = store.run?.sessionId
+        if store.busy == act {
+            while store.busy == act {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            if let session, store.run?.sessionId != session { throw RunFailure.offline }
+        } else {
+            guard await store.send(act) else { throw RunFailure.offline }
+        }
         if let failure = store.failure { throw failure }
     }
 
     var receipt: DGReceipt? {
-        guard let run = store.run, let d = run.die(spot) else { return nil }
+        guard let run = store.run, let d = run.die(spot), d.kind == spot, (1...20).contains(d.n),
+              spot != .start || (6...20).contains(d.base ?? 0) else { return nil }
         let after = run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0)
-        return DGReceipt(natural: d.n, total: d.total, passed: d.ok, lucky: d.lucky, critical: d.crit, rerolled: d.rerolled ?? false, after: after, canReroll: d.canReroll, settled: d.final,
+        var result = DGReceipt(natural: d.n, total: d.total, passed: d.ok, lucky: d.lucky, critical: d.crit, rerolled: d.rerolled ?? false, after: after, canReroll: d.canReroll, settled: d.final,
                          base: d.base ?? 0, extra: d.extra ?? 0, previous: d.first.map { DGFirstRoll(natural: $0.n, total: $0.total, luck: $0.luck) }, clue: d.ok ? run.clue ?? "" : nil)
+        result.rerolls = d.rerolls
+        result.nudges = d.nudges
+        result.canNudge = d.canNudge
+        return result
     }
 }
 
@@ -101,10 +141,12 @@ private extension [RunBonus] {
     func pieces(_ made: [RunMade]) -> [DGBonus] {
         flatMap { b -> [(DGBonus.Kind, Int, String, String?)] in
             switch b.k {
-            case .hp: Array<(DGBonus.Kind, Int, String, String?)>(repeating: (.hp, 1, "一颗心，加 1", nil), count: b.n)
+            case .hp: Array<(DGBonus.Kind, Int, String, String?)>(repeating: (.hp, 1, "一颗心，加 1", nil), count: Swift.max(0, Swift.min(b.n, RunRules.caps.hp)))
             case .deed:
                 made.first { $0.stop == b.stop }.map { m in [(.deed, b.n, "\(StoryHostKeepsake.name(m) ?? "一起做成的事")，加 \(b.n)", StoryHostKeepsake.key(m))] } ?? [(.deed, b.n, "一起做成的事，加 \(b.n)", nil)]
             case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)", nil)]
+            case .luck: []
+            case .touch, .thought, .mod: [(.deed, b.n, "加成 \(b.n)", nil)]
             case .side: [(.side, b.n, "支线，加 \(b.n)", nil)]
             }
         }

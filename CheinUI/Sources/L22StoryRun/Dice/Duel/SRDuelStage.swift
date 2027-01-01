@@ -31,11 +31,22 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             let size = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
             ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    SRDuelBack(scene: director.scene, kind: director.input.kind, ground: ground, win: win, pet: pet, die: die)
+                    SRDuelBack(scene: director.scene, kind: director.input.kind, dealing: director.deal != nil, ground: ground, win: win, pet: pet, die: die)
                         .accessibilityHidden(true)
                     SRDuelFront(director: director, size: size, picture: picture)
                 }
-                .opacity(director.isOut ? 0 : 1)
+                .opacity(director.isOut || director.recovering ? 0 : 1)
+                .allowsHitTesting(!director.recovering)
+                .accessibilityHidden(director.recovering)
+                .overlay {
+                    if let ball = director.ball {
+                        SRBallView(job: ball, ink: Color(duel: director.ink.ink), pet: director.input.pet,
+                                   feel: director.feel, submit: director.recovered)
+                            .padding(.top, edge.top).padding(.bottom, edge.bottom)
+                            .background(Color(duel: director.ink.bg))
+                            .transition(.opacity)
+                    }
+                }
                 .animation(.linear(duration: reduceMotion ? 0 : 0.4), value: director.isOut)
                 // 飞进来、飞回故事里的那颗不跟着淡。
                 SRDuelChipLayer(flights: director.flights, skin: director.skin)
@@ -73,6 +84,7 @@ enum SRDuelSpace { static let name = "srduel" }
 private struct SRDuelBack<Ground: View, Win: View, Pet: View, Die: View>: View {
     @ObservedObject var scene: SRDuelSceneModel
     let kind: DGRollKind
+    let dealing: Bool
     let ground: (SRDuelScene) -> Ground, win: (SRDuelScene) -> Win, pet: (SRDuelScene) -> Pet, die: (SRDuelScene) -> Die
 
     var body: some View {
@@ -87,6 +99,8 @@ private struct SRDuelBack<Ground: View, Win: View, Pet: View, Die: View>: View {
                 .scaleEffect(grown, anchor: UnitPoint(x: feet.x / max(1, camera.width), y: feet.y / max(1, camera.height)))
                 .offset(y: drop)
             die(scene.value).offset(y: drop)
+                .opacity(dealing ? 0 : 1)
+                .allowsHitTesting(!dealing)
         }
     }
 }
@@ -164,7 +178,9 @@ private struct SRDuelActions: View {
     @ObservedObject var director: SRDuelDirector
 
     var body: some View {
-        if let luck = director.askLuck {
+        if let receipt = director.shownReceipt, director.askLuck != nil, receipt.rerolls != nil {
+            SRDuelDecisions(director: director, receipt: receipt)
+        } else if let luck = director.askLuck {
             let part = SRDuelAskType.widths(director.camera.width)
             HStack(spacing: CGFloat(SRDuelAskType.gap)) {
                 Button { director.acceptTapped() } label: {
@@ -239,6 +255,37 @@ private struct SRDuelWaiting: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 if !Task.isCancelled { isLate = true }
             }
+    }
+}
+
+private struct SRDuelDecisions: View {
+    @ObservedObject var director: SRDuelDirector
+    let receipt: DGReceipt
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        row {
+            action(receipt.needsBall ? "去摇球" : "再掷 ⚡︎ \(receipt.after.stamina)", primary: true) {
+                if receipt.needsBall { director.recoverTapped() } else { director.rerollTapped() }
+            }
+            .accessibilityLabel(receipt.needsBall ? "没有体力了，去摇球" : "再掷，花 1 点体力，还有 \(receipt.after.stamina) 点")
+            if receipt.offersPoint {
+                action("+1 ★ \(receipt.after.luck)", perform: director.addPointTapped)
+                    .accessibilityLabel("花 1 点幸运加 1，还有 \(receipt.after.luck) 点")
+            }
+            action("认了", perform: director.acceptTapped)
+        }
+        .disabled(director.isBusy || director.recovering)
+    }
+
+    private func action(_ title: String, primary: Bool = false, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(title).font(.headline).monospacedDigit().minimumScaleFactor(0.75)
+                .foregroundStyle(Color(duel: primary ? director.ink.bg : director.ink.ink))
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Color(duel: primary ? director.ink.ink : director.ink.panel), in: Capsule())
+        }.buttonStyle(.plain)
     }
 }
 

@@ -12,10 +12,11 @@ struct StoryRecapCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var big: CGFloat = 56
 
     var body: some View {
+        let data = StoryTrip.record(self.data)
         let trip = StoryRecapView(data), stamps = StoryStamp.all(data)
         VStack(alignment: .leading, spacing: 0) {
             if let score = trip.score { self.score(score) }
-            HStack(alignment: .top, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 78 * unit))], spacing: 8) {
                 ForEach(Array(trip.facts.enumerated()), id: \.offset) { _, fact in
                     let (value, name) = StoryToolsCopy.fact(fact)
                     StoryToolsFact(value: value, name: name.text(lang), size: 18, side: 4)

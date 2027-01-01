@@ -11,7 +11,7 @@ export const kits = [
   { name: '多选', from: 'contract.js question() 的 multi、whole()', kit: 'qa', config: pick({ multi: true }, rows('甲乙丙')), ask: [PS('丙', '甲'), PS('乙'), PS()] },
   { name: '多选，不判对错就当单选', from: 'contract.js many()', kit: 'qa', config: pick({ multi: true, judge: false }), ask: [P(1, 'b')] },
   { name: '支线多选', from: 'contract.js sideKit()', side: true, kit: 'qa', config: pick({ multi: true }, rows('甲乙丙')), ask: [PS('甲', '乙')] },
-  { name: '多选，选项是图', from: 'contract.js kindOf、q-image 的 multi', kit: 'qa', config: pick({ multi: true }, pic), todo: '小程序的选图也能多选，App 的选图还没搬，走现有画面' },
+  { name: '多选，选项是图', from: 'contract.js kindOf、q-image 的 multi', kit: 'qa', config: pick({ multi: true }, pic), ask: [PS('b', 'a'), PS('b'), PS()] },
   { name: '有表格、和选项对不上', from: 'contract.js tableOf()', kit: 'qa', config: pick({ table: { rows: [1] } }), ask: [P(1, 'b')] },
   { name: '有表格，行和选项次序反了', from: 'tests/playrun/v-1/rules.test.js「表对不上」', kit: 'qa', config: pick({ table: { columns: ['人', '哪天'], rows: [{ id: 'b', cells: ['乙', '周二'] }, { id: 'a', cells: ['甲', '周一'] }] } }), ask: [P(0, 'a')] },
   { name: '有表格，只有一列', from: 'v-1/rules.test.js「表对不上」', kit: 'qa', config: pick({ table: { columns: ['人'], rows: [{ id: 'a', cells: ['甲'] }, { id: 'b', cells: ['乙'] }] } }) },

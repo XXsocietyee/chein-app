@@ -37,6 +37,27 @@ struct StoryCardTurner<Front: View, Back: View>: View {
     }
 
     var body: some View {
+        if storyStill {
+            // 结局卡只做渐隐。原生按钮不会抢走大字版的竖向滚动。
+            Button(action: flip) {
+                ZStack {
+                    front.opacity(spin.restsOnBack ? 0 : 1)
+                    back.opacity(spin.restsOnBack ? 1 : 0)
+                }
+                .frame(width: StoryCardLayout.cardWidth, height: StoryCardLayout.cardHeight)
+                .clipShape(RoundedRectangle(cornerRadius: StoryCardLook(skin.base).corner, style: .continuous))
+                .scaleEffect(scale)
+                .frame(width: StoryCardLayout.cardWidth * scale, height: StoryCardLayout.cardHeight * scale)
+                .animation(.easeInOut(duration: systemStill ? 0.15 : 0.3), value: spin.restsOnBack)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: spin.restsOnBack ? spokenBack : spokenFront))
+        } else {
+            turningCard
+        }
+    }
+
+    private var turningCard: some View {
         TimelineView(.animation(paused: paused)) { context in
             card.onChange(of: context.date) { old, new in step(new.timeIntervalSince(old)) }
         }

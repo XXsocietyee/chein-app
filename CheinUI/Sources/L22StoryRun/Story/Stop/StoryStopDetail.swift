@@ -8,12 +8,19 @@ import CheinDesign
 public struct StoryStopDetail {
     /// 第几站，从 1 起。`StoryStop.id` 是服务器的编号，不是顺序，所以另外给。
     public var number: Int?
+    public var pin: StoryGeo?
+    public var place: String?
+    public var anywhere = false
+    public var locationRequired: Bool?
+    public var validationMethod: Int?
+    public var runStartMode: String?
+    public var addressHidden = true
     /// 已经按语言写好的一小句，例如「步行约 2 分钟」。
     public var walk: String?
     public var address: String?
     /// 这一站的物件图。
     public var object: Image?
-    /// 离得还远：按钮改成写距离，点了先问一句。到没到由服务器定，这里只管样子。
+    /// 保留主机距离标记。到没到由服务器定。
     public var isFar: Bool
     public var delivery: StoryStopDelivery
 
@@ -37,9 +44,9 @@ public extension View {
 }
 
 enum StoryStopCopy {
-    static let next = CheinCopy(zh: "下一站", en: "Next stop")
+    static let next = CheinCopy(zh: "去下一站", en: "Next stop")
     static let map = CheinCopy(zh: "地图", en: "Map")
-    static let way = CheinCopy(zh: "怎么走", en: "Directions")
+    static let way = CheinCopy(zh: "查看位置", en: "View location")
     static let here = CheinCopy(zh: "我已到达", en: "I’m here")
     static let start = CheinCopy(zh: "开始", en: "Start")
     static let retry = CheinCopy(zh: "再试一次", en: "Try again")

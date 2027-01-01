@@ -39,7 +39,7 @@ public struct RunMade: Codable, Equatable, Sendable {
 }
 
 public struct RunBonus: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case hp, deed, clue, side }
+    public enum Kind: String, Codable, Sendable { case hp, deed, clue, side, touch, luck, thought, mod }
     public var k: Kind
     public var n: Int
     public var stop: Int?
@@ -58,6 +58,8 @@ public struct DieResult: Codable, Equatable, Sendable {
     public var luck: Int?
     public var bonus: [RunBonus]
     public var canReroll: Bool, final: Bool
+    public var rerolls: Int?, nudges: Int?, canNudge: Bool?
+    public var pendingDecision: Bool { !ok && !final && (rerolls != nil || canReroll) }
     public var rerolled: Bool?
     public var first: First?
     /// 只有开局有：宠物补了几点、一共可以分几点。
@@ -175,7 +177,14 @@ public struct RunGift: Codable, Equatable, Sendable {
 
 public struct RunState: Codable, Equatable, Sendable {
     public struct Heals: Codable, Equatable, Sendable { public var hp: Int, sta: Int }
-    public struct HealTo: Codable, Equatable, Sendable { public var hp: Int, sta: Int, hits: Int }
+    public struct HealTo: Codable, Equatable, Sendable {
+        public struct Ball: Codable, Equatable, Sendable { public var wait: Int? }
+        public var hp: Int, sta: Int, hits: Int
+        public var ball: Ball?
+    }
+    public struct Memory: Codable, Equatable, Sendable { public var lost: String?, won: String? }
+    public struct Lines: Codable, Equatable, Sendable { public var roadLose: String?, roadWin: String? }
+    public var memo: Memory?, authorLines: Lines?
     public struct Need: Codable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
     /// 骰子长在第几站之后、哪一段的末尾。`afterKey` 是正文段落的 key，有就用它，空着才数第几段。
     /// 段落 key 只在一章里不重复，要和 afterChapter 一起认；没写章，就只在这一站到下一站之间找。
@@ -199,7 +208,9 @@ public struct RunState: Codable, Equatable, Sendable {
         public init(now: Int, over: Bool, nodeId: String? = nil, chapterId: String? = nil) { self.now = now; self.over = over; self.nodeId = nodeId; self.chapterId = chapterId }
     }
     /// 已经走完的一站，玩家当时交的那份，回看用。跳过的、没存到的 payload 是 .null。
-    public struct Answer: Codable, Equatable, Sendable { public var stop: Int, nodeId: String, kind: String, payload: JSONValue
+    public struct Answer: Codable, Equatable, Sendable {
+        public var clean: Bool?, misses: Int?
+        public var stop: Int, nodeId: String, kind: String, payload: JSONValue
         public init(stop: Int, nodeId: String, kind: String, payload: JSONValue) { self.stop = stop; self.nodeId = nodeId; self.kind = kind; self.payload = payload }
     }
     public struct Word: Codable, Equatable, Sendable { public var stop: Int, text: String
@@ -241,6 +252,15 @@ public struct RunState: Codable, Equatable, Sendable {
     /// 每件做成的事是哪一站的什么东西，和 `deeds` 一样长。老服务器没有这一项。
     public var made: [RunMade]?
     public var gifts: [RunGift]
+    public struct LostItem: Codable, Equatable, Sendable {
+        public let id: String?
+        private enum CodingKeys: CodingKey { case id }
+        public init(from decoder: Decoder) throws {
+            let data = try decoder.container(keyedBy: CodingKeys.self)
+            id = (try? data.decode(String.self, forKey: .id)) ?? (try? data.decode(Int.self, forKey: .id)).map(String.init)
+        }
+    }
+    public var lostItem: LostItem?
     public var items: [RunItem]
     public var leg: RunLegSlot
     public var road: Road

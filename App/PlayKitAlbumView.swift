@@ -21,12 +21,12 @@ import SwiftUI
                 .accessibilityIdentifier("playkit.album.title")
             ring
             let index = current ?? 0
-            Text(verbatim: projection.photos.indices.contains(index) ? projection.photos[index].line : " ")
+            Text(verbatim: projection.displayPhotos.indices.contains(index) ? projection.displayPhotos[index].line : " ")
                 .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("playkit.album.line")
-            if !projection.photos.isEmpty {
-                Text(verbatim: "\(min(index, projection.photos.count - 1) + 1) / \(projection.photos.count)")
+            if !projection.displayPhotos.isEmpty {
+                Text(verbatim: "\(min(index, projection.displayPhotos.count - 1) + 1) / \(projection.displayPhotos.count)")
                     .cyText(.meta, monospacedDigit: true).foregroundStyle(CYColor.textTertiary)
                     .accessibilityIdentifier("playkit.album.count")
             }
@@ -49,7 +49,7 @@ import SwiftUI
     }
 
     @ViewBuilder private var ring: some View {
-        if projection.photos.isEmpty {
+        if projection.displayPhotos.isEmpty {
             RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(CYColor.bgRaised)
                 .aspectRatio(420.0 / 620.0, contentMode: .fit).frame(maxHeight: 360)
                 .overlay { Image(systemName: "photo.on.rectangle").font(.largeTitle).foregroundStyle(CYColor.textTertiary) }
@@ -59,7 +59,7 @@ import SwiftUI
             let flat = reduceMotion
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
-                    ForEach(projection.photos) { photo in
+                    ForEach(projection.displayPhotos) { photo in
                         card(photo)
                             .containerRelativeFrame(.horizontal, count: 5, span: 3, spacing: 0)
                             .scrollTransition(.interactive, axis: .horizontal) { content, phase in
@@ -83,7 +83,7 @@ import SwiftUI
             .accessibilityAdjustableAction { direction in
                 let index = current ?? 0
                 switch direction {
-                case .increment: current = min(projection.photos.count - 1, index + 1)
+                case .increment: current = min(projection.displayPhotos.count - 1, index + 1)
                 case .decrement: current = max(0, index - 1)
                 @unknown default: break
                 }

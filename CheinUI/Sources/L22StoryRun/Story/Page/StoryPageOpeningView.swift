@@ -33,7 +33,6 @@ struct StoryPageRest: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(raised ? 0 : 1)
-            .offset(y: raised ? StoryPageOpening.restRise : 0)
             .animation(raised || reduced ? nil : .story(StoryPageOpening.softCurve, StoryPageOpening.restSeconds).delay(StoryPageOpening.restDelay(index)), value: raised)
             .allowsHitTesting(!raised)
     }

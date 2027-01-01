@@ -925,20 +925,13 @@ enum NativeScratchQuarter {
 
     @ViewBuilder private var ending: some View {
         Section {
-            VStack(spacing: 12) {
-                Image(systemName: endingSymbol)
-                    .font(.largeTitle)
-                    .imageScale(.large)
-                    .foregroundStyle(projection.outcome == .failed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                    .symbolEffect(.bounce, value: reduceMotion ? nil : projection.outcome)
-                    .symbolEffect(.pulse, isActive: projection.pending && !reduceMotion)
-                    .accessibilityHidden(true)
-                Text(endingLabel).font(.title2.bold()).multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
+            if projection.pending {
+                ProgressView().accessibilityLabel(Text(endingLabel))
+            } else {
+                NativeGameResultCard(outcome: won ? .passed : (projection.outcome == .failed ? .notPassed : .recorded),
+                                     open: false, verdictTitle: endingLabel, feedback: nil) {}
                     .accessibilityIdentifier("playkit.accusation.verdict")
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
             ForEach(Array(projection.screen.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .text(let value):

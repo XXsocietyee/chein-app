@@ -22,8 +22,13 @@ import SwiftUI
     @State private var teamSurfaceID = UUID()
     @State private var teamSurfaceVisible = false
     @State private var continueReason: String?
-    /// The one playkit sheet over the pack. Opening another replaces it; closing the panel closes it.
+    /// Only one game may be presented. App-only tools keep their half-sheet presentation.
     @State private var openKit: PlayAdvancedKitSheet?
+    @State private var fullKit: PlayAdvancedKitSheet?
+    @State private var packReview: PlayKitActionReview?
+    @State private var packSending = false
+    @State private var visit = UUID()
+    private var currentKit: PlayAdvancedKitSheet? { fullKit ?? openKit }
     @Environment(\.playNativeDeviceHost) private var environmentDeviceHost
     /// QA-093: this page is pushed, so the station page's environment does not reach it. The host provider comes from
     /// its own `device`; the environment is only a fallback.
@@ -66,7 +71,7 @@ import SwiftUI
             // v3 §5 one primary: once the pack is ready for base, 继续 below is the primary and the draw steps back.
             CYPillButton(LocalizedStringKey(model.pending != nil ? "playx.advanced.random.drawing" : "playx.advanced.random.draw"),
                          style: state.readyForBase || terminal != nil ? .secondary : .primary) {
-                Task { await model.submit(kind: "random", action: "DRAW") }
+                presentKit(.screen(.random))
             }
             .listRowBackground(Color.clear)
             .disabled(!model.canInteract || state.draws.count >= total)
@@ -159,7 +164,7 @@ import SwiftUI
                             .disabled(!model.canRetryTerminal)
                             .accessibilityIdentifier("playx.advanced.retry")
                     }
-                    if state.readyForBase {
+                    if PlayAdvancedPackRules.canContinue(state) {
                         CYPillButton("playx.advanced.continue") {
                             let ready = model.pending == nil && model.isCurrent && model.phase == "ready"
                             if let reason = DisabledCallToAction.reason(enabled: ready) {
@@ -179,27 +184,19 @@ import SwiftUI
                         }
                     }
                 }
-                if state.config["random"]["enabled"].bool == true {
-                    randomCard(state)
-                }
-                ForEach(PlayKitScreenKind.present(in: state).filter { PlayAdvancedPackRules.lists($0, in: state) }) { kind in
-                    Section {
-                        kitRow(.screen(kind), title: state.playKit[kind.rawValue]["title"].text,
-                               recorded: PlayKitScreenProjection(kind: kind, segment: state.playKit[kind.rawValue]).complete)
+                ForEach(orderedKits(state)) { sheet in
+                    if sheet.key == "random", state.playKit["random"].object == nil {
+                        randomCard(state)
+                    } else {
+                        Section {
+                            let segment = state.playKit[sheet.key]
+                            kitRow(sheet, title: segment["title"].text ?? segment["prompt"].text,
+                                   recorded: recorded(sheet, state))
+                        }
                     }
                 }
-                if state.playKit["hangman"].object != nil {
-                    Section { kitRow(.hangman, title: state.playKit["hangman"]["title"].text, recorded: state.playKit["hangman"]["solved"].bool == true) }
-                }
-                ForEach(DeductionKitKind.present(in: state.playKit)) { kind in
-                    Section { kitRow(.deduction(kind), title: state.playKit[kind.rawValue]["title"].text ?? state.playKit[kind.rawValue]["prompt"].text,
-                                     recorded: DeductionVerdict(state.playKit[kind.rawValue]).done(kind)) }
-                }
-                if state.playKit["album"].object != nil {
-                    Section { kitRow(.album, title: state.playKit["album"]["title"].text, recorded: state.playKit["album"]["done"].bool == true) }
-                }
                 // Existing non-screen kits remain explicitly distinct from this migration.
-                ForEach((state.playKit.object ?? [:]).keys.filter { PlayKitScreenKind(rawValue: $0) == nil && !PlayAdvancedKitSheet.ownKeys.contains($0) }.sorted(), id: \.self) { kind in
+                ForEach((state.playKit.object ?? [:]).keys.filter { PlayKitScreenKind(rawValue: $0) == nil && !PlayAdvancedKitSheet.ownKeys.contains($0) && state.playKit[$0].object != nil }.sorted(), id: \.self) { kind in
                     Section {
                         Group {
                             if let title = state.playKit[kind]["title"].text, !title.isEmpty { Text(verbatim: title) }
@@ -229,31 +226,120 @@ import SwiftUI
         .onAppear { teamSurfaceVisible = true; model.beginTeamSurface(id: teamSurfaceID) }
         .task(id: model.state?.version) { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) }
         // r17 L23 self-check P1: a timed station re-reads the server at its deadline until the end state arrives.
-        .task(id: model.state.map { "\($0.sessionID)@\($0.deadlineAt ?? 0)@\($0.status)" }) { await model.settleDeadline() }
-        .onDisappear { teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID); model.closeAdvancedPanel() }
-        .cySheet(item: $openKit, onDismiss: { kitDirty = false; albumCapture = false; showingAlbumRetry = false; model.closePlayKitSheet() }) { sheet in
-            NavigationStack { kitSheet(sheet) }
-                .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
-                .cyDomainSheet(detents: sheet.halfSheet ? [.half, .full] : [.full])
-                .interactiveDismissDisabled(kitDirty)
+        .task(id: fullKit == nil ? model.state.map { "\($0.sessionID)@\($0.deadlineAt ?? 0)@\($0.status)" } : nil) {
+            if fullKit == nil { await model.settleDeadline() }
         }
-        .cyToast(verbatimMessage: $toastMessage)
-        .onChange(of: model.playKitPresentation.playKitOpen) { _, open in if !open { openKit = nil } }
+        .onDisappear {
+            // A fullScreenCover hides the pack. Only popping the pack ends the advanced session surface.
+            guard fullKit == nil else { return }
+            teamSurfaceVisible = false; model.endTeamSurface(id: teamSurfaceID)
+            model.closeAdvancedPanel()
+        }
+        .cySheet(item: $openKit, onDismiss: endKit) { sheet in
+            kitPage(sheet).cyDomainSheet(detents: [.half, .full])
+        }
+        .cyFullScreenCover(item: $fullKit, onDismiss: endKit) { sheet in
+            kitPage(sheet)
+                .modifier(PlayKitEntrance())
+                .task(id: model.state.map { "\($0.sessionID)@\($0.deadlineAt ?? 0)@\($0.status)" }) { await model.settleDeadline() }
+        }
+        .cyToast(verbatimMessage: Binding(get: { currentKit == nil ? toastMessage : nil }, set: { toastMessage = $0 }))
+        .onChange(of: model.playKitPresentation.playKitOpen) { _, open in if !open { closeKit() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { model.endTeamSurface(id: teamSurfaceID) }
             else if phase == .active && teamSurfaceVisible { model.beginTeamSurface(id: teamSurfaceID); Task { await model.loadAdvancedLeaderboard(surfaceID: teamSurfaceID) } }
         }
     }
+
+    private func orderedKits(_ state: PlayAdvancedState) -> [PlayAdvancedKitSheet] {
+        let screens = PlayKitScreenKind.present(in: state).filter { PlayAdvancedPackRules.lists($0, in: state) }
+        var kits = screens.map(PlayAdvancedKitSheet.screen)
+        if state.playKit["hangman"].object != nil { kits.append(.hangman) }
+        kits += DeductionKitKind.present(in: state.playKit).map(PlayAdvancedKitSheet.deduction)
+        if state.playKit["album"].object != nil { kits.append(.album) }
+        let keys = PlayAdvancedPackRules.ordered(kits.map(\.key), r5: state.config["outcomeRulesVersion"].integer == 1,
+                                                albumDone: state.playKit["album"]["done"].bool == true)
+        return keys.compactMap { key in kits.first { $0.key == key } }
+    }
+
 }
 
 extension PlayAdvancedView {
+    private func closeKit() {
+        packReview = nil
+        fullKit = nil
+        openKit = nil
+    }
+
+    private func endKit() {
+        visit = UUID()
+        device?.cancel()
+        kitDirty = false
+        packReview = nil
+        albumCapture = false
+        albumSourceChoice = false
+        showingAlbumRetry = false
+        albumUploadedURL = nil
+        albumUpload = .none
+        model.closePlayKitSheet()
+    }
+
+    private func kitPage(_ sheet: PlayAdvancedKitSheet) -> some View {
+        NavigationStack {
+            kitSheet(sheet)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        PlayPetStill(topicID: model.state?.topicID, compact: true)
+                    }
+                }
+                .cySheet(item: $packReview) { item in packConfirmation(item) }
+        }
+        .modifier(PlayNativeDeviceSheets(provider: nativeDeviceHost))
+        .interactiveDismissDisabled(kitDirty)
+        .cyToast(verbatimMessage: $toastMessage)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { packReview = nil }
+            if phase == .background { device?.cancel() }
+        }
+    }
+
+    private func reviewPackAction(kind: String, action: String, detail: [String: PlayWireValue] = [:]) {
+        guard packReview == nil, !packSending, scenePhase == .active else { return }
+        do { packReview = try model.review(kind: kind, action: action, detail: detail) }
+        catch { toastMessage = appLocalized("playkit.unavailable", locale: .current) }
+    }
+
+    private func packConfirmation(_ item: PlayKitActionReview) -> some View {
+        CYSheet("playkit.submitQuestion", detents: [.half, .full]) {
+            Text(LocalizedStringKey("playkit.kind." + item.kind)).cyText(.cardTitle)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton("确认") {
+                    guard packReview?.id == item.id, !packSending, scenePhase == .active else { return }
+                    packReview = nil
+                    sendPackAction(item)
+                }
+                .disabled(!model.canInteract || model.state?.sessionID != item.sessionID || model.state?.version != item.version)
+                .accessibilityIdentifier("playkit.review.confirm")
+                CYButton("playkit.cancel", variant: .secondary) { packReview = nil }
+            }
+        }
+    }
+
+    private func presentKit(_ sheet: PlayAdvancedKitSheet) {
+        guard currentKit == nil else { return }
+        visit = UUID()
+        var transaction = Transaction()
+        transaction.disablesAnimations = !sheet.halfSheet || StoryGameTransition.duration(reduceMotion: reduceMotion) == 0
+        withTransaction(transaction) {
+            if sheet.halfSheet { openKit = sheet } else { fullKit = sheet }
+        }
+        model.openPlayKitSheet()
+    }
+
     private func kitRow(_ sheet: PlayAdvancedKitSheet, title: String?, recorded: Bool) -> some View {
         Button {
-            // r17-L16: story → full-screen game opens without the slide when Reduce Motion is on.
-            var transaction = Transaction()
-            transaction.disablesAnimations = StoryGameTransition.duration(reduceMotion: reduceMotion) == 0
-            withTransaction(transaction) { openKit = sheet }
-            model.openPlayKitSheet()
+            presentKit(sheet)
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 6) {
@@ -283,9 +369,9 @@ extension PlayAdvancedView {
                     PlayKitSheetStatus(model: model, kit: sheet.key)
                     if let terminal { terminalPanel(terminal) }
                     else {
-                        PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract,
+                        PlayKitHangmanView(projection: PlayKitHangmanProjection(segment: segment), enabled: model.canInteract && !packSending,
                             stationQuestion: stationQuestion, stationName: stationName, stationPassText: stationPassText,
-                            submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
+                            submit: ugHangmanWrite ?? hangmanWrite, close: closeKit,
                             segment: segment, nodeID: model.state?.nodeID, playKit: model.state?.playKit ?? .null,
                             approvedHosts: approvedArtworkHosts, version: model.state?.version,
                             answering: model.pending != nil || model.phase == "submitting", refused: model.wasRefused)
@@ -296,7 +382,7 @@ extension PlayAdvancedView {
                     .nativeGameStageSurface(.page)
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
-            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: closeKit))
         case .deduction(let kind):
             Group {
                 if let segment = model.state?.playKit[kind.rawValue], segment.object != nil {
@@ -304,13 +390,13 @@ extension PlayAdvancedView {
                         PlayKitSheetStatus(model: model, kit: sheet.key)
                         if let terminal { terminalPanel(terminal) }
                         else {
-                            DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract, submit: deductionWrite(kind), close: { openKit = nil })
+                            DeductionKitView(kind: kind, segment: segment, enabled: model.canInteract && packReview == nil && !packSending, submit: deductionWrite(kind), close: closeKit)
                                 .padding()
                         }
                     }
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
-            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: closeKit))
         case .album:
             Group {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
@@ -319,10 +405,10 @@ extension PlayAdvancedView {
                         if let terminal {
                             terminalPanel(terminal)
                         } else if NativeR2Flags.games {
-                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil },
+                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: closeKit,
                                             upload: albumUpload, reselect: albumFinish == nil ? nil : { albumUpload = .none; albumSourceChoice = true })
                         } else {
-                            PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
+                            PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: closeKit)
                         }
                         if terminal == nil { albumCapturePanel }
                     }
@@ -347,39 +433,67 @@ extension PlayAdvancedView {
                     .onChange(of: albumIdentity) { _, _ in albumUpload = .none; albumUploadedURL = nil }
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
-            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
+            .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: closeKit))
+        }
+    }
+
+    private func recorded(_ sheet: PlayAdvancedKitSheet, _ state: PlayAdvancedState) -> Bool {
+        let segment = state.playKit[sheet.key]
+        switch sheet {
+        case .screen(let kind):
+            if kind == .branch, PlayAdvancedPackRules.feedbackOpen(state) {
+                return PlayKitScreenProjection(kind: .branch, segment: state.branch).complete
+            }
+            return ChapterInlineKitSelection.complete(kind, in: state)
+        case .hangman: return segment["solved"].bool == true
+        case .album: return segment["done"].bool == true
+        case .deduction(let kind): return DeductionVerdict(segment).done(kind)
         }
     }
 
     private func terminalPanel(_ terminal: PlayKitTerminalProjection) -> some View {
-        PlayAdvancedTerminalPanel(model: model, terminal: terminal, approvedHosts: approvedArtworkHosts, close: { openKit = nil })
+        PlayAdvancedTerminalPanel(model: model, terminal: terminal, approvedHosts: approvedArtworkHosts, close: closeKit)
     }
 
     /// r17 deduction kits through the same advanced review and offline write opt-in as hangman.
     private func deductionWrite(_ kind: DeductionKitKind) -> DeductionKitWrite {
         { action, payload in
-            Task {
-                await SessionOfflineSyncModel.shared.performWriteOptIn(
-                    environmentSession: offlineWriteSession.session,
-                    routes: ["/api/play/advanced/action"]
-                ) {
-                    await model.submit(kind: kind.rawValue, action: action, detail: payload)
-                }
+            guard !packSending, packReview == nil, scenePhase == .active else { return false }
+            if PlayAdvancedPackRules.needsConfirmation(action: action, alreadyConfirmed: false) {
+                reviewPackAction(kind: kind.rawValue, action: action, detail: payload)
+                return packReview != nil
+            }
+            do {
+                sendPackAction(try model.review(kind: kind.rawValue, action: action, detail: payload))
+                return true
+            } catch {
+                toastMessage = appLocalized("playkit.unavailable", locale: .current)
+                return false
             }
         }
     }
 
-    /// SUBMIT_HANGMAN through the advanced review. An unknown result keeps the saved request id.
+    // Hangman already shows 确认 on its own board. Freeze that version before scheduling the write.
     private var hangmanWrite: PlayKitHangmanWrite {
         { payload in
-            Task {
-                await SessionOfflineSyncModel.shared.performWriteOptIn(
-                    environmentSession: offlineWriteSession.session,
-                    routes: ["/api/play/advanced/action"]
-                ) {
-                    await model.submit(kind: PlayKitPublishedWrites.hangmanKind, action: PlayKitPublishedWrites.hangmanAction, detail: payload)
-                }
-            }
+            guard !packSending, scenePhase == .active else { return }
+            do {
+                let item = try model.review(kind: PlayKitPublishedWrites.hangmanKind,
+                                            action: PlayKitPublishedWrites.hangmanAction, detail: payload)
+                sendPackAction(item)
+            } catch { toastMessage = appLocalized("playkit.unavailable", locale: .current) }
+        }
+    }
+
+    private func sendPackAction(_ item: PlayKitActionReview) {
+        guard !packSending else { return }
+        packSending = true
+        Task {
+            defer { packSending = false }
+            _ = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session, routes: ["/api/play/advanced/action"],
+                explicitKey: item.id.uuidString
+            ) { await model.submit(item) }
         }
     }
 
@@ -407,8 +521,10 @@ extension PlayAdvancedView {
     private func albumChoose(library: Bool) {
         guard let device else { albumCapture = true; return }
         albumUpload = .none; albumUploadedURL = nil
+        let lifetime = visit, identity = albumIdentity
         Task {
             await device.capture(.photo, usePhotoLibrary: library)
+            guard visit == lifetime, currentKit == .album, identity == albumIdentity else { return }
             guard device.output != nil else {
                 if device.issue != nil { albumUpload = .reselect }
                 return
@@ -419,7 +535,9 @@ extension PlayAdvancedView {
 
     private func albumUploadAndSubmit() async {
         guard let device else { return }
+        let lifetime = visit, identity = albumIdentity
         if device.reviewedPhoto() == nil { await device.uploadPhoto() }
+        guard visit == lifetime, currentKit == .album, identity == albumIdentity else { return }
         guard case .photo(uploadedURL: let url)? = device.reviewedPhoto() else {
             albumUpload = PlayKitAlbumUploadState.failure(device.issue)
             return
@@ -450,10 +568,8 @@ extension PlayAdvancedView {
     private func submitAlbum(url: String) {
         guard model.pending == nil, model.phase != "unknown",
               case .ready(let accepted) = PlayAlbumUploadOutcome.resolve(url: url, issue: device?.issue) else { return }
-        Task {
-            await model.submit(kind: PlayKitPublishedWrites.albumKind, action: PlayKitPublishedWrites.albumAction,
-                               detail: PlayKitPublishedWrites.albumDetail(imageURL: accepted))
-        }
+        reviewPackAction(kind: PlayKitPublishedWrites.albumKind, action: PlayKitPublishedWrites.albumAction,
+                         detail: PlayKitPublishedWrites.albumDetail(imageURL: accepted))
     }
 }
 
@@ -466,17 +582,9 @@ extension PlayAdvancedView {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
-            Label(LocalizedStringKey(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed"),
-                  systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
-                .cyText(.cardTitle)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("playkit.terminal.title")
-            if let score = terminal.score { Text("playkit.terminal.score \(score)").monospacedDigit() }
-            if let units = terminal.completedUnits { Text("playkit.terminal.units \(units)").monospacedDigit() }
-            if !terminal.feedback.isEmpty {
-                Text(verbatim: terminal.feedback).cyText(.body).fixedSize(horizontal: false, vertical: true)
+            NativeGameTerminalCard(terminal: terminal) {
+                ForEach(terminal.images, id: \.self) { url in PlayKitArtwork(source: url, approvedHosts: approvedHosts) }
             }
-            ForEach(terminal.images, id: \.self) { url in PlayKitArtwork(source: url, approvedHosts: approvedHosts) }
             if terminal.canRetry {
                 CYPillButton(LocalizedStringKey(PlayAdvancedPackRules.retryKey(terminal))) { Task { await model.retryTerminal() } }
                     .disabled(!model.canRetryTerminal)
@@ -488,6 +596,17 @@ extension PlayAdvancedView {
         .foregroundStyle(CYDS.Tone.text)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
+    }
+}
+
+/// Fade the play surface without moving its controls under the player's hand.
+struct PlayKitEntrance: ViewModifier {
+    @QuestifyReduceMotion private var reduceMotion
+    @State private var visible = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(visible || reduceMotion ? 1 : 0)
+            .onAppear { withAnimation(reduceMotion ? nil : CYMotion.fade) { visible = true } }
     }
 }
 
@@ -505,8 +624,8 @@ enum PlayAdvancedKitSheet: Identifiable, Equatable {
         }
     }
     var id: String { key }
-    private static let halfSheetKinds: Set<PlayKitScreenKind> = [.timeWindow, .blindTaste, .silentOrder, .diyName, .musicCorner, .steps, .dailySign, .slowTask]
-    /// The mini-program v5.1 kits open as a half sheet over the pack; the full-screen kits use the whole sheet.
+    private static let halfSheetKinds: Set<PlayKitScreenKind> = [.silentOrder, .diyName, .musicCorner, .slowTask]
+    /// Current mini-program games always use a fullScreenCover.
     var halfSheet: Bool {
         guard case .screen(let kind) = self else { return false }
         return Self.halfSheetKinds.contains(kind)

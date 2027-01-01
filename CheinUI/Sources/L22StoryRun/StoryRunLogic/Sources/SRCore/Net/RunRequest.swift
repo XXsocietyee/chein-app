@@ -33,14 +33,22 @@ extension RunRequest {
         case .start(let pet): make(.post, "start", ["pet": pet.rawValue], scope)
         case .points(let s): make(.post, "points", ["hp": "\(s.hp)", "sta": "\(s.sta)", "luck": "\(s.luck)"], scope)
         case .roll(let at): make(.post, "roll", ["at": at.rawValue], scope)
-        case .reroll(let at): make(.post, "reroll", ["at": at.rawValue], scope)
-        case .accept(let at): make(.post, "accept", ["at": at.rawValue], scope)
-        case .heal(let what, let seq): make(.post, "heal", ["what": what, "seq": "\(seq)"], scope)
+        case .reroll(let at, let seq):
+            make(.post, "reroll", ["at": at.rawValue, "seq": seq.map(String.init)].compactMapValues { $0 }, scope)
+        case .nudge(let at, let seq, let rerolls):
+            make(.post, "nudge", ["at": at.rawValue, "seq": String(seq), "rerolls": rerolls.map(String.init)].compactMapValues { $0 }, scope)
+        case .accept(let at, let rerolls):
+            make(.post, "accept", ["at": at.rawValue, "rerolls": rerolls.map(String.init)].compactMapValues { $0 }, scope)
+        case .heal(let what, let seq, let ball):
+            make(.post, "heal", ["what": what, "seq": String(seq), "ball": ball.map(String.init)].compactMapValues { $0 }, scope)
+        case .takePart(let stop, _): make(.post, "take", ["stop": String(stop)], scope)
         case .deed(let stop): make(.post, "deed", ["stop": "\(stop)"], scope)
         case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.encodedPayload], scope)
         case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.encodedPayload], scope)
         case .hint(let stop, let seq): make(.post, "hint", ["stop": "\(stop)", "seq": "\(seq)"], scope)
-        case .item(let stop, let what, let asked): make(.post, "item", ["stop": "\(stop)", "do": what.rawValue].merging(asked ? ["from": "ask"] : [:]) { $1 }, scope)
+        case .item(let stop, let what, let asked, let from):
+            make(.post, "item", ["stop": "\(stop)", "do": what.rawValue]
+                .merging((asked ? "ask" : from).map { ["from": $0] } ?? [:]) { $1 }, scope)
         case .ask(let stop, let i): make(.post, "ask", ["stop": "\(stop)", "i": "\(i)"], scope)
         }
     }

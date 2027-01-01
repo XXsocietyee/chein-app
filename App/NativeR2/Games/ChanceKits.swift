@@ -796,221 +796,250 @@ private struct ChanceDie: View {
     @State private var rolls = 0
     /// Set when this screen sent a roll, reroll, settle or recovery: only that answer is spoken (a reopened one is not news).
     @State private var awaitingResult = false
+    @State private var showingCheck = false
+
     var body: some View {
-        Group {
-            JourneyRoleViewSection(model: model.roleContent)
-            if model.visible, !model.waitingForTeam, let problem = model.problem {
-                Section {
-                    // MP `g-kicker`: 检定 · {skill} (检定 alone without a skill).
-                    (problem.skill.isEmpty ? Text("journey.check.kickerPlain") : Text("journey.check.kicker \(problem.skill)"))
-                        .font(.title2.bold())
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("journey.check.stage")
-                    if let lit = JourneyCheckTier(raw: problem.tier) {
-                        ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
-                            Label(LocalizedStringKey("journey.tier." + tier.rawValue),
-                                  systemImage: tier == lit ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(tier == lit ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                                .accessibilityAddTraits(tier == lit ? .isSelected : [])
+        JourneyRoleViewSection(model: model.roleContent)
+        if model.problem != nil, !nodeDone, !model.nodeDone, !model.waitingForTeam {
+            Button {
+                model.reopen()
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { showingCheck = model.visible }
+            } label: {
+                Label("journey.check.title", systemImage: "dice.fill")
+            }
+            .buttonStyle(.cy(.secondary))
+            .accessibilityIdentifier(model.visible ? "journey.check.open" : "journey.check.reopen")
+            .cyFullScreenCover(isPresented: $showingCheck, onDismiss: { awaitingResult = false }) {
+                NavigationStack {
+                    List { checkSections }
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("nativeGames.exit") { model.close() }
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                PlayPetStill(topicID: model.topicID, compact: true)
+                            }
                         }
+                        .privacySensitive()
+                        .modifier(JourneyCheckReviewPresenter(model: model))
+                }
+                .modifier(PlayKitEntrance())
+                .onChange(of: model.visible, initial: true) { _, visible in
+                    if !visible { showingCheck = false }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var checkSections: some View {
+        if model.visible, !model.waitingForTeam, let problem = model.problem {
+            Section {
+                // MP `g-kicker`: 检定 · {skill} (检定 alone without a skill).
+                (problem.skill.isEmpty ? Text("journey.check.kickerPlain") : Text("journey.check.kicker \(problem.skill)"))
+                    .font(.title2.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("journey.check.stage")
+                if let lit = JourneyCheckTier(raw: problem.tier) {
+                    ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
+                        Label(LocalizedStringKey("journey.tier." + tier.rawValue),
+                              systemImage: tier == lit ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(tier == lit ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                            .accessibilityAddTraits(tier == lit ? .isSelected : [])
+                    }
+                } else {
+                    LabeledContent("journey.tier.label") { Text(verbatim: problem.tier) }
+                }
+                // MP `jc__tag--good` / `--bad`: text in ink, only the icon carries the colour (an outcome, not an error).
+                if problem.advantage { tintedLabel("journey.advantage", icon: "plus.circle", good: true) }
+                if problem.disadvantage { tintedLabel("journey.disadvantage", icon: "minus.circle", good: false) }
+            } header: {
+                // One stable view while the check shows: the spoken result hangs here, not on every row.
+                Label("journey.check.title", systemImage: "dice.fill")
+                    .onChange(of: model.receipt, announce)
+            }
+            if !problem.mods.isEmpty, model.receipt == nil {
+                // MP `jc__mods-k` 条件修正: the problem's modifiers before the roll.
+                Section { modifiers(problem.mods) } header: { Text("journey.mods.title") }
+            }
+            // MP `detailsHidden`: 检定明细已隐藏, no die, numbers or modifiers.
+            if model.receipt?.detailsHidden == true {
+                Section {
+                    Text("journey.detailsHidden").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("journey.check.detailsHidden")
+                }
+            }
+            // MP index.wxml:28-30: once settled the die and the numbers give way to the settlement screen.
+            if model.receipt?.settled != true, model.receipt?.detailsHidden != true {
+            Section {
+                GroupBox {
+                    // MP index.wxml:28-55: before the die lands the stage shows the D20 itself and no total (never "—").
+                    if let total = model.receipt?.total {
+                        Text(verbatim: String(total))
+                            .cyText(.dataXL)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .frame(maxWidth: .infinity)
                     } else {
-                        LabeledContent("journey.tier.label") { Text(verbatim: problem.tier) }
+                        DiceD20CanvasView(
+                            values: model.receipt?.dice ?? [],
+                            kept: model.receipt?.kept,
+                            rollMode: problem.advantage ? "advantage" : (problem.disadvantage ? "disadvantage" : "normal"),
+                            rolling: model.acting
+                        ).frame(maxWidth: .infinity)
                     }
-                    // MP `jc__tag--good` / `--bad`: text in ink, only the icon carries the colour (an outcome, not an error).
-                    if problem.advantage { tintedLabel("journey.advantage", icon: "plus.circle", good: true) }
-                    if problem.disadvantage { tintedLabel("journey.disadvantage", icon: "minus.circle", good: false) }
-                } header: {
-                    // One stable view while the check shows: the spoken result hangs here, not on every row.
-                    Label("journey.check.title", systemImage: "dice.fill")
-                        .onChange(of: model.receipt, announce)
+                } label: {
+                    Text(verbatim: "D20")
                 }
-                if !problem.mods.isEmpty, model.receipt == nil {
-                    // MP `jc__mods-k` 条件修正: the problem's modifiers before the roll.
-                    Section { modifiers(problem.mods) } header: { Text("journey.mods.title") }
-                }
-                // MP `detailsHidden`: 检定明细已隐藏, no die, numbers or modifiers.
-                if model.receipt?.detailsHidden == true {
-                    Section {
-                        Text("journey.detailsHidden").foregroundStyle(.secondary)
-                            .accessibilityIdentifier("journey.check.detailsHidden")
-                    }
-                }
-                // MP index.wxml:28-30: once settled the die and the numbers give way to the settlement screen.
-                if model.receipt?.settled != true, model.receipt?.detailsHidden != true {
-                Section {
-                    GroupBox {
-                        // MP index.wxml:28-55: before the die lands the stage shows the D20 itself and no total (never "—").
-                        if let total = model.receipt?.total {
-                            Text(verbatim: String(total))
-                                .cyText(.dataXL)
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .frame(maxWidth: .infinity)
-                        } else {
-                            DiceD20CanvasView(
-                                values: model.receipt?.dice ?? [],
-                                kept: model.receipt?.kept,
-                                rollMode: problem.advantage ? "advantage" : (problem.disadvantage ? "disadvantage" : "normal"),
-                                rolling: model.acting
-                            ).frame(maxWidth: .infinity)
-                        }
-                    } label: {
-                        Text(verbatim: "D20")
-                    }
-                    .accessibilityIdentifier("journey.check.d20")
-                    .cyHaptic(.success, trigger: model.receipt?.success == true, where: CYHapticTransition.turnedOn)
-                    .cyHaptic(.warning, trigger: model.receipt?.success == false, where: CYHapticTransition.turnedOn)
-                    if let receipt = model.receipt {
-                        if !receipt.dice.isEmpty {
-                            LabeledContent("journey.dice") {
-                                Text(verbatim: receipt.dice.map(String.init).joined(separator: " · ")).monospacedDigit()
-                            }
-                        }
-                        // MP `jc__total-s`: 两颗取 K · 达成值 T · 难度 D.
-                        if let total = receipt.total, let dc = receipt.dc {
-                            Group {
-                                if receipt.dice.count == 2, let kept = receipt.kept {
-                                    Text("journey.summary.two \(kept) \(total) \(dc)")
-                                } else {
-                                    Text("journey.summary.one \(total) \(dc)")
-                                }
-                            }
-                            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                            .accessibilityIdentifier("journey.check.summary")
-                        } else {
-                            number("journey.kept", receipt.kept)
-                            number("journey.dc", receipt.dc)
-                        }
-                        if let dc = receipt.dc, let total = receipt.total {
-                            Gauge(value: Double(min(max(total, 0), 20)), in: 0...20) {
-                                Text("journey.dc")
-                            } currentValueLabel: {
-                                Text(verbatim: "\(total) / \(dc)").monospacedDigit()
-                            }
-                            .accessibilityLabel(Text("journey.track \(total) \(dc)"))
-                        }
-                        // MP `marginOf`: 过线 N 点 / 正好过线 / 差 N 点.
-                        if let dc = receipt.dc, let total = receipt.total {
-                            let diff = total - dc
-                            let passed = receipt.success ?? (diff >= 0)
-                            Label {
-                                diff > 0 ? Text("journey.margin.over \(diff)") : (diff == 0 ? Text("journey.margin.exact") : Text("journey.margin.short \(-diff)"))
-                            } icon: {
-                                // MP `jc__verdict--ok` / `--no`: only the icon is coloured.
-                                Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                    .foregroundStyle(verdictTint(passed))
-                            }
-                            .accessibilityIdentifier("journey.check.margin")
-                        } else if let success = receipt.success {
-                            Label(success ? "journey.success" : "journey.failure",
-                                  systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        }
-                        // MP `jc__nat`: the natural 20 in ink, a natural 1 in grey (no gold text).
-                        if let natKey = JourneyCheckNatTag.key(receipt.nat) {
-                            Text(natKey).font(.footnote.bold())
-                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? Color.primary : Color.secondary)
-                        }
-                        // MP `jc__hint`: 还剩幸运，可以重掷一次.
-                        if receipt.canReroll { Text("journey.check.rerollLeft").font(.footnote).foregroundStyle(.secondary) }
-                    }
-                }
-                }
+                .accessibilityIdentifier("journey.check.d20")
+                .cyHaptic(.success, trigger: model.receipt?.success == true, where: CYHapticTransition.turnedOn)
+                .cyHaptic(.warning, trigger: model.receipt?.success == false, where: CYHapticTransition.turnedOn)
                 if let receipt = model.receipt {
-                    // MP `jc__applied`: the server breakdown rows when present, else the receipt's modifiers.
-                    if !receipt.settled, !receipt.breakdownRows.isEmpty {
-                        Section {
-                            ForEach(Array(receipt.breakdownRows.enumerated()), id: \.offset) { _, row in
-                                LabeledContent {
-                                    if row.label == .hiddenBonus { Text("journey.breakdown.counted") }
-                                    else { Text(verbatim: row.value).monospacedDigit() }
-                                } label: {
-                                    breakdownLabel(row.label)
-                                }
+                    if !receipt.dice.isEmpty {
+                        LabeledContent("journey.dice") {
+                            Text(verbatim: receipt.dice.map(String.init).joined(separator: " · ")).monospacedDigit()
+                        }
+                    }
+                    // MP `jc__total-s`: 两颗取 K · 达成值 T · 难度 D.
+                    if let total = receipt.total, let dc = receipt.dc {
+                        Group {
+                            if receipt.dice.count == 2, let kept = receipt.kept {
+                                Text("journey.summary.two \(kept) \(total) \(dc)")
+                            } else {
+                                Text("journey.summary.one \(total) \(dc)")
                             }
                         }
-                        .accessibilityLabel(Text("journey.breakdown.title"))
-                        .accessibilityIdentifier("journey.check.breakdown")
-                    } else if !receipt.mods.isEmpty, !receipt.settled {
-                        Section { modifiers(receipt.mods) } header: { Text("journey.mods.title") }
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        .accessibilityIdentifier("journey.check.summary")
+                    } else {
+                        number("journey.kept", receipt.kept)
+                        number("journey.dc", receipt.dc)
                     }
-                    if receipt.settled || receipt.exhausted {
-                        Section {
-                            if receipt.settled, let success = receipt.success {
-                                // MP `jc__verdict--big` ok / no: the verdict in ink, only the seal is coloured.
-                                Label {
-                                    Text(LocalizedStringKey(success ? "journey.settled.passed" : "journey.settled.missed"))
-                                } icon: {
-                                    Image(systemName: success ? "checkmark.seal.fill" : "xmark.seal").foregroundStyle(verdictTint(success))
-                                }
-                                .font(.title2.weight(.black))
+                    if let dc = receipt.dc, let total = receipt.total {
+                        Gauge(value: Double(min(max(total, 0), 20)), in: 0...20) {
+                            Text("journey.dc")
+                        } currentValueLabel: {
+                            Text(verbatim: "\(total) / \(dc)").monospacedDigit()
+                        }
+                        .accessibilityLabel(Text("journey.track \(total) \(dc)"))
+                    }
+                    // MP `marginOf`: 过线 N 点 / 正好过线 / 差 N 点.
+                    if let dc = receipt.dc, let total = receipt.total {
+                        let diff = total - dc
+                        let passed = receipt.success ?? (diff >= 0)
+                        Label {
+                            diff > 0 ? Text("journey.margin.over \(diff)") : (diff == 0 ? Text("journey.margin.exact") : Text("journey.margin.short \(-diff)"))
+                        } icon: {
+                            // MP `jc__verdict--ok` / `--no`: only the icon is coloured.
+                            Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundStyle(verdictTint(passed))
+                        }
+                        .accessibilityIdentifier("journey.check.margin")
+                    } else if let success = receipt.success {
+                        Label(success ? "journey.success" : "journey.failure",
+                              systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    }
+                    // MP `jc__nat`: the natural 20 in ink, a natural 1 in grey (no gold text).
+                    if let natKey = JourneyCheckNatTag.key(receipt.nat) {
+                        Text(natKey).font(.footnote.bold())
+                            .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? Color.primary : Color.secondary)
+                    }
+                    // MP `jc__hint`: 还剩幸运，可以重掷一次.
+                    if receipt.canReroll { Text("journey.check.rerollLeft").font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            }
+            if let receipt = model.receipt {
+                // MP `jc__applied`: the server breakdown rows when present, else the receipt's modifiers.
+                if !receipt.settled, !receipt.breakdownRows.isEmpty {
+                    Section {
+                        ForEach(Array(receipt.breakdownRows.enumerated()), id: \.offset) { _, row in
+                            LabeledContent {
+                                if row.label == .hiddenBonus { Text("journey.breakdown.counted") }
+                                else { Text(verbatim: row.value).monospacedDigit() }
+                            } label: {
+                                breakdownLabel(row.label)
+                            }
+                        }
+                    }
+                    .accessibilityLabel(Text("journey.breakdown.title"))
+                    .accessibilityIdentifier("journey.check.breakdown")
+                } else if !receipt.mods.isEmpty, !receipt.settled {
+                    Section { modifiers(receipt.mods) } header: { Text("journey.mods.title") }
+                }
+                if receipt.settled || receipt.exhausted {
+                    Section {
+                        if receipt.settled, let success = receipt.success {
+                            NativeGameResultCard(outcome: success ? .passed : .notPassed, open: false,
+                                verdictTitle: success ? "journey.settled.passed" : "journey.settled.missed",
+                                feedback: receipt.text.isEmpty ? nil : receipt.text,
+                                badge: AnyView(Image(systemName: success ? "checkmark.seal.fill" : "xmark.seal").foregroundStyle(verdictTint(success)))) {}
                                 .accessibilityIdentifier("journey.check.settledVerdict")
-                            }
-                            if receipt.settled {
-                                if !receipt.text.isEmpty { Text(verbatim: receipt.text) }
-                                if !receipt.failCostLabel.isEmpty { LabeledContent("journey.cost") { Text(verbatim: receipt.failCostLabel) } }
-                                // MP `jc__stats`: 生命 N · 幸运 N, on the settlement screen only.
-                                number("journey.hp", receipt.hp)
-                                number("journey.luck", receipt.luck)
-                            }
-                            if receipt.exhausted { Text("journey.exhausted").foregroundStyle(.secondary) }
                         }
+                        if receipt.settled {
+                            if !receipt.failCostLabel.isEmpty { LabeledContent("journey.cost") { Text(verbatim: receipt.failCostLabel) } }
+                            // MP `jc__stats`: 生命 N · 幸运 N, on the settlement screen only.
+                            number("journey.hp", receipt.hp)
+                            number("journey.luck", receipt.luck)
+                        }
+                        if receipt.exhausted { Text("journey.exhausted").foregroundStyle(.secondary) }
                     }
                 }
-                Section {
-                    if model.unknown {
-                        Text("journey.check.unknown")
-                        Button("journey.check.recover") { send { try model.prepare(.settle, recoverUnknown: true) } }
+            }
+            Section {
+                if model.unknown {
+                    Text("journey.check.unknown")
+                    Button("journey.check.recover") { send { try model.prepare(.settle, recoverUnknown: true) } }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(!model.canRecover)
+                        .accessibilityIdentifier("journey.check.recover")
+                } else if model.receipt == nil {
+                    // MP 「按住摇骰」 becomes one tap (Apple's primary action); a shake also rolls.
+                    Button {
+                        roll()
+                    } label: {
+                        Label("journey.roll", systemImage: "dice")
+                    }
+                    .buttonStyle(.cy())
+                    .disabled(model.acting || !model.available)
+                    .cyOnShake(enabled: !model.acting && model.available) { roll() }
+                    .cyHapticEvent(.diceRoll, trigger: rolls)
+                    .accessibilityIdentifier("journey.check.roll")
+                } else if model.receipt?.settled == false {
+                    if model.receipt?.canReroll == true {
+                        Button("journey.reroll") { send { try model.prepare(.reroll) } }
                             .buttonStyle(.cy(.secondary))
-                            .disabled(!model.canRecover)
-                            .accessibilityIdentifier("journey.check.recover")
-                    } else if model.receipt == nil {
-                        // MP 「按住摇骰」 becomes one tap (Apple's primary action); a shake also rolls.
-                        Button {
-                            roll()
-                        } label: {
-                            Label("journey.roll", systemImage: "dice")
-                        }
-                        .buttonStyle(.cy())
-                        .disabled(model.acting || !model.available)
-                        .cyOnShake(enabled: !model.acting && model.available) { roll() }
-                        .cyHapticEvent(.diceRoll, trigger: rolls)
-                        .accessibilityIdentifier("journey.check.roll")
-                    } else if model.receipt?.settled == false {
-                        if model.receipt?.canReroll == true {
-                            Button("journey.reroll") { send { try model.prepare(.reroll) } }
-                                .buttonStyle(.cy(.secondary))
-                                .disabled(model.acting || !model.available)
-                                .accessibilityIdentifier("journey.check.reroll")
-                        }
-                        Button {
-                            send { try model.prepare(.settle) }
-                        } label: {
-                            Text("journey.settle")
-                        }
-                        .buttonStyle(.cy())
-                        .disabled(model.acting || !model.available)
-                        .accessibilityIdentifier("journey.check.settle")
+                            .disabled(model.acting || !model.available)
+                            .accessibilityIdentifier("journey.check.reroll")
                     }
-                    // MP 骰子在转 while the roll is out.
-                    if model.acting { ProgressView(LocalizedStringKey(model.receipt == nil ? "journey.rolling" : "journey.working")) }
-                    if !model.available { Text("journey.check.unavailable").foregroundStyle(.secondary) }
-                    // MP: 继续 (收起检定) only on the settled screen; before that the bottom shows roll, then 重掷 + 判定.
-                    // A check whose live actions are unavailable keeps a way out so the story never locks.
-                    if model.receipt?.settled == true || !model.available {
-                        Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
-                            .buttonStyle(.cy(.text))
-                            .accessibilityIdentifier("journey.check.close")
+                    Button {
+                        send { try model.prepare(.settle) }
+                    } label: {
+                        Text("journey.settle")
                     }
-                } footer: {
-                    if let issue = model.issue {
-                        Label { Text(verbatim: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(CYColor.dangerText)
-                            .accessibilityIdentifier("journey.check.error")
-                    }
+                    .buttonStyle(.cy())
+                    .disabled(model.acting || !model.available)
+                    .accessibilityIdentifier("journey.check.settle")
                 }
-            } else if model.problem != nil && !model.nodeDone {
-                Button("journey.check.title") { model.reopen() }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("journey.check.reopen")
+                // MP 骰子在转 while the roll is out.
+                if model.acting { ProgressView(LocalizedStringKey(model.receipt == nil ? "journey.rolling" : "journey.working")) }
+                if !model.available { Text("journey.check.unavailable").foregroundStyle(.secondary) }
+                // MP: 继续 (收起检定) only on the settled screen; before that the bottom shows roll, then 重掷 + 判定.
+                // A check whose live actions are unavailable keeps a way out so the story never locks.
+                if model.receipt?.settled == true || !model.available {
+                    Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
+                        .buttonStyle(.cy(.text))
+                        .accessibilityIdentifier("journey.check.close")
+                }
+            } footer: {
+                if let issue = model.issue {
+                    Label { Text(verbatim: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
+                        .foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("journey.check.error")
+                }
             }
         }
     }

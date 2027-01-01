@@ -214,7 +214,7 @@ import QuestifyCore
 /// The story is the text the older play page reads (`ChapterStoryProjection`, MP pages/play `openChapterFull`): it ends
 /// at the first unfinished stop, and the server cuts it there as well.
 @MainActor enum PlayLiveChapters {
-    static func read(_ snapshot: PlaySnapshot, runtime: PlayExperienceCoordinator?) -> [L19PlayChapter] {
+    static func read(_ snapshot: PlaySnapshot, runtime: PlayExperienceCoordinator?, hosts: Set<String> = []) -> [L19PlayChapter] {
         let stories: [Int: ChapterStoryDocument] = runtime?.chapterStories ?? [:]
         let variables: [String: PlayWireValue] = runtime?.storyVariables ?? [:]
         let open: Set<Int> = openChapters(snapshot, stories: stories)
@@ -223,9 +223,9 @@ import QuestifyCore
             let title: String = chapter.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             // A led team: the captain has not released this chapter yet (MP `_leadHolds`).
             let opens: Bool = open.contains(chapter.id) && runtime?.leadHolds(chapterID: chapter.id) != true
-            var told: [L19ChapterPiece] = []
+            var entries: [L19ChapterEntry] = []
             if opens, let runtime, let story = stories[chapter.id] {
-                told = pieces(story, snapshot: snapshot, runtime: runtime)
+                entries = ordered(story, snapshot: snapshot, runtime: runtime, hosts: hosts)
             }
             return L19PlayChapter(
                 id: chapter.id,
@@ -233,9 +233,11 @@ import QuestifyCore
                 title: title.isEmpty ? nil : title,
                 text: chapter.description.map { ChapterStoryProjection.substitute($0, variables: variables) },
                 pictureURL: chapter.images.first,
-                narration: L19ChapterNarration(id: chapter.id, title: title, rawURL: chapter.audioURL),
+                narration: L19ChapterNarration(id: chapter.id, title: title, rawURL: chapter.audioURL,
+                    followsStoryAudio: L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime?.isCarol == true)),
                 open: opens,
-                story: told
+                story: entries.flatMap(\.pieces),
+                entries: stories[chapter.id]?.blocks.isEmpty == false ? entries : []
             )
         }
     }
@@ -263,19 +265,77 @@ import QuestifyCore
         return open
     }
 
-    /// Text, names and pictures in the author's order. The stops are cards on the play page; recordings inside the text
-    /// and the cast's choices are not part of 1.0.
     static func pieces(_ story: ChapterStoryDocument, snapshot: PlaySnapshot, runtime: PlayExperienceCoordinator) -> [L19ChapterPiece] {
         let cast = CastRuntimeFacts(raw: runtime.castPayload)
-        // Without a cast context a choice stays out and the text goes on; the names are filled in here.
-        let flow: [ChapterStorySegment] = ChapterStoryProjection.segments(
-            chapter: story, snapshot: snapshot, variables: runtime.storyVariables,
+        return ChapterStoryProjection.segments(chapter: story, snapshot: snapshot, variables: runtime.storyVariables,
             thoughts: runtime.storyThoughts, storyVoices: runtime.storyVoices)
-        // The page draws the chapter's own picture above the text.
-        return flow.filter { $0.id != "cover" }.flatMap { rows($0, story: story, cast: cast) }
+            .filter { $0.id != "cover" }.flatMap { rows($0, story: story, cast: cast) }
     }
 
-    private static func rows(_ segment: ChapterStorySegment, story: ChapterStoryDocument, cast: CastRuntimeFacts) -> [L19ChapterPiece] {
+    /// Only the already-projected prefix is eligible. Never walk raw blocks to discover
+    /// a gallery or line beyond a missing, locked or unfinished station.
+    private static func ordered(_ story: ChapterStoryDocument, snapshot: PlaySnapshot,
+                                runtime: PlayExperienceCoordinator, hosts: Set<String>) -> [L19ChapterEntry] {
+        let active = L19StoryTrail.active(topic: snapshot.result.topicID, carol: runtime.isCarol)
+        let flow = ChapterStoryProjection.segments(chapter: story, snapshot: snapshot,
+            variables: runtime.storyVariables, thoughts: runtime.storyThoughts,
+            storyVoices: runtime.storyVoices, includeCompletedStops: true, includePickupMarkers: active)
+        return entries(flow, story: story, cast: CastRuntimeFacts(raw: runtime.castPayload),
+                       variables: runtime.storyVariables, hosts: hosts,
+                       carol: !active)
+    }
+
+    nonisolated static func entries(_ flow: [ChapterStorySegment], story: ChapterStoryDocument, cast: CastRuntimeFacts,
+                                    variables: [String: PlayWireValue], hosts: Set<String>, carol: Bool) -> [L19ChapterEntry] {
+        var result: [L19ChapterEntry] = []
+        var previous = ""
+        var lastIndex: Int?
+        for segment in flow where segment.id != "cover" {
+            let parts = segment.id.split(separator: ".")
+            let index = parts.first == "block" && parts.count > 1 ? Int(parts[1]) : nil
+            let block = index.flatMap { story.blocks.indices.contains($0) ? story.blocks[$0] : nil }
+            if !carol, let block, block["type"].text == "storyPickup" || block["storyPickup"].bool == true
+                || block["pickupSurprise"].bool == true || block["source"].text == "story_pickup" {
+                let item = block["item"].object == nil ? block : block["item"]
+                if let id = item["id"].text ?? item["id"].integer.map(String.init), !result.isEmpty {
+                    let clean = id.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !clean.isEmpty { result[result.count - 1].pickupIDs.insert(clean) }
+                }
+                if block["type"].text == "storyPickup" { continue }
+            }
+            // Completed station prose is already included in the collapsible stop.
+            if block?["type"].text == "node", parts.dropFirst(2).first == "note" { continue }
+            let key = block?["key"].text.flatMap { $0.isEmpty ? nil : $0 } ?? segment.id
+            let content = rows(segment, story: story, cast: cast)
+            if case .game(let id) = segment.content {
+                result.append(L19ChapterEntry(key: key, station: id))
+                previous = ""
+                lastIndex = nil
+                continue
+            }
+            guard !content.isEmpty else { continue }
+            if let index, lastIndex == index, !result.isEmpty {
+                result[result.count - 1].pieces += content
+            } else {
+                let event = block.flatMap { raw -> L19StoryEvent? in
+                    guard ["line", "gallery", "dream"].contains(raw["type"].text ?? "") else { return nil }
+                    return L19StoryEvent(block: L19GamesLive.storyJSON(raw), chapterId: String(story.chapterID),
+                        chapterName: story.title ?? "", precedingLine: previous, readOnly: false, carol: carol,
+                        resolve: { PlayKitCameraAssets.approvedURL($0, hosts: hosts) },
+                        substitute: { source in
+                            let value = ChapterStoryProjection.substitute(source, variables: variables)
+                            return cast.config.map { CastStoryVariables.fill(value, profile: cast.profile, config: $0) } ?? value
+                        })
+                }
+                result.append(L19ChapterEntry(key: key, pieces: content, event: event))
+            }
+            lastIndex = index
+            for case .text(let line, _) in content { previous = line }
+        }
+        return result
+    }
+
+    nonisolated private static func rows(_ segment: ChapterStorySegment, story: ChapterStoryDocument, cast: CastRuntimeFacts) -> [L19ChapterPiece] {
         func said(_ text: String, by speaker: String? = nil) -> L19ChapterPiece {
             let line: String = cast.config.map { CastStoryVariables.fill(text, profile: cast.profile, config: $0) } ?? text
             return L19ChapterPiece.text(line, speaker: speaker?.isEmpty == false ? speaker : nil)
@@ -316,7 +376,7 @@ import QuestifyCore
     }
 
     /// The projection names no cast member without a cast context, so the block says who speaks (`block.<index>`).
-    private static func name(of speaker: ChapterStoryLine.Speaker?, segment: ChapterStorySegment, story: ChapterStoryDocument,
+    nonisolated private static func name(of speaker: ChapterStoryLine.Speaker?, segment: ChapterStorySegment, story: ChapterStoryDocument,
                              cast: CastRuntimeFacts) -> String? {
         switch speaker {
         case .named(let name)?:

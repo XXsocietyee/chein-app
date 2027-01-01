@@ -68,7 +68,13 @@ public struct SRPetModeMachine: Equatable, Sendable {
         return min(1, max(0, 1 - Double(left) / Double(total)))
     }
 
+    /// 正文先领取，或重新进入已有零件的局。
+    public mutating func restorePart() {
+        if !isInside, leg.part != nil { hasPart = true }
+    }
+
     public mutating func send(_ event: SRPetModeEvent) -> [SRPetModeEffect] {
+        if case .distance(let meters) = event, leg.metersTotal == nil { leg.metersTotal = max(1, meters) }
         switch (phase, event) {
         case (.story, .open): return goIn()
         case (.story, .stow): phase = .stowed; return [.tuck]

@@ -23,6 +23,12 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     let corner: SRPetModeCornerStage
 
     weak var server: SRPetModeServer?
+    var claimPart: ((Int, String) async -> Bool)?
+    private var claiming = false
+
+    func restorePart() {
+        if !machine.isInside, !machine.hasPart { machine.restorePart() }
+    }
     weak var feel: DGFeelSink? { didSet { corner.feel = feel; scene?.feel = feel } }
     /// 回到故事：把读到的位置原样还给故事页。
     var onReturn: (String?) -> Void = { _ in }
@@ -50,7 +56,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     /// 故事页读到哪了，进去以前告诉它。
     func remember(reading anchor: String?) { machine.readingAnchor = anchor }
     /// 定位来了新的数。
-    func update(metersLeft: Int) { send(.distance(metersLeft)); stop.leg.metersLeft = metersLeft }
+    func update(metersLeft: Int) {
+        send(.distance(metersLeft))
+        stop.leg.metersLeft = metersLeft
+        stop.leg.metersTotal = machine.leg.metersTotal
+    }
     /// 这一站走完，换下一站。
     func move(to next: SRPetModeStop, deeds: [Int]) {
         guard next.number != stop.number else { return }
@@ -72,6 +82,26 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     func line(_ topic: SRPetModeTopic) -> String { talk.line(topic, pet: pet) }
 
     func send(_ event: SRPetModeEvent) {
+        if let claimPart, let part = stop.leg.part, !machine.hasPart, event == .pick || event == .tapPet {
+            var proposed = machine
+            if proposed.send(event).contains(.takePart) {
+                guard !claiming else { return }
+                let number = stop.number
+                claiming = true
+                Task { @MainActor [weak self] in
+                    let received = await claimPart(number, part)
+                    guard let self else { return }
+                    self.claiming = false
+                    guard received, self.stop.number == number, self.stop.leg.part == part else { return }
+                    if self.machine.isInside { self.apply(event) } else { self.restorePart() }
+                }
+                return
+            }
+        }
+        apply(event)
+    }
+
+    private func apply(_ event: SRPetModeEvent) {
         let effects = machine.send(event)
         scene?.sync(machine)   // 先让画面知道走到哪一步了，下面这些动作站哪儿要看它
         for effect in effects { run(effect) }
@@ -83,8 +113,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         case .enter: feel?.feel(.tap, strength: 1); scene = SRPetModeScene(stage: self); scene?.feel = feel
         case .exit: scene?.close(); scene = nil; corner.rest()
         case .restoreReading(let anchor): onReturn(anchor)
-        case .tuck: corner.isTucked = true; feel?.feel(.tap, strength: 1)
-        case .untuck: corner.isTucked = false; corner.hello()
+        case .tuck: UserDefaults.standard.set(true, forKey: "dice.pet.tuck"); corner.isTucked = true; feel?.feel(.tap, strength: 1)
+        case .untuck: UserDefaults.standard.set(false, forKey: "dice.pet.tuck"); corner.isTucked = false; corner.hello()
         case .say(let topic): if let scene { scene.say(topic) } else { corner.say(line(topic)) }
         case .sayNear(let object): if let line = SRPetModeLines.near(object: object, pet: pet) { scene?.say(line: line) }
         case .sniff: scene?.act(.sniff, 2.2)

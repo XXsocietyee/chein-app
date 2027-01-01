@@ -96,6 +96,17 @@ final class QuestionPageTests: XCTestCase {
         XCTAssertEqual(verdict.confirmed, .pairs([QZPair(left: "a", right: "1")]))
     }
 
+    func testLastAttemptAndOrderPeek() {
+        let items = ["a", "b", "c"].map { QZItem(id: $0, text: $0) }
+        let body = QZBody.order(items, word: nil)
+        let reply = Data(#"{"kind":"order","seq":1,"result":"wrong","left":0,"bad":["a"],"peek":{"text":"失物","at":{"b":1,"a":0}}}"#.utf8)
+        let answer = L19QuestionWords.answer(.judge(reply), kit: "sort", body: body, tried: ["b", "c", "a"], now: 0)
+        guard case let .verdict(v) = answer.result else { return XCTFail("缺少回执") }
+        XCTAssertEqual(v.outcome, .ended)
+        XCTAssertEqual(v.wrongIDs, ["a"])
+        XCTAssertEqual(v.peek?.at["c"], 2)
+    }
+
     func testBaseReplies() {
         func say(_ outcome: L19CommandOutcome) -> QZSubmitResult { L19QuestionWords.answer(outcome, stationID: 1).result }
         XCTAssertEqual(say(.confirmed(read([choice(done: true, passed: "楼下没有人。")]))), .verdict(QZVerdict(.right, reply: "楼下没有人。")))
@@ -232,12 +243,14 @@ final class QuestionPageTests: XCTestCase {
         // 连线没有逐项判的接口
         fake.question = L19QuestionRead(kit: "match", config: matchConfig)
         await model.openQuestion(2)
-        XCTAssertNil(model.liveQuestion)
-        XCTAssertEqual(model.liveStop?.id, 2)
-        model.liveStop = nil
+        XCTAssertEqual(model.liveQuestion?.kind, .match)
+        XCTAssertEqual(model.liveQuestion?.question.checkSteps, false)
+        XCTAssertNil(model.liveStop)
+        model.liveQuestion = nil
         fake.question = L19QuestionRead(kit: "match", config: matchConfig, stepwise: true)
         await model.openQuestion(2)
         XCTAssertEqual(model.liveQuestion?.kind, .match)
+        XCTAssertEqual(model.liveQuestion?.question.checkSteps, true)
     }
 
     func testTroubleOpensTheOldPage() async throws {

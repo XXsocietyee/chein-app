@@ -40,6 +40,28 @@ public final class RunStore {
         return true
     }
 
+    /// 正文和宠物页共用同一把锁。回执丢失先读，不自动补交；只有本局当前站的零件才算到手。
+    @discardableResult
+    public func takePart(stop: Int, part: String, session: String?) async -> Bool {
+        guard let session, !session.isEmpty, let current = run, current.sessionId == session,
+              current.road.now == stop, current.leg.leg?.stop == stop, current.leg.leg?.part == part,
+              busy == nil else { return false }
+        func confirmed(_ state: RunState) -> Bool {
+            state.items.contains { $0.stop == stop && $0.from == "part" }
+        }
+        if confirmed(current) { return true }
+        let mine = epoch
+        if failure != nil {
+            await reload()
+        } else {
+            guard await send(.takePart(stop: stop, part: part)), mine == epoch else { return false }
+            if failure != nil { await reload() }
+        }
+        guard mine == epoch, failure == nil, let receipt = run, receipt.sessionId == session,
+              receipt.road.now == stop else { return false }
+        return confirmed(receipt)
+    }
+
     private func take(_ call: (any RunService) async throws -> RunSnapshot) async {
         let mine = epoch
         do {

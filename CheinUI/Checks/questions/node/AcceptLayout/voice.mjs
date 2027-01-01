@@ -25,7 +25,7 @@ const CALM = {
   dot: [['进场直接摆好', /: reduced \? \.play : \.enter/], ['示范是静的', /if isReduced, ring\.stage == \.play/], ['等回执不抖', /reduced \? 0\.6 : o \*/], ['错', /t > \(reduced \? 0\.6 : 1\.2\)/], ['对和收尾', /t > \(reduced \? 0\.05 : 1\.4\)/]],
   image: [['进场直接摆好', /if reduced \{ shown = 1 \}/], ['示范是静的', /if reduced \{ if stroke\.isEmpty/], ['等回执不闪', /context\.reduced \? 0\.72/], ['错', /broken = reduced \? 0\.9/], ['对和收尾', /won = reduced \? 3/]],
   spell: [['进场直接摆好', /: reduced \? \.play : \.show/], ['示范是静的', /if reduced, isUntouched \{ guide/], ['等回执不闪', /if reduced \{ return isUnsent \? 0\.35 : 0\.8 \}/], ['错', /if reduced \{ return 1 \}/], ['对和收尾', /t > \(reduced \? 0\.05 : 2\.1\)/]],
-  order: [['示范是静的', /if context\.reduced, model\.board\.stage == \.play[\s\S]{0,60}guide/], ['等回执不闪', /context\.reduced \? 1 : isUnsent \? 0\.25/], ['进场直接摆好', /: reduced \? \.play : \.enter/], ['错：缝直接裂开', /at\.map \{ reduced \? 1/], ['对和收尾', /fused = reduced \? 1/], ['工具直接到位', /toolY = context\.reduced \? goal/]],
+  order: [['示范是静的', /if context\.reduced, model\.board\.stage == \.play[\s\S]{0,60}guide/], ['等回执不闪', /context\.reduced \? 1 : isUnsent \? 0\.25/], ['进场直接摆好', /: reduced \? \.play : \.enter/], ['错：缝直接裂开', /at\.map \{ reduced \? 1/], ['对和收尾', /fused = reduced \? 1/], ['工具直接到位', /toolY = context\.reduced \|\| \(board\.isDragging && held == nil\) \? goal : toolY/]],
   match: [['进场直接摆好', /alpha = reduced \? 1/], ['示范是静的', /hintStrip: Int\? \{\s*guard board\.reduced/], ['等回执不抖', /reduced \? 0 : sin\(time \* 43\)/], ['错', /if !reduced \{/], ['对和收尾', /t > \(reduced \? 0\.1 :/]],
   sorting: [['进场直接摆好', /intro = reduced \? 1/], ['示范是静的', /if context\.reduced \{ guide \}/], ['等回执不绷', /board\.isWaiting && !isUnsent && !context\.reduced/], ['错', /wait > \(reduced \? 0\.1 : 0\.5\)/], ['对和收尾', /finish \+ dt \/ \(reduced \? 0\.1 : 1\.35\)/]],
   story: [['进场直接摆好', /if reduced \{ for k in runs\.indices/], ['示范是静的', /let sample = reduced && board\.stage == \.write/], ['等回执不闪', /pending != nil && !isUnsent && !reduced/], ['旁白一步写完', /go = reduced \? r\.length/], ['翻段、收尾', /stageTime \* \(reduced \? 6 : 1\)/]],
@@ -42,9 +42,34 @@ for (const [k, f, what] of twice) { const file = path.join(Q, f), hit = what.fil
 
 // ---- 看得见的重复
 { const f = path.join(Q, 'Shell/QZQuestionScreen.swift'), s = code(read(f) || ''), fb = s.slice(s.indexOf('private var feedback'), s.indexOf('private var hintButton'));
+  // Native editor and the original stage draw different parts of the page. Check the active path.
+  if (s.includes('QZEditor(')) {
+    const editor = code(read(path.join(Q, 'Shell/QZEditor.swift')) || '');
+    const single = (text, pattern) => (text.match(pattern) || []).length === 1;
+    const unique = (stage, board) => ({
+      '题面只画一次': single(stage, /Text\(verbatim: q\.title\)/g) && !/q\.title\b|question\.title\b/.test(board),
+      '答错回应只写一处': single(stage, /Text\(verbatim: feedback\)/g) && stage.includes('return shell.message?.text')
+        && !/\.reply\b|\.message\b|\.feedback\b|Announcement\(/.test(board),
+      '外壳只挂载一套编辑器': single(stage, /QZEditor\(/g) && !/QZChoice(?:Bamboo|Dot)View\(/.test(stage + board)
+        && board.includes('struct QZEditor: View') && board.includes('case let .choice(items)'),
+      '只有底部确认可以提交': single(stage, /model\.confirm\(\)/g) && single(stage, /play\.question\.confirm/g)
+        && !/\.submit\(|\.confirm\(|\.resend\(|DragGesture\(/.test(board) && !stage.includes('DragGesture('),
+      '减弱动态时关闭过渡动画': stage.includes('systemReduced || reducedMotion == true ? nil')
+        && stage.includes('reduced ? nil : .easeOut') && !/\.animation\(|withAnimation\(/.test(board),
+      '操作有旁白和选中状态': board.includes('.accessibilityLabel("上移 ') && board.includes('.accessibilityLabel("下移 ')
+        && board.includes('.accessibilityValue(value.isEmpty') && board.includes('.isSelected') && board.includes('marker(item.id)'),
+    });
+    const tests = unique(s, editor);
+    for (const [name, ok] of Object.entries(tests)) line(ok ? '过' : '不过', '原生题页 ' + name);
+    const broken = unique(s + s, editor + ' q.title shell.message model.confirm() withAnimation()');
+    const noLabels = unique(s, editor.replaceAll('accessibilityLabel', 'missing'));
+    const caught = Object.keys(tests).every(k => !broken[k] || !noLabels[k]);
+    line(caught ? '过' : '不过', '原生题页能检出重复显示、误提交、动画和旁白反例');
+  } else {
   const shell = f => code(read(path.join(S, 'Shell', f)) || ''), mute = /case \.choice where message\?\.tone == \.wrong && !session\.question\.isMulti: ""/.test(shell('ShellCore.swift')) && /shell\.feedback\(model\.now\)/.test(fb);
   line(mute ? '过' : '不过', '竹简答错的回应只写一处', mute ? '' : `${loc(f, 'private var feedback')} · 坏掉的那句里已经写了（${loc(path.join(Q, V.bamboo[1]), 'Text(slat.reply)')}），外壳又在题面底下写一遍；网页那里是空的（kinds/choice/kind.js:135 的 x.wrong(' ', 1.1)）`);
   const own = /if !isCovered \{ title \}/.test(s) && /isCovered\([^)]*\) -> Bool \{ question\.body\.kind == \.choice && question\.table == nil && look\.choiceStyle == \.dot \}/.test(shell('ShellCover.swift')); line(own ? '过' : '不过', '句号那版外壳不再画题面', own ? '' : loc(f, 'private var title: some View')); }
+}
 { const f = path.join(S, 'Image/ImageBoard.swift'), s = code(read(f) || ''), gone = /if t > 1\.6 \{ stopDemo\(\) \}/.test(s) && /idle > 5, !fading, !reduced/.test(s); line(gone ? '不过' : '过', '选图减弱动态时示范一直看得到', gone ? `${loc(f, 'if t > 1.6 { stopDemo() }')} · 大半圈摆 1.6 秒就没了，以后也不再出来（${loc(f, 'idle > 5')}）；别的题是一直摆到动手。网页也是 1.6 秒，但任务书要静态示范、五秒再示范：reduced 时别停，手一碰再收` : ''); }
 
 // ---- 点按层挡不挡旁白：看不见的手势层要对旁白藏起来

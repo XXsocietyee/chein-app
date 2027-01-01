@@ -78,7 +78,7 @@ public final class QZMemoryOutbox: QZOutbox {
 
 /// 一道题一个小文件，写的时候整份替换，不会写一半。
 public final class QZFileOutbox: QZOutbox {
-    private let folder: URL
+    let folder: URL
     public init(folder: URL) { self.folder = folder }
     public static func standard() -> QZFileOutbox {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory

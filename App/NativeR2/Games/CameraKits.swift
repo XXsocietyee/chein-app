@@ -326,6 +326,8 @@ private enum CameraScanPicture {
     @State private var choosingPicture = false
     @State private var picture: PhotosPickerItem?
     @State private var pictureHasNoCode = false
+    @State private var pictureRead: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var capturedIdentity: String?
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
@@ -402,9 +404,8 @@ private enum CameraScanPicture {
                     }
                 }
             }
+            // A successful camera read, independent of whether the server will accept the code.
             .cyHaptic(.success, trigger: code, where: CYHapticTransition.isSet)
-            // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
-            .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
             .photosPicker(isPresented: $choosingPicture, selection: $picture, matching: .images)
             .onChange(of: picture) { _, item in
                 guard let item else { return }
@@ -446,16 +447,33 @@ private enum CameraScanPicture {
             )
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; pictureHasNoCode = false; model.cancel() }
-            .onDisappear { mounted = false; capturedIdentity = nil; liveCode = nil; model.cancel() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background {
+                    scanning = false
+                    pendingScan = false
+                    pictureRead?.cancel()
+                    model.cancel()
+                }
+            }
+            .onDisappear {
+                // NativeQRScanner owns its camera until its own dismissal.
+                guard !scanning else { return }
+                pictureRead?.cancel()
+                mounted = false
+                capturedIdentity = nil
+                liveCode = nil
+                model.cancel()
+            }
         }
     }
     /// The code keeps the stop it was read for (`liveCode.identity`), like a scanned one.
     private func readPicture(_ item: PhotosPickerItem) {
         let expected = identity
-        Task {
+        pictureRead?.cancel()
+        pictureRead = Task {
             let data = try? await item.loadTransferable(type: Data.self)
             let read = await Task.detached { data.flatMap { CameraScanPicture.code(in: $0) } }.value
-            guard mounted else { return }
+            guard mounted, !Task.isCancelled, identity == expected else { return }
             guard let found = read else { pictureHasNoCode = true; return }
             liveCode = (expected, found)
             onDirty()
@@ -491,15 +509,15 @@ private enum CameraScanPicture {
             .foregroundStyle(albumInk)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("playkit.album.title")
-            if projection.photos.isEmpty {
-                // MP: an R5 album before completion is the bare glass — no photo, no count.
+            if projection.displayPhotos.isEmpty {
+                // No preview was supplied.
                 RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
                     .fill(.quaternary)
                     .frame(minHeight: 320)
                     .accessibilityHidden(true)
             } else {
                 TabView(selection: $current) {
-                    ForEach(Array(projection.photos.enumerated()), id: \.element.id) { index, photo in
+                    ForEach(Array(projection.displayPhotos.enumerated()), id: \.element.id) { index, photo in
                         PlayKitArtwork(source: photo.url, approvedHosts: approvedHosts)
                             .accessibilityLabel(photo.line.isEmpty ? Text("playkit.image") : Text(verbatim: photo.line))
                             .tag(index)
@@ -518,9 +536,9 @@ private enum CameraScanPicture {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("playkit.album.carousel"))
                 // G6-a11y: the ring wraps like the side taps; swipe up / down pages it for VoiceOver.
-                .accessibilityValue(Text("playkit.album.page \(min(current, projection.photos.count - 1) + 1) \(projection.photos.count)"))
+                .accessibilityValue(Text("playkit.album.page \(min(current, projection.displayPhotos.count - 1) + 1) \(projection.displayPhotos.count)"))
                 .accessibilityAdjustableAction { direction in
-                    let count = projection.photos.count
+                    let count = projection.displayPhotos.count
                     guard count > 1 else { return }
                     switch direction {
                     case .increment: current = (current + 1) % count
@@ -530,13 +548,24 @@ private enum CameraScanPicture {
                 }
                 .accessibilityIdentifier("playkit.album.ring")
                 // MP `album`: page count right under the photos, then the photo's line (only when it has one).
-                let index = min(current, projection.photos.count - 1)
-                Text(verbatim: "\(index + 1) / \(projection.photos.count)")
-                    .font(.footnote).monospacedDigit().foregroundStyle(albumSub)
-                    .accessibilityLabel(Text("playkit.album.page \(index + 1) \(projection.photos.count)"))
+                let index = min(current, projection.displayPhotos.count - 1)
+                let count = projection.displayPhotos.count
+                HStack {
+                    if count > 1 {
+                        Button("media.destination.previous") { current = (index + count - 1) % count }
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                    }
+                    Text(verbatim: "\(index + 1) / \(count)")
+                        .font(.footnote).monospacedDigit().foregroundStyle(albumSub)
+                        .accessibilityLabel(Text("playkit.album.page \(index + 1) \(count)"))
+                    if count > 1 {
+                        Button("media.destination.next") { current = (index + 1) % count }
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                    }
+                }
                     .accessibilityIdentifier("playkit.album.count")
-                if !projection.photos[index].line.isEmpty {
-                    Text(verbatim: projection.photos[index].line)
+                if !projection.displayPhotos[index].line.isEmpty {
+                    Text(verbatim: projection.displayPhotos[index].line)
                         .font(.body)
                         .foregroundStyle(albumInk)
                         .multilineTextAlignment(.center)
@@ -544,10 +573,12 @@ private enum CameraScanPicture {
                 }
             }
             if projection.completionEnabled && projection.done {
-                Label("playkit.album.locked", systemImage: "lock")
+                NativeGameResultCard(outcome: .recorded, open: false, verdictTitle: nil, feedback: nil) {
+                    Label("playkit.album.locked", systemImage: "lock")
                     .font(.footnote).foregroundStyle(albumInk)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.album.locked")
+                }
             }
             if projection.completionEnabled && !projection.done {
                 if let line = upload.lineKey {
@@ -583,17 +614,15 @@ private enum CameraScanPicture {
         .environment(\.colorScheme, look?.colorScheme ?? .light)
         .onAppear { openedAt = Date(); current = 0 }
         // MP: when the album finishes while open (> 0.5 s), it closes itself 1.2 s later to reveal 继续故事.
-        .onChange(of: projection.done) { old, next in
-            guard !old, next, Date().timeIntervalSince(openedAt) > 0.5 else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(1200))
-                close()
-            }
+        .task(id: projection.done) {
+            guard projection.done, Date().timeIntervalSince(openedAt) > 0.5 else { return }
+            try? await Task.sleep(for: .milliseconds(1200))
+            if !Task.isCancelled { close() }
         }
     }
 
     private func sideTap(_ x: CGFloat) {
-        let count = projection.photos.count
+        let count = projection.displayPhotos.count
         guard count > 1, pageWidth > 0 else { return }
         if x < pageWidth * 0.3 { current = (current - 1 + count) % count }
         else if x > pageWidth * 0.7 { current = (current + 1) % count }
@@ -645,6 +674,7 @@ private enum CameraScanPicture {
     @State private var dragStartFrame: Int?
     /// MP spin-card single frame: the card follows the phone's tilt, ±11°.
     @State private var tilt = CardTiltReader()
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var card: ObjectCard { receipt.card }
     /// MP `oc__form` 地点: the page's 「主题名 · 节点名」, empty without it.
@@ -668,7 +698,9 @@ private enum CameraScanPicture {
                                 .frame(maxWidth: .infinity, minHeight: 240)
                                 .rotation3DEffect(.degrees(tilt.pitch), axis: (x: 1, y: 0, z: 0))
                                 .rotation3DEffect(.degrees(tilt.roll), axis: (x: 0, y: 1, z: 0))
-                                .onAppear { if !card.hasRotationFrames && !reduceMotion { tilt.start() } }
+                                .onChange(of: scenePhase == .active && !card.hasRotationFrames && !reduceMotion, initial: true) { _, live in
+                                    if live { tilt.start() } else { tilt.stop() }
+                                }
                                 .onDisappear { tilt.stop() }
                                 // MP `cy-spin-card`: drag sideways to turn the card, one frame per 30 pt.
                                 .gesture(DragGesture(minimumDistance: 8).onChanged { value in

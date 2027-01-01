@@ -12,8 +12,16 @@ import SwiftUI
     init(_ run: RunState, store: RunStore, pet: Pet, look: Look, palette: Palette, feel: DGFeelSink?, meters: Int?) {
         server = StoryHostPetServer(store)
         total = meters
-        stage = SRPetModeStage(stop: StoryHostPetLeg.stop(run, left: meters, total: meters), pet: DGPet(server: (run.pet ?? pet).rawValue), tone: .make(look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!), deeds: run.deeds)
+        stage = SRPetModeStage(stop: StoryHostPetLeg.stop(run, left: meters, total: meters), pet: DGPet(server: (run.pet ?? pet).rawValue), tone: .make(look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!), deeds: run.deeds, isStowed: UserDefaults.standard.bool(forKey: "dice.pet.tuck"))
         stage.server = server; stage.feel = feel
+        stage.claimPart = { [weak store, session = run.sessionId] number, part in
+            await store?.takePart(stop: number, part: part, session: session) ?? false
+        }
+        restorePart(run)
+    }
+
+    private func restorePart(_ run: RunState) {
+        if run.items.contains(where: { $0.stop == run.road.now && $0.from == "part" }) { stage.restorePart() }
     }
 
     func follow(_ run: RunState, meters: Int?) {
@@ -21,6 +29,7 @@ import SwiftUI
             total = meters
             stage.move(to: StoryHostPetLeg.stop(run, left: meters, total: meters), deeds: run.deeds)
         } else if let meters, meters != stage.stop.leg.metersLeft { stage.update(metersLeft: meters) }
+        restorePart(run)
     }
 }
 
@@ -42,13 +51,9 @@ import SwiftUI
 struct StoryHostPetCorner: View {
     @ObservedObject var stage: SRPetModeStage
     let isCarrying: Bool
-    var body: some View { SRPetModeCornerView(stage: stage, walksIn: true, isCarrying: isCarrying) }
-}
-
-/// 掷骰收场，台上那只走回右下角的那一段。
-struct StoryHostPetHand: View {
-    let stage: SRPetModeStage, isCarrying: Bool
-    var body: some View { SRPetModeHandView(stage: stage, isCarrying: isCarrying).ignoresSafeArea() }
+    var body: some View {
+        if stage.scene == nil { SRPetModeCornerView(stage: stage, walksIn: false, isCarrying: isCarrying) }
+    }
 }
 
 /// 宠物那一面，盖满整个屏幕。

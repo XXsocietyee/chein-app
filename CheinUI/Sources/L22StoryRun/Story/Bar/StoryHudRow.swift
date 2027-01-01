@@ -22,6 +22,7 @@ public struct StoryHud {
     }
     var nav: Nav?
     var progress: StoryHudProgress?
+    var showChapters: (() -> Void)?
     /// 背包里几件；nil 是没有背包。
     var bag: Int?
     var onBag: () -> Void = {}
@@ -46,10 +47,14 @@ struct StoryHudRow: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.storyBagLanded) private var landed
+    @Environment(\.storyBagRead) private var read
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             if let nav = hud.nav { StoryHudCompass(nav: nav, layout: layout, isPaused: isPaused, isOpen: $isRadarOpen, isShown: $isRadarShown, onEvent: onEvent) }
+            if let read, !read.roster.isEmpty {
+                StoryBagFaces(read: read).id(read.journalScope).frame(height: 44).padding(.leading, StoryHudLayout.gap)
+            }
             Spacer(minLength: StoryHudLayout.gap)
             VStack(alignment: .trailing, spacing: StoryHudLayout.gap - 1) {
                 HStack(spacing: 0) {
@@ -69,7 +74,7 @@ struct StoryHudRow: View {
 
     @ViewBuilder private var pill: some View {
         if let progress = hud.progress {
-            Text(progress.text)
+            let badge = Text(progress.text)
                 .font(.system(size: layout.labelSize, weight: .heavy).monospacedDigit())
                 .foregroundStyle(skin.ground)
                 .fixedSize()
@@ -80,18 +85,30 @@ struct StoryHudRow: View {
                     skin.accent.frame(height: StoryHudLayout.pillLine).scaleEffect(x: progress.share, anchor: .leading)
                 }
                 .clipShape(Capsule())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(progress.spoken(english: lang == .en)))
+            if let show = hud.showChapters {
+                Button(action: show) {
+                    badge.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.cheinRow)
+                .accessibilityLabel(Text(lang == .en ? "Chapters, \(progress.done) of \(progress.total)" : "章节，第 \(progress.done) 章，共 \(progress.total) 章"))
                 .accessibilityIdentifier("story.bar.progress")
+            } else {
+                badge.accessibilityLabel(Text(progress.spoken(english: lang == .en)))
+            }
         }
     }
 
     @ViewBuilder private var buttons: some View {
         if let count = hud.bag {
+            let unread = read.flatMap { $0.roster.isEmpty ? nil : StoryBagInbox.open($0).journal.badge } ?? 0
             button(CheinCopy(zh: count > 0 ? "背包，\(count) 件" : "背包", en: count > 0 ? "Backpack, \(count) inside" : "Backpack"), "story.bar.bag", hud.onBag) {
                 disc { StoryHudBagMark().stroke(skin.ink, style: StrokeStyle(lineWidth: 1.9 * StoryHudLayout.icon / 24, lineJoin: .round)) }
-                    .overlay(alignment: .topTrailing) { if count > 0 { badge(count).offset(x: 3, y: -3) } }
+                    .overlay(alignment: .topTrailing) {
+                        if unread > 0 { StoryBagDot() }
+                        else if count > 0 { badge(count).offset(x: 3, y: -3) }
+                    }
             }
+            .accessibilityValue(Text(verbatim: unread == 0 ? "" : lang == .en ? "\(unread) unread" : "\(unread) 条未读"))
             .modifier(StoryHudLanding(landed: landed))
         }
         if let pet = hud.pet {
